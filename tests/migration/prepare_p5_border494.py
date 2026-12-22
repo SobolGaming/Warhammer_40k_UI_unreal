@@ -150,7 +150,7 @@ def actions(options, window, fingerprint, context, target, state):
             "wrong issued Command Re-roll")
 
 
-def hit_offer(view, asked, first):
+def hit_offer(view, asked, first, *, battle_round=1):
     request = shoot.current(view, REROLL)
     require(digest(asked) == digest(ow.decision(request)), "wrong unanswered hit decision")
     controls(request)
@@ -161,10 +161,11 @@ def hit_offer(view, asked, first):
                  rerolls=[], result_override=None)
     target = dict(roll_id=die["roll_id"], roll_type=HIT, affected_unit_instance_id=shoot.UNIT)
     trigger = dict(target, source_phase="shooting", dice_roll_state=state)
-    context = dict(shoot.turn(view), player_id=B, timing_window_id=key, trigger_kind="after_dice_roll", trigger_payload=trigger)
+    turn = dict(shoot.turn(view), battle_round=battle_round)
+    context = dict(turn, player_id=B, timing_window_id=key, trigger_kind="after_dice_roll", trigger_payload=trigger)
     descriptor = dict(descriptor_id=window["timing_window"]["descriptor"]["descriptor_id"], source_rule_id=RULE,
                       trigger_kind="after_dice_roll", phase="shooting", source_step=HIT, metadata=target)
-    timing = dict(shoot.turn(view), window_id=key, descriptor=descriptor, trigger_event_id=first["event_id"])
+    timing = dict(turn, window_id=key, descriptor=descriptor, trigger_event_id=first["event_id"])
     expected = dict(window_id=key, timing_window=timing, state_hash=window["state_hash"],
                     sequence_number=window["sequence_number"], revision=1, anchor_event_ids=[first["event_id"]],
                     acting_player_id=B, eligible_player_ids=[B], priority_order=[B], legal_actions=window["legal_actions"],

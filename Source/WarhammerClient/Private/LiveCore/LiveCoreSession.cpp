@@ -4562,11 +4562,11 @@ bool ScoutArrivalCards(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     return true;
 }
 
-// Repeat the membership check at confirmation, including when no rifle is selected.
-bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
+// The declaration and the subsequent target order each bind their own board.
+bool ScoutArrivalBoard(const FLiveCoreState& State, const TArray<FLiveCoreShootingOffer::FPlacedMember>& Board)
 {
     if (State.Models.Num() != 14 || State.UnplacedModelCount != 0 ||
-        Offer.SightBoard.Num() != State.Models.Num()) { return false; }
+        Board.Num() != State.Models.Num()) { return false; }
     TSet<FString> Seen;
     for (const auto& Unit : ScoutArrivalUnits)
     {
@@ -4577,15 +4577,25 @@ bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOff
             if (!Exact(Model.OwnerPlayerId, Unit.Owner) || Model.Id.IsEmpty() || Seen.Contains(Model.Id)) { return false; }
             // Reordering is harmless. A moved or replaced model invalidates
             // the visibility evidence, even when its unit count is unchanged.
-            if (!Offer.SightBoard.ContainsByPredicate([&](const FLiveCoreShootingOffer::FPlacedMember& Bound)
+            if (!Board.ContainsByPredicate([&](const FLiveCoreShootingOffer::FPlacedMember& Bound)
                 { return Exact(Bound.Id, Model.Id) && Exact(Bound.UnitId, Unit.Id) &&
                     Bound.Position == Model.PositionInches && Bound.Facing == Model.FacingDegrees; })) { return false; }
-            if (Exact(Model.PlacedUnitId, Offer.UnitId) && !Offer.Weapons.ContainsByPredicate(
-                [&](const FLiveCoreShot& Shot) { return Exact(Shot.AttackerModelId, Model.Id); })) { return false; }
             Seen.Add(Model.Id);
             ++Count;
         }
         if (Count != Unit.Count) { return false; }
+    }
+    return true;
+}
+
+// Repeat the bearer check at confirmation, including when no rifle is selected.
+bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
+{
+    if (!ScoutArrivalBoard(State, Offer.SightBoard)) { return false; }
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, Offer.UnitId) && !Offer.Weapons.ContainsByPredicate(
+            [&](const FLiveCoreShot& Shot) { return Exact(Shot.AttackerModelId, Model.Id); })) { return false; }
     }
     return true;
 }
@@ -6333,6 +6343,168 @@ bool FiniteEntityInteraction(const TSharedPtr<FJsonObject>& UI, const TCHAR* Kin
         IsString(Variant, TEXT("interaction_kind"), TEXT("entity_selection")) && Null(Variant, TEXT("proposal_schema_ref")) &&
         IsString(Variant, TEXT("display_label"), TEXT("Confirm Selection")) &&
         ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_entities")});
+}
+
+namespace ScoutOrder
+{
+constexpr const TCHAR* Kind = TEXT("select_resolve_target_unit");
+constexpr const TCHAR* Actor = TEXT("player-b");
+constexpr const TCHAR* Shooter = TEXT("army-beta:scout-redeploy-unit");
+constexpr const TCHAR* Scouts = TEXT("army-alpha:scout-redeploy-unit");
+constexpr const TCHAR* Prefix = TEXT("resolve-target:");
+using FRow = TSharedPtr<FJsonObject>;
+
+// A damaged target list cannot make its still-issued buttons generic. Other
+// pairs, rounds, boards and Fight choices keep their ordinary finite controls.
+bool Mentions(const FRow& View, const FRow& Context, const FRow& Models,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
+{
+    if (!Exact(State.RequestType, Kind) && !IsString(Context, TEXT("submission_kind"), Kind) &&
+        !State.Options.ContainsByPredicate([](const auto& Item) { return Item.Id.StartsWith(Prefix, ESearchCase::CaseSensitive); }) &&
+        !Options.ContainsByPredicate([](const auto& Row)
+        { return IsString(Object(Row->AsObject(), TEXT("payload")), TEXT("submission_kind"), Kind); })) { return false; }
+    int64 Round = 0;
+    if ((Revision(View, TEXT("battle_round"), Round) && Round > 0 && Round != 2 &&
+            MatchesInteger(Context, TEXT("battle_round"), Round)) ||
+        (IsString(View, TEXT("current_battle_phase"), TEXT("fight")) &&
+            IsString(Context, TEXT("phase"), TEXT("fight")))) { return false; }
+    const auto Display = Object(View, TEXT("model_display_by_id"));
+    if (State.Models.Num() + State.UnplacedModelCount != 14 && (!Display || Display->Values.Num() != 14)) { return false; }
+    // A disclosed casualty or an unarrived vehicle is a different board. A
+    // missing model or a damaged placement alone must still fail the join.
+    if (Models && State.UnplacedModelCount)
+    {
+        for (const auto& Pair : Models->Values)
+        {
+            const auto Model = Pair.Value->AsObject();
+            if (IsString(Model, TEXT("unit_instance_id"), TEXT("army-alpha:strategic-reserve-unit")) &&
+                MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString())) { return false; }
+            if (IsString(Model, TEXT("state"), TEXT("destroyed")) &&
+                MatchesInteger(Object(Display, *Pair.Key), TEXT("wounds_remaining"), 0)) { return false; }
+        }
+    }
+    if (ScoutBoardHasComponents(View, Models, State)) { return false; }
+    FString Other;
+    if (String(Context, TEXT("attacking_unit_instance_id"), Other) && !Other.IsEmpty() && !Exact(Other, Shooter) &&
+        State.Models.ContainsByPredicate([&](const auto& Model)
+        { return Exact(Model.OwnerPlayerId, Actor) && Exact(Model.PlacedUnitId, Other); })) { return false; }
+    if (ExactStrings(Context, TEXT("target_unit_instance_ids"), {ScoutDeepStrikeId, Scouts}) ||
+        ExactStrings(Context, TEXT("target_unit_instance_ids"), {Scouts, ScoutDeepStrikeId})) { return true; }
+    const auto Offered = [&](const TCHAR* Unit)
+    {
+        const FString Id = FString(Prefix) + Unit;
+        return Options.ContainsByPredicate([&](const auto& Value)
+        {
+            const auto Row = Value->AsObject();
+            return IsString(Row, TEXT("option_id"), *Id) || IsString(Row, TEXT("label"), Unit) ||
+                IsString(Object(Row, TEXT("payload")), TEXT("target_unit_instance_id"), Unit);
+        });
+    };
+    return Options.Num() == 2 && Offered(ScoutDeepStrikeId) && Offered(Scouts);
+}
+
+bool Matches(const FLiveCoreState& State, const FLiveCoreResolveTargets& Offer)
+{
+    const auto& Turn = State.BattleTurn;
+    const auto& Points = State.PublicPoints;
+    if (!Exact(State.RequestType, Kind) || !Exact(State.Phase, TEXT("battle / shooting")) ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+        !Exact(State.ViewerPlayerId, Actor) || !Exact(Offer.ViewerId, Actor) || !Exact(Offer.ShooterId, Shooter) ||
+        !Exact(State.SessionId, Offer.SessionId) || !Exact(State.RequestId, Offer.RequestId) ||
+        State.ProjectionRevision != State.SessionRevision || State.ProjectionRevision != Offer.Revision ||
+        State.ProjectionVersion != Offer.ProjectionVersion || !State.ProjectionVersion ||
+        !Turn || Turn->Round != 2 || !Exact(Turn->ActorId, Actor) || !Exact(Turn->TurnPlayerId, Actor) ||
+        !Exact(Turn->ViewerId, Actor) || !Exact(Turn->RequestId, State.RequestId) || !Exact(Turn->RequestType, Kind) ||
+        !Exact(Turn->SessionId, State.SessionId) || !Exact(Turn->Phase, State.Phase) || Turn->Presentation != State.DecisionPresentation ||
+        Turn->Revision != State.ProjectionRevision || Turn->ProjectionVersion != State.ProjectionVersion ||
+        !Points || Points->CommandA != 4 || Points->CommandB != 4 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
+        !Exact(Points->ViewerPlayerId, Actor) || !Exact(Points->SessionId, State.SessionId) ||
+        Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+        State.Options.Num() != 2 || !ScoutArrivalBoard(State, Offer.Board)) { return false; }
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const auto& Item = State.Options[I];
+        const auto& Target = Offer.Targets[I];
+        if (!Item.bAvailable || !Item.bRequiresResolveTarget || !Item.OfferedUnit ||
+            Item.OfferedUnit->Location != ELiveCoreUnitLocation::Battlefield ||
+            !Exact(Item.Id, Target.OptionId) || !Exact(Item.Label, Target.Name) ||
+            Target.ModelIds.Num() != (I == 0 ? 3 : 5) || Item.OfferedUnit->ModelIds.Num() != Target.ModelIds.Num())
+        { return false; }
+        for (int32 J = 0; J < Target.ModelIds.Num(); ++J)
+        {
+            const auto& Id = Target.ModelIds[J];
+            if (!Exact(Item.OfferedUnit->ModelIds[J], Id) || !State.Models.ContainsByPredicate([&](const auto& Model)
+                { return Exact(Model.Id, Id) && Exact(Model.OwnerPlayerId, TEXT("player-a")) &&
+                    Exact(Model.PlacedUnitId, Target.Id) && Exact(Model.PlacedUnitName, Target.Name); })) { return false; }
+        }
+    }
+    return true;
+}
+
+TSharedPtr<const FLiveCoreResolveTargets> Read(const FRow& View, const FRow& Request, const FRow& Models,
+    const TArray<TSharedPtr<FJsonValue>>& Options, FLiveCoreState& State, const FString& Game)
+{
+    const auto Context = Object(Request, TEXT("payload"));
+    const auto UI = Object(Request, TEXT("interaction"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+    auto Offer = MakeShared<FLiveCoreResolveTargets>();
+    constexpr const TCHAR* SequencePrefix = TEXT("attack-sequence:");
+    if (!SafeId(Game) || !SafeId(State.SessionId) || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        Request->Values.Num() != 8 || !IsString(Request, TEXT("actor_id"), Actor) ||
+        !IsString(Context, TEXT("submission_kind"), Kind) || Context->Values.Num() != 8 ||
+        !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), 2) ||
+        !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("attacker_player_id"), Actor) ||
+        !String(Context, TEXT("attacking_unit_instance_id"), Offer->ShooterId) || !Exact(Offer->ShooterId, Shooter) ||
+        !String(Context, TEXT("sequence_id"), Offer->SequenceId) || !SafeId(Offer->SequenceId) ||
+        !Offer->SequenceId.StartsWith(SequencePrefix, ESearchCase::CaseSensitive) ||
+        Offer->SequenceId.Len() <= FCString::Strlen(SequencePrefix) ||
+        !ExactStrings(Context, TEXT("target_unit_instance_ids"), {ScoutDeepStrikeId, Scouts}) ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
+        !ExactStrings(View, TEXT("public_stratagem_use_records"), {}) || !ScoutCommandGrants(View, 4) ||
+        !ScoutArrivalCards(View, Models, State) || Options.Num() != 2 || State.Options.Num() != 2 ||
+        !FiniteEntityInteraction(UI, TEXT("target_unit")) ||
+        !ExactStrings(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), {*State.Options[0].Id, *State.Options[1].Id}) ||
+        !IsString(Board, TEXT("request_id"), *State.RequestId) || Board->Values.Num() != 5 ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
+        !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !Array(Board, TEXT("legal_candidate_refs"), Refs) ||
+        Refs->Num() != 2) { return {}; }
+    Offer->SessionId = State.SessionId;
+    Offer->GameId = Game;
+    Offer->ViewerId = State.ViewerPlayerId;
+    Offer->RequestId = State.RequestId;
+    Offer->Revision = State.ProjectionRevision;
+    Offer->ProjectionVersion = State.ProjectionVersion;
+    for (const auto& Model : State.Models)
+    {
+        Offer->Board.Add(FLiveCoreShootingOffer::FPlacedMember{
+            Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
+    }
+    for (int32 I = 0; I < 2; ++I)
+    {
+        auto& Item = State.Options[I];
+        auto& Target = Offer->Targets[I];
+        const auto Row = Options[I]->AsObject();
+        const auto Data = Object(Row, TEXT("payload"));
+        const auto Ref = (*Refs)[I]->Type == EJson::Object ? (*Refs)[I]->AsObject() : nullptr;
+        if (Row->Values.Num() != 3 || !IsString(Data, TEXT("submission_kind"), Kind) || Data->Values.Num() != 3 ||
+            !IsString(Data, TEXT("sequence_id"), *Offer->SequenceId) ||
+            !String(Data, TEXT("target_unit_instance_id"), Target.Id) || !Exact(Target.Id, I == 0 ? ScoutDeepStrikeId : Scouts) ||
+            !Exact(Item.Label, Target.Id) || !Exact(Item.Id, FString(Prefix) + Target.Id) ||
+            !IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) || Ref->Values.Num() != 2 ||
+            !IsString(Ref, TEXT("reference_id"), *Item.Id)) { return {}; }
+        const auto Card = Object(Object(View, TEXT("unit_display_by_id")), *Target.Id);
+        Target.Name = PlacedUnitName(Card, Target.Id);
+        if (!Exact(Target.Name, I == 0 ? TEXT("CORE Deep Strike Unit") : TEXT("CORE Intercessor-like Infantry")) ||
+            !StringIds(Card, TEXT("model_instance_ids"), Target.ModelIds)) { return {}; }
+        Target.OptionId = Item.Id;
+        Item.Label = Target.Name;
+        Item.OfferedUnit.Emplace().ModelIds = Target.ModelIds;
+        Item.bRequiresResolveTarget = true;
+    }
+    if (!Matches(State, *Offer)) { return {}; }
+    return Offer;
+}
 }
 
 namespace HeroicCharge
@@ -12868,6 +13040,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OtherUnshakeable.Reset();
     Candidate.HeroicIntervention.Reset();
     Candidate.HeroicCharge.Reset();
+    Candidate.ResolveTargets.Reset();
     Candidate.HeroicChargeRoll.Reset();
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.BattleTurn.Reset();
@@ -13209,6 +13382,20 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     Candidate.Options.Reset();
                     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+                }
+                else if (Profile == ECoreProfile::Core494 && ScoutOrder::Mentions(P, FinitePayload, Models, *Options, Candidate))
+                {
+                    if (Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
+                        IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
+                    {
+                        Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile);
+                        Candidate.ResolveTargets = ScoutOrder::Read(P, Pending, Models, *Options, Candidate, ExpectedGameId);
+                    }
+                    if (!Candidate.ResolveTargets)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedResolveTargets;
+                    }
                 }
                 else if (Profile == ECoreProfile::Core494 && Cleanse::Mentions(P, Pending, *Options, Candidate) &&
                     !Cleanse::Source(P, Candidate, Cleanse::ELayout::December))
@@ -13580,7 +13767,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                 }
             }
-            if (!Candidate.Cleanse && bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
+            if (!Candidate.Cleanse && !Candidate.ResolveTargets && bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
                 !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
             { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile); }
         }
@@ -13692,6 +13879,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OtherUnshakeable.Reset();
     State.HeroicIntervention.Reset();
     State.HeroicCharge.Reset();
+    State.ResolveTargets.Reset();
     State.HeroicChargeRoll.Reset();
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
@@ -14924,11 +15112,20 @@ const FLiveCoreHeroicCharge* FLiveCoreState::CurrentHeroicCharge() const
     return bHero && bEnemy && bLord ? HeroicCharge.Get() : nullptr;
 }
 
+const FLiveCoreResolveTargets* FLiveCoreState::CurrentResolveTargets() const
+{
+    if (!ResolveTargets || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending ||
+        bDisplayDeclineSnapshot || FinalResult || SessionRevision < 0 || SessionRevision >= E01::MaximumExactRevision ||
+        !ScoutOrder::Matches(*this, *ResolveTargets)) { return nullptr; }
+    return ResolveTargets.Get();
+}
+
 bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
 {
     return !RequestId.IsEmpty() && Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
     {
         return Option.bAvailable && Exact(Option.Id, OptionId) &&
+            (!(ResolveTargets || Option.bRequiresResolveTarget) || CurrentResolveTargets()) &&
             (!(Cleanse || Option.bRequiresCleanse) || LiveCoreProtocol::Cleanse::Current(*this)) &&
             (!(HasScoutGroups(*this) || Option.bRequiresScoutGroup) || CurrentScoutGroups(*this)) &&
             (!(AbilityModes || Option.bRequiresAbilityModes) || CurrentAbilityModes()) &&
@@ -14940,6 +15137,11 @@ bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (ResolveTargets || Options[Index].bRequiresResolveTarget)
+    {
+        if (!CurrentResolveTargets()) { return {}; }
+        return Index == 0 ? Options[Index].Label : Options[Index].Label + TEXT(" (Scouts)");
+    }
     if (Cleanse || Options[Index].bRequiresCleanse)
     {
         if (!LiveCoreProtocol::Cleanse::Current(*this)) { return {}; }
@@ -15097,7 +15299,8 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
-    if (State.HeroicCharge || State.Options.ContainsByPredicate([](const auto& Item) { return Item.bRequiresHeroicCharge; }))
+    if (State.HeroicCharge || State.ResolveTargets || State.Options.ContainsByPredicate([](const auto& Item)
+        { return Item.bRequiresHeroicCharge || Item.bRequiresResolveTarget; }))
     { return; }
     // Both the free and paid IDs require an explicit review of this delivery.
     if (State.OtherUnshakeable && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
@@ -15381,6 +15584,25 @@ bool FLiveCoreUnshakeableReview::Confirm(FLiveCoreSession& Session)
     const int32 Selection = Index;
     Cancel();
     return Offer && Session.SubmitUnshakeable(*Offer, Selection);
+}
+
+bool FLiveCoreSession::SubmitResolveTarget(const FLiveCoreResolveTargets& Offer, int32 OptionIndex)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(ExpectedViewerPlayerId, Offer.ViewerId) ||
+        !Exact(VerifiedGameId, Offer.GameId) || State.CurrentResolveTargets() != &Offer ||
+        !State.Options.IsValidIndex(OptionIndex)) { return false; }
+    FPendingCommand Pending;
+    Pending.bNormalSquad = true;
+    Pending.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Pending.Operation = TEXT("submit_finite_decision");
+    Pending.ExpectedRevision = Offer.Revision;
+    Pending.Body = LiveCoreProtocol::MakeFiniteCommand(Offer.SessionId, Pending.Id, Offer.Revision,
+        Offer.RequestId, State.Options[OptionIndex].Id);
+    if (Pending.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Pending));
+    return true;
 }
 
 bool FLiveCoreSession::SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer)
@@ -16023,7 +16245,8 @@ void FLiveCoreSession::Shutdown()
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     State.HeroicChargeRoll.Reset();
-    if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes || State.Unshakeable || State.HeroicCharge)
+    if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes ||
+        State.Unshakeable || State.HeroicCharge || State.ResolveTargets)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;

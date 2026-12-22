@@ -1277,6 +1277,297 @@ static bool BuildSplitRifles(FAutomationTestBase& Test, TSharedPtr<FJsonObject>&
     return true;
 }
 
+namespace LiveCoreDeclarationTest
+{
+// Synthetic decision after the split. The target request has no weapon data.
+bool LoadResolveTargets(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    if (!BuildSplitRifles(Test, Root, true)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const FString Kind = TEXT("select_resolve_target_unit");
+    const FString Sequence = TEXT("attack-sequence:synthetic-declaration.7");
+    const auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("submission_kind"), Kind);
+    Payload->SetStringField(TEXT("game_id"), TEXT("game-Test"));
+    Payload->SetNumberField(TEXT("battle_round"), 2);
+    Payload->SetStringField(TEXT("phase"), TEXT("shooting"));
+    Payload->SetStringField(TEXT("attacker_player_id"), TEXT("player-b"));
+    Payload->SetStringField(TEXT("attacking_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
+    Payload->SetStringField(TEXT("sequence_id"), Sequence);
+    TArray<TSharedPtr<FJsonValue>> Targets, Options, Ids, Refs;
+    for (const TCHAR* Unit : {TEXT("army-alpha:deep-strike-unit"), TEXT("army-alpha:scout-redeploy-unit")})
+    {
+        const FString Id = FString(TEXT("resolve-target:")) + Unit;
+        const auto Choice = MakeShared<FJsonObject>();
+        Choice->SetStringField(TEXT("submission_kind"), Kind);
+        Choice->SetStringField(TEXT("sequence_id"), Sequence);
+        Choice->SetStringField(TEXT("target_unit_instance_id"), Unit);
+        const auto Row = MakeShared<FJsonObject>();
+        Row->SetStringField(TEXT("option_id"), Id);
+        Row->SetStringField(TEXT("label"), Unit);
+        Row->SetObjectField(TEXT("payload"), Choice);
+        const auto Ref = MakeShared<FJsonObject>();
+        Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+        Ref->SetStringField(TEXT("reference_id"), Id);
+        Targets.Add(MakeShared<FJsonValueString>(Unit));
+        Options.Add(MakeShared<FJsonValueObject>(Row));
+        Ids.Add(MakeShared<FJsonValueString>(Id));
+        Refs.Add(MakeShared<FJsonValueObject>(Ref));
+    }
+    Payload->SetArrayField(TEXT("target_unit_instance_ids"), Targets);
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('7')));
+    Pending->SetStringField(TEXT("decision_type"), Kind);
+    Pending->SetBoolField(TEXT("is_parameterized"), false);
+    Pending->SetObjectField(TEXT("payload"), Payload);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    Board->SetArrayField(TEXT("legal_candidate_refs"), Refs);
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Limits = UI->GetObjectField(TEXT("constraints"));
+    const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    UI->SetStringField(TEXT("submission_kind"), TEXT("finite"));
+    UI->SetField(TEXT("proposal_kind"), MakeShared<FJsonValueNull>());
+    UI->SetArrayField(TEXT("selected_entity_ids"), {});
+    UI->GetObjectField(TEXT("display_hints"))->SetStringField(TEXT("confirm_label"), TEXT("Confirm Selection"));
+    Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Limits->SetArrayField(TEXT("entity_kinds"), {MakeShared<FJsonValueString>(TEXT("target_unit"))});
+    Limits->SetNumberField(TEXT("minimum_selections"), 1);
+    Limits->SetNumberField(TEXT("maximum_selections"), 1);
+    Limits->SetStringField(TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
+    Limits->SetField(TEXT("proposal_schema_ref"), MakeShared<FJsonValueNull>());
+    Variant->SetStringField(TEXT("variant_id"), TEXT("finite_option"));
+    Variant->SetStringField(TEXT("display_label"), TEXT("Confirm Selection"));
+    Variant->SetField(TEXT("proposal_schema_ref"), MakeShared<FJsonValueNull>());
+    for (const auto& Shape : {UI, Variant})
+    {
+        Shape->SetStringField(TEXT("interaction_kind"), TEXT("entity_selection"));
+        Shape->SetArrayField(TEXT("required_inputs"), {MakeShared<FJsonValueString>(TEXT("selected_entities"))});
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreResolveTargets494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ResolveTargets494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreResolveTargets494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadResolveTargets(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto Context = Request->GetObjectField(TEXT("payload"));
+    const auto Options = Request->GetArrayField(TEXT("options"));
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Generic = [&]()
+    {
+        return !State.ResolveTargets && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.HasAvailableOption(State.Options[0].Id) && !State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit &&
+            State.FiniteOptionLabel(0).Equals(Options[0]->AsObject()->GetStringField(TEXT("label")), ESearchCase::CaseSensitive) &&
+            FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 1).IsEmpty();
+    };
+    TestTrue(TEXT("Default profile keeps the issued choices"), Read(TEXT("player-b"), ECoreProfile::Core493) && Generic());
+    if (!TestTrue(TEXT("B can choose the first target of the split"), Read() && State.CurrentResolveTargets() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+        State.PlayerHeader() == TEXT("PLAYER B   /   R2   /   TURN B   /   ACT B") && State.Models.Num() == 14 &&
+        !State.Shooting && !State.WeaponGroups && !State.ScoutAttackRoll)) { return false; }
+    const auto Offer = State.ResolveTargets;
+    TestEqualSensitive(TEXT("Sequence as issued"), Offer->SequenceId, Context->GetStringField(TEXT("sequence_id")));
+    TestEqualSensitive(TEXT("First target"), State.FiniteOptionLabel(0), FString(TEXT("CORE Deep Strike Unit")));
+    TestEqualSensitive(TEXT("Second target"), State.FiniteOptionLabel(1), FString(TEXT("CORE Intercessor-like Infantry (Scouts)")));
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const auto Members = FocusMembers(State, I);
+        const auto Id = Options[I]->AsObject()->GetStringField(TEXT("option_id"));
+        TestTrue(TEXT("Show on board covers exactly the issued enemy card"), Members.Num() == (I == 0 ? 3 : 5) &&
+            State.Options[I].bRequiresResolveTarget && State.HasAvailableOption(Id) &&
+            State.Options[I].Id.Equals(Id, ESearchCase::CaseSensitive));
+        for (const int32 Member : Members)
+        {
+            TestTrue(TEXT("Inspect a token to focus the same row"), State.Models.IsValidIndex(Member) &&
+                State.Models[Member].OwnerPlayerId == TEXT("player-a") &&
+                State.Models[Member].PlacedUnitId == Options[I]->AsObject()->GetStringField(TEXT("label")) &&
+                FocusForModel(State, Member) == I);
+        }
+    }
+    int32 Outside = 0;
+    for (int32 I = 0; I < State.Models.Num(); ++I)
+    {
+        if (FocusForModel(State, I) == INDEX_NONE)
+        {
+            ++Outside;
+            TestTrue(TEXT("Shooter and vehicle stay ordinary inspection"), State.Models[I].PlacedUnitId == Offer->ShooterId ||
+                State.Models[I].PlacedUnitId == TEXT("army-alpha:strategic-reserve-unit"));
+        }
+    }
+    TestTrue(TEXT("Inspection sends nothing"), Outside == 6 && State.AcceptedActionCount == 0 &&
+        State.CurrentResolveTargets() == Offer.Get() && State.SessionRevision == Offer->Revision);
+    State.Models.Swap(0, 13);
+    TestTrue(TEXT("Board storage order has no significance"), FocusMembers(State, 0).Num() == 3);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits without B's controls or highlights"), Read(TEXT("player-a")) && State.Options.IsEmpty() &&
+        !State.ResolveTargets && State.DecisionPresentation == Presentation::OtherActor && FocusMembers(State, 0).IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Fresh B delivery replaces the old one"), Read() && State.CurrentResolveTargets() &&
+        State.ResolveTargets != Offer && State.ResolveTargets->Revision == Offer->Revision);
+    View->SetNumberField(TEXT("battle_round"), 3);
+    Context->SetNumberField(TEXT("battle_round"), 3);
+    TestTrue(TEXT("A later round stays generic"), Read() && Generic());
+    View->SetNumberField(TEXT("battle_round"), 2);
+    Context->SetNumberField(TEXT("battle_round"), 2);
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
+    Context->SetStringField(TEXT("phase"), TEXT("fight"));
+    TestTrue(TEXT("Fight uses the ordinary choices"), Read() && Generic());
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+    Context->SetStringField(TEXT("phase"), TEXT("shooting"));
+    const FString Vehicle = TEXT("army-alpha:strategic-reserve-unit");
+    const auto VehicleId = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Vehicle)
+        ->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+    const auto Model = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(VehicleId);
+    const auto Pose = Model->TryGetField(TEXT("pose"));
+    Model->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+    Model->SetStringField(TEXT("state"), TEXT("reserves"));
+    TestTrue(TEXT("A vehicle still in reserve is a different board"), Read() && State.Models.Num() == 13 && Generic());
+    Model->SetField(TEXT("pose"), Pose);
+    const auto Card = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(VehicleId);
+    const auto Wounds = Card->TryGetField(TEXT("wounds_remaining"));
+    Card->SetNumberField(TEXT("wounds_remaining"), 0);
+    Model->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("An independently disclosed casualty stays generic"), Read() && State.Models.Num() == 13 && Generic());
+    Model->SetStringField(TEXT("state"), TEXT("placed"));
+    Card->SetField(TEXT("wounds_remaining"), Wounds);
+    TestTrue(TEXT("The original pair is still recognized"), Read() && State.CurrentResolveTargets());
+    const FString OtherId = TEXT("resolve-target:") + Vehicle;
+    const auto Other = Options[1]->AsObject();
+    Other->SetStringField(TEXT("option_id"), OtherId);
+    Other->SetStringField(TEXT("label"), Vehicle);
+    Other->GetObjectField(TEXT("payload"))->SetStringField(TEXT("target_unit_instance_id"), Vehicle);
+    Context->SetArrayField(TEXT("target_unit_instance_ids"), {Options[0]->AsObject()->TryGetField(TEXT("label")),
+        Other->TryGetField(TEXT("label"))});
+    Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->SetArrayField(
+        TEXT("candidate_option_ids"), {Options[0]->AsObject()->TryGetField(TEXT("option_id")), Other->TryGetField(TEXT("option_id"))});
+    View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->GetArrayField(
+        TEXT("legal_candidate_refs"))[1]->AsObject()->SetStringField(TEXT("reference_id"), OtherId);
+    TestTrue(TEXT("Another issued pair remains generic"), Read() && Generic());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreResolveTargetsScope494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ResolveTargetsScope494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreResolveTargetsScope494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadResolveTargets(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto Context = Request->GetObjectField(TEXT("payload"));
+    const auto UI = Request->GetObjectField(TEXT("interaction"));
+    const auto Limits = UI->GetObjectField(TEXT("constraints"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Targets = Context->GetArrayField(TEXT("target_unit_instance_ids"));
+    const auto Options = Request->GetArrayField(TEXT("options"));
+    const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+    const auto Refs = Board->GetArrayField(TEXT("legal_candidate_refs"));
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&]()
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-b"), TEXT("game-Test"),
+        nullptr, nullptr, ECoreProfile::Core494); };
+    if (!TestTrue(TEXT("Synthetic split control"), Read() && State.CurrentResolveTargets())) { return false; }
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Field, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Row->TryGetField(Field);
+        Row->SetField(Field, Bad);
+        TestTrue(Label, Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedResolveTargets &&
+            !State.ResolveTargets && State.Options.IsEmpty() && FocusMembers(State, 0).IsEmpty() &&
+            !State.HasAvailableOption(Ids[0]->AsString()) && State.FiniteOptionLabel(1).IsEmpty());
+        if (Saved) { Row->SetField(Field, Saved); }
+        else { Row->RemoveField(Field); }
+    };
+    const auto Invalid = MakeShared<FJsonValueString>(TEXT("other"));
+    const auto WrongPlayer = MakeShared<FJsonValueString>(TEXT("player-a"));
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(MoveTemp(Rows)); };
+    Block(TEXT("Wrong game"), Root, TEXT("game_id"), Invalid);
+    Block(TEXT("Wrong nested game"), Context, TEXT("game_id"), Invalid);
+    Block(TEXT("Turn owner disagrees"), View, TEXT("active_player_id"), WrongPlayer);
+    Block(TEXT("Shooting only"), View, TEXT("current_battle_phase"), MakeShared<FJsonValueString>(TEXT("fight")));
+    Block(TEXT("Wrong round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Wrong attacking player"), Context, TEXT("attacker_player_id"), WrongPlayer);
+    Block(TEXT("Wrong shooter"), Context, TEXT("attacking_unit_instance_id"), Targets[1]);
+    Block(TEXT("Missing sequence"), Context, TEXT("sequence_id"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Wrong outer type"), Request, TEXT("decision_type"), Invalid);
+    Block(TEXT("Wrong submission"), Context, TEXT("submission_kind"), Invalid);
+    Block(TEXT("Wrong target order"), Context, TEXT("target_unit_instance_ids"), List({Targets[1], Targets[0]}));
+    Block(TEXT("One target missing"), Context, TEXT("target_unit_instance_ids"), List({Targets[0]}));
+    Block(TEXT("Repeated target"), Context, TEXT("target_unit_instance_ids"), List({Targets[1], Targets[1]}));
+    Block(TEXT("Option order"), Request, TEXT("options"), List({Options[1], Options[0]}));
+    Block(TEXT("Missing option"), Request, TEXT("options"), List({Options[0]}));
+    Context->SetArrayField(TEXT("target_unit_instance_ids"), {Targets[1], Targets[0]});
+    Request->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    Block(TEXT("All copies reordered together"), Board, TEXT("legal_candidate_refs"), List({Refs[1], Refs[0]}));
+    Request->SetArrayField(TEXT("options"), Options);
+    Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Context->SetArrayField(TEXT("target_unit_instance_ids"), {Targets[0]});
+    Block(TEXT("Damaged option and list do not undo payload binding"), Options[1]->AsObject(), TEXT("option_id"), Invalid);
+    Context->SetArrayField(TEXT("target_unit_instance_ids"), Targets);
+    Block(TEXT("Wrong entity"), Limits, TEXT("entity_kinds"), List({Invalid}));
+    Block(TEXT("Wrong maximum"), Limits, TEXT("maximum_selections"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("No preselection"), UI, TEXT("selected_entity_ids"), List({Targets[0]}));
+    Block(TEXT("Candidate order"), Limits, TEXT("candidate_option_ids"), List({Ids[1], Ids[0]}));
+    Block(TEXT("No stale board"), Board, TEXT("request_id"), Invalid);
+    Block(TEXT("No board preselection"), Board, TEXT("selected_or_acting_entity_ids"), List({Targets[0]}));
+    Block(TEXT("Board reference order"), Board, TEXT("legal_candidate_refs"), List({Refs[1], Refs[0]}));
+    Block(TEXT("No overlays"), Board, TEXT("measurement_overlays"), List({Invalid}));
+    Block(TEXT("No nested interactions"), View, TEXT("nested_interaction_requests"), List({Invalid}));
+    Block(TEXT("No proposal"), View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Context));
+    Block(TEXT("No paid use"), View, TEXT("public_stratagem_use_records"), List({Invalid}));
+    Block(TEXT("Grant history"), View->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject(), TEXT("transactions"), List({}));
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const auto Row = Options[I]->AsObject();
+        const auto Data = Row->GetObjectField(TEXT("payload"));
+        const auto Unit = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Targets[I]->AsString());
+        const auto Model = Models->GetObjectField(Unit->GetArrayField(TEXT("model_instance_ids"))[0]->AsString());
+        Block(TEXT("Mismatched reference kind"), Refs[I]->AsObject(), TEXT("reference_kind"), Invalid);
+        Block(TEXT("Mismatched reference ID"), Refs[I]->AsObject(), TEXT("reference_id"), Ids[1 - I]);
+        Block(TEXT("Mismatched label"), Row, TEXT("label"), Targets[1 - I]);
+        Block(TEXT("Changed ID"), Row, TEXT("option_id"), Invalid);
+        Block(TEXT("Changed sequence"), Data, TEXT("sequence_id"), MakeShared<FJsonValueString>(TEXT("attack-sequence:other")));
+        Block(TEXT("Wrong option binding"), Data, TEXT("target_unit_instance_id"), Targets[1 - I]);
+        Block(TEXT("Wrong option type"), Data, TEXT("submission_kind"), Invalid);
+        Block(TEXT("Additional payload"), Data, TEXT("weapon_instance_id"), Invalid);
+        Block(TEXT("Redacted card"), Unit->GetObjectField(TEXT("redaction")), TEXT("hidden"), MakeShared<FJsonValueBoolean>(true));
+        Block(TEXT("Wrong card"), Unit, TEXT("unit_display_name"), Invalid);
+        Block(TEXT("Missing members"), Unit, TEXT("model_instance_ids"), List({}));
+        Block(TEXT("Changed rules unit"), Model, TEXT("rules_unit_instance_id"), Targets[1 - I]);
+        Block(TEXT("Changed owner"), Model, TEXT("owner_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
+        Block(TEXT("Missing placed member"), Model, TEXT("state"), MakeShared<FJsonValueString>(TEXT("removed")));
+    }
+    TestTrue(TEXT("Restored delivery"), Read() && State.CurrentResolveTargets());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSplitHoldTest,
     "Warhammer.LiveCore.Unit.Shooting.SplitHold494", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreSplitHoldTest::RunTest(const FString&)

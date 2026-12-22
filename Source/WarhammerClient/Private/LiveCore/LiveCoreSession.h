@@ -63,6 +63,7 @@ struct FLiveCoreOption
     bool bRequiresHeroicCharge = false;
     bool bRequiresScoutGroup = false;
     bool bRequiresCleanse = false;
+    bool bRequiresResolveTarget = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -808,6 +809,21 @@ struct FLiveCoreHeroicOffer : FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreFrayBinding> IntoTheFray;
 };
 
+// A target-order decision names units, with no rifle or attack-pool binding.
+struct FLiveCoreResolveTargets
+{
+    struct FTarget
+    {
+        FString Id, OptionId, Name;
+        TArray<FString> ModelIds;
+    };
+    FString SessionId, GameId, ViewerId, RequestId, SequenceId, ShooterId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    FTarget Targets[2];
+    TArray<FLiveCoreShootingOffer::FPlacedMember> Board;
+};
+
 // One issued ground option in a paid interruption. TargetId is a candidate only.
 struct FLiveCoreHeroicCharge
 {
@@ -927,6 +943,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedRangerReaction,
     UnsupportedSnapGroups,
     UnsupportedNormalGroups,
+    UnsupportedResolveTargets,
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
     UnsupportedScoutArmour,
@@ -1063,6 +1080,8 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
     TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
+    TSharedPtr<const FLiveCoreResolveTargets> ResolveTargets;
+    const FLiveCoreResolveTargets* CurrentResolveTargets() const;
     TSharedPtr<const FLiveCoreHeroicCharge> HeroicCharge;
     const FLiveCoreHeroicCharge* CurrentHeroicCharge() const;
     TOptional<FLiveCoreHeroicChargeRoll> HeroicChargeRoll;
@@ -1300,6 +1319,7 @@ public:
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
     bool SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer);
+    bool SubmitResolveTarget(const FLiveCoreResolveTargets& Offer, int32 OptionIndex);
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
