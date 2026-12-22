@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 656a, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 656b, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,13 +14,13 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Play through the two-target declaration on the current HUD. Choose one target. Keep the rolls, allocate as requested, and let Core resolve the remaining target and weapon group automatically. Never submit an extra order or group decision.
-- [ ] Follow the acting player through any saves, allocations and return to B’s attacks. Keep the two defending squads’ models, wounds, rolls and casualties separate.
-- [ ] Verify the public histories and final board through the start of round three. Count only branches that occurred. Record remaining generic labels and any unsupported workflows.
+- [x] Play through the two-target declaration on the current HUD. Choose one target. Keep the rolls, allocate as requested, and let Core resolve the remaining target and weapon group automatically. Never submit an extra order or group decision.
+- [x] Follow the acting player through any saves, allocations and return to B’s attacks. Keep the two defending squads’ models, wounds, rolls and casualties separate.
+- [x] Verify the public histories and final board through the start of round three. Count only branches that occurred. Record remaining generic labels and any unsupported workflows.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game resolving Deep Strike first.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game resolving Deep Strike first.
 - [ ] **P5-MATRIX4-V1 — Resolve Scouts first.** [Prepare a fresh split game](../development/p5-split-outcomes-494.md#dedicated-game). Select Scouts, verify the first receipt, refresh and check the two views. Keep the rolls and answer only the issued allocation choices.
 - [ ] **P5-MATRIX4-V2 — Finish both attacks.** At the second rifle’s first hit, save both histories with [the second interval command](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks) before responding. Follow the next rifle through Core’s automatic selection. Inspect both target units and the three Movement choices. Leave Movement unanswered and [verify both histories](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks).
 
@@ -31,6 +31,18 @@ Codex runs both checks using the [Windows build and play procedure](../developme
 At `80326c5`, both independent source reviews and [1,875 automated checks](evidence/2026-12-22-p5splitend494-initial-native.json) passed. The separate packaged game at `95f61fa` reached round three on 2026-12-22 UTC. All five Scouts and two surviving Deep Strike models showed 2 of 2 wounds. The Deep Strike saves used generic reroll prompts and the defender choices used model IDs. The final history check failed with `wrong or incomplete player history`. This attempt [remains failed](evidence/2026-12-22-p5splitend494-initial-screen.json).
 
 Each player’s interval spanned 138 visible events (A 375 to 513, B 367 to 505). The pinned server limits replay to 128 even with a page size of 500. See [the cursor check](https://github.com/SobolGaming/Warhammer_40k_AI/blob/743670faed17002c2dfbb846c682e4aa34f8c23e/src/warhammer40k_core/adapters/server_sync.py#L239-L245) and [revision retention](https://github.com/SobolGaming/Warhammer_40k_AI/blob/743670faed17002c2dfbb846c682e4aa34f8c23e/src/warhammer40k_core/adapters/session_protocol.py#L56). The revised check saves a private page per viewer at the first hit on the second rifle. Verify both complete histories together through the same Movement choice. Use a new game and keep the earlier output.
+
+### Windows verification
+
+[PR #168](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/168) uses runtime `bf602fb1b25c794fce7bbaf61a7e0cd23f361b00` on Windows x64 with UE 5.8.3. Codex verified [all 1878 automated checks and both independent reviews](evidence/2026-12-22-p5splitend494-native.json) on 2026-12-22 UTC. B resolved Deep Strike first. The players kept 6 rolls between them. Core recorded 0 allocation choices and 51 decisions in total. Deep Strike lost 0 wounds and had 3 survivors. The Scouts lost 0 wounds and had 5 survivors. Both players had 5 CP and 0 VP at the start of round three. A left Movement unanswered. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,680,903 bytes. The executable SHA-256 is `068b1a55150b5c47838fb7ff0920745272744925904f85d8d8e78ebeb7130adc`. After the [dedicated game setup](../development/p5-split-outcomes-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5splitend494\bf602fb\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ALLOC1 — Identify the defending Scout by position and wounds
 

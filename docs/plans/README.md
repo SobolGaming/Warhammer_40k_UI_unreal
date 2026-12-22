@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-MATRIX4** in [PR #168](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/168) covers [Resolve both rifle attacks on Core 49.4](../development/p5-split-outcomes-494.md). The [first history check failed](evidence/2026-12-22-p5splitend494-initial-screen.json). Verification of the revised helper is pending.
+**P5-MATRIX4** in [PR #168](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/168) covers [Resolve both rifle attacks on Core 49.4](../development/p5-split-outcomes-494.md). The [first history check failed](evidence/2026-12-22-p5splitend494-initial-screen.json). [1878 automated checks](evidence/2026-12-22-p5splitend494-native.json) passed with the updated helper.
 
 **P5-ALLOC1** in [PR #167](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/167) covers [Scout damage allocation on Core 49.4](../development/p5-scout-allocation-494.md). [1866 automated checks](evidence/2026-12-22-p5alloc494-native.json) and [both screen checks](evidence/2026-12-22-p5alloc494-visible.json) passed.
 
