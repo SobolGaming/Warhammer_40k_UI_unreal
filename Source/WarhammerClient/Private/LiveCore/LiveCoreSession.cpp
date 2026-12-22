@@ -33,13 +33,28 @@ struct FLiveCoreStratagemBinding
 struct FLiveCoreRapidBinding
 {
     FLiveCoreStratagemBinding Proposal;
-    FString ModelId, Window;
+    FString ModelId, Window, BoardDigest, ArmyId;
 };
 
 struct FLiveCoreRapidPlacement
 {
     FString TargetRequest, Window, UnitId, ModelId;
     FString RequestId, Hash, Cursor;
+    FString SessionId, GameId, ArmyId, ProposalDigest, ContextDigest, BoardDigest, UseDigest, TargetResult;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    double Radius = 0;
+    FBox2D Bounds;
+    TArray<FLiveCoreModel> Placed;
+};
+
+// A new placement and a verified arrival are distinct outcomes. Neither is a command.
+struct FLiveCoreRapidCheckpoint
+{
+    FString RequestId, Hash, Cursor;
+    TSharedPtr<const FLiveCoreRapidIngressOffer> Target;
+    TSharedPtr<const FLiveCoreRapidPlacement> Previous;
+    TOptional<FLiveCoreDeploymentPose> Arrival;
 };
 
 struct FLiveCoreFrayBinding
@@ -1775,18 +1790,9 @@ bool ReserveDeadline(const TSharedPtr<FJsonObject>& Policy)
             Revision(Policy, TEXT("battle_round"), Round) && Round > 0);
 }
 
-// Ordinary reserve arrivals use the issued member order. No placed start,
-// stratagem-specific method, attached component or transport is inferred.
-bool ReserveArrivalContext(const TSharedPtr<FJsonObject>& Context, const FLiveCoreDeploymentRequest& Offer,
-    TArray<FString>& ModelIds)
+// Both ordinary and Rapid Ingress placements carry the declared reserve record.
+bool DeclaredReserve(const TSharedPtr<FJsonObject>& Reserve, const FLiveCoreDeploymentRequest& Offer)
 {
-    if (!IsString(Context, TEXT("step"), TEXT("move_units")) || Context->Values.Num() != 4 ||
-        !ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Offer.UnitId}) ||
-        !StringIds(Context, TEXT("model_instance_ids"), ModelIds) || ModelIds.IsEmpty() ||
-        ModelIds.Num() > FLiveCoreDeploymentRequest::MaxMembers) { return false; }
-    for (const auto& Id : ModelIds) { if (Id.TrimStartAndEnd().IsEmpty()) { return false; } }
-
-    const auto Reserve = Object(Context, TEXT("reserve_state"));
     bool bDestroyed = true, bLarge = true;
     int64 Points = 0;
     if (!IsString(Reserve, TEXT("unit_instance_id"), *Offer.UnitId) || Reserve->Values.Num() != 23 ||
@@ -1810,6 +1816,19 @@ bool ReserveArrivalContext(const TSharedPtr<FJsonObject>& Context, const FLiveCo
         if (!Null(Reserve, Key)) { return false; }
     }
     return true;
+}
+
+// Ordinary reserve arrivals use the issued member order. No placed start,
+// stratagem-specific method, attached component or transport is inferred.
+bool ReserveArrivalContext(const TSharedPtr<FJsonObject>& Context, const FLiveCoreDeploymentRequest& Offer,
+    TArray<FString>& ModelIds)
+{
+    if (!IsString(Context, TEXT("step"), TEXT("move_units")) || Context->Values.Num() != 4 ||
+        !ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Offer.UnitId}) ||
+        !StringIds(Context, TEXT("model_instance_ids"), ModelIds) || ModelIds.IsEmpty() ||
+        ModelIds.Num() > FLiveCoreDeploymentRequest::MaxMembers) { return false; }
+    for (const auto& Id : ModelIds) { if (Id.TrimStartAndEnd().IsEmpty()) { return false; } }
+    return DeclaredReserve(Object(Context, TEXT("reserve_state")), Offer);
 }
 
 constexpr const TCHAR* CombatDisembarkMode = TEXT("combat_disembark");
@@ -5544,6 +5563,32 @@ using FRow = TSharedPtr<FJsonObject>;
 constexpr const TCHAR* A = TEXT("player-a");
 constexpr const TCHAR* B = TEXT("player-b");
 constexpr const TCHAR* Placement = TEXT("submit_placement_proposal");
+constexpr const TCHAR* Shooting = TEXT("select_shooting_unit");
+
+// Compare only public board facts that persist across the interrupted turn.
+// The arrival may change the vehicle's pose and state. Interaction IDs change on every request.
+FString StableBoard(const FRow& View, const FString& Model)
+{
+    const auto Board = Object(View, TEXT("battlefield_view"));
+    const auto Authority = Object(Board, TEXT("authoritative"));
+    const auto Models = Object(Authority, TEXT("models_by_id"));
+    const auto VehicleRow = Object(Models, *Model);
+    FString Battlefield;
+    if (!VehicleRow || !String(Board, TEXT("battlefield_id"), Battlefield) || !SafeId(Battlefield)) { return {}; }
+    auto Stable = MakeShared<FJsonObject>();
+    Stable->Values = Authority->Values;
+    Stable->SetStringField(TEXT("battlefield_id"), Battlefield);
+    auto Members = MakeShared<FJsonObject>();
+    Members->Values = Models->Values;
+    auto Vehicle = MakeShared<FJsonObject>();
+    Vehicle->Values = VehicleRow->Values;
+    Vehicle->RemoveField(TEXT("pose"));
+    Vehicle->RemoveField(TEXT("state"));
+    Members->SetObjectField(Model, Vehicle);
+    Stable->SetObjectField(TEXT("models_by_id"), Members);
+    Stable->SetObjectField(TEXT("bounds"), Object(Board, TEXT("bounds")));
+    return OfferDigest(Stable);
+}
 
 // Recognize one public card in the dedicated game. The proposal does not enumerate
 // targets. Only Core decides legality, cost and when to continue B's Movement.
@@ -5562,7 +5607,8 @@ bool Vehicle(const FRow& View, const FRow& Models, const FLiveCoreState& State, 
         const FReserveCards Cards(View);
         const auto Card = Cards.Units.FindRef(Unit);
         const auto Detail = Cards.Models.FindRef(Model);
-        return Cards.Matches(Unit, A, {Model}) &&
+        double Radius;
+        return CenteredCircle(Row, Radius) && !Field(Row, TEXT("split_origin")) && Cards.Matches(Unit, A, {Model}) &&
             IsString(Card, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) &&
             IsString(Card, TEXT("unit_display_name"), TEXT("CORE Vehicle Monster")) &&
             IsString(Detail, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) &&
@@ -5602,7 +5648,7 @@ bool Payment(const FRow& View, const FRow& Context, const FLiveCoreRapidPlacemen
         Null(Use, TEXT("effect_selection")) && Null(Use, TEXT("effect_payload")) && ScoutCommandGrants(View, 4, Use);
 }
 
-TSharedPtr<const FLiveCoreRapidPlacement> ReadPlacement(const FRow& Envelope, const FRow& View, const FRow& Pending,
+TOptional<FLiveCoreDeploymentRequest> ReadPlacement(const FRow& Envelope, const FRow& View, const FRow& Pending,
     const FRow& Models, const FLiveCoreState& State, const FString& Game)
 {
     const auto Payload = Object(Pending, TEXT("payload"));
@@ -5643,21 +5689,119 @@ TSharedPtr<const FLiveCoreRapidPlacement> ReadPlacement(const FRow& Envelope, co
         !ScoringAlias(Next->Window, TEXT("view-window-")) ||
         !ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Next->UnitId}) ||
         !ExactStrings(Context, TEXT("model_instance_ids"), {*Next->ModelId}) ||
-        !IsString(Reserve, TEXT("unit_instance_id"), *Next->UnitId) || !IsString(Reserve, TEXT("player_id"), A) ||
-        !IsString(Reserve, TEXT("reserve_kind"), TEXT("strategic_reserves")) ||
-        !IsString(Reserve, TEXT("reserve_origin"), TEXT("declare_battle_formations")) ||
-        !IsString(Reserve, TEXT("status"), TEXT("in_reserves")) || !Null(Reserve, TEXT("arrived_battle_round")) ||
-        !Null(Reserve, TEXT("arrived_phase")) || !ExactStrings(Reserve, TEXT("embarked_unit_instance_ids"), {}) ||
         !IsString(Board, TEXT("request_id"), *Next->RequestId) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Next->UnitId}) ||
         !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Board, TEXT("measurement_overlays"), {}) ||
         !ExactStrings(Board, TEXT("path_overlays"), {}) || !Payment(View, Context, *Next, Result)) { return {}; }
-    // Validate only the issued descriptor. Never expose an editable Deployment.
-    FLiveCoreDeploymentRequest Descriptor;
-    Descriptor.Action = ELiveCoreGroundAction::StrategicReserves;
-    Descriptor.UnitId = Next->UnitId;
-    if (!GroundInteraction(Pending, (*Options)[0]->AsObject(), Descriptor)) { return {}; }
-    return Next;
+    FLiveCoreDeploymentRequest Offer;
+    Offer.Action = ELiveCoreGroundAction::StrategicReserves;
+    Offer.UnitId = Next->UnitId;
+    Offer.RequestId = Next->RequestId;
+    Offer.PlayerId = A;
+    Offer.GameId = Next->GameId = Game;
+    Offer.SessionId = Next->SessionId = State.SessionId;
+    Offer.ArmyId = Next->ArmyId = DisclosedArmyId(State, A);
+    Offer.Revision = Next->Revision = State.ProjectionRevision;
+    Offer.ProposalDigest = Next->ProposalDigest = Digest;
+    Next->TargetResult = Result;
+    Next->ContextDigest = OfferDigest(Context);
+    Next->UseDigest = OfferDigest(Object(Context, TEXT("stratagem_use")));
+    Next->BoardDigest = StableBoard(View, Next->ModelId);
+    Next->ProjectionVersion = State.ProjectionVersion;
+    Next->Bounds = State.BoardBoundsInches;
+    Next->Placed = State.Models;
+    if (!SafeId(Offer.SessionId) || !SafeId(Offer.ArmyId) || Next->BoardDigest.IsEmpty() ||
+        !DeclaredReserve(Reserve, Offer) || !GroundInteraction(Pending, (*Options)[0]->AsObject(), Offer) ||
+        !CenteredCircle(Object(Models, *Next->ModelId), Next->Radius)) { return {}; }
+    Offer.Members.Add(FLiveCoreDeploymentMember{Next->ModelId, Next->Radius});
+    Offer.RapidPlacement = Next;
+    if (!Offer.HasPlacementContext()) { return {}; }
+    return Offer;
+}
+
+bool Current(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer)
+{
+    const auto& Bound = Offer.RapidPlacement;
+    const auto& Points = State.PublicPoints;
+    const auto& Turn = State.BattleTurn;
+    if (!Bound || State.RapidPlacement != Bound || !Offer.HasPlacementContext() ||
+        State.bCanReconcile || State.bDisplayDeclineSnapshot || State.FinalResult || !State.Options.IsEmpty() ||
+        State.Shooting || State.Melee || State.CurrentDecline() || !Exact(State.Phase, TEXT("battle / movement")) ||
+        !Points || Points->CommandA != 3 || Points->CommandB != 4 || Points->Revision != Offer.Revision ||
+        Points->ProjectionVersion != Bound->ProjectionVersion || !Exact(Points->SessionId, Offer.SessionId) ||
+        !Exact(Points->ViewerPlayerId, A) || !Turn || Turn->Round != 2 || !Exact(Turn->TurnPlayerId, B) ||
+        !Exact(Turn->ActorId, A) || !Exact(Turn->ViewerId, A) || !Exact(Turn->SessionId, Offer.SessionId) ||
+        !Exact(Turn->RequestId, Offer.RequestId) || !Exact(Turn->RequestType, Placement) ||
+        !Exact(Turn->Phase, State.Phase) || Turn->Presentation != State.DecisionPresentation ||
+        Turn->Revision != Offer.Revision || Turn->ProjectionVersion != Bound->ProjectionVersion ||
+        State.ProjectionVersion != Bound->ProjectionVersion || State.UnplacedModelCount != 1 ||
+        State.Models.Num() != Bound->Placed.Num() || !(State.BoardBoundsInches == Bound->Bounds) ||
+        !Exact(DisclosedArmyId(State, A), Offer.ArmyId)) { return false; }
+    for (int32 Index = 0; Index < State.Models.Num(); ++Index)
+    {
+        const auto& Now = State.Models[Index];
+        const auto& Prior = Bound->Placed[Index];
+        if (!Exact(Now.Id, Prior.Id) || !Exact(Now.OwnerPlayerId, Prior.OwnerPlayerId) ||
+            !Exact(Now.PlacedUnitId, Prior.PlacedUnitId) || Now.Wounds.IsSet() != Prior.Wounds.IsSet() ||
+            (Now.Wounds && (Now.Wounds->Starting != Prior.Wounds->Starting || Now.Wounds->Remaining != Prior.Wounds->Remaining)) ||
+            Now.PositionInches != Prior.PositionInches || Now.FacingDegrees != Prior.FacingDegrees ||
+            Now.RadiusInches != Prior.RadiusInches || !(Now.Ellipse == Prior.Ellipse) || !(Now.Rectangle == Prior.Rectangle))
+        { return false; }
+    }
+    return true;
+}
+
+bool Follows(const FLiveCoreRapidCheckpoint& Expected, const FRow& Envelope, const FRow& View,
+    const FRow& Models, const FLiveCoreState& Candidate)
+{
+    if (!Exact(Candidate.ViewerPlayerId, A) || !Exact(Candidate.RequestId, Expected.RequestId) ||
+        !IsString(Envelope, TEXT("projection_state_hash"), *Expected.Hash) ||
+        !IsString(Envelope, TEXT("event_cursor"), *Expected.Cursor) || !Candidate.BattleTurn ||
+        !Candidate.PublicPoints || Candidate.PublicPoints->CommandA != 3 || Candidate.PublicPoints->CommandB != 4)
+    { return false; }
+    const auto& Next = Candidate.RapidPlacement;
+    if (Expected.Target)
+    {
+        const auto& Paid = *Expected.Target->Reserve;
+        return Next && Exact(Next->TargetRequest, Expected.Target->RequestId) && Exact(Next->Window, Paid.Window) &&
+            Exact(Next->UnitId, Paid.Proposal.Target.UnitId) && Exact(Next->ModelId, Paid.ModelId) && Exact(Next->ArmyId, Paid.ArmyId) &&
+            Exact(Next->BoardDigest, Paid.BoardDigest);
+    }
+    if (!Expected.Previous) { return false; }
+    const auto& Prior = *Expected.Previous;
+    if (!IsString(Envelope, TEXT("game_id"), *Prior.GameId) || !Exact(Candidate.SessionId, Prior.SessionId) ||
+        !Exact(DisclosedArmyId(Candidate, A), Prior.ArmyId)) { return false; }
+    if (!Expected.Arrival)
+    {
+        // Core issues a different request. The entire paid use (including its source
+        // aliases and debit), reserve record and physical board must be unchanged.
+        return Next && !Exact(Next->RequestId, Prior.RequestId) && Exact(Next->ContextDigest, Prior.ContextDigest) &&
+            Exact(Next->BoardDigest, Prior.BoardDigest);
+    }
+    const auto Pending = Object(View, TEXT("pending_decision"));
+    const auto VehicleRow = Object(Models, *Prior.ModelId);
+    const auto Pose = Object(VehicleRow, TEXT("pose"));
+    const auto& Reviewed = *Expected.Arrival;
+    const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    bool bParameterized = true;
+    FVector Point;
+    double Facing;
+    if (Next || Candidate.Deployment || Candidate.DecisionPresentation != ELiveCoreDecisionPresentation::OtherActor ||
+        !Exact(Candidate.RequestType, Shooting) || !Exact(Candidate.Phase, TEXT("battle / shooting")) ||
+        Candidate.BattleTurn->Round != 2 || !Exact(Candidate.BattleTurn->TurnPlayerId, B) ||
+        !Exact(Candidate.BattleTurn->ActorId, B) || !Boolean(Pending, TEXT("is_parameterized"), bParameterized) ||
+        bParameterized || !Array(Pending, TEXT("options"), Options) || Options->IsEmpty() ||
+        !Null(View, TEXT("pending_proposal")) || !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
+        Candidate.UnplacedModelCount || Candidate.Models.Num() != 14 ||
+        !Exact(StableBoard(View, Prior.ModelId), Prior.BoardDigest) ||
+        !MatchesUnitLocation(VehicleRow, ELiveCoreUnitLocation::Battlefield, FString()) ||
+        !Position(Object(Pose, TEXT("position")), Point) || !Number(Pose, TEXT("facing_degrees"), Facing) ||
+        Point != FVector(Reviewed.PositionInches.X, Reviewed.PositionInches.Y, 0) || Facing != Reviewed.FacingDegrees ||
+        !Array(View, TEXT("public_stratagem_use_records"), Records) || Records->Num() != 1 ||
+        (*Records)[0]->Type != EJson::Object) { return false; }
+    const auto Use = (*Records)[0]->AsObject();
+    return Exact(OfferDigest(Use), Prior.UseDigest) && ScoutCommandGrants(View, 4, Use);
 }
 }
 
@@ -5710,12 +5854,17 @@ TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngressOffer(const Rapid::FRow
         !ExactStrings(Spec, TEXT("excluded_faction_keywords"), {}) || Spec->Values.Num() != 8) { return {}; }
     auto Offer = MakeShared<FLiveCoreRapidIngressOffer>();
     FString Unit, Model;
+    const FString ArmyId = DisclosedArmyId(State, Rapid::A);
     if (Exact(State.SessionId, SessionId) && State.PublicPoints && State.PublicPoints->CommandA == 4 && State.PublicPoints->CommandB == 4 &&
         ExactStrings(View, TEXT("public_stratagem_use_records"), {}) && ScoutCommandGrants(View, 4) &&
-        Rapid::Vehicle(View, Models, State, Unit, Model))
+        Rapid::Vehicle(View, Models, State, Unit, Model) && SafeId(ArmyId))
     {
-        Offer->Reserve = MakeShared<FLiveCoreRapidBinding>(FLiveCoreRapidBinding{
-            {Context, Catalog, {Unit, static_cast<int32>(Cost)}}, Model, Window});
+        const FString BoardDigest = Rapid::StableBoard(View, Model);
+        if (!BoardDigest.IsEmpty())
+        {
+            Offer->Reserve = MakeShared<FLiveCoreRapidBinding>(FLiveCoreRapidBinding{
+                {Context, Catalog, {Unit, static_cast<int32>(Cost)}}, Model, Window, BoardDigest, ArmyId});
+        }
     }
     Offer->SessionId = SessionId;
     Offer->ViewerId = State.ViewerPlayerId;
@@ -9372,6 +9521,16 @@ const TCHAR* FLiveCoreDeploymentRequest::FallBackLabel() const
 
 bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 {
+    if (RapidPlacement)
+    {
+        const auto& Paid = *RapidPlacement;
+        if (!IsStrategicReserves() || ArrivalMethods || Members.Num() != 1 || !Members[0].HasSupport() ||
+            !Exact(PlayerId, Rapid::A) || !Exact(GameId, Paid.GameId) || !Exact(ArmyId, Paid.ArmyId) ||
+            !Exact(SessionId, Paid.SessionId) || !Exact(RequestId, Paid.RequestId) || Revision != Paid.Revision ||
+            !Exact(UnitId, Paid.UnitId) || !Exact(ProposalDigest, Paid.ProposalDigest) ||
+            !Exact(Members[0].ModelId, Paid.ModelId) || Members[0].RadiusInches != Paid.Radius ||
+            Paid.ProjectionVersion == 0 || Paid.BoardDigest.IsEmpty() || Paid.ContextDigest.IsEmpty()) { return false; }
+    }
     if (bCombatDisembarkOffered != IsTacticalDisembark()) { return false; }
     if (IsDisembark())
     {
@@ -9499,7 +9658,8 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 
 bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other) const
 {
-    return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
+    return Action == Other.Action && RapidPlacement == Other.RapidPlacement &&
+        ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         ArrivalMethods.IsValid() == Other.ArrivalMethods.IsValid() && RequiresArrivalChoice() == Other.RequiresArrivalChoice() &&
         (!ArrivalMethods || Exact(ArrivalMethods->BoardDigest, Other.ArrivalMethods->BoardDigest)) &&
@@ -14015,7 +14175,7 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
-    TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
+    TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile, const FLiveCoreRapidCheckpoint* Ingress)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     TSharedPtr<FJsonObject> O;
@@ -14285,8 +14445,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 // A reaction is never an ordinary active-player arrival, even if its payment is malformed.
                 if (Parameterized && Exact(Candidate.SessionId, SessionId))
-                { Candidate.RapidPlacement = Rapid::ReadPlacement(O, P, Pending, Models, Candidate, ExpectedGameId); }
-                Candidate.DecisionPresentation = Candidate.RapidPlacement ? ELiveCoreDecisionPresentation::RapidIngressPlacement :
+                {
+                    Candidate.Deployment = Rapid::ReadPlacement(O, P, Pending, Models, Candidate, ExpectedGameId);
+                    if (Candidate.Deployment) { Candidate.RapidPlacement = Candidate.Deployment->RapidPlacement; }
+                }
+                Candidate.DecisionPresentation = Candidate.RapidPlacement ? ELiveCoreDecisionPresentation::Deployment :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
             else if (Exact(Candidate.RequestType, TEXT("submit_deployment_placement")) ||
@@ -14861,6 +15024,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Candidate.RapidPlacement && !Candidate.BattleTurn)
             {
                 Candidate.RapidPlacement.Reset();
+                Candidate.Deployment.Reset();
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
             if (Candidate.InsaneBravery && !Candidate.BattleTurn)
@@ -14927,6 +15091,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             (!History->Choice.bHitDecline || Candidate.HitRoll.IsSet() || Candidate.WoundRoll.IsSet()) &&
             (!History->Choice.bChargeDecline || bNextMovement) && (!History->Choice.bFightUse || bNextFight)
             ? LiveCoreAttackOutcome::NextDecisionDigest(O, History->Range) : FString();
+    }
+    if (Ingress && (Profile != ECoreProfile::Core494 || NewRevision != OutState.SessionRevision ||
+        !Rapid::Follows(*Ingress, O, P, Models, Candidate)))
+    {
+        OutError = TEXT("Core recorded Rapid Ingress. The payment, vehicle or next decision did not match. Refresh to check again.");
+        return false;
     }
     if (OutCompletedView) { *OutCompletedView = MoveTemp(Completed); }
     Candidate.Error = Candidate.RecordedCommandError;
@@ -15009,9 +15179,59 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
     State.PublicArmyRosters.Reset();
 }
 
+// A 422 command outcome can be a recorded attempt. Its metadata has no pending
+// decision. Only the new projection can supply the replacement editor.
+static bool ReadIngressReceipt(const FLiveCoreRapidPlacement& Previous, const Rapid::FRow& Receipt,
+    const Rapid::FRow& Metadata, const Rapid::FRow& Lifecycle, int32 HttpStatus, FOutcome& Outcome)
+{
+    if (!Outcome.bCommitted || Outcome.Revision <= Previous.Revision || !Exact(Previous.GameId, Outcome.GameId) ||
+        !IsString(Object(Receipt, TEXT("event_range")), TEXT("from_cursor"), *Previous.Cursor) ||
+        !IsString(Metadata, TEXT("session_state"), TEXT("active")) || !Null(Metadata, TEXT("terminal_reason")) ||
+        !IsString(Lifecycle, TEXT("stage"), TEXT("battle")) ||
+        !String(Metadata, TEXT("projection_state_hash"), Outcome.PlacementHash) || !FightHexId(Outcome.PlacementHash) ||
+        !String(Metadata, TEXT("event_cursor"), Outcome.PlacementCursor) ||
+        !LiveCoreAttackOutcome::Cursor(Outcome.PlacementCursor) || Exact(Outcome.PlacementCursor, Previous.Cursor))
+    { return false; }
+    if (Outcome.bAccepted)
+    {
+        if (HttpStatus != 200 || !IsString(Lifecycle, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
+            !IsString(Lifecycle, TEXT("actor_id"), Rapid::B) || !IsString(Lifecycle, TEXT("decision_type"), Rapid::Shooting) ||
+            !String(Lifecycle, TEXT("pending_request_id"), Outcome.PlacementRequest) || !Null(Lifecycle, TEXT("payload")))
+        { return false; }
+    }
+    else
+    {
+        const auto Payload = Object(Lifecycle, TEXT("payload"));
+        FString Result;
+        const TArray<TSharedPtr<FJsonValue>>* Errors = nullptr;
+        if (HttpStatus != 422 || !Exact(Outcome.Code, TEXT("proposal_invalid")) ||
+            !IsString(Lifecycle, TEXT("status_kind"), TEXT("invalid")) || !Null(Lifecycle, TEXT("pending_request_id")) ||
+            !Null(Lifecycle, TEXT("actor_id")) || !Null(Lifecycle, TEXT("decision_type")) ||
+            !String(Payload, TEXT("phase_body_status"), Outcome.ReturnedPlacementStatus) ||
+            !Exact(Outcome.ReturnedPlacementStatus, TEXT("rapid_ingress_placement_invalid")) ||
+            !IsString(Payload, TEXT("game_id"), *Previous.GameId) || !MatchesInteger(Payload, TEXT("battle_round"), 2) ||
+            !IsString(Payload, TEXT("phase"), TEXT("movement")) || !IsString(Payload, TEXT("player_id"), Rapid::A) ||
+            !IsString(Payload, TEXT("active_player_id"), Rapid::B) || !IsString(Payload, TEXT("unit_instance_id"), *Previous.UnitId) ||
+            !IsString(Payload, TEXT("proposal_kind"), TEXT("strategic_reserves_placement")) ||
+            !IsString(Payload, TEXT("placement_kind"), TEXT("strategic_reserves")) ||
+            !IsString(Payload, TEXT("request_id"), *Previous.RequestId) ||
+            !String(Payload, TEXT("result_id"), Result) || !ScoringAlias(Result, TEXT("view-result-")) ||
+            Exact(Result, Previous.TargetResult) || !String(Payload, TEXT("next_request_id"), Outcome.PlacementRequest) ||
+            !Array(Payload, TEXT("violations"), Errors) || Errors->IsEmpty()) { return false; }
+        for (const auto& Value : *Errors)
+        {
+            const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+            if (!Null(Row, TEXT("model_instance_id")) && !IsString(Row, TEXT("model_instance_id"), *Previous.ModelId))
+            { return false; }
+        }
+    }
+    return ScoringAlias(Outcome.PlacementRequest, TEXT("view-request-")) &&
+        !Exact(Outcome.PlacementRequest, Previous.RequestId) && !Exact(Outcome.PlacementRequest, Previous.TargetRequest);
+}
+
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId, const FString& SessionId,
     int64 ExpectedRevision, bool bAdministrator, const FString& Operation, FOutcome& OutOutcome, FString& OutError,
-    const FString& ExpectedViewerPlayerId, bool bHitDecline, ECoreProfile Profile)
+    const FString& ExpectedViewerPlayerId, bool bHitDecline, ECoreProfile Profile, const FLiveCoreRapidPlacement* Ingress)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     E01::FOutcome Parsed; E01::FReadError Error;
@@ -15072,7 +15292,15 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         // This is returned lifecycle status; an uncommitted result can retain older status.
         const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
         const auto LifecycleMessage = Field(Lifecycle, TEXT("message"));
-        if (Profile == ECoreProfile::Core494 && !bAdministrator && Candidate.bAccepted &&
+        if (Ingress && (Profile != ECoreProfile::Core494 || bAdministrator || !Exact(ExpectedViewerPlayerId, Rapid::A) ||
+            !Exact(Operation, TEXT("submit_parameterized_decision")) || !Exact(Ingress->SessionId, SessionId) ||
+            ExpectedRevision != Ingress->Revision ||
+            !ReadIngressReceipt(*Ingress, Parsed.Json, Metadata, Lifecycle, HttpStatus, Candidate)))
+        {
+            OutError = TEXT("Rapid Ingress placement receipt does not match the reviewed attempt or next decision.");
+            return false;
+        }
+        if (!Ingress && Profile == ECoreProfile::Core494 && !bAdministrator && Candidate.bAccepted &&
             Exact(Operation, TEXT("submit_parameterized_decision")) && Exact(ExpectedViewerPlayerId, Rapid::A) &&
             IsString(Metadata, TEXT("session_state"), TEXT("active")) && Null(Metadata, TEXT("terminal_reason")) &&
             IsString(Lifecycle, TEXT("status_kind"), TEXT("waiting_for_decision")) && IsString(Lifecycle, TEXT("stage"), TEXT("battle")) &&
@@ -15091,14 +15319,15 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         { OutError = TEXT("Returned lifecycle violation code is invalid."); return false; }
         // A recorded Movement placement failure reports rows directly on the lifecycle payload.
         // Only the code and message are for display. Do not expose the optional blocker IDs.
-        const bool bArrivalFailure = HttpStatus == 422 && Parsed.bCommitted && !Parsed.bAccepted &&
+        const bool bArrivalFailure = (Ingress && !Candidate.bAccepted) ||
+            (HttpStatus == 422 && Parsed.bCommitted && !Parsed.bAccepted &&
             !bAdministrator && Exact(Operation, TEXT("submit_parameterized_decision")) &&
             Exact(Candidate.Code, TEXT("proposal_invalid")) &&
             (IsString(Payload, TEXT("phase_body_status"), TEXT("disembark_placement_invalid")) ||
                 (IsString(Payload, TEXT("phase_body_status"), TEXT("reinforcement_placement_invalid")) &&
                     (IsString(Payload, TEXT("placement_kind"), TEXT("deep_strike")) ||
                         IsString(Payload, TEXT("placement_kind"), TEXT("strategic_reserves"))))) &&
-            IsString(Payload, TEXT("active_player_id"), *ExpectedViewerPlayerId);
+            IsString(Payload, TEXT("active_player_id"), *ExpectedViewerPlayerId));
         const auto ValidationValue = Field(Payload, bArrivalFailure ? TEXT("violations") : TEXT("proposal_validation"));
         if (ValidationValue.IsValid() && ValidationValue->Type != EJson::Null)
         {
@@ -15140,6 +15369,8 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
     else
     {
         TArray<FString> Details;
+        if (!Outcome.ReturnedPlacementStatus.IsEmpty())
+        { Details.Add(Outcome.ReturnedPlacementStatus); }
         if (!Outcome.ReturnedLifecycleMessage.IsEmpty())
         { Details.Add(TEXT("Returned lifecycle status: ") + Outcome.ReturnedLifecycleMessage); }
         for (const auto& Violation : Outcome.ReturnedViolations)
@@ -15342,6 +15573,7 @@ const FLiveCoreStratagemTarget* ReviewableRapidIngress(const FLiveCoreState& Sta
     const auto& Reserve = *Offer->Reserve;
     const auto& Target = Reserve.Proposal.Target;
     if (Target.Cost != 1 || !SafeId(Target.UnitId) || !IsString(Reserve.Proposal.Context, TEXT("game_id"), *Offer->GameId) ||
+        Reserve.BoardDigest.IsEmpty() || !Exact(Reserve.ArmyId, DisclosedArmyId(State, Rapid::A)) ||
         State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
         { return Model.Id == Reserve.ModelId || Model.PlacedUnitId == Target.UnitId; })) { return nullptr; }
     return &Target;
@@ -17093,6 +17325,10 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
         PendingCommand.IsSet() || ActiveRequest.IsValid()) { return false; }
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment.IsSet() ||
         !State.Deployment->Matches(Offer) || !Exact(State.RequestType, Offer.DecisionType()) ||
+        ((State.RapidPlacement || Offer.RapidPlacement) &&
+            (Profile != LiveCoreProtocol::ECoreProfile::Core494 || !bPlayerMode || ExpectedRapidPlacement ||
+             !Exact(VerifiedGameId, Offer.GameId) || Choice != ELiveCorePlacementChoice::Offered ||
+             !Rapid::Current(State, Offer))) ||
         ((Offer.IsRectangularAdvance() || Offer.IsEllipticalAdvance()) &&
             (VerifiedGameId.IsEmpty() || !Exact(VerifiedGameId, Offer.GameId))) ||
         (Offer.bTwoReachable && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
@@ -17112,6 +17348,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses, Choice);
     if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed action could not be encoded.")); return false; }
     Command.Deployment = Offer;
+    if (Offer.RapidPlacement) { Command.RapidPose = Poses[0]; }
     // Preserve the receipt check if a rejected draft no longer matches the board.
     Command.bArrivalMethods = Offer.ArrivalMethods.IsValid();
     Command.bPairMove = Offer.bTwoReachable;
@@ -17150,13 +17387,14 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     LiveCoreProtocol::FOutcome Outcome; FString Error;
     if (!LiveCoreProtocol::ReadOutcome(Text, Status, Retained.Id, State.SessionId, Retained.ExpectedRevision,
         bAdministrator, Retained.Operation, Outcome, Error, Retained.ViewerPlayerId,
-        Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline, Profile))
+        Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline, Profile,
+        Retained.Deployment ? Retained.Deployment->RapidPlacement.Get() : nullptr))
     { MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Error), false); return; }
     if (Outcome.bError)
     {
         State.bLastCommandHasOutcome = false; State.LastOutcomeCode = Outcome.Code;
         const FString Diagnostic = ErrorText(Status, Outcome.Code, Outcome.Message);
-        const bool bInvalidDeployment = Retained.Deployment.IsSet() && Status == 422 && Exact(Outcome.Code, TEXT("proposal_invalid"));
+        const bool bInvalidDeployment = Retained.Deployment.IsSet() && !Retained.RapidPose && Status == 422 && Exact(Outcome.Code, TEXT("proposal_invalid"));
         // Core 49.3 journals committed commands before publishing them. Only an
         // explicit replay returning the same unbound rejection can start this
         // read. Remain UNKNOWN with the original body until scope is revalidated.
@@ -17334,13 +17572,22 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         History.Emplace();
         History->Choice = *Retained.RollChoice;
     }
-    if (Retained.RapidTarget)
+    if (Retained.RapidTarget || Retained.RapidPose)
     {
-        const auto& Reserve = *Retained.RapidTarget->Reserve;
-        ExpectedRapidPlacement = MakeShared<FLiveCoreRapidPlacement>(FLiveCoreRapidPlacement{
-            Retained.RapidTarget->RequestId, Reserve.Window, Reserve.Proposal.Target.UnitId, Reserve.ModelId,
-            Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.PlacementCursor});
-        State.Status = TEXT("Core accepted Rapid Ingress. Checking A's payment and pending placement.");
+        auto Expected = MakeShared<FLiveCoreRapidCheckpoint>();
+        Expected->RequestId = Outcome.PlacementRequest;
+        Expected->Hash = Outcome.PlacementHash;
+        Expected->Cursor = Outcome.PlacementCursor;
+        Expected->Target = Retained.RapidTarget;
+        if (Retained.RapidPose)
+        {
+            Expected->Previous = Retained.Deployment->RapidPlacement;
+            if (Outcome.bAccepted) { Expected->Arrival = Retained.RapidPose; }
+        }
+        ExpectedRapidPlacement = Expected;
+        State.Status = Retained.RapidTarget ? TEXT("Core accepted Rapid Ingress. Checking A's payment and pending placement.") :
+            Outcome.bAccepted ? TEXT("Checking the arrival and B's Shooting choice.") :
+            TEXT("Core recorded an invalid placement. Checking the replacement request.");
     }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
@@ -17381,24 +17628,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
-        History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile))
+        History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get()))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
-    if (ExpectedRapidPlacement)
-    {
-        const auto& Expected = *ExpectedRapidPlacement;
-        const auto& Actual = Candidate.RapidPlacement;
-        if (!Actual || Candidate.SessionRevision != State.SessionRevision ||
-            !Exact(Actual->TargetRequest, Expected.TargetRequest) || !Exact(Actual->Window, Expected.Window) ||
-            !Exact(Actual->UnitId, Expected.UnitId) || !Exact(Actual->ModelId, Expected.ModelId) ||
-            !Exact(Actual->RequestId, Expected.RequestId) || !Exact(Actual->Hash, Expected.Hash) ||
-            !Exact(Actual->Cursor, Expected.Cursor))
-        {
-            // Retain the accepted outcome. Refresh can repeat only this read.
-            Fail(TEXT("Core accepted Rapid Ingress, but the payment or pending placement could not be verified. Refresh to check again."));
-            return;
-        }
-        ExpectedRapidPlacement.Reset();
-    }
+    ExpectedRapidPlacement.Reset();
     if (State.bUnknown)
     {
         // Never publish a different offer, actor or revision as evidence that
@@ -17461,6 +17693,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
     State.Status = bMissingHeroicRoll ? TEXT("Core accepted the interrupted Charge selection. Roll history unavailable.") :
         bMissingShock ? TEXT("Core accepted the action. Battle-shock history unavailable.") :
         State.FinalResult.IsSet() ? TEXT("Game complete. The final board is read-only.") :
+        State.RapidPlacement && !State.RecordedCommandError.IsEmpty()
+            ? TEXT("Core recorded an invalid placement. Enter a new pose and review it. No additional CP.") :
         !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
         State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.AcceptedActionCount > 0
             ? TEXT("Core accepted the player action. Authoritative state refreshed.")

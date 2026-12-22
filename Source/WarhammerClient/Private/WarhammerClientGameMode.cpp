@@ -653,7 +653,7 @@ public:
                         if (ReviewingStratagem.MatchesRapidIngress(V)) { return FText::FromString(TEXT("Review Rapid Ingress")); }
                         return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Rapid Ingress"));
                     }
-                    if (V.RapidPlacement) { return FText::FromString(TEXT("Rapid Ingress   /   Placement pending")); }
+                    if (V.RapidPlacement) { return FText::FromString(TEXT("Rapid Ingress   /   Place vehicle")); }
                     if (V.HeroicIntervention)
                     {
                         if (ReviewingStratagem.MatchesIntoTheFray(V)) { return FText::FromString(TEXT("Review Into the Fray")); }
@@ -788,16 +788,13 @@ public:
                                 TEXT("B's Command phase. Insane Bravery automatically passes a Battle-shock test for a base cost of %d CP.\n")
                                 TEXT("Only the free decline is available here."), Offer.BaseCost));
                         }
-                        case ELiveCoreDecisionPresentation::RapidIngressPlacement:
-                            return FText::FromString(TEXT("A spent 1 CP on CORE Vehicle Monster. It remains in Strategic Reserves.\n")
-                                TEXT("A must place it before B can continue. This client cannot submit that placement."));
                         case ELiveCoreDecisionPresentation::RapidIngress:
                             if (!LiveCoreProtocol::CanDeclineRapidIngress(Value)) { return FText::GetEmpty(); }
                             if (ReviewingStratagem.MatchesRapidIngress(Value))
                             {
                                 return FText::FromString(TEXT("Propose CORE Vehicle Monster from Strategic Reserves?\n")
                                     TEXT("If Core accepts, you spend 1 CP now, before placement.\n")
-                                    TEXT("Placement is required. This client cannot submit it. The game will stop here."));
+                                    TEXT("You must then place the vehicle before B can continue."));
                             }
                             if (ReviewingStratagem.Matches(Value))
                             {
@@ -807,8 +804,7 @@ public:
                             if (LiveCoreProtocol::ReviewableRapidIngress(Value))
                             {
                                 return FText::FromString(TEXT("End of B's Movement. Decline for free or propose CORE Vehicle Monster.\n")
-                                    TEXT("Core checks the target. Acceptance spends 1 CP before a required placement ")
-                                    TEXT("this client cannot submit."));
+                                    TEXT("Core checks the target. Acceptance spends 1 CP before a required placement."));
                             }
                             return FText::FromString(FString::Printf(
                                 TEXT("End of B's Movement. A may decline for 0 CP.\n")
@@ -881,6 +877,11 @@ public:
                             }
                             return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.RapidPlacement)
+                            {
+                                return FText::FromString(TEXT("CORE Vehicle Monster   /   1 CP already spent. B waits.\n")
+                                    TEXT("Pick or type X/Y in inches and facing in degrees. Review the advisory preview, then confirm. Core checks placement."));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRapidDisembark())
                             {
                                 return FText::FromString(FString::Printf(TEXT("Rapid Disembark from %s after a Normal Move\nPick or type X/Y in inches, then enter facing in degrees. Core checks the position. Success ends this passenger's activation."),
@@ -3276,6 +3277,7 @@ private:
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.RequiresArrivalChoice() && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
             : Draft.PlacementChoice() == ELiveCorePlacementChoice::DeepStrike ? TEXT("Deep Strike")
+            : Offer.RapidPlacement ? TEXT("Rapid Ingress placement")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsConsolidate() ? TEXT("Consolidate")

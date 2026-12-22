@@ -10781,22 +10781,19 @@ bool FLiveCoreRapidIngress494Test::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidTarget494Test,
-    "Warhammer.LiveCore.Unit.Movement.RapidTarget494", LiveSessionTestFlags)
-bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
+namespace LiveCoreRapidTest
 {
-    using namespace LiveCoreProtocol;
-    TSharedPtr<FJsonObject> Root;
-    FLiveCoreState State;
-    if (!LiveCoreRapidTest::Build(*this, Root, State)) { return false; }
-    auto View = Root->GetObjectField(TEXT("projection"));
-    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
-    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
-    const FString Unit = TEXT("army-alpha:strategic-reserve-unit");
-    const FString Model = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
-    const auto Reserve = Models->GetObjectField(Model);
-    const auto Card = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Model);
-    const auto Squad = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit);
+bool Prepare(FAutomationTestBase& Test, const TSharedPtr<FJsonObject>& Root, TSharedPtr<FJsonObject>& LedgerA)
+{
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    FString Text;
+    TSharedPtr<FJsonObject> Example;
+    E01::FReadError Error;
+    if (!LoadSelected(Test, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), Text) ||
+        !E01::ParseObject(Text, Example, Error)) { return false; }
+    View->SetField(TEXT("public_army_rosters"), Example->TryGetField(TEXT("public_army_rosters")));
     // Synthetic snapshot. Deep Strike has arrived. No local placement is attempted.
     const auto Pose = Models->GetObjectField(TEXT("army-alpha:scout-redeploy-unit:core-intercessor-like:001"))->GetObjectField(TEXT("pose"));
     for (const auto& Pair : Models->Values)
@@ -10807,7 +10804,6 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
         Member->SetObjectField(TEXT("pose"), Pose);
     }
     View->SetArrayField(TEXT("public_stratagem_use_records"), {});
-    TSharedPtr<FJsonObject> LedgerA;
     for (const auto& Value : View->GetArrayField(TEXT("public_command_point_ledgers")))
     {
         const auto Ledger = Value->AsObject();
@@ -10831,6 +10827,111 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
         Ledger->SetNumberField(TEXT("command_points"), 4);
         if (Owner == TEXT("player-a")) { LedgerA = Ledger; }
     }
+    return LedgerA.IsValid();
+}
+
+bool Issue(FAutomationTestBase& Test, const TSharedPtr<FJsonObject>& Root, const TSharedPtr<FJsonObject>& LedgerA,
+    const FString& Unit, const FString& Model, const TSharedPtr<FJsonObject>& Binding)
+{
+    E01::FReadError ParseError;
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Issued = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    TSharedPtr<FJsonObject> Placement, Use, Debit;
+    if (!Test.TestTrue(TEXT("Synthetic 49.4 follow-up descriptors"), E01::ParseObject(TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+        "decision_type":"submit_placement_proposal","is_parameterized":true,
+        "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+            "payload":{"submission_kind":"parameterized"}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
+            "submission_kind":"parameterized","proposal_kind":"strategic_reserves_placement","required_inputs":["model_poses"],
+            "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
+            "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "minimum_selections":null,"maximum_selections":null,"maximum_distance_in":null,"minimum_enemy_distance_in":null,
+                "exact_model_count":null,"must_preserve_coherency":true,"may_enter_engagement_range":null,
+                "placement_kinds":["strategic_reserves"],"submission_schema_ref":"parameterized-submission.schema.json",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement"},
+            "submission_variants":[{"variant_id":"strategic_reserves_placement","interaction_kind":"multi_model_placement",
+                "required_inputs":["model_poses"],"display_label":"Submit Placement",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement"}]},
+        "payload":{"proposal_request":{"decision_type":"submit_placement_proposal","actor_id":"player-a","game_id":"game-1",
+            "battle_round":2,"phase":"movement","proposal_kind":"strategic_reserves_placement","movement_phase_action":null,
+            "placement_kinds":["strategic_reserves"],"context":{"stratagem_handler_id":"core:rapid-ingress",
+                "reserve_state":{"player_id":"player-a","reserve_origin":"declare_battle_formations",
+                    "reserve_kind":"strategic_reserves","status":"in_reserves","arrived_battle_round":null,
+                    "arrived_phase":null,"embarked_unit_instance_ids":[],"source_rule_ids":["strategic_reserves"],
+                    "points_contribution":75,"declared_during_step":"declare_battle_formations",
+                    "entered_reserves_battle_round":null,"entered_reserves_phase":null,"required_arrival_battle_round":null,
+                    "required_arrival_phase":null,"required_arrival_source_rule_id":null,"required_arrival_placement_kind":null,
+                    "destruction_deadline_policy":{"timing_kind":"end_of_battle_round_n","battle_round":3,
+                        "exclude_during_battle_strategic_reserves":true,"only_declare_battle_formations":true,
+                        "source_id":"mission:reserve-destruction"},
+                    "destroyed_battle_round":null,"destroyed_at_end_of_battle":false,"large_model_exception_used":false,
+                    "post_arrival_restrictions":[],"restriction_battle_round":null}}}}})"), Placement, ParseError) &&
+        E01::ParseObject(TEXT(R"({
+            "player_id":"player-a","active_player_id":"player-b","phase":"movement","battle_round":2,
+            "use_id":"ingress-use","handler_id":"core:rapid-ingress","stratagem_id":"rapid-ingress",
+            "source_id":"gw-11e-core-stratagems:core:rapid-ingress","selected_option_id":"submit_parameterized_payload",
+            "command_point_cost":1,"command_point_transaction_id":"debit-a","command_point_modifier_ids":[],
+            "command_point_modifier_source_ids":[],"effects_resolved":true,"unresolved_reason":null,
+            "effect_selection":null,"effect_payload":null})"), Use, ParseError) &&
+        E01::ParseObject(TEXT(R"({"player_id":"player-a","transaction_id":"debit-a","source_id":"ingress-use",
+            "source_kind":"stratagem_spend","amount":-1,"cap_exempt":false,"battle_round":2})"), Debit, ParseError)))
+    { return false; }
+    const FString NextId = TEXT("view-request-") + FString::ChrN(64, TEXT('e'));
+    const FString Result = TEXT("view-result-") + FString::ChrN(64, TEXT('f'));
+    const auto Request = Placement->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const auto Context = Request->GetObjectField(TEXT("context"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto UnitValue = MakeShared<FJsonValueString>(Unit);
+    for (const auto& Row : {Placement, Request, BoardUI}) { Row->SetStringField(TEXT("request_id"), NextId); }
+    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {UnitValue});
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    Placement->GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_entity_ids"), {UnitValue});
+    Request->SetStringField(TEXT("unit_instance_id"), Unit);
+    Request->SetStringField(TEXT("spatial_context_hash"), FString::ChrN(64, TEXT('0')));
+    Request->SetStringField(TEXT("source_decision_request_id"), Issued->GetStringField(TEXT("request_id")));
+    Request->SetStringField(TEXT("source_decision_result_id"), Result);
+    Context->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(Model)});
+    Context->SetArrayField(TEXT("component_unit_instance_ids"), {UnitValue});
+    Context->GetObjectField(TEXT("reserve_state"))->SetStringField(TEXT("unit_instance_id"), Unit);
+    Use->SetStringField(TEXT("request_id"), Issued->GetStringField(TEXT("request_id")));
+    Use->SetStringField(TEXT("result_id"), Result);
+    Use->SetStringField(TEXT("timing_window_id"), Issued->GetObjectField(TEXT("context"))->GetStringField(TEXT("timing_window_id")));
+    Use->SetObjectField(TEXT("target_binding"), Binding);
+    Use->SetArrayField(TEXT("targeted_unit_instance_ids"), {UnitValue});
+    Use->SetArrayField(TEXT("affected_unit_instance_ids"), {UnitValue});
+    Context->SetObjectField(TEXT("stratagem_use"), Use);
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
+    View->SetObjectField(TEXT("pending_decision"), Placement);
+    View->SetObjectField(TEXT("pending_proposal"), Request);
+    auto Payments = LedgerA->GetArrayField(TEXT("transactions"));
+    Payments.Add(MakeShared<FJsonValueObject>(Debit));
+    LedgerA->SetArrayField(TEXT("transactions"), Payments);
+    LedgerA->SetNumberField(TEXT("command_points"), 3);
+    Root->SetNumberField(TEXT("session_revision"), 91);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidTarget494Test,
+    "Warhammer.LiveCore.Unit.Movement.RapidTarget494", LiveSessionTestFlags)
+bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    FLiveCoreState State;
+    if (!LiveCoreRapidTest::Build(*this, Root, State)) { return false; }
+    auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const FString Unit = TEXT("army-alpha:strategic-reserve-unit");
+    const FString Model = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
+    const auto Reserve = Models->GetObjectField(Model);
+    const auto Card = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Model);
+    const auto Squad = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit);
+    TSharedPtr<FJsonObject> LedgerA;
+    if (!LiveCoreRapidTest::Prepare(*this, Root, LedgerA)) { return false; }
     FString Error;
     const FString Id = TEXT("synthetic-ingress-1");
     const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
@@ -10933,74 +11034,17 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("B never receives the control"), Read() && !State.CurrentDecline() && !ReviewableRapidIngress(State));
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
 
-    TSharedPtr<FJsonObject> Placement, Use, Debit;
-    if (!TestTrue(TEXT("Synthetic 49.4 follow-up descriptors"), E01::ParseObject(TEXT(R"({
-        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
-        "decision_type":"submit_placement_proposal","is_parameterized":true,
-        "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
-            "payload":{"submission_kind":"parameterized"}}],
-        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
-            "submission_kind":"parameterized","proposal_kind":"strategic_reserves_placement","required_inputs":["model_poses"],
-            "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
-            "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
-                "minimum_selections":null,"maximum_selections":null,"maximum_distance_in":null,"minimum_enemy_distance_in":null,
-                "exact_model_count":null,"must_preserve_coherency":true,"may_enter_engagement_range":null,
-                "placement_kinds":["strategic_reserves"],"submission_schema_ref":"parameterized-submission.schema.json",
-                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement"},
-            "submission_variants":[{"variant_id":"strategic_reserves_placement","interaction_kind":"multi_model_placement",
-                "required_inputs":["model_poses"],"display_label":"Submit Placement",
-                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement"}]},
-        "payload":{"proposal_request":{"decision_type":"submit_placement_proposal","actor_id":"player-a","game_id":"game-1",
-            "battle_round":2,"phase":"movement","proposal_kind":"strategic_reserves_placement","movement_phase_action":null,
-            "placement_kinds":["strategic_reserves"],"context":{"stratagem_handler_id":"core:rapid-ingress",
-                "reserve_state":{"player_id":"player-a","reserve_origin":"declare_battle_formations",
-                    "reserve_kind":"strategic_reserves","status":"in_reserves","arrived_battle_round":null,
-                    "arrived_phase":null,"embarked_unit_instance_ids":[]}}}}})"), Placement, ParseError) &&
-        E01::ParseObject(TEXT(R"({
-            "player_id":"player-a","active_player_id":"player-b","phase":"movement","battle_round":2,
-            "use_id":"ingress-use","handler_id":"core:rapid-ingress","stratagem_id":"rapid-ingress",
-            "source_id":"gw-11e-core-stratagems:core:rapid-ingress","selected_option_id":"submit_parameterized_payload",
-            "command_point_cost":1,"command_point_transaction_id":"debit-a","command_point_modifier_ids":[],
-            "command_point_modifier_source_ids":[],"effects_resolved":true,"unresolved_reason":null,
-            "effect_selection":null,"effect_payload":null})"), Use, ParseError) &&
-        E01::ParseObject(TEXT(R"({"player_id":"player-a","transaction_id":"debit-a","source_id":"ingress-use",
-            "source_kind":"stratagem_spend","amount":-1,"cap_exempt":false,"battle_round":2})"), Debit, ParseError)))
-    { return false; }
-    const FString NextId = TEXT("view-request-") + FString::ChrN(64, TEXT('e'));
-    const FString Result = TEXT("view-result-") + FString::ChrN(64, TEXT('f'));
-    const auto Request = Placement->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    if (!LiveCoreRapidTest::Issue(*this, Root, LedgerA, Unit, Model, Binding)) { return false; }
+    const auto Request = View->GetObjectField(TEXT("pending_proposal"));
     const auto Context = Request->GetObjectField(TEXT("context"));
-    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto Use = Context->GetObjectField(TEXT("stratagem_use"));
+    const auto Debit = LedgerA->GetArrayField(TEXT("transactions")).Last()->AsObject();
     const auto UnitValue = MakeShared<FJsonValueString>(Unit);
-    for (const auto& Row : {Placement, Request, BoardUI}) { Row->SetStringField(TEXT("request_id"), NextId); }
-    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {UnitValue});
-    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
-    Placement->GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_entity_ids"), {UnitValue});
-    Request->SetStringField(TEXT("unit_instance_id"), Unit);
-    Request->SetStringField(TEXT("spatial_context_hash"), FString::ChrN(64, TEXT('0')));
-    Request->SetStringField(TEXT("source_decision_request_id"), Offer->RequestId);
-    Request->SetStringField(TEXT("source_decision_result_id"), Result);
-    Context->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(Model)});
-    Context->SetArrayField(TEXT("component_unit_instance_ids"), {UnitValue});
-    Context->GetObjectField(TEXT("reserve_state"))->SetStringField(TEXT("unit_instance_id"), Unit);
-    Use->SetStringField(TEXT("request_id"), Offer->RequestId);
-    Use->SetStringField(TEXT("result_id"), Result);
-    Use->SetStringField(TEXT("timing_window_id"), Issued->GetObjectField(TEXT("context"))->GetStringField(TEXT("timing_window_id")));
-    Use->SetObjectField(TEXT("target_binding"), Binding);
-    Use->SetArrayField(TEXT("targeted_unit_instance_ids"), {UnitValue});
-    Use->SetArrayField(TEXT("affected_unit_instance_ids"), {UnitValue});
-    Context->SetObjectField(TEXT("stratagem_use"), Use);
-    View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
-    View->SetObjectField(TEXT("pending_decision"), Placement);
-    View->SetObjectField(TEXT("pending_proposal"), Request);
-    auto Payments = LedgerA->GetArrayField(TEXT("transactions"));
-    Payments.Add(MakeShared<FJsonValueObject>(Debit));
-    LedgerA->SetArrayField(TEXT("transactions"), Payments);
-    LedgerA->SetNumberField(TEXT("command_points"), 3);
-    Root->SetNumberField(TEXT("session_revision"), 91);
-    if (!TestTrue(TEXT("New request, one payment, placement remains required and uneditable"), Read() &&
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::RapidIngressPlacement && State.RapidPlacement &&
-        !State.Deployment && State.Options.IsEmpty() && !State.CurrentDecline() && State.PublicPoints &&
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const FString NextId = Request->GetStringField(TEXT("request_id"));
+    if (!TestTrue(TEXT("New request, one payment and a separate mandatory placement"), Read() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.RapidPlacement &&
+        State.Deployment && State.Deployment->RapidPlacement == State.RapidPlacement && State.Options.IsEmpty() && !State.CurrentDecline() && State.PublicPoints &&
         State.PublicPoints->CommandA == 3 && State.PublicPoints->CommandB == 4 && State.UnplacedModelCount == 1 &&
         State.PlayerHeader() == TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A"))) { return false; }
     const auto Damage = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
@@ -11021,6 +11065,12 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
     Damage(Context, TEXT("model_instance_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{UnitValue}));
     Damage(Context->GetObjectField(TEXT("reserve_state")), TEXT("status"), MakeShared<FJsonValueString>(TEXT("arrived")));
     Damage(BoardUI, TEXT("request_id"), Other);
+    Damage(Request, TEXT("source_decision_request_id"), MakeShared<FJsonValueString>(NextId));
+    Damage(Context->GetObjectField(TEXT("reserve_state")), TEXT("large_model_exception_used"), MakeShared<FJsonValueBoolean>(true));
+    Damage(Reserve->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape")), TEXT("radius_inches"),
+        MakeShared<FJsonValueNumber>(0));
+    Damage(View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("interaction"))
+        ->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"), Other);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
     TestTrue(TEXT("B waits without the private placement panel"), Read() && !State.RapidPlacement && !State.Deployment &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
@@ -11141,9 +11191,310 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
             Client->Refresh();
             Client->HandleProjectionReply(200, Serialize(Root.ToSharedRef()), {});
             TestTrue(TEXT("GET only, one accepted target, no placement post, handoff clears details"),
-                Current.RapidPlacement && !Current.Deployment && Current.AcceptedActionCount == 1 && Current.Error.IsEmpty() &&
-                Reads == 3 && Posts == (bUncertain ? 2 : 1) && Client->BeginPlayerHandoff() && !Current.RapidPlacement && !Current.PublicPoints);
+                Current.RapidPlacement && Current.Deployment && Current.AcceptedActionCount == 1 && Current.Error.IsEmpty() &&
+                Reads == 3 && Posts == (bUncertain ? 2 : 1) && Client->BeginPlayerHandoff() && !Current.RapidPlacement && !Current.Deployment &&
+                !Current.PublicPoints);
         }
+        Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidPlacement494Test,
+    "Warhammer.LiveCore.Unit.Movement.RapidPlacement494", LiveSessionTestFlags)
+bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    const FString Unit = TEXT("army-alpha:strategic-reserve-unit");
+    const FString Model = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
+    const FString Retry = TEXT("view-request-") + FString::ChrN(64, TEXT('1'));
+    const FString Shooting = TEXT("view-request-") + FString::ChrN(64, TEXT('2'));
+    TSharedPtr<FJsonObject> Root, LedgerA;
+    FLiveCoreState State;
+    if (!LiveCoreRapidTest::Build(*this, Root, State) || !LiveCoreRapidTest::Prepare(*this, Root, LedgerA)) { return false; }
+    const auto Binding = MakeShared<FJsonObject>();
+    Binding->SetStringField(TEXT("target_kind"), TEXT("friendly_unit"));
+    Binding->SetStringField(TEXT("target_player_id"), TEXT("player-a"));
+    Binding->SetStringField(TEXT("target_unit_instance_id"), Unit);
+    if (!LiveCoreRapidTest::Issue(*this, Root, LedgerA, Unit, Model, Binding)) { return false; }
+    const FString Paid = Serialize(Root.ToSharedRef());
+    FString Error, Example;
+    auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Paid, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    if (!TestTrue(TEXT("One paid mandatory placement, no ordinary or alternate method fallback"),
+        Read(ECoreProfile::Core493) && !State.Deployment && !Read(ECoreProfile::Core495) && Read() &&
+        State.Deployment && State.RapidPlacement && State.Deployment->IsStrategicReserves() &&
+        State.Deployment->HasPlacementContext() && !State.Deployment->ArrivalMethods && !State.CurrentDecline() &&
+        State.Deployment->Members.Num() == 1 && State.Deployment->Members[0].ModelId == Model &&
+        !State.Deployment->RequiresPlacedStart() && !State.Deployment->SupportsWaypoints())) { return false; }
+
+    const auto Original = *State.Deployment;
+    FDeploymentDraft Draft;
+    const FDeploymentRow Good{Model, TEXT("7"), TEXT("57"), TEXT("0")};
+    const FDeploymentRow Invalid{Model, TEXT("7"), TEXT("55"), TEXT("0")};
+    if (!TestTrue(TEXT("Edit keeps the text locally and clears the proposed pose"),
+        !Draft.Review(Original, {Good, Good}) && !Draft.Review(Original, {{Model, TEXT("7"), TEXT("55x")}}) &&
+        !Draft.SelectArrivalMethod(Original, ELiveCorePlacementChoice::DeepStrike) &&
+        Draft.Review(Original, {Good}) && Draft.Poses.Num() == 1 &&
+        Draft.Poses[0].PositionInches == FVector2D(7, 57) && Draft.Poses[0].FacingDegrees == 0)) { return false; }
+    Draft.Edit();
+    const auto Poses = TArray<FLiveCoreDeploymentPose>{{Model, FVector2D(7, 57), 0}};
+    auto Altered = Original;
+    Altered.ProposalDigest += TEXT("changed");
+    if (!TestTrue(TEXT("Same revision redelivery retires the prior review"),
+        Draft.Rows.Num() == 1 && Draft.Rows[0].Y == TEXT("57") && Draft.Poses.IsEmpty() &&
+        Draft.Review(Original, {Invalid}) && Read() && State.Deployment && !Original.Matches(*State.Deployment) &&
+        MakeDeploymentCommand(Original, TEXT("test"), Poses, ELiveCorePlacementChoice::DeepStrike).IsEmpty() &&
+        MakeDeploymentCommand(Altered, TEXT("test"), Poses).IsEmpty())) { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("The fresh editor has no inherited coordinates"), Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && !Draft.Offer);
+    for (const TCHAR* Mode : {TEXT(""), TEXT("-WarhammerCoreVersion=49.5.0"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -DelayedSpectator")})
+    {
+        auto Other = MakeShared<FLiveCoreSession>(Mode);
+        Other->RequestAttemptForTests = [&](const FString&, const FString&, bool, bool) { AddError(TEXT("Outside 49.4 player mode")); };
+        Other->State = State;
+        Other->VerifiedGameId = TEXT("game-1");
+        TestFalse(TEXT("Cannot borrow the reviewed player delivery"), Other->SubmitDeployment(*State.Deployment, Poses));
+        Other->Shutdown();
+    }
+    if (!LoadReceiptControl(*this, TEXT("wire/movement_accepted/playerA.json"), Example)) { return false; }
+    enum class EPath { Direct, Corrected, WrongRetry, Bare };
+    for (const auto Path : {EPath::Direct, EPath::Corrected, EPath::WrongRetry, EPath::Bare})
+    {
+        E01::FReadError ParseError;
+        TSharedPtr<FJsonObject> Page, Receipt;
+        if (!E01::ParseObject(Paid, Page, ParseError) || !E01::ParseObject(Example, Receipt, ParseError)) { return false; }
+        const auto View = Page->GetObjectField(TEXT("projection"));
+        const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+        const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+        const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+        const auto Meta = Receipt->GetObjectField(TEXT("session"));
+        const auto Status = Meta->GetObjectField(TEXT("lifecycle_status"));
+        const auto Range = Receipt->GetObjectField(TEXT("event_range"));
+        Meta->SetStringField(TEXT("session_id"), State.SessionId);
+        Meta->SetStringField(TEXT("game_id"), TEXT("game-1"));
+        Meta->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
+        Meta->SetStringField(TEXT("engine_build_id"),
+            TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+
+        int32 Posts = 0, Reads = 0;
+        auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Client->RequestAttemptForTests = [&](const FString& Verb, const FString&, bool bMutation, bool bAdmin)
+        {
+            TestTrue(TEXT("Only player commands and projection reads"), !bAdmin && Verb == (bMutation ? TEXT("POST") : TEXT("GET")));
+            if (bMutation) { ++Posts; } else { ++Reads; }
+        };
+        Client->VerifiedGameId = TEXT("game-1");
+        const auto& Current = Client->GetState();
+        auto Block = [&](const TCHAR* Label, auto Change)
+        {
+            Client->State = State;
+            Change(Client->State);
+            TestTrue(Label, !Client->SubmitDeployment(*State.Deployment, Poses) && !Posts && !Reads);
+        };
+        Block(TEXT("Redelivery"), [&](auto& S) { S.Deployment = Original; });
+        Block(TEXT("Stale session"), [](auto& S) { ++S.SessionRevision; });
+        Block(TEXT("Wrong player"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+        Block(TEXT("Other projection"), [](auto& S) { ++S.ProjectionVersion; });
+        Block(TEXT("Board changed"), [](auto& S) { S.Models[0].PositionInches.X += 1; });
+        Block(TEXT("Payment changed"), [](auto& S) { S.PublicPoints->CommandA = 4; });
+        Block(TEXT("Missing turn"), [](auto& S) { S.BattleTurn.Reset(); });
+        Client->State = State;
+        const bool bDirect = Path == EPath::Direct;
+        const double ExpectedX = bDirect ? 7.25 : 7.0;
+        const double ExpectedFacing = bDirect ? 45.0 : 0.0;
+        auto Confirm = [&](const FDeploymentRow& Row, int32 Y)
+        {
+            FDeploymentDraft Local;
+            if (!Current.Deployment || !Local.Review(*Current.Deployment, {Row})) { return false; }
+            const auto Offer = *Local.Offer;
+            const int32 Before = Posts;
+            if (!Client->SubmitDeployment(Offer, Local.Poses) || !Client->PendingCommand ||
+                Client->SubmitDeployment(Offer, Local.Poses) || Posts != Before + 1 || Current.Deployment ||
+                Current.RapidPlacement || Client->BeginPlayerHandoff()) { return false; }
+            E01::FCommandEnvelope Command;
+            if (!E01::ReadCommandEnvelope(Client->PendingCommand->Body, Command, ParseError, E01::EWireProfile::Contract49) ||
+                !Command.RequestId || *Command.RequestId != Offer.RequestId || Command.ExpectedSessionRevision != Offer.Revision ||
+                Command.SubmissionKind != TEXT("parameterized_payload")) { return false; }
+            const auto Payload = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+            const auto Attempt = Payload->GetObjectField(TEXT("attempted_placement"));
+            const auto& Members = Attempt->GetArrayField(TEXT("model_placements"));
+            if (Members.Num() != 1) { return false; }
+            const auto Member = Members[0]->AsObject();
+            const auto Pose = Member->GetObjectField(TEXT("pose"));
+            const auto Position = Pose->GetObjectField(TEXT("position"));
+            return Payload->Values.Num() == 5 && Payload->GetStringField(TEXT("proposal_request_id")) == Offer.RequestId &&
+                Payload->GetStringField(TEXT("proposal_kind")) == TEXT("strategic_reserves_placement") &&
+                Payload->GetStringField(TEXT("placement_kind")) == TEXT("strategic_reserves") &&
+                Payload->GetStringField(TEXT("unit_instance_id")) == Unit &&
+                Member->GetStringField(TEXT("model_instance_id")) == Model && Attempt->GetStringField(TEXT("army_id")) == TEXT("army-alpha") &&
+                Member->GetStringField(TEXT("player_id")) == TEXT("player-a") && Member->GetStringField(TEXT("unit_instance_id")) == Unit &&
+                Position->GetNumberField(TEXT("x")) == ExpectedX && Position->GetNumberField(TEXT("y")) == Y &&
+                Position->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == ExpectedFacing;
+        };
+        auto Advance = [&](bool bSuccess)
+        {
+            const int32 Revision = bSuccess ? 124 : 97;
+            const FString Hash = FString::ChrN(64, bSuccess ? TEXT('a') : TEXT('b'));
+            const FString Cursor = FString::ChrN(64, bSuccess ? TEXT('X') : TEXT('Y'));
+            Range->SetStringField(TEXT("from_cursor"), Page->GetStringField(TEXT("event_cursor")));
+            Range->SetStringField(TEXT("to_cursor"), Cursor);
+            const auto Checkpoint = Receipt->GetObjectField(TEXT("checkpoint"));
+            for (const auto& Part : {Meta, Checkpoint, Page})
+            {
+                Part->SetNumberField(TEXT("session_revision"), Revision);
+                Part->SetStringField(TEXT("event_cursor"), Cursor);
+                Part->SetStringField(TEXT("projection_state_hash"), Hash);
+            }
+            View->SetStringField(TEXT("projection_state_hash"), Hash);
+            Receipt->SetStringField(TEXT("command_id"), Client->PendingCommand->Id);
+            Receipt->SetBoolField(TEXT("accepted"), bSuccess);
+            Receipt->SetBoolField(TEXT("committed"), true);
+            Receipt->SetStringField(TEXT("outcome_code"), bSuccess ? TEXT("command_committed") : TEXT("proposal_invalid"));
+        };
+        if (Path != EPath::Direct)
+        {
+            if (!TestTrue(TEXT("Core alone decides whether Y 55 is valid"), Confirm(Invalid, 55))) { return false; }
+            const FString OriginalBytes = Client->PendingCommand->Body;
+            if (Path == EPath::Bare)
+            {
+                Client->HandleCommandReply(422, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+                    "error":{"code":"proposal_invalid","message":"Synthetic refusal."}})"));
+            }
+            else
+            {
+                Advance(false);
+                TSharedPtr<FJsonObject> Payload;
+                if (!E01::ParseObject(TEXT(R"({"phase_body_status":"rapid_ingress_placement_invalid",
+                    "game_id":"game-1","battle_round":2,"phase":"movement","player_id":"player-a","active_player_id":"player-b",
+                    "proposal_kind":"strategic_reserves_placement","placement_kind":"strategic_reserves",
+                    "violations":[{"violation_code":"strategic_reserves_edge_distance","message":"Synthetic edge failure.",
+                    "blocker_id":"never-display"}]})"), Payload, ParseError)) { return false; }
+                Payload->SetStringField(TEXT("request_id"), Original.RequestId);
+                Payload->SetStringField(TEXT("result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('4')));
+                Payload->SetStringField(TEXT("unit_instance_id"), Unit);
+                Payload->SetStringField(TEXT("next_request_id"), Path == EPath::WrongRetry ? Original.RequestId : Retry);
+                Payload->GetArrayField(TEXT("violations"))[0]->AsObject()->SetStringField(TEXT("model_instance_id"), Model);
+                Status->SetObjectField(TEXT("payload"), Payload);
+                Status->SetStringField(TEXT("status_kind"), TEXT("invalid"));
+                Status->SetStringField(TEXT("message"), TEXT("Rapid Ingress placement is invalid."));
+                for (const TCHAR* Key : {TEXT("pending_request_id"), TEXT("decision_type"), TEXT("actor_id")})
+                { Status->SetField(Key, MakeShared<FJsonValueNull>()); }
+                Client->HandleCommandReply(422, Serialize(Receipt.ToSharedRef()));
+            }
+            if (Path != EPath::Corrected)
+            {
+                Client->Refresh();
+                TestTrue(TEXT("Unbound or stale rejection cannot reopen the editor"), Current.bUnknown && Current.bCanReconcile &&
+                    Client->PendingCommand && Client->PendingCommand->Body == OriginalBytes && !Current.Deployment &&
+                    Posts == 1 && Reads == 0 && !Client->BeginPlayerHandoff());
+                Client->ReconcileUnknown();
+                TestTrue(TEXT("Only explicit reconciliation repeats the same command"), Client->PendingCommand &&
+                    Client->PendingCommand->Body == OriginalBytes && Posts == 2 && Reads == 0);
+                Client->Shutdown();
+                continue;
+            }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Recorded rejection is final for this command. Only GET can deliver a replacement."),
+                Current.bLastCommandCommitted && !Current.bLastCommandAccepted && Current.AcceptedActionCount == 0 &&
+                !Current.bUnknown && !Client->PendingCommand && !Current.Deployment && Posts == 1 && Reads == 1 &&
+                Current.Error.Contains(TEXT("HTTP 422")) && Current.Error.Contains(TEXT("rapid_ingress_placement_invalid")) &&
+                Current.Error.Contains(TEXT("strategic_reserves_edge_distance")) && !Current.Error.Contains(TEXT("never-display")))) { return false; }
+            const auto Request = View->GetObjectField(TEXT("pending_proposal"));
+            const auto Decision = View->GetObjectField(TEXT("pending_decision"));
+            for (const auto& Row : {Request, BoardUI, Decision}) { Row->SetStringField(TEXT("request_id"), Retry); }
+            const auto Use = Request->GetObjectField(TEXT("context"))->GetObjectField(TEXT("stratagem_use"));
+            // Re-parsing the paid snapshot split the duplicate proposal and use records.
+            // Keep the wire copies in sync as we vary the replacement request and debit.
+            const auto StandalonePlacement = [&]()
+            {
+                FLiveCoreState Fresh;
+                Fresh.bHasSession = true;
+                Fresh.SessionId = State.SessionId;
+                FString Failure;
+                return ReadProjection(Serialize(Page.ToSharedRef()), State.SessionId, Fresh, Failure,
+                    TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, ECoreProfile::Core494) &&
+                    Fresh.Deployment && Fresh.RapidPlacement && Fresh.RequestId == Retry;
+            };
+            TestFalse(TEXT("A stale nested proposal cannot open the replacement editor"), StandalonePlacement());
+            Decision->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("proposal_request"), Request);
+            View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
+            const auto& Ledgers = View->GetArrayField(TEXT("public_command_point_ledgers"));
+            for (const auto& Row : Ledgers)
+            {
+                if (Row->AsObject()->GetStringField(TEXT("player_id")) != TEXT("player-a")) { continue; }
+                const auto Spend = Row->AsObject()->GetArrayField(TEXT("transactions")).Last()->AsObject();
+                Spend->SetStringField(TEXT("source_id"), TEXT("other-use"));
+                Use->SetStringField(TEXT("use_id"), TEXT("other-use"));
+                TestTrue(TEXT("The alternate payment is valid outside the prior checkpoint"), StandalonePlacement());
+                Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
+                TestTrue(TEXT("Another internally consistent payment cannot take over"), !Current.Deployment &&
+                    !Client->BeginPlayerHandoff() && Client->CanRefresh() && Posts == 1);
+                Spend->SetStringField(TEXT("source_id"), TEXT("ingress-use"));
+                Use->SetStringField(TEXT("use_id"), TEXT("ingress-use"));
+            }
+            const auto OriginalBoard = Board->GetStringField(TEXT("battlefield_id"));
+            Board->SetStringField(TEXT("battlefield_id"), TEXT("another-board"));
+            TestTrue(TEXT("The alternate board is readable outside the prior checkpoint"), StandalonePlacement());
+            Client->Refresh();
+            Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
+            TestTrue(TEXT("The replacement cannot change the board"), !Current.Deployment &&
+                !Client->BeginPlayerHandoff() && Client->CanRefresh() && Posts == 1);
+            Board->SetStringField(TEXT("battlefield_id"), OriginalBoard);
+            Client->Refresh();
+            Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
+            if (!TestTrue(TEXT("Replacement requires a separate review and no additional spend"),
+                Current.Deployment && Current.RapidPlacement && Current.RequestId == Retry && Current.SessionRevision == 97 &&
+                !Current.Deployment->Matches(Original) && Current.PublicPoints && Current.PublicPoints->CommandA == 3 &&
+                Current.PublicPoints->CommandB == 4 && Current.Error.Contains(TEXT("HTTP 422")) && Reads == 3 && Posts == 1))
+            { return false; }
+        }
+        const FDeploymentRow Rotated{Model, TEXT("7.25"), TEXT("57"), TEXT("45")};
+        if (!TestTrue(TEXT("Single reviewed attempt at Y 57"), Confirm(bDirect ? Rotated : Good, 57))) { return false; }
+        Advance(true);
+        Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
+        Status->SetStringField(TEXT("decision_type"), TEXT("select_shooting_unit"));
+        Status->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+        Status->SetStringField(TEXT("pending_request_id"), Shooting);
+        Status->SetField(TEXT("message"), MakeShared<FJsonValueNull>());
+        Status->SetField(TEXT("payload"), MakeShared<FJsonValueNull>());
+        Client->HandleCommandReply(200, Serialize(Receipt.ToSharedRef()));
+        TestTrue(TEXT("Arrival is checked before handoff"), Current.AcceptedActionCount == 1 &&
+            !Current.Deployment && !Client->BeginPlayerHandoff() && !Client->PendingCommand);
+
+        TSharedPtr<FJsonObject> Pending, Pose;
+        if (!E01::ParseObject(TEXT(R"({"schema_version":"decision-request-view-v6-viewer-identities",
+            "decision_type":"select_shooting_unit","is_parameterized":false,"actor_id":"player-b",
+            "payload":{"phase":"shooting","battle_round":2,"game_id":"game-1","active_player_id":"player-b"},
+            "options":[{"option_id":"army-beta:scout-redeploy-unit","label":"Scouts",
+                "payload":{"unit_instance_id":"army-beta:scout-redeploy-unit"}}]})"), Pending, ParseError) ||
+            !E01::ParseObject(TEXT(R"({"position":{"x_inches":7,"y_inches":55,"z_inches":0},"facing_degrees":0})"),
+                Pose, ParseError)) { return false; }
+        Pending->SetStringField(TEXT("request_id"), Shooting);
+        BoardUI->SetStringField(TEXT("request_id"), Shooting);
+        View->SetObjectField(TEXT("pending_decision"), Pending);
+        View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+        View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+        Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), ExpectedX);
+        Pose->SetNumberField(TEXT("facing_degrees"), ExpectedFacing);
+        Models->GetObjectField(Model)->SetObjectField(TEXT("pose"), Pose);
+        Models->GetObjectField(Model)->SetStringField(TEXT("state"), TEXT("placed"));
+        Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
+        TestTrue(TEXT("Wrong projected pose gives no action or replay"), !Current.Deployment &&
+            !Client->BeginPlayerHandoff() && Client->CanRefresh() && !Current.Error.IsEmpty());
+        Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("y_inches"), 57);
+        Client->Refresh();
+        Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
+        TestTrue(TEXT("All 14 models, one spend and B's Shooting unit still unanswered"), Current.Error.IsEmpty() &&
+            Current.bLastCommandAccepted && Current.AcceptedActionCount == 1 && !Current.RapidPlacement && !Current.Deployment &&
+            Current.PublicPoints && Current.PublicPoints->CommandA == 3 && Current.PublicPoints->CommandB == 4 &&
+            Current.Models.Num() == 14 && !Current.UnplacedModelCount && Current.SessionRevision == 124 &&
+            Current.RequestId == Shooting && Current.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            Current.Options.IsEmpty() && Posts == (Path == EPath::Direct ? 1 : 2) && Client->BeginPlayerHandoff());
         Client->Shutdown();
     }
     return true;

@@ -282,6 +282,9 @@ struct FLiveCoreChargeDelivery
     uint64 ProjectionVersion;
 };
 
+struct FLiveCoreRapidPlacement;
+struct FLiveCoreRapidCheckpoint;
+
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
 // without passing an arbitrary JSON object through the UI or into a submission.
@@ -346,6 +349,8 @@ struct FLiveCoreDeploymentRequest
     bool bCombatDisembarkOffered = false;
 
     TSharedPtr<const FLiveCoreArrivalMethods> ArrivalMethods;
+    // Only the reviewed out-of-turn placement shares this delivery with the session.
+    TSharedPtr<const FLiveCoreRapidPlacement> RapidPlacement;
 
     bool RequiresArrivalChoice() const { return ArrivalMethods && ArrivalMethods->bRequiresChoice; }
     bool AllowsArrivalMethod(ELiveCorePlacementChoice Method) const
@@ -812,7 +817,6 @@ struct FLiveCoreInsaneBraveryOffer : FLiveCoreDeclineOffer
 };
 
 struct FLiveCoreRapidBinding;
-struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidIngressOffer : FLiveCoreDeclineOffer
 {
     FString GameId;
@@ -983,7 +987,6 @@ enum class ELiveCoreDecisionPresentation : uint8
     Counteroffensive,
     InsaneBravery,
     RapidIngress,
-    RapidIngressPlacement,
     HeroicIntervention,
     CoteriePledge,
     Shooting,
@@ -1268,6 +1271,7 @@ struct FOutcome
     TOptional<LiveCoreAttackOutcome::FRange> EventRange;
     // Populated only for the actor's 49.4 placement checkpoint.
     FString PlacementRequest, PlacementHash, PlacementCursor;
+    FString ReturnedPlacementStatus;
     int64 Revision = -1;
 };
 
@@ -1283,7 +1287,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
-    ECoreProfile Profile = ECoreProfile::Core493);
+    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1297,7 +1301,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     const FString& SessionId, int64 ExpectedRevision, bool bAdministrator,
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
-    ECoreProfile Profile = ECoreProfile::Core493);
+    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidPlacement* Ingress = nullptr);
 // Applies a validated known receipt without advancing the applied projection identity.
 // Check a parsed movement receipt against the retained viewer's command before clearing it.
 bool MatchesMovementReceipt(const FOutcome& Outcome, int32 HttpStatus, const FString& GameId, int64 ExpectedRevision);
@@ -1457,6 +1461,7 @@ private:
         FString ViewerPlayerId = TEXT("player-a");
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
+        TOptional<FLiveCoreDeploymentPose> RapidPose;
         bool bArrivalMethods = false;
         bool bPairMove = false;
         bool bVehicleAdvance = false;
@@ -1496,8 +1501,8 @@ private:
     FLiveCoreState State;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     TOptional<FPendingCommand> PendingCommand;
-    // After acceptance only a GET can complete this check. No command is retained for retry.
-    TSharedPtr<const FLiveCoreRapidPlacement> ExpectedRapidPlacement;
+    // A committed outcome requires a matching GET. Never replay an accepted or recorded attempt.
+    TSharedPtr<const FLiveCoreRapidCheckpoint> ExpectedRapidPlacement;
     uint64 Generation = 0;
     bool bStopped = false;
     FString AdministratorToken;
@@ -1520,6 +1525,7 @@ private:
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FLiveCoreRapidTarget494Test;
+    friend class FLiveCoreRapidPlacement494Test;
     friend class FLiveCoreReturnPanelTest;
     friend class FLiveCoreWarlordPanelTest;
     friend struct FLiveCoreSessionCreationTestAccess;

@@ -122,6 +122,8 @@ if ($LASTEXITCODE) { throw 'Check the original Rapid Ingress offer.' }
 
 ## P5-RAPID2-V2 — Confirm the vehicle
 
+The read-only placement expectation applies to the PR #178 package. In [PR #179 and later](../development/p5-rapid-placement-494.md), the placement editor appears after payment. Leave it unanswered for this check.
+
 1. Review the vehicle again and confirm the 1 CP payment once. Verify Session shows HTTP 200, accepted and committed. Check A has 3 CP, B has 4 CP and both have 0 VP. The vehicle must still be in reserve and A must see the placement request without a submission control.
 2. Refresh, hand off and check that B waits. Return to A and check the pending placement has no second payment or decline control. Close the game. In terminal 3 verify the target, debit, unchanged board and placement using both histories. Stop the server with Enter in terminal 1.
 

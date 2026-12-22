@@ -1,0 +1,93 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "547a63ce96485f4487be89209dcd0681fb4d28a4",
+  "criteria": "0b85bbbb8f04df18d5c8c3fe4a132daff3a7344d",
+  "runtimeSource": "9aae19182995a9f809a33995f2b4538711400bb9",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012263174,
+    "executableSha256": "2df2ea5274604b9e25873e692ced5db43c4fba5a92774bf9ae9ec4068ac91de9",
+    "inventory": {
+      "privatePath": ".local/development/p5rapid3-outside-copy.json",
+      "sha256": "785eee32d376f79e49358fe67c738e5833667702f22b7957d53f113040017dd9"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rapid3-package-result.json",
+      "sha256": "23e82c4161ada87a9df53b93058676b86b424959c8fe26d6e8b8fbf0278d6b26"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3a7986bb7305a1da0c083fb0fd7d1186ace665da",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5rapid3-visible-20261222T155108Z-2ba506f396344ed0865aaa2c2932fac3/result.json",
+    "sha256": "3a164f5dd2301a1af2aed3518d6a49b187b786de10382fbee907240375d81e8d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T15:51:08.6948604Z",
+    "finishedUtc": "2026-12-22T15:56:43.4678949Z",
+    "gameLifetimeSeconds": 332.4864406,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 58,
+    "index": {
+      "privatePath": ".local/development/p5rapid3-visible-captures/index.json",
+      "sha256": "13cd60fce9b03a73dbeea138a0e3d822b7fd6f80bb9c5e274635202863336038"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5rapid3-screen-verify.json",
+    "sha256": "1fecca5d3076bf683d204a9ba619ca7c774cdf92ce42852b8efffe3b7101d8b8"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5rapid3-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T15:56:46.7287145Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5rapid3-visible-20261222T155108Z-2ba506f396344ed0865aaa2c2932fac3/native.log",
+    "sha256": "c37a06cf0c07ee9ade93d82f1c622a922b78b6cfb93f5e279a33b68c50412b68"
+  },
+  "closeMarkers": 1,
+  "P5-RAPID3-V1": "At 1200×720, A reviewed (7,57) at 0°, edited and reviewed again. Refresh and a two-way private handoff cleared the pink draft. B waited. Both histories still showed 39 decisions, one payment, 13 placed and one unplaced.",
+  "P5-RAPID3-V2": "Core recorded (7,55) at 0° as HTTP 422 with a six-inch edge violation. Session showed accepted=false and committed=true after the HTTP 200 refresh. Both histories confirmed the empty replacement request at decision 40. One correction to (7,57) at 0° returned HTTP 200. Both viewers inspected A’s vehicle at that point with 12/12 wounds, 14 placed, A/B at 3/4 CP and 0/0 VP. A waited and B’s Shooting choice stayed unanswered through decision 41.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. One paid Strategic Reserves vehicle for A during B’s second Movement phase. Other groups, discounts, timing variants and Linux verification remain open.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T154732Z-5651557f21b64ff69dec2eda6568630a/stderr.log",
+      "sha256": "81fc9f4c74d48483e805058e9f763606890e0eadb2dc81ad352fdf2a49e35c72"
+    }
+  }
+}

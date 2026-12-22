@@ -114,6 +114,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
         ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() || Current.IsAdvance() ||
           Current.IsRectangularDeployment() || Current.bTwoReachable || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
+    if (Current.RapidPlacement && (!Current.HasPlacementContext() || (Offer && !Offer->Matches(Current)))) { return false; }
     if (Current.ArrivalMethods && !Current.RequiresArrivalChoice())
     {
         if (!Current.AcceptsArrivalChoice(Choice) || !Current.HasPlacementContext() ||
@@ -201,16 +202,16 @@ void FDeploymentDraft::Edit()
     if (Choice == ELiveCorePlacementChoice::Stay || Choice == ELiveCorePlacementChoice::DeclineCharge)
     { Choice = ELiveCorePlacementChoice::Offered; }
     // Editing the same method retains the coordinates and their original binding.
-    if (!Offer || !Offer->ArrivalMethods) { Offer.Reset(); }
+    if (Offer && !Offer->ArrivalMethods && !Offer->RapidPlacement) { Offer.Reset(); }
     Poses.Reset();
     Error.Reset();
 }
 
 void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
-    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && (Offer->ArrivalMethods || Offer->bTwoReachable)))
+    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && (Offer->ArrivalMethods || Offer->RapidPlacement || Offer->bTwoReachable)))
     {
-        // No-move reviews, paired charges and reserve group drafts belong to one delivery.
+        // Charge reviews and bound reserve placements belong to one delivery.
         *this = FDeploymentDraft();
         return;
     }
