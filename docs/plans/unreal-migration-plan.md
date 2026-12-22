@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 697, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 698, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Import the two display switches from a staged copy of an Arcade version-one JSON export on explicit request in Session. Preserve the JSON, every other setting, the current player’s draft and the normal save conflict checks. Do not read a profile at startup.
-- [ ] Require both switches and reject malformed or unsupported input without partially changing the settings. Provide feedback without exposing a profile name, contents or local path. Keep import separate from saving.
-- [ ] Check both player identities, changed and stale controls, overlap behavior, invalid input, explicit save and reload. Use only generated examples in an isolated package. Document the limits of the conversion.
+- [x] Import the two display switches from a staged copy of an Arcade version-one JSON export on explicit request in Session. Preserve the JSON, every other setting, the current player’s draft and the normal save conflict checks. Do not read a profile at startup.
+- [x] Require both switches and reject malformed or unsupported input without partially changing the settings. Provide feedback without exposing a profile name, contents or local path. Keep import separate from saving.
+- [x] Check both player identities, changed and stale controls, overlap behavior, invalid input, explicit save and reload. Use only generated examples in an isolated package. Document the limits of the conversion.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed and Attach on 49.4.0, Managed on 49.5.0 and the default.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed and Attach on 49.4.0, Managed on 49.5.0 and the default.
 - [ ] **P6-PREF3-V1 — Apply without saving.** [Stage the synthetic copy](../development/p6-arcade-preferences.md#dedicated-game). Import both Off, verify the local controls and selection behavior, refresh and hand off. Close without saving. Verify no settings file was written and the input is unchanged.
 - [ ] **P6-PREF3-V2 — Reject, save and reopen.** [Reopen as A](../development/p6-arcade-preferences.md#p6-pref3-v2--reject-save-and-reopen). Reject a malformed pair without changing either switch. Load mixed values, save explicitly and verify persistence on restart with a different staged file. Compare both histories.
 
 Codex runs both checks using the [Windows procedure](../development/p6-arcade-preferences.md). Both block merge. Use three sequential windows of up to ten minutes each. Record UTC, tester, source, executable, Core identities, observed behavior and private evidence. No owner retest is required. Windows x64 with default 49.3.0 in the visible game and 49.4.0 and 49.5.0 regression launches. Two flags only. Full profile or HUD conversion, YAML parsing, automatic discovery, export and native Linux verification remain open.
+
+### Windows verification
+
+[PR #182](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/182) uses runtime `5d8d1bc5073eae6d9bbbfbb04bb3158c55849e3e` on Windows x64 with UE 5.8.3. Codex verified [all 2041 automated checks and both independent reviews](evidence/2026-12-22-p6import-native.json) on 2026-12-22 UTC. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,544,774 bytes. The executable SHA-256 is `c149a061fa371769bcd78946c0b29fad074bba223c518559a784aacebe261387`. This exact package is for normal play after the [dedicated game setup](../development/p6-arcade-preferences.md#dedicated-game). It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6import\5d8d1bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ALLOC2 — Identify Deep Strike defenders by position and wounds
 

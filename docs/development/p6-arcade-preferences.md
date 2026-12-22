@@ -6,6 +6,14 @@ At Arcade commit `5088c1c` see `src/warhammer40k_arcade_ui/preferences/export_pr
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [prepared 49.3 and 49.4 installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use only one local server at a time on free port 19159. This packaged graphical check uses the default **49.3.0**. The non-visible tests also cover **49.4.0** and [49.5.0](../development/p10-core495-runtime.md).
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,544,774 bytes. The executable SHA-256 is `c149a061fa371769bcd78946c0b29fad074bba223c518559a784aacebe261387`. This exact package is for normal play after the dedicated game setup below. It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6import\5d8d1bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
