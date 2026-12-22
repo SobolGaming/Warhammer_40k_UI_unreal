@@ -2,6 +2,15 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,007,469,575 bytes. The executable SHA-256 is `7f5a8a38d1ef684f29ca356b84c6cbcf4e9ba68fbccd603c399fd35fdee8103b`. After the dedicated game setup below in the two terminals, use the following in place of the last two lines of the terminal 2 launch block. Run the launcher line again at each indicated restart.
+
+```powershell
+$exe = 'C:\SWDev\warhammer\.local\manual-client\p5latehold494\b081341\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.

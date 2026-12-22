@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 622, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 623, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,19 +14,32 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Accept the issued round-two Normal Scout declaration for A with both reserve groups placed. Verify current viewer, active player, request, unit and weapon membership, target, points and ledger. Keep existing round-one paths covered.
-- [ ] Reuse the rifle editor, bearer inspection and explicit review. Confirm Hold fire once with no weapon declarations. Preserve both arriving units as available shooters.
-- [ ] Check both histories from creation to the 37th choice, including no attacks, unchanged health and positions of 14 models, 3 CP each and 0 VP. Do not select another shooter.
+- [x] Accept the issued round-two Normal Scout declaration for A with both reserve groups placed. Verify current viewer, active player, request, unit and weapon membership, target, points and ledger. Keep existing round-one paths covered.
+- [x] Reuse the rifle editor, bearer inspection and explicit review. Confirm Hold fire once with no weapon declarations. Preserve both arriving units as available shooters.
+- [x] Check both histories from creation to the 37th choice, including no attacks, unchanged health and positions of 14 models, 3 CP each and 0 VP. Do not select another shooter.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
 - [ ] **P5-HOLD1-V1 — Create and deploy.** Create a fresh Fixed game and deploy the Scouts using the prescribed coordinates. Check the concealed handoffs.
 - [ ] **P5-HOLD1-V2 — Finish round one.** Reopen as A, perform the Normal move, leave both groups in reserve, play both opening turns and verify both histories.
 - [ ] **P5-HOLD1-V3 — Bring on both reserves.** Land both groups, keep the Scouts stationary and decline Overwatch as B. Verify the three shooters and both histories at choice 34.
 - [ ] **P5-HOLD1-V4 — Review and hold fire.** Choose Scouts and Normal, inspect legal rifles, cancel review, refresh, hand off and return. Confirm Hold fire once. Check HTTP 200 and commitment, both remaining shooters, board, points and both final histories.
 
 Codex runs all four blocking checks in the [same live game](../development/p5-late-hold-494.md), with one packaged Windows x64 window at a time for up to ten minutes each. Record UTC, tester, source, package, Core, actions and private evidence. No owner retest is required. Attacks, later rounds and Linux remain open.
+
+### Windows verification
+
+[PR #157](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/157) uses runtime `b081341328d920d200eeff1c766991121ce6634a` on Windows x64 with UE 5.8.3. Codex verified [all 1765 automated checks and both independent reviews](evidence/2026-12-22-p5latehold494-native.json) on 2026-12-22 UTC. PASS - Unreal created the local game, checked both views, completed 37 gameplay choices and verified the two remaining shooters. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,007,469,575 bytes. The executable SHA-256 is `7f5a8a38d1ef684f29ca356b84c6cbcf4e9ba68fbccd603c399fd35fdee8103b`. After the [dedicated game setup](../development/p5-late-hold-494.md#dedicated-game) in the two terminals, use the following in place of the last two lines of the terminal 2 launch block. Run the launcher line again at each indicated restart.
+
+```powershell
+$exe = 'C:\SWDev\warhammer\.local\manual-client\p5latehold494\b081341\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
+```
 
 ## P5-ACT2 — Start Cleanse with the Scouts and leave the vehicle available to shoot
 
