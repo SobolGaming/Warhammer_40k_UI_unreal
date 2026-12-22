@@ -237,6 +237,9 @@ def reactions(queue, game, final, *, until_order=False):
     timing = requested["payload"]["sequencing_conflict"]["timing_window"]
     same(outer, dict(timing_window=timing, resolution_order=["non_mission_rules", "mission_rules"]),
          "wrong sequencing window")
+    # Core publishes a boundary notice after issuing this finite ordering request.
+    same(take(queue, "turn_end_faction_rule_requested"), dict(turn, phase="movement",
+         request_id=requested["request_id"], decision_type=ORDER, actor_id=A), "wrong order notice")
     if until_order:
         require(not queue, "expected unanswered reaction order")
         return requested
@@ -324,7 +327,8 @@ def observe(session, b2, final, *, until_order=False, original_order=None):
         same(fresh.decision(request), pending, "wrong pending decision")
         if original_order is not None:
             # The same issued order must precede both GUI answers in this viewer's history.
-            end, = (i for i, event in enumerate(events, 1) if event["event_type"] == "decision_requested"
+            # The saved projection includes the notice that follows the request.
+            end, = (i for i, event in enumerate(events, 1) if event["event_type"] == "turn_end_faction_rule_requested"
                     and event["payload"]["decision_type"] == ORDER)
             same(original_order["pages"][viewer], dict(prefix=digest(events[:end]),
                  revision=events[end - 1]["sequence_number"]), "reaction order changed")

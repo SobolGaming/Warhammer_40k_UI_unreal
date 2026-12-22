@@ -137,11 +137,13 @@ def fixture(viewer, final, *, until_order=False):
          phase_body_status="move_units_complete")),
         ("end_boundary_objective_control_determined", dict(MOVE, source_rule_id=check.opening.volley.CONTROL_SOURCE)),
         ("timing_window_opened", outer), ("decision_requested", order),
+        ("turn_end_faction_rule_requested", dict(MOVE, request_id=order["request_id"],
+                                                 decision_type=check.ORDER, actor_id=A)),
         ("decision_recorded", recorded(order, order["options"][1])), *reaction(viewer, fire),
         *reaction(viewer, rapid)[:6 if final else 2],
     ]
     if until_order:
-        rows = rows[:9]
+        rows = rows[:10]
     elif final:
         shooting = dict(TURN, phase="shooting")
         choices = [item(UNIT, dict(unit_instance_id=UNIT)),
@@ -153,7 +155,7 @@ def fixture(viewer, final, *, until_order=False):
                      ("timing_window_opened", start), ("timing_window_resolved", start),
                      ("decision_requested", dict(actor_id=B, request_id="shoot-" + viewer,
                       decision_type=check.late.UNIT, payload=shooting, options=choices))])
-    pending = dict(deepcopy(rows[-1][1]), schema_version="decision-request-view-v6-viewer-identities",
+    pending = dict(deepcopy(order if until_order else rows[-1][1]), schema_version="decision-request-view-v6-viewer-identities",
                    is_parameterized=not final and not until_order)
     if not final and not until_order:
         spec = dict(interaction_kind="entity_selection", required_inputs=["selected_entities"])
@@ -311,6 +313,15 @@ class RapidTests(unittest.TestCase):
         issued = self.observe(False, until_order=True)
         self.assertEqual(self.observe(False), self.observe(False, original_order=issued))
         self.assertNotEqual(issued["pages"][A], issued["pages"][B])
+        for edit in (
+            lambda d: d.events[-1].update(event_type="decision_requested"),
+            lambda d: d.events[-1]["payload"].update(request_id="other"),
+            lambda d: d.events[-1]["payload"].update(actor_id=B),
+        ):
+            with self.subTest(edit=edit), self.assertRaises(SystemExit):
+                self.observe(False, edit, until_order=True)
+        with self.assertRaises(SystemExit):
+            self.observe(False, lambda d: d.events[9].update(event_id="changed-notice"), original_order=issued)
         issued["pages"][B] = issued["pages"][A]
         with self.assertRaises(SystemExit):
             self.observe(False, original_order=issued)
@@ -354,8 +365,8 @@ class RapidTests(unittest.TestCase):
     def test_record_offer_requires_only_the_correct_two_gui_choices(self):
         path, files = self.gui_checkpoint()
         for _, get in (self.pages(False, until_order=True), self.pages(True),
-                       self.pages(False, lambda d: d.events[9]["payload"]["result"].update(selected_option_id="other")),
-                       self.pages(False, lambda d: d.events[12]["payload"]["result"].update(payload={"spend": True}))):
+                       self.pages(False, lambda d: d.events[10]["payload"]["result"].update(selected_option_id="other")),
+                       self.pages(False, lambda d: d.events[13]["payload"]["result"].update(payload={"spend": True}))):
             with patch.object(fresh, "get", side_effect=get), self.assertRaises(SystemExit):
                 check.run(["--record-offer", path])
             self.assertFalse(files["rapid"].exists())
@@ -386,9 +397,10 @@ class RapidTests(unittest.TestCase):
             lambda d: d.meta.update(server_contract_version="49.3.0"),
             lambda d: d.events[3].update(event_id=d.events[0]["event_id"]),
             lambda d: d.delta.update(has_more=True),
+            lambda d: d.events[9]["payload"].update(phase="shooting"),
             lambda d: d.events[8]["payload"]["options"].reverse(),
             lambda d: d.events[8]["payload"]["payload"]["participants"][1].update(player_id=B),
-            lambda d: d.events[9]["payload"]["result"].update(selected_option_id="other"),
+            lambda d: d.events[10]["payload"]["result"].update(selected_option_id="other"),
             lambda d: d.events[-2]["payload"].update(parent_step="move_units"),
             lambda d: d.events[-1]["payload"]["payload"]["proposal_request"]["catalog_record"]["definition"].update(
                 command_point_cost=True),

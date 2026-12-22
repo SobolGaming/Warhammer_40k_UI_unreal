@@ -97,7 +97,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5rapid494-client-executable.txt -Raw)
 ## P5-RAPID1-V1 — Choose a reaction
 
 1. Open as A. Verify the two choices are **Fire Overwatch first** and **Rapid Ingress first**. Refresh and check their order. Hand off, check the privacy screen, enter B and check that B waits. Return to A through the privacy screen.
-2. Select **Fire Overwatch first** once. Wait for acceptance. Decline Overwatch once through the review. Wait for the next revision. Expect A’s Rapid Ingress offer on B’s second Movement turn. Check its 1 CP base cost and the free decline.
+2. Select **Fire Overwatch first** once. Wait for acceptance. Choose **Decline Fire Overwatch** once. This button acts immediately. Only the later Rapid Ingress decline requires review. Wait for the next revision. Expect A’s Rapid Ingress offer on B’s second Movement turn. Check its 1 CP base cost and the free decline.
 3. In a new PowerShell 7 terminal 3 verify both player histories and record this offer once. Keep this terminal open.
 
 ```powershell
