@@ -1003,7 +1003,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     FirstADeployed,
     DeploymentComplete,
     RedeploymentComplete,
-    PrebattleComplete
+    PrebattleComplete,
+    FixedMovementComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1136,7 +1137,8 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> ScoutUnitOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> RedeployOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> PrebattleOffer;
-    bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 setup read is pending.
+    TSharedPtr<const FLiveCoreOpeningOffer> FixedMovementOffer;
+    bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 opening read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1261,7 +1263,7 @@ struct FMetadata
     FString GameId;
     int64 Revision = -1;
     TOptional<FLiveCoreFinalResult> FinalResult;
-    TSharedPtr<const FLiveCoreScoutCheckpoint> FirstBattle;
+    TSharedPtr<FLiveCoreScoutCheckpoint> FirstBattle;
 };
 
 struct FReturnedViolation
@@ -1305,7 +1307,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
     ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
-    const FLiveCoreScoutCheckpoint* Scout = nullptr);
+    FLiveCoreScoutCheckpoint* Scout = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1539,11 +1541,19 @@ private:
     FString VerifiedGameId; // Private session binding across viewer changes.
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
+    // Keep only the last verified identity and digest for each viewer. A
+    // handoff must never retain a second playable copy of the offer.
+    struct FMovementView
+    {
+        int64 Revision;
+        FString Request, ProjectionHash, Ruleset, Digest;
+    };
+    TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their accepted request to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedSetupRequests;
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
-    TSharedPtr<const FLiveCoreScoutCheckpoint> AcceptedScout;
+    TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;

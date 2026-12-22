@@ -1,12 +1,50 @@
 # Unreal client migration and development plan
 
-**Revision 726, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 729, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FM495 — Take A’s first Fixed mission Movement action on Core 49.5.0
+
+[PR #191](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/191) merged at 2026-12-22 21:14:15 UTC as `dacdf1699f59b1b754935f674aa306d420654622`. Branch `codex/p4-fixed-movement-495` starts there. Build on the [pre-battle passes](../development/p4-pass-prebattle-495.md) and the [49.5.0 preview](../development/p10-core495-runtime.md). Keep the default 49.3.0 contract, opt-in 49.4.0 and A’s 49.5.0 Tactical stop intact.
+
+### Implementation
+
+- [x] Let A select the deployed Scouts from the first round-one Movement choice with A on Fixed and B on Tactical. Offer only the issued Remain Stationary action for this unit. Give B no response controls.
+- [x] Preserve delivery binding, exact-command recovery, privacy, refresh and handoff. Verify the issued request and matching receipts for both actions.
+- [x] Verify both public histories through A’s second Movement selection. Keep all 13 poses and the reserve unchanged. Show the two remaining units without submitting a third action.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-movement-495.md#dedicated-setup-tests).
+- [x] **P4-FM495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v1--hold-after-scouts-deploy-first). Check both actions, handoff and the unchanged board. Verify normal shutdown.
+- [x] **P4-FM495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v2--hold-after-deep-strike-deploys-first). Verify both histories after setup, selection and holding. Check service survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-fixed-movement-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-movement-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. A reserves the vehicle. Other first units, additional movement actions and Linux verification remain open.
+
+### Windows verification
+
+[PR #192](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/192) uses runtime `11321a78dd29f854959578b93abdea22f716738d` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. In two more games A then deployed either the five Scouts or the three Deep Strike models, checked both groups as both players and stopped before choosing A’s remaining unit. Two games covered both deployment orders up to A’s first redeployment choice. Two games exercised both redeployment passes and checked the unchanged boards through A’s unanswered pre-battle action. Two further games checked both players passing pre-battle actions and reaching round one with A’s Tactical draw unanswered. The last two games covered both deployment orders and held A’s Scouts in place on Fixed missions. Review of `403c4e3` found that returning to the same player could accept a changed Movement request or a receipt reusing a retired alias. The repair keeps a private checkpoint per viewer through handoff, rejects reused aliases before applying a receipt and avoids claiming prior actions from a reopened inventory alone. Review of `422aee0` also found that a Scout action could replace the initial unit choice in B’s waiting view after pre-battle. The final pass now requires the issued unit decision and all three candidates before recording the checkpoint. Codex verified [all 2095 automated checks and both independent reviews](evidence/2026-12-22-p4fm495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. A fresh Attach at the Scout action cannot establish activation order from the request alone. Use a game prepared as below and select Scouts first. A game advanced by another client in a different order may reach an unsupported response after holding. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,014,012,678 bytes. The executable SHA-256 is `38c25c3a671d85fa052129ed73722f5352bb79944976495e48731ae83807977a`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-fixed-movement-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+A fresh Attach at the Scout action cannot establish activation order from the request alone. Use a game prepared as below and select Scouts first. A game advanced by another client in a different order may reach an unsupported response after holding.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fm495\11321a7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-FM495-V1 and P4-FM495-V2 passed](evidence/2026-12-22-p4fm495-visible.json) using Computer Use from 23:22:24 to 23:31:24 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `11321a7` at checkpoint `5edcc28` on two separate Core 49.5.0 hosts. Two earlier hosts failed the initial log check when catalog probes overlapped disconnect handling. Both stopped normally before game creation or a visible launch. Each successful Editor setup stopped before A’s first redeployment. Both player histories passed verification. In the Scouts-first game the packaged client reopened A’s pending redeployment. Both players passed redeployment and pre-battle once each. A selected the five Scouts and chose Remain Stationary. All six submissions returned HTTP 200. Refresh and private handoff restored the selected Scouts for A while B had no order controls. In the Deep Strike-first game the same six submissions returned HTTP 200. Both games preserved all 13 poses, one reserve and 1 CP and 0 VP each. The final handoff showed B waiting and restored A’s two remaining units, Deep Strike and the reserve vehicle, without submitting either choice. Each server recorded two expected HTTP 422 responses for one rejected placement and its exact replay during the nonvisible Editor setup. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 91 screenshots. No owner retest is required.
 
 ## P2-SESSION1 — Wrap long game IDs in the Session panel
 

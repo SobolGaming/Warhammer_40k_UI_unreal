@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--core-version", action="append", choices=tuple(CORE_PROFILES),
         help="Defaults to 49.3.0. Select 49.4.0 or 49.5.0 only with a matching player client and host. "
-             "49.5.0 supports standard reserve declarations, B’s Scouts, both A deployments, redeployment and pre-battle passes when A reserves only the vehicle. The first battle choice is read-only. "
+             "49.5.0 supports standard reserve declarations, B’s Scouts, both A deployments, redeployment and pre-battle passes when A reserves only the vehicle. A can select Scouts and remain stationary on Fixed against Tactical. "
              "Older profiles require their matching older preview executable.",
     )
     args = parser.parse_args(argv)
