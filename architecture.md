@@ -451,11 +451,13 @@ The [live check](Source/WarhammerClient/Private/LiveCore/LiveCoreDeepStrikeInteg
 
 After redeployment, the [pre-battle controls](docs/development/p4-pass-prebattle-495.md) let A and B each choose to keep their Scouts in place. The client checks both issued rows and offers the completion option alone. Each receipt must agree with the next projection for that viewer. A’s Tactical draw in Command remains read-only. If both players chose Fixed, the preview stops at A’s first Movement choice.
 
-### Keeping A’s Scouts stationary on 49.5.0
+### Remaining stationary in round one on 49.5.0
 
-When A chose Fixed and B chose Tactical, the [opening reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) verifies the three issued units and binds only A’s five deployed Scouts to the board and their selection button. A separate request offers Remain Stationary. Both finite commands use the current player’s alias and revision. A lost response retains the original command for explicit reconciliation. On reopen or handoff the new player’s own metadata establishes the checkpoint. Refresh checks that the same checkpoint still describes the same inventory.
+When A chose Fixed and B chose Tactical, the [opening reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) verifies the three issued units. A selects the five deployed Scouts first. After they remain stationary, A can choose the deployed Deep Strike group and the vehicle in Strategic Reserves in either order. Both choices are explicit, even when only one unit remains. Each selection leads to a separate **Remain Stationary** button. The reader checks the vehicle’s reserve location and the issued Ingress row. Ingress, Advance and Normal Move have no controls in this preview.
 
-The stationary receipt must lead to a new unit request offering only Deep Strike and the reserve vehicle. Both viewers see round one, A’s turn, 1 CP and 0 VP each, 13 unchanged poses and one vehicle still in reserve. B has no action controls. The preview leaves this second unit request unanswered.
+Each command carries the current viewer’s alias, option and revision. A lost response retains the original command for explicit reconciliation. Refresh checks the full projection at the verified checkpoint. A local selection binds the chosen unit and the number of issued units to the following hold. When A returns to the same verified action after handoff, the client restores the count from A’s own checkpoint. If the client opened the action without observing the selection, Core’s receipt identifies the next decision. The client requires the matching single remaining unit or B’s Fire Overwatch request.
+
+Both viewers see round one, A’s turn, 1 CP and 0 VP each, 13 unchanged poses and one vehicle still in reserve. B waits during A’s decisions. Once all three units have remained stationary, the reader checks the public end-of-Movement reaction, B’s catalog entry and the matching proposal copies. The header shows B acting on A’s turn. Both views leave Fire Overwatch unanswered and expose no reaction controls.
 
 ### Insane Bravery before Battle-shock
 
