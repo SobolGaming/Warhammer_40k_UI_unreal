@@ -2617,6 +2617,7 @@ namespace LiveCoreCleanseTest
 constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
 constexpr TCHAR Vehicle[] = TEXT("army-alpha:strategic-reserve-unit");
 constexpr TCHAR VehicleModel[] = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
+constexpr TCHAR Complete[] = TEXT("complete_shooting_phase");
 constexpr TCHAR Target[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
 constexpr TCHAR Skip[] = TEXT("continue_to_shooting");
 constexpr TCHAR Start[] = TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
@@ -2718,6 +2719,103 @@ static bool BuildWithVehicle(FAutomationTestBase& Test, TSharedPtr<FJsonObject>&
     Row->GetObjectField(TEXT("state_context"))->SetField(TEXT("reserve_kind"), MakeShared<FJsonValueNull>());
     return true;
 }
+
+static bool NextRequest(const TSharedPtr<FJsonObject>& Root, int32 Revision)
+{
+    namespace Wire = Warhammer::Migration::E01;
+    const FString Data = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"$request",
+        "decision_type":"select_shooting_unit","is_parameterized":false,
+        "payload":{"game_id":"game-Test","battle_round":1,"phase":"shooting","active_player_id":"player-a"},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_entities"],
+            "display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"entity_selection",
+                "required_inputs":["selected_entities"],"proposal_schema_ref":null,"display_label":"Confirm Selection"}],
+            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["$vehicle","complete_shooting_phase"],
+                "minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,"minimum_enemy_distance_in":null,
+                "exact_model_count":null,"must_preserve_coherency":null,"may_enter_engagement_range":null,"placement_kinds":[],
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}},
+        "options":[{"option_id":"$vehicle","label":"CORE Vehicle Monster","payload":{"unit_instance_id":"$vehicle"}},
+            {"option_id":"complete_shooting_phase","label":"Complete Shooting Phase","payload":{
+                "submission_kind":"complete_shooting_phase","game_id":"game-Test","battle_round":1,"phase":"shooting",
+                "active_player_id":"player-a","phase_body_status":"shooting_phase_complete","skipped_unit_ids":["$vehicle"]}}]
+    })");
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('c'));
+    TSharedPtr<FJsonObject> Pending;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Data.Replace(TEXT("$request"), *Request).Replace(TEXT("$vehicle"), Vehicle), Pending, Error))
+    { return false; }
+    Root->SetNumberField(TEXT("session_revision"), Revision);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetStringField(TEXT("request_id"), Request);
+    return true;
+}
+
+static bool OnlyVehicle(const FLiveCoreState& State)
+{
+    return !State.Cleanse && State.Options.Num() == 2 && State.Models.Num() == 11 && State.UnplacedModelCount == 3 &&
+        State.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive) &&
+        !State.HasAvailableOption(Start) && !State.HasAvailableOption(Skip) && !State.HasAvailableOption(Unit) &&
+        State.HasAvailableOption(Vehicle) && State.HasAvailableOption(Complete) &&
+        State.Options[0].OfferedUnit && State.Options[0].OfferedUnit->ModelIds == TArray<FString>{VehicleModel} &&
+        !State.Options[1].OfferedUnit && State.Options[1].SkippedShootingUnitIds == TArray<FString>{Vehicle} &&
+        State.FiniteOptionLabel(0).Equals(FString(TEXT("CORE Vehicle Monster\n")) + Vehicle, ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(1).Equals(FString(TEXT("End Shooting and skip 1 unit\n")) + Vehicle, ESearchCase::CaseSensitive);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseVehicle494Test,
+    "Warhammer.LiveCore.Unit.Shooting.CleanseVehicle494", CreationFlags)
+bool FLiveCoreCleanseVehicle494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreCleanseTest;
+    TSharedPtr<FJsonObject> Root;
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("The vehicle is deployed but only the Scouts have a Cleanse action"),
+        BuildWithVehicle(*this, Root) && Read(Root, State) && State.Cleanse &&
+        State.Models.Num() == 11 && State.UnplacedModelCount == 3 && State.Options.Num() == 2 &&
+        State.HasAvailableOption(Skip) && State.HasAvailableOption(Start) && !State.HasAvailableOption(Vehicle) &&
+        State.FiniteOptionLabel(1).Equals(TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1"),
+            ESearchCase::CaseSensitive))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    FLiveCoreState Default;
+    TestTrue(TEXT("The default profile retains the issued labels"), Read(Root, Default, LiveCoreProtocol::ECoreProfile::Core493) &&
+        !Default.Cleanse && Default.Options.Num() == 2 && Default.HasAvailableOption(Start) &&
+        Default.FiniteOptionLabel(1).Equals(State.Options[1].Label, ESearchCase::CaseSensitive));
+    const auto Check = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Changed)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetStringField(Key, Changed);
+        TestTrue(Key, Read(Root, State) && !State.Cleanse && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
+            !State.HasAvailableOption(Start) && !State.HasAvailableOption(Skip));
+        Row->SetField(Key, Original);
+    };
+    const auto& Options = View->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"));
+    Check(Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("unit_instance_id"), Vehicle);
+    if (!TestTrue(TEXT("Restored offer"), Read(Root, State) && State.HasAvailableOption(Start))) { return false; }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    FLiveCoreState Waiting;
+    if (!TestTrue(TEXT("B cannot start A's action"), Read(Root, Waiting, LiveCoreProtocol::ECoreProfile::Core494, TEXT("player-b")) &&
+        Waiting.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && Waiting.Options.IsEmpty() && !Waiting.Cleanse))
+    { return false; }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    if (!TestTrue(TEXT("The next projection offers only the vehicle and completion"),
+        NextRequest(Root, static_cast<int32>(State.SessionRevision) + 3) && Read(Root, State) && OnlyVehicle(State))) { return false; }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("The waiting player cannot select A's vehicle"),
+        Read(Root, Waiting, LiveCoreProtocol::ECoreProfile::Core494, TEXT("player-b")) &&
+        Waiting.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && Waiting.Options.IsEmpty() &&
+        !Waiting.Cleanse && !Waiting.HasAvailableOption(Vehicle) && !Waiting.HasAvailableOption(Complete));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    const auto& Next = View->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"));
+    Next[1]->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("skipped_unit_ids"),
+        {MakeShared<FJsonValueString>(Unit)});
+    TestTrue(TEXT("An inconsistent skip list does not enable completion"),
+        Read(Root, State) && !State.HasAvailableOption(Complete) && State.HasAvailableOption(Vehicle));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseOffer494Test,
@@ -2865,7 +2963,7 @@ bool FLiveCoreCleanseCopies494Test::RunTest(const FString&)
     return true;
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable, Cleanse };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable, Cleanse, CleanseStart };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -2876,7 +2974,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bCard = bReplace || bOrders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bPunishment = Path == EScoutReceipt::Punishment;
-    const bool bCleanse = Path == EScoutReceipt::Cleanse;
+    const bool bCleanseStart = Path == EScoutReceipt::CleanseStart;
+    const bool bCleanse = Path == EScoutReceipt::Cleanse || bCleanseStart;
     const bool bModes = Path == EScoutReceipt::AbilityModes;
     const bool bUnshakeable = Path == EScoutReceipt::Unshakeable;
     const bool bSingle = bDraw || bPunishment;
@@ -2900,6 +2999,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         !Test.TestTrue(TEXT("Synthetic Scout decision"),
             (bTerror ? LiveCoreTerrorPairTest::Build(Test, Root) :
                 bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
+                bCleanseStart ? LiveCoreCleanseTest::BuildWithVehicle(Test, Root) :
                 bCleanse ? LiveCoreCleanseTest::Build(Test, Root) :
                 bPunishment ? Wire::ParseObject(LiveCorePunishmentTest::Projection(), Root, Error) :
                 bModes ? Wire::ParseObject(LiveCoreAbilityModesTest::Projection(), Root, Error) :
@@ -2942,7 +3042,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
-    const int32 Advanced = Before + (bPay ? 9 : bDie ? 5 : 7);
+    const int32 Advanced = Before + (bCleanseStart ? 3 : bPay ? 9 : bDie ? 5 : 7);
     Metadata->SetStringField(TEXT("game_id"), Game);
     Metadata->SetNumberField(TEXT("session_revision"), Before);
     Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
@@ -3235,6 +3335,20 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!Block()) { return false; }
             State.Objectives.Reset();
             if (!Block()) { return false; }
+            if (bCleanseStart)
+            {
+                const int32 Index = State.Models.IndexOfByPredicate([](const auto& Model)
+                { return Model.Id.Equals(LiveCoreCleanseTest::VehicleModel, ESearchCase::CaseSensitive); });
+                if (!Test.TestTrue(TEXT("Vehicle in the committed view"), Index != INDEX_NONE)) { return false; }
+                State.Models[Index].PositionInches.X += 1.0;
+                if (!Block()) { return false; }
+                State.Models[Index].PlacedUnitId = LiveCoreCleanseTest::Unit;
+                if (!Block()) { return false; }
+                State.Models[Index].Id.ToUpperInline();
+                if (!Block()) { return false; }
+                ++State.UnplacedModelCount;
+                if (!Block()) { return false; }
+            }
             State.Models.Reset();
             if (!Block()) { return false; }
             State.bHandoffPending = true;
@@ -3555,6 +3669,21 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.SessionRevision == Advanced && State.ProjectionRevision == Before && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
                 !Attempts.Last().bMutation && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
+            if (bCleanseStart)
+            {
+                TSharedPtr<FJsonObject> After;
+                if (!Wire::ParseObject(Projection, After, Error) || !LiveCoreCleanseTest::NextRequest(After, Advanced))
+                { return false; }
+                Access::ProjectionReply(Client.Get(), 200, DeclarationWire(After));
+                Test.TestTrue(TEXT("One committed Start leaves the vehicle choice open and retires the original buttons"),
+                    Attempts.Num() == 3 && State.ProjectionRevision == Advanced && State.AcceptedActionCount == 1 &&
+                    State.bLastCommandAccepted && State.bLastCommandCommitted && State.Error.IsEmpty() &&
+                    !State.RequestId.Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) &&
+                    LiveCoreCleanseTest::OnlyVehicle(State));
+                Client->SelectOfferedOption(Selected);
+                Test.TestTrue(TEXT("An old Start cannot submit under the new request"),
+                    Attempts.Num() == 3 && Access::PendingBody(Client.Get()).IsEmpty() && State.AcceptedActionCount == 1);
+            }
             if (bTerror && Attack != 0)
             {
                 // RequestAttemptForTests intercepts the GET. Deliver its
@@ -3579,8 +3708,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseReceipts494Test,
     "Warhammer.LiveCore.Unit.Shooting.CleanseReceipts494", CreationFlags)
 bool FLiveCoreCleanseReceipts494Test::RunTest(const FString&)
 {
-    // Both IDs are exercised with blocked HTTP. Only Continue is used in the real game.
+    // Keep both blocked-HTTP checks for the original ten-model board.
     return CheckScoutReceipt(*this, EScoutReceipt::Cleanse, 0) && CheckScoutReceipt(*this, EScoutReceipt::Cleanse, 1);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseStartReceipts494Test,
+    "Warhammer.LiveCore.Unit.Shooting.CleanseStartReceipts494", CreationFlags)
+bool FLiveCoreCleanseStartReceipts494Test::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::CleanseStart, 1);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnshakeableReceipts494Test,

@@ -5,13 +5,15 @@
 
 namespace LiveCoreSnap494Integration
 {
-// prepare_p5_cleanse494.py stops after B declines Fire Overwatch. Its separate
-// --verify reads both histories, including the decline evidence visible to A alone.
+// prepare_p5_cleanse494.py and prepare_p5_cleanse_start494.py stop after B declines Fire Overwatch.
+// Each --verify checks both players' public histories in its own disposable game.
+enum class ECleanse494Choice { Continue, Start };
+
 class FCleanse494Check final : public IAutomationLatentCommand
 {
 public:
-    FCleanse494Check(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FCleanse494Check(FAutomationTestBase* InTest, FString InId, ECleanse494Choice Choice)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bStart(Choice == ECleanse494Choice::Start) {}
 
     virtual bool Update() override
     {
@@ -32,7 +34,7 @@ public:
         const bool bAfter = Step == EStep::ResultA || Step == EStep::ResultB;
         const TCHAR* Header = bA ? TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")
             : TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A");
-        if (!Requests.CurrentNormal(State, Id, bA, bAfter) || Requests.HistoryReads ||
+        if (!Requests.CurrentNormal(State, Id, bA, bAfter, bStart) || Requests.HistoryReads ||
             !FLiveCoreSnap494TestAccess::SameGame(*Session, Id.RightChop(FCString::Strlen(TEXT("session-")))) ||
             !Exact(State.PlayerHeader(), Header) || !Exact(State.RequestType,
                 bAfter ? TEXT("select_shooting_unit") : TEXT("start_mission_action")) ||
@@ -46,10 +48,10 @@ public:
         if (Step == EStep::OpenA || Step == EStep::WaitB)
         { Before = {State.RequestId, State.ProjectionRevision, State.Models, State.Objectives}; }
         if (!SameBoard(State, Before))
-        { return Finish(TEXT("Expected unchanged Scouts and objectives, including Expansion Objective 1.")); }
+        { return Finish(TEXT("Expected the prepared models and Expansion Objective 1 to remain unchanged.")); }
         if (bAfter ? (State.ProjectionRevision <= Before.Revision || Exact(State.RequestId, Before.Request)) :
             (State.ProjectionRevision != Before.Revision || !Exact(State.RequestId, Before.Request)))
-        { return Finish(TEXT("Expected a new request and later viewer revision only after A continued.")); }
+        { return Finish(TEXT("Expected a new request and later viewer revision only after A answered the Cleanse offer.")); }
         if (!bA && (State.DecisionPresentation != Presentation::OtherActor || !NoControls(State)))
         { return Finish(TEXT("B must wait without A's mission or Shooting controls.")); }
 
@@ -57,15 +59,19 @@ public:
         {
             if (State.ProjectionVersion <= Delivery || !Exact(State.LastOutcomeCode, TEXT("command_committed")) ||
                 !ShootingChoices(State))
-            { return Finish(TEXT("Expected A's committed continuation and unanswered Scout selection.")); }
+            {
+                return Finish(bStart ? TEXT("Expected a committed Cleanse start with only the vehicle left to shoot.") :
+                    TEXT("Expected a committed continuation with only the Scouts left to shoot."));
+            }
             return Handoff(State, PlayerB, EStep::ResultB);
         }
         if (!State.LastOutcomeCode.IsEmpty())
         { return Finish(TEXT("Unexpected receipt before dispatch or after handoff.")); }
         if (Step == EStep::ResultB)
         {
-            Test->AddInfo(TEXT("A continued to shooting once. Both views retain 1 CP and 0 VP each. ")
-                TEXT("A's shooting unit remains unanswered."));
+            Test->AddInfo(bStart ? TEXT("A started Cleanse once. Only the vehicle is offered for Shooting.") :
+                TEXT("A continued to Shooting once. Only the Scouts are offered for Shooting."));
+            Test->AddInfo(TEXT("Both views retain 1 CP and 0 VP each. A's shooting unit remains unanswered."));
             return Finish(nullptr);
         }
         if (bA && !CleanseChoices(State))
@@ -87,14 +93,15 @@ public:
         }
 
         // Dispatch clears the option array. Copy the exact ID from A's new delivery.
-        const FString Selected = State.Options[0].Id;
+        const FString Selected = State.Options[bStart ? 1 : 0].Id;
         Delivery = State.ProjectionVersion;
         Step = EStep::ResultA;
         Session->SelectOfferedOption(Selected);
         if (!State.bBusy || !ClearedOffer(State) || !NoControls(State) || Requests.bUnexpected ||
             Requests.Posts != 1 || Requests.ProjectionsAfterPost || Session->CanRefresh() || Session->CanBeginPlayerHandoff() ||
-            !FLiveCoreSnap494TestAccess::PendingCleanse(*Session, Id, BeforeA.Revision, BeforeA.Request, Selected))
-        { return Finish(TEXT("Expected one locked finite command for A's issued continuation.")); }
+            !FLiveCoreSnap494TestAccess::PendingCleanse(*Session, Id, BeforeA.Revision, BeforeA.Request,
+                bStart ? StartId : ContinueId))
+        { return Finish(TEXT("Expected exactly one locked finite command for A's chosen Cleanse option.")); }
         return false;
     }
 
@@ -108,40 +115,53 @@ private:
         TArray<FLiveCoreObjective> Objectives;
     };
     static constexpr TCHAR Scout[] = TEXT("army-alpha:scout-redeploy-unit");
+    static constexpr TCHAR Vehicle[] = TEXT("army-alpha:strategic-reserve-unit");
     static constexpr TCHAR Objective[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
     static constexpr TCHAR ContinueId[] = TEXT("continue_to_shooting");
+    static constexpr TCHAR StartId[] = TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
+        TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
 
     static bool CleanseChoices(const FLiveCoreState& State)
     {
-        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2) { return false; }
+        if (!State.Cleanse || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2)
+        { return false; }
         const auto& Skip = State.Options[0];
         const auto& Start = State.Options[1];
-        return Skip.bAvailable && Start.bAvailable && State.HasAvailableOption(Skip.Id) && State.HasAvailableOption(Start.Id) &&
+        return Skip.bRequiresCleanse && Start.bRequiresCleanse && Skip.bAvailable && Start.bAvailable &&
+            State.HasAvailableOption(Skip.Id) && State.HasAvailableOption(Start.Id) &&
             Exact(Skip.Id, ContinueId) && Exact(Skip.Label, TEXT("Continue to shooting")) &&
-            Exact(Start.Id, TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
-                TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01")) &&
+            Exact(Start.Id, StartId) &&
             Exact(Start.Label, TEXT("Cleanse \u2014 CORE Intercessor-like Infantry (army-alpha:scout-redeploy-unit) ")
                 TEXT("\u2014 Expansion Objective 1 (take-and-hold-vs-purge-the-foe-layout-3-expansion-01)")) &&
             Exact(State.FiniteOptionLabel(0), TEXT("Continue to shooting\nSkip Cleanse")) &&
             Exact(State.FiniteOptionLabel(1), TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1"));
     }
 
-    static bool ShootingChoices(const FLiveCoreState& State)
+    bool ShootingChoices(const FLiveCoreState& State) const
     {
-        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
-            State.HasAvailableOption(ContinueId)) { return false; }
+        if (State.Cleanse || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+            State.HasAvailableOption(ContinueId) || State.HasAvailableOption(StartId) ||
+            State.HasAvailableOption(bStart ? Scout : Vehicle)) { return false; }
         const auto& Unit = State.Options[0];
         const auto& End = State.Options[1];
-        return Exact(Unit.Id, Scout) && State.HasAvailableOption(Unit.Id) && Unit.OfferedUnit &&
-            Exact(Unit.Label, TEXT("CORE Intercessor-like Infantry")) &&
+        const TCHAR* Shooter = bStart ? Vehicle : Scout;
+        const auto Members = Warhammer::LiveCore::FocusMembers(State, 0);
+        if (Members.Num() != (bStart ? 1 : 5) || !Warhammer::LiveCore::FocusMembers(State, 1).IsEmpty()) { return false; }
+        for (const int32 Index : Members)
+        {
+            if (!State.Models.IsValidIndex(Index) || !Exact(State.Models[Index].PlacedUnitId, Shooter)) { return false; }
+        }
+        return !Unit.bRequiresCleanse && !End.bRequiresCleanse && Unit.OfferedUnit && !End.OfferedUnit &&
+            Exact(Unit.Id, Shooter) && State.HasAvailableOption(Unit.Id) && Unit.bShowShootingUnitId &&
+            Exact(Unit.Label, bStart ? TEXT("CORE Vehicle Monster") : TEXT("CORE Intercessor-like Infantry")) &&
             Exact(State.FiniteOptionLabel(0), Unit.Label + TEXT("\n") + Unit.Id) &&
-            Warhammer::LiveCore::FocusMembers(State, 0).Num() == 5 &&
             Exact(End.Id, TEXT("complete_shooting_phase")) && State.HasAvailableOption(End.Id) &&
-            End.SkippedShootingUnitIds.Num() == 1 && Exact(End.SkippedShootingUnitIds[0], Scout) &&
-            Exact(State.FiniteOptionLabel(1), TEXT("End Shooting and skip 1 unit\narmy-alpha:scout-redeploy-unit"));
+            Exact(End.Label, TEXT("Complete Shooting Phase")) && End.SkippedShootingUnitIds.Num() == 1 &&
+            Exact(End.SkippedShootingUnitIds[0], Shooter) &&
+            Exact(State.FiniteOptionLabel(1), FString(TEXT("End Shooting and skip 1 unit\n")) + Shooter);
     }
 
-    static bool SameBoard(const FLiveCoreState& State, const FBefore& Before)
+    bool SameBoard(const FLiveCoreState& State, const FBefore& Before) const
     {
         if (State.Objectives.Num() != Before.Objectives.Num() ||
             !State.Objectives.ContainsByPredicate([](const FLiveCoreObjective& Marker)
@@ -157,27 +177,48 @@ private:
                     Marker.PositionInches == Old.PositionInches && Marker.RadiusInches == Old.RadiusInches;
             })) { return false; }
         }
-        int32 CountA = 0;
+        // Match the prepared poses without relying on projection order or comparing player aliases.
+        TArray<FVector> ScoutsA = {FVector(37.6, 40, 0), FVector(37.6, 41.8, 0), FVector(37.6, 43.6, 0),
+            FVector(35.8, 40, 0), FVector(35.8, 41.8, 0)};
+        TArray<FVector> ScoutsB = {FVector(3, 3, 0), FVector(3, 4.8, 0), FVector(3, 6.6, 0),
+            FVector(4.8, 3, 0), FVector(4.8, 4.8, 0)};
+        bool bFoundVehicle = false;
         for (const auto& Old : Before.Models)
         {
             const bool bA = Exact(Old.OwnerPlayerId, PlayerA);
             if (!bA && !Exact(Old.OwnerPlayerId, PlayerB)) { return false; }
-            if (bA) { ++CountA; }
-            if (!Exact(Old.PlacedUnitId, bA ? Scout : TEXT("army-beta:scout-redeploy-unit")) ||
+            const bool bVehicle = Exact(Old.PlacedUnitId, Vehicle);
+            if (bVehicle)
+            {
+                if (!bStart || !bA || bFoundVehicle || Old.PositionInches != FVector(7, 57, 0)) { return false; }
+                bFoundVehicle = true;
+            }
+            else
+            {
+                if (!Exact(Old.PlacedUnitId, bA ? Scout : TEXT("army-beta:scout-redeploy-unit"))) { return false; }
+                auto& Formation = bA ? ScoutsA : ScoutsB;
+                const int32 Index = Formation.IndexOfByPredicate([&](const FVector& Point)
+                    { return Old.PositionInches.Equals(Point, 1.e-6); });
+                if (Index == INDEX_NONE) { return false; }
+                Formation.RemoveAtSwap(Index);
+            }
+            const int32 Wounds = bVehicle ? 12 : 2;
+            if (Old.FacingDegrees != (bA ? 0 : 180) ||
                 !State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
                 {
                     return Exact(Model.Id, Old.Id) && Exact(Model.OwnerPlayerId, Old.OwnerPlayerId) &&
                         Exact(Model.PlacedUnitId, Old.PlacedUnitId) && Model.PositionInches == Old.PositionInches &&
                         Model.FacingDegrees == Old.FacingDegrees && Model.RadiusInches == Old.RadiusInches &&
-                        Model.Wounds && Model.Wounds->Starting == 2 && Model.Wounds->Remaining == 2;
+                        Model.Wounds && Model.Wounds->Starting == Wounds && Model.Wounds->Remaining == Wounds;
                 })) { return false; }
         }
-        return CountA == 5;
+        return ScoutsA.IsEmpty() && ScoutsB.IsEmpty() && bFoundVehicle == bStart;
     }
 
     static bool NoControls(const FLiveCoreState& State)
     {
-        return State.Options.IsEmpty() && !State.HasAvailableOption(ContinueId) &&
+        return !State.Cleanse && State.Options.IsEmpty() && !State.HasAvailableOption(ContinueId) &&
+            !State.HasAvailableOption(StartId) &&
             State.FiniteOptionLabel(0).IsEmpty() && State.FiniteOptionLabel(1).IsEmpty();
     }
 
@@ -211,6 +252,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
+    const bool bStart;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
     EStep Step = EStep::OpenA;
@@ -226,7 +268,18 @@ bool FLiveCoreCleanse494RealTest::RunTest(const FString&)
     using namespace LiveCoreSnap494Integration;
     FString Id;
     if (!ReadGame(*this, CleanseGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FCleanse494Check(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(FCleanse494Check(this, Id, ECleanse494Choice::Continue));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseStart494RealTest,
+    "Warhammer.LiveCore.Shooting.CleanseStart494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreCleanseStart494RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreSnap494Integration;
+    FString Id;
+    if (!ReadGame(*this, CleanseStartGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FCleanse494Check(this, Id, ECleanse494Choice::Start));
     return true;
 }
 #endif
