@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 675, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 676, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RESERVE1 — Declare a carbine or heavy cannon attack after arriving from reserves
+
+[PR #174](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/174) merged at 2026-12-22 13:31:52 UTC as `8cc967efffe9e1971b9d0b86316a0ab3fe7ccb31`. Branch `codex/p5-reserve-shooting-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Preserve the default and 49.5.0 preview.
+
+### Implementation
+
+- [ ] Let A declare Normal shooting for a newly arrived Deep Strike unit or Strategic Reserves vehicle on turn two. Match the visible weapons to their bearers and show Core’s availability against B’s Scouts.
+- [ ] Require explicit weapon selection and review, even for the single cannon. Support inspecting a bearer, editing, cancelling and reviewing Hold fire. Refresh and handoff retire the current draft. Submit only the chosen copies once.
+- [ ] Follow the accepted declaration to A’s first unanswered Command Re-roll in a separate game for each weapon profile. Match the pool, both histories and public board to the selected bearer. Let Core choose automatic targets and groups and roll all dice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach, earlier and default profile checks, plus one dedicated Unreal game per weapon.
+- [ ] **P5-RESERVE1-V1 — Fire a drop carbine.** [Prepare the Deep Strike game](../development/p5-reserve-shooting-494.md#dedicated-game). Inspect three copies, verify cancellation and handoff, then confirm one bearer and check the three hit rolls.
+- [ ] **P5-RESERVE1-V2 — Fire the heavy cannon.** Use [a new vehicle game](../development/p5-reserve-shooting-494.md#p5-reserve1-v2--fire-the-heavy-cannon). Check explicit selection even for one weapon. Confirm once and check both hit rolls.
+
+Both graphical checks block merge. Codex runs the [packaged procedures](../development/p5-reserve-shooting-494.md) in separate windows, one at a time, each for up to ten minutes. Record UTC, tester, source, package and Core identities, observed availability, command results, host cleanup and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. Fire one drop carbine or the heavy cannon against B’s Scouts in separate games. Full resolution, spending CP, other profiles and Linux verification remain open.
 
 ## P10-C495 — Choose both players’ secondary missions on Core 49.5.0
 
