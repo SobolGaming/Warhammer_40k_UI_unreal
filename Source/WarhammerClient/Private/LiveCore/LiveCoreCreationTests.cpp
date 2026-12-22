@@ -1405,6 +1405,20 @@ bool FLiveCoreScoutRoute495Test::RunTest(const FString&)
         State.Models.IsEmpty() && State.bHandoffPending && !State.bLastCommandHasOutcome)) { return false; }
     Client->ContinuePlayerHandoff();
     TestTrue(TEXT("A reads an independent stopped projection"), Access::Respond(Client.Get(), 200, Identity(Control.Active)) && Stop(false));
+    if (!TestTrue(TEXT("Return to B privately"), Client->BeginPlayerHandoff())) { return false; }
+    for (const auto Step : {ESetupView::Deployment, ESetupView::Placement})
+    {
+        Attempts.Reset();
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B must not receive an already accepted selection or placement"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
+            Access::Respond(Client.Get(), 200, DeploymentProjection(Control, true, 19, Step)) &&
+            State.bHandoffPending && State.Error.Contains(TEXT("previously accepted deployment request")) &&
+            NoActions(State) && State.Models.IsEmpty())) { return false; }
+        Client->SubmitOption(DeployId);
+        TestTrue(TEXT("An accepted Scout action cannot be sent on handback"), Attempts.Num() == 2 &&
+            !Client->SubmitDeployment(*Draft.Offer, Draft.Poses) && Access::PendingBody(Client.Get()).IsEmpty());
+    }
     Client->Shutdown();
     TestTrue(TEXT("Shutdown retires the board"), NoActions(State) && State.Models.IsEmpty());
     return true;
@@ -1453,6 +1467,72 @@ bool FLiveCoreScoutBoundary495Test::RunTest(const FString&)
     }
     const FString SelectionView = DeploymentProjection(Control, true, 6, ESetupView::Deployment);
     const FString Placement = DeploymentProjection(Control, true, 10, ESetupView::Placement);
+    // Direct reopen, like returning to B after a handoff, has no previous
+    // selection receipt. A failed verification must never permit a third POST.
+    enum class ERecovery { Match, NewHash, ChangedView, ReadFailed, ParseFailed, NewDiagnostic };
+    for (const auto Case : {ERecovery::Match, ERecovery::NewHash, ERecovery::ChangedView,
+        ERecovery::ReadFailed, ERecovery::ParseFailed, ERecovery::NewDiagnostic})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
+        if (!TestTrue(TEXT("Reopen B at a placement without a selection receipt"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
+            Access::Respond(Client.Get(), 200, Placement) && State.Deployment && State.Deployment->Members.Num() == 5))
+        { return false; }
+        const auto Offer = *State.Deployment;
+        TArray<Warhammer::LiveCore::FDeploymentRow> Rows;
+        for (const auto& Member : Offer.Members)
+        {
+            auto& Row = Rows.AddDefaulted_GetRef();
+            Row.ModelId = Member.ModelId;
+            Row.X = TEXT("3"); Row.Y = FString::FromInt(Rows.Num() * 2); Row.Facing = TEXT("180");
+        }
+        Rows.Last().Y = TEXT("45");
+        Warhammer::LiveCore::FDeploymentDraft Draft;
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Send one reviewed placement"), Draft.Review(Offer, Rows) &&
+            Client->SubmitDeployment(Offer, Draft.Poses) && Attempts.Num() == 1)) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        const FString Rejected = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+            "error":{"code":"proposal_invalid","message":"Submitted proposal was invalid."}})");
+        if (!TestTrue(TEXT("One unbound rejection permits explicit reconciliation"),
+            Access::Respond(Client.Get(), 422, Rejected) && State.bUnknown && State.bCanReconcile)) { return false; }
+        Client->ReconcileUnknown();
+        const bool bChanged = Case == ERecovery::NewDiagnostic;
+        if (!TestTrue(TEXT("One exact replay consumes the placement recovery attempt"),
+            Attempts.Num() == 2 && Attempts.Last().bMutation && !State.bCanReconcile &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive) &&
+            Access::Respond(Client.Get(), 422, bChanged ? Rejected.Replace(TEXT("invalid."), TEXT("different.")) : Rejected)))
+        { return false; }
+        if (!bChanged)
+        {
+            FString Response = Placement;
+            if (Case == ERecovery::NewHash) { Response.ReplaceInline(Hash, Rules, ESearchCase::CaseSensitive); }
+            if (Case == ERecovery::ChangedView)
+            { Response.ReplaceInline(TEXT("bring_it_down"), TEXT("assassination"), ESearchCase::CaseSensitive); }
+            if (Case == ERecovery::ParseFailed) { Response = TEXT("{"); }
+            if (!TestTrue(TEXT("Only a matching diagnostic authorizes a single verification GET"),
+                Attempts.Num() == 3 && !Attempts.Last().bMutation && !State.bCanReconcile &&
+                Access::Respond(Client.Get(), Case == ERecovery::ReadFailed ? 503 : 200, Response))) { return false; }
+        }
+        Client->ReconcileUnknown();
+        if (Case == ERecovery::Match)
+        {
+            TestTrue(TEXT("An unchanged reopen allows only a fresh placement review"), Attempts.Num() == 3 &&
+                !State.bUnknown && !State.bCanReconcile && State.Deployment && State.Deployment->Matches(Offer) &&
+                !Client->SubmitDeployment(Offer, Draft.Poses) && Access::PendingBody(Client.Get()).IsEmpty());
+            continue;
+        }
+        Client->Refresh();
+        TestTrue(TEXT("Failed recovery retains the command without another POST or restored editor"),
+            State.bUnknown && !State.bCanReconcile && !State.bBusy && !State.Error.IsEmpty() &&
+            !Client->CanBeginPlayerHandoff() && !Client->SubmitDeployment(Offer, Draft.Poses) && NoActions(State) &&
+            Attempts.Num() == (bChanged ? 2 : 3) &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
+    }
     for (const FString& Changed : {
         Placement.Replace(DeployRequest, BRequest),
         Placement.Replace(Hash, Rules),

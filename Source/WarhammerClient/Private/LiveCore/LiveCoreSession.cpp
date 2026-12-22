@@ -85,7 +85,7 @@ struct FLiveCoreBattleTurn
 struct FLiveCoreScoutDelivery
 {
     FString RequestId, SelectionId, RulesetHash, MissionDigest, BoardDigest;
-    FString PlacementBoardDigest, ProposalDigest;
+    FString PlacementViewDigest, PlacementHash, ProposalDigest;
     TArray<FString> Members;
     uint64 ProjectionVersion = 0;
     int32 AcceptedActionCount = 0;
@@ -9706,7 +9706,8 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && RapidPlacement == Other.RapidPlacement &&
         ScoutDelivery.IsValid() == Other.ScoutDelivery.IsValid() &&
-        (!ScoutDelivery || Exact(ScoutDelivery->PlacementBoardDigest, Other.ScoutDelivery->PlacementBoardDigest)) &&
+        (!ScoutDelivery || (Exact(ScoutDelivery->PlacementHash, Other.ScoutDelivery->PlacementHash) &&
+            Exact(ScoutDelivery->PlacementViewDigest, Other.ScoutDelivery->PlacementViewDigest))) &&
         ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         ArrivalMethods.IsValid() == Other.ArrivalMethods.IsValid() && RequiresArrivalChoice() == Other.RequiresArrivalChoice() &&
@@ -14351,7 +14352,10 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     }
     Delivery->RulesetHash = Offer->RulesetHash;
     Delivery->ProposalDigest = Offer->ProposalDigest;
-    Delivery->PlacementBoardDigest = OfferDigest(Board);
+    // A reopened placement has no preceding receipt in this view. Bind
+    // recovery to its own verified checkpoint and full public projection.
+    if (!String(View, TEXT("projection_state_hash"), Delivery->PlacementHash)) { return false; }
+    Delivery->PlacementViewDigest = OfferDigest(View);
     for (const auto& Member : Offer->Members) { Delivery->Members.Add(Member.ModelId); }
     Offer->ScoutDelivery = Delivery;
     State.Deployment = MoveTemp(Offer);
@@ -16328,6 +16332,11 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
+    if (PendingCommand && PendingCommand->bReplayedInvalidPlacement)
+    {
+        State.bCanReconcile = false;
+        State.Status = TEXT("Placement unresolved after reconciliation. No further submission is available. Close this test game.");
+    }
     if (bDeclineSchemaError)
     {
         State.bCanReconcile = false;
@@ -16455,7 +16464,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     State.Status = TEXT("Ready to create a game or reopen a session on this server.");
     AdministratorToken.Reset(); PlayerToken.Reset();
     CreatingGameId.Reset(); VerifiedGameId.Reset(); ExpectedViewerPlayerId.Reset();
-    AcceptedReserveRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -16512,7 +16521,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
         State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
         HandoffMinimumRevision = -1; VerifiedGameId.Reset();
-        AcceptedReserveRequests.Reset(); AcceptedScout.Reset();
+        AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -16597,7 +16606,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     // Preserve exact credentials in memory for this session and any same-command reconciliation.
     AdministratorToken = Admin; PlayerToken = Player; ExpectedViewerPlayerId = TEXT("player-a");
     State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset();
-    AcceptedReserveRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -17187,9 +17196,9 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
     return Option.Label;
 }
 
-bool FLiveCoreSession::AlreadyAcceptedReserve(const FString& RequestId) const
+bool FLiveCoreSession::AlreadyAcceptedSetup(const FString& RequestId) const
 {
-    const auto* Retired = AcceptedReserveRequests.Find(ExpectedViewerPlayerId);
+    const auto* Retired = AcceptedSetupRequests.Find(ExpectedViewerPlayerId);
     return Retired && Retired->Contains(RequestId);
 }
 
@@ -17201,7 +17210,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     {
         // Never route an unreviewed family through the generic finite encoder.
         if (AcceptedScout || ActiveRequest.IsValid() || State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
-            AlreadyAcceptedReserve(State.RequestId) ||
+            AlreadyAcceptedSetup(State.RequestId) ||
             !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId)) { return; }
         FPendingCommand Command;
         Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -18013,11 +18022,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     if (Outcome.bAccepted && Retained.Scout)
     {
+        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.Scout->RequestId);
         AcceptedScout = MakeShared<FLiveCoreScoutCheckpoint>(FLiveCoreScoutCheckpoint{
             Retained.Scout, Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.Revision});
     }
     if (Outcome.bAccepted && !Retained.ReserveRequestId.IsEmpty())
-    { AcceptedReserveRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
+    { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
     if (bAdministrator) { State.SessionRevision = -1; }
@@ -18070,10 +18080,12 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Fail(Error);
         return;
     }
-    if (Candidate.ReserveOffer && AlreadyAcceptedReserve(Candidate.RequestId))
+    if ((Candidate.ReserveOffer || Candidate.ScoutUnitOffer ||
+        (Candidate.Deployment && Candidate.Deployment->ScoutDelivery)) && AlreadyAcceptedSetup(Candidate.RequestId))
     {
         LiveCoreProtocol::InvalidateProjectionPresentation(State);
-        Fail(TEXT("Core returned a previously accepted reserve request."));
+        Fail(Candidate.ReserveOffer ? TEXT("Core returned a previously accepted reserve request.") :
+            TEXT("Core returned a previously accepted deployment request."));
         return;
     }
     ExpectedRapidPlacement.Reset();
@@ -18266,7 +18278,17 @@ void FLiveCoreSession::Refresh()
 void FLiveCoreSession::ReconcileUnknown()
 {
     check(IsInGameThread());
-    if (!bStopped && State.bUnknown && State.bCanReconcile && PendingCommand.IsSet() && !State.bBusy) { SendPendingCommand(); }
+    if (bStopped || !State.bUnknown || !State.bCanReconcile || !PendingCommand || State.bBusy) { return; }
+    // A second matching bare 422 authorizes one read of this placement.
+    // Never turn a failed read or changed diagnostic into another POST.
+    if (PendingCommand->bReplayedInvalidPlacement) { return; }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && PendingCommand->Scout &&
+        PendingCommand->Deployment && !PendingCommand->InvalidDeploymentResponse.IsEmpty())
+    {
+        PendingCommand->bReplayedInvalidPlacement = true;
+        State.bCanReconcile = false;
+    }
+    SendPendingCommand();
 }
 void FLiveCoreSession::Shutdown()
 {
@@ -18286,6 +18308,6 @@ void FLiveCoreSession::Shutdown()
     ExpectedRapidPlacement.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
-    AcceptedReserveRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

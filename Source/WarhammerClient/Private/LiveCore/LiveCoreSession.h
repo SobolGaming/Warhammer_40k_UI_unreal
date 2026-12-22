@@ -1476,6 +1476,7 @@ private:
         bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
+        bool bReplayedInvalidPlacement = false;
         FString ReserveRequestId;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         bool bCoteriePledge = false;
@@ -1522,8 +1523,8 @@ private:
     FString VerifiedGameId; // Private session binding across viewer changes.
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their accepted request to be replayed on return.
-    TMap<FString, TSet<FString>> AcceptedReserveRequests;
-    bool AlreadyAcceptedReserve(const FString& RequestId) const;
+    TMap<FString, TSet<FString>> AcceptedSetupRequests;
+    bool AlreadyAcceptedSetup(const FString& RequestId) const;
     TSharedPtr<const FLiveCoreScoutCheckpoint> AcceptedScout;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.

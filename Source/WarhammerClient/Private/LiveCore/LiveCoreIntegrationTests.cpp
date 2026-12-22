@@ -786,7 +786,7 @@ public:
         { return Finish(TEXT("Expected the original verified game and current player.")); }
         if (Step.View == EView::Locked)
         {
-            if (!Locked(View)) { return Finish(TEXT("Expected one unbound proposal_invalid and a locked placement.")); }
+            if (!Locked(View, true)) { return Finish(TEXT("Expected one unbound proposal_invalid and a locked placement.")); }
             Diagnostic = View.Error;
         }
         else if (!Warhammer::LiveCore::CanInspect(View) || View.bCanReconcile || View.LastHttpStatus != 200 ||
@@ -927,9 +927,9 @@ private:
         return true;
     }
 
-    bool Locked(const FLiveCoreState& View)
+    bool Locked(const FLiveCoreState& View, bool bRetryAvailable)
     {
-        return View.bUnknown && View.bCanReconcile && Retired(View) && View.LastHttpStatus == 422 &&
+        return View.bUnknown && View.bCanReconcile == bRetryAvailable && Retired(View) && View.LastHttpStatus == 422 &&
             Same(View.LastOutcomeCode, TEXT("proposal_invalid")) && View.Error.Contains(TEXT("HTTP 422")) &&
             View.Error.Contains(TEXT("proposal_invalid")) && !View.bLastCommandHasOutcome &&
             !View.bLastCommandAccepted && !View.bLastCommandCommitted && !Session->CanRefresh() &&
@@ -986,7 +986,7 @@ private:
         if (Action == EAction::Reconcile)
         {
             // The repeated unbound 422 can authorize only this read. Expect no command receipt.
-            bUnexpected |= !Locked(View) || !Same(View.Error, Diagnostic);
+            bUnexpected |= !Locked(View, false) || !Same(View.Error, Diagnostic);
         }
         if (Action == EAction::Submit || Action == EAction::Confirm)
         {
