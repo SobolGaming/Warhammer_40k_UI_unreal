@@ -1,12 +1,36 @@
 # Unreal client migration and development plan
 
-**Revision 669, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 670, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-R495 — Prepare Core 49.5.0 separately and preserve existing player sessions
+
+[PR #172](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/172) merged at 2026-12-22 13:01:47 UTC as `750f1aa15c8f66b7e0936d5253027aa2bff50f6e`. Branch `codex/p10-core495-runtime` starts there. Pin the [new target](https://github.com/SobolGaming/Warhammer_40k_AI/commit/5429e04139c7378ed6e5e95ee0ec537a90f53a95) at **49.5.0** in a separate development host. Keep existing games bound to their exact Core. The [contract and host guide](../development/p10-core495-runtime.md) details five commits after 49.4.0.
+
+### Implementation
+
+- [ ] Add 49.5.0 to the standalone server and preparation scripts with an independent checkout, virtual environment and verified provenance. Leave the reference sibling untouched.
+- [ ] Keep existing player, package and spectator selections and default 49.3.0. Reject 49.5.0 for these clients. Preserve older explicit development builds.
+- [ ] Review the contract changes. Separate host readiness, player compatibility and later gameplay coverage.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run launcher and history tests, verify the installed tree and reference, start a fresh 49.5.0 server, check the exact Managed identity and unowned Attach, then confirm normal shutdown.
+- [ ] **P10-R495-V1 — Verify default play.** Use the [packaged default regression](../development/p10-core495-runtime.md#p10-r495-v1--verify-default-play) on Windows x64 and default 49.3.0. Codex creates one disposable game, inspects the opening decision and roster, refreshes, closes and verifies cleanup. Record the source, exact previous package, host, tester, UTC, observations and private captures. This blocks merge. No owner retest is required.
+
+### Next compatibility milestones
+
+1. **P10-C495** enables opt-in player sessions in a separate PR with strict metadata, receipt and recovery checks. Test Managed and Attach, both players and mismatch handling. Audit existing 49.4-only checks before sharing controls. Preserve all earlier profile selections.
+2. **P2 and P4** extend the preview through reserve declarations, the first Scout deployment and later phases in separate verified increments. Plan attached group placement separately. The current editor cannot place the two-component group required by the [proposed revival scenario](../development/p10-core495-runtime.md#reaching-the-new-decisions).
+3. **P5** covers the two new opportunities in separate real games. Gift of Chaos requires a target at fight completion. Harmonic Alignment allows an owner to return models or decline. Include the follow-up model and placement requests before accepting the whole revival path. Core rolls and applies all outcomes.
+4. **P7** checks spectator visibility separately. Retain [the Fixed Cleanse issue](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) and earlier results until reproduced or resolved on a tested pin. Linux remains deferred pending a host.
+
+Windows x64 development host only. The client remains on 49.3.0 by default with 49.4.0 opt-in. The graphical regression uses the existing Windows package and default Core. Dedicated 49.5.0 player support, observer adoption, new choices and Linux tests remain open.
 
 ## P6-PREF2 — Save two local preferences and reload them when the game starts
 
