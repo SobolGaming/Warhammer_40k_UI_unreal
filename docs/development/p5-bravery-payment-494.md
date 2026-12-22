@@ -107,6 +107,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5bravery2-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5bravery2-native.json) and [P5-BS2-V1 and V2](../plans/evidence/2026-12-22-p5bravery2-visible.json) passed. Reproduction is optional.
+
 ## P5-BS2-V1 — Review the paid target
 
 1. Open as B in round one. Check the friendly Leader has 2 of 5 wounds. Inspect the Insane Bravery offer and check its base cost of 1 CP. The available decline costs 0 CP.

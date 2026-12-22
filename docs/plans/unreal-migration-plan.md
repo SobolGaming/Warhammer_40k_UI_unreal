@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 716, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 717, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated paid response in Unreal.
-- [ ] **P5-BS2-V1 — Review the paid target.** [Open the prepared game](../development/p5-bravery-payment-494.md#dedicated-game) as B. Compare the free and paid reviews. Check the cost, target, cancellation, Refresh and privacy through both handoffs. Verify no change to the offer or points.
-- [ ] **P5-BS2-V2 — Spend one command point.** [Confirm once](../development/p5-bravery-payment-494.md#p5-bs2-v2--spend-one-command-point). Check HTTP 200, B at 1 CP, A at 2 CP, the unchanged Leader, both histories and the unanswered Movement choice.
+- [x] **P5-BS2-V1 — Review the paid target.** [Open the prepared game](../development/p5-bravery-payment-494.md#dedicated-game) as B. Compare the free and paid reviews. Check the cost, target, cancellation, Refresh and privacy through both handoffs. Verify no change to the offer or points.
+- [x] **P5-BS2-V2 — Spend one command point.** [Confirm once](../development/p5-bravery-payment-494.md#p5-bs2-v2--spend-one-command-point). Check HTTP 200, B at 1 CP, A at 2 CP, the unchanged Leader, both histories and the unanswered Movement choice.
 
 Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-bravery-payment-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0, an issued Insane Bravery offer and one wounded Leader. Other targets, modifiers, alternate rosters and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,013,518,598 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bravery2\7b2ced2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-BS2-V1 and P5-BS2-V2 passed](evidence/2026-12-22-p5bravery2-visible.json) using Computer Use from 19:51:45 to 19:53:58 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `7b2ced2` at checkpoint `add6c40` with a separate Core 49.4.0 host. B saw the lone Leader at 2 of 5 wounds, the free decline and the 1 CP automatic pass. Cancelling either review restored both choices. Refresh and both privacy handoffs cleared the confirmation. A waited without controls. The same offer was pending when B returned, with 2 CP each. One fresh confirmation produced HTTP 200, one accepted action and a committed result. A retained 2 CP, B had 1 CP and both had 0 VP. The inspector still showed 2 of 5 wounds. Both histories confirmed the automatic pass and B’s unanswered Movement choice. The narrow Session summary still clipped the long ID, a separate display issue. Before the verified window, 1 games ended without an offer and did not count toward acceptance. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 25 screenshots. No owner retest is required.
 
 ## P4-A2-495 — Deploy A’s remaining unit and check the transition to redeployment
 

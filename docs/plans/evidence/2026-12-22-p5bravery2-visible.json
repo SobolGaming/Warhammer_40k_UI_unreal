@@ -1,0 +1,100 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "5d95bf9418d91f822dab64d3f1dab9059fc40004",
+  "criteria": "d1c71f534f8140204010c8964a46e503a91f6de4",
+  "runtimeSource": "7b2ced2373f7418af85889290649157cd2a48acf",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013518598,
+    "executableSha256": "f142a240c9c3e36ed7d8a3333ca3f0e70d67eacbdc2af978999b51c2e231f0d5",
+    "inventory": {
+      "privatePath": ".local/development/p5bravery2-outside-copy.json",
+      "sha256": "656c03917a6e468f81b7f14204502fc113cfc0e8004c49f9555ccc59df6f36e8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bravery2-package-result.json",
+      "sha256": "1608215d00765f64b93564a34a92513e8223555993e97ee2296cb58a9377f448"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "add6c40186af91ab76972461de89801628b1beee",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5bravery2-visible-20261222T195145Z-bcd0600ac7544a579777cbae706da81e/result.json",
+    "sha256": "7067541fa70d130cc77907dc74ade480afe7fba0f97a9f74e8c97ecdbbb4256f"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T19:51:45.3751885Z",
+    "finishedUtc": "2026-12-22T19:53:58.6842589Z",
+    "gameLifetimeSeconds": 131.1563661,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 25,
+    "index": {
+      "privatePath": ".local/development/p5bravery2-visible-captures/index.json",
+      "sha256": "f195978809eb91adc04fa435d95d4bb42ba9e8068339964174d7c69194d59e50"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1283,
+      768
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5bravery2-screen-verify.json",
+    "sha256": "e66aaabe2dcaa18371c095a529f3bd632a07fc30aea1d9ddf81ce41211f3c024"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5bravery2-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T19:54:00.4391198Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5bravery2-visible-20261222T195145Z-bcd0600ac7544a579777cbae706da81e/native.log",
+    "sha256": "1684900d8ddc03ea8b819c738252d8767821307f57ee6c3876e74a2da991ab11"
+  },
+  "closeMarkers": 1,
+  "P5-BS2-V1": "B saw the lone Leader at 2 of 5 wounds, the free decline and the 1 CP automatic pass. Cancelling either review restored both choices. Refresh and both privacy handoffs cleared the confirmation. A waited without controls. The same offer was pending when B returned, with 2 CP each.",
+  "P5-BS2-V2": "One fresh confirmation produced HTTP 200, one accepted action and a committed result. A retained 2 CP, B had 1 CP and both had 0 VP. The inspector still showed 2 of 5 wounds. Both histories confirmed the automatic pass and B’s unanswered Movement choice. The narrow Session summary still clipped the long ID, a separate display issue.",
+  "limits": "Windows x64 with opt-in Core 49.4.0, an issued Insane Bravery offer and one wounded Leader. Other targets, modifiers, alternate rosters and Linux verification remain open.",
+  "gamesWithoutOffer": [
+    {
+      "result": "no_damage",
+      "record": {
+        "privatePath": ".local/development/p5bravery2-no-offer-333c1688a50d43faa550efefa35d0451.json",
+        "sha256": "da0c44dbacf72431b699a4baa49d63c295832287721dfb6db49163fa250098a0"
+      },
+      "game": {
+        "privatePath": ".local/p5bravery494-344c178de72e4797934b28e8b7aebf0f.json",
+        "sha256": "f8c7837dccb7f7fdd9a0b5f3458ed2d9fa572a6fbdc9909dd7e45a848e9dfc9e"
+      },
+      "host": {
+        "privatePath": ".local/development/core-host/20261222T194926Z-63c5bdf5bbf34659b9a58cbd4cfe6fca/receipt.json",
+        "sha256": "d0f7f3130727331f84ff30fab6c3e8659e6073209582bff26df42b6976746938"
+      }
+    }
+  ]
+}
