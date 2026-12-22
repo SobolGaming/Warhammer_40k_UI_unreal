@@ -1,0 +1,102 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "bc0f8fbebeec279c7d63fb1358a363faa78a00d0",
+  "criteria": "de517e7c8f7fad9f72f92f6953c47b237792e86c",
+  "runtimeSource": "b3ffbc72de8c7a2ed91fbb6503a27784ac45e5f4",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010698502,
+    "executableSha256": "8588bdfea0cd794b9ff2796ba09e4538edc30bdd28a24c019a6853d58f8e4ff7",
+    "inventory": {
+      "privatePath": ".local/development/client495-outside-copy.json",
+      "sha256": "971bce5712d2348cf6ba1fc372bc33a253a6b428110ad2eb44989a2c03ac71b7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/client495-package-result.json",
+      "sha256": "654f25fef315c2061d7e1fe8d023725dcbace949d8563289c00e682aa0cff0d6"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "920cb7ff63ad0360f8de84d0204bed917030dd57",
+  "captures": {
+    "count": 26,
+    "index": {
+      "privatePath": ".local/development/client495-visible-captures/index.json",
+      "sha256": "8c74621bc7b85e5a536fc982924b049912867b87041d52d9300744ee41afc09c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "Managed": {
+    "launch": {
+      "privatePath": ".local/development/client495-visible-20261222T132615Z-42d83a0a6c9b4f18b1f68d2a73801f2a/result.json",
+      "sha256": "e8c75028a8bcd0ce252e5c07ca229562496d9ed068fcb3fa020431d6cb94d26b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T132616Z-c6fe20ed88e74f0f8c170320bbb693f5/receipt.json",
+      "sha256": "c1f51d2f44f993116bbf9487ccf6707573e4e931a0534081121da957515fc65b"
+    },
+    "log": {
+      "privatePath": ".local/development/client495-visible-20261222T132615Z-42d83a0a6c9b4f18b1f68d2a73801f2a/native.log",
+      "sha256": "38a0cf4c41a9ca03eb87a27fe3d7d2cc4fbbe3328d9ef1d51a9d7c7155339e40"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T13:26:15.3158617Z",
+      "finishedUtc": "2026-12-22T13:28:16.8586952Z",
+      "gameLifetimeSeconds": 107.4161153,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "Attach": {
+    "launch": {
+      "privatePath": ".local/development/client495-visible-20261222T132958Z-7a5d255a4f7341fcb5377a9c7d057584/result.json",
+      "sha256": "56fa77c9f0afc7796e5f202324cca41dae1f5cb13e05faf7436317e49d9a3c10"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T132959Z-35a3fcad82904cc4ae2ba9436ae866b8/receipt.json",
+      "sha256": "62682c34ab0b363f390fff604f6edc7a740bc1eb15baeabc507dc2dec99621ed"
+    },
+    "log": {
+      "privatePath": ".local/development/client495-visible-20261222T132958Z-7a5d255a4f7341fcb5377a9c7d057584/native.log",
+      "sha256": "25fc2d1c511be76574ea6f90ca57c9f87c19d81f0cbedf817b72b2fedad036f0"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T13:29:58.4520944Z",
+      "finishedUtc": "2026-12-22T13:31:04.4429877Z",
+      "gameLifetimeSeconds": 51.9817998,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P10-C495-V1": "Managed showed four choices at revision 9, both public armies and 14 unplaced models. A chose Fixed (Assassination and Bring It Down), received HTTP 200 at revision 11 and waited after refresh. The private handoff showed B’s own choices without A’s receipt. B chose Tactical and received HTTP 200 at revision 13. Refresh and the return to A at revision 14 showed battle formations without reserve controls. At 1201 pixels the long Fixed summary ends in an ellipsis, a P6 presentation follow-up. The choice buttons show both names in full.",
+  "P10-C495-V2": "With Attach, an early handoff showed B waiting at revision 8 without submission buttons. The return through the privacy screen and Refresh preserved A’s four choices at revision 9. A selected Tactical once (HTTP 200, revision 11, one acceptance) and waited. B saw four choices at revision 9 with no A receipt or summary. B’s choice stayed unanswered.",
+  "limits": "Windows x64, standard two-player creation and the two secondary mission choices on opt-in Core 49.5.0. Reserve declarations and later play, Two Warlords and observers on 49.5.0 remain open. Linux has no test host."
+}

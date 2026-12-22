@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 674, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 675, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games.
-- [ ] **P10-C495-V1 — Play both sides.** [Start Managed](../development/p10-core495-client.md#p10-c495-v1--play-both-sides) with 49.5.0. Pick missions for both players. Check the private handoffs, refreshed choices, read-only end of this preview and normal shutdown.
-- [ ] **P10-C495-V2 — Keep the attached service running.** [Launch Attach](../development/p10-core495-client.md#p10-c495-v2--keep-the-attached-service-running) against a separate 49.5.0 server. Verify the waiting player has no controls and the acting player can submit one choice. Confirm the host survives the client.
+- [x] **P10-C495-V1 — Play both sides.** [Start Managed](../development/p10-core495-client.md#p10-c495-v1--play-both-sides) with 49.5.0. Pick missions for both players. Check the private handoffs, refreshed choices, read-only end of this preview and normal shutdown.
+- [x] **P10-C495-V2 — Keep the attached service running.** [Launch Attach](../development/p10-core495-client.md#p10-c495-v2--keep-the-attached-service-running) against a separate 49.5.0 server. Verify the waiting player has no controls and the acting player can submit one choice. Confirm the host survives the client.
 
 Codex runs both blocking checks on [the Windows package](../development/p10-core495-client.md), one window at a time for up to ten minutes each. Record tester, UTC, source, package and Core identities, observed outcomes, private evidence and cleanup. No owner retest is required. Windows x64, standard two-player creation and the two secondary mission choices on opt-in Core 49.5.0. Reserve declarations and later play, Two Warlords and observers on 49.5.0 remain open. Linux has no test host.
 
@@ -49,6 +49,10 @@ The whole Windows x64 Development package has 50 files and 1,010,698,502 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client495\b3ffbc7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P10-C495-V1 and P10-C495-V2 passed](evidence/2026-12-22-client495-visible.json) using Computer Use from 13:26:15 to 13:31:04 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `b3ffbc7` at checkpoint `920cb7f` with Managed and Attach Core 49.5.0 hosts. Managed showed four choices at revision 9, both public armies and 14 unplaced models. A chose Fixed (Assassination and Bring It Down), received HTTP 200 at revision 11 and waited after refresh. The private handoff showed B’s own choices without A’s receipt. B chose Tactical and received HTTP 200 at revision 13. Refresh and the return to A at revision 14 showed battle formations without reserve controls. At 1201 pixels the long Fixed summary ends in an ellipsis, a P6 presentation follow-up. The choice buttons show both names in full. With Attach, an early handoff showed B waiting at revision 8 without submission buttons. The return through the privacy screen and Refresh preserved A’s four choices at revision 9. A selected Tactical once (HTTP 200, revision 11, one acceptance) and waited. B saw four choices at revision 9 with no A receipt or summary. B’s choice stayed unanswered. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 26 screenshots. No owner retest is required.
 
 ## P10-R495 — Prepare Core 49.5.0 separately and preserve existing player sessions
 
