@@ -190,6 +190,8 @@ Use **Session → Preferences** to [hide the phase in the header or change how o
 
 **P3c adds read-only model inspection.** Left-click a model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
+The [Core 49.5.0 guide](docs/development/p10-core495-runtime.md) covers a separate Windows development server. For games use the default 49.3.0 or a matching 49.4.0 package and runtime.
+
 **Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Windows Attach also supports [delayed setup status on 49.4.0](docs/development/p7-delayed-setup-494.md). The reviewed Fire Overwatch and Counteroffensive windows support declining or proposing the reviewed friendly unit on 49.4.0.
 
 **The preview defaults to Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.

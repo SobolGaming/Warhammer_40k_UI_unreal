@@ -1,0 +1,72 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "750f1aa15c8f66b7e0936d5253027aa2bff50f6e",
+  "criteria": "752054b9340f07fe9e9d916c07379d8109077dd7",
+  "runtimeSource": "8bc50cd2d7c2c26f84b7176c5e4d0e5be0d6bf52",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010369798,
+    "executableSha256": "c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26",
+    "inventory": {
+      "privatePath": ".local/development/p6save-outside-copy.json",
+      "sha256": "7a4a5ca3fe9824d9b5a5311d5f46d87979bac35c047d92b0e43ae81256a7d6bd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6save-package-result.json",
+      "sha256": "0fab76ab2051371b84c41d15feb34d04c51421cd8464f1b39cdb10e40e730a6d"
+    },
+    "sourceHead": "30fdd270b4ceb65ea422354d42d44c7d8f5725eb"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "111da43a71c9b5b1054a76e3b35fede530ebeeea",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/core495-visible-20261222T130656Z-4beccda9b9df44bd9f97aeaf0e76e1cf/result.json",
+    "sha256": "7d50805805d0e2808ee9e00f3be63ab70cd92ea3882eaf0d061acbaa41a226b3"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T13:06:56.5582198Z",
+    "finishedUtc": "2026-12-22T13:07:54.4239434Z",
+    "gameLifetimeSeconds": 43.9542097,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 8,
+    "index": {
+      "privatePath": ".local/development/core495-visible-captures/index.json",
+      "sha256": "46c90a6e84ed23b24dc6a814a2e86029b6a3ef0ad3d0aa328f04ab1f17ecea5b"
+    },
+    "initial": [
+      1201,
+      721
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "ownedStop": {
+    "privatePath": ".local/development/core-host/20261222T130657Z-19e19331e31144cab6473bcdc51bcb7d/receipt.json",
+    "sha256": "090af153798fb7967570bc7c8f191d39433bc97d38eaf24bb2ca7605ec7bd25e"
+  },
+  "log": {
+    "privatePath": ".local/development/core495-visible-20261222T130656Z-4beccda9b9df44bd9f97aeaf0e76e1cf/native.log",
+    "sha256": "6263383cc5defea93496fda5bcea05ff978852d9b8aaa5b8bd87ff5683c0bd32"
+  },
+  "closeMarkers": 1,
+  "P10-R495-V1": "Creating one game offered Player A three Fixed pairs and Tactical at revision 9 with 14 unplaced models. The public roster showed A’s Scout, Strategic and Deep Strike selections and B’s Scout. Session reported HTTP 200. Refresh preserved the four options, player, revision and zero accepted actions. Both players retained zero CP and VP.",
+  "limits": "Windows x64 development host only. The client remains on 49.3.0 by default with 49.4.0 opt-in. The graphical regression uses the existing Windows package and default Core. Dedicated 49.5.0 player support, observer adoption, new choices and Linux tests remain open."
+}

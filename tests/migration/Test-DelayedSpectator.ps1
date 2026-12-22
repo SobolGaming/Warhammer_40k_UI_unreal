@@ -65,6 +65,8 @@ try {
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process') }
     $DelayedSpectator = $true
     $Endpoint = [uri]'http://127.0.0.1:19749/'
+    $CoreVersion = '49.5.0'
+    foreach ($Mode in @('Managed', 'Attach')) { Assert-Refused $guard 'requires Attach' }
     $Mode = 'Attach'
     foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0')) { Assert-Refused $guard 'requires Attach' }
     foreach ($CoreVersion in @('49.3.0', '49.4.0')) {
@@ -114,13 +116,13 @@ try {
     Assert-Refused $readiness 'did not return JSON'
     $DelayedSpectator = $false; $fake.MediaType = 'application/json'
     $fake.Expected = 'synthetic-admin'; $env:WH_CORE_ADMIN_TOKEN = $fake.Expected
-    foreach ($CoreVersion in @('49.3.0', '49.4.0')) {
+    foreach ($CoreVersion in @('49.3.0', '49.4.0', '49.5.0')) {
         & $guard
         $health = & $readiness
         Assert-True ($health.httpStatus -eq 200 -and $health.authenticated) 'Ordinary Attach readiness failed.'
         $cases++
     }
-    Assert-True ($fake.Sends -eq 8 -and $fake.Disposals -eq 8) 'Readiness retried, fell back or missed disposal.'
+    Assert-True ($fake.Sends -eq 9 -and $fake.Disposals -eq 9) 'Readiness retried, fell back or missed disposal.'
 
     # Exercise the child environment filters independently, with a synthetic
     # dictionary. None of these build/package scripts runs at top level.

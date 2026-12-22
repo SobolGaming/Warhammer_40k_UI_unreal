@@ -35,12 +35,22 @@ class ManualClientTests(unittest.TestCase):
         self.assertNotEqual(launcher.CORE_PROFILES["44.3.33"][1], launcher.CORE_BUILD)
 
     def test_unsupported_profile_is_rejected_before_runtime_checks(self):
-        with patch.object(launcher, "packaged_path") as packaged, patch.object(launcher, "verify_installed_core") as check, contextlib.redirect_stderr(io.StringIO()):
-            with self.assertRaises(SystemExit) as failure:
-                launcher.main(["--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765", "--core-version", "49.4.1"])
-        self.assertEqual(failure.exception.code, 2)
-        packaged.assert_not_called()
-        check.assert_not_called()
+        for version in ("49.4.1", "49.5.0"):
+            with (
+                self.subTest(version=version),
+                patch.object(launcher, "packaged_path") as packaged,
+                patch.object(launcher, "verify_installed_core") as check,
+                patch.object(launcher, "development_environment") as environment,
+                patch.object(launcher.subprocess, "run") as run,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as failure:
+                    launcher.main(["--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765", "--core-version", version])
+                self.assertEqual(failure.exception.code, 2)
+                packaged.assert_not_called()
+                check.assert_not_called()
+                environment.assert_not_called()
+                run.assert_not_called()
 
     def test_opt_in_matches_reference_runtime_and_native_player_profile(self):
         endpoint = "http://127.0.0.1:8765"

@@ -11,6 +11,8 @@ Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0
 | Earlier previews | Use explicit `-CoreVersion 46.0.0`, `44.5.0` or `44.3.33` with its matching old executable and environment. |
 | Native Linux x86-64 | Separate native Python/UE, foreground Core and `Start-Client.py`; **all Linux execution remains UNTESTED**. |
 
+For a standalone development host, [prepare 49.5.0 in a new location](p10-core495-runtime.md). Use `-CoreVersion 49.5.0` only with the preparation or standalone server scripts. Leave existing sessions on their original hosts. Attach cannot determine a remote build from a successful catalog read.
+
 For players, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime. Use [the matching player package](p10-core494-client.md) with `-CoreVersion 49.4.0` on Windows. For Python Attach use the 49.4.0 interpreter, `--core-root .local/core-source-49.4.0` and `--core-version 49.4.0` with an independently identified endpoint on that build. The default remains 49.3.0. Windows Attach supports [49.4.0 delayed setup status](p7-delayed-setup-494.md) with `-DelayedSpectator -CoreVersion 49.4.0`. Use PowerShell for spectator sessions. Attach authenticates catalog access without proving the remote build.
 
 The client requires the exact selected Core build. Old sessions remain tied to their own build. Keep the complete copied Game folder together. Omit `-ClientExecutable` only for the built Editor route. See the [README](../../README.md) for Editor and package instructions.
