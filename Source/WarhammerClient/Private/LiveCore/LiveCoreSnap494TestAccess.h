@@ -21,6 +21,7 @@ inline constexpr TCHAR ReplaceGame[] = TEXT("WH_P5REPLACE494_DISPOSABLE_SESSION"
 inline constexpr TCHAR OrdersGame[] = TEXT("WH_P5ORDERS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ShootingSkipGame[] = TEXT("WH_P5SKIP494_DISPOSABLE_SESSION");
+inline constexpr TCHAR CleanseGame[] = TEXT("WH_P5CLEANSE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR FightPairGame[] = TEXT("WH_P5FIGHTPAIR494_DISPOSABLE_SESSION");
@@ -75,6 +76,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         Exact(Variable, PunishmentGame) ? TEXT("session-p5punishment494-") :
         Exact(Variable, CommandModeGame) ? TEXT("session-p5commandmode494-") :
         Exact(Variable, UnshakeGame) ? TEXT("session-p5unshake494-") :
+        Exact(Variable, CleanseGame) ? TEXT("session-p5cleanse494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame) || Exact(Variable, ShootingSkipGame))
         ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
@@ -87,6 +89,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, BShootGame, BOrderGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
+        CleanseGame,
         HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, CommandModeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
         HeroicSingleGame, UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
@@ -207,6 +210,19 @@ struct FLiveCoreSnap494TestAccess
         return Pending && Pending->bAbilityModes && !Pending->Id.IsEmpty() && !Pending->Body.IsEmpty() &&
             Pending->ExpectedRevision == Revision && Pending->Credential == FLiveCoreSession::ECredential::Player &&
             Exact(Pending->ViewerPlayerId, LiveCoreSnap494Integration::PlayerB) &&
+            Exact(Pending->Operation, TEXT("submit_finite_decision")) &&
+            Exact(Pending->Body, LiveCoreProtocol::MakeFiniteCommand(
+                SessionId, Pending->Id, Revision, RequestId, OptionId));
+    }
+
+    static bool PendingCleanse(const FLiveCoreSession& Client, const FString& SessionId,
+        int64 Revision, const FString& RequestId, const FString& OptionId)
+    {
+        using LiveCoreSnap494Integration::Exact;
+        const auto& Pending = Client.PendingCommand;
+        return Pending && !Pending->Id.IsEmpty() && Exact(OptionId, TEXT("continue_to_shooting")) &&
+            Pending->ExpectedRevision == Revision && Pending->Credential == FLiveCoreSession::ECredential::Player &&
+            Exact(Pending->ViewerPlayerId, LiveCoreSnap494Integration::PlayerA) &&
             Exact(Pending->Operation, TEXT("submit_finite_decision")) &&
             Exact(Pending->Body, LiveCoreProtocol::MakeFiniteCommand(
                 SessionId, Pending->Id, Revision, RequestId, OptionId));

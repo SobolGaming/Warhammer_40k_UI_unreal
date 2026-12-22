@@ -2612,7 +2612,260 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable };
+namespace LiveCoreCleanseTest
+{
+constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
+constexpr TCHAR Vehicle[] = TEXT("army-alpha:strategic-reserve-unit");
+constexpr TCHAR VehicleModel[] = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
+constexpr TCHAR Target[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+constexpr TCHAR Skip[] = TEXT("continue_to_shooting");
+constexpr TCHAR Start[] = TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
+    TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+
+static bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    namespace Wire = Warhammer::Migration::E01;
+    if (!LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, TEXT("game-Test"), false, false)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto UI = Board->GetObjectField(TEXT("interaction"));
+    UI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    UI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    // Adapt only this synthetic fixture's historical objective source to the current layout.
+    const FString Source = FString(TEXT("gw-11e-warhammer-event-companion-layouts-v1-3-2026-10:battlefield-layout:")
+        TEXT("take-and-hold-vs-purge-the-foe-layout-3:objective:")) + Target;
+    const auto Entities = Board->GetObjectField(TEXT("authoritative"));
+    Entities->GetObjectField(TEXT("objectives_by_id"))->GetObjectField(Target)->SetStringField(TEXT("source_id"), Source);
+    for (const auto& Marker : View->GetObjectField(TEXT("mission_setup"))->GetArrayField(TEXT("objective_markers")))
+    {
+        if (Marker->AsObject()->GetStringField(TEXT("objective_marker_id")) == Target)
+        { Marker->AsObject()->SetStringField(TEXT("source_id"), Source); }
+    }
+    const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit)->GetArrayField(TEXT("model_instance_ids"));
+    if (Members.Num() != 5) { return false; }
+    for (int32 I = 0; I < Members.Num(); ++I)
+    {
+        const auto Row = Entities->GetObjectField(TEXT("models_by_id"))->GetObjectField(Members[I]->AsString());
+        const auto Point = Row->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+        Point->SetNumberField(TEXT("x_inches"), I < 3 ? 37.6 : 35.8);
+        Point->SetNumberField(TEXT("y_inches"), 40.0 + 1.8 * (I % 3));
+    }
+    const FString Base = TEXT(R"("game_id":"game-Test","player_id":"player-a","battle_round":1,"phase":"shooting",
+        "objective_control_modifier_scope_id":null,"mission_action_opportunity":true,"legal_action_option_ids":["$start"])");
+    const FString Data = TEXT(R"cleanse({
+        "public_secondary_mission_choices":[
+            {"player_id":"player-a","mode":"fixed","fixed_mission_ids":["assassination","cleanse"],"selected":true,"hidden":false},
+            {"player_id":"player-b","mode":"fixed","fixed_mission_ids":["assassination","bring_it_down"],"selected":true,"hidden":false}],
+        "public_secondary_mission_card_states":[
+            {"player_id":"player-a","mode":"fixed","secondary_mission_id":"assassination","battle_round":1,"status":"active","hidden":false},
+            {"player_id":"player-a","mode":"fixed","secondary_mission_id":"cleanse","battle_round":1,"status":"active","hidden":false}],
+        "pending_proposal":null,
+        "pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+            "decision_type":"start_mission_action","is_parameterized":false,"request_id":"$request",
+            "payload":{$base,"legal_mission_action_ids":["cleanse-objective"],"legal_option_ids":["continue_to_shooting","$start"]},
+            "options":[{"option_id":"continue_to_shooting","label":"Continue to shooting","payload":{$base}},
+                {"option_id":"$start","label":"Cleanse \u2014 CORE Intercessor-like Infantry ($unit) \u2014 Expansion Objective 1 ($target)",
+                "payload":{$base,"mission_action_id":"cleanse-objective","mission_id":"cleanse","mission_kind":"secondary",
+                    "unit_instance_id":"$unit","target_id":"$target","condition_target_id":"$target",
+                    "target_kind":"objective_marker","target_policy":"objective_marker","eligible_unit_instance_ids":["$unit"],
+                    "start_timing":"shooting_phase_action_start","completion_timing":"turn_end",
+                    "interruption_conditions":["unit_destroyed","unit_left_battlefield","unit_moved"],
+                    "scoring_source_id":"cleanse","victory_points":0}}],
+            "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+                "submission_kind":"finite","proposal_kind":null,"required_inputs":["selected_option"],"selected_entity_ids":[],
+                "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+                "constraints":{"candidate_option_ids":["continue_to_shooting","$start"],"entity_kinds":[],"exact_model_count":null,
+                    "maximum_distance_in":null,"minimum_enemy_distance_in":null,"may_enter_engagement_range":null,
+                    "must_preserve_coherency":null,"minimum_selections":1,"maximum_selections":1,"placement_kinds":[],
+                    "proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"},
+                "submission_variants":[{"variant_id":"finite_option","display_label":"Resolve Opportunity",
+                    "interaction_kind":"opportunity_window","required_inputs":["selected_option"],"proposal_schema_ref":null}]}}
+    })cleanse");
+    TSharedPtr<FJsonObject> Fields;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Data.Replace(TEXT("$base"), *Base).Replace(TEXT("$start"), Start).Replace(TEXT("$unit"), Unit)
+        .Replace(TEXT("$target"), Target).Replace(TEXT("$request"), *UI->GetStringField(TEXT("request_id"))), Fields, Error))
+    { return false; }
+    for (const auto& Entry : Fields->Values) { View->SetField(Entry.Key, Entry.Value); }
+    return true;
+}
+
+static bool Read(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State,
+    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494, const TCHAR* Viewer = TEXT("player-a"))
+{
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    return LiveCoreProtocol::ReadProjection(LiveCoreDeclarationTest::DeclarationWire(Root), State.SessionId, State,
+        Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
+}
+
+static bool BuildWithVehicle(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    if (!Build(Test, Root)) { return false; }
+    const auto Board = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Row = Models->GetObjectField(VehicleModel);
+    const auto Point = MakeShared<FJsonObject>();
+    Point->SetNumberField(TEXT("x_inches"), 7);
+    Point->SetNumberField(TEXT("y_inches"), 57);
+    Point->SetNumberField(TEXT("z_inches"), 0);
+    const auto Pose = MakeShared<FJsonObject>();
+    Pose->SetObjectField(TEXT("position"), Point);
+    Pose->SetNumberField(TEXT("facing_degrees"), 0);
+    Row->SetObjectField(TEXT("pose"), Pose);
+    Row->SetStringField(TEXT("state"), TEXT("placed"));
+    Row->GetObjectField(TEXT("state_context"))->SetField(TEXT("reserve_kind"), MakeShared<FJsonValueNull>());
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseOffer494Test,
+    "Warhammer.LiveCore.Unit.Shooting.CleanseOffer494", CreationFlags)
+bool FLiveCoreCleanseOffer494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreCleanseTest;
+    TSharedPtr<FJsonObject> Root;
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("Synthetic Fixed opportunity"), Build(*this, Root) && Read(Root, State) &&
+        State.Cleanse && State.Options.Num() == 2 && State.HasAvailableOption(Skip) && State.HasAvailableOption(Start) &&
+        State.FiniteOptionLabel(0) == TEXT("Continue to shooting\nSkip Cleanse") &&
+        State.FiniteOptionLabel(1) == TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1"))) { return false; }
+    const auto Original = State.Options;
+    const auto Held = State.Cleanse;
+    if (!TestTrue(TEXT("Same revision gets a fresh binding"), Read(Root, State) && State.Cleanse && Held != State.Cleanse))
+    { return false; }
+    State.Cleanse = Held;
+    TestTrue(TEXT("Retired offer cannot supply controls"), !State.HasAvailableOption(Start) && State.FiniteOptionLabel(0).IsEmpty());
+    const auto Generic = [&]()
+    {
+        return !State.Cleanse && State.Options.Num() == 2 && State.HasAvailableOption(Skip) && State.HasAvailableOption(Start) &&
+            State.FiniteOptionLabel(0).Equals(Original[0].Label, ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(1).Equals(Original[1].Label, ESearchCase::CaseSensitive);
+    };
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    TestTrue(TEXT("Default profile retains both issued labels"), Read(Root, State, Profile::Core493) && Generic());
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits without A's labels"), Read(Root, State, Profile::Core494, TEXT("player-b")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !State.Cleanse &&
+        State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty() && !State.HasAvailableOption(Skip));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto& Rows = Request->GetArrayField(TEXT("options"));
+    for (const auto& Copy : {Request->GetObjectField(TEXT("payload")), Rows[0]->AsObject()->GetObjectField(TEXT("payload")),
+        Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
+    { Copy->SetStringField(TEXT("objective_control_modifier_scope_id"), TEXT("scope-1")); }
+    TestTrue(TEXT("All three modifier scopes agree"), Read(Root, State) && State.Cleanse);
+    for (const auto& Copy : {View, Request->GetObjectField(TEXT("payload")), Rows[0]->AsObject()->GetObjectField(TEXT("payload")),
+        Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
+    { Copy->SetNumberField(TEXT("battle_round"), 2); }
+    TestTrue(TEXT("Later round stays generic"), Read(Root, State) && Generic());
+    for (const auto& Copy : {View, Request->GetObjectField(TEXT("payload")), Rows[0]->AsObject()->GetObjectField(TEXT("payload")),
+        Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
+    { Copy->SetNumberField(TEXT("battle_round"), 1); }
+    const auto Setup = View->GetObjectField(TEXT("mission_setup"));
+    Setup->SetStringField(TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-12"));
+    Setup->SetStringField(TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12"));
+    Setup->SetStringField(TEXT("source_version"), TEXT("1.4"));
+    TestTrue(TEXT("December setup cannot use July markers"), Read(Root, State) && State.Options.IsEmpty());
+    constexpr TCHAR December[] = TEXT("gw-11e-event-companion-layouts-v14-")
+        TEXT("a71bb5889d3b254ce8e76aaee99f0a4fca9b1fe651d5fe8798ad505de135114c:")
+        TEXT("battlefield-layout:gw_event_companion_v1_take_and_hold_vs_purge_the_foe_layout_3:objective:expansion-01");
+    for (const auto& Value : Setup->GetArrayField(TEXT("objective_markers")))
+    {
+        const auto Marker = Value->AsObject();
+        if (Marker->GetStringField(TEXT("objective_marker_id")) != Target) { continue; }
+        Marker->SetStringField(TEXT("source_id"), December);
+        Marker->SetNumberField(TEXT("x_inches"), 30.75);
+        Marker->SetNumberField(TEXT("y_inches"), 49.25);
+    }
+    const auto Entity = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("objectives_by_id"))->GetObjectField(Target);
+    Entity->SetStringField(TEXT("source_id"), December);
+    TestTrue(TEXT("Matching sources still require matching positions"), Read(Root, State) && State.Options.IsEmpty());
+    Entity->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 30.75);
+    Entity->GetObjectField(TEXT("position"))->SetNumberField(TEXT("y_inches"), 49.25);
+    TestTrue(TEXT("December retains both issued IDs and their original labels"), Read(Root, State) && Generic());
+    Setup->SetStringField(TEXT("source_version"), TEXT("1.1"));
+    TestTrue(TEXT("December marker cannot excuse a mismatched source version"), Read(Root, State) && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("Unrelated deployed vehicle does not remove the original Scout options"),
+        BuildWithVehicle(*this, Root) && Read(Root, State) && State.Cleanse && State.Models.Num() == 11 &&
+        State.UnplacedModelCount == 3 && State.HasAvailableOption(Start) && State.HasAvailableOption(Skip))) { return false; }
+    const auto VehicleView = Root->GetObjectField(TEXT("projection"));
+    const auto Detail = VehicleView->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"))[1]
+        ->AsObject()->GetObjectField(TEXT("payload"));
+    const auto SetEligible = [&](const TCHAR* First, const TCHAR* Second)
+    {
+        Detail->SetArrayField(TEXT("eligible_unit_instance_ids"),
+            {MakeShared<FJsonValueString>(First), MakeShared<FJsonValueString>(Second)});
+        return Read(Root, State) && State.HasAvailableOption(Skip) && State.HasAvailableOption(Start);
+    };
+    TestTrue(TEXT("Eligibility and target-pair membership are separate Core lists"), SetEligible(Vehicle, Unit));
+    TestFalse(TEXT("Eligible list cannot repeat the Scouts"), SetEligible(Unit, Unit));
+    TestFalse(TEXT("Opposing units cannot be eligible for A"), SetEligible(Unit, TEXT("army-beta:scout-redeploy-unit")));
+    Detail->SetArrayField(TEXT("eligible_unit_instance_ids"), {MakeShared<FJsonValueString>(Vehicle)});
+    TestTrue(TEXT("The issued Scout action must name an eligible squad"), Read(Root, State) && !State.Cleanse &&
+        !State.HasAvailableOption(Skip) && !State.HasAvailableOption(Start));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseCopies494Test,
+    "Warhammer.LiveCore.Unit.Shooting.CleanseCopies494", CreationFlags)
+bool FLiveCoreCleanseCopies494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreCleanseTest;
+    TSharedPtr<FJsonObject> Root;
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("Synthetic offer"), Build(*this, Root) && Read(Root, State) && State.Cleanse)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto& Rows = Request->GetArrayField(TEXT("options"));
+    const auto Detail = Rows[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Check = [&](const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TCHAR* Changed = TEXT("other"))
+    {
+        const auto Original = Object->TryGetField(Key);
+        Object->SetStringField(Key, Changed);
+        TestTrue(Key, Read(Root, State) && !State.Cleanse && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable && !State.HasAvailableOption(Skip));
+        Object->SetField(Key, Original);
+    };
+    Check(Request, TEXT("decision_type"));
+    Check(Request->GetObjectField(TEXT("payload")), TEXT("legal_action_option_ids"));
+    Check(Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")), TEXT("candidate_option_ids"));
+    Check(View, TEXT("active_player_id"), TEXT("player-b"));
+    Check(View, TEXT("battle_round"));
+    Check(View, TEXT("pending_proposal"));
+    Check(Board->GetObjectField(TEXT("interaction")), TEXT("request_id"));
+    Check(View->GetArrayField(TEXT("public_secondary_mission_choices"))[0]->AsObject(), TEXT("selected"));
+    Check(View->GetArrayField(TEXT("public_secondary_mission_card_states"))[1]->AsObject(), TEXT("status"));
+    Check(View->GetObjectField(TEXT("mission_setup")), TEXT("source_id"));
+    Check(Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("objectives_by_id"))->GetObjectField(Target), TEXT("source_id"));
+    Check(View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit), TEXT("owner_player_id"), TEXT("player-b"));
+    for (const auto& Row : Rows)
+    {
+        Check(Row->AsObject(), TEXT("label"));
+        Check(Row->AsObject(), TEXT("option_id"));
+        const auto Payload = Row->AsObject()->GetObjectField(TEXT("payload"));
+        Check(Payload, TEXT("game_id"));
+        Check(Payload, TEXT("player_id"));
+        Check(Payload, TEXT("objective_control_modifier_scope_id"));
+        Check(Payload, TEXT("mission_action_opportunity"));
+    }
+    for (const TCHAR* Key : {TEXT("mission_action_id"), TEXT("unit_instance_id"), TEXT("target_id"), TEXT("condition_target_id"),
+        TEXT("eligible_unit_instance_ids"), TEXT("scoring_source_id"), TEXT("victory_points"), TEXT("interruption_conditions")})
+    { Check(Detail, Key); }
+    TestTrue(TEXT("Restored originals"), Read(Root, State) && State.Cleanse);
+    const auto Choice = View->GetArrayField(TEXT("public_secondary_mission_choices"))[0]->AsObject();
+    Choice->SetArrayField(TEXT("fixed_mission_ids"), {MakeShared<FJsonValueString>(TEXT("bring_it_down")), MakeShared<FJsonValueString>(TEXT("cleanse"))});
+    View->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject()->SetStringField(TEXT("secondary_mission_id"), TEXT("bring-it-down"));
+    TestTrue(TEXT("A different issued pair stays generic"), Read(Root, State) && !State.Cleanse && State.Options.Num() == 2 &&
+        State.FiniteOptionLabel(1) == State.Options[1].Label && State.HasAvailableOption(Skip));
+    return true;
+}
+
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable, Cleanse };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -2623,6 +2876,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bCard = bReplace || bOrders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bPunishment = Path == EScoutReceipt::Punishment;
+    const bool bCleanse = Path == EScoutReceipt::Cleanse;
     const bool bModes = Path == EScoutReceipt::AbilityModes;
     const bool bUnshakeable = Path == EScoutReceipt::Unshakeable;
     const bool bSingle = bDraw || bPunishment;
@@ -2646,6 +2900,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         !Test.TestTrue(TEXT("Synthetic Scout decision"),
             (bTerror ? LiveCoreTerrorPairTest::Build(Test, Root) :
                 bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
+                bCleanse ? LiveCoreCleanseTest::Build(Test, Root) :
                 bPunishment ? Wire::ParseObject(LiveCorePunishmentTest::Projection(), Root, Error) :
                 bModes ? Wire::ParseObject(LiveCoreAbilityModesTest::Projection(), Root, Error) :
                 bUnshakeable ? Wire::ParseObject(LiveCoreUnshakeableTest::Projection(), Root, Error) :
@@ -2660,7 +2915,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase || bUnshakeable) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase || bUnshakeable || bCleanse) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -2681,8 +2936,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
-        (bModes || bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
-    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || (bInPhase && !bSecondTurn) || bSingle || bCard || bUnshakeable) ?
+        (bModes || bCard || bTargets || bCleanse) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
+    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || (bInPhase && !bSecondTurn) || bSingle || bCard || bUnshakeable || bCleanse) ?
         TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
@@ -2810,6 +3065,11 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 Access::UsesPlayerBCredential(Client.Get()) &&
                 State.FiniteOptionLabel(Selection).Equals(Options[Selection]->AsObject()->GetStringField(TEXT("label")),
                     ESearchCase::CaseSensitive))) { return false; }
+        }
+        else if (bCleanse)
+        {
+            if (!Test.TestTrue(TEXT("Only A can use the two verified Cleanse choices"), State.Cleanse &&
+                Access::UsesPlayerACredential(Client.Get()) && State.HasAvailableOption(Issued))) { return false; }
         }
         else if (bPunishment)
         {
@@ -2946,6 +3206,39 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!Test.TestTrue(TEXT("A different game cannot submit"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
             { return false; }
             State = Original;
+        }
+        if (bCleanse)
+        {
+            const auto Bound = State;
+            const auto Block = [&]()
+            {
+                Client->SelectOfferedOption(Selected);
+                const bool bBlocked = Test.TestTrue(TEXT("A stale choice cannot submit as a generic option"),
+                    Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty() &&
+                    !State.HasAvailableOption(Selected) && State.FiniteOptionLabel(Selection).IsEmpty());
+                State = Bound;
+                return bBlocked;
+            };
+            State.Cleanse.Reset();
+            if (!Block()) { return false; }
+            State.Options[1 - Selection].bRequiresCleanse = false;
+            if (!Block()) { return false; }
+            State.Options.Swap(0, 1);
+            if (!Block()) { return false; }
+            State.Options[Selection].Label = TEXT("changed");
+            if (!Block()) { return false; }
+            ++State.ProjectionVersion;
+            if (!Block()) { return false; }
+            State.RequestId = TEXT("old");
+            if (!Block()) { return false; }
+            State.ViewerPlayerId = TEXT("player-b");
+            if (!Block()) { return false; }
+            State.Objectives.Reset();
+            if (!Block()) { return false; }
+            State.Models.Reset();
+            if (!Block()) { return false; }
+            State.bHandoffPending = true;
+            if (!Block()) { return false; }
         }
         if (bPunishment)
         {
@@ -3205,7 +3498,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
             !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            !State.Cleanse && !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
@@ -3237,7 +3530,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
             !Client->CanBeginPlayerHandoff() && !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
+            !State.Cleanse && !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
@@ -3280,6 +3573,14 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->Shutdown();
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseReceipts494Test,
+    "Warhammer.LiveCore.Unit.Shooting.CleanseReceipts494", CreationFlags)
+bool FLiveCoreCleanseReceipts494Test::RunTest(const FString&)
+{
+    // Both IDs are exercised with blocked HTTP. Only Continue is used in the real game.
+    return CheckScoutReceipt(*this, EScoutReceipt::Cleanse, 0) && CheckScoutReceipt(*this, EScoutReceipt::Cleanse, 1);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnshakeableReceipts494Test,

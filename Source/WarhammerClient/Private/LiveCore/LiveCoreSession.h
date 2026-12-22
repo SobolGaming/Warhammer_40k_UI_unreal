@@ -62,6 +62,7 @@ struct FLiveCoreOption
     bool bRequiresUnshakeable = false;
     bool bRequiresHeroicCharge = false;
     bool bRequiresScoutGroup = false;
+    bool bRequiresCleanse = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -983,6 +984,7 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
 
 // Opaque read-only snapshot for the player header. No command consumes it.
 struct FLiveCoreBattleTurn;
+struct FLiveCoreCleanse;
 
 struct FLiveCoreActionPrompt
 {
@@ -1024,6 +1026,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreFinalResult> FinalResult;
     TOptional<FLiveCorePublicPoints> PublicPoints;
     TSharedPtr<const FLiveCoreBattleTurn> BattleTurn;
+    TSharedPtr<const FLiveCoreCleanse> Cleanse;
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1317,6 +1320,7 @@ private:
         FString InvalidDeploymentResponse;
         bool bCoteriePledge = false;
         bool bPunishment = false;
+        bool bCleanse = false;
         bool bAbilityModes = false;
         bool bUnshakeable = false;
         bool bIntoTheFray = false;

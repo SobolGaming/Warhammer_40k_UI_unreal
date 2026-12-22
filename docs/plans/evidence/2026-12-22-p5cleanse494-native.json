@@ -1,0 +1,183 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4ff35c4bfd4c10df3e47a68c01135ed4a98bd416",
+  "criteria": "bb23214ab0050d64d704fc7aff47e1a80bcd3d52",
+  "runtimeSource": "cec41aa86318bbe3a28dede650030d53f1c9a843",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007225351,
+    "executableSha256": "454322d9a9914230f53e02bd2d76fe454c974659603ceab3cc871af9d5bf244f",
+    "inventory": {
+      "privatePath": ".local/development/p5cleanse494-outside-copy.json",
+      "sha256": "cbd5156e4f9e95bea1c565d1b2da74e7dff253d0a81e4c794644f6b22764dede"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5cleanse494-package-result.json",
+      "sha256": "6ac82ba2bbba3139cf2b0c82bba5b1e3c1db2ede5fba4fc516eedf2171423e0f"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T060502Z-f4b6301b/uat-stdout.log",
+      "sha256": "37aa713451adbe3493de63510e293b2a7a1ec06f115b9c6a239e8beaa0d6a06e"
+    },
+    "startedUtc": "2026-12-22T06:05:02.5316730Z",
+    "finishedUtc": "2026-12-22T06:06:56.9106384Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5cleanse494-offline.json",
+    "sha256": "9947caaa2ff3a2ba4beb4db406d9c708b98bdb194d34c38e82fb5e8334b4fdd6"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T060826Z-fb356e3ff0aa4d5d9266affcb2ec2355/result.json",
+        "sha256": "3994c921e0faa0cc7099bd1d200b95fe7c0457e1311ea9b52bb4570a5aff9297"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T060836Z-57055e8eb78a487b902887d2f6779788/result.json",
+        "sha256": "1a8d48a1e5093b11af062cd56c446adeae811b71c123131e18c8b8826a0274b2"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T060837Z-a8f9f74e82a54081b79d0e697ce0d5d8/receipt.json",
+        "sha256": "70fde1a820d6d74929e151e81c138b09143b79d6f0a3a30282bb513731f78a12"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 328,
+      "report": {
+        "privatePath": ".local/development/p5cleanse494-unit-20261222T060700Z/result.json",
+        "sha256": "fd3311e98ffaebc01da25ebd7fedaa76c2132ab50366ea09af2152ce0709dbad"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T060919Z-38fae1f3bd2645b081b89d2c77a84bea/result.json",
+        "sha256": "00d200c265eb2d9231696f83f5cd5cb669f8e3e11c69675fd41ec4d8ec759c12"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5cleanse494-attach-result.json",
+        "sha256": "c7000e79addd26a1753a1512bf595dfcd82739cfe3fbcc1610b13f9356bb890f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T060908Z-df30f7346d1a4355aa83d58a0c3d0708/receipt.json",
+        "sha256": "385f3df589918bf4e8d5fd9f6628a066cb1687f4a00302a6891901725f1f14f9"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T060939Z-c8c44e0025824b3a917e4cf168278bf8/result.json",
+        "sha256": "bc9a6c8f795ef63defc01af3883677638f16bdc47d3162e39e865dbb9f6e50d1"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T060940Z-7c9201b4a8404019931cd34be1bdba6f/receipt.json",
+        "sha256": "2f9c2ee3b3fd67b66b833dfe4fa57109e1e2bca76238821b519cc46124119fc4"
+      }
+    },
+    "Cleanse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5cleanse494-ingress-20261222T061121Z/result.json",
+        "sha256": "4f9ef9cf6cd341c41e5f7663b1ede42ab14bd9abc62f9f1637e798a2e747fad1"
+      },
+      "resultSummary": "PASS - both histories confirm A continued to shooting, no action started, positions unchanged, 1 CP and 0 VP each, and A's shooting unit unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5cleanse494-real-recovery-check.json",
+        "sha256": "ff25bf80989fb7bb75f98f10bdd6df94e374a4f07e527562aa7ebd715ab854cb"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T061017Z-bc62d09d6b554144937d4c8d31a9fc0c/receipt.json",
+        "sha256": "b7575d017490508be58127c03a336abb4274b55982de3372c532f17482f93b23"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1141,
+    "report": {
+      "privatePath": ".local/development/p5cleanse494-verifier.json",
+      "sha256": "22c406569ed44de82244ff4a3e21877e8a1e0ee5b658f9f01a2f5b5486d26f7e"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1733,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5cleanse494-code.md",
+      "sha256": "075774ca0e9bb3bcab2c211397e29dc13cc0af959a207bd489028149e856fdf0"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5cleanse494-req.md",
+      "sha256": "094566193bcf4ee61c835ae17d519d69a00712b36812eff5ed8a35e47b467ad1"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-cleanse-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview9ec94f1": {
+    "runtimeSource": "9ec94f107f3f1fb96360c0abcdd65509b991ff5a",
+    "code": {
+      "privatePath": ".local/development/p5cleanse494-initial-9ec94f1/p5cleanse494-code.md",
+      "sha256": "35e8cdd37c6a4287c53be9eb60ec9a81af7739fcf580e673c15bce50a5635d88"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5cleanse494-initial-9ec94f1/p5cleanse494-req.md",
+      "sha256": "efedac3ab16be6c1cf30e0f18bd928fa38cd0123068f8684a3582a414d57cc9d"
+    },
+    "result": "Both reviews found that deploying a vehicle could hide the Scout offer."
+  },
+  "earlierReviewd70176f": {
+    "runtimeSource": "d70176f1da02d91e1f94c7db5f620749ef41e70a",
+    "code": {
+      "privatePath": ".local/development/p5cleanse494-initial-d70176f/p5cleanse494-code.md",
+      "sha256": "4387a8b995dab518f23d544a3e14caa3ab22ec5fa21176a6469a5c1109072ca5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5cleanse494-initial-d70176f/p5cleanse494-req.md",
+      "sha256": "562bd429b553fb5df4d47df4b853cc906d78421f1f048715daddae2c20b2df98"
+    },
+    "result": "CODE passed. Requirements found a December layout regression."
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0. Fixed Cleanse for A’s Scouts at Expansion Objective 1, continuing to Shooting. Starting the action, scoring, other objectives, Tactical missions and Linux remain unverified.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T061017Z-bc62d09d6b554144937d4c8d31a9fc0c/stderr.log",
+      "sha256": "5e0662631b59e37bbb239e27f022de8343ba69a740568d197fe71fd73996c544"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

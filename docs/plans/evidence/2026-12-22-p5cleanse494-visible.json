@@ -1,0 +1,95 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4ff35c4bfd4c10df3e47a68c01135ed4a98bd416",
+  "criteria": "bb23214ab0050d64d704fc7aff47e1a80bcd3d52",
+  "runtimeSource": "cec41aa86318bbe3a28dede650030d53f1c9a843",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007225351,
+    "executableSha256": "454322d9a9914230f53e02bd2d76fe454c974659603ceab3cc871af9d5bf244f",
+    "inventory": {
+      "privatePath": ".local/development/p5cleanse494-outside-copy.json",
+      "sha256": "cbd5156e4f9e95bea1c565d1b2da74e7dff253d0a81e4c794644f6b22764dede"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5cleanse494-package-result.json",
+      "sha256": "6ac82ba2bbba3139cf2b0c82bba5b1e3c1db2ede5fba4fc516eedf2171423e0f"
+    }
+  },
+  "earlierLaunch": {
+    "status": "FAILED_PRESERVE_PRIVATE_EVIDENCE",
+    "result": {
+      "privatePath": ".local/development/p5cleanse494-visible-20261222T061323Z-133cfaafa95b49128c5d8461ee3bb866/result.json",
+      "sha256": "90432f3ef9ee05613e6c710a3f4d4eaaf55ef4a2ca68859a9806da47af0db635"
+    },
+    "hostStop": {
+      "privatePath": ".local/development/p5cleanse494-startup-failure/p5cleanse494-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "failure": "Ownership check failed at startup before UI interaction. Cleanup then identified and stopped the owned game. No input. Fresh session for the next attempt."
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "fce9a27d208d72896600f8e9cadd082534bb62c7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5cleanse494-visible-20261222T061527Z-b585722291e44f21b4d83abd1efca3b4/result.json",
+    "sha256": "fc3ca82f4598997841eb5d06c5346839400482403c2492c6259a94692049b1de"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T06:15:27.1156493Z",
+    "finishedUtc": "2026-12-22T06:17:05.8295259Z",
+    "gameLifetimeSeconds": 96.3979115,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 19,
+    "index": {
+      "privatePath": ".local/development/p5cleanse494-visible-captures/index.json",
+      "sha256": "509a9a142c9a7c8a34f581f6c327dc76acd5be07d36bb75dd634ce02d82e1c64"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5cleanse494-screen-verify.json",
+    "sha256": "dffe91270d70d243dfc6d43dfa71d59fe8d99a1ff1735b63c267db9f505b41e5"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5cleanse494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T06:17:07.8251573Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5cleanse494-visible-20261222T061527Z-b585722291e44f21b4d83abd1efca3b4/native.log",
+    "sha256": "c803ba78020c0bdc0d2d430e45e1bb00e05341418b5134c0ffb8188e19de9d7a"
+  },
+  "closeMarkers": 1,
+  "P5-ACT1-V1": "A saw Continue to shooting with Skip Cleanse and Start Cleanse with CORE Intercessor-like Infantry at Expansion Objective 1. Refresh and a private handoff to B and back kept both choices with zero submissions. B saw a waiting panel and B’s own missions.",
+  "P5-ACT1-V2": "One click on Continue advanced A from revision 115 to 118. Session showed HTTP 200, one accepted action and accepted=true, committed=true. After another private handoff B waited, A regained the unanswered Scout shooter choice and refresh kept the same positions, ten placed, four unplaced, 1 CP and 0 VP each. The per-view accepted counter reset on handoff. No mission action started.",
+  "limits": "Windows x64, opt-in Core 49.4.0. Fixed Cleanse for A’s Scouts at Expansion Objective 1, continuing to Shooting. Starting the action, scoring, other objectives, Tactical missions and Linux remain unverified."
+}
