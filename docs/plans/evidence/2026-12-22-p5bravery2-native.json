@@ -1,0 +1,210 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "5d95bf9418d91f822dab64d3f1dab9059fc40004",
+  "criteria": "d1c71f534f8140204010c8964a46e503a91f6de4",
+  "runtimeSource": "7b2ced2373f7418af85889290649157cd2a48acf",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013518598,
+    "executableSha256": "f142a240c9c3e36ed7d8a3333ca3f0e70d67eacbdc2af978999b51c2e231f0d5",
+    "inventory": {
+      "privatePath": ".local/development/p5bravery2-outside-copy.json",
+      "sha256": "656c03917a6e468f81b7f14204502fc113cfc0e8004c49f9555ccc59df6f36e8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bravery2-package-result.json",
+      "sha256": "1608215d00765f64b93564a34a92513e8223555993e97ee2296cb58a9377f448"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T193848Z-cddd9b3d/uat-stdout.log",
+      "sha256": "c027036f6e67325b80615955c99a44d2b8cce2b7eba1b5fbd76e49b88973e720"
+    },
+    "startedUtc": "2026-12-22T19:38:48.8022625Z",
+    "finishedUtc": "2026-12-22T19:42:42.2468062Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5bravery2-offline.json",
+    "sha256": "03c81d45f241f919af374667c4ffc8f056dcbf6bfc2b3202dcd87af986763887"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T194437Z-8bd4785c7d98441590c226a23a13ec0c/result.json",
+        "sha256": "c892699590b802a9b3b85326284fd3178756c06bccd561258fa894c9b8106e51"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T194449Z-9d69d53b59f246dc80f659559f335ad4/result.json",
+        "sha256": "775062fbab9e86ed30d4db3911d1a7f523f03b8a8ce5d6996ed3f0e47bbbaecd"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T194450Z-59a96212e0504f2f9e8c0c96fde66013/receipt.json",
+        "sha256": "1129cec960b04bcdb89c96bb66507971b05954b51e73e9ad91da91846c99a903"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 399,
+      "report": {
+        "privatePath": ".local/development/p5bravery2-unit-20261222T194246Z/result.json",
+        "sha256": "b95a1efcf38a75d2a0b259e21c20c2958d87cdf79b6e4fb99b6b5db0f440ec0a"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T194533Z-3378662cfe2b43a09e9208a90ca225fc/result.json",
+        "sha256": "966ffb44beac9aff84b33a06316e00818f243a2c31d5117b1b209ef7369e4c2b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5bravery2-attach-result.json",
+        "sha256": "91cd52499cd7d389872b79ac1d25a4919c80dff6c8fa83c71a972cf8afe8bd57"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T194522Z-f9630b681856410e98ae68ce762806f8/receipt.json",
+        "sha256": "9de46b0d43102ebf6d2210ed542782f9f64095ea8038f9181715c585f0a55d78"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T194626Z-34cc9a6144d24179bb4d53ac05010a5a/result.json",
+        "sha256": "cc59e888e9d3f6f36ac3b40372093155f3723d69b7f2b1941dcfd57e2044fb57"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T194627Z-05f2e6765479412896b52e39d7c72b03/receipt.json",
+        "sha256": "3f6e6e0fa07b55cdfd4b95ac1ff0129c20e25587a3c23155bd04cfad4aa5b657"
+      }
+    },
+    "Newer": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T194554Z-7df1539a6d9f41e282860ca2522817e6/result.json",
+        "sha256": "c6e7890c4780106716da6c19b780f6a8ead5de19f13dc6ac5f088a52ef06dfc5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T194554Z-87c199afbcee4c4bb68a87bcaf2b178c/receipt.json",
+        "sha256": "467beb4c1451b4eac29832ae9fc6cd1eb02d295ae9b60498cc0e75599009d9ee"
+      }
+    },
+    "BraveryPaid494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5bravery2-ingress-20261222T194813Z/result.json",
+        "sha256": "d9c419c003f47d69cebc53ef159bb231185da7ede3e4b5f446a7c4e8b6f96539"
+      },
+      "resultSummary": "BraveryPaid494 PASS paid=1 http=200 cp_a=2 cp_b=1 leader=2/5 movement_b=unanswered",
+      "viewCheck": {
+        "privatePath": ".local/development/p5bravery2-real-recovery-check.json",
+        "sha256": "c22fbc7fbdc6e1b4685d21c22e4283905ead9369a65e838d42fcc7ae4d334d51"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T194707Z-7f7cf742d0ae4b0885e0716664fa550f/receipt.json",
+        "sha256": "a30b778a178fda6f89d7eb086297e029dd7cb45057bda2e778207a0c70ce7937"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5bravery2-ingress-20261222T194813Z/report/index.json",
+        "sha256": "40bed0b363611b1b365ecc17cab93252a1a08c4c2fafaed7039bde87fb4f5c8c"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1353,
+    "report": {
+      "privatePath": ".local/development/p5bravery2-verifier.json",
+      "sha256": "a226f93763a2a40dac989f3db651faa360909b3d680b69f29cbb9b518afa36bb"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "newerContract": "49.5.0",
+  "newerCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "automatedPassed": 2061,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5bravery2-code.md",
+      "sha256": "81c1563a1abe8ad916ae5f768632e34bfb99f4e681c0d9b698f53a756c59fbbc"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5bravery2-req.md",
+      "sha256": "8ddf072c7f182803200de069ef33079c3e8aedbe62903ad1c50624cf68a94f46"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-bravery-payment-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with opt-in Core 49.4.0, an issued Insane Bravery offer and one wounded Leader. Other targets, modifiers, alternate rosters and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T194450Z-59a96212e0504f2f9e8c0c96fde66013/stderr.log",
+        "sha256": "6c781620177d49aa7df69d48034e5a23c1cb93b624800eff788cf9867748c343"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T194522Z-f9630b681856410e98ae68ce762806f8/stderr.log",
+        "sha256": "4b1e1eb2278c213cf421b2db0d4c185cbc188f5ef68b33f19122f8e6f28da259"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T194627Z-05f2e6765479412896b52e39d7c72b03/stderr.log",
+        "sha256": "096ef996527b501f798cb90bac87c39735fdf107cb47b29257970b82b957650b"
+      }
+    },
+    "Newer": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T194554Z-87c199afbcee4c4bb68a87bcaf2b178c/stderr.log",
+        "sha256": "412f3cec26c626eb4a103255b1096a24faccac78dc24b05bf67e1b95e927df8c"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 715, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 716, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Keep the free decline. Offer a separate paid review to B only for a matching Insane Bravery proposal with the lone friendly Leader at 2 of 5 wounds. Show the target, 1 CP cost and automatic pass. Keep A waiting.
-- [ ] Bind the target using B’s current public view. Cancel, Refresh and handoff must discard the review. Send once on confirmation. Core owns legality, the debit and the Battle-shock result.
-- [ ] Verify both histories through B’s unanswered Movement choice. Require a single 1 CP debit and automatic pass. Keep all wounds and positions. Record every game without the offer separately.
+- [x] Keep the free decline. Offer a separate paid review to B only for a matching Insane Bravery proposal with the lone friendly Leader at 2 of 5 wounds. Show the target, 1 CP cost and automatic pass. Keep A waiting.
+- [x] Bind the target using B’s current public view. Cancel, Refresh and handoff must discard the review. Send once on confirmation. Core owns legality, the debit and the Battle-shock result.
+- [x] Verify both histories through B’s unanswered Movement choice. Require a single 1 CP debit and automatic pass. Keep all wounds and positions. Record every game without the offer separately.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated paid response in Unreal.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated paid response in Unreal.
 - [ ] **P5-BS2-V1 — Review the paid target.** [Open the prepared game](../development/p5-bravery-payment-494.md#dedicated-game) as B. Compare the free and paid reviews. Check the cost, target, cancellation, Refresh and privacy through both handoffs. Verify no change to the offer or points.
 - [ ] **P5-BS2-V2 — Spend one command point.** [Confirm once](../development/p5-bravery-payment-494.md#p5-bs2-v2--spend-one-command-point). Check HTTP 200, B at 1 CP, A at 2 CP, the unchanged Leader, both histories and the unanswered Movement choice.
 
 Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-bravery-payment-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0, an issued Insane Bravery offer and one wounded Leader. Other targets, modifiers, alternate rosters and Linux verification remain open.
+
+### Windows verification
+
+[PR #188](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/188) uses runtime `7b2ced2373f7418af85889290649157cd2a48acf` on Windows x64 with UE 5.8.3. Codex verified [all 2061 automated checks and both independent reviews](evidence/2026-12-22-p5bravery2-native.json) on 2026-12-22 UTC. B spent 1 CP to pass the Leader’s Battle-shock test automatically. Both public histories reached B’s first Movement choice. A had 2 CP, B had 1 CP and the Leader had 2 of 5 wounds. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. The separate test log lists 0 games that ended without the required offer. They do not count toward acceptance. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,518,598 bytes. The executable SHA-256 is `f142a240c9c3e36ed7d8a3333ca3f0e70d67eacbdc2af978999b51c2e231f0d5`. After the [dedicated game setup](../development/p5-bravery-payment-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bravery2\7b2ced2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-A2-495 — Deploy A’s remaining unit and check the transition to redeployment
 
