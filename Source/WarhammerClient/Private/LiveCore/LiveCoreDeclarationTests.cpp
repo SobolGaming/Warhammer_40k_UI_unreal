@@ -3807,17 +3807,18 @@ namespace LiveCoreDeclarationTest
 // A hit or wound belongs to the shooter, an armour save to the other player.
 // A Snap armour save belongs to B's paid reaction in Movement.
 static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false, bool bDefence = false,
-    bool bSecondTurn = false)
+    bool bSecondTurn = false, const TCHAR* AffectedUnit = nullptr)
 {
     const bool bInPhase = Attack != 0;
     const TCHAR* Actor = bDefence != bSecondTurn ? TEXT("player-b") : TEXT("player-a");
     if (!(bSecondTurn ? LoadSecondTurnOrder(Test, Root) : bInPhase ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
-    const FString Target = Order->GetStringField(bInPhase && !bDefence ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
+    const FString Target = AffectedUnit ? FString(AffectedUnit) :
+        Order->GetStringField(bInPhase && !bDefence ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
     const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
         ->GetArrayField(TEXT("model_instance_ids"));
-    if (Members.Num() != 5) { return false; }
+    if (AffectedUnit ? Members.IsEmpty() : Members.Num() != 5) { return false; }
     const FString Sequence = Order->GetStringField(TEXT("sequence_id"));
     FString Json = TEXT(R"({
         "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-$request",
@@ -3894,12 +3895,13 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
     const FString Reason = bInPhase && !bDefence
         ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
         : FString::Printf(TEXT("armour save for $member from $sequence:pool-%03d:attack-%03d"),
-            bSecondTurn ? 1 : 2, bDefence ? Attack : 1);
+            bSecondTurn && !AffectedUnit ? 1 : 2, bDefence ? Attack : 1);
     Json.ReplaceInline(TEXT("$reason"), *Reason);
     Json.ReplaceInline(TEXT("$kind"), bInPhase && !bDefence ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
     Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
     Json.ReplaceInline(TEXT("$unit"), *Target);
-    Json.ReplaceInline(TEXT("$member"), *Members[0]->AsString());
+    const auto& Representative = AffectedUnit ? Members.Last() : Members[0];
+    Json.ReplaceInline(TEXT("$member"), *Representative->AsString());
     Json.ReplaceInline(TEXT("$sequence"), *Sequence);
     Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
     const bool bSecond = Attack == 2;
@@ -3946,12 +3948,20 @@ using EReplyStep = FLiveCoreShootingDie::EStep;
 
 // Reuse the rifle opportunity and the round-two board. No prior editor state.
 static bool LoadReplyDie(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, EReplyStep Step,
-    int32 Face, int32 Attack)
+    int32 Face, int32 Attack, const TCHAR* AffectedUnit = nullptr)
 {
     TSharedPtr<FJsonObject> Board;
-    if (!LoadScoutReroll(Test, Root, Face, Attack, Step == EReplyStep::Wound, Step == EReplyStep::Armour, true) ||
-        !LoadInPhaseSquad(Test, Board, TEXT("game-Test"), false, true) || !PlaceScoutReserves(Board)) { return false; }
-    AddScoutReplyTargets(Board);
+    if (!LoadScoutReroll(Test, Root, Face, Attack, Step == EReplyStep::Wound, Step == EReplyStep::Armour, true, AffectedUnit))
+    { return false; }
+    if (AffectedUnit)
+    {
+        if (!BuildSplitRifles(Test, Board, true)) { return false; }
+    }
+    else
+    {
+        if (!LoadInPhaseSquad(Test, Board, TEXT("game-Test"), false, true) || !PlaceScoutReserves(Board)) { return false; }
+        AddScoutReplyTargets(Board);
+    }
     const auto Arrived = Board->GetObjectField(TEXT("projection"));
     const auto View = Root->GetObjectField(TEXT("projection"));
     View->SetField(TEXT("public_command_point_ledgers"), Arrived->TryGetField(TEXT("public_command_point_ledgers")));
@@ -4000,8 +4010,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingDie494Test,
 bool FLiveCoreShootingDie494Test::RunTest(const FString&)
 {
     using namespace LiveCoreDeclarationTest;
-    for (const auto Step : {EReplyStep::Hit, EReplyStep::Wound, EReplyStep::Armour})
+    struct FDieCase { EReplyStep Step; const TCHAR* AffectedUnit; };
+    constexpr FDieCase Cases[] = {
+        {EReplyStep::Hit, nullptr}, {EReplyStep::Wound, nullptr}, {EReplyStep::Armour, nullptr},
+        {EReplyStep::Armour, TEXT("army-alpha:deep-strike-unit")}
+    };
+    for (const auto& Example : Cases)
     {
+        const auto Step = Example.Step;
         const bool bSave = Step == EReplyStep::Armour;
         const TCHAR* Actor = bSave ? TEXT("player-a") : TEXT("player-b");
         const TCHAR* Waiting = bSave ? TEXT("player-b") : TEXT("player-a");
@@ -4012,7 +4028,7 @@ bool FLiveCoreShootingDie494Test::RunTest(const FString&)
         {
             const int32 Face = Attack == 1 ? 6 : 1;
             TSharedPtr<FJsonObject> Root;
-            if (!LoadReplyDie(*this, Root, Step, Face, Attack)) { return false; }
+            if (!LoadReplyDie(*this, Root, Step, Face, Attack, Example.AffectedUnit)) { return false; }
             const auto View = Root->GetObjectField(TEXT("projection"));
             const auto Request = View->GetObjectField(TEXT("pending_decision"));
             const auto Options = Request->GetArrayField(TEXT("options"));
@@ -4159,6 +4175,90 @@ bool FLiveCoreShootingDieScope494Test::RunTest(const FString&)
     return TestTrue(TEXT("Round one retains the existing Scout reader"), Read() && State.ScoutAttackRoll &&
         State.ScoutAttackRoll->Die == 3 && !State.ShootingDie && State.FiniteOptionLabel(0) == TEXT("Keep die") &&
         State.FiniteOptionLabel(1) == TEXT("Command Re-roll (1 CP)"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeepStrikeSave494Test,
+    "Warhammer.LiveCore.Unit.Shooting.DeepStrikeSave494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreDeepStrikeSave494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    constexpr const TCHAR* Deep = TEXT("army-alpha:deep-strike-unit");
+    constexpr const TCHAR* Scouts = TEXT("army-alpha:scout-redeploy-unit");
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadReplyDie(*this, Root, EReplyStep::Armour, 4, 2, Deep)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto Paid = Request->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Unit = Units->GetObjectField(Deep);
+    const auto& Members = Unit->GetArrayField(TEXT("model_instance_ids"));
+    if (!TestEqual(TEXT("Deep Strike members"), Members.Num(), 3)) { return false; }
+    const FString Representative = Members.Last()->AsString();
+    const auto Model = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(Representative);
+    const auto Details = View->GetObjectField(TEXT("model_display_by_id"));
+    FLiveCoreState State;
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")); };
+    const auto Generic = [&]() { return !State.ShootingDie && !State.CurrentShootingDie() && ReplyChoices(State, Request); };
+    if (!TestTrue(TEXT("An issued save needs no previous target selection"), Read() && State.CurrentShootingDie() &&
+        !State.ShootingAllocation && !State.ResolveTargets)) { return false; }
+    const auto Previous = State.ShootingDie;
+    if (!TestTrue(TEXT("Refresh binds the same die to a new delivery"), Read() && State.CurrentShootingDie() &&
+        State.ShootingDie != Previous && State.ShootingDie->RollId.Equals(Previous->RollId, ESearchCase::CaseSensitive) &&
+        State.ShootingDie->Die == Previous->Die)) { return false; }
+    auto Stale = State;
+    Stale.ShootingDie = Previous;
+    TestNull(TEXT("The previous delivery cannot caption the current save"), Stale.CurrentShootingDie());
+    TestTrue(TEXT("The default profile retains both ordinary choices"), ReadReplyDie(Root, State, TEXT("player-a"),
+        LiveCoreProtocol::ECoreProfile::Core493) && Generic());
+
+    const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Wrong)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetStringField(Key, Wrong);
+        TestTrue(Label, Read() && Generic());
+        Row->SetField(Key, Saved);
+    };
+    Withhold(TEXT("Conflicting paid target"), Paid->GetObjectField(TEXT("target_binding")), TEXT("target_unit_instance_id"), Scouts);
+    Withhold(TEXT("Conflicting physical unit"), Model, TEXT("unit_instance_id"), Scouts);
+    Withhold(TEXT("Conflicting rules unit"), Model, TEXT("rules_unit_instance_id"), Scouts);
+    Withhold(TEXT("Wrong model owner"), Model, TEXT("owner_player_id"), TEXT("player-b"));
+    Withhold(TEXT("Missing representative"), Model, TEXT("state"), TEXT("destroyed"));
+    Withhold(TEXT("Wrong reserve kind"), Model->GetObjectField(TEXT("state_context")), TEXT("reserve_kind"), TEXT("strategic_reserves"));
+    Withhold(TEXT("Hidden unit card"), Unit, TEXT("visible_status"), TEXT("hidden"));
+    Withhold(TEXT("Hidden representative"), Details->GetObjectField(Representative), TEXT("visible_status"), TEXT("hidden"));
+    Withhold(TEXT("Another member has a different datasheet"), Details->GetObjectField(Members[0]->AsString()),
+        TEXT("datasheet_id"), TEXT("core-intercessor-like-infantry"));
+    if (!TestTrue(TEXT("Restored save"), Read() && State.CurrentShootingDie())) { return false; }
+
+    // Change every copy together. A different placed model owned by A is insufficient.
+    const FString Scout = Units->GetObjectField(Scouts)->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+    const FString Wire = DeclarationWire(Root);
+    const auto ReadChanged = [&](const FString& From, const FString& To)
+    {
+        FString Error;
+        return Wire.Contains(From, ESearchCase::CaseSensitive) && LiveCoreProtocol::ReadProjection(
+            Wire.Replace(*From, *To, ESearchCase::CaseSensitive), State.SessionId, State, Error, TEXT("player-a"),
+            TEXT("game-Test"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
+    };
+    TestTrue(TEXT("The affected unit is independent of the pool ordinal"), ReadChanged(TEXT(":pool-002:"), TEXT(":pool-001:")) &&
+        State.CurrentShootingDie() && State.CurrentShootingDie()->Attack == 2);
+    TestTrue(TEXT("A Scout cannot represent Deep Strike"), ReadChanged(TEXT("armour save for ") + Representative,
+        TEXT("armour save for ") + Scout) && Generic());
+    TestTrue(TEXT("Invalid attack number"), ReadChanged(TEXT(":attack-002"), TEXT(":attack-000")) && Generic());
+    TestTrue(TEXT("No out-of-phase substitution"), ReadChanged(TEXT(" from attack-sequence:"), TEXT(" from out-of-phase-attack-sequence:")) &&
+        Generic());
+
+    const auto OtherOffer = [&](EReplyStep Step, const TCHAR* AffectedUnit, const TCHAR* Actor)
+    {
+        TSharedPtr<FJsonObject> Other;
+        FLiveCoreState Fresh;
+        return LoadReplyDie(*this, Other, Step, 3, 1, AffectedUnit) && ReadReplyDie(Other, Fresh, Actor) &&
+            !Fresh.ShootingDie && ReplyChoices(Fresh, Other->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision")));
+    };
+    TestTrue(TEXT("The other arrival keeps ordinary save controls"), OtherOffer(EReplyStep::Armour,
+        TEXT("army-alpha:strategic-reserve-unit"), TEXT("player-a")));
+    return TestTrue(TEXT("Deep Strike cannot be B's shooter"), OtherOffer(EReplyStep::Hit, Deep, TEXT("player-b")));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingDieRefresh494Test,

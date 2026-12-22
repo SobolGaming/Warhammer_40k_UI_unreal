@@ -7122,9 +7122,12 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
     const auto& Kind = !bInPhase ? OverwatchArmourKind : bArmour ? ScoutArmourKind :
         bWound ? ScoutWoundKind : ScoutHitKind;
     const auto Roll = RerollOffer(Kind, Projection, Request, Options, Game, State.ViewerPlayerId);
+    // Only A's round-two save can also name Deep Strike. The affected unit
+    // must agree with the placed representative, independent of pool order.
+    const TCHAR* ScoutUnit = bViewerB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
     if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) ||
         (bOpeningB && bWound) ||
-        !Exact(Roll->UnitId, bViewerB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit")) ||
+        !(Exact(Roll->UnitId, ScoutUnit) || (Mode == EScoutDie::ReplyArmour && Exact(Roll->UnitId, ScoutDeepStrikeId))) ||
         !(bInPhase ? ScoutAttackIndex(Trigger, bWound, Attack, bArmour ? &State : nullptr, Roll->UnitId) :
             OverwatchArmourReason(Trigger, Roll->UnitId, State)) ||
         !ScoutRollOptions(Options, *Roll)) { return {}; }
