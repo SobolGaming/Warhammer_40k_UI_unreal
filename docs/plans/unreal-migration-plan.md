@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 688, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 689, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Give A a separate position and facing editor after the paid vehicle choice. Tie the required placement to the vehicle, original payment, current board and exact request. Let A preview and edit without a submission. Clear the preview on Refresh and handoff.
-- [ ] Send one placement on confirmation. Show the actual HTTP outcome. Accept an explicit correction only when Core commits the invalid attempt and supplies a matching replacement request. Preserve uncertain commands for reconciliation. Do not repeat the payment.
-- [ ] Check the public board, the debit and B’s next action after arrival. Keep the original paid and free responses working. Leave B’s Shooting choice unanswered.
+- [x] Give A a separate position and facing editor after the paid vehicle choice. Tie the required placement to the vehicle, original payment, current board and exact request. Let A preview and edit without a submission. Clear the preview on Refresh and handoff.
+- [x] Send one placement on confirmation. Show the actual HTTP outcome. Accept an explicit correction only when Core commits the invalid attempt and supplies a matching replacement request. Preserve uncertain commands for reconciliation. Do not repeat the payment.
+- [x] Check the public board, the debit and B’s next action after arrival. Keep the original paid and free responses working. Leave B’s Shooting choice unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Verify a first-attempt arrival using a dedicated Unreal live game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Verify a first-attempt arrival using a dedicated Unreal live game.
 - [ ] **P5-RAPID3-V1 — Review a point.** [Open the prepared game](../development/p5-rapid-placement-494.md#dedicated-game) as A. Check the previous 1 CP payment, preview and edit, Refresh, handoff and B waiting. Check the draft clears and the board stays unchanged.
 - [ ] **P5-RAPID3-V2 — Correct a point.** [Submit the invalid position](../development/p5-rapid-placement-494.md#p5-rapid3-v2--correct-a-point). Require a committed HTTP 422 and a fresh placement with no new payment. Confirm a valid point once, verify HTTP 200, both histories and the vehicle on both boards. Stop at B’s first unanswered Shooting unit choice after A’s arrival.
 
 Both checks block merge. Codex runs them using [the Windows package](../development/p5-rapid-placement-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible results, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One paid Strategic Reserves vehicle for A during B’s second Movement phase. Other groups, discounts, timing variants and Linux verification remain open.
+
+### Windows verification
+
+[PR #179](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/179) uses runtime `9aae19182995a9f809a33995f2b4538711400bb9` on Windows x64 with UE 5.8.3. Review of `5b7bc23` found inconsistent request and payment copies in the synthetic correction test. That test failed. The repaired test checks the stale copy separately and proves both altered deliveries are otherwise readable. A separate case checks a fractional coordinate and 45-degree facing. A quoting error in the local test script stopped the first invocation before Core started. Codex corrected the status message and parsed all 12 scripts. Codex verified [all 2010 automated checks and both independent reviews](evidence/2026-12-22-p5rapid3-native.json) on 2026-12-22 UTC. A placed the vehicle on the first attempt. Both public histories reached B’s unanswered Shooting choice after 40 decisions. A had 3 CP and B had 4 CP. Both had 0 VP. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,263,174 bytes. The executable SHA-256 is `2df2ea5274604b9e25873e692ced5db43c4fba5a92774bf9ae9ec4068ac91de9`. After the [dedicated game setup](../development/p5-rapid-placement-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid3\9aae191\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-RAPID2 — Confirm a single reserve vehicle for Rapid Ingress
 

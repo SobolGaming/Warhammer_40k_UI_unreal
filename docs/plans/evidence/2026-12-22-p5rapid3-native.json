@@ -1,0 +1,251 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "547a63ce96485f4487be89209dcd0681fb4d28a4",
+  "criteria": "0b85bbbb8f04df18d5c8c3fe4a132daff3a7344d",
+  "runtimeSource": "9aae19182995a9f809a33995f2b4538711400bb9",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012263174,
+    "executableSha256": "2df2ea5274604b9e25873e692ced5db43c4fba5a92774bf9ae9ec4068ac91de9",
+    "inventory": {
+      "privatePath": ".local/development/p5rapid3-outside-copy.json",
+      "sha256": "785eee32d376f79e49358fe67c738e5833667702f22b7957d53f113040017dd9"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rapid3-package-result.json",
+      "sha256": "23e82c4161ada87a9df53b93058676b86b424959c8fe26d6e8b8fbf0278d6b26"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T153656Z-30fd13b9/uat-stdout.log",
+      "sha256": "e09ca23e06952c97144fd3434d26ffd260753f062964a396f75c998ec38b82d6"
+    },
+    "startedUtc": "2026-12-22T15:36:56.1095421Z",
+    "finishedUtc": "2026-12-22T15:37:45.2437487Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5rapid3-offline.json",
+    "sha256": "7fa4118367bb73937800b15f3a83469c6c22fadf38f1bf8efc9e7f5c8e2f5a1a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T153940Z-ece412e087d24206959d973301c73f35/result.json",
+        "sha256": "c748d0a7935d940da6eedbce6abb42677b442a759e5fde4139db0eb951379ef2"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T153951Z-07916428910642a78694815027c85975/result.json",
+        "sha256": "f36ad961e62efac1f791259b22946dfbf158cde5364043fa81cc4d4c987ab0ef"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T153952Z-b814cf6a9d474309a945a94ee1dca2a8/receipt.json",
+        "sha256": "988dd736293c847702e768651172e2be24d3b1fec9c8ce1c51f3489a5cf5dbb6"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 382,
+      "report": {
+        "privatePath": ".local/development/p5rapid3-unit-20261222T153748Z/result.json",
+        "sha256": "77bfc0f37d6135421f17f1120d2a9593fa541c662e36829320763539158e685e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T154035Z-4982364b768641bba403c9ab300c7e43/result.json",
+        "sha256": "8436f0ed419ad1a607661090bbd80405fc74b18dc7769c091f14044bbc9e244b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5rapid3-attach-result.json",
+        "sha256": "5389d5ee2d4949c64f50e90bf9a8753d6f36d72968529f6f0810629121613345"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T154023Z-cb04699d37b6456e84d87fd627eff692/receipt.json",
+        "sha256": "705c71d926d32937a7796d6708252b823c781e88df38bb9153a6d9463faab6ae"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T154140Z-f31363f7b2ac42fe8e04315f830e2b7f/result.json",
+        "sha256": "034bf55b60b6b1ebec9540998cf84fc7260aedfd7e8d69bbd7af3a7f1cf0af94"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T154140Z-4ef983b87bc4402899020326d2151127/receipt.json",
+        "sha256": "01066e1bb3e0abed5807f2bb2bfbe6b3c66b6b24055b7e239a9bdf71178eacd7"
+      }
+    },
+    "Newer": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T154055Z-c4a646c44fda4a1487bd1332a6781de4/result.json",
+        "sha256": "00a15db959c26bb413b615b245a0cbd8e397afcc82810ed814e0702cf6d10d09"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T154056Z-5113c6d9a48149d19efb3eaf071175f8/receipt.json",
+        "sha256": "0a5594d32ac5457976255d79533123fe0f43f7923b525aae47211f42dcf4eed5"
+      }
+    },
+    "RapidPlacement494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5rapid3-ingress-20261222T154621Z/result.json",
+        "sha256": "183a4664d78462ed850b019ff0c5a40d78af17f0b896cfcf5111f954cb3e81f4"
+      },
+      "resultSummary": "RapidPlacement494 PASS posts=1 http=200 cp_a=3 cp_b=4 placed=14 reserve=0 pose=7,57,0,0 shooting_b=unanswered",
+      "viewCheck": {
+        "privatePath": ".local/development/p5rapid3-real-recovery-check.json",
+        "sha256": "9e51c6326e45ee0694ed921488f0d5c56acd988d87e4cb0ccdb4ce95d80f8b44"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T154245Z-85e940612ec740f49967d001f64b5293/receipt.json",
+        "sha256": "bf64f06730a1d6f26024be7b131ceff007a9f5718c16fa2e2572f27f27e2a20f"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5rapid3-ingress-20261222T154621Z/report/index.json",
+        "sha256": "55821d33704e32dd1ac16588f3a57ee632ac8689a9d8e1bd080632c7eb55be01"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1319,
+    "report": {
+      "privatePath": ".local/development/p5rapid3-verifier.json",
+      "sha256": "06c912b2b1fd336e80cad48f169ed54062254e0d5e06cc3461d2b39ffc75a55d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "newerContract": "49.5.0",
+  "newerCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "automatedPassed": 2010,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5rapid3-code.md",
+      "sha256": "e180de67660e6bac93d9ff47d5bf635dcd300b2e88b62c1f47c60611ae289922"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rapid3-req.md",
+      "sha256": "b56124df71e5264cb18d1965e8b60db52a0a45ff375dd3cab17b94e053db9b6f"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-rapid-placement-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview5b7bc23": {
+    "runtimeSource": "5b7bc2339f1fb2e4388caaba8c9afe07b5ff3af4",
+    "failedUnit": {
+      "privatePath": ".local/development/p5rapid3-initial-5b7bc23/p5rapid3-unit-summary.json",
+      "sha256": "5308fa6743caf400f016431f532afa4d0faaa211335591e6e1c593e32538b885"
+    },
+    "failedReport": {
+      "privatePath": ".local/development/p5rapid3-unit-20261222T153432Z/report/index.json",
+      "sha256": "57ee8b19ab48278b8172c94398dfbb6e260b3b15cc7cbb644bce622f71211a6e"
+    },
+    "code": {
+      "privatePath": ".local/development/p5rapid3-initial-5b7bc23/p5rapid3-code.md",
+      "sha256": "0f9f96de53ff83917dbfb5c4a927bb184021645a3fd4cdbe0042075b3083d944"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rapid3-initial-5b7bc23/p5rapid3-req.md",
+      "sha256": "c7d2695732b0a2f7e8a8365de7b758bfaa3951f4402cd251f29139a40137dc09"
+    },
+    "result": "CODE passed. Requirements review found the copied proposal and use records in the synthetic replacement had drifted. The Windows build, offline and launcher tests passed. RapidPlacement494 failed on the positive replacement. 381 other Unit and Camera tests passed. Stopped before packaged gameplay."
+  },
+  "runnerCorrection": {
+    "beforeHost": true,
+    "original": {
+      "privatePath": ".local/development/p5rapid3-first-runner.ps1",
+      "sha256": "5a1a7f1692d755a3285e76f1b0c2b542280528d5869aa8921d5bf83c73a239b8"
+    },
+    "corrected": {
+      "privatePath": ".local/development/Test-RapidPlacement494Real.ps1",
+      "sha256": "5e6c6789f64debbd78444228c03d3d4f870c44221d5e2d48847e76b49e626934"
+    },
+    "reason": "PowerShell parsed a typographic apostrophe as a string terminator in the private runner. The first invocation stopped before opening Core. Reworded the status and parsed all 12 runners before launching."
+  },
+  "limits": "Windows x64 with opt-in Core 49.4.0. One paid Strategic Reserves vehicle for A during B’s second Movement phase. Other groups, discounts, timing variants and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T153952Z-b814cf6a9d474309a945a94ee1dca2a8/stderr.log",
+        "sha256": "d2891e80859d745d726026f4494dc680df6b8eeb4e30b81b14b24fafbb19305c"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T154023Z-cb04699d37b6456e84d87fd627eff692/stderr.log",
+        "sha256": "38295d5ff9f8c575b80b0c980ef5f77b58de1a99fc1c10cf2cdbaaa0c57db5b5"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T154140Z-4ef983b87bc4402899020326d2151127/stderr.log",
+        "sha256": "50d6413ffc9094b981f00ff943b06f4e1133861711da20b919f3ca9f253c9154"
+      }
+    },
+    "Newer": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T154056Z-5113c6d9a48149d19efb3eaf071175f8/stderr.log",
+        "sha256": "5cb9b4faae821b5edf333f71cdc653cf671a4228645df19cfd427d56489f9e28"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T154245Z-85e940612ec740f49967d001f64b5293/stderr.log",
+      "sha256": "56341e2f4d069bfffd453d15683235428325298f0e3ab9a762e38ca7e5e03194"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
