@@ -584,9 +584,9 @@ private:
         const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = Current ? Current->Decision.Player : bReaction ? (bTurnB ? A : B) : Owner;
-        // Allocation captions still require undamaged Scouts and no earlier damage.
+        // Deep Strike resolves first. Prior damage to that unit still retires Scout captions.
         const bool bOwnAllocation = Current && Same(Current->Decision.Request, Allocate) && Same(Viewer, Actor) &&
-            (Stop != EStop::SplitEnd || (bSecondPool && !DeepPool.Lost));
+            (Stop != EStop::SplitEnd || !DeepPool.Lost);
         // Both defending units get save details until a casualty changes the board.
         const bool bOwnDie = !FiresReserve(Stop) && Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor) &&
             (Stop != EStop::SplitEnd || State.Models.Num() == 14);
@@ -1185,10 +1185,14 @@ private:
     static bool AllocationChoices(const FLiveCoreState& State, const TCHAR* Unit, bool bCaptions)
     {
         const auto* Prompt = State.CurrentShootingAllocation();
-        if (State.Options.Num() != (Same(Unit, ScoutsA) ? 5 : 3) || bCaptions != (Prompt != nullptr)) { return false; }
-        if (Prompt && (Prompt->ModelIds.Num() != 5 || !Same(Prompt->Title, TEXT("Choose a defending Scout")) ||
-            !Same(Prompt->UnitName, TEXT("CORE Intercessor-like Infantry")) ||
-            !Prompt->Summary.Contains(Prompt->UnitName, ESearchCase::CaseSensitive))) { return false; }
+        const bool bDeep = Same(Unit, DeepStrike);
+        if ((!bDeep && !Same(Unit, ScoutsA)) || State.Options.Num() != (bDeep ? 3 : 5) || bCaptions != (Prompt != nullptr))
+        { return false; }
+        if (Prompt && (Prompt->ModelIds.Num() != State.Options.Num() || !Same(Prompt->UnitId, Unit) ||
+            !Same(Prompt->Title, bDeep ? TEXT("Choose a Deep Strike model") : TEXT("Choose a defending Scout")) ||
+            !Same(Prompt->UnitName, bDeep ? TEXT("CORE Deep Strike Unit") : TEXT("CORE Intercessor-like Infantry")) ||
+            !Prompt->Summary.Contains(Prompt->UnitName, ESearchCase::CaseSensitive) || !Prompt->Summary.Contains(TEXT("inches"))))
+        { return false; }
         TSet<FString> Labels;
         for (int32 Index = 0; Index < State.Options.Num(); ++Index)
         {
@@ -1400,7 +1404,7 @@ private:
         }
         auto& Pool = bSecondPool ? ScoutPool : DeepPool;
         if (Pool.Selected.Num() >= Pool.Armour || Pool.Lost ||
-            !AllocationChoices(State, bSecondPool ? ScoutsA : DeepStrike, bSecondPool && !DeepPool.Lost)) { return false; }
+            !AllocationChoices(State, bSecondPool ? ScoutsA : DeepStrike, !DeepPool.Lost)) { return false; }
         AllocationId = State.Options[0].Id;
         Pool.Selected.Add(AllocationId);
         Out.Decision.Option = *AllocationId;
@@ -1442,9 +1446,9 @@ private:
             const int32 Selected = DeepPool.Selected.Num() + ScoutPool.Selected.Num();
             Test->AddInfo(FString::Printf(TEXT("SplitEnd494 PASS deep_first=1 committed=%d declines=%d allocations=%d ")
                 TEXT("deep_losses=%d scout_losses=%d deep_survivors=%d scout_survivors=%d ")
-                TEXT("cp_each=5 vp_each=0 movement_unanswered=1 deep_saves=%d"),
+                TEXT("cp_each=5 vp_each=0 movement_unanswered=1 deep_saves=%d deep_allocations=%d"),
                 Completed, Completed - ResolveActionCount - Selected, Selected, DeepPool.Lost, ScoutPool.Lost, Deep, Scouts,
-                DeepPool.Armour));
+                DeepPool.Armour, DeepPool.Selected.Num()));
             return Finish(nullptr);
         }
         Test->AddInfo(FString::Printf(TEXT("Checked die details for hit (%d), wound (%d) and armour save (%d) offers."),

@@ -163,6 +163,8 @@ A bounded synchronous read accepts the four exact version-one records. Save rese
 
 The [Deep Strike armour caption](docs/development/p5-deep-save-494.md) uses the same verified save as the Scout caption on the intact round-two board. Match the offered unit to the model in the roll reason and its visible unit and model cards. The save does not identify the rifle or select the model that will receive damage. Preserve the issued labels when that context is missing.
 
+The [Deep Strike allocation](docs/development/p5-deep-allocation-494.md) binds each of three issued defenders to its position and wounds for A on B’s second Shooting turn. All three must be intact on a board with 14 placed models. The option order and submission IDs come directly from the current request. A wounded Scout on the same board never receives a Deep Strike caption.
+
 [Defending Scouts](docs/development/p5-scout-allocation-494.md) receive position and wound labels only for a verified, current choice by player A on B’s second turn. Each caption belongs to one issued model ID on the visible board. These captions preserve option order and the existing submission path.
 
 [Shooting dice](docs/development/p5-shooting-dice-494.md) on Core 49.4.0 are display details for the player with the current Command Re-roll offer. The HUD reads the step and face from the current decision while B is shooting. A can be the acting player for an armour save. Keep both the issued actions and the generic path when a detail cannot be verified. The die gives no authority to infer a target, damage or success.

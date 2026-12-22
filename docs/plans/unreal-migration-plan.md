@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 693, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 696, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ALLOC2 — Identify Deep Strike defenders by position and wounds
+
+[PR #180](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/180) merged at 2026-12-22 16:22:09 UTC as `c27d9147afadefe171df62d75e823aadb5d0b7bb`. Branch `codex/p5-deep-allocation-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default and preserve the 49.5.0 preview.
+
+### Implementation
+
+- [x] Show the Deep Strike unit name, board coordinates in inches and remaining wounds in the order of A’s three issued defenders. Each button still selects its own model immediately.
+- [x] Join each issued option to one intact member of the defending squad and its current visible pose. Do not preselect the representative named by a previous save or predict damage.
+- [x] Preserve the issued finite commands, earlier Scout controls, viewer isolation and ordinary fallback when details cannot be verified. Check both players’ public histories for the single-rifle game.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Check a separate split attack in Unreal through round three. Record which dice and allocations actually occurred.
+- [x] **P5-ALLOC2-V1 — Check the three defenders.** [Open the dedicated game](../development/p5-deep-allocation-494.md#dedicated-game) as A. Match the three ordered positions and wound counts to Core. Refresh and hand off to B. Check B waits. Return to A and verify the same offer without a command.
+- [x] **P5-ALLOC2-V2 — Choose one defender.** [Choose the first issued defender](../development/p5-deep-allocation-494.md#p5-alloc2-v2--choose-one-defender) once. Check HTTP 200, both histories and the unanswered decision after A chooses one Deep Strike defender.
+
+Both checks block merge. Codex runs them in one [Windows game](../development/p5-deep-allocation-494.md) for up to ten minutes. If the attack yields no save and therefore no allocation, keep the attempt, verify that outcome and start another fresh disposable game before launching. Record UTC, tester, source, package and Core identities, observed outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.
+
+### Windows verification
+
+[PR #181](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/181) uses runtime `361bdd1931a4739195ddf11611988c736f0fb859` on Windows x64 with UE 5.8.3. Codex verified [all 2039 automated checks and both independent reviews](evidence/2026-12-22-p5deepalloc494-native.json) on 2026-12-22 UTC. The separate split-fire game made 52 committed decisions, including seven free declines. Both players’ public event pages agreed. Against Deep Strike the hit dice were 6 and 1, then the first attack rolled 3 to wound. Against Scouts the hits rolled 4 and 3 and the wound dice were 1 and 2. There were no armour saves, allocation decisions or wounds. All three Deep Strike models and five Scouts survived. The game stopped at A’s round-three Movement prompt with 5 CP and 0 VP each. The graphical check requires a separate single-rifle game with an issued allocation. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,353,798 bytes. The executable SHA-256 is `723307238b7a682112a78814e3463bded00c101ea2fe2e84c7759fd7b619cbb7`. After the [dedicated game setup](../development/p5-deep-allocation-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5deepalloc494\361bdd1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-ALLOC2-V1 and P5-ALLOC2-V2 passed](evidence/2026-12-22-p5deepalloc494-visible.json) using Computer Use from 16:46:06 to 16:48:06 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `361bdd1` at checkpoint `f6afe88` with a separate Core 49.4.0 host. At B’s round-two Shooting prompt only A could choose a Deep Strike model. The three buttons and board inspector matched the issued order at X 1, Y 32, 34 and 36 inches with 2 of 2 wounds each. Refresh and both privacy curtains preserved the choice with zero submissions. B saw only the waiting message. Both histories still had 49 decisions. A selected (1, 32) once. Session showed one accepted and committed command with HTTP 200. The armour die of 5 saved. All three models retained 2 of 2 wounds at their original positions, with 14 models on the board. Both histories reached 50 decisions, 5 CP and 0 VP each. A’s round-three Movement prompt stayed unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
 
 ## P5-DICE2 — Show the armour roll for a Deep Strike defender
 

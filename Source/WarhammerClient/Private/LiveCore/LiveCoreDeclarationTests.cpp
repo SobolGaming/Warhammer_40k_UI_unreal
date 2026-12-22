@@ -4882,16 +4882,18 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-enum class EAllocationFixture { Overwatch, Opening, Reply };
+enum class EAllocationFixture { Overwatch, Opening, Reply, DeepStrikeReply };
 
 static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face,
     EAllocationFixture Fixture, int32 ReplyAttack = 1)
 {
     const bool bInPhase = Fixture != EAllocationFixture::Overwatch;
-    const bool bReply = Fixture == EAllocationFixture::Reply;
+    const bool bDeep = Fixture == EAllocationFixture::DeepStrikeReply;
+    const bool bReply = Fixture == EAllocationFixture::Reply || bDeep;
+    constexpr const TCHAR* Deep = TEXT("army-alpha:deep-strike-unit");
     if (bReply)
     {
-        if (!LoadReplyDie(Test, Root, EReplyStep::Armour, Face, ReplyAttack)) { return false; }
+        if (!LoadReplyDie(Test, Root, EReplyStep::Armour, Face, ReplyAttack, bDeep ? Deep : nullptr)) { return false; }
     }
     else if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -4900,11 +4902,11 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
         ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
     const bool bFiringA = Fixture == EAllocationFixture::Opening;
-    const TCHAR* Target = bFiringA ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    const TCHAR* Target = bDeep ? Deep : bFiringA ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
     const TCHAR* Shooter = bFiringA ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
     const auto& Members = Units->GetObjectField(Target)->GetArrayField(TEXT("model_instance_ids"));
     const auto& Shooters = Units->GetObjectField(Shooter)->GetArrayField(TEXT("model_instance_ids"));
-    if (Members.Num() != 5 || Shooters.Num() != 5) { return false; }
+    if (Members.Num() != (bDeep ? 3 : 5) || Shooters.Num() != 5) { return false; }
 
     // Only hit and wound fields consumed by this reader are included.
     FString Json = TEXT(R"({
@@ -4940,9 +4942,10 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
     if (bReply)
     {
         const auto Attack = Payload->GetObjectField(TEXT("attack_context"));
-        Attack->SetNumberField(TEXT("pool_index"), 0);
+        Attack->SetNumberField(TEXT("pool_index"), bDeep ? 1 : 0);
         Attack->SetNumberField(TEXT("attack_index"), ReplyAttack - 1);
-        Attack->SetStringField(TEXT("attack_context_id"), FString::Printf(TEXT("%s:pool-001:attack-%03d"), *Sequence, ReplyAttack));
+        Attack->SetStringField(TEXT("attack_context_id"), FString::Printf(TEXT("%s:pool-%03d:attack-%03d"),
+            *Sequence, bDeep ? 2 : 1, ReplyAttack));
     }
     const auto Die = Payload->GetObjectField(TEXT("save_die"));
     Die->SetNumberField(TEXT("value"), Face);
@@ -4953,7 +4956,8 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
 
     const FString Kind = TEXT("select_damage_allocation_model");
     TArray<TSharedPtr<FJsonValue>> Options, Refs, Ids;
-    for (int32 I : {4, 2, 0, 3, 1})
+    const TArray<int32> Order = bDeep ? TArray<int32>{1, 2, 0} : TArray<int32>{4, 2, 0, 3, 1};
+    for (int32 I : Order)
     {
         const auto Choice = MakeShared<FJsonObject>();
         Choice->SetStringField(TEXT("submission_kind"), Kind);
@@ -5013,13 +5017,13 @@ static void SetDefenderWounds(const TSharedPtr<FJsonObject>& View, int32 Index, 
     }
 }
 
-// The save representative is first on the card but third in the offered order.
-static bool ReplyRecipients(const FLiveCoreState& State, const TSharedPtr<FJsonObject>& Pending, bool bGeneric)
+// Neither unit's representative comes first in the offered order.
+static bool ReplyRecipients(const FLiveCoreState& State, const TSharedPtr<FJsonObject>& Pending, bool bGeneric, int32 Count = 5)
 {
     const auto& Options = Pending->GetArrayField(TEXT("options"));
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
         !State.RequestId.Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) ||
-        Options.Num() != 5 || State.Options.Num() != Options.Num() || State.ScoutAllocation || State.ShootingDie ||
+        Options.Num() != Count || State.Options.Num() != Options.Num() || State.ScoutAllocation || State.ShootingDie ||
         (bGeneric && (State.ShootingAllocation || State.CurrentShootingAllocation()))) { return false; }
     for (int32 I = 0; I < Options.Num(); ++I)
     {
@@ -5039,34 +5043,47 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingAllocation494Test,
 bool FLiveCoreShootingAllocation494Test::RunTest(const FString&)
 {
     using namespace LiveCoreDeclarationTest;
-    for (int32 Attack : {1, 2})
+    struct FCase { EAllocationFixture Fixture; int32 Attack; };
+    constexpr FCase Cases[] = {
+        {EAllocationFixture::Reply, 1}, {EAllocationFixture::Reply, 2},
+        {EAllocationFixture::DeepStrikeReply, 1}, {EAllocationFixture::DeepStrikeReply, 2}
+    };
+    for (const auto& Example : Cases)
     {
+        const bool bDeep = Example.Fixture == EAllocationFixture::DeepStrikeReply;
+        const int32 Count = bDeep ? 3 : 5;
+        const int32 Attack = Example.Attack;
         TSharedPtr<FJsonObject> Root;
-        if (!BuildScoutAllocation(*this, Root, Attack == 1 ? 1 : 6, EAllocationFixture::Reply, Attack)) { return false; }
+        if (!BuildScoutAllocation(*this, Root, Attack == 1 ? 1 : 6, Example.Fixture, Attack)) { return false; }
         const auto View = Root->GetObjectField(TEXT("projection"));
         const auto Pending = View->GetObjectField(TEXT("pending_decision"));
         const auto Payload = Pending->GetObjectField(TEXT("payload"));
         const auto& Members = Payload->GetObjectField(TEXT("allocation_group"))->GetArrayField(TEXT("model_ids"));
         if (Attack == 2)
         {
-            // An earlier save can advance the group while every Scout is still intact.
+            // An earlier save can advance the group while every defender is still intact.
             Payload->GetObjectField(TEXT("allocation_context"))->SetArrayField(TEXT("already_allocated_model_ids"), Members);
         }
         FLiveCoreState State;
-        if (!TestTrue(TEXT("All five issued recipients are available after both arrivals"),
-            ReadReplyDie(Root, State, TEXT("player-a")) && ReplyRecipients(State, Pending, false) &&
+        if (!TestTrue(TEXT("All issued recipients are available after both arrivals"),
+            ReadReplyDie(Root, State, TEXT("player-a")) && ReplyRecipients(State, Pending, false, Count) &&
             State.Models.Num() == 14 && State.UnplacedModelCount == 0 && State.AcceptedActionCount == 0 &&
-            State.CurrentShootingAllocation() && State.ShootingAllocation->Labels.Num() == 5 &&
-            State.ShootingAllocation->ModelIds.Num() == 5)) { return false; }
+            State.CurrentShootingAllocation() && State.ShootingAllocation->Labels.Num() == Count &&
+            State.ShootingAllocation->ModelIds.Num() == Count)) { return false; }
         const auto& Detail = *State.ShootingAllocation;
         TestEqualSensitive(TEXT("A chooses during B's shooting"), State.PlayerHeader(),
             FString(TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A")));
-        TestEqualSensitive(TEXT("Allocation title"), Detail.Title, FString(TEXT("Choose a defending Scout")));
-        TestEqualSensitive(TEXT("Defending unit"), Detail.UnitName, FString(TEXT("CORE Intercessor-like Infantry")));
+        TestEqualSensitive(TEXT("Allocation title"), Detail.Title,
+            FString(bDeep ? TEXT("Choose a Deep Strike model") : TEXT("Choose a defending Scout")));
+        TestEqualSensitive(TEXT("Defending unit"), Detail.UnitName,
+            FString(bDeep ? TEXT("CORE Deep Strike Unit") : TEXT("CORE Intercessor-like Infantry")));
+        TestEqualSensitive(TEXT("Target identity"), Detail.UnitId,
+            Payload->GetObjectField(TEXT("attack_context"))->GetStringField(TEXT("target_unit_instance_id")));
         TestTrue(TEXT("The current unit and coordinate units are clear"), Detail.Turn == State.BattleTurn &&
             Detail.GameId == TEXT("game-Test") && Detail.Summary.Contains(Detail.UnitName, ESearchCase::CaseSensitive) &&
             Detail.Summary.Contains(TEXT("inches")));
-        TestEqualSensitive(TEXT("The first choice need not be the save representative"), State.Options[0].Id, Members[4]->AsString());
+        TestEqualSensitive(TEXT("The first choice need not be the save representative"), State.Options[0].Id,
+            Members[bDeep ? 1 : 4]->AsString());
         const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
             ->GetObjectField(TEXT("models_by_id"));
         for (int32 I = 0; I < State.Options.Num(); ++I)
@@ -5103,6 +5120,95 @@ bool FLiveCoreShootingAllocation494Test::RunTest(const FString&)
             !Waiting.ShootingAllocation && !Waiting.CurrentShootingAllocation() && Waiting.FiniteOptionLabel(0).IsEmpty());
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeepStrikeAllocation494Test,
+    "Warhammer.LiveCore.Unit.Shooting.DeepStrikeAllocation494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreDeepStrikeAllocation494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    constexpr const TCHAR* Deep = TEXT("army-alpha:deep-strike-unit");
+    constexpr const TCHAR* Scouts = TEXT("army-alpha:scout-redeploy-unit");
+    TSharedPtr<FJsonObject> Root;
+    if (!BuildScoutAllocation(*this, Root, 5, EAllocationFixture::DeepStrikeReply, 2)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
+    const auto Attack = Payload->GetObjectField(TEXT("attack_context"));
+    const auto Save = Payload->GetObjectField(TEXT("save_die"));
+    const auto Copy = Save->GetObjectField(TEXT("attack_context"));
+    const auto Spec = Save->GetObjectField(TEXT("roll_state"))->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Details = View->GetObjectField(TEXT("model_display_by_id"));
+    const FString Scout = Units->GetObjectField(Scouts)->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+    const auto& Members = Group->GetArrayField(TEXT("model_ids"));
+    const auto First = Pending->GetArrayField(TEXT("options"))[0]->AsObject();
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Token = Models->GetObjectField(First->GetStringField(TEXT("option_id")));
+    FLiveCoreState State;
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")); };
+    const auto Generic = [&]() { return Read() && ReplyRecipients(State, Pending, true, 3); };
+    if (!TestTrue(TEXT("Deep Strike starts with three captions"), Read() && State.CurrentShootingAllocation())) { return false; }
+    const auto Previous = State.ShootingAllocation;
+    if (!TestTrue(TEXT("A fresh delivery restores the same choices"), Read() && State.CurrentShootingAllocation() &&
+        State.ShootingAllocation != Previous && State.ShootingAllocation->Labels == Previous->Labels)) { return false; }
+    State.PublicPoints->CommandA = 3;
+    TestNull(TEXT("A changed CP balance retires the captions"), State.CurrentShootingAllocation());
+    State.PublicPoints->CommandA = 4;
+    State.PublicPoints->VictoryB = 1;
+    TestNull(TEXT("A changed score retires the captions"), State.CurrentShootingAllocation());
+    State.PublicPoints->VictoryB = 0;
+    State.ShootingAllocation = Previous;
+    TestNull(TEXT("A previous delivery cannot caption this request"), State.CurrentShootingAllocation());
+    TestTrue(TEXT("49.3 keeps the issued options"), ReadReplyDie(Root, State, TEXT("player-a"),
+        LiveCoreProtocol::ECoreProfile::Core493) && ReplyRecipients(State, Pending, true, 3));
+
+    const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const FString& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetStringField(Key, Value);
+        TestTrue(Label, Generic());
+        Row->SetField(Key, Saved);
+    };
+    Withhold(TEXT("Conflicting attack target"), Copy, TEXT("target_unit_instance_id"), Scouts);
+    Withhold(TEXT("Conflicting save group"), Group, TEXT("target_unit_instance_id"), Scouts);
+    Withhold(TEXT("Conflicting live context"), Payload->GetObjectField(TEXT("allocation_context")),
+        TEXT("target_unit_instance_id"), Scouts);
+    Withhold(TEXT("A Scout cannot represent Deep Strike"), Spec, TEXT("reason"),
+        TEXT("armour save for ") + Scout + TEXT(" from ") + Attack->GetStringField(TEXT("attack_context_id")));
+    Withhold(TEXT("The first button cannot select another model"), First->GetObjectField(TEXT("payload")),
+        TEXT("selected_model_id"), Members[0]->AsString());
+    Withhold(TEXT("The name belongs to another squad"), Units->GetObjectField(Deep),
+        TEXT("unit_display_name"), TEXT("CORE Intercessor-like Infantry"));
+    Withhold(TEXT("Another reserve method"), Token->GetObjectField(TEXT("state_context")),
+        TEXT("reserve_kind"), TEXT("strategic_reserves"));
+    Withhold(TEXT("Missing recipient"), Token, TEXT("state"), TEXT("destroyed"));
+    Withhold(TEXT("Custom labels stay intact"), First, TEXT("label"), TEXT("Issued defender"));
+    Details->GetObjectField(Scout)->SetNumberField(TEXT("wounds_remaining"), 1);
+    TestTrue(TEXT("A wounded Scout leaves Deep Strike choices intact"), Read() && State.CurrentShootingAllocation());
+    Details->GetObjectField(Members[0]->AsString())->SetNumberField(TEXT("wounds_remaining"), 1);
+    TestTrue(TEXT("Inconsistent defender health leaves ordinary choices"), Generic());
+    Details->GetObjectField(Members[0]->AsString())->SetNumberField(TEXT("wounds_remaining"), 2);
+
+    // Change the whole witness. The target identity is independent of resolution order.
+    const auto ChangePool = [&](int32 Pool)
+    {
+        const FString Id = FString::Printf(TEXT("%s:pool-%03d:attack-002"), *Attack->GetStringField(TEXT("sequence_id")), Pool + 1);
+        for (const auto& Part : {Attack, Copy})
+        {
+            Part->SetNumberField(TEXT("pool_index"), Pool);
+            Part->SetStringField(TEXT("attack_context_id"), Id);
+        }
+        Spec->SetStringField(TEXT("reason"), TEXT("armour save for ") + Members.Last()->AsString() + TEXT(" from ") + Id);
+    };
+    ChangePool(2);
+    TestTrue(TEXT("A third pool retains ordinary options"), Generic());
+    ChangePool(0);
+    if (!TestTrue(TEXT("Deep Strike can also be pool one"), Read() && State.CurrentShootingAllocation())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    return TestTrue(TEXT("Dispatch retires the captions and choices"), !State.ShootingAllocation && State.Options.IsEmpty());
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingAllocationScope494Test,
