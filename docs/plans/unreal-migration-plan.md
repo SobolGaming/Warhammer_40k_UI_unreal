@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 612, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 613, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-PRESET1 — Create a fresh Two Warlords game from the player menu
+
+[PR #153](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/153) merged at 2026-12-22 05:31:21 UTC as `588e9e03f33dc9776c00baa42cf740ea5b09ad5b`. Branch `codex/p2-warlord-preset-494` starts there. Make the [Coterie pledge](../development/p5-pledge-quantity-494.md) available from a fresh match on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Add a Two Warlords preview for 49.4 players, listing forces, points, viewer and destination. Cancel locally or create once. Preserve the normal Create button, Open and spectator isolation. Reject stale controls.
+- [ ] Stage a separate fixed template with no game ID or seed. Check reproducibility against the selected Core and verify packaged access, corruption, missing data and fresh private randomness on each create. Keep the original canonical fixture unchanged.
+- [ ] Create in Unreal and play nine decisions using private handoffs and exact Core choices. Check both player histories, deployed positions and the round-one pledge. Leave the quantity unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the template tests, offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [ ] **P2-PRESET1-V1 — Preview and create.** Inspect both armies and cancel with no requests. Reopen and confirm once. Record both initial views before A chooses anything. Verify the existing client presets remain separate.
+- [ ] **P2-PRESET1-V2 — Set up the Warlords.** Choose Fixed and no reserves for both players. Hand off privately. Deploy B then A using the [positions and step order](../development/p2-warlord-preset-494.md#p2-preset1-v2--set-up-the-warlords). Choose the pledge first and verify HTTP 200, both models and A’s unanswered pledge. Close and verify both histories.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p2-warlord-preset-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, candidate, package and Core identities, actions and private evidence. No owner retest is required. Custom lists, later choices and Linux remain open.
 
 ## P5-BSH2 — Choose the first rifle group for B’s Normal shooting
 
