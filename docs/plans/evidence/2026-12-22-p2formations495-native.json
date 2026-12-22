@@ -1,0 +1,237 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d0191bdf9129b0f8d437c173539e0b1735d0642f",
+  "criteria": "4ded8889a410b38889ee050a38c1dc5b4a46d37b",
+  "runtimeSource": "974ae30d04067705e12aef7f41ff05ef42a7dc7b",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012861702,
+    "executableSha256": "da234539fd4d350acf19413d46c11185f4647f9f5414dda1757655c3ade96856",
+    "inventory": {
+      "privatePath": ".local/development/p2formations495-outside-copy.json",
+      "sha256": "6b2dd24a07b53cef9dc36192d04fa86472ff989f373a6d3d643828da9f7778a1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2formations495-package-result.json",
+      "sha256": "7c9719c2392bf47369c271c3edb75e6d63dd5eeaf1c901898efd06933c094cf1"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T172410Z-80dac282/uat-stdout.log",
+      "sha256": "799d9af0d8f9a8d17d0d73e3eaf72360570242b1e6ce362002eeb833eb21cf7c"
+    },
+    "startedUtc": "2026-12-22T17:24:10.5036420Z",
+    "finishedUtc": "2026-12-22T17:27:16.1815726Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2formations495-offline.json",
+    "sha256": "dbe710c850bb44f160864ceb763327c75a937463a2d7183540a889be9ba3e2c8"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T172910Z-b45eb813599247e4912fbf5893452968/result.json",
+        "sha256": "21eba3cac3c4223d4dd511adc79c597eaa724ee739d595a63b992f568d736a91"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T172923Z-f9823bf1fe074dcfb8a7384272629dd2/result.json",
+        "sha256": "c99ca54e0ba6b9e0cdcac1d8cef83715f7a71302895e6c98390bc8996541a0d6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T172923Z-7711f58bad5d4e428e63b730192ac10d/receipt.json",
+        "sha256": "9475e71f7889499fc8c4b670ae5da76dbb8adc45d3b7e34757404cdb169a51cf"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 393,
+      "report": {
+        "privatePath": ".local/development/p2formations495-unit-20261222T172719Z/result.json",
+        "sha256": "81c9a530e6134f150addec9bdab42f730ac4f18fc025f32db7a5357d0055d670"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T173005Z-79084c40269c409fbcba3f139e9a9872/result.json",
+        "sha256": "0eede93041b36052b280d218a5785012581f353fc71b668140ff4a54adf2b515"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2formations495-attach-result.json",
+        "sha256": "9653cf2992669195456b90814986070f9bd2cd9a2db51a43c48ee4efc67d2402"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T172954Z-1115504e95f24b9dae1c9c50103ef8a7/receipt.json",
+        "sha256": "5a5de6258e994e25836a6f81b66c1b886f6bf3edd5780da420efb97c5631d48b"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T173058Z-562bfeb1c70a43afa1e771872b1c0fc9/result.json",
+        "sha256": "f8c0d3dde8668b254551defa75c19758f061bcb9d1d9aae573d6d07d3aefd3cb"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T173058Z-14c73b56fbda45cd893a9fc8ec080296/receipt.json",
+        "sha256": "302e311e6824c163c70d8e856daac638b871927a0cc88168dc5d15455be2669c"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T173027Z-47f42d0c18874da090c41908c22fea0e/result.json",
+        "sha256": "02f6dba8cea8f755eac6c8227ed6de478b8b08f1ef55d968d3790bab67afee86"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T173027Z-875b57d05dd144f58cb0dfc9d8dcf036/receipt.json",
+        "sha256": "0e6abe258fda34af007beae16a18b06030ef33bcf2161bd2c1879784dcdaa8ea"
+      }
+    },
+    "Formations495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p2formations495-real.json",
+        "sha256": "998b4e810e8b92b4b417908e5fa57fd1310da64d3a8bce66d06463a4baa36c6d"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-76edfa0c8be045c289d0e36785e44547/report/index.json",
+        "sha256": "5c3176f6abe073e9bbee2d94226639ce73ab1d99a12138ad204fdccf919f9019"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T173136Z-dbbdf7ad809c4384b3f05525b731f4cf/receipt.json",
+        "sha256": "3615eba75764c8177c7d1d9c12aa30302ad60f0d960f14843a204f3d6221ad97"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-76edfa0c8be045c289d0e36785e44547/editor.log",
+        "sha256": "dafb377b02b2cbd22dd6f40d98fceadbfb5ee70556fa881b8db63f0c63ad8f1b"
+      },
+      "requests": {
+        "log": {
+          "privatePath": ".local/development/core-host/20261222T173136Z-dbbdf7ad809c4384b3f05525b731f4cf/stderr.log",
+          "sha256": "5eb8132f6fb437df6b27812a4eeb5ab3fd6717ab8b67849e52352a3d2311c57a"
+        },
+        "beforeFirstPost": [
+          "ConnectionAbortedError"
+        ],
+        "creationStatus": 201,
+        "commandStatusesIncludingStart": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1346,
+    "report": {
+      "privatePath": ".local/development/p2formations495-verifier.json",
+      "sha256": "32c033b6262aecbda3d137853eab20deedfc8fa3e983d4eb97b476e3c2d2e921"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2048,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2formations495-code.md",
+      "sha256": "22f25b39069bb9294a29809c0bc4b5da495d4c6db3791a743a05a0534ee29552"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2formations495-req.md",
+      "sha256": "59eb6f19ebff0f29a351f476729e53f61dfa3224bf023883fd1c08c6667139fd"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-formations-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview86ed354": {
+    "runtimeSource": "86ed35444bfb8c9b20cd180c9c55ea016b9064a1",
+    "code": {
+      "privatePath": ".local/development/p2formations495-initial-86ed354/p2formations495-code.md",
+      "sha256": "3e548375075494135c33686579a69c7e50d73b8c778673eec81aa71f2078a651"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2formations495-initial-86ed354/p2formations495-req.md",
+      "sha256": "f20987082ac6509fdf3c269676523aeddb305a352d72abc0da46cc32b2e02cb9"
+    },
+    "result": "Both reviews requested changes to prevent reuse of an accepted reserve request on handback and to cover recorded and unrecorded reserve rejections. The initial candidate was never used for graphical acceptance."
+  },
+  "limits": "Windows x64, opt-in Core 49.5.0. Unit selection for deployment and later play, Two Warlords, 49.5.0 observers and Linux remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T172923Z-7711f58bad5d4e428e63b730192ac10d/stderr.log",
+        "sha256": "75d5c770b781ff2e8a911cb27c139faff9802513f7a641b073a807f0123f00e2"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T172954Z-1115504e95f24b9dae1c9c50103ef8a7/stderr.log",
+        "sha256": "3360674bf13508020d7c69daaf848f8bd047fe53f8045ca79b2af8430fde3530"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T173058Z-14c73b56fbda45cd893a9fc8ec080296/stderr.log",
+        "sha256": "a205d27936c5601414f8a5708aa24f6ff77f758a56c8732bd38e2f79aac75d90"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T173027Z-875b57d05dd144f58cb0dfc9d8dcf036/stderr.log",
+        "sha256": "5b77af54aa1cf2f11ff51919cef1b5b6e61299fb25ca12ab8de738f843446988"
+      }
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

@@ -496,7 +496,7 @@ bool FLiveCoreProfileBindingTest::RunTest(const FString&)
 
 namespace Profile495Tests
 {
-// Synthetic projection subset. Match SetupFlow's standard option order. No
+// Synthetic projection subset. Check the supplied order for each offer. No
 // private sessions or example seeds are used. These are parser controls only.
 constexpr TCHAR FixedId[] = TEXT("fixed:bring_it_down:cleanse");
 constexpr TCHAR DeclareId[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
@@ -504,34 +504,111 @@ constexpr TCHAR ReserveId[] = TEXT("complete_reserve_declarations");
 constexpr TCHAR ARequest[] = TEXT("view-request-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 constexpr TCHAR BRequest[] = TEXT("view-request-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
 constexpr TCHAR FormationsRequest[] = TEXT("view-request-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+constexpr TCHAR NextRequest[] = TEXT("view-request-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd");
+constexpr TCHAR DeployRequest[] = TEXT("view-request-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+constexpr TCHAR DeepId[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit");
+constexpr TCHAR DeployId[] = TEXT("deploy:army-beta:scout-redeploy-unit");
 constexpr TCHAR Tactical[] = TEXT(R"({"player_id":"player-a","selected":true,"hidden":false,"mode":"tactical","fixed_mission_ids":[]})");
 constexpr TCHAR Redacted[] = TEXT(R"({"player_id":"player-a","selected":true,"hidden":true})");
 constexpr TCHAR Fixed[] = TEXT(R"({"player_id":"player-b","selected":true,"hidden":false,"mode":"fixed","fixed_mission_ids":["bring_it_down","cleanse"]})");
 
-static FString Projection(const FControl& Control, bool bViewerB, int32 Choices, int32 Revision)
+enum class ESetupView { Initial, AfterStrategic, Deployment };
+
+static FString SetupModels(const TCHAR* Viewer, ESetupView Step)
 {
+    TArray<FString> Rows;
+    const auto Add = [&](const TCHAR* Unit, const TCHAR* Owner, int32 Count, bool bVehicle)
+    {
+        const bool bHidden = Step != ESetupView::Deployment && !FString(Owner).Equals(Viewer, ESearchCase::CaseSensitive);
+        const bool bReserved = !bHidden && bVehicle && Step != ESetupView::Initial;
+        const FString Rules = bHidden ? FString(TEXT("null")) : FString::Printf(TEXT(R"("%s")"), Unit);
+        for (int32 Index = 1; Index <= Count; ++Index)
+        {
+            const FString Model = FString::Printf(TEXT("%s:%d"), Unit, Index);
+            Rows.Add(FString::Printf(TEXT(R"("%s":{"entity_kind":"model","model_instance_id":"%s",
+                "owner_player_id":"%s","unit_instance_id":"%s","rules_unit_instance_id":%s,"pose":null,
+                "state":"%s","state_context":{"reserve_kind":%s,"transport_unit_instance_id":null}})"),
+                *Model, *Model, Owner, Unit, *Rules, bReserved ? TEXT("reserves") : TEXT("undeployed"),
+                bReserved ? TEXT(R"("strategic_reserves")") : TEXT("null")));
+        }
+    };
+    Add(TEXT("army-alpha:scout-redeploy-unit"), TEXT("player-a"), 5, false);
+    Add(TEXT("army-alpha:deep-strike-unit"), TEXT("player-a"), 3, false);
+    Add(TEXT("army-alpha:strategic-reserve-unit"), TEXT("player-a"), 1, true);
+    Add(TEXT("army-beta:scout-redeploy-unit"), TEXT("player-b"), 5, false);
+    return FString::Join(Rows, TEXT(","));
+}
+
+static void Declaration(const FControl& Control, const TCHAR* Request, bool bAfter, FString& Ids,
+    FString& Options, FString& Payload)
+{
+    const FString Common = FString::Printf(TEXT(R"("game_id":"%s","player_id":"player-a","setup_step":"declare_battle_formations",
+        "ruleset_descriptor_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "strategic_reserves_points_limit":500,"current_strategic_reserves_points":%d)"), *Control.Game, bAfter ? 75 : 0);
+    Payload = FString::Printf(TEXT(R"({"secret":true,"reserve_declaration_request":{
+        "decision_type":"select_reserve_declaration","request_id":"%s","actor_id":"player-a",
+        "available_declaration_count":%d,%s}})"), Request, bAfter ? 1 : 2, *Common);
+    Ids = TEXT(R"("complete_reserve_declarations","declare_deep_strike:army-alpha:deep-strike-unit")");
+    Options = TEXT(R"(
+        {"option_id":"complete_reserve_declarations","label":"Complete Reserve Declarations",
+         "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"complete_reserve_declarations",
+            "reserve_kind":null,"reserve_origin":null,"source_rule_id":null,"unit_instance_id":null,
+            "unit_points":0,"embarked_unit_points":0,"points_contribution":0,"points_after_declaration":@current,
+            "source_ids":[],"embarked_unit_instance_ids":[]}},
+        {"option_id":"declare_deep_strike:army-alpha:deep-strike-unit","label":"Declare Deep Strike army-alpha:deep-strike-unit",
+         "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"declare_reserve",
+            "reserve_kind":"deep_strike","reserve_origin":"declare_battle_formations","source_rule_id":"deep_strike",
+            "unit_instance_id":"army-alpha:deep-strike-unit","unit_points":0,"embarked_unit_points":0,
+            "points_contribution":0,"points_after_declaration":@current,"source_ids":["source"],"embarked_unit_instance_ids":[]}})");
+    if (!bAfter)
+    {
+        Ids += TEXT(R"(,"declare_strategic_reserves:army-alpha:strategic-reserve-unit")");
+        Options += TEXT(R"(,
+            {"option_id":"declare_strategic_reserves:army-alpha:strategic-reserve-unit",
+             "label":"Declare Strategic Reserves army-alpha:strategic-reserve-unit",
+             "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"declare_reserve",
+                "reserve_kind":"strategic_reserves","reserve_origin":"declare_battle_formations","source_rule_id":"strategic_reserves",
+                "unit_instance_id":"army-alpha:strategic-reserve-unit","unit_points":75,"embarked_unit_points":0,
+                "points_contribution":75,"points_after_declaration":75,"source_ids":["source"],"embarked_unit_instance_ids":[]}})");
+    }
+    Options.ReplaceInline(TEXT("@common"), *Common);
+    Options.ReplaceInline(TEXT("@current"), bAfter ? TEXT("75") : TEXT("0"));
+}
+
+static void DeploymentStop(const FControl& Control, FString& Ids, FString& Options, FString& Payload)
+{
+    const FString Common = FString::Printf(TEXT(R"("game_id":"%s","player_id":"player-b","setup_step":"deploy_armies",
+        "ruleset_descriptor_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")"), *Control.Game);
+    Ids = TEXT(R"("deploy:army-beta:scout-redeploy-unit")");
+    Payload = FString::Printf(TEXT("{%s}"), *Common);
+    Options = FString::Printf(TEXT(R"({"option_id":"deploy:army-beta:scout-redeploy-unit","label":"Deploy unit",
+        "payload":{%s,"submission_kind":"select_deployment_unit","unit_instance_id":"army-beta:scout-redeploy-unit",
+        "model_instance_ids":["army-beta:scout-redeploy-unit:1","army-beta:scout-redeploy-unit:2",
+            "army-beta:scout-redeploy-unit:3","army-beta:scout-redeploy-unit:4","army-beta:scout-redeploy-unit:5"]}})"), *Common);
+}
+
+static FString Projection(const FControl& Control, bool bViewerB, int32 Choices, int32 Revision,
+    ESetupView Setup = ESetupView::Initial)
+{
+    const bool bDeployment = Setup == ESetupView::Deployment;
     // Tactical comes first here to exercise the order in a synthetic projection.
     // The packaged test checks the real Core order with Tactical last.
-    const bool bFormations = Choices == 2;
-    const bool bActing = bViewerB == (Choices == 1);
+    const bool bFormations = Choices == 2 && !bDeployment;
+    const bool bActing = bDeployment || bViewerB == (Choices == 1);
     FString Rows;
     if (Choices == 1) { Rows = bViewerB ? Redacted : Tactical; }
-    if (bFormations) { Rows = FString(Tactical) + TEXT(",") + Fixed; }
+    if (Choices == 2) { Rows = FString(Tactical) + TEXT(",") + Fixed; }
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
-    const TCHAR* Step = bFormations ? TEXT("declare_battle_formations") : TEXT("select_secondary_missions");
-    const TCHAR* Request = !bActing ? TEXT("hidden-request") : bFormations ? FormationsRequest : bViewerB ? BRequest : ARequest;
+    const TCHAR* Step = bDeployment ? TEXT("deploy_armies") :
+        bFormations ? TEXT("declare_battle_formations") : TEXT("select_secondary_missions");
+    const TCHAR* Request = !bActing ? TEXT("hidden-request") : bDeployment ? DeployRequest :
+        Setup == ESetupView::AfterStrategic ? NextRequest : bFormations ? FormationsRequest : bViewerB ? BRequest : ARequest;
     FString Decision = TEXT(R"("decision_type":"hidden_decision","actor_id":null,"options":[],
         "payload":{"secret":true,"hidden":true},"interaction":null)");
     if (bActing)
     {
-        const TCHAR* Ids = bFormations ?
-            TEXT(R"("declare_strategic_reserves:army-alpha:strategic-reserve-unit","complete_reserve_declarations")") :
-            TEXT(R"("tactical","fixed:assassination:bring_it_down","fixed:assassination:cleanse","fixed:bring_it_down:cleanse")");
-        const TCHAR* Options = bFormations ? TEXT(R"(
-            {"option_id":"declare_strategic_reserves:army-alpha:strategic-reserve-unit",
-             "label":"Declare Strategic Reserves army-alpha:strategic-reserve-unit","payload":{}},
-            {"option_id":"complete_reserve_declarations","label":"Complete Reserve Declarations","payload":{}})") :
-            TEXT(R"(
+        FString Ids = TEXT(R"("tactical","fixed:assassination:bring_it_down","fixed:assassination:cleanse","fixed:bring_it_down:cleanse")");
+        FString Options = TEXT(R"(
             {"option_id":"tactical","label":"Tactical","payload":{"mode":"tactical","fixed_mission_ids":[]}},
             {"option_id":"fixed:assassination:bring_it_down","label":"Fixed assassination bring_it_down",
              "payload":{"mode":"fixed","fixed_mission_ids":["assassination","bring_it_down"]}},
@@ -539,11 +616,10 @@ static FString Projection(const FControl& Control, bool bViewerB, int32 Choices,
              "payload":{"mode":"fixed","fixed_mission_ids":["assassination","cleanse"]}},
             {"option_id":"fixed:bring_it_down:cleanse","label":"Fixed bring_it_down cleanse",
              "payload":{"mode":"fixed","fixed_mission_ids":["bring_it_down","cleanse"]}})");
-        const FString Payload = bFormations ? FString::Printf(TEXT(R"({"secret":true,"reserve_declaration_request":{
-            "decision_type":"select_reserve_declaration","game_id":"%s","setup_step":"%s","request_id":"%s",
-            "player_id":"player-a","actor_id":"player-a","available_declaration_count":1}})"), *Control.Game, Step, Request) :
-            FString::Printf(TEXT(R"({"secret":true,"game_id":"%s","setup_step":"%s","fixed_choices_required":2})"),
-                *Control.Game, Step);
+        FString Payload = FString::Printf(TEXT(R"({"secret":true,"game_id":"%s","setup_step":"%s","fixed_choices_required":2})"),
+            *Control.Game, Step);
+        if (bFormations) { Declaration(Control, Request, Setup == ESetupView::AfterStrategic, Ids, Options, Payload); }
+        if (bDeployment) { DeploymentStop(Control, Ids, Options, Payload); }
         Decision = FString::Printf(TEXT(R"("decision_type":"%s","actor_id":"%s","payload":%s,"options":[%s],
             "interaction":{"schema_version":"interaction-descriptor-v2-variants","submission_kind":"finite",
                 "interaction_kind":"finite_option_list","proposal_kind":null,"selected_entity_ids":[],
@@ -554,7 +630,15 @@ static FString Projection(const FControl& Control, bool bViewerB, int32 Choices,
                     "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null,
                     "minimum_selections":1,"maximum_selections":1,"exact_model_count":null,"maximum_distance_in":null,
                     "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null}})"),
-            bFormations ? TEXT("select_reserve_declaration") : Step, Viewer, *Payload, Options, Ids);
+            bDeployment ? TEXT("select_deployment_unit") : bFormations ? TEXT("select_reserve_declaration") : Step,
+            bDeployment ? TEXT("player-b") : Viewer, *Payload, *Options, *Ids);
+        if (bDeployment)
+        {
+            Decision.ReplaceInline(TEXT("finite_option_list"), TEXT("entity_selection"));
+            Decision.ReplaceInline(TEXT("selected_option"), TEXT("selected_entities"));
+            Decision.ReplaceInline(TEXT("Confirm Option"), TEXT("Confirm Selection"));
+            Decision.ReplaceInline(TEXT(R"("entity_kinds":[])"), TEXT(R"("entity_kinds":["unit"])"));
+        }
     }
     return FString::Printf(TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","visibility_role":"player",
@@ -563,20 +647,21 @@ static FString Projection(const FControl& Control, bool bViewerB, int32 Choices,
         "projection":{"projection_schema":"game-view-v14-viewer-identities","game_id":"%s",
             "viewer_role":"player","viewer_player_id":"%s","player_ids":["player-a","player-b"],
             "projection_state_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+            "rules_catalog":{"catalog_id":"phase9a-canonical","source_package_id":"data-package:core-v2:phase9a-canonical:0.1.0"},
             "stage":"setup","current_setup_step":"%s","battle_round":0,"current_battle_phase":null,"active_player_id":null,
             "public_secondary_mission_choices":[%s],"pending_proposal":null,"nested_interaction_requests":[],
             "battlefield_view":{"coordinate_space":"battlefield_inches_right_handed_z_up",
                 "bounds":{"min_x_inches":0,"max_x_inches":60,"min_y_inches":0,"max_y_inches":44},
-                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{}},
+                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{%s}},
                 "interaction":{"request_id":"%s"}},
             "pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
                 "request_id":"%s","is_parameterized":false,%s}}})"),
-        *Control.Id, *Control.Game, Revision, *Control.Game, Viewer, Step, *Rows, Request, Request, *Decision);
+        *Control.Id, *Control.Game, Revision, *Control.Game, Viewer, Step, *Rows, *SetupModels(Viewer, Setup), Request, Request, *Decision);
 }
 
 static bool NoActions(const FLiveCoreState& State)
 {
-    return !State.SecondaryOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
+    return !State.SecondaryOffer && !State.ReserveOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
         !State.Deployment && !State.Shooting && !State.Melee && !State.HasAvailableOption(ReserveId);
 }
 
@@ -624,12 +709,17 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
             const TCHAR* Summary = Choices == 2 && bViewerB ? TEXT("fixed: bring_it_down, cleanse") :
                 Choices > 0 && !bViewerB ? TEXT("tactical") : TEXT("");
             TestTrue(TEXT("Only this player's selection enters presentation"), State.MissionSummary.Equals(Summary, ESearchCase::CaseSensitive));
-            if (Choices == 2)
+            if (Choices == 2 && !bViewerB)
             {
-                TestTrue(TEXT("Both players stop at battle formations without any reserve identity"),
-                    State.DecisionPresentation == ELiveCoreDecisionPresentation::SecondaryMissionsComplete &&
-                    NoActions(State) && FString(Prompt->Title) == TEXT("Secondary missions selected") &&
-                    FString(Prompt->Detail).Contains(TEXT("Battle formations remain unanswered")));
+                TestTrue(TEXT("Only A receives the issued declarations with matching point figures"),
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && !State.SecondaryOffer &&
+                    State.ReserveOffer && State.RequestType == TEXT("select_reserve_declaration") &&
+                    State.RequestId == FormationsRequest && State.Options.Num() == 3 &&
+                    State.Options[0].Id == ReserveId && !State.Options[0].ReserveFigures &&
+                    State.Options[1].Id == DeepId && State.Options[1].ReserveFigures &&
+                    State.Options[1].ReserveFigures->Contribution == 0 && State.Options[2].Id == DeclareId &&
+                    State.Options[2].ReserveFigures && State.Options[2].ReserveFigures->After == 75 &&
+                    State.FiniteOptionLabel(2).Contains(TEXT("75 of 500 pts after")) && FString(Prompt->Title) == TEXT("Declare reserves"));
             }
             else if (bViewerB == (Choices == 1))
             {
@@ -647,9 +737,12 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
                     State.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden && NoActions(State) &&
                     FString(Prompt->Title) == TEXT("Waiting for a decision"));
             }
-            Client->SubmitOption(DeclareId);
-            Client->SubmitOption(ReserveId);
-            if (Choices == 2 || !State.SecondaryOffer)
+            if (!State.ReserveOffer)
+            {
+                Client->SubmitOption(DeclareId);
+                Client->SubmitOption(ReserveId);
+            }
+            if (!State.SecondaryOffer)
             {
                 Client->SubmitOption(TEXT("tactical"));
                 Client->SubmitOption(FixedId);
@@ -689,6 +782,27 @@ bool FLiveCoreMalformedOpening495Test::RunTest(const FString&)
                 nullptr, nullptr, ECoreProfile::Core495) &&
             !Error.IsEmpty() && State.ProjectionVersion == 11 && State.MissionSummary.IsEmpty() && NoActions(State));
     };
+    const FString WithRoster = Revealed.Replace(TEXT(R"("rules_catalog":)"), TEXT(R"(
+        "public_army_rosters":[{"army_id":"army-beta","player_id":"player-b",
+        "detachment_selection":{"faction_id":"demo","detachment_ids":["one"]},
+        "unit_selections":[],"warlord_selection":null,"enhancement_assignments":[],
+        "attachment_declarations":null,"dedicated_transport_manifests":null}],
+        "rules_catalog":)"), ESearchCase::CaseSensitive);
+    FLiveCoreState RosterView495;
+    RosterView495.bHasSession = true;
+    RosterView495.SessionId = Control.Id;
+    RosterView495.SessionRevision = 8;
+    FString RosterError;
+    TestTrue(TEXT("The opposing roster remains readable without private fields"),
+        LiveCoreProtocol::ReadProjection(WithRoster, Control.Id, RosterView495, RosterError, TEXT("player-a"), Control.Game,
+            nullptr, nullptr, ECoreProfile::Core495) && RosterView495.PublicArmyRosters.Num() == 1 && RosterView495.ReserveOffer);
+    Reject(TEXT("Premature attachment disclosure"), WithRoster, TEXT(R"("attachment_declarations":null)"),
+        TEXT(R"("attachment_declarations":[])"));
+    Reject(TEXT("Premature cargo disclosure"), WithRoster, TEXT(R"("dedicated_transport_manifests":null)"),
+        TEXT(R"("dedicated_transport_manifests":[])"));
+    Reject(TEXT("Different projected catalog"), Acting, TEXT(R"("catalog_id":"phase9a-canonical")"), TEXT(R"("catalog_id":"other")"));
+    Reject(TEXT("Different projected package"), Acting, TEXT("data-package:core-v2:phase9a-canonical:0.1.0"), TEXT("other-package"));
+    Reject(TEXT("No projected catalog"), Acting, TEXT("rules_catalog"), TEXT("other_catalog"));
     Reject(TEXT("Outer game"), Acting, TEXT(R"("game_id":"phase18e-contract-session","session_revision")"),
         TEXT(R"("game_id":"other","session_revision")"));
     Reject(TEXT("Inner game"), Acting, TEXT(R"("game-view-v14-viewer-identities","game_id":"phase18e-contract-session")"),
@@ -725,9 +839,36 @@ bool FLiveCoreMalformedOpening495Test::RunTest(const FString&)
     Reject(TEXT("Hidden payload detail"), Waiting, TEXT(R"("hidden":true)"), TEXT(R"("hidden":true,"mode":"fixed")"), true);
     Reject(TEXT("Premature mission disclosure"), Second, Redacted, Tactical, true);
     Reject(TEXT("Detail on redacted row"), Second, TEXT(R"("hidden":true)"), TEXT(R"("hidden":true,"mode":"tactical")"), true);
-    Reject(TEXT("Reserve for another player"), Revealed, TEXT(R"("player_id":"player-a","actor_id")"),
-        TEXT(R"("player_id":"player-b","actor_id")"));
+    Reject(TEXT("Reserve for another player"), Revealed, TEXT(R"("player_id":"player-a","setup_step")"),
+        TEXT(R"("player_id":"player-b","setup_step")"));
     Reject(TEXT("Unrevealed choice at formations"), Revealed, Tactical, Redacted);
+    Reject(TEXT("Nested reserve request"), Revealed, TEXT(R"("select_reserve_declaration","request_id":"view-request-c)"),
+        TEXT(R"("select_reserve_declaration","request_id":"view-request-d)"));
+    Reject(TEXT("Nested reserve actor"), Revealed, TEXT(R"(cccccccc","actor_id":"player-a")"),
+        TEXT(R"(cccccccc","actor_id":"player-b")"));
+    Reject(TEXT("Reserve request count"), Revealed, TEXT(R"("available_declaration_count":2)"), TEXT(R"("available_declaration_count":1)"));
+    Reject(TEXT("Reserve for a different game"), Revealed, TEXT(R"("game_id":"phase18e-contract-session","player_id":"player-a")"),
+        TEXT(R"("game_id":"other","player_id":"player-a")"));
+    Reject(TEXT("Contradictory option data"), Revealed, TEXT(R"("points_after_declaration":75)"), TEXT(R"("points_after_declaration":74)"));
+    Reject(TEXT("Wrong declaration source"), Revealed, TEXT(R"("source_rule_id":"deep_strike")"), TEXT(R"("source_rule_id":"other")"));
+    Reject(TEXT("Duplicate declaration"), Revealed, DeepId, DeclareId);
+    Reject(TEXT("Invalid completion label"), Revealed, TEXT("Complete Reserve Declarations"), TEXT("Declare reserves"));
+    Reject(TEXT("Contradictory completion"), Revealed, TEXT(R"("reserve_kind":null,"reserve_origin":null)"),
+        TEXT(R"("reserve_kind":"deep_strike","reserve_origin":null)"));
+    Reject(TEXT("Wrong reserve option order"), Revealed, TEXT(R"("candidate_option_ids":["complete_reserve_declarations")"),
+        TEXT(R"("candidate_option_ids":["other")"));
+    Reject(TEXT("Unsupported mission roster"), Acting, TEXT("army-alpha:scout-redeploy-unit"), TEXT("other-unit"));
+    Reject(TEXT("Unsupported unit roster"), Revealed, TEXT("army-alpha:scout-redeploy-unit"), TEXT("other-unit"));
+    Reject(TEXT("Other player's rules unit disclosed"), Revealed, TEXT(R"("rules_unit_instance_id":null)"),
+        TEXT(R"("rules_unit_instance_id":"army-beta:scout-redeploy-unit")"));
+    Reject(TEXT("Injected action at hidden formations"), Profile495Tests::Projection(Control, true, 2, 3), TEXT(R"("options":[])"),
+        TEXT(R"("options":[{}])"), true);
+    const FString Stop = Profile495Tests::Projection(Control, false, 2, 8, ESetupView::Deployment);
+    Reject(TEXT("Wrong deployment actor"), Stop, TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"));
+    Reject(TEXT("A different deployment offer"), Stop, DeployId, TEXT("deploy:army-alpha:scout-redeploy-unit"));
+    Reject(TEXT("Placement at the first unit boundary"), Stop, TEXT("select_deployment_unit"), TEXT("submit_deployment_placement"));
+    Reject(TEXT("Duplicate deployment member"), Stop, TEXT(R"("army-beta:scout-redeploy-unit:4","army-beta:scout-redeploy-unit:5")"),
+        TEXT(R"("army-beta:scout-redeploy-unit:4","army-beta:scout-redeploy-unit:4")"));
     return true;
 }
 
@@ -784,6 +925,144 @@ bool FLiveCoreStaleOpening495Test::RunTest(const FString&)
         NoActions(State) && State.ProjectionVersion == 2)) { return false; }
     Client->SubmitOption(FixedId);
     TestTrue(TEXT("A failed delivery cannot dispatch"), Attempts.Num() == 4 && Access::PendingBody(Client.Get()).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveControls495Test,
+    "Warhammer.LiveCore.Unit.Profile.ReserveControls495", CreationFlags)
+bool FLiveCoreReserveControls495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    auto& State = Access::MutableState(Client.Get());
+    if (!TestTrue(TEXT("Open A's declarations"), ReadView(Client.Get(), Control, false, 2, 8) &&
+        State.ReserveOffer && State.Options.Num() == 3)) { return false; }
+    const auto First = State.ReserveOffer;
+    Client->Refresh();
+    Client->SubmitOption(ReserveId);
+    if (!TestTrue(TEXT("An equal revision delivers a new offer"), NoActions(State) && State.bBusy &&
+        Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, false, 2, 8)) && State.ReserveOffer &&
+        State.ReserveOffer != First && State.Options.Num() == 3 && Attempts.Num() == 3)) { return false; }
+    const auto Baseline = State;
+    const auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        Change(State);
+        Client->SubmitOption(ReserveId);
+        TestTrue(Label, Attempts.Num() == 3 && Access::PendingBody(Client.Get()).IsEmpty());
+        State = Baseline;
+    };
+    Block(TEXT("No reserve delivery"), [](auto& S) { S.ReserveOffer.Reset(); });
+    Block(TEXT("Stale delivery"), [&](auto& S) { S.ReserveOffer = First; });
+    Block(TEXT("Wrong offer family"), [](auto& S) { S.SecondaryOffer = MoveTemp(S.ReserveOffer); });
+    Block(TEXT("Changed player"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Changed request alias"), [](auto& S) { S.RequestId = BRequest; });
+    Block(TEXT("Different setup step"), [](auto& S) { S.Phase = TEXT("setup / deploy_armies"); });
+    Block(TEXT("Different session"), [](auto& S) { S.SessionId += TEXT("-old"); });
+    Block(TEXT("Different session revision"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Different projection revision"), [](auto& S) { ++S.ProjectionRevision; });
+    Block(TEXT("Mutated sibling"), [](auto& S) { S.Options.Last().Id = DeployId; });
+    Block(TEXT("Disabled sibling"), [](auto& S) { S.Options.Last().bAvailable = false; });
+    Block(TEXT("Reordered inventory"), [](auto& S) { S.Options.Swap(0, 2); });
+    Block(TEXT("Handoff underway"), [](auto& S) { S.bHandoffPending = true; });
+    Block(TEXT("Unknown completion"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Reconciliation pending"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Already accepted"), [](auto& S) { ++S.AcceptedActionCount; });
+
+    Client->SubmitOption(DeepId);
+    const FString Body = Access::PendingBody(Client.Get());
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (!TestTrue(TEXT("Submit the issued Deep Strike option"), Attempts.Num() == 4 &&
+        Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+        Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")) == DeepId)) { return false; }
+    if (!TestTrue(TEXT("A foreign receipt leaves only the retained command"), Access::Respond(Client.Get(), 200,
+        Identity(Control.Receipt(Command.CommandId, false, TEXT("player-a"), 12, true, true, TEXT("other-game")))) &&
+        NoActions(State) && State.bUnknown && State.bCanReconcile && !Client->BeginPlayerHandoff())) { return false; }
+    Client->SubmitOption(ReserveId);
+    Client->ReconcileUnknown();
+    if (!TestTrue(TEXT("Explicit reconciliation preserves the exact body"), Attempts.Num() == 5 &&
+        Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
+        Access::Respond(Client.Get(), 200, Identity(Control.Receipt(Command.CommandId, false, TEXT("player-a"), 12))) &&
+        Attempts.Num() == 6 && !Attempts.Last().bMutation)) { return false; }
+    TestTrue(TEXT("An accepted alias cannot be issued again even at a new revision"),
+        Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, false, 2, 12)) && NoActions(State) && !State.Error.IsEmpty());
+    Client->SubmitOption(ReserveId);
+    TestTrue(TEXT("No further mutation"), Attempts.Num() == 6 && Access::PendingBody(Client.Get()).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveRoute495Test,
+    "Warhammer.LiveCore.Unit.Profile.ReserveRoute495", CreationFlags)
+bool FLiveCoreReserveRoute495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    const auto& State = Client->GetState();
+    if (!TestTrue(TEXT("Read A's current reserve offer"), ReadView(Client.Get(), Control, false, 2, 8) &&
+        State.ReserveOffer && State.HasAvailableOption(DeclareId))) { return false; }
+
+    const auto Send = [&](const TCHAR* Choice, const TCHAR* Alias, int32 Revision, ESetupView Next)
+    {
+        const int64 Before = State.SessionRevision;
+        Attempts.Reset();
+        Client->SubmitOption(Choice);
+        Client->SubmitOption(Choice);
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        return State.bBusy && NoActions(State) && !Client->CanBeginPlayerHandoff() &&
+            Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST") &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.SessionId == Control.Id && Command.ExpectedSessionRevision == Before &&
+            Command.SubmissionKind == TEXT("finite_option") && Command.RequestId.IsSet() &&
+            Command.RequestId->Equals(Alias, ESearchCase::CaseSensitive) &&
+            Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Choice, ESearchCase::CaseSensitive) &&
+            Access::Respond(Client.Get(), 200, Identity(Control.Receipt(Command.CommandId, false, TEXT("player-a"), Revision))) &&
+            Attempts.Num() == 2 && !Attempts.Last().bMutation && Attempts.Last().Path.EndsWith(TEXT("/projection")) &&
+            Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, false, 2, Revision, Next)) &&
+            State.Error.IsEmpty() && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.ProjectionRevision == Revision && State.SessionRevision == Revision;
+    };
+    if (!TestTrue(TEXT("A selects Strategic Reserves and receives a different offer"),
+        Send(DeclareId, FormationsRequest, 12, ESetupView::AfterStrategic) && State.AcceptedActionCount == 1 &&
+        State.ReserveOffer && State.Options.Num() == 2 && State.HasAvailableOption(ReserveId) &&
+        !State.HasAvailableOption(DeclareId) && State.Options.Last().ReserveFigures &&
+        State.Options.Last().ReserveFigures->Current == 75)) { return false; }
+    Client->SubmitOption(DeclareId);
+    if (!TestTrue(TEXT("A explicitly completes the new offer once"), Attempts.Num() == 2 &&
+        Send(ReserveId, NextRequest, 20, ESetupView::Deployment) && State.AcceptedActionCount == 2)) { return false; }
+
+    for (bool bViewerB : {false, true})
+    {
+        Attempts.Reset();
+        if (bViewerB)
+        {
+            if (!TestTrue(TEXT("Pass without carrying A's receipt or choices"), Client->BeginPlayerHandoff() &&
+                NoActions(State) && State.AcceptedActionCount == 0 && State.MissionSummary.IsEmpty())) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("B can read the same public stop on an independent baseline"),
+                Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
+                Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, true, 2, 6, ESetupView::Deployment)) &&
+                State.SessionRevision == 6 && !State.bLastCommandHasOutcome)) { return false; }
+        }
+        const auto Prompt = State.SetupPrompt(Client->CanBeginPlayerHandoff(), false);
+        Client->SubmitOption(DeployId);
+        Client->SubmitOption(ReserveId);
+        TestTrue(TEXT("Deployment remains unanswered for both viewers"),
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete &&
+            State.Phase == TEXT("setup / deploy_armies") && Prompt && FString(Prompt->Title) == TEXT("Battle formations complete") &&
+            NoActions(State) && State.Models.IsEmpty() && Attempts.Num() == (bViewerB ? 2 : 0) &&
+            !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation || Item.bAdministrator; }));
+    }
     return true;
 }
 
@@ -861,14 +1140,15 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    enum class EOpeningRole { Start, A, B };
+    enum class EOpeningRole { Start, A, B, Declare };
     enum class EReply { Accepted, Recorded, Unrecorded, Reconciled };
-    for (const EOpeningRole Role : {EOpeningRole::Start, EOpeningRole::A, EOpeningRole::B})
+    for (const EOpeningRole Role : {EOpeningRole::Start, EOpeningRole::A, EOpeningRole::B, EOpeningRole::Declare})
     {
         const bool bAdmin = Role == EOpeningRole::Start;
         const bool bViewerB = Role == EOpeningRole::B;
+        const bool bReserve = Role == EOpeningRole::Declare;
         const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
-        const TCHAR* Option = bViewerB ? FixedId : TEXT("tactical");
+        const TCHAR* Option = bReserve ? DeclareId : bViewerB ? FixedId : TEXT("tactical");
         const int32 Before = bAdmin ? 0 : bViewerB ? 3 : 8;
         const int32 After = bAdmin ? 1 : bViewerB ? 13 : 11;
         for (const EReply Case : {EReply::Accepted, EReply::Recorded, EReply::Unrecorded, EReply::Reconciled})
@@ -885,7 +1165,8 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
             else
             {
                 if (!TestTrue(TEXT("Read the current actor's offer"), ReadView(Client.Get(), Control, bViewerB,
-                    bViewerB ? 1 : 0, Before) && State.SecondaryOffer && Attempts.Num() == 2)) { return false; }
+                    bReserve ? 2 : bViewerB ? 1 : 0, Before) &&
+                    (bReserve ? State.ReserveOffer.IsValid() : State.SecondaryOffer.IsValid()) && Attempts.Num() == 2)) { return false; }
                 Attempts.Reset();
                 Client->SubmitOption(Option);
                 Client->SubmitOption(Option);
@@ -904,7 +1185,7 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 Command.SessionId == Control.Id && Command.ExpectedSessionRevision == Before &&
                 (bAdmin ? Command.SubmissionKind == TEXT("start_session") && !Command.RequestId.IsSet() :
                     Command.SubmissionKind == TEXT("finite_option") && Command.RequestId.IsSet() &&
-                    Command.RequestId->Equals(bViewerB ? BRequest : ARequest, ESearchCase::CaseSensitive) &&
+                    Command.RequestId->Equals(bReserve ? FormationsRequest : bViewerB ? BRequest : ARequest, ESearchCase::CaseSensitive) &&
                     Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Option, ESearchCase::CaseSensitive))))
             { return false; }
             const auto& CommandId = Command.CommandId;
@@ -966,6 +1247,41 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 State.SessionRevision == (bAdmin ? -1 : After) && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 1 && !Attempts[0].bAdministrator && !Attempts[0].bMutation &&
                 Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
+            if (bReserve)
+            {
+                if (!TestTrue(TEXT("Only the next reserve request is actionable"), Access::Respond(Client.Get(), 200,
+                    Profile495Tests::Projection(Control, false, 2, After, ESetupView::AfterStrategic)) &&
+                    State.Error.IsEmpty() && State.AcceptedActionCount == 1 && State.ReserveOffer &&
+                    State.RequestId == NextRequest && !State.HasAvailableOption(DeclareId))) { return false; }
+                Client->SubmitOption(DeclareId);
+                if (!TestTrue(TEXT("Pass to B without replay or private actions"), Attempts.Num() == 1 &&
+                    Client->BeginPlayerHandoff() && ReadView(Client.Get(), Control, true, 2, 6, true) &&
+                    NoActions(State) && Client->BeginPlayerHandoff())) { return false; }
+                Attempts.Reset();
+                Client->ContinuePlayerHandoff();
+                // Both returns have the current board, rows and revision. Vary only the issued request alias.
+                const bool bReplay = Case == EReply::Reconciled;
+                FString Back = Profile495Tests::Projection(Control, false, 2, After, ESetupView::AfterStrategic);
+                if (bReplay) { Back.ReplaceInline(NextRequest, FormationsRequest, ESearchCase::CaseSensitive); }
+                if (!TestTrue(TEXT("Read A's handback"), Access::Respond(Client.Get(), 200, Identity(Control.Active)) &&
+                    Access::Respond(Client.Get(), 200, Back) && Attempts.Num() == 2)) { return false; }
+                Client->SubmitOption(ReserveId);
+                if (bReplay)
+                {
+                    TestTrue(TEXT("Reject an accepted reserve alias even after A to B to A"),
+                        State.Error.Contains(TEXT("previously accepted reserve request")) && NoActions(State) &&
+                        Attempts.Num() == 2 && Access::PendingBody(Client.Get()).IsEmpty());
+                }
+                else
+                {
+                    Wire::FCommandEnvelope Fresh;
+                    TestTrue(TEXT("A fresh reserve request after handback may be completed once"),
+                        Attempts.Num() == 3 && Attempts.Last().bMutation &&
+                        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Fresh, Error, Wire::EWireProfile::Contract49) &&
+                        Fresh.RequestId.IsSet() && Fresh.RequestId->Equals(NextRequest, ESearchCase::CaseSensitive));
+                }
+                continue;
+            }
             const int32 Next = bAdmin ? 0 : bViewerB ? 2 : 1;
             if (!TestTrue(TEXT("Only the new player projection can restore presentation"),
                 Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, bViewerB, Next, bAdmin ? 0 : After)) &&

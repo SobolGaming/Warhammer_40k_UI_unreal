@@ -1,0 +1,135 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d0191bdf9129b0f8d437c173539e0b1735d0642f",
+  "criteria": "4ded8889a410b38889ee050a38c1dc5b4a46d37b",
+  "runtimeSource": "974ae30d04067705e12aef7f41ff05ef42a7dc7b",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012861702,
+    "executableSha256": "da234539fd4d350acf19413d46c11185f4647f9f5414dda1757655c3ade96856",
+    "inventory": {
+      "privatePath": ".local/development/p2formations495-outside-copy.json",
+      "sha256": "6b2dd24a07b53cef9dc36192d04fa86472ff989f373a6d3d643828da9f7778a1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2formations495-package-result.json",
+      "sha256": "7c9719c2392bf47369c271c3edb75e6d63dd5eeaf1c901898efd06933c094cf1"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f4697f270eb16359c1ff5c270f3bbadea0259694",
+  "captures": {
+    "count": 38,
+    "index": {
+      "privatePath": ".local/development/p2formations495-visible-captures/index.json",
+      "sha256": "d3ec9903d8b08f8eeda049c7463b2e09b94683b9aa0139cd05cc5085d0e30c24"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "Managed": {
+    "launch": {
+      "privatePath": ".local/development/p2formations495-visible-20261222T173253Z-a1e59120c7af450e81e8238cee575e26/result.json",
+      "sha256": "bc58eb2c5f57380ea554a24a1176ea2972e32aff204a345d7490f593b19e3998"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T173254Z-4dd4845591144f579ac6c5f0e82e5653/receipt.json",
+      "sha256": "94658e08f7b427840432e42200bb2f0bd7691b11ce4c146009d84123a32a4174"
+    },
+    "log": {
+      "privatePath": ".local/development/p2formations495-visible-20261222T173253Z-a1e59120c7af450e81e8238cee575e26/native.log",
+      "sha256": "c3aa4def6b69f77d89c2b258e64ee5896ae349e0deebec9d099b916101e3a794"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T17:32:53.0590365Z",
+      "finishedUtc": "2026-12-22T17:35:13.0836791Z",
+      "gameLifetimeSeconds": 126.3817776,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T173254Z-4dd4845591144f579ac6c5f0e82e5653/stderr.log",
+        "sha256": "4acd21d033f06fa835d76dd622bc293bdee2bc52466192ac8ddb0ceedce9fbe7"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "Attach": {
+    "launch": {
+      "privatePath": ".local/development/p2formations495-visible-20261222T173522Z-1bdc82dd119241d3873ab5b88442fee7/result.json",
+      "sha256": "d425446bfe9ee805ddacf4d5735cf0f7f7134bae0c1c35e8fd675438c349f83f"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T173523Z-8d556cfd771747ea9af152c58c8cbb6f/receipt.json",
+      "sha256": "48207d0301f5795365e1e00f2c2013fe0c5730ea077d43385b6b49a30ad7f559"
+    },
+    "log": {
+      "privatePath": ".local/development/p2formations495-visible-20261222T173522Z-1bdc82dd119241d3873ab5b88442fee7/native.log",
+      "sha256": "a1e0bcd65df12b49eb7e7b6da8254879318f0eda864c790ff7ed63c43c4f6d39"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T17:35:22.4348004Z",
+      "finishedUtc": "2026-12-22T17:36:44.7531491Z",
+      "gameLifetimeSeconds": 68.0257921,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T173523Z-8d556cfd771747ea9af152c58c8cbb6f/stderr.log",
+        "sha256": "bbfa9024ed6319ae7829d7960f5b673d89249ef492f2c75d3f25873b6c8ee9dc"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "P2-RES495-V1": "In Managed, A chose Tactical and B chose Fixed Bring It Down and Cleanse. A saw 0 of 1,000 points, Deep Strike at +0 and the vehicle at +300. One Strategic Reserves declaration left 300 points declared and only completion and Deep Strike after refresh. B saw a waiting view without reserve controls. A returned through the privacy screen to the same two options, completed once and received HTTP 200. Both refreshed views showed both public rosters and 14 unplaced models at B’s unanswered deployment choice.",
+  "P2-RES495-V2": "In Attach, A chose Fixed Assassination and Bring It Down. B chose Tactical and refreshed to a waiting view. A completed directly at zero points with HTTP 200. Both viewers saw the read-only deployment prompt and 14 unplaced models. The host logs matched the expected four player submissions in Managed and three in Attach with no deployment commands.",
+  "limits": "Windows x64, opt-in Core 49.5.0. Unit selection for deployment and later play, Two Warlords, 49.5.0 observers and Linux remain open."
+}
