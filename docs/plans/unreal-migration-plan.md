@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 654, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 655, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MATRIX4 — Follow split fire through both targets and the start of round three
+
+[PR #167](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/167) merged at 2026-12-22 11:07:10 UTC as `0173fa4b81a18d14d7389cc088c99ed989920716`. Branch `codex/p5-split-outcomes-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Play through the two-target declaration on the current HUD. Choose one target. Keep the rolls, allocate as requested, and let Core resolve the remaining target and weapon group automatically. Never submit an extra order or group decision.
+- [ ] Follow the acting player through any saves, allocations and return to B’s attacks. Keep the two defending squads’ models, wounds, rolls and casualties separate.
+- [ ] Verify the public histories and final board through the start of round three. Count only branches that occurred. Record remaining generic labels and any unsupported workflows.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game resolving Deep Strike first.
+- [ ] **P5-MATRIX4-V1 — Resolve Scouts first.** [Prepare a fresh split game](../development/p5-split-outcomes-494.md#dedicated-game). Select Scouts, verify the first receipt, refresh and check the two views. Keep the rolls and answer only the issued allocation choices.
+- [ ] **P5-MATRIX4-V2 — Finish both attacks.** Follow the next rifle through Core’s automatic selection. Inspect both target units and the three Movement choices. Leave Movement unanswered and [verify both histories](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-split-outcomes-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Two different targets, one bolt rifle each and no reroll spending. Some later rolls and recipient choices still use generic labels. No new rules, other firing profiles or Linux verification.
 
 ## P5-ALLOC1 — Identify the defending Scout by position and wounds
 
