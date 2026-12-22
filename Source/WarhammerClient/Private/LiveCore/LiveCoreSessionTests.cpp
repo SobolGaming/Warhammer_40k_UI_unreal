@@ -11304,6 +11304,9 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
         Block(TEXT("Payment changed"), [](auto& S) { S.PublicPoints->CommandA = 4; });
         Block(TEXT("Missing turn"), [](auto& S) { S.BattleTurn.Reset(); });
         Client->State = State;
+        const bool bDirect = Path == EPath::Direct;
+        const double ExpectedX = bDirect ? 7.25 : 7.0;
+        const double ExpectedFacing = bDirect ? 45.0 : 0.0;
         auto Confirm = [&](const FDeploymentRow& Row, int32 Y)
         {
             FDeploymentDraft Local;
@@ -11330,8 +11333,8 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
                 Payload->GetStringField(TEXT("unit_instance_id")) == Unit &&
                 Member->GetStringField(TEXT("model_instance_id")) == Model && Attempt->GetStringField(TEXT("army_id")) == TEXT("army-alpha") &&
                 Member->GetStringField(TEXT("player_id")) == TEXT("player-a") && Member->GetStringField(TEXT("unit_instance_id")) == Unit &&
-                Position->GetNumberField(TEXT("x")) == 7 && Position->GetNumberField(TEXT("y")) == Y &&
-                Position->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == 0;
+                Position->GetNumberField(TEXT("x")) == ExpectedX && Position->GetNumberField(TEXT("y")) == Y &&
+                Position->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == ExpectedFacing;
         };
         auto Advance = [&](bool bSuccess)
         {
@@ -11405,6 +11408,21 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
             const auto Decision = View->GetObjectField(TEXT("pending_decision"));
             for (const auto& Row : {Request, BoardUI, Decision}) { Row->SetStringField(TEXT("request_id"), Retry); }
             const auto Use = Request->GetObjectField(TEXT("context"))->GetObjectField(TEXT("stratagem_use"));
+            // Re-parsing the paid snapshot split the duplicate proposal and use records.
+            // Keep the wire copies in sync as we vary the replacement request and debit.
+            const auto StandalonePlacement = [&]()
+            {
+                FLiveCoreState Fresh;
+                Fresh.bHasSession = true;
+                Fresh.SessionId = State.SessionId;
+                FString Failure;
+                return ReadProjection(Serialize(Page.ToSharedRef()), State.SessionId, Fresh, Failure,
+                    TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, ECoreProfile::Core494) &&
+                    Fresh.Deployment && Fresh.RapidPlacement && Fresh.RequestId == Retry;
+            };
+            TestFalse(TEXT("A stale nested proposal cannot open the replacement editor"), StandalonePlacement());
+            Decision->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("proposal_request"), Request);
+            View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
             const auto& Ledgers = View->GetArrayField(TEXT("public_command_point_ledgers"));
             for (const auto& Row : Ledgers)
             {
@@ -11412,6 +11430,7 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
                 const auto Spend = Row->AsObject()->GetArrayField(TEXT("transactions")).Last()->AsObject();
                 Spend->SetStringField(TEXT("source_id"), TEXT("other-use"));
                 Use->SetStringField(TEXT("use_id"), TEXT("other-use"));
+                TestTrue(TEXT("The alternate payment is valid outside the prior checkpoint"), StandalonePlacement());
                 Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
                 TestTrue(TEXT("Another internally consistent payment cannot take over"), !Current.Deployment &&
                     !Client->BeginPlayerHandoff() && Client->CanRefresh() && Posts == 1);
@@ -11420,6 +11439,7 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
             }
             const auto OriginalBoard = Board->GetStringField(TEXT("battlefield_id"));
             Board->SetStringField(TEXT("battlefield_id"), TEXT("another-board"));
+            TestTrue(TEXT("The alternate board is readable outside the prior checkpoint"), StandalonePlacement());
             Client->Refresh();
             Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
             TestTrue(TEXT("The replacement cannot change the board"), !Current.Deployment &&
@@ -11433,7 +11453,8 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
                 Current.PublicPoints->CommandB == 4 && Current.Error.Contains(TEXT("HTTP 422")) && Reads == 3 && Posts == 1))
             { return false; }
         }
-        if (!TestTrue(TEXT("Single reviewed attempt at Y 57"), Confirm(Good, 57))) { return false; }
+        const FDeploymentRow Rotated{Model, TEXT("7.25"), TEXT("57"), TEXT("45")};
+        if (!TestTrue(TEXT("Single reviewed attempt at Y 57"), Confirm(bDirect ? Rotated : Good, 57))) { return false; }
         Advance(true);
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         Status->SetStringField(TEXT("decision_type"), TEXT("select_shooting_unit"));
@@ -11458,6 +11479,8 @@ bool FLiveCoreRapidPlacement494Test::RunTest(const FString& Parameters)
         View->SetObjectField(TEXT("pending_decision"), Pending);
         View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
         View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+        Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), ExpectedX);
+        Pose->SetNumberField(TEXT("facing_degrees"), ExpectedFacing);
         Models->GetObjectField(Model)->SetObjectField(TEXT("pose"), Pose);
         Models->GetObjectField(Model)->SetStringField(TEXT("state"), TEXT("placed"));
         Client->HandleProjectionReply(200, Serialize(Page.ToSharedRef()), {});
