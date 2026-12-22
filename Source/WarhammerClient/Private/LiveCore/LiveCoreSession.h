@@ -996,7 +996,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     Melee,
     Deployment,
     BattleFormationsComplete,
-    ScoutDeployed
+    ScoutDeployed,
+    FirstADeployed
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1127,6 +1128,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> SecondaryOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> ReserveOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> ScoutUnitOffer;
+    bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 setup read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1479,6 +1481,7 @@ private:
         bool bReplayedInvalidPlacement = false;
         FString ReserveRequestId;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
+        TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
         bool bPunishment = false;
         bool bCleanse = false;
