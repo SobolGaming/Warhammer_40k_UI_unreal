@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 722, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 723, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-prebattle-495.md#dedicated-setup-tests).
-- [ ] **P4-PB495-V1 — Open round one after Scouts deploy first.** [Attach as A](../development/p4-pass-prebattle-495.md#p4-pb495-v1--open-round-one-after-scouts-deploy-first). Check both completions, privacy and unchanged units through A’s first Command choice, then check shutdown.
-- [ ] **P4-PB495-V2 — Open round one after Deep Strike deploys first.** [Start Attach](../development/p4-pass-prebattle-495.md#p4-pb495-v2--open-round-one-after-deep-strike-deploys-first). Verify both public histories, board, unanswered draw and command points. Check service survival and cleanup.
+- [x] **P4-PB495-V1 — Open round one after Scouts deploy first.** [Attach as A](../development/p4-pass-prebattle-495.md#p4-pb495-v1--open-round-one-after-scouts-deploy-first). Check both completions, privacy and unchanged units through A’s first Command choice, then check shutdown.
+- [x] **P4-PB495-V2 — Open round one after Deep Strike deploys first.** [Start Attach](../development/p4-pass-prebattle-495.md#p4-pb495-v2--open-round-one-after-deep-strike-deploys-first). Verify both public histories, board, unanswered draw and command points. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-pass-prebattle-495.md#open-the-two-test-games) for each Attach check. Codex runs both [packaged checks](../development/p4-pass-prebattle-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record UTC, tester, source, package and host versions, decisions, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. A takes Tactical and reserves the vehicle in the live games. A’s Fixed endpoint has synthetic coverage. Scout movement, battle submissions and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,013,732,614 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4pb495\85dc7e6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-PB495-V1 and P4-PB495-V2 passed](evidence/2026-12-22-p4pb495-visible.json) using Computer Use from 20:48:23 to 20:56:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `85dc7e6` at checkpoint `9657a63` on two separate Core 49.5.0 hosts. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. With Scouts deployed first, only A could complete pre-battle actions. B still waited after refresh and private handoff. A’s pass returned HTTP 200 and only B could finish. B’s HTTP 200 opened Command with A’s Tactical draw still pending. Both views refreshed with 1 CP and 0 VP each. With Deep Strike deployed first, B waited for A’s completion. Both pre-battle submissions returned HTTP 200 and the buttons disappeared after acceptance. Both histories verified the unchanged 13 poses, one reserved vehicle, 1 CP and 0 VP per player, and the unanswered two-card draw in round-one Command. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 71 screenshots. No owner retest is required.
 
 ## P4-RD495 — Keep all deployed units in place and reach the Scout choice
 

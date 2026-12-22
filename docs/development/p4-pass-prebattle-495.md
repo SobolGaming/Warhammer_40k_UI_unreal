@@ -166,6 +166,8 @@ Use one new server for each check. Codex uses the same build’s headless Editor
 
 To reproduce without Editor preparation, start the [separate server](#separate-server) instead and use the full steps below to create the game in the package. In either route check both handoffs. After closing each client, confirm the host is healthy and press Enter in terminal 1 to stop it. Managed startup is covered separately by automation.
 
+[Automated checks](../plans/evidence/2026-12-22-p4pb495-native.json) and [P4-PB495-V1 and V2](../plans/evidence/2026-12-22-p4pb495-visible.json) passed. Reproduction is optional.
+
 ## P4-PB495-V1 — Open round one after Scouts deploy first
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
