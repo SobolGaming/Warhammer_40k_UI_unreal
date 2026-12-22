@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use only one local server at a time on free port 19159. This packaged graphical check uses the default **49.3.0**. The non-visible tests also cover **49.4.0**.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,156,806 bytes. The executable SHA-256 is `c63d9cb8442fff95ff01290039b2dd6a695ad9f8cc0f0c1680ad3c71b9b9046c`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6prefs\a92b6f7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -91,7 +99,7 @@ $exe = (Get-Content -LiteralPath ./.local/p6prefs-client-executable.txt -Raw).Tr
 
 ## P6-PREF1-V2 — Restore the defaults
 
-1. In Session turn off phase display and cycling. Verify phase text disappears while viewer, turn and acting player remain. Check Action still shows the deployment choice. Resize to compact. Refresh and hand off through the privacy curtain to B. Check the current viewer, waiting state and settings. Return through the curtain to A, choose **Reset both to defaults** and verify the default header and controls are restored. Leave deployment untouched. Check the original revision and zero accepted commands.
+1. In Session turn off phase display and cycling. Verify phase text disappears while the viewer remains. Core provides no turn or acting player at deployment, so those labels should stay absent in both states. Battle turn and actor are separate from the phase caption. The automated battle header checks in `LiveCoreDeclarationTests.cpp` cover those values. This graphical test covers the setup header only. Check Action still shows the deployment choice. Resize to compact. Refresh and hand off through the privacy curtain to B. Check the current viewer, waiting state and settings. Return through the curtain to A, choose **Reset both to defaults** and verify the default header and controls are restored. Leave deployment untouched. Check the original revision and zero accepted commands.
 2. Close normally. In terminal 2 confirm that neither viewer's public state changed and that the server remains healthy. Stop the server with Ctrl+C in terminal 1.
 
 ```powershell

@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P6-PREF1** covers [Display and selection preferences](../development/p6-display-preferences.md).
+**P6-PREF1** in [PR #171](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/171) covers [Display and selection preferences](../development/p6-display-preferences.md). [1886 automated checks](evidence/2026-12-22-p6prefs-native.json) passed.
 
 **P3-ZONE2** in [PR #170](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/170) covers [Stepped deployment zones on Core 49.4](../development/p3-stepped-zones.md). [1897 automated checks](evidence/2026-12-22-p3stepped-native.json) and [both screen checks](evidence/2026-12-22-p3stepped-visible.json) passed.
 
