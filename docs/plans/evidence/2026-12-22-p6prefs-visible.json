@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "3e2f0fd984f2c39fe38f90e599f79eff47ecd340",
+  "criteria": "1d5d0610ec21c264b752ec1491ca6dcae5b3c246",
+  "runtimeSource": "a92b6f775faedde0bea61be8ad58b05c4a649132",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010156806,
+    "executableSha256": "c63d9cb8442fff95ff01290039b2dd6a695ad9f8cc0f0c1680ad3c71b9b9046c",
+    "inventory": {
+      "privatePath": ".local/development/p6prefs-outside-copy.json",
+      "sha256": "15e2848b9ae0710b9ce89415dfb75085f956c40ccd120a98aa887031c71a7d8f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6prefs-package-result.json",
+      "sha256": "e97a0e952c39b6c06f0541a75b2a1dcc9913bebbd83fcff67de54214e4607aae"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3d40566873ce095605284b067e9c91ba82400862",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6prefs-visible-20261222T124501Z-9dd99b8b1f204869b318478b0957eaad/result.json",
+    "sha256": "8f4e0cbaef8ff9b83de1d876050252db04b303fcf75124e1523668c60cad42cd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T12:45:01.3155822Z",
+    "finishedUtc": "2026-12-22T12:47:24.9597683Z",
+    "gameLifetimeSeconds": 141.1797194,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 40,
+    "index": {
+      "privatePath": ".local/development/p6prefs-visible-captures/index.json",
+      "sha256": "af69370eaf8e664e9a36264443e6ceb2ca8ee8702220e880c4f0c68788a8d07a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6prefs-screen-verify.json",
+    "sha256": "6cffe1033de7304cb645160ecf6c5f18c3980f66d7d0721d6add1c3ad1a4c6bb"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6prefs-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T12:47:25.6426261Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p6prefs-visible-20261222T124501Z-9dd99b8b1f204869b318478b0957eaad/native.log",
+    "sha256": "70c8106d3aef331c3a913382c39583245248476437ee4887739e7eaf923fe330"
+  },
+  "closeMarkers": 1,
+  "P6-PREF1-V1": "At 1919 × 1125 both settings started On. After three zoom steps, hover at (1456, 220) identified two Scouts and explained cycling. Three clicks picked B’s 005 at (4.8, 4.8), then 004 at (4.8, 3), then 005. Switching cycling Off left the count visible without the hint. Three clicks picked 005 each time. Re-enabling began with 005 and continued to 004. Switching Off again kept the selection until the next click picked 005.",
+  "P6-PREF1-V2": "Turning the phase Off hid the caption while preserving Player A, the scores, missions and three deployment choices. Setup had no battle turn or actor labels. Some button labels wrapped onto two lines and remained readable. At 1201 × 723 refresh cleared selection and kept both settings Off. Each handoff hid the board behind the curtain. B waited at revision 23 with both settings Off. A returned to revision 26 with five placed and nine unplaced models. Reset restored both switches and the phase caption. A had the same choices with zero actions accepted and HTTP 200.",
+  "limits": "Windows x64 with default Core 49.3.0 for the graphical test. Both Core profiles in launch checks. These two preferences are local to the running client. File storage, imports and exports, broader HUD customization and Linux remain open."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 665, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 666, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
-- [ ] **P6-PREF1-V1 — Compare repeated clicks.** [Prepare a live deployment](../development/p6-display-preferences.md#dedicated-game). Inspect the same pair with cycling enabled and disabled. Compare hover text, positions, the first model after re-enabling and the pending controls.
-- [ ] **P6-PREF1-V2 — Restore the defaults.** Check the phase setting in wide and compact views, refresh, hand off both ways, reset and [check both histories](../development/p6-display-preferences.md#p6-pref1-v2--restore-the-defaults).
+- [x] **P6-PREF1-V1 — Compare repeated clicks.** [Prepare a live deployment](../development/p6-display-preferences.md#dedicated-game). Inspect the same pair with cycling enabled and disabled. Compare hover text, positions, the first model after re-enabling and the pending controls.
+- [x] **P6-PREF1-V2 — Restore the defaults.** Check the phase setting in wide and compact views, refresh, hand off both ways, reset and [check both histories](../development/p6-display-preferences.md#p6-pref1-v2--restore-the-defaults).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p6-display-preferences.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical test. Both Core profiles in launch checks. These two preferences are local to the running client. File storage, imports and exports, broader HUD customization and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,010,156,806 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6prefs\a92b6f7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P6-PREF1-V1 and P6-PREF1-V2 passed](evidence/2026-12-22-p6prefs-visible.json) using Computer Use from 12:45:01 to 12:47:24 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `a92b6f7` at checkpoint `3d40566` with a separate default Core 49.3.0 host. At 1919 × 1125 both settings started On. After three zoom steps, hover at (1456, 220) identified two Scouts and explained cycling. Three clicks picked B’s 005 at (4.8, 4.8), then 004 at (4.8, 3), then 005. Switching cycling Off left the count visible without the hint. Three clicks picked 005 each time. Re-enabling began with 005 and continued to 004. Switching Off again kept the selection until the next click picked 005. Turning the phase Off hid the caption while preserving Player A, the scores, missions and three deployment choices. Setup had no battle turn or actor labels. Some button labels wrapped onto two lines and remained readable. At 1201 × 723 refresh cleared selection and kept both settings Off. Each handoff hid the board behind the curtain. B waited at revision 23 with both settings Off. A returned to revision 26 with five placed and nine unplaced models. Reset restored both switches and the phase caption. A had the same choices with zero actions accepted and HTTP 200. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 40 screenshots. No owner retest is required.
 
 ## P3-ZONE2 — Show the L-shaped deployment boundaries in Two Warlords
 

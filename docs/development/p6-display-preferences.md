@@ -91,6 +91,8 @@ $exe = (Get-Content -LiteralPath ./.local/p6prefs-client-executable.txt -Raw).Tr
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p6prefs-native.json) and [P6-PREF1-V1 and V2](../plans/evidence/2026-12-22-p6prefs-visible.json) passed. Reproduction is optional.
+
 ## P6-PREF1-V1 — Compare repeated clicks
 
 1. Enter the printed session ID and select **Open existing session** as A. Check for five placed and nine unplaced models. Do not enter placement mode. Note the revision and zero accepted actions.
