@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 626, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 627, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline, template and launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated two-game Unreal run.
-- [ ] **P2-RETURN1-V1 — Return and reopen.** Create a standard game, record its ID privately and inspect A’s first choice. Return from Session. Verify a blank board and player menu with a cleared ID. Open as B and check the private waiting view. Return again.
-- [ ] **P2-RETURN1-V2 — Switch games.** Preview and create Two Warlords. Record its distinct ID and return. Reopen the standard game as B then A, returning through the menu each time. Check both games’ opening views and unchanged histories using the [verification commands](../development/p2-return-start-494.md#dedicated-game).
+- [x] **P2-RETURN1-V1 — Return and reopen.** Create a standard game, record its ID privately and inspect A’s first choice. Return from Session. Verify a blank board and player menu with a cleared ID. Open as B and check the private waiting view. Return again.
+- [x] **P2-RETURN1-V2 — Switch games.** Preview and create Two Warlords. Record its distinct ID and return. Reopen the standard game as B then A, returning through the menu each time. Check both games’ opening views and unchanged histories using the [verification commands](../development/p2-return-start-494.md#dedicated-game).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p2-return-start-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0, two unplayed games on the same local host. Completed games and blocked transitions have synthetic coverage. No server restart, midgame switch to Arcade, spectator navigation or Linux test.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,007,824,903 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2return494\00c92f8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2-RETURN1-V1 and P2-RETURN1-V2 passed](evidence/2026-12-22-p2return494-visible.json) using Computer Use from 07:26:06 to 07:28:57 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `00c92f8` at checkpoint `30dec43` with a separate Core 49.4.0 host. A’s standard game showed four mission choices and 14 unplaced models. Turned on the five-inch grid. Return cleared the board, grid, choices, viewer and ID while preserving the local server. Undo did not restore the ID. B reopened on the waiting view with the grid off and no access to A’s choices. Returned again and previewed Two Warlords with Fulgrim and 315 points per side. Confirmed once. A distinct ID, different terrain, two unplaced models and a fresh mission choice appeared. Returned to the first game as B and then A. B still waited. A retained the original terrain, four choices and 14 unplaced models. Both games had zero player decisions. All four viewer histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 33 screenshots. No owner retest is required.
 
 ## P5-HOLD1 — Let A’s Scouts hold fire after both round-two arrivals
 

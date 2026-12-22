@@ -1,0 +1,90 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "a15a3818471bbc8857380c438a70dc13b7c9de20",
+  "criteria": "0809d0bbffe6df93c525bb16217e39e55d429669",
+  "runtimeSource": "00c92f815a73593652154aa2877c42d636495194",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007824903,
+    "executableSha256": "28fa41d6996d48c5172f412dcc3b71bb12ed22256283d8ae7d1137d106b792ea",
+    "inventory": {
+      "privatePath": ".local/development/p2return494-outside-copy.json",
+      "sha256": "92283bd5423c745e7a2e5d94721e5df73fc005a7a0eaab419fb16922b925565c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2return494-package-result.json",
+      "sha256": "54695ffe609fdd9b903d91746b8f61ddc83a788f4de5456eb97a23ef6fd3ae00"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "30dec4345434982e9251711cacec0bdfb90788e9",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2return494-visible-20261222T072606Z-05c40b431fab47d59236baf1175bd73d/result.json",
+    "sha256": "6f280f8c08e81c14186e7d8d69d5b9e537582f8aae0fee08e49b05fcd1ff4519"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T07:26:06.9937704Z",
+    "finishedUtc": "2026-12-22T07:28:57.8940478Z",
+    "gameLifetimeSeconds": 168.4485496,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 33,
+    "index": {
+      "privatePath": ".local/development/p2return494-visible-captures/index.json",
+      "sha256": "da5443487ca8a50a3e4719d6efcae18a924ea47287b1e4afee5648e9bb3c3bb9"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2return494-screen-verify.json",
+    "sha256": "914414abf63f12ed0a199e349b7280e63662af1202638a04ef6afc5cc500e62c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2return494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 4,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T07:28:59.2377149Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p2return494-visible-20261222T072606Z-05c40b431fab47d59236baf1175bd73d/native.log",
+    "sha256": "8d857f935d4e1e6033c7823e57aaaa169f33831b62a75c105dd789a3417e8216"
+  },
+  "closeMarkers": 1,
+  "createPOSTs": 2,
+  "adminStartPOSTs": 2,
+  "playerDecisions": 0,
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261222T072555Z-c47e00059fee462f8acc884096ffa7cb/stderr.log",
+    "sha256": "0d2233b618506d89ef24460a54bb714047fa42671e8e6ad02ada983b0bc421ea"
+  },
+  "P2-RETURN1-V1": "A’s standard game showed four mission choices and 14 unplaced models. Turned on the five-inch grid. Return cleared the board, grid, choices, viewer and ID while preserving the local server. Undo did not restore the ID. B reopened on the waiting view with the grid off and no access to A’s choices.",
+  "P2-RETURN1-V2": "Returned again and previewed Two Warlords with Fulgrim and 315 points per side. Confirmed once. A distinct ID, different terrain, two unplaced models and a fresh mission choice appeared. Returned to the first game as B and then A. B still waited. A retained the original terrain, four choices and 14 unplaced models. Both games had zero player decisions.",
+  "limits": "Windows x64, opt-in Core 49.4.0, two unplayed games on the same local host. Completed games and blocked transitions have synthetic coverage. No server restart, midgame switch to Arcade, spectator navigation or Linux test."
+}

@@ -103,6 +103,8 @@ $exe = (Get-Content -LiteralPath ./.local/p2return494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p2return494-native.json) and [P2-RETURN1-V1 and V2](../plans/evidence/2026-12-22-p2return494-visible.json) passed. Reproduction is optional.
+
 ## P2-RETURN1-V1 — Return and reopen
 
 1. Choose **Create a game**. Leave A’s first mission choice unanswered. In Session, keep the session ID shown for reopening private. In a third PowerShell 7 terminal run the following and provide the session ID at the hidden prompt. Keep this shell open.
