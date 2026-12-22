@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,009,350 bytes. The executable SHA-256 is `93647e6af6d291832006e1b8e776a0be135486d2d21a4155179e97ce8d95b1ad`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3stepped\ed1ee30\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Check both packaged templates against the installed Core from the Unreal repository root. The checked-in templates are sufficient for normal play.
@@ -143,3 +151,5 @@ try {
     if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Setup.Warlord494' -or $result.tests[0].state -cne 'Success') { throw 'Check the Two Warlords report.' }
  } finally { $env:WH_LIVE_CORE_TEST_URL = $null }
 ```
+
+For the additional Layout C regression use fresh terminals and a new server. Repeat the block above with both instances of `Warhammer.LiveCore.Setup.Warlord494` replaced by `Warhammer.LiveCore.Setup.Fields494`. This checks the six segments per player through four decisions, ending before B selects a deployment unit. Stop the server from terminal 1.

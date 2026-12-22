@@ -1,0 +1,222 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "7cc685d804d745fbe44fa25997cd6be20765dad1",
+  "criteria": "1b5e8673ed76333998bbdae2c85d9a20377be990",
+  "runtimeSource": "ed1ee30ad502679799085883c54f47e4000a0196",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010009350,
+    "executableSha256": "93647e6af6d291832006e1b8e776a0be135486d2d21a4155179e97ce8d95b1ad",
+    "inventory": {
+      "privatePath": ".local/development/p3stepped-outside-copy.json",
+      "sha256": "fb4f0683ee345a631ddd3a9c039ffd7691b88a03b21c9d4bfbda64cc0f10b350"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3stepped-package-result.json",
+      "sha256": "baa713bde47931a8c4d802aaf3553744375f0af6c89d2f9e6bf696b7a200e715"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T122024Z-a149cf66/uat-stdout.log",
+      "sha256": "aff90f0e22694978e7d84b2a0fc3609cd54600b45ca5562cb5ff05705074197d"
+    },
+    "startedUtc": "2026-12-22T12:20:24.2248532Z",
+    "finishedUtc": "2026-12-22T12:24:00.7701676Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3stepped-offline.json",
+    "sha256": "9c298b2d334e7272c47acdccb5fe228b77b424dd8b7e0edb155aa58675445093"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T122545Z-de30b3472ae24f8ca6cee8b011e1a62b/result.json",
+        "sha256": "b57b9e7286e4df936eda7545240d0919619db96f4956e94795f3c2d3ecc8d3df"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T122556Z-9040abd4687c4c51a5b1583ad18568d3/result.json",
+        "sha256": "a88b9e44a73ffd14399511f394c4d8adf7b64ef7865b722cdf22431a9f7c7b19"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T122557Z-22ed2c351d7440c396754218103e4c8a/receipt.json",
+        "sha256": "10b39154112795070ab5163a0da19c78192b5081676bb0469a5b349bb38b7b01"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 362,
+      "report": {
+        "privatePath": ".local/development/p3stepped-unit-20261222T122404Z/result.json",
+        "sha256": "66aa52ff57f917f3fd18bc741673e6d70e90fa84de4c8cdba761f53d9e725033"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T122640Z-7a307eca61b943e487fc62cad6e7b054/result.json",
+        "sha256": "ecc81b3fdbe5ac10cae85e85837190cccda9c0710508ee15094165291aad72f3"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3stepped-attach-result.json",
+        "sha256": "b004e6665607ea9e419d165f121914c5d3f21c2d7057a291627e2b540fe5ff25"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T122628Z-28977e903fa140d1a17a55f817cef855/receipt.json",
+        "sha256": "6ea981b3fe31a693316c8c7a5dec41a03a3abe46d276c1cca3f960d1dc20e201"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T122700Z-a8666e30a70e45f6bb969574011748a1/result.json",
+        "sha256": "90d5d6bd796f86f60ce08cc01dbc507f12ee3513300bd523b0aca146198b222f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T122701Z-0db09d5962454174b043986730bc5351/receipt.json",
+        "sha256": "8aac9b981ea07b525d221f397f8d815fc032c6377b5856d10aecc45d24d759d0"
+      }
+    },
+    "Warlord494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3stepped-ingress-20261222T122806Z/result.json",
+        "sha256": "96c65ade0ce51be09ce96186207bb86f3a005d6ca7884436b63133bc132804ee"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, checked both Layout B zones, completed nine commands and stopped at the unanswered pledge.",
+      "viewCheck": {
+        "privatePath": ".local/development/p3stepped-real-recovery-check.json",
+        "sha256": "ceb8aac7f55450c3deadc8cbe3b63d1f177f52dcbf845e19c51f82a5d250bf8e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T122754Z-bc6be0c9bb5a46a49210929db45f8b64/receipt.json",
+        "sha256": "74001c0b88cf62e88874b196fb21cca470ff32ed8bd474b38e4668e0f0bb036d"
+      }
+    },
+    "Fields494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3stepped-pair-ingress-20261222T122930Z/result.json",
+        "sha256": "f5bbb00e322ff1fcc45c65346e65fa79fbca1cb31c60069bb0dd822f85dd52d6"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views and Layout C zones, completed four decisions and stopped before B selected a unit.",
+      "viewCheck": {
+        "privatePath": ".local/development/p3stepped-pair-real-recovery-check.json",
+        "sha256": "8111b5ecb365a6ae11275eabd0681d300091f77bc779d60e3035cd27e5f51f54"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T122919Z-6569d947ad5a4d6fbd75ad65fe9fb31d/receipt.json",
+        "sha256": "fe07858fa710d7b4fb8906a4a217a1587f6ccc06cc7e0ec24b293a4a62b10d32"
+      }
+    },
+    "Template": {
+      "passed": 10,
+      "report": {
+        "privatePath": ".local/development/p3stepped-template-tests.json",
+        "sha256": "a2738733685d48ceb2ee4a8c840dc0f6c44b35f4901c83ba596d2342c01af798"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1260,
+    "report": {
+      "privatePath": ".local/development/p3stepped-verifier.json",
+      "sha256": "e5382719806fc474b4c84b0c0fec97961444a28b8b7367581a57d323f578732b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1897,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3stepped-code.md",
+      "sha256": "020825ef273b88a4a4afb83662708690e9316986e626bb1a49ed3d0ed5f8ed80"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3stepped-req.md",
+      "sha256": "35bbcf38a9936c496da9fbd342f7a5c76b18bb52d1ac9bf79e6dee23661a694b"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-stepped-zones.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, Core 49.4.0 opt-in. The display covers rectangles and orthogonal six-corner L shapes with disjoint bounds and no cutouts. Diagonals, multipart zones, cutouts, overlapping bounds, placement validation changes and Linux verification remain outside this increment.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T122557Z-22ed2c351d7440c396754218103e4c8a/stderr.log",
+        "sha256": "6f951b3ccece2cfccde6c286a74f0f99e4e5007c939f1a4071373128fdc7eda7"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T122628Z-28977e903fa140d1a17a55f817cef855/stderr.log",
+        "sha256": "a0d97cfbd940f2fb551e5bf55cdd2c8d0d6f1aae732774cd47f1ac37600fe557"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T122701Z-0db09d5962454174b043986730bc5351/stderr.log",
+        "sha256": "3c093c60660e409e959bfcbd2d5b2faa0dcca2005c0a05ee14f9511616f8bdd1"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T122754Z-bc6be0c9bb5a46a49210929db45f8b64/stderr.log",
+      "sha256": "96a4272d89d91fb4c4520fb97743f4dac893da0f3631efffcae4b438c0ae9df1"
+    }
+  },
+  "layoutCCatalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T122919Z-6569d947ad5a4d6fbd75ad65fe9fb31d/stderr.log",
+      "sha256": "42b017a3901a5d58e757afeebacc87011330bc48f0a5a359f0176129fa88c621"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}
