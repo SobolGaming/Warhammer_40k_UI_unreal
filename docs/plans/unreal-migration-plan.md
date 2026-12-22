@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 642, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 643, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-OWN1 — Distinguish the players’ models on the battlefield
+
+[PR #163](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/163) merged at 2026-12-22 09:05:34 UTC as `a1acb1a43546af60d1844795fb55f4b588269c0c`. Branch `codex/p3-owner-markings` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Distinguish A’s and B’s placed models with the existing deployment colors and one or two stripes. Explain the marks in the model inspector. Use only the visible model owner. Leave unknown owners neutral.
+- [ ] Keep ownership consistent through player switches and green selection. Preserve hit testing, hover, board framing and preview geometry. Clear local marks with the board.
+- [ ] Check that both players recognize their units in a game with two identically named vehicles. Preserve the existing Charge decision and the distinction between local focus and gameplay.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera including shape and selection coverage, Resources, Managed, Attach, default and a separate live interrupted Charge.
+- [ ] **P3-OWN1-V1 — Check the owner marks.** [Prepare a separate game](../development/p3-owner-markings.md#dedicated-game). Compare A’s two models with B’s vehicle at wide and compact sizes. Check the key, zoom, frame, roster, hover, picking, selection and deselection.
+- [ ] **P3-OWN1-V2 — Check selection and privacy.** Verify focus on Khârn, Refresh, both curtains, unchanged markings as B and A’s restored Charge choice. [Verify both histories](../development/p3-owner-markings.md#p3-own1-v2--check-selection-and-privacy) without confirming the charge.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p3-owner-markings.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64. Rendered checks cover a circular character and two identically named vehicles with Core 49.4.0. No new artwork, additional controls, owner inference for hidden models or Linux verification.
 
 ## P5-MATRIX2 — Assign Scout rifles to two different enemies
 
