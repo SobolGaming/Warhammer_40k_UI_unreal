@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 627, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 628, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL9 — Show unit names in the roster and model inspector
+
+[PR #158](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/158) merged at 2026-12-22 07:29:43 UTC as `f4434093a6562f5215d93b341858293cbfd7719a`. Branch `codex/p3-placed-names-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default. The Arcade client in `../Warhammer_40k_UI_arcade` uses unit display names. Unreal’s placed roster currently identifies each unit by its owner, count and issued ID.
+
+### Implementation
+
+- [ ] Display the current viewer’s public unit name in the placed roster, wide Intel and model inspector. Keep owner, count and exact issued identifiers. Avoid repeating the same focused name.
+- [ ] Require a consistent placement and membership before showing any name. Fall back to existing ID text for missing or malformed display names on valid units. Clear names when the placement expires. Keep the original army selection summary separate.
+- [ ] Preserve selection by exact identity, including units sharing the same name. Inspect a unit without issuing a command. Preserve the current offer, payment, missions, board and points.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and the existing interrupted Charge integration on a separate game.
+- [ ] **P3-SEL9-V1 — Compare units.** Open A’s [prepared game](../development/p3-placed-names-494.md#dedicated-game). Check Khârn and both Khorne Lord of Skulls entries in wide Intel and the compact Roster. Select each vehicle. Distinguish the owners and IDs on the board and in the inspector.
+- [ ] **P3-SEL9-V2 — Verify focus and privacy.** Inspect Khârn. Only the eligible unit should focus the offer. Refresh, hand off privately, verify B waits, then return to A. Check both player histories with no selection submitted after payment.
+
+Codex runs both checks in one packaged window for up to ten minutes using the [build and test procedure](../development/p3-placed-names-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. Public placed units only. No original roster edits, new Charge commands, spectators or Linux verification.
 
 ## P2-RETURN1 — Return to the player menu and reopen either local game
 
