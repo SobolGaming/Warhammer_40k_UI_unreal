@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 662, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 663, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Check the templates, offline and launcher controls, Windows builds, Unit and Camera including corner geometry, Resources, Managed, Attach, default and a separate real Layout B game.
-- [ ] **P3-ZONE2-V1 — Trace the steps.** [Create Layout C](../development/p3-stepped-zones.md#dedicated-game). Show zones with and without the grid. Compare the colored boundaries and inside corners at both sizes. Verify refresh, objective hover and an unchanged revision.
-- [ ] **P3-ZONE2-V2 — Switch players.** Verify clearing after submitting and handing off. Choose Fixed and no reserves for both players. Check B can show the same boundaries before deployment. Leave the unit choice unanswered and [verify both histories](../development/p3-stepped-zones.md#p3-zone2-v2--switch-players).
+- [x] **P3-ZONE2-V1 — Trace the steps.** [Create Layout C](../development/p3-stepped-zones.md#dedicated-game). Show zones with and without the grid. Compare the colored boundaries and inside corners at both sizes. Verify refresh, objective hover and an unchanged revision.
+- [x] **P3-ZONE2-V2 — Switch players.** Verify clearing after submitting and handing off. Choose Fixed and no reserves for both players. Check B can show the same boundaries before deployment. Leave the unit choice unanswered and [verify both histories](../development/p3-stepped-zones.md#p3-zone2-v2--switch-players).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p3-stepped-zones.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, Core 49.4.0 opt-in. The display covers rectangles and orthogonal six-corner L shapes with disjoint bounds and no cutouts. Diagonals, multipart zones, cutouts, overlapping bounds, placement validation changes and Linux verification remain outside this increment.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,010,009,350 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3stepped\ed1ee30\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3-ZONE2-V1 and P3-ZONE2-V2 passed](evidence/2026-12-22-p3stepped-visible.json) using Computer Use from 12:31:02 to 12:35:31 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ed1ee30` at checkpoint `9fa564d` with a separate Core 49.4.0 host. The 315-point preview opened on B with the expected detachments. Switching to C then cancelling returned to the menu with zero sessions and zero POSTs. Reopening restored B. I chose C once. At revision 9 with zero accepted actions both aids started off. The cyan A and orange B boundaries each had one inside corner with no diagonal or line crossing the missing section. Both turns aligned to Y 30 and the 8/14 and 30/36 inch limits on the 5-inch grid. Terrain obscured short sections. Hiding zones left the grid intact. Both aids survived the resize from 1601 × 946 to 1201 × 721 and cleared on refresh at revision 9 with zero accepted. A’s Fixed choice cleared the outlines. I restored them before handoff. All five privacy curtains hid the board and private details, with the next view clear. Both players chose Assassination and Bring It Down and completed reserves without assigning a unit. All four decisions returned HTTP 200. As B I saw the same zones and ownership. Hover showed Layout 3 Central Objective 1 at (26.090, 32.690) for both players. A waited and B returned to the unanswered Fulgrim choice at revision 20. Both player histories confirmed two unplaced Warlords, 16 wounds each, 0 CP and 0 VP. The client and host closed normally. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 41 screenshots. No owner retest is required.
 
 ## P2-PRESET2 — Choose a second battlefield in Two Warlords
 

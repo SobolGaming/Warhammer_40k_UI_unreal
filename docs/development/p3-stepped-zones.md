@@ -103,6 +103,8 @@ $exe = (Get-Content -LiteralPath ./.local/p3stepped-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p3stepped-native.json) and [P3-ZONE2-V1 and V2](../plans/evidence/2026-12-22-p3stepped-visible.json) passed. Reproduction is optional.
+
 ## P3-ZONE2-V1 — Trace the steps
 
 1. In the startup Session menu, scroll below **Open as B** and choose **Two Warlords**. Check the 49.4.0 server address, Player A, Fulgrim and 315 points per player. A has Coterie of the Conceited. B has Court of the Phoenician and Spectacle of Slaughter. Verify Layout B is selected. Select C and check the preview changes. Cancel. Verify the ordinary Create and Open controls return with no game created.
