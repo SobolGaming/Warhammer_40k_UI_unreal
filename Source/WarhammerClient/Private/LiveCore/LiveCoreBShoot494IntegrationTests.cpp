@@ -94,7 +94,7 @@ private:
             !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) || State.RequestId.IsEmpty() ||
             !Exact(State.PlayerHeader(), Header) || !Exact(State.Phase, TEXT("battle / shooting")) ||
             State.ProjectionVersion <= PriorDelivery || State.Deployment || State.Melee || State.Overwatch ||
-            State.Counteroffensive || State.HeroicIntervention || State.WeaponGroups || State.ScoutAllocation ||
+            State.Counteroffensive || State.HeroicIntervention || State.WeaponGroups.IsSet() != (bAfter && !bA) || State.ScoutAllocation ||
             State.ScoutAttackRoll || State.ScoutArmour || State.OverwatchArmour || State.AttackCount || State.AttackDice ||
             State.HitRoll || State.WoundRoll || State.SaveRoll || State.AttackOutcome ||
             State.HitOutcome || State.WoundOutcome || State.SaveOutcome ||
@@ -245,21 +245,33 @@ private:
 
     bool Groups(const FLiveCoreState& State)
     {
-        // B's later turn uses generic finite options. The two-view history verifier joins them to B's copies.
-        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+        if (State.DecisionPresentation != Presentation::FiniteOptions || !State.WeaponGroups || State.Options.Num() != 2 ||
             Exact(State.Options[0].Id, State.Options[1].Id)) { return false; }
+        const auto& Order = State.WeaponGroups.GetValue();
+        if (Order.bOverwatchSnap || !Order.SnapGameId.IsEmpty() || Order.InPhaseSquad != ELiveCoreInPhaseSquad::Normal ||
+            !FLiveCoreSnap494TestAccess::SameGame(*Session, Order.SquadGameId) || !Exact(Order.SessionId, Id) ||
+            !Exact(Order.ViewerId, PlayerB) || !Exact(Order.ShooterId, Beta) || !Exact(Order.TargetId, Alpha) ||
+            !Exact(Order.RequestId, State.RequestId) || Order.Revision != State.ProjectionRevision ||
+            Order.ProjectionVersion != State.ProjectionVersion || Order.OptionIds.Num() != 2) { return false; }
+        const TCHAR* Labels[] = {
+            TEXT("X 1.00   Y 17.00\n2 attacks   /   5 visible   /   4 in range"),
+            TEXT("X 1.00   Y 15.20\n2 attacks   /   5 visible   /   2 in range")
+        };
+        if (Exact(State.Options[0].Label, State.Options[1].Label)) { return false; }
         for (int32 I = 0; I < 2; ++I)
         {
             const auto& Option = State.Options[I];
-            if (!State.HasAvailableOption(Option.Id) || !Exact(Option.Label, Option.Id) ||
-                !Exact(State.FiniteOptionLabel(I), Option.Id) || !Option.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
+            if (!State.HasAvailableOption(Option.Id) || !Exact(Option.Id, Order.OptionIds[I]) ||
+                (!Exact(Option.Label, Labels[0]) && !Exact(Option.Label, Labels[1])) ||
+                !Exact(State.FiniteOptionLabel(I), Option.Label) || !Option.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
                 Option.Id.Len() != 29) { return false; }
             for (int32 J = 13; J < Option.Id.Len(); ++J)
             {
                 if (!FChar::IsHexDigit(Option.Id[J]) || FChar::IsUpper(Option.Id[J])) { return false; }
             }
-            if (Step == EStep::ResultB) { GroupIds.Add(Option.Id); }
-            else if (!GroupIds.IsValidIndex(I) || !Exact(GroupIds[I], Option.Id)) { return false; }
+            if (Step == EStep::ResultB) { InitialGroups.Add(Option); }
+            else if (!InitialGroups.IsValidIndex(I) || !Exact(InitialGroups[I].Id, Option.Id) ||
+                !Exact(InitialGroups[I].Label, Option.Label)) { return false; }
         }
         return true;
     }
@@ -298,7 +310,7 @@ private:
     int32 ExpectedReads = 0;
     TSharedPtr<const FLiveCoreShootingOffer> Held;
     FLiveCoreShootingReview Review, Stale;
-    TArray<FString> GroupIds;
+    TArray<FLiveCoreOption> InitialGroups;
 };
 }
 

@@ -61,6 +61,7 @@ struct FLiveCoreOption
     bool bRequiresAbilityModes = false;
     bool bRequiresUnshakeable = false;
     bool bRequiresHeroicCharge = false;
+    bool bRequiresScoutGroup = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -640,6 +641,9 @@ struct FLiveCoreWeaponGroups
     FString RequestId;
     int64 Revision = -1;
     TArray<FString> OptionIds;
+    FString SessionId, ViewerId;
+    uint64 ProjectionVersion = 0;
+    TArray<FString> OptionLabels;
 };
 
 struct FLiveCoreShot

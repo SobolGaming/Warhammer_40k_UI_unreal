@@ -46,7 +46,7 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -ne 321 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+if ($taskExpected.Count -ne 322 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P5-BSH2 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
@@ -79,12 +79,12 @@ $exe = (Get-Content -LiteralPath ./.local/p5border494-client-executable.txt -Raw
 ## P5-BSH2-V1 — Inspect the groups
 
 1. At 1201 × 721 open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without ordering controls. Hand off through the privacy curtain and choose **Ready** for B.
-2. Check that the two Normal rifle choices distinguish the bearers at X 1, Y 17 and X 1, Y 15.2. Inspect both positions on the board. Verify that inspecting either model submits nothing.
+2. Check that the two Normal rifle choices distinguish the bearers at X 1, Y 17 and X 1, Y 15.2. Click each corresponding blue token on the board and compare its Model Inspector position with the group label. Use the wheel to zoom if needed. Verify that inspecting either model submits nothing.
 3. Refresh and check both groups. Hand back to A, verify the curtain and A’s waiting state, then return to B. Check both groups are still available with zero accepted actions.
 
 ## P5-BSH2-V2 — Fire one rifle first
 
-1. Select the group at X 1, Y 17 once. Check the Session tab for one accepted, committed command and HTTP 200. Inspect the first hit roll and the pending reroll. Do not answer it.
+1. Select the group at X 1, Y 17 once. Check the Session tab for one accepted, committed command and HTTP 200. Check the first hit die, Keep die and Command Re-roll (1 CP). Compare the displayed die with the first value in the verification output below. Do not answer it.
 2. Check 2 CP and 0 VP each, ten placed Scouts and four models unplaced. Hand back to A through the curtain and check A waits on B.
 3. Close normally. In terminal 2 verify both public histories. Stop the server with Enter in terminal 1.
 

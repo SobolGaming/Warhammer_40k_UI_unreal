@@ -14,6 +14,8 @@ A can then [review Unshakeable Opponents](docs/development/p5-command-stratagem-
 
 For [B’s Normal Scout declaration](docs/development/p5-b-shooting-494.md), B takes the turn after A moves the Scouts into range and ends Shooting. Select B’s eligible rifles, review the physical positions and confirm once. Leave the next group choice unanswered for the check.
 
+After [declaring two rifles](docs/development/p5-b-order-494.md), B can pick the first weapon group by bearer position. Choosing the group sends it immediately. Check the hit roll before answering the reroll offer.
+
 **[Strategic Reserves squads](docs/development/p4-reserve-squad-494.md)** on Core 49.4.0 can enter directly in round two when Core offers only Strategic Reserves. Select the unit and **Ingress**. Pick or type a ground position and facing for each of the two to five circular models, check the preview and confirm once. Core checks the edge distance and group placement.
 
 **[Group arrivals](docs/development/p4-reserve-arrivals-494.md)** verify a three-model group from Strategic Reserves in round two of a 49.4.0 game. Select an offered method, enter positions and facing in the order shown, then review and confirm once. Core decides whether the group can arrive.
