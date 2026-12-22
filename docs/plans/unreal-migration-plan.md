@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 680, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 681, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated Unreal decline.
-- [ ] **P5-RAPID1-V1 — Choose a reaction.** [Open the prepared game](../development/p5-rapid-ingress-494.md#dedicated-game) as A. Check the two choices, B’s waiting state and the private handoff. Choose Fire Overwatch first and decline. Verify Rapid Ingress is offered to A.
-- [ ] **P5-RAPID1-V2 — Decline for free.** [Review and cancel](../development/p5-rapid-ingress-494.md#p5-rapid1-v2--decline-for-free). Verify that Refresh and handoff clear the review. Confirm once. Check HTTP 200, unchanged points, the vehicle still in reserve and both histories at B’s unanswered Shooting.
+- [x] **P5-RAPID1-V1 — Choose a reaction.** [Open the prepared game](../development/p5-rapid-ingress-494.md#dedicated-game) as A. Check the two choices, B’s waiting state and the private handoff. Choose Fire Overwatch first and decline. Verify Rapid Ingress is offered to A.
+- [x] **P5-RAPID1-V2 — Decline for free.** [Review and cancel](../development/p5-rapid-ingress-494.md#p5-rapid1-v2--decline-for-free). Verify that Refresh and handoff clear the review. Confirm once. Check HTTP 200, unchanged points, the vehicle still in reserve and both histories at B’s unanswered Shooting.
 
 Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-rapid-ingress-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.4.0. A has one vehicle in Strategic Reserves. This covers a free decline after Overwatch. Paid deployment, command point spending, other reactions and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,011,369,222 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid494\510dae2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-RAPID1-V1 and P5-RAPID1-V2 passed](evidence/2026-12-22-p5rapid494-visible.json) using Computer Use from 14:40:44 to 14:43:45 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `510dae2` at checkpoint `06f4138` with a separate Core 49.4.0 host. Both reaction choices survived Refresh and private handoffs. B could only wait. A selected Fire Overwatch first and declined it directly. Core confirmed both choices, then showed the 1 CP base cost and a free Rapid Ingress decline. Cancel, Refresh and private handoff discarded A’s review. B had no response. B’s header omitted round, turn and actor during the Rapid Ingress offer only. Restore these public labels with the vehicle target work. Both histories verified the unchanged offer at 38 decisions. A confirmed one free decline. Session showed HTTP 200, accepted and committed. B’s first Shooting choice remained unanswered with 13 models placed, the vehicle in reserve and 4 CP and 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 34 screenshots. No owner retest is required.
 
 ## P5-RESERVE1 — Declare a carbine or heavy cannon attack after arriving from reserves
 

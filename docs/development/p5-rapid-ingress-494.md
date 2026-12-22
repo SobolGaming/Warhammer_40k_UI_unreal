@@ -102,6 +102,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5rapid494-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5rapid494-native.json) and [P5-RAPID1-V1 and V2](../plans/evidence/2026-12-22-p5rapid494-visible.json) passed. Reproduction is optional.
+
 ## P5-RAPID1-V1 — Choose a reaction
 
 1. Open as A. Verify the two choices are **Fire Overwatch first** and **Rapid Ingress first**. Refresh and check their order. Hand off, check the privacy screen, enter B and check that B waits. Return to A through the privacy screen.
