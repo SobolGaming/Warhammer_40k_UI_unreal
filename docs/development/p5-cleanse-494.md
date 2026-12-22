@@ -86,6 +86,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5cleanse494-client-executable.txt -Ra
 
 A separate Core-only game returned HTTP 409 when A tried to start Fixed Cleanse with no other unit deployed. Both players retained their previous request and revision. [Core issue #881](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) records the reproduction. A separate game accepted Continue to shooting. The client must not infer a score or resubmit an uncertain action.
 
+[Automated checks](../plans/evidence/2026-12-22-p5cleanse494-native.json) and [P5-ACT1-V1 and V2](../plans/evidence/2026-12-22-p5cleanse494-visible.json) passed. Reproduction is optional.
+
 ## P5-ACT1-V1 — Check the Scout opportunity
 
 1. Enter the printed session ID and open as A. Check round one, A’s Shooting phase, 1 CP and 0 VP each. Find **Continue to shooting** with **Skip Cleanse** and **Start Cleanse** with the Scout unit and Expansion Objective 1. Leave both untouched.

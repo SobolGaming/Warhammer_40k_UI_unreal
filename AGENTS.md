@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-ACT1** on `codex/p5-cleanse-494` from PR #154 merge `4ff35c4`. Follow [Fixed Cleanse before Shooting on Core 49.4](docs/development/p5-cleanse-494.md). Keep 49.3.0 as default. Preserve issued choices. Stop at A’s unanswered Shooting unit choice.
+Completed **[P5-ACT1 / PR #155](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/155)** on `codex/p5-cleanse-494` from PR #154 merge `4ff35c4`. Follow [Fixed Cleanse before Shooting on Core 49.4](docs/development/p5-cleanse-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at A’s unanswered Shooting unit choice. [1733 checks](docs/plans/evidence/2026-12-22-p5cleanse494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-22-p5cleanse494-visible.json) passed. No owner retest is required.
 
 Completed **[P2-PRESET1 / PR #154](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/154)** on `codex/p2-warlord-preset-494` from PR #153 merge `588e9e0`. Follow [Create a Two Warlords game on Core 49.4](docs/development/p2-warlord-preset-494.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at A’s unanswered Coterie pledge quantity. [1720 checks](docs/plans/evidence/2026-12-22-p2warlord494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-22-p2warlord494-visible.json) passed. No owner retest is required.
 

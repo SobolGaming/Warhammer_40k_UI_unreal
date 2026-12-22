@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 617, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 618, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -23,8 +23,8 @@ A separate Core-only game returned HTTP 409 when A tried to start Fixed Cleanse 
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Cleanse game.
-- [ ] **P5-ACT1-V1 — Inspect the opportunity.** Verify both labels, the unit, objective and unchanged 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
-- [ ] **P5-ACT1-V2 — Continue to Shooting.** Use Continue once. Check HTTP 200, accepted and committed. Confirm A can select a shooter, no action started and both histories agree. Verify another handoff and refresh without selecting anything.
+- [x] **P5-ACT1-V1 — Inspect the opportunity.** Verify both labels, the unit, objective and unchanged 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
+- [x] **P5-ACT1-V2 — Continue to Shooting.** Use Continue once. Check HTTP 200, accepted and committed. Confirm A can select a shooter, no action started and both histories agree. Verify another handoff and refresh without selecting anything.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-cleanse-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. Fixed Cleanse for A’s Scouts at Expansion Objective 1, continuing to Shooting. Starting the action, scoring, other objectives, Tactical missions and Linux remain unverified.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,007,225,351 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5cleanse494\cec41aa\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ACT1-V1 and P5-ACT1-V2 passed](evidence/2026-12-22-p5cleanse494-visible.json) using Computer Use from 06:15:27 to 06:17:05 UTC on 2026-12-22. The first launch failed its process ownership check before UI input. Cleanup then identified and stopped the owned game. The host stopped normally. Codex launched a fresh session using the same Windows x64 copy built from `cec41aa` at checkpoint `fce9a27` with a separate Core 49.4.0 host. A saw Continue to shooting with Skip Cleanse and Start Cleanse with CORE Intercessor-like Infantry at Expansion Objective 1. Refresh and a private handoff to B and back kept both choices with zero submissions. B saw a waiting panel and B’s own missions. One click on Continue advanced A from revision 115 to 118. Session showed HTTP 200, one accepted action and accepted=true, committed=true. After another private handoff B waited, A regained the unanswered Scout shooter choice and refresh kept the same positions, ten placed, four unplaced, 1 CP and 0 VP each. The per-view accepted counter reset on handoff. No mission action started. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 19 screenshots. No owner retest is required.
 
 ## P2-PRESET1 — Create a fresh Two Warlords game from the player menu
 
