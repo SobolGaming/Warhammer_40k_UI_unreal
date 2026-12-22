@@ -72,6 +72,8 @@ def fixture(viewer):
         request = dict(who, payload=payload, options=[dict(option_id=k, payload=v) for k, v in choices.items()])
         if not initial:
             add("decision_requested", request)
+            if kind == check.pledge.ORDER:
+                add("battle_round_start_faction_rule_requested", dict(who, game_id=GAME, battle_round=1))
         result = dict(who, selected_option_id=choice, result_id=key + "-result", payload=proposal or choices[choice])
         add("decision_recorded", dict(request=request, result=result, record_id=key + "-record"))
         return request, dict(source_decision_record_id=key + "-record", source_decision_request_id=key,
@@ -232,6 +234,25 @@ class WarlordTests(unittest.TestCase):
             for kind in ("decision_recorded", "reserve_unit_declared", "command_points_gained"):
                 with self.subTest(extra=kind), patch.dict(automatic, event_type=kind), self.assertRaises(SystemExit):
                     self.run_mode("--verify")
+
+    def test_round_start_notices_for_both_viewers(self):
+        self.run_mode("--prepare")
+        for viewer, data in self.players.items():
+            order, pledge_notice = [event for event in data.events
+                                    if event["event_type"] == "battle_round_start_faction_rule_requested"]
+            for event, other in ((order, pledge_notice), (pledge_notice, order)):
+                # Preserve the event count and sequence so only the missing notice fails.
+                payload = event["payload"]
+                kind = payload["decision_type"]
+                with self.subTest(viewer=viewer, missing=kind), patch.dict(event, event_type="timing_window_opened"), \
+                        self.assertRaises(SystemExit):
+                    self.run_mode("--verify")
+                for key, bad in (("request_id", other["payload"]["request_id"]),
+                                 ("decision_type", other["payload"]["decision_type"]),
+                                 ("actor_id", B), ("game_id", "wrong"), ("battle_round", True)):
+                    with self.subTest(viewer=viewer, kind=kind, field=key), patch.dict(payload, {key: bad}), \
+                            self.assertRaises(SystemExit):
+                        self.run_mode("--verify")
 
     def test_both_histories_and_stop_boundary(self):
         self.run_mode("--prepare")

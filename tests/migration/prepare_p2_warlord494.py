@@ -190,8 +190,19 @@ def check_events(events, old, view):
     viewer, game = old["viewer"], view["game_id"]
     keys = [view["pending_decision"]["request_id"]]
 
+    def round_start(kind, key):
+        notice = take(queue, "battle_round_start_faction_rule_requested")
+        expected = dict(game_id=game, actor_id=A, battle_round=1, decision_type=kind, request_id=key)
+        require(digest(notice) == digest(expected), "wrong round-start notice")
+
     def decision(actor, kind, choice, initial=False):
-        asked = old["decision"] if initial else digest(take(queue, "decision_requested"))
+        if initial:
+            asked = old["decision"]
+        else:
+            issued = take(queue, "decision_requested")
+            asked = digest(issued)
+            if kind == pledge.ORDER:
+                round_start(kind, issued["request_id"])
         record = take(queue, "decision_recorded")
         req = record["request"]
         keys.extend([req["request_id"], record["record_id"], record["result"]["result_id"]])
@@ -237,11 +248,9 @@ def check_events(events, old, view):
     decision(A, pledge.ORDER, None)
     require(pledge.co.fight.distinct(keys) and digest(take(queue, "decision_requested")) == digest(
             fresh.decision(view["pending_decision"])), "duplicate identity or stale pledge")
-    notice = take(queue, "battle_round_start_faction_rule_requested")
-    expected = dict(game_id=game, actor_id=A, battle_round=1, decision_type=pledge.QUANTITY, request_id=keys[0])
-    require(not queue and digest(notice) == digest(expected)
-            and [e["event_type"] for e in events[-3:]] == ["decision_recorded", "decision_requested",
-                                                         "battle_round_start_faction_rule_requested"],
+    round_start(pledge.QUANTITY, keys[0])
+    require(not queue and [e["event_type"] for e in events[-3:]] == [
+                "decision_recorded", "decision_requested", "battle_round_start_faction_rule_requested"],
             "expected an unanswered pledge immediately after sequencing")
 
 
