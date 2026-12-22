@@ -649,7 +649,11 @@ public:
                     if (LiveCoreProtocol::CanDeclineInsaneBravery(V))
                     { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Insane Bravery")); }
                     if (LiveCoreProtocol::CanDeclineRapidIngress(V))
-                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Rapid Ingress")); }
+                    {
+                        if (ReviewingStratagem.MatchesRapidIngress(V)) { return FText::FromString(TEXT("Review Rapid Ingress")); }
+                        return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Rapid Ingress"));
+                    }
+                    if (V.RapidPlacement) { return FText::FromString(TEXT("Rapid Ingress   /   Placement pending")); }
                     if (V.HeroicIntervention)
                     {
                         if (ReviewingStratagem.MatchesIntoTheFray(V)) { return FText::FromString(TEXT("Review Into the Fray")); }
@@ -784,12 +788,27 @@ public:
                                 TEXT("B's Command phase. Insane Bravery automatically passes a Battle-shock test for a base cost of %d CP.\n")
                                 TEXT("Only the free decline is available here."), Offer.BaseCost));
                         }
+                        case ELiveCoreDecisionPresentation::RapidIngressPlacement:
+                            return FText::FromString(TEXT("A spent 1 CP on CORE Vehicle Monster. It remains in Strategic Reserves.\n")
+                                TEXT("A must place it before B can continue. This client cannot submit that placement."));
                         case ELiveCoreDecisionPresentation::RapidIngress:
                             if (!LiveCoreProtocol::CanDeclineRapidIngress(Value)) { return FText::GetEmpty(); }
+                            if (ReviewingStratagem.MatchesRapidIngress(Value))
+                            {
+                                return FText::FromString(TEXT("Propose CORE Vehicle Monster from Strategic Reserves?\n")
+                                    TEXT("If Core accepts, you spend 1 CP now, before placement.\n")
+                                    TEXT("Placement is required. This client cannot submit it. The game will stop here."));
+                            }
                             if (ReviewingStratagem.Matches(Value))
                             {
                                 return FText::FromString(TEXT("Decline Rapid Ingress for this window?\n")
                                     TEXT("You spend 0 CP and bring in no unit. Cancel to go back."));
+                            }
+                            if (LiveCoreProtocol::ReviewableRapidIngress(Value))
+                            {
+                                return FText::FromString(TEXT("End of B's Movement. Decline for free or propose CORE Vehicle Monster.\n")
+                                    TEXT("Core checks the target. Acceptance spends 1 CP before a required placement ")
+                                    TEXT("this client cannot submit."));
                             }
                             return FText::FromString(FString::Printf(
                                 TEXT("End of B's Movement. A may decline for 0 CP.\n")
@@ -2632,19 +2651,23 @@ public:
 
     FLiveCoreStratagemReview ReviewingStratagem;
 
-    enum class EStratagemAction : uint8 { Review, ReviewFray, Cancel, Confirm, ConfirmFray, Decline };
+    enum class EStratagemAction : uint8 { Review, ReviewFray, ReviewRapid, Cancel, Confirm, ConfirmFray, ConfirmRapid, Decline };
 
     FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
             (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanReviewDecline(State())))
         { return FReply::Handled(); }
-        const bool bConfirm = Action == EStratagemAction::Confirm || Action == EStratagemAction::ConfirmFray;
+        if ((Action == EStratagemAction::ReviewRapid || Action == EStratagemAction::ConfirmRapid) && Page != EPage::Orders)
+        { return FReply::Handled(); }
+        const bool bConfirm = Action == EStratagemAction::Confirm || Action == EStratagemAction::ConfirmFray ||
+            Action == EStratagemAction::ConfirmRapid;
         if ((bConfirm || Action == EStratagemAction::Cancel) != ReviewingStratagem.Matches(State()))
         { return FReply::Handled(); }
         if (bConfirm)
         {
-            if ((Action == EStratagemAction::ConfirmFray) != ReviewingStratagem.MatchesIntoTheFray(State()))
+            if ((Action == EStratagemAction::ConfirmFray) != ReviewingStratagem.MatchesIntoTheFray(State()) ||
+                (Action == EStratagemAction::ConfirmRapid) != ReviewingStratagem.MatchesRapidIngress(State()))
             { return FReply::Handled(); }
             ReviewingStratagem.Confirm(*Scene->Session);
             return FReply::Handled();
@@ -2657,6 +2680,10 @@ public:
             return FReply::Handled();
         }
         if (Action == EStratagemAction::Cancel) { ReviewingStratagem.Cancel(); }
+        else if (Action == EStratagemAction::ReviewRapid)
+        {
+            if (!ReviewingStratagem.BeginRapidIngress(State())) { return FReply::Handled(); }
+        }
         else if (Action == EStratagemAction::ReviewFray)
         {
             if (!ReviewingStratagem.BeginIntoTheFray(State())) { return FReply::Handled(); }
@@ -2692,9 +2719,12 @@ public:
                 // Keep Cancel in the slot used to open the review. Decline
                 // occupies the first slot when no paid target is available.
                 const bool bPaid = ReviewingStratagem.MatchesIntoTheFray(State());
-                const bool bCancelLast = !bPaid && LiveCoreProtocol::ReviewableIntoTheFray(State());
+                const bool bRapid = ReviewingStratagem.MatchesRapidIngress(State());
+                const bool bCancelLast = !bPaid && !bRapid && (LiveCoreProtocol::ReviewableIntoTheFray(State()) ||
+                    LiveCoreProtocol::ReviewableRapidIngress(State()));
                 if (!bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
                 if (bPaid) { Choice(TEXT("Confirm Into the Fray • 2 CP"), EStratagemAction::ConfirmFray, true); }
+                else if (bRapid) { Choice(TEXT("Confirm target • Spend 1 CP"), EStratagemAction::ConfirmRapid, true); }
                 else { Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true); }
                 if (bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
             }
@@ -2702,6 +2732,8 @@ public:
             {
                 if (LiveCoreProtocol::ReviewableIntoTheFray(State()))
                 { Choice(TEXT("Review Into the Fray • 2 CP"), EStratagemAction::ReviewFray, true); }
+                if (LiveCoreProtocol::ReviewableRapidIngress(State()))
+                { Choice(TEXT("Review target • 1 CP"), EStratagemAction::ReviewRapid, true); }
                 Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, false);
             }
             return;

@@ -1,0 +1,93 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "468450d874b295d39fe4d55b35689d9288b13ceb",
+  "criteria": "0606d02db9876ac5e2d15e9ef01f033ddbeacca2",
+  "runtimeSource": "388c456ca1f166461def8c791ea64c86af993e1d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1011919110,
+    "executableSha256": "7a04a919fd816651a282cb06a94ad5213a2dcd371d2e2d981b5957109ed2b7a9",
+    "inventory": {
+      "privatePath": ".local/development/p5rapid2-outside-copy.json",
+      "sha256": "8588b75ae565b754192391d14bb436289505897f3ddf8128ba7cd991fe6a6bdd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rapid2-package-result.json",
+      "sha256": "5ae94fb52be763fa60da1b9acd18692df89aee0d70aa0d017f7a3b16319b775b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c39ce4f38f2b3ef92cb2b295f6af73b0af7fbbc2",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5rapid2-visible-20261222T152527Z-aa4e6f69f5b34663a1032259378f92b0/result.json",
+    "sha256": "e8ef4c93a80d77b0de6095ffad4f2b7081483a807cd8d16870cd55ae7cd7df99"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T15:25:27.7433236Z",
+    "finishedUtc": "2026-12-22T15:27:48.2303493Z",
+    "gameLifetimeSeconds": 138.3725226,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 27,
+    "index": {
+      "privatePath": ".local/development/p5rapid2-visible-captures/index.json",
+      "sha256": "01ab02870c796163142b9cfd30b0b46fa93876f877cd722d2fdaa3848caaa4de"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5rapid2-screen-verify.json",
+    "sha256": "9c631b58b6252342e8120b3138ed51dfeb8f02639b248dc624fc54e073ff685a"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5rapid2-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T15:27:51.2870337Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5rapid2-visible-20261222T152527Z-aa4e6f69f5b34663a1032259378f92b0/native.log",
+    "sha256": "a26cc1b8014a7d55257f44612a00ce3c9d56a0d0a44b2006c874cae676d88166"
+  },
+  "closeMarkers": 1,
+  "P5-RAPID2-V1": "A’s free decline and 1 CP vehicle reviews showed separate costs and consequences. Both cancelled locally. Refresh and handoff cleared the paid confirmation. The privacy curtain hid A’s view. B waited with round 2, turn B and actor A displayed. Both histories still showed the original offer after 38 decisions, with 4 CP and 0 VP each.",
+  "P5-RAPID2-V2": "A confirmed the vehicle once. Session reported HTTP 200, accepted and committed. The HUD showed A at 3 CP and B at 4 CP with 0 VP each. A still had one reserve and 13 models remained on the board. Refresh and handoff preserved the mandatory placement. B waited and A had no placement or repeat-payment control. Both histories stopped at decision 39.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. One reserve vehicle for A during B’s second Movement phase. Confirmation spends 1 CP. Placement is still read-only. Use a disposable game. Other targets, additional reactions and Linux verification remain open.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T152207Z-1f0f87a25ede4dfbac2df3d83e84564a/stderr.log",
+      "sha256": "845ab782c860f46831808a54233ee160c2ff480216a6141c7b9bb40dc147a815"
+    }
+  }
+}

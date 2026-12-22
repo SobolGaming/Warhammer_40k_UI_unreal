@@ -28,6 +28,20 @@ struct FLiveCoreStratagemBinding
     FLiveCoreStratagemTarget Target;
 };
 
+// The target proposal and the subsequent placement have different request IDs.
+// Never retain a placement payload, pose or editable draft here.
+struct FLiveCoreRapidBinding
+{
+    FLiveCoreStratagemBinding Proposal;
+    FString ModelId, Window;
+};
+
+struct FLiveCoreRapidPlacement
+{
+    FString TargetRequest, Window, UnitId, ModelId;
+    FString RequestId, Hash, Cursor;
+};
+
 struct FLiveCoreFrayBinding
 {
     struct FMember
@@ -4647,7 +4661,8 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
 
 // Mirror each player's A1, B1 and (after both arrivals) A2 and B2 Command grants.
 // The balance alone also fits other turn orders or a spend and refund.
-bool ScoutCommandGrants(const TSharedPtr<FJsonObject>& Projection, int32 ExpectedCount)
+bool ScoutCommandGrants(const TSharedPtr<FJsonObject>& Projection, int32 ExpectedCount,
+    const TSharedPtr<FJsonObject>& IngressUse = {})
 {
     constexpr const TCHAR* Sources[] = {
         TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"),
@@ -4666,8 +4681,24 @@ bool ScoutCommandGrants(const TSharedPtr<FJsonObject>& Projection, int32 Expecte
         const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
         FString Player;
         if (!String(Ledger, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
-            !Array(Ledger, TEXT("transactions"), Grants) || Grants->Num() != ExpectedCount) { return false; }
-        for (int32 I = 0; I < Grants->Num(); ++I)
+            !Array(Ledger, TEXT("transactions"), Grants)) { return false; }
+        const bool bSpent = IngressUse && Exact(Player, TEXT("player-a"));
+        if (Grants->Num() != ExpectedCount + (bSpent ? 1 : 0)) { return false; }
+        if (bSpent)
+        {
+            const auto Debit = Grants->Last()->Type == EJson::Object ? Grants->Last()->AsObject() : nullptr;
+            FString Id, Source;
+            bool bExempt;
+            if (!String(Debit, TEXT("transaction_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
+                !IsString(IngressUse, TEXT("command_point_transaction_id"), *Id) ||
+                !String(Debit, TEXT("source_id"), Source) || !SafeId(Source) || Exact(Source, Id) ||
+                !IsString(IngressUse, TEXT("use_id"), *Source) || !IsString(Debit, TEXT("player_id"), *Player) ||
+                !IsString(Debit, TEXT("source_kind"), TEXT("stratagem_spend")) || !MatchesInteger(Debit, TEXT("battle_round"), 2) ||
+                !Boolean(Debit, TEXT("cap_exempt"), bExempt) || bExempt || !IsMinusOne(Debit, TEXT("amount")) ||
+                Debit->Values.Num() != 7) { return false; }
+            Seen.Add(Id);
+        }
+        for (int32 I = 0; I < ExpectedCount; ++I)
         {
             const auto& Value = (*Grants)[I];
             if (Value->Type != EJson::Object) { return false; }
@@ -5240,12 +5271,12 @@ bool StratagemInteraction(const TSharedPtr<FJsonObject>& Projection, const TShar
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
 }
 
-bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
-    const FLiveCoreState& State, const FDeclinePattern& Pattern, LiveCoreProtocol::ECoreProfile Profile, bool& bComplete)
+// Both viewers see the reaction envelope. Submission still requires the acting viewer.
+bool MatchesReactionWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const FLiveCoreState& State, const FString& Actor, const FDeclinePattern& Pattern, bool& bComplete)
 {
     const auto& [Phase, Step, TriggerKind, Stratagem, SourceRule, TargetPolicy, DescriptorId] = Pattern;
     const bool bIngress = &Pattern == &IngressWindow;
-    if ((&Pattern == &HeroicWindow || bIngress) && !StratagemBoard(Projection, State)) { return false; }
     const bool bOverwatch = &Pattern == &OverwatchWindow;
     const auto Payload = Object(Pending, TEXT("payload"));
     const auto Parent = Object(Payload, TEXT("parent"));
@@ -5259,7 +5290,6 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     const auto Reaction = Object(Payload, TEXT("reaction_window"));
     const auto Timing = Object(Reaction, TEXT("timing_window"));
     const auto Descriptor = Object(Timing, TEXT("descriptor"));
-    const FString& Viewer = State.ViewerPlayerId;
     const auto IsTrue = [](const TSharedPtr<FJsonObject>& Source, const TCHAR* Name)
     {
         bool Value = false;
@@ -5269,9 +5299,9 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     bool bDisabled = true, bEnumerable = true;
     if (!IsTrue(Payload, TEXT("declinable")) || !IsTrue(Handler, TEXT("declinable")) ||
         !IsTrue(Payload, TEXT("interrupts_parent")) || !IsTrue(Reaction, TEXT("blocks_parent")) ||
-        !ExactStrings(Reaction, TEXT("eligible_player_ids"), {*Viewer}) ||
+        !ExactStrings(Reaction, TEXT("eligible_player_ids"), {*Actor}) ||
         State.RequestId.TrimStartAndEnd().IsEmpty() || !IsString(Proposal, TEXT("request_id"), *State.RequestId) ||
-        !IsString(Proposal, TEXT("actor_id"), *Viewer) || !IsString(Proposal, TEXT("decision_type"), *State.RequestType) ||
+        !IsString(Proposal, TEXT("actor_id"), *Actor) || !IsString(Proposal, TEXT("decision_type"), *State.RequestType) ||
         !IsString(Proposal, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) ||
         !Null(Proposal, TEXT("target_binding")) || !Null(Proposal, TEXT("effect_selection")) ||
         !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
@@ -5289,9 +5319,9 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !IsString(Projection, TEXT("current_battle_phase"), Phase) ||
         !String(Projection, TEXT("game_id"), Game) || Game.TrimStartAndEnd().IsEmpty() ||
-        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Viewer) ||
+        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Actor) ||
         !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
-        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("trigger_kind"), TriggerKind) ||
+        !IsString(Context, TEXT("player_id"), *Actor) || !IsString(Context, TEXT("trigger_kind"), TriggerKind) ||
         !IsString(Parent, TEXT("phase"), Phase) ||
         !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
         !IsString(CatalogTiming, TEXT("trigger_kind"), TriggerKind) ||
@@ -5318,8 +5348,15 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
         Handler->Values.Num() == 2 && Parent->Values.Num() == 2 && Proposal->Values.Num() == 8 &&
         Reaction->Values.Num() == 3 && Timing->Values.Num() == 7 && Descriptor->Values.Num() == 6 &&
         Catalog->Values.Num() == 5 && CatalogTiming->Values.Num() == 3;
-    if (!bOverwatch && !bComplete) { return false; }
-    return StratagemInteraction(Projection, Pending, Profile, bOverwatch, bComplete);
+    return bOverwatch || bComplete;
+}
+
+bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const FLiveCoreState& State, const FDeclinePattern& Pattern, LiveCoreProtocol::ECoreProfile Profile, bool& bComplete)
+{
+    if ((&Pattern == &HeroicWindow || &Pattern == &IngressWindow) && !StratagemBoard(Projection, State)) { return false; }
+    return MatchesReactionWindow(Projection, Pending, State, State.ViewerPlayerId, Pattern, bComplete) &&
+        StratagemInteraction(Projection, Pending, Profile, &Pattern == &OverwatchWindow, bComplete);
 }
 
 bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy, bool bOncePerBattle = false)
@@ -5501,10 +5538,131 @@ TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBraveryOffer(const TSharedPt
     return Offer;
 }
 
-// A's free response needs no proposed target. Core determines whether to offer
-// this window, including the case where a discount changes affordability.
-TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngressOffer(const TSharedPtr<FJsonObject>& Pending,
-    const FString& SessionId, const FString& GameId, const FLiveCoreState& State)
+namespace Rapid
+{
+using FRow = TSharedPtr<FJsonObject>;
+constexpr const TCHAR* A = TEXT("player-a");
+constexpr const TCHAR* B = TEXT("player-b");
+constexpr const TCHAR* Placement = TEXT("submit_placement_proposal");
+
+// Recognize one public card in the dedicated game. The proposal does not enumerate
+// targets. Only Core decides legality, cost and when to continue B's Movement.
+bool Vehicle(const FRow& View, const FRow& Models, const FLiveCoreState& State, FString& Unit, FString& Model)
+{
+    if (!Exact(State.ViewerPlayerId, A) || State.UnplacedModelCount != 1 || State.Models.Num() != 13) { return false; }
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        if (!IsString(Row, TEXT("state"), TEXT("reserves"))) { continue; }
+        if (!MatchesUnitLocation(Row, ELiveCoreUnitLocation::Reserve, FString()) ||
+            !IsString(Object(Row, TEXT("state_context")), TEXT("reserve_kind"), TEXT("strategic_reserves")) ||
+            !IsString(Row, TEXT("owner_player_id"), A) || !String(Row, TEXT("rules_unit_instance_id"), Unit) ||
+            !SafeId(Unit) || !String(Row, TEXT("model_instance_id"), Model) || !SafeId(Model) || Unit == Model ||
+            !IsString(Row, TEXT("unit_instance_id"), *Unit)) { return false; }
+        const FReserveCards Cards(View);
+        const auto Card = Cards.Units.FindRef(Unit);
+        const auto Detail = Cards.Models.FindRef(Model);
+        return Cards.Matches(Unit, A, {Model}) &&
+            IsString(Card, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) &&
+            IsString(Card, TEXT("unit_display_name"), TEXT("CORE Vehicle Monster")) &&
+            IsString(Detail, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) &&
+            IsString(Detail, TEXT("model_profile_id"), TEXT("core-vehicle-monster")) &&
+            ExactStrings(Detail, TEXT("wargear_ids"), {TEXT("core-heavy-cannon")}) &&
+            MatchesInteger(Detail, TEXT("starting_wounds"), 12) && MatchesInteger(Detail, TEXT("wounds_remaining"), 12) &&
+            ConsistentUnitMembership(View, Models, TSet<FString>{Unit}, [&](const FRow& Member)
+            { return IsString(Member, TEXT("model_instance_id"), *Model); });
+    }
+    return false;
+}
+
+bool Payment(const FRow& View, const FRow& Context, const FLiveCoreRapidPlacement& Next, const FString& Result)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+    if (!Array(View, TEXT("public_stratagem_use_records"), Records) || Records->Num() != 1 ||
+        (*Records)[0]->Type != EJson::Object) { return false; }
+    const auto Use = (*Records)[0]->AsObject();
+    const auto Target = Object(Use, TEXT("target_binding"));
+    bool bResolved;
+    const FString Digest = OfferDigest(Use);
+    return !Digest.IsEmpty() && Exact(Digest, OfferDigest(Object(Context, TEXT("stratagem_use")))) &&
+        Use->Values.Num() == 23 && IsString(Use, TEXT("handler_id"), IngressWindow.SourceRule) &&
+        IsString(Use, TEXT("stratagem_id"), TEXT("rapid-ingress")) &&
+        IsString(Use, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:rapid-ingress")) &&
+        IsString(Use, TEXT("player_id"), A) && IsString(Use, TEXT("active_player_id"), B) &&
+        IsString(Use, TEXT("phase"), TEXT("movement")) && MatchesInteger(Use, TEXT("battle_round"), 2) &&
+        IsString(Use, TEXT("request_id"), *Next.TargetRequest) && IsString(Use, TEXT("result_id"), *Result) &&
+        IsString(Use, TEXT("selected_option_id"), TEXT("submit_parameterized_payload")) &&
+        IsString(Target, TEXT("target_kind"), TEXT("friendly_unit")) && IsString(Target, TEXT("target_player_id"), A) &&
+        IsString(Target, TEXT("target_unit_instance_id"), *Next.UnitId) && Target->Values.Num() == 3 &&
+        ExactStrings(Use, TEXT("targeted_unit_instance_ids"), {*Next.UnitId}) &&
+        ExactStrings(Use, TEXT("affected_unit_instance_ids"), {*Next.UnitId}) &&
+        MatchesInteger(Use, TEXT("command_point_cost"), 1) && ExactStrings(Use, TEXT("command_point_modifier_ids"), {}) &&
+        ExactStrings(Use, TEXT("command_point_modifier_source_ids"), {}) && Null(Use, TEXT("unresolved_reason")) &&
+        Boolean(Use, TEXT("effects_resolved"), bResolved) && bResolved &&
+        Null(Use, TEXT("effect_selection")) && Null(Use, TEXT("effect_payload")) && ScoutCommandGrants(View, 4, Use);
+}
+
+TSharedPtr<const FLiveCoreRapidPlacement> ReadPlacement(const FRow& Envelope, const FRow& View, const FRow& Pending,
+    const FRow& Models, const FLiveCoreState& State, const FString& Game)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto Reserve = Object(Context, TEXT("reserve_state"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    auto Next = MakeShared<FLiveCoreRapidPlacement>();
+    Next->RequestId = State.RequestId;
+    FString Result, Spatial;
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    const FString Digest = OfferDigest(Proposal);
+    if (!SafeId(Game) || !IsString(Envelope, TEXT("game_id"), *Game) ||
+        !String(Envelope, TEXT("projection_state_hash"), Next->Hash) || !FightHexId(Next->Hash) ||
+        !String(Envelope, TEXT("event_cursor"), Next->Cursor) || Next->Cursor.Len() != 64 || !SafeId(Next->Cursor) ||
+        !State.PublicPoints || State.PublicPoints->CommandA != 3 || State.PublicPoints->CommandB != 4 ||
+        !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
+        !IsString(View, TEXT("current_battle_phase"), TEXT("movement")) || !MatchesInteger(View, TEXT("battle_round"), 2) ||
+        !IsString(View, TEXT("active_player_id"), B) || !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
+        !Vehicle(View, Models, State, Next->UnitId, Next->ModelId) ||
+        !ScoringAlias(Next->RequestId, TEXT("view-request-")) || Pending->Values.Num() != 8 ||
+        !Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !IsString((*Options)[0]->AsObject(), TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
+        Digest.IsEmpty() || !Exact(Digest, OfferDigest(Object(View, TEXT("pending_proposal")))) ||
+        Payload->Values.Num() != 1 || Proposal->Values.Num() != 14 ||
+        !IsString(Proposal, TEXT("actor_id"), A) || !IsString(Proposal, TEXT("decision_type"), Placement) ||
+        !IsString(Proposal, TEXT("request_id"), *Next->RequestId) || !IsString(Proposal, TEXT("game_id"), *Game) ||
+        !MatchesInteger(Proposal, TEXT("battle_round"), 2) || !IsString(Proposal, TEXT("phase"), TEXT("movement")) ||
+        !IsString(Proposal, TEXT("unit_instance_id"), *Next->UnitId) ||
+        !IsString(Proposal, TEXT("proposal_kind"), TEXT("strategic_reserves_placement")) ||
+        !ExactStrings(Proposal, TEXT("placement_kinds"), {TEXT("strategic_reserves")}) ||
+        !Null(Proposal, TEXT("movement_phase_action")) || !String(Proposal, TEXT("spatial_context_hash"), Spatial) ||
+        !FightHexId(Spatial) || !String(Proposal, TEXT("source_decision_request_id"), Next->TargetRequest) ||
+        !ScoringAlias(Next->TargetRequest, TEXT("view-request-")) || Exact(Next->TargetRequest, Next->RequestId) ||
+        !String(Proposal, TEXT("source_decision_result_id"), Result) || !ScoringAlias(Result, TEXT("view-result-")) ||
+        !IsString(Context, TEXT("stratagem_handler_id"), IngressWindow.SourceRule) || Context->Values.Num() != 5 ||
+        !String(Object(Context, TEXT("stratagem_use")), TEXT("timing_window_id"), Next->Window) ||
+        !ScoringAlias(Next->Window, TEXT("view-window-")) ||
+        !ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Next->UnitId}) ||
+        !ExactStrings(Context, TEXT("model_instance_ids"), {*Next->ModelId}) ||
+        !IsString(Reserve, TEXT("unit_instance_id"), *Next->UnitId) || !IsString(Reserve, TEXT("player_id"), A) ||
+        !IsString(Reserve, TEXT("reserve_kind"), TEXT("strategic_reserves")) ||
+        !IsString(Reserve, TEXT("reserve_origin"), TEXT("declare_battle_formations")) ||
+        !IsString(Reserve, TEXT("status"), TEXT("in_reserves")) || !Null(Reserve, TEXT("arrived_battle_round")) ||
+        !Null(Reserve, TEXT("arrived_phase")) || !ExactStrings(Reserve, TEXT("embarked_unit_instance_ids"), {}) ||
+        !IsString(Board, TEXT("request_id"), *Next->RequestId) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Next->UnitId}) ||
+        !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Board, TEXT("measurement_overlays"), {}) ||
+        !ExactStrings(Board, TEXT("path_overlays"), {}) || !Payment(View, Context, *Next, Result)) { return {}; }
+    // Validate only the issued descriptor. Never expose an editable Deployment.
+    FLiveCoreDeploymentRequest Descriptor;
+    Descriptor.Action = ELiveCoreGroundAction::StrategicReserves;
+    Descriptor.UnitId = Next->UnitId;
+    if (!GroundInteraction(Pending, (*Options)[0]->AsObject(), Descriptor)) { return {}; }
+    return Next;
+}
+}
+
+bool MatchesRapidMetadata(const Rapid::FRow& Pending, const FString& GameId, const FString& RequestId,
+    const FString& Actor, FString& Window, int64& Cost)
 {
     const auto Payload = Object(Pending, TEXT("payload"));
     const auto Timing = Object(Object(Payload, TEXT("reaction_window")), TEXT("timing_window"));
@@ -5512,11 +5670,9 @@ TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngressOffer(const TSharedPtr<
     const auto Context = Object(Proposal, TEXT("context"));
     const auto Catalog = Object(Proposal, TEXT("catalog_record"));
     const auto Rule = Object(Catalog, TEXT("definition"));
-    const auto Spec = Object(Rule, TEXT("target_spec"));
-    FString Window, Record;
-    int64 Cost = 0;
-    if (!SafeId(GameId) || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
-        !Exact(State.ViewerPlayerId, TEXT("player-a")) || !IsString(Context, TEXT("active_player_id"), TEXT("player-b")) ||
+    FString Record;
+    if (!SafeId(GameId) || !ScoringAlias(RequestId, TEXT("view-request-")) ||
+        !Exact(Actor, Rapid::A) || !IsString(Context, TEXT("active_player_id"), Rapid::B) ||
         !MatchesInteger(Context, TEXT("battle_round"), 2) || Context->Values.Num() != 7 ||
         !String(Context, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) ||
         !Null(Timing, TEXT("trigger_event_id")) || !String(Catalog, TEXT("record_id"), Record) ||
@@ -5530,11 +5686,37 @@ TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngressOffer(const TSharedPtr<
         !IsString(Rule, TEXT("effect_descriptor"), TEXT("Your unit makes an Ingress Move (20.04).")) ||
         !IsString(Rule, TEXT("restrictions_descriptor"), TEXT("You cannot use this stratagem during the first battle round.")) ||
         !Null(Rule, TEXT("effect_payload")) || !Null(Object(Rule, TEXT("timing")), TEXT("timing_window_id")) ||
-        !PaidStratagemPolicy(Object(Rule, TEXT("restriction_policy"))) || !ExactStrings(Rule, TEXT("eligible_roll_types"), {}) ||
+        !PaidStratagemPolicy(Object(Rule, TEXT("restriction_policy"))) || !ExactStrings(Rule, TEXT("eligible_roll_types"), {})) { return false; }
+    return true;
+}
+
+// A's free response needs no proposed target. Core determines whether to offer
+// this window, including the case where a discount changes affordability.
+TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngressOffer(const Rapid::FRow& View,
+    const Rapid::FRow& Pending, const Rapid::FRow& Models, const FString& SessionId, const FString& GameId,
+    const FLiveCoreState& State)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto Catalog = Object(Proposal, TEXT("catalog_record"));
+    const auto Rule = Object(Catalog, TEXT("definition"));
+    const auto Spec = Object(Rule, TEXT("target_spec"));
+    FString Window;
+    int64 Cost = 0;
+    if (!MatchesRapidMetadata(Pending, GameId, State.RequestId, State.ViewerPlayerId, Window, Cost) ||
         !ExactStrings(Spec, TEXT("required_keywords"), {}) || !ExactStrings(Spec, TEXT("required_keywords_any"), {}) ||
         !ExactStrings(Spec, TEXT("required_faction_keywords"), {}) || !ExactStrings(Spec, TEXT("excluded_keywords"), {}) ||
         !ExactStrings(Spec, TEXT("excluded_faction_keywords"), {}) || Spec->Values.Num() != 8) { return {}; }
     auto Offer = MakeShared<FLiveCoreRapidIngressOffer>();
+    FString Unit, Model;
+    if (Exact(State.SessionId, SessionId) && State.PublicPoints && State.PublicPoints->CommandA == 4 && State.PublicPoints->CommandB == 4 &&
+        ExactStrings(View, TEXT("public_stratagem_use_records"), {}) && ScoutCommandGrants(View, 4) &&
+        Rapid::Vehicle(View, Models, State, Unit, Model))
+    {
+        Offer->Reserve = MakeShared<FLiveCoreRapidBinding>(FLiveCoreRapidBinding{
+            {Context, Catalog, {Unit, static_cast<int32>(Cost)}}, Model, Window});
+    }
     Offer->SessionId = SessionId;
     Offer->ViewerId = State.ViewerPlayerId;
     Offer->RequestId = State.RequestId;
@@ -13592,14 +13774,29 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
         else if (!Consistent(Proposal)) { return {}; }
         bool bInterrupt = false;
         Boolean(Payload, TEXT("interrupts_parent"), bInterrupt);
-        if (bInterrupt || (Field(Payload, TEXT("reaction_window")) && !Null(Payload, TEXT("reaction_window"))))
+        const auto Reaction = Object(Payload, TEXT("reaction_window"));
+        const auto Timing = Object(Reaction, TEXT("timing_window"));
+        const auto Descriptor = Object(Timing, TEXT("descriptor"));
+        const auto Rule = Object(Object(Proposal, TEXT("catalog_record")), TEXT("definition"));
+        if (IsString(Descriptor, TEXT("source_rule_id"), IngressWindow.SourceRule) ||
+            IsString(Descriptor, TEXT("descriptor_id"), IngressWindow.DescriptorId) ||
+            IsString(Rule, TEXT("handler_id"), IngressWindow.SourceRule) ||
+            IsString(Rule, TEXT("stratagem_id"), IngressWindow.Stratagem))
         {
-            const auto Reaction = Object(Payload, TEXT("reaction_window"));
-            const auto Timing = Object(Reaction, TEXT("timing_window"));
+            // The public Rapid Ingress window has null metadata and no trigger payload.
+            // Validate all three proposal copies even when this viewer has no response controls.
+            bool bComplete = false;
+            FString Window;
+            int64 Cost = 0;
+            if (Profile != ECoreProfile::Core494 || !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) ||
+                !MatchesReactionWindow(View, Pending, State, Actor, IngressWindow, bComplete) ||
+                !MatchesRapidMetadata(Pending, Game, State.RequestId, Actor, Window, Cost)) { return {}; }
+        }
+        else if (bInterrupt || (Field(Payload, TEXT("reaction_window")) && !Null(Payload, TEXT("reaction_window"))))
+        {
             FString WindowId;
             if (!Eligible(Reaction) || !String(Timing, TEXT("window_id"), WindowId) || WindowId.IsEmpty())
             { return {}; }
-            const auto Descriptor = Object(Timing, TEXT("descriptor"));
             const auto SameTurn = [&](const TSharedPtr<FJsonObject>& Copy)
             {
                 return IsString(Copy, TEXT("game_id"), *Game) && MatchesInteger(Copy, TEXT("battle_round"), Round) &&
@@ -13614,16 +13811,14 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
             };
             if (!SameTurn(Timing) || !Consistent(Descriptor) || !IsString(Descriptor, TEXT("phase"), *Phase) ||
                 !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), *Phase) ||
-                (State.RapidIngress ? !Null(Descriptor, TEXT("metadata")) :
-                    !SameTrigger(Object(Descriptor, TEXT("metadata"))))) { return {}; }
+                !SameTrigger(Object(Descriptor, TEXT("metadata")))) { return {}; }
             for (const auto& Copy : {Proposal, Object(Payload, TEXT("proposal_request")),
                      Object(Object(Payload, TEXT("handler_payload")), TEXT("proposal_request"))})
             {
                 const auto Context = Object(Copy, TEXT("context"));
                 if (!MatchesRequest(Copy) || !Consistent(Copy) || !SameTurn(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
                     !IsString(Context, TEXT("timing_window_id"), *WindowId) ||
-                    (State.RapidIngress ? Field(Context, TEXT("trigger_payload")).IsValid() :
-                        !SameTrigger(Object(Context, TEXT("trigger_payload"))))) { return {}; }
+                    !SameTrigger(Object(Context, TEXT("trigger_payload")))) { return {}; }
             }
         }
         else if (Field(Proposal, TEXT("context")) && !Consistent(Object(Proposal, TEXT("context")))) { return {}; }
@@ -13878,6 +14073,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OtherUnshakeable.Reset();
     Candidate.InsaneBravery.Reset();
     Candidate.RapidIngress.Reset();
+    Candidate.RapidPlacement.Reset();
     Candidate.HeroicIntervention.Reset();
     Candidate.HeroicCharge.Reset();
     Candidate.ResolveTargets.Reset();
@@ -14080,6 +14276,19 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("Incomplete offered DecisionRequest."); return false; }
             if (!bHasActor) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedActor; }
             else if (!Exact(Actor, ExpectedViewerPlayerId)) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor; }
+            else if (Profile == ECoreProfile::Core494 && Exact(Candidate.RequestType, Rapid::Placement) &&
+                ((IsString(P, TEXT("active_player_id"), Rapid::B) && Exact(Actor, Rapid::A)) ||
+                 IsString(Object(Object(P, TEXT("pending_proposal")), TEXT("context")),
+                     TEXT("stratagem_handler_id"), IngressWindow.SourceRule) ||
+                 IsString(Object(Object(Object(Pending, TEXT("payload")), TEXT("proposal_request")), TEXT("context")),
+                     TEXT("stratagem_handler_id"), IngressWindow.SourceRule)))
+            {
+                // A reaction is never an ordinary active-player arrival, even if its payment is malformed.
+                if (Parameterized && Exact(Candidate.SessionId, SessionId))
+                { Candidate.RapidPlacement = Rapid::ReadPlacement(O, P, Pending, Models, Candidate, ExpectedGameId); }
+                Candidate.DecisionPresentation = Candidate.RapidPlacement ? ELiveCoreDecisionPresentation::RapidIngressPlacement :
+                    ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
             else if (Exact(Candidate.RequestType, TEXT("submit_deployment_placement")) ||
                 Exact(Candidate.RequestType, TEXT("submit_redeploy_placement")) ||
                 Exact(Candidate.RequestType, TEXT("submit_scout_move")) ||
@@ -14166,7 +14375,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     if (bIngress)
                     {
-                        Candidate.RapidIngress = RapidIngressOffer(Pending, SessionId, ExpectedGameId, Candidate);
+                        Candidate.RapidIngress = RapidIngressOffer(P, Pending, Models, SessionId, ExpectedGameId, Candidate);
                         if (Candidate.RapidIngress) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::RapidIngress; }
                     }
                     else if (bCharge)
@@ -14649,6 +14858,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 else if (ShootingOptions)
                 { Candidate.ShootingDie = ReadShootingDie(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
             }
+            if (Candidate.RapidPlacement && !Candidate.BattleTurn)
+            {
+                Candidate.RapidPlacement.Reset();
+                Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
             if (Candidate.InsaneBravery && !Candidate.BattleTurn)
             {
                 Candidate.InsaneBravery.Reset();
@@ -14774,6 +14988,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OtherUnshakeable.Reset();
     State.InsaneBravery.Reset();
     State.RapidIngress.Reset();
+    State.RapidPlacement.Reset();
     State.HeroicIntervention.Reset();
     State.HeroicCharge.Reset();
     State.ResolveTargets.Reset();
@@ -14857,6 +15072,16 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         // This is returned lifecycle status; an uncommitted result can retain older status.
         const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
         const auto LifecycleMessage = Field(Lifecycle, TEXT("message"));
+        if (Profile == ECoreProfile::Core494 && !bAdministrator && Candidate.bAccepted &&
+            Exact(Operation, TEXT("submit_parameterized_decision")) && Exact(ExpectedViewerPlayerId, Rapid::A) &&
+            IsString(Metadata, TEXT("session_state"), TEXT("active")) && Null(Metadata, TEXT("terminal_reason")) &&
+            IsString(Lifecycle, TEXT("status_kind"), TEXT("waiting_for_decision")) && IsString(Lifecycle, TEXT("stage"), TEXT("battle")) &&
+            IsString(Lifecycle, TEXT("actor_id"), Rapid::A) && IsString(Lifecycle, TEXT("decision_type"), Rapid::Placement))
+        {
+            String(Lifecycle, TEXT("pending_request_id"), Candidate.PlacementRequest);
+            String(Metadata, TEXT("projection_state_hash"), Candidate.PlacementHash);
+            String(Metadata, TEXT("event_cursor"), Candidate.PlacementCursor);
+        }
         if (!Null(Lifecycle, TEXT("message")) && (!LifecycleMessage.IsValid() || LifecycleMessage->Type != EJson::String ||
             !LifecycleMessage->TryGetString(Candidate.ReturnedLifecycleMessage) || Candidate.ReturnedLifecycleMessage.Len() > 4096))
         { OutError = TEXT("Returned lifecycle message is invalid or exceeds the display bound."); return false; }
@@ -15099,6 +15324,29 @@ bool CanDeclineRapidIngress(const FLiveCoreState& State)
         State.Options.IsEmpty() && !State.Deployment && !State.Melee && !State.Shooting;
 }
 
+const FLiveCoreStratagemTarget* ReviewableRapidIngress(const FLiveCoreState& State)
+{
+    const auto& Offer = State.RapidIngress;
+    const auto& Points = State.PublicPoints;
+    const auto& Turn = State.BattleTurn;
+    if (!CanDeclineRapidIngress(State) || !Offer->Reserve || State.RapidPlacement ||
+        State.Models.Num() != 13 || State.UnplacedModelCount != 1 || !State.ProjectionVersion ||
+        !Points || Points->CommandA != 4 || Points->CommandB != 4 || Points->Revision != Offer->Revision ||
+        Points->ProjectionVersion != Offer->ProjectionVersion || !Exact(Points->SessionId, Offer->SessionId) ||
+        !Exact(Points->ViewerPlayerId, Offer->ViewerId) || !Turn || Turn->Round != 2 ||
+        !Exact(Turn->TurnPlayerId, Rapid::B) || !Exact(Turn->ActorId, Rapid::A) ||
+        !Exact(Turn->ViewerId, Offer->ViewerId) || !Exact(Turn->SessionId, Offer->SessionId) ||
+        !Exact(Turn->RequestId, Offer->RequestId) || !Exact(Turn->RequestType, State.RequestType) ||
+        !Exact(Turn->Phase, State.Phase) || Turn->Presentation != State.DecisionPresentation ||
+        Turn->Revision != Offer->Revision || Turn->ProjectionVersion != Offer->ProjectionVersion) { return nullptr; }
+    const auto& Reserve = *Offer->Reserve;
+    const auto& Target = Reserve.Proposal.Target;
+    if (Target.Cost != 1 || !SafeId(Target.UnitId) || !IsString(Reserve.Proposal.Context, TEXT("game_id"), *Offer->GameId) ||
+        State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+        { return Model.Id == Reserve.ModelId || Model.PlacedUnitId == Target.UnitId; })) { return nullptr; }
+    return &Target;
+}
+
 bool CanReviewDecline(const FLiveCoreState& State)
 {
     return CanDeclineInsaneBravery(State) || CanDeclineRapidIngress(State) || CanDeclineHeroic(State);
@@ -15189,6 +15437,12 @@ FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffe
 {
     if (!ReviewableStratagem(State) || State.CurrentDecline().Get() != &Offer || !SafeId(CommandId)) { return {}; }
     return BoundStratagemCommand(State, *Offer.Binding, CommandId, MakeShared<FJsonValueNull>());
+}
+
+FString MakeRapidIngress(const FLiveCoreState& State, const FLiveCoreRapidIngressOffer& Offer, const FString& CommandId)
+{
+    if (!ReviewableRapidIngress(State) || State.RapidIngress.Get() != &Offer || !SafeId(CommandId)) { return {}; }
+    return BoundStratagemCommand(State, Offer.Reserve->Proposal, CommandId, MakeShared<FJsonValueNull>());
 }
 
 FString MakeIntoTheFray(const FLiveCoreState& State, const FLiveCoreHeroicOffer& Offer, const FString& CommandId)
@@ -15582,7 +15836,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
 bool FLiveCoreSession::CanBeginPlayerHandoff() const
 {
     check(IsInGameThread());
-    return !bStopped && !State.bBusy && !State.bUnknown && !State.bHandoffPending && State.bHasSession &&
+    return !bStopped && !ExpectedRapidPlacement && !State.bBusy && !State.bUnknown && !State.bHandoffPending && State.bHasSession &&
         State.ProjectionVersion > 0 && State.ProjectionRevision >= 0 && KnownPlayer(State.ViewerPlayerId) &&
         State.ViewerPlayerId == ExpectedViewerPlayerId && !PendingCommand.IsSet() && !ActiveRequest.IsValid();
 }
@@ -16726,6 +16980,23 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
+bool FLiveCoreSession::SubmitRapidIngress(const FLiveCoreRapidIngressOffer& Offer)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || !bPlayerMode || bStopped || bCompletedSession ||
+        PendingCommand || ExpectedRapidPlacement || ActiveRequest || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !Exact(Offer.GameId, VerifiedGameId)) { return false; }
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-rapid-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.Body = LiveCoreProtocol::MakeRapidIngress(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    Command.RapidTarget = State.RapidIngress;
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 bool FLiveCoreSession::SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer)
 {
     check(IsInGameThread());
@@ -16917,17 +17188,28 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             TEXT("Arrival receipt has a different game or lacks a committed visible advance.")), false);
         return;
     }
+    if (Retained.RapidTarget && Outcome.bAccepted &&
+        (!ScoringAlias(Outcome.PlacementRequest, TEXT("view-request-")) ||
+            Exact(Outcome.PlacementRequest, Retained.RapidTarget->RequestId) ||
+            !FightHexId(Outcome.PlacementHash) || !LiveCoreAttackOutcome::Cursor(Outcome.PlacementCursor)))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Rapid Ingress receipt did not identify A's separate placement.")), false);
+        return;
+    }
     // A 49.4 stratagem response produces visible events. The size of the advance belongs to Core.
     const bool bStratagem494 =
-        (Retained.bStratagemDecline || Retained.bCounterUse || Retained.bOverwatchUse || Retained.bIntoTheFray) &&
+        (Retained.bStratagemDecline || Retained.bCounterUse || Retained.bOverwatchUse || Retained.bIntoTheFray ||
+            Retained.RapidTarget) &&
         Profile == LiveCoreProtocol::ECoreProfile::Core494;
     if (bStratagem494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             (Outcome.bAccepted && (Outcome.Revision <= Retained.ExpectedRevision ||
-                ((Retained.bInsaneBraveryDecline || Retained.bRapidIngressDecline || Retained.bHeroicDecline ||
+                ((Retained.bInsaneBraveryDecline || Retained.bRapidIngressDecline || Retained.RapidTarget || Retained.bHeroicDecline ||
                     Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.RapidTarget ? TEXT("Rapid Ingress receipt has a different game or lacks a committed visible advance.") :
             Retained.bIntoTheFray ? TEXT("Into the Fray receipt has a different game or lacks a committed visible advance.") :
             Retained.bInsaneBraveryDecline ? TEXT("Insane Bravery decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bRapidIngressDecline ? TEXT("Rapid Ingress decline receipt has a different game or lacks a committed visible advance.") :
@@ -17025,7 +17307,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // This is a known rejection, including when Core journaled it. Never replay it.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bIntoTheFray
+        State.Status = Retained.RapidTarget
+            ? TEXT("Core rejected Rapid Ingress. Close this test game. The target cannot be replayed.")
+            : Retained.bIntoTheFray
             ? TEXT("Core rejected Into the Fray. Close and reopen the session to inspect the current decision.")
             : Retained.bOverwatchUse
             ? TEXT("Core rejected Fire Overwatch. Close and reopen the session to inspect the current decision.")
@@ -17049,6 +17333,14 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // projection and must never cause an unscoped history fetch.
         History.Emplace();
         History->Choice = *Retained.RollChoice;
+    }
+    if (Retained.RapidTarget)
+    {
+        const auto& Reserve = *Retained.RapidTarget->Reserve;
+        ExpectedRapidPlacement = MakeShared<FLiveCoreRapidPlacement>(FLiveCoreRapidPlacement{
+            Retained.RapidTarget->RequestId, Reserve.Window, Reserve.Proposal.Target.UnitId, Reserve.ModelId,
+            Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.PlacementCursor});
+        State.Status = TEXT("Core accepted Rapid Ingress. Checking A's payment and pending placement.");
     }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
@@ -17091,6 +17383,22 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
+    if (ExpectedRapidPlacement)
+    {
+        const auto& Expected = *ExpectedRapidPlacement;
+        const auto& Actual = Candidate.RapidPlacement;
+        if (!Actual || Candidate.SessionRevision != State.SessionRevision ||
+            !Exact(Actual->TargetRequest, Expected.TargetRequest) || !Exact(Actual->Window, Expected.Window) ||
+            !Exact(Actual->UnitId, Expected.UnitId) || !Exact(Actual->ModelId, Expected.ModelId) ||
+            !Exact(Actual->RequestId, Expected.RequestId) || !Exact(Actual->Hash, Expected.Hash) ||
+            !Exact(Actual->Cursor, Expected.Cursor))
+        {
+            // Retain the accepted outcome. Refresh can repeat only this read.
+            Fail(TEXT("Core accepted Rapid Ingress, but the payment or pending placement could not be verified. Refresh to check again."));
+            return;
+        }
+        ExpectedRapidPlacement.Reset();
+    }
     if (State.bUnknown)
     {
         // Never publish a different offer, actor or revision as evidence that
@@ -17292,9 +17600,10 @@ void FLiveCoreSession::Shutdown()
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     State.HeroicChargeRoll.Reset();
     if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes ||
-        State.Unshakeable || State.HeroicCharge || State.InsaneBravery || State.RapidIngress || State.MovementOrder || State.ResolveTargets || State.ShootingDie || State.ShootingAllocation)
+        State.Unshakeable || State.HeroicCharge || State.InsaneBravery || State.RapidIngress || State.RapidPlacement || State.MovementOrder || State.ResolveTargets || State.ShootingDie || State.ShootingAllocation)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
+    ExpectedRapidPlacement.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.

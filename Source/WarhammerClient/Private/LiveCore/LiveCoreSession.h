@@ -811,10 +811,13 @@ struct FLiveCoreInsaneBraveryOffer : FLiveCoreDeclineOffer
     int32 BaseCost = 0;
 };
 
+struct FLiveCoreRapidBinding;
+struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidIngressOffer : FLiveCoreDeclineOffer
 {
     FString GameId;
     int32 BaseCost = 0;
+    TSharedPtr<const FLiveCoreRapidBinding> Reserve;
 };
 
 struct FLiveCoreFrayBinding;
@@ -980,6 +983,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     Counteroffensive,
     InsaneBravery,
     RapidIngress,
+    RapidIngressPlacement,
     HeroicIntervention,
     CoteriePledge,
     Shooting,
@@ -1130,6 +1134,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
     TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBravery;
     TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngress;
+    TSharedPtr<const FLiveCoreRapidPlacement> RapidPlacement;
     TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
     TSharedPtr<const FLiveCoreResolveTargets> ResolveTargets;
     const FLiveCoreResolveTargets* CurrentResolveTargets() const;
@@ -1261,6 +1266,8 @@ struct FOutcome
     FString ReturnedViolationCode;
     TArray<FReturnedViolation> ReturnedViolations;
     TOptional<LiveCoreAttackOutcome::FRange> EventRange;
+    // Populated only for the actor's 49.4 placement checkpoint.
+    FString PlacementRequest, PlacementHash, PlacementCursor;
     int64 Revision = -1;
 };
 
@@ -1307,6 +1314,8 @@ bool CanReviewPledge(const FLiveCoreState& State);
 bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
 bool CanDeclineInsaneBravery(const FLiveCoreState& State);
 bool CanDeclineRapidIngress(const FLiveCoreState& State);
+const FLiveCoreStratagemTarget* ReviewableRapidIngress(const FLiveCoreState& State);
+FString MakeRapidIngress(const FLiveCoreState& State, const FLiveCoreRapidIngressOffer& Offer, const FString& CommandId);
 bool CanReviewDecline(const FLiveCoreState& State);
 bool CanDeclineHeroic(const FLiveCoreState& State);
 const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State);
@@ -1433,6 +1442,7 @@ private:
     friend class FLiveCoreStratagemReview;
     bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedDecline);
     bool SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer);
+    bool SubmitRapidIngress(const FLiveCoreRapidIngressOffer& Offer);
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
     friend struct Warhammer::LiveCore::FDeploymentDraft;
     bool SubmitChargeMoveDecline(const FLiveCoreDeploymentRequest& Offer);
@@ -1459,6 +1469,7 @@ private:
         bool bUnshakeable = false;
         bool bIntoTheFray = false;
         bool bInsaneBraveryDecline = false;
+        TSharedPtr<const FLiveCoreRapidIngressOffer> RapidTarget;
         bool bRapidIngressDecline = false;
         bool bHeroicDecline = false;
         bool bHeroicCharge = false;
@@ -1485,6 +1496,8 @@ private:
     FLiveCoreState State;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     TOptional<FPendingCommand> PendingCommand;
+    // After acceptance only a GET can complete this check. No command is retained for retry.
+    TSharedPtr<const FLiveCoreRapidPlacement> ExpectedRapidPlacement;
     uint64 Generation = 0;
     bool bStopped = false;
     FString AdministratorToken;
@@ -1506,6 +1519,7 @@ private:
     // Only the target viewer's metadata/projection may establish this minimum.
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
+    friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreReturnPanelTest;
     friend class FLiveCoreWarlordPanelTest;
     friend struct FLiveCoreSessionCreationTestAccess;

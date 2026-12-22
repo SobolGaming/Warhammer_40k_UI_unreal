@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 684, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 687, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RAPID2 — Confirm a single reserve vehicle for Rapid Ingress
+
+[PR #177](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/177) merged at 2026-12-22 15:02:34 UTC as `468450d874b295d39fe4d55b35689d9288b13ceb`. Branch `codex/p5-rapid-target-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep the default and 49.5.0 preview unchanged.
+
+### Implementation
+
+- [x] Present A’s one issued reserve vehicle alongside the existing free response. Limit the paid path to the checked A reserve and current offer during B’s turn. Explain that the first confirmation spends 1 CP and a separate placement is mandatory.
+- [x] Keep free and paid reviews distinct. Clear stale confirmations on delivery, Refresh, cancellation and handoff. Bind the exact proposal, issued targeting context and vehicle to one command. Preserve session recovery and prevent duplicate payment.
+- [x] Verify the debit and next request using both public histories. Show the mandatory placement, leave the vehicle off-board and prevent placement and further responses at this endpoint.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run the offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions and a dedicated Unreal target confirmation.
+- [x] **P5-RAPID2-V1 — Review the vehicle.** [Open the prepared game](../development/p5-rapid-target-494.md#dedicated-game) as A. Check both reviews and cancel each. Check Refresh and handoff clear the confirmation. Verify B waits with the public round, turn and actor visible. Check both players still have 4 CP and the offer remains open.
+- [x] **P5-RAPID2-V2 — Confirm the vehicle.** [Confirm once](../development/p5-rapid-target-494.md#p5-rapid2-v2--confirm-the-vehicle). Verify HTTP 200, one 1 CP debit, the mandatory unanswered placement, B waiting and no unit arriving. Verify both histories.
+
+Both checks block merge. Codex runs them using [the Windows package](../development/p5-rapid-target-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible results, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One reserve vehicle for A during B’s second Movement phase. Confirmation spends 1 CP. Placement is still read-only. Use a disposable game. Other targets, additional reactions and Linux verification remain open.
+
+### Windows verification
+
+[PR #178](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/178) uses runtime `388c456ca1f166461def8c791ea64c86af993e1d` on Windows x64 with UE 5.8.3. Review of `0bce244` found that the client blocked recovery of a lost payment receipt. This revision permits explicit reconciliation of the identical command. Tests check one payment after recovery and block replay of known rejections. Codex verified [all 2009 automated checks and both independent reviews](evidence/2026-12-22-p5rapid2-native.json) on 2026-12-22 UTC. A confirmed the single reserve vehicle for 1 CP. Both public histories reached the mandatory placement after 39 decisions. A had 3 CP and B had 4 CP. Both had 0 VP. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,011,919,110 bytes. The executable SHA-256 is `7a04a919fd816651a282cb06a94ad5213a2dcd371d2e2d981b5957109ed2b7a9`. After the [dedicated game setup](../development/p5-rapid-target-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid2\388c456\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-RAPID2-V1 and P5-RAPID2-V2 passed](evidence/2026-12-22-p5rapid2-visible.json) using Computer Use from 15:25:27 to 15:27:48 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `388c456` at checkpoint `c39ce4f` with a separate Core 49.4.0 host. A’s free decline and 1 CP vehicle reviews showed separate costs and consequences. Both cancelled locally. Refresh and handoff cleared the paid confirmation. The privacy curtain hid A’s view. B waited with round 2, turn B and actor A displayed. Both histories still showed the original offer after 38 decisions, with 4 CP and 0 VP each. A confirmed the vehicle once. Session reported HTTP 200, accepted and committed. The HUD showed A at 3 CP and B at 4 CP with 0 VP each. A still had one reserve and 13 models remained on the board. Refresh and handoff preserved the mandatory placement. B waited and A had no placement or repeat-payment control. Both histories stopped at decision 39. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 27 screenshots. No owner retest is required.
 
 ## P5-BS1 — Review a free Insane Bravery decline before Battle-shock
 

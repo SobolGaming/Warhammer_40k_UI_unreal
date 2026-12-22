@@ -55,7 +55,7 @@ public:
         { return Finish(TEXT("Expected an unanswered parameterized reaction at the end of Movement.")); }
         if (bA) { return ReviewOnA(State); }
         if (State.DecisionPresentation != Presentation::OtherActor || !NoReview(State) || Review.Begin(State) ||
-            (State.BattleTurn && !Exact(State.PlayerHeader(), TEXT("PLAYER B   /   R2   /   TURN B   /   ACT A"))))
+            !Exact(State.PlayerHeader(), TEXT("PLAYER B   /   R2   /   TURN B   /   ACT A")))
         { return Finish(TEXT("B must wait without A's reaction controls.")); }
         return Handoff(State, PlayerA, EStep::ReturnA);
     }
