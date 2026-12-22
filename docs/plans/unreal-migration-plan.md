@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 653, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 654, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal game. Describe the actual dice and number of allocations.
-- [ ] **P5-ALLOC1-V1 — Identify the defenders.** [Prepare a fresh game](../development/p5-scout-allocation-494.md#dedicated-game). Fire B’s rifle at A’s Scouts. Check all five choices for A against the roster and verify that B waits without A’s controls. Confirm the same choices return on Refresh and handoff.
-- [ ] **P5-ALLOC1-V2 — Allocate one hit.** Select the first listed defender once. Check the response, damage and Movement, then [verify both histories](../development/p5-scout-allocation-494.md#p5-alloc1-v2--allocate-one-hit) against the chosen position.
+- [x] **P5-ALLOC1-V1 — Identify the defenders.** [Prepare a fresh game](../development/p5-scout-allocation-494.md#dedicated-game). Fire B’s rifle at A’s Scouts. Check all five choices for A against the roster and verify that B waits without A’s controls. Confirm the same choices return on Refresh and handoff.
+- [x] **P5-ALLOC1-V2 — Allocate one hit.** Select the first listed defender once. Check the response, damage and Movement, then [verify both histories](../development/p5-scout-allocation-494.md#p5-alloc1-v2--allocate-one-hit) against the chosen position.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-allocation-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes. A game without an allocation cannot pass these checks. Record such games separately. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. Cover A’s five intact Scouts when B fires a bolt rifle in round two. No new allocation rules, model picking, spending, other targets or Linux verification.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,009,646,087 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5alloc494\3bf587d\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ALLOC1-V1 and P5-ALLOC1-V2 passed](evidence/2026-12-22-p5alloc494-visible.json) using Computer Use in the third game from 11:00:58 to 11:06:16 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `3bf587d` at checkpoint `845c869` with a separate Core 49.4.0 host. At 1201×721 B fired only the rifle at (1, 17) at A’s Scouts. Both players began with 4 CP and 0 VP. B kept hits of 6 and 6 and wounds of 1 and 5. A kept the armour save of 1. At revision 411 the five Scouts on A’s roster matched the inspector and choices at (1, 39), (1, 40.8), (1, 42.6), (2.8, 39) and (2.8, 40.8), all with two wounds. A short scroll revealed the complete fifth entry. Refresh and both private handoffs preserved the order. B saw no allocation controls. A chose (1, 39) once. Session showed HTTP 200, accepted and committed. Only that Scout lost one wound. Its inspector showed 1 of 2 remaining. Round three opened with 14 placed, 5 CP and 0 VP each. A’s choice of three units to move stayed unanswered and B waited. Both public histories passed verification. In 2 earlier games Core offered no allocation. All three launches exited normally. Each server survived its client and stopped normally. The linked evidence indexes the private reports and 67 screenshots. No owner retest is required.
 
 ## P5-DICE1 — Show the die and its purpose before keeping a shooting roll
 

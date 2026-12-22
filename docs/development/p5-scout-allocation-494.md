@@ -101,6 +101,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5alloc494-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5alloc494-native.json) and [P5-ALLOC1-V1 and V2](../plans/evidence/2026-12-22-p5alloc494-visible.json) passed. Reproduction is optional.
+
 ## P5-ALLOC1-V1 — Identify the defenders
 
 1. Enter the printed ID and choose **Open as B**. Check B’s second Shooting phase, 14 placed models, 4 CP and 0 VP each. Select only the rifle at (1, 17), review A’s Scouts and confirm once.
