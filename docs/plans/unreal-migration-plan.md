@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 683, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 684, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated Unreal decline.
-- [ ] **P5-BS1-V1 — Review the offer.** [Open the prepared game](../development/p5-insane-bravery-494.md#dedicated-game) as B. Check the Leader and the cost, review and cancel, verify Refresh and handoff discard the review and check A cannot respond. Verify the same offer remains unanswered.
-- [ ] **P5-BS1-V2 — Decline for free.** [Confirm once](../development/p5-insane-bravery-494.md#p5-bs1-v2--decline-for-free). Check HTTP 200, both points balances, the Leader’s wounds, the unanswered Movement choice and both histories.
+- [x] **P5-BS1-V1 — Review the offer.** [Open the prepared game](../development/p5-insane-bravery-494.md#dedicated-game) as B. Check the Leader and the cost, review and cancel, verify Refresh and handoff discard the review and check A cannot respond. Verify the same offer remains unanswered.
+- [x] **P5-BS1-V2 — Decline for free.** [Confirm once](../development/p5-insane-bravery-494.md#p5-bs1-v2--decline-for-free). Check HTTP 200, both points balances, the Leader’s wounds, the unanswered Movement choice and both histories.
 
 Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-insane-bravery-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One surviving wounded Leader and an issued Insane Bravery offer. No paid use, other targets, production roster support or Linux verification.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,011,577,094 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bravery494\4544260\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-BS1-V1 and P5-BS1-V2 passed](evidence/2026-12-22-p5bravery494-visible.json) using Computer Use from 14:59:21 to 15:01:31 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `4544260` at checkpoint `488344f` with a separate Core 49.4.0 host. B’s offer and inspector agreed on 2 of 5 wounds. The panel showed a 1 CP cost and only a free decline. Cancel, Refresh and private handoffs cleared the review. A could only wait. B returned to the same unanswered offer with both players at 2 CP and 0 VP. One fresh confirmation produced HTTP 200, accepted and committed. The Leader kept 2 wounds. Both histories showed a 6 and a 3 for a passing total of 9 against Leadership 5. Neither player spent CP. B’s Movement choice remained unanswered. The compact Session panel clipped the long game ID in the status text. The confirmation and receipt remained readable. The first cannon attack missed both times. That game never opened a window and is excluded. After an automatic duplicate-launch rejection, Codex verified shutdown and separated headless game preparation from a single guarded Attach launch. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 22 screenshots. No owner retest is required.
 
 ## P5-RAPID1 — Review and decline Rapid Ingress during the opponent’s Movement
 
