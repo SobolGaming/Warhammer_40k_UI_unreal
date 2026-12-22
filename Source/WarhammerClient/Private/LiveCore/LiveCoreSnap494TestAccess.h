@@ -49,6 +49,7 @@ inline constexpr TCHAR FullSquadGame[] = TEXT("WH_P5FULLSQUAD494_DISPOSABLE_SESS
 inline constexpr TCHAR ShortSquadGame[] = TEXT("WH_P5SHORTSQUAD494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SquadGame[] = TEXT("WH_P5SQUAD494_DISPOSABLE_SESSION");
 inline constexpr TCHAR BShootGame[] = TEXT("WH_P5BSHOOT494_DISPOSABLE_SESSION");
+inline constexpr TCHAR BOrderGame[] = TEXT("WH_P5BORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR RerollGame[] = TEXT("WH_P5REROLL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR AllocateGame[] = TEXT("WH_P5ALLOCATE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR KeepGame[] = TEXT("WH_P5KEEP494_DISPOSABLE_SESSION");
@@ -84,7 +85,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
-        AllocateGame, RerollGame, AssaultGame, SquadGame, BShootGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
+        AllocateGame, RerollGame, AssaultGame, SquadGame, BShootGame, BOrderGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
         HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, CommandModeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
         HeroicSingleGame, UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};

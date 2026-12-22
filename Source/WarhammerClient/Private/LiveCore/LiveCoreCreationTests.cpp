@@ -2428,6 +2428,7 @@ bool FLiveCoreAssaultSquadReceiptsTest::RunTest(const FString&)
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+bool LoadSecondTurnOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
@@ -2466,7 +2467,7 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -2481,7 +2482,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bUnshakeable = Path == EScoutReceipt::Unshakeable;
     const bool bSingle = bDraw || bPunishment;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
-    const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
+    const bool bSecondTurn = Path == EScoutReceipt::SecondTurnGroup;
+    const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup || bSecondTurn;
     const bool bImpact = Path == EScoutReceipt::ImpactPair;
     const bool bTerror = Path == EScoutReceipt::TerrorPair;
     const bool bTargets = Path == EScoutReceipt::ChargeTargets;
@@ -2507,6 +2509,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
                 bWound ? LoadScoutWound(Test, Root, 4, Attack) : bAttackDie ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
                 bSave ? LoadSnapArmour(Test, Root, 4) :
+                bSecondTurn ? LoadSecondTurnOrder(Test, Root) :
                 bInPhase ? LoadInPhaseOrder(Test, Root, 2, bAssault) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
@@ -2534,7 +2537,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
         (bModes || bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
-    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bSingle || bCard || bUnshakeable) ? TEXT("player-a") : TEXT("player-b");
+    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || (bInPhase && !bSecondTurn) || bSingle || bCard || bUnshakeable) ?
+        TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -2686,11 +2690,14 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         }
         else if (bInPhase)
         {
-            if (!Test.TestTrue(TEXT("A selects the bearer at (1, 39) in the permuted pair"),
-                Access::UsesPlayerACredential(Client.Get()) && State.WeaponGroups && State.WeaponGroups->IsInPhaseSquad() &&
+            const TCHAR* Label = bSecondTurn ? TEXT("X 1.00   Y 17.00\n2 attacks   /   5 visible   /   4 in range") :
+                TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range");
+            if (!Test.TestTrue(TEXT("The active player selects pool zero in the permuted pair"),
+                (bSecondTurn ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get())) &&
+                State.WeaponGroups && State.WeaponGroups->IsInPhaseSquad() &&
                 State.WeaponGroups->IsAssault() == bAssault &&
-                !State.WeaponGroups->bOverwatchSnap && State.FiniteOptionLabel(Selection).Equals(
-                    TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"), ESearchCase::CaseSensitive))) { return false; }
+                !State.WeaponGroups->bOverwatchSnap && State.FiniteOptionLabel(Selection).Equals(Label, ESearchCase::CaseSensitive)))
+            { return false; }
         }
         else if (!Test.TestTrue(TEXT("B selects the group"), Access::UsesPlayerBCredential(Client.Get()) &&
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
@@ -2857,6 +2864,31 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         }
         if (bInPhase)
         {
+            if (bSecondTurn)
+            {
+                const auto OriginalState = State;
+                const auto Block = [&]()
+                {
+                    Client->SelectOfferedOption(Selected);
+                    const bool bBlocked = Test.TestTrue(TEXT("A stale or lost order cannot submit through the finite fallback"),
+                        Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty() && !State.HasAvailableOption(Selected) &&
+                        State.FiniteOptionLabel(Selection).IsEmpty());
+                    State = OriginalState;
+                    return bBlocked;
+                };
+                State.WeaponGroups.Reset();
+                if (!Block()) { return false; }
+                ++State.ProjectionVersion;
+                if (!Block()) { return false; }
+                State.Options[Selection].Label = State.Options[0].Label;
+                if (!Block()) { return false; }
+                State.Options[Selection].bRequiresScoutGroup = false;
+                if (!Block()) { return false; }
+                State.PublicPoints->CommandB = 1;
+                if (!Block()) { return false; }
+                State.WeaponGroups->TargetId = State.WeaponGroups->ShooterId;
+                if (!Block()) { return false; }
+            }
             const auto RejectStale = [&]()
             {
                 // Submit the altered ID too. Checking membership alone must not authorize a changed option.
@@ -2867,7 +2899,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             };
             auto& Groups = State.WeaponGroups.GetValue();
             const auto Valid = Groups;
-            State.ViewerPlayerId = TEXT("player-b");
+            State.ViewerPlayerId = bSecondTurn ? TEXT("player-a") : TEXT("player-b");
             if (!RejectStale()) { return false; }
             State.ViewerPlayerId = Viewer;
             Groups.SquadGameId = TEXT("other-game");
@@ -3229,6 +3261,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderReceiptsTest,
 bool FLiveCoreNormalOrderReceiptsTest::RunTest(const FString&)
 {
     return CheckScoutReceipt(*this, EScoutReceipt::NormalGroup);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondTurnOrderReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.SecondTurnOrderReceipts494", CreationFlags)
+bool FLiveCoreSecondTurnOrderReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::SecondTurnGroup);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,
