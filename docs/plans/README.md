@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-HOLD1** in [PR #157](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/157) covers [Normal shooting after both reserve arrivals on Core 49.4](../development/p5-late-hold-494.md). [1765 automated checks](evidence/2026-12-22-p5latehold494-native.json) and [all four screen checks](evidence/2026-12-22-p5latehold494-visible.json) passed.
+
 **P5-ACT2** in [PR #156](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/156) covers [Start Cleanse with a second unit available on Core 49.4](../development/p5-cleanse-start-494.md). [1752 automated checks](evidence/2026-12-22-p5cleansestart494-native.json) and [both screen checks](evidence/2026-12-22-p5cleansestart494-visible.json) passed.
 
 **P5-ACT1** in [PR #155](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/155) covers [Fixed Cleanse before Shooting on Core 49.4](../development/p5-cleanse-494.md). [1733 automated checks](evidence/2026-12-22-p5cleanse494-native.json) and [both screen checks](evidence/2026-12-22-p5cleanse494-visible.json) passed.

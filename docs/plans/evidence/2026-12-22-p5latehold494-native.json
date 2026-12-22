@@ -1,0 +1,159 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e53ccfe67496dc12a48201161d76619d0f004b57",
+  "criteria": "0950d5e3ac0ded89280e01a400b7aa3f9912270d",
+  "runtimeSource": "b081341328d920d200eeff1c766991121ce6634a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007469575,
+    "executableSha256": "7f5a8a38d1ef684f29ca356b84c6cbcf4e9ba68fbccd603c399fd35fdee8103b",
+    "inventory": {
+      "privatePath": ".local/development/p5latehold494-outside-copy.json",
+      "sha256": "09b8b09385e09f1793eaeabd266ffff45a80e99383529f11f746d582bc3a4d2a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5latehold494-package-result.json",
+      "sha256": "488898bcf7cff96d406e40c906fc31407609ab3efddd95065686e1e5b2d63b2c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T064009Z-8ae5615d/uat-stdout.log",
+      "sha256": "200d87d1681b8deadc664b1a32ab321da2435f7791f7bbbddced96190ec67474"
+    },
+    "startedUtc": "2026-12-22T06:40:09.2642531Z",
+    "finishedUtc": "2026-12-22T06:42:18.0818223Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5latehold494-offline.json",
+    "sha256": "78817550a75d3d0cc42e8e5ba595358b0457bbc15aa466a68b76153e392fa1b2"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T064352Z-a3059cb565bf4c3da23f3641a8103ad4/result.json",
+        "sha256": "a7fc0c1c40c4e48d815459c44f308bcc89f45d8b1fce2b909ef7c4d2074f44ec"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T064403Z-c564ccdf74f040cf802c65dae9cdcef1/result.json",
+        "sha256": "274af09c527377977031228f8501e6e1b567e918ab57a1d1b1cf918f07e8c157"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T064403Z-2f6c823fd472488d8295c2ddb87c51c4/receipt.json",
+        "sha256": "45fd8af877ac5c36cb13e1f97e994ec3f6ee10e9e53e6aba9ce0ed324661e33d"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 333,
+      "report": {
+        "privatePath": ".local/development/p5latehold494-unit-20261222T064221Z/result.json",
+        "sha256": "755852e2be2b5074a74c6e55f197591bacb7212b49c978ec16987847f99b29ed"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T064445Z-29aef2d39f5d4909a277ee4f053106cd/result.json",
+        "sha256": "45743c5babab74525c3d94761d827b8e52462950a738841b4974a971f4278737"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5latehold494-attach-result.json",
+        "sha256": "0e8f6352fb0864e5941ca4b768dcebb14861057f55b7f9df4463aa30ff9fa1fd"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T064434Z-807043a050484b5f974c6d0b85f9b607/receipt.json",
+        "sha256": "0ac0de8fee4cdb530587f143bb8e125d86249063dbae0e19842c9c850dbefbbb"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T064506Z-aac7b27502784433ac3c235ce4e9b6cf/result.json",
+        "sha256": "c0babfa1dda1ac9e1d736343d156d313cb2065fa0d71167280309f1b330d0f5f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T064507Z-cbef96d12b3c4a02bd8bf6c199375a31/receipt.json",
+        "sha256": "0ae78135de577f147f0e93ab8a32bfa13078e13d9f05c77d8798d8c39476660f"
+      }
+    },
+    "Hold494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5latehold494-ingress-20261222T064556Z/result.json",
+        "sha256": "3098526b6a97021935121508d169350487fdef8a7f950cb1bc2790a0d8f371ed"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed 37 gameplay choices and verified the two remaining shooters.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5latehold494-real-recovery-check.json",
+        "sha256": "6c0a3bcebc4e256a37e03bd8be89db4fed2d1bc67ee955f08c66cfcce0d8abcd"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T064544Z-b707da16d18a47a3b2972c512e8a0954/receipt.json",
+        "sha256": "056f4191653c848680fddc948114c10ab0f33eb2fb800fd32e2425b5547e4804"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1168,
+    "report": {
+      "privatePath": ".local/development/p5latehold494-verifier.json",
+      "sha256": "2613b2bf0343757b8aec7ab55640dfd5cc864bf510db3151479edb9b5f10caf5"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1765,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5latehold494-code.md",
+      "sha256": "1cf7e8960b632993a64b384c61698bf505889b86304b0a60aea6a6b3da407d9f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5latehold494-req.md",
+      "sha256": "deb1dc7d9b8235b831234f0b21e953b8bbec25e75bb8cdd39b07ee5986d7444f"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-late-hold-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, opt-in Core 49.4.0. A’s round-two Scout Normal declaration and confirmed Hold fire. No weapon attack, selection of another shooter, Tactical setup, later-turn declaration or Linux verification.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T064544Z-b707da16d18a47a3b2972c512e8a0954/stderr.log",
+      "sha256": "4033f5385b7c9e7b8868549f59f93266ef1178a50aeafe894a725c5a38215fb9"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

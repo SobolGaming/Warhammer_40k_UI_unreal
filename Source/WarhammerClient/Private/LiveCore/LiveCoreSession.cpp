@@ -4247,10 +4247,15 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
     return Indices.IsEmpty() && Offer.HasSupportedEligibleCount();
 }
 
-// Both ledgers must show the same two round-one Command grants, A then B.
+// Mirror each player's A1, B1 and (after both arrivals) A2 Command grants.
 // The balance alone also fits other turn orders or a spend and refund.
-bool SecondTurnScoutGrants(const TSharedPtr<FJsonObject>& Projection)
+bool ScoutCommandGrants(const TSharedPtr<FJsonObject>& Projection, bool bAfterArrivals)
 {
+    constexpr const TCHAR* Sources[] = {
+        TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"),
+        TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b"),
+        TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-02:active-player-a")
+    };
     const TArray<TSharedPtr<FJsonValue>>* Ledgers = nullptr;
     if (!Array(Projection, TEXT("public_command_point_ledgers"), Ledgers) || Ledgers->Num() != 2) { return false; }
     TSet<FString> Seen;
@@ -4261,7 +4266,7 @@ bool SecondTurnScoutGrants(const TSharedPtr<FJsonObject>& Projection)
         const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
         FString Player;
         if (!String(Ledger, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
-            !Array(Ledger, TEXT("transactions"), Grants) || Grants->Num() != 2) { return false; }
+            !Array(Ledger, TEXT("transactions"), Grants) || Grants->Num() != (bAfterArrivals ? 3 : 2)) { return false; }
         for (int32 I = 0; I < Grants->Num(); ++I)
         {
             const auto& Value = (*Grants)[I];
@@ -4270,14 +4275,72 @@ bool SecondTurnScoutGrants(const TSharedPtr<FJsonObject>& Projection)
             FString Id;
             bool bExempt = false;
             if (Grant->Values.Num() != 7 || !String(Grant, TEXT("transaction_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
-                !IsString(Grant, TEXT("player_id"), *Player) || !MatchesInteger(Grant, TEXT("battle_round"), 1) ||
+                !IsString(Grant, TEXT("player_id"), *Player) || !MatchesInteger(Grant, TEXT("battle_round"), I == 2 ? 2 : 1) ||
                 !MatchesInteger(Grant, TEXT("amount"), 1) || !Boolean(Grant, TEXT("cap_exempt"), bExempt) || !bExempt ||
                 !IsString(Grant, TEXT("source_kind"), TEXT("command_phase_start")) ||
-                !IsString(Grant, TEXT("source_id"), I == 0
-                    ? TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a")
-                    : TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b"))) { return false; }
+                !IsString(Grant, TEXT("source_id"), Sources[I])) { return false; }
             Seen.Add(Id);
         }
+    }
+    return true;
+}
+
+// PlacedUnitId already joins visible cards to ordinary physical and rules units.
+// Check the retained reserve kinds and datasheets only on the issued projection.
+struct FScoutArrivalUnit
+{
+    const TCHAR* Id;
+    const TCHAR* Owner;
+    const TCHAR* Sheet;
+    const TCHAR* ReserveKind;
+    int32 Count;
+};
+
+constexpr FScoutArrivalUnit ScoutArrivalUnits[] = {
+    {TEXT("army-alpha:scout-redeploy-unit"), TEXT("player-a"), TEXT("core-intercessor-like-infantry"), nullptr, 5},
+    {TEXT("army-beta:scout-redeploy-unit"), TEXT("player-b"), TEXT("core-intercessor-like-infantry"), nullptr, 5},
+    {TEXT("army-alpha:deep-strike-unit"), TEXT("player-a"), TEXT("core-deep-strike-unit"), TEXT("deep_strike"), 3},
+    {TEXT("army-alpha:strategic-reserve-unit"), TEXT("player-a"), TEXT("core-vehicle-monster"), TEXT("strategic_reserves"), 1}
+};
+
+bool ScoutArrivalCards(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State)
+{
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    const auto Details = Object(Projection, TEXT("model_display_by_id"));
+    for (const auto& Unit : ScoutArrivalUnits)
+    {
+        if (!IsString(Object(Units, Unit.Id), TEXT("datasheet_id"), Unit.Sheet)) { return false; }
+        for (const auto& Model : State.Models)
+        {
+            if (!Exact(Model.PlacedUnitId, Unit.Id)) { continue; }
+            const auto Location = Object(Object(Models, *Model.Id), TEXT("state_context"));
+            if (!IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Unit.Sheet) ||
+                !(Unit.ReserveKind ? IsString(Location, TEXT("reserve_kind"), Unit.ReserveKind) :
+                    Null(Location, TEXT("reserve_kind")))) { return false; }
+        }
+    }
+    return true;
+}
+
+// Repeat the membership check at confirmation, including when no rifle is selected.
+bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
+{
+    if (State.Models.Num() != 14 || State.UnplacedModelCount != 0) { return false; }
+    TSet<FString> Seen;
+    for (const auto& Unit : ScoutArrivalUnits)
+    {
+        int32 Count = 0;
+        for (const auto& Model : State.Models)
+        {
+            if (!Exact(Model.PlacedUnitId, Unit.Id)) { continue; }
+            if (!Exact(Model.OwnerPlayerId, Unit.Owner) || Model.Id.IsEmpty() || Seen.Contains(Model.Id)) { return false; }
+            if (Exact(Model.PlacedUnitId, Offer.UnitId) && !Offer.Weapons.ContainsByPredicate(
+                [&](const FLiveCoreShot& Shot) { return Exact(Shot.AttackerModelId, Model.Id); })) { return false; }
+            Seen.Add(Model.Id);
+            ++Count;
+        }
+        if (Count != Unit.Count) { return false; }
     }
     return true;
 }
@@ -4347,14 +4410,18 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
             !ScoringAlias(Offer.SourceResultId, TEXT("view-result-")) ||
             !ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) ||
             !IsString(Board, TEXT("request_id"), *Offer.RequestId) ||
-            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
-            !ScoutBoard(Projection, Models, State, SquadB) || !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) ||
-            (bViewerB && !SecondTurnScoutGrants(Projection))) { return {}; }
+            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId})) { return {}; }
+        if (Offer.Round == 2)
+        {
+            if (bViewerB || !ScoutCommandGrants(Projection, true) || !ScoutArrivalCards(Projection, Models, State)) { return {}; }
+        }
+        else if (Offer.Round != 1 || !ScoutBoard(Projection, Models, State, SquadB) ||
+            !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) || (bViewerB && !ScoutCommandGrants(Projection, false))) { return {}; }
         // Only A's opening squad workflow accepts an Assault declaration.
         // The type comes from Core, never from the prior move or a weapon name.
         using Squad = FLiveCoreShootingOffer::EInPhaseSquad;
         if (IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { Offer.InPhaseSquad = Squad::Normal; }
-        else if (!bViewerB && IsString(Proposal, TEXT("selected_shooting_type"), TEXT("assault")))
+        else if (Offer.Round == 1 && !bViewerB && IsString(Proposal, TEXT("selected_shooting_type"), TEXT("assault")))
         { Offer.InPhaseSquad = Squad::Assault; }
         else { return {}; }
         Offer.SquadGameId = GameId;
@@ -4906,14 +4973,20 @@ bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingO
     const bool bShooterB = Exact(Offer.ViewerId, TEXT("player-b"));
     const FString& SquadA = bShooterB ? Offer.TargetUnitId : Offer.UnitId;
     const FString& SquadB = bShooterB ? Offer.UnitId : Offer.TargetUnitId;
-    if (bInPhase == Offer.bOverwatchSnap || Offer.Round != 1 ||
+    if (bInPhase == Offer.bOverwatchSnap ||
         !KnownPlayer(Offer.ViewerId) || (Offer.bOverwatchSnap && !bShooterB) ||
         !Exact(State.Phase, bInPhase ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
         !Exact(SquadA, TEXT("army-alpha:scout-redeploy-unit")) ||
         !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) ||
         !Points || Points->Revision != Offer.Revision || Points->ProjectionVersion != Offer.ProjectionVersion ||
-        !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId) ||
-        !ScoutSquads(State, SquadB)) { return false; }
+        !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId)) { return false; }
+    if (Offer.Round == 2)
+    {
+        return !bShooterB && Offer.InPhaseSquad == ELiveCoreInPhaseSquad::Normal &&
+            Points->CommandA == 3 && Points->CommandB == 3 && Points->VictoryA == 0 && Points->VictoryB == 0 &&
+            ScoutArrivalMembers(State, Offer);
+    }
+    if (Offer.Round != 1 || !ScoutSquads(State, SquadB)) { return false; }
     if (bInPhase && bShooterB)
     {
         if (Offer.InPhaseSquad != ELiveCoreInPhaseSquad::Normal || Offer.EligibleCount != 4 ||
@@ -5523,7 +5596,7 @@ bool SecondTurnScoutOrder(const FLiveCoreState& State, const FLiveCoreWeaponGrou
 bool SecondTurnScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const FLiveCoreState& State)
 {
-    return SecondTurnScoutGrants(Projection) &&
+    return ScoutCommandGrants(Projection, false) &&
         InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), false, true);
 }
 

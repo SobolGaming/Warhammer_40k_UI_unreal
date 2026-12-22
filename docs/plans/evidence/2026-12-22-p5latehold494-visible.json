@@ -1,0 +1,160 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e53ccfe67496dc12a48201161d76619d0f004b57",
+  "criteria": "0950d5e3ac0ded89280e01a400b7aa3f9912270d",
+  "runtimeSource": "b081341328d920d200eeff1c766991121ce6634a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007469575,
+    "executableSha256": "7f5a8a38d1ef684f29ca356b84c6cbcf4e9ba68fbccd603c399fd35fdee8103b",
+    "inventory": {
+      "privatePath": ".local/development/p5latehold494-outside-copy.json",
+      "sha256": "09b8b09385e09f1793eaeabd266ffff45a80e99383529f11f746d582bc3a4d2a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5latehold494-package-result.json",
+      "sha256": "488898bcf7cff96d406e40c906fc31407609ab3efddd95065686e1e5b2d63b2c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "6c4ee0948c19e8288d5236db5d3bb6553d8b3fa3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5latehold494-visible-20261222T071135Z-5f61151f9a3e4bb8831ef03f091f6313/result.json",
+    "sha256": "461d1efdd4fc46c0d47fece6ba974b9016cd5b4f87c18fc8cf28c7d8516537fc"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T07:11:35.3122156Z",
+    "finishedUtc": "2026-12-22T07:16:03.5479202Z",
+    "gameLifetimeSeconds": 266.2020962,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 275,
+    "index": {
+      "privatePath": ".local/development/p5latehold494-visible-captures/index.json",
+      "sha256": "49991b881c42e42c0c0603fff5869e9e962cb86f6a0244f183ba48bb92e93c1a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5latehold494-screen-verify.json",
+    "sha256": "de5fc08ed7406381fdb32e45e0885ed53f6f84c4ac9ede21ab7974a95bed1bdc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5latehold494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T07:16:06.0545581Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5latehold494-visible-20261222T071135Z-5f61151f9a3e4bb8831ef03f091f6313/native.log",
+    "sha256": "6c8b5bd47a19edbacbb68afc1d68d1e116b1332971e4173461fc41fd4df87879"
+  },
+  "closeMarkers": 1,
+  "throughDeployments": {
+    "launch": {
+      "privatePath": ".local/development/p5latehold494-visible-20261222T065017Z-39f50bc0a49e4b7db3429b2c590a487d/result.json",
+      "sha256": "ff5bab978697cefc94fc45fd6513b064110ec5ce32aa02636c8e3f6971a52b03"
+    },
+    "log": {
+      "privatePath": ".local/development/p5latehold494-visible-20261222T065017Z-39f50bc0a49e4b7db3429b2c590a487d/native.log",
+      "sha256": "e4c21b49e465d567697c5ec3a372d52d4850363aa5e58b5ba3a1039b1328832f"
+    },
+    "observations": {
+      "startedUtc": "2026-12-22T06:50:17.6636797Z",
+      "finishedUtc": "2026-12-22T06:57:19.2954037Z",
+      "gameLifetimeSeconds": 419.3586036,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P5-HOLD1-V1": "Created a fresh Fixed match. Both players selected Assassination and Bring It Down behind separate views. Strategic Reserves added 300 of 1000 points and Deep Strike added none. Checked both zone overlays, five pink previews per squad, B’s 180° and A’s 0° facings and one confirmation each. HTTP 200, ten placed and four off-board at A’s redeploy prompt.",
+  "intermediateLaunches": [
+    {
+      "launch": {
+        "privatePath": ".local/development/p5latehold494-visible-20261222T065748Z-68a57ff1ed3649a9880e0cd5d46f17b8/result.json",
+        "sha256": "0488a651d9ab205a156bebb6732c661056b1894224c8618b97bf2bc917512117"
+      },
+      "log": {
+        "privatePath": ".local/development/p5latehold494-visible-20261222T065748Z-68a57ff1ed3649a9880e0cd5d46f17b8/native.log",
+        "sha256": "dbf73dd2f84453b25d49831c55924cd87b22f25a768199d74ef9f2c38e14921b"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T06:57:48.1784901Z",
+        "finishedUtc": "2026-12-22T07:04:33.5649968Z",
+        "gameLifetimeSeconds": 403.1854353,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p5latehold494-visible-20261222T070512Z-a2ebabbd32c844fc87ee3232aca1620c/result.json",
+        "sha256": "04c4081b11a1c912ea883b225a6490a69ecb4c062eaa08f923a8ac8d514970ce"
+      },
+      "log": {
+        "privatePath": ".local/development/p5latehold494-visible-20261222T070512Z-a2ebabbd32c844fc87ee3232aca1620c/native.log",
+        "sha256": "84fc961238c313ee6bfa39ceb47f399b4e0928c165de180df80282c63f8b00ce"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T07:05:12.1653153Z",
+        "finishedUtc": "2026-12-22T07:11:25.3609622Z",
+        "gameLifetimeSeconds": 371.1733073,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    }
+  ],
+  "P5-HOLD1-V2": "Reopened the same session as A. Both sides completed redeploy and prebattle choices. Five Scouts moved four inches with no waypoints, both reserves stayed off-board, and each player declined Overwatch for free and skipped their own Scouts. Session confirmed the move and both turn endings with HTTP 200, accepted and committed. Both histories agreed after movement and at decisions 21 and 25. A had three choices, ten placed, four off-board and both sides had 3 CP and 0 VP.",
+  "P5-HOLD1-V3": "Reopened A with ten Scouts placed and four models off-board. Editing removed the vehicle marker and then the three Deep Strike markers, retaining all coordinates and facings. Confirmed each placement once, reaching 11 then 14 placed. Checked HTTP 200 and commitment for all eight A commands and B’s free Overwatch decline. Both histories reached 34 with Deep Strike, Scouts and vehicle offered in order.",
+  "P5-HOLD1-V4": "Reopened with all 14 models and five Scout rifles. Rifle 3 was out of range. Reviewed rifle 4 against B’s Scouts, canceled then refreshed to clear it. Handoff cleared rifle 1 with B waiting and both histories unchanged at 36. Confirmed Hold fire once with none selected. Session showed one accepted and committed HTTP 200. Only Deep Strike and the vehicle remained in that order for selection or skipping. B waited and A returned to the unanswered offer with 14 healthy models, unchanged poses, 3 CP and 0 VP each. Both histories confirmed 37 with no attacks.",
+  "scenarioContract": "49.4.0",
+  "limits": "Windows x64, opt-in Core 49.4.0. A’s round-two Scout Normal declaration and confirmed Hold fire. No weapon attack, selection of another shooter, Tactical setup, later-turn declaration or Linux verification."
+}
