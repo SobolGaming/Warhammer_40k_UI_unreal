@@ -303,7 +303,7 @@ def accept(queue, phase):
     return sequence, shot
 
 
-def keep(queue, event, phase, attack, kind, models):
+def keep(queue, event, phase, attack, kind, models, defender=TARGET):
     die = event["payload"]
     face, spec = die["total"], die["spec"]
     actor = A if kind == "save.armour" else B
@@ -321,7 +321,8 @@ def keep(queue, event, phase, attack, kind, models):
     payload = request["payload"]
     window, key = payload["opportunity_window"], payload["opportunity_window_id"]
     state = dict(original_result=die, current_values=die["values"], current_total=face, rerolls=[], result_override=None)
-    target = dict(roll_type=roll_type, roll_id=die["roll_id"], affected_unit_instance_id=match.SCOUT[actor])
+    affected = defender if actor == A else UNIT
+    target = dict(roll_type=roll_type, roll_id=die["roll_id"], affected_unit_instance_id=affected)
     scope = dict(phase, player_id=actor, timing_window_id=key, trigger_kind="after_dice_roll")
     trigger = dict(target, source_phase="shooting", dice_roll_state=state)
     same(payload["stratagem_context"], dict(scope, trigger_payload=trigger), "wrong roll or player")
@@ -332,7 +333,8 @@ def keep(queue, event, phase, attack, kind, models):
          "wrong roll anchor")
     fields(window, dict(window_id=key, acting_player_id=B, default_action_id=volley.DECLINE,
            anchor_event_ids=[event["event_id"]], eligible_player_ids=[actor], priority_order=[actor],
-           sequence_number=asked["sequence_number"] - 1, revision=1), "wrong Command Re-roll window")
+           sequence_number=asked["sequence_number"] - 1, revision=1,
+           metadata=dict(phase="shooting", roll_type=roll_type, roll_id=die["roll_id"])), "wrong Command Re-roll window")
     actions = {a["action_id"]: a for a in window["legal_actions"]}
     require(len(actions) == len(window["legal_actions"]) == len(request["options"]) == 2
             and actions.keys() == {o["option_id"] for o in request["options"]}
@@ -350,11 +352,12 @@ def keep(queue, event, phase, attack, kind, models):
             same(result["payload"], dict(submission_kind=identity, opportunity_submission=submission), "not kept")
         else:
             fields(actions[identity], dict(controller_id=actor, action_kind="reroll", source_id="core:command-reroll",
-                   target_spec=target, target_ids=[match.SCOUT[actor]], cost=[dict(resource="cp", amount=1)]),
+                   target_spec=target, target_ids=[affected], cost=[dict(resource="cp", amount=1)],
+                   payload=dict(stratagem_id="command-reroll", option_id=identity, roll_state=state)),
                    "wrong alternative roll")
             fields(option["payload"], dict(submission_kind="use_stratagem", opportunity_submission=submission,
                    context=payload["stratagem_context"], target_binding=dict(target_kind="friendly_unit",
-                   target_player_id=actor, target_unit_instance_id=match.SCOUT[actor])), "wrong alternative option")
+                   target_player_id=actor, target_unit_instance_id=affected)), "wrong alternative option")
     ids = {k: result[k] for k in ("request_id", "result_id", "decision_type")}
     same(take(queue, "stratagem_window_declined"), dict(scope, **ids), "missing free decline")
     return state
@@ -382,7 +385,7 @@ def rolls(queue, phase, attacks, kind, facts):
     return successful
 
 
-def allocation(queue, attack, shot, group, state, wounds):
+def allocation(queue, attack, shot, group, state, wounds, *, first_only=False):
     damaged = [m for m, n in wounds.items() if n == 1]
     if damaged:
         model, = damaged
@@ -391,28 +394,30 @@ def allocation(queue, attack, shot, group, state, wounds):
     payload = request["payload"]
     context = payload["attack_context"]
     fields(context, dict(attack, source_phase="shooting", attacker_player_id=B, defender_player_id=A,
-           attacking_unit_instance_id=UNIT, target_unit_instance_id=TARGET, weapon_profile_id=snap.RIFLE,
-           attacker_model_instance_id=shot["attacker_model_instance_id"], weapon_instance_id=shot["weapon_instance_id"]),
-           "wrong allocation attack")
+           attacking_unit_instance_id=UNIT, target_unit_instance_id=shot["target_unit_instance_id"],
+           weapon_profile_id=snap.RIFLE, attacker_model_instance_id=shot["attacker_model_instance_id"],
+           weapon_instance_id=shot["weapon_instance_id"]), "wrong allocation attack")
     fields(payload, dict(selection_kind="damage_allocation_model", allocation_group=group,
            save_die=dict(attack_context=context, roll_state=state, value=state["current_total"])), "wrong save die")
     eligible = [m for m, n in wounds.items() if n]
-    check_targets(payload["allocation_context"], eligible)
+    check_targets(payload["allocation_context"], eligible, shot["target_unit_instance_id"])
     require(volley.inventory(payload["legal_model_ids"], eligible)
             and volley.inventory([o["option_id"] for o in request["options"]], eligible), "wrong allocation options")
     for option in request["options"]:
         same(option["payload"], dict(submission_kind=volley.ALLOCATE, selected_model_id=option["option_id"]),
              "wrong model option")
-    result = volley.selection(queue, request, A, volley.ALLOCATE, eligible)
+    choices = [request["options"][0]["option_id"]] if first_only else eligible
+    result = volley.selection(queue, request, A, volley.ALLOCATE, choices)
     return result["selected_option_id"], True
 
 
-def check_targets(context, targets):
-    require(context["target_unit_instance_id"] == TARGET and volley.inventory(context["alive_model_ids"], targets)
-            and context["wounded_model_ids"] == [], "wrong Scout allocation context")
+def check_targets(context, targets, defender=TARGET):
+    require(context["target_unit_instance_id"] == defender and volley.inventory(context["alive_model_ids"], targets)
+            and context["wounded_model_ids"] == [], "wrong allocation context")
 
 
 def save(queue, phase, attack, shot, group, state, model, wounds, removed):
+    defender = shot["target_unit_instance_id"]
     detail = volley.body(volley.attack_step(queue, attack, "save"))
     passed, option = detail["successful"], detail["option"]
     fields(detail, dict(allocated_model_id=model, allocation_group_id=group["group_id"], weapon_profile_id=snap.RIFLE,
@@ -428,7 +433,7 @@ def save(queue, phase, attack, shot, group, state, model, wounds, removed):
     application = mitigation = None
     if not passed:
         before = wounds[model]
-        application = dict(target_unit_instance_id=TARGET, model_instance_id=model, damage_kind="normal",
+        application = dict(target_unit_instance_id=defender, model_instance_id=model, damage_kind="normal",
                            requested_damage=1, wounds_lost=1, excess_damage_lost=0, starting_wounds_remaining=before,
                            final_wounds_remaining=before - 1, destroyed=before == 1)
         mitigation = dict(requested_wounds=1, ignored_wounds=0, remaining_wounds=1, rolls=[], source=None)
@@ -439,7 +444,7 @@ def save(queue, phase, attack, shot, group, state, model, wounds, removed):
         if not wounds[model]:
             row = take(queue, "model_destroyed")
             fields(row, dict(phase, sequence_id=attack["sequence_id"], attack_context_id=attack["attack_context_id"],
-                   target_unit_instance_id=TARGET, model_instance_id=model, damage_event_id=damage["event_id"],
+                   target_unit_instance_id=defender, model_instance_id=model, damage_event_id=damage["event_id"],
                    destroying_player_id=B, attacking_unit_instance_id=UNIT, damage_kind="normal",
                    attacking_model_instance_id=shot["attacker_model_instance_id"]), "wrong casualty")
             removal = row["removal_record"]
@@ -447,33 +452,34 @@ def save(queue, phase, attack, shot, group, state, model, wounds, removed):
                    model_instance_id=model, removal_kind="destroyed"), "wrong removal")
             same(row["transition_batch"]["removals"], [removal], "wrong removal batch")
             placement = row["destroyed_model_placement"]
-            fields(placement, dict(player_id=A, unit_instance_id=TARGET, model_instance_id=model), "wrong last position")
+            fields(placement, dict(player_id=A, unit_instance_id=defender, model_instance_id=model), "wrong last position")
             removed[model] = placement["pose"]
     return passed, detail["target_number"], detail["final_roll"], detail["resolution_rule"]
 
 
-def saves(queue, phase, attacks, shot, batch, wounds, removed, facts):
+def saves(queue, phase, attacks, shot, batch, wounds, removed, facts, *, first_only=False):
+    defender = shot["target_unit_instance_id"]
     grouped = dict(attacks[0], attack_index=0, attack_context_id=batch + ":grouped")
     row = volley.body(volley.attack_step(queue, grouped, "allocate"))
     group = row["allocation_group"]
-    check_targets(row["allocation_context"], wounds)
-    require(group["group_id"].strip() and group["target_unit_instance_id"] == TARGET
+    check_targets(row["allocation_context"], wounds, defender)
+    require(group["group_id"].strip() and group["target_unit_instance_id"] == defender
             and volley.inventory(group["model_ids"], wounds) and group["wounded_model_ids"] == [],
             "wrong save group")
     fields(row, dict(forced=True, grouped_save_before_allocation=True, allocation_groups=[group],
            allocation_order_group_ids=[group["group_id"]], attack_context_ids=[a["attack_context_id"] for a in attacks]),
            "wrong attack group")
     dice = [volley.take(queue, "dice_rolled") for _ in attacks]
-    pending = [(attack, keep(queue, event, phase, attack, "save.armour", wounds))
+    pending = [(attack, keep(queue, event, phase, attack, "save.armour", wounds, defender))
                for attack, event in zip(attacks, dice, strict=True)]
     # The batch is rolled before allocation. The roll's representative need not be chosen.
     for attack, state in sorted(pending, key=lambda item: item[1]["current_total"]):
-        model, chosen = allocation(queue, attack, shot, group, state, wounds)
+        model, chosen = allocation(queue, attack, shot, group, state, wounds, first_only=first_only)
         outcome = save(queue, phase, attack, shot, group, state, model, wounds, removed)
         facts.append(("save", attack["attack_index"], state["current_total"], model, chosen, outcome))
 
 
-def board(view, old, wounds, removed):
+def board(view, old, wounds, removed, *, defenders=(TARGET,)):
     # Restore a casualty's last public pose only for the pre-shot board digest.
     models = view["battlefield_view"]["authoritative"]["models_by_id"].copy()
     display = view["model_display_by_id"]
@@ -485,7 +491,7 @@ def board(view, old, wounds, removed):
         fields(display[model], dict(visible_status="visible", model_instance_id=model, unit_instance_id=unit,
                starting_wounds=start, wounds_remaining=wounds.get(model, start)), "wrong projected wounds")
         if model in removed:
-            require(unit == TARGET and row["state"] == "destroyed" and row["pose"] is None, "unexplained casualty")
+            require(unit in defenders and row["state"] == "destroyed" and row["pose"] is None, "unexplained casualty")
             pose = removed[model]
             point = {k + "_inches": pose["position"][k] for k in "xyz"}
             models[model] = dict(row, state="placed", pose=dict(position=point, facing_degrees=pose["facing"]["degrees"]))

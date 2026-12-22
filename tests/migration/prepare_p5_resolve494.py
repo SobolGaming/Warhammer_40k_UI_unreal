@@ -52,16 +52,16 @@ def prepare_order(path, deadline):
     opening.save(files["reply"], dict(reply=reply, order=pages))
 
 
-def automatic(events, issued, shot, pool, index):
+def automatic(events, issued, shot, pool, index, target=SCOUTS):
     record = snap.automatic_record(events, snap.GROUP)
     result = record["result"]
     key, sequence = result["selected_option_id"], issued["payload"]["sequence_id"]
-    context = dict(sequence_id=sequence, submission_kind=snap.GROUP, target_unit_instance_id=SCOUTS)
+    context = dict(sequence_id=sequence, submission_kind=snap.GROUP, target_unit_instance_id=target)
     same(record["request"]["payload"], dict(context, game_id=issued["payload"]["game_id"], phase="shooting",
          battle_round=2, attacker_player_id=B, attacking_unit_instance_id=matrix.UNIT, group_ids=[key]),
          "wrong automatic group request")
     contribution = snap.contribution(shot, index)
-    group = dict(group_id=key, target_unit_instance_id=SCOUTS, pool_indices=[index], target_has_character=False,
+    group = dict(group_id=key, target_unit_instance_id=target, pool_indices=[index], target_has_character=False,
                  contributions=[contribution], total_attacks=2, signature=split.late.squad.signature(pool))
     same(result["payload"], dict(context, gathered_group=group), "wrong automatic rifle or target")
     return contribution
@@ -87,7 +87,7 @@ def history(view, events, old, page):
     return faces
 
 
-def read(path, stage):
+def checkpoint(path, stage):
     session, hold, files = matrix.receipts(path, stage)
     saved = opening.read(files["reply"], 512 * 1024)
     reply, pages = saved["reply"], saved["order"]
@@ -95,6 +95,11 @@ def read(path, stage):
     require(set(saved) == {"reply", "order"} and set(pages) == set(matrix.PLAYERS)
             and all(set(page) == {"history", "snapshot"} and all(re.fullmatch(matrix.fresh.SHA, v)
                     for v in page.values()) for page in pages.values()), "wrong target checkpoint")
+    return session, reply, pages
+
+
+def read(path, stage):
+    session, reply, pages = checkpoint(path, stage)
     if stage == "order":
         same(split.verify(session, reply), pages, "target choice changed during review")
         return

@@ -1,0 +1,193 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "0173fa4b81a18d14d7389cc088c99ed989920716",
+  "criteria": "eaf10d1d7884a382e481f44d90826f1cc4d729fd",
+  "runtimeSource": "bf602fb1b25c794fce7bbaf61a7e0cd23f361b00",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009680903,
+    "executableSha256": "068b1a55150b5c47838fb7ff0920745272744925904f85d8d8e78ebeb7130adc",
+    "inventory": {
+      "privatePath": ".local/development/p5splitend494-outside-copy.json",
+      "sha256": "dd760ef8db0fa745fcc7825ff6dbb512a5d9975aa30a9ccb876c5aa70c625f30"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5splitend494-package-result.json",
+      "sha256": "ebf590af8a272f31f08774d464e337099b09fa3c5dae3bd82f05dc3e9eb6249e"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T114053Z-bf13c10e/uat-stdout.log",
+      "sha256": "6d635c4b5cadc09a0891eae80411015a16c30f6bd0585a3497f8e13c5cbe37df"
+    },
+    "startedUtc": "2026-12-22T11:40:53.5692118Z",
+    "finishedUtc": "2026-12-22T11:41:12.7846232Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5splitend494-offline.json",
+    "sha256": "71451c6dcc47adbc37079fd81aa806b1754c26fc380053fd788bd9b83acbe8bd"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T114257Z-4e6a6629b33b462a9df4a6064efd58de/result.json",
+        "sha256": "6147f9ed56eb6ca663d8ab1cc05517d44d208009f41c376b1525f077ec89eeb6"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T114309Z-5b35c0307b38467eb532d4caa52f1642/result.json",
+        "sha256": "d6c7ea762b5de02df3af623bdda045d70c70a5da0524e7f9ab5d7f6d5260acdb"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T114310Z-1a41e64df78144a5b33f2df234070062/receipt.json",
+        "sha256": "55ef7cd7083fb541356f50890512f0663be19e8bb86144a1d4dbe78034fab0f9"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 358,
+      "report": {
+        "privatePath": ".local/development/p5splitend494-unit-20261222T114116Z/result.json",
+        "sha256": "ca2ec2b14144a7ee855c801f4bef5c607bed610ed5e955cd2896761ab1865483"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T114352Z-cbe633715c7042f3acd01c037064571f/result.json",
+        "sha256": "6c3ef516bc5a10858eae3ad871d79dae552bd31761e8a00d15160ee546b679de"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5splitend494-attach-result.json",
+        "sha256": "1dd2c1b44171ee7e20f0a5467e6f0627a23e40a1bb9f2bc07aa1ec5c8e8fb6d5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T114341Z-c11dfb378c9042c2aa9822136d3aa845/receipt.json",
+        "sha256": "11a504aee9dafe43668d529478a03e59fc99e170d8da029e483a51389ea1208d"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T114413Z-ecca709c53f9423a96562fd18e4989fc/result.json",
+        "sha256": "9e19d473352381ae0f2ed9a59821364ae6c1bc3ba82b43986780efe8b4476609"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T114414Z-87129dc0fc4a40e0a9a995524e560be1/receipt.json",
+        "sha256": "6f231d0ae79c5ec1c9eeaba9ab9a96409d3a03861145bb6f3efb4767c5029197"
+      }
+    },
+    "SplitEnd494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5splitend494-ingress-20261222T114508Z/result.json",
+        "sha256": "43315883aaa765180a1f79b323188231f4ed99344c21c53c0b62b18ae156149e"
+      },
+      "resultSummary": "B resolved Deep Strike first. The players kept 6 rolls between them. Core recorded 0 allocation choices and 51 decisions in total. Deep Strike lost 0 wounds and had 3 survivors. The Scouts lost 0 wounds and had 5 survivors. Both players had 5 CP and 0 VP at the start of round three. A left Movement unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5splitend494-real-recovery-check.json",
+        "sha256": "8438a138d671b108af4fd061fdd3cf9ae7c2419cddc1b19758c5d175b6723958"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T114457Z-f64494da480d47dfa1c29a22383897aa/receipt.json",
+        "sha256": "923b7836fc3d622875bf8677fd0f64af89d6f9bc44f94a0aad590f55b51287db"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5splitend494-ingress-20261222T114508Z/report/index.json",
+        "sha256": "a191335b5dda42b6ad682b928200ffec3ee64a0004a085846c4068c83c8f79aa"
+      },
+      "rollAndModelSummary": "SplitEnd494 PASS deep_first=1 committed=51 declines=6 allocations=0 deep_losses=0 scout_losses=0 deep_survivors=3 scout_survivors=5 cp_each=5 vp_each=0 movement_unanswered=1"
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1256,
+    "report": {
+      "privatePath": ".local/development/p5splitend494-verifier.json",
+      "sha256": "fb12e383300fbbd8d0c8f436e65f013c5027e7224c32c2f5d04926fec40c44ed"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1878,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5splitend494-code.md",
+      "sha256": "e0460c32842f3a56b57997ef4b70d585fcc976cf2099b97a913d7900cbfa7dc8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5splitend494-req.md",
+      "sha256": "328a0cfc5551164ff88a4b66e4958f3a3131fc35796f0d23358b7d3506544312"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-split-outcomes-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with opt-in Core 49.4.0. Two different targets, one bolt rifle each and no reroll spending. Some later rolls and recipient choices still use generic labels. No new rules, other firing profiles or Linux verification.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T114310Z-1a41e64df78144a5b33f2df234070062/stderr.log",
+        "sha256": "7678fcc8d88f972e0a710fa1718d99827a9e2ac5229851b4f6137e5847286138"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T114341Z-c11dfb378c9042c2aa9822136d3aa845/stderr.log",
+        "sha256": "ecee7551403fffb4d40510163d777615dcb847ae9d52d6527d33471095bc5c36"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T114414Z-87129dc0fc4a40e0a9a995524e560be1/stderr.log",
+        "sha256": "ffd4d30e09cb6fc5bfef26adcefe6639c06f6ae58a9129be6db3327fa410a62e"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T114457Z-f64494da480d47dfa1c29a22383897aa/stderr.log",
+      "sha256": "f16418e3b3dfed04b22146c99d9d7aedd4c4a23847e64cec4d49b3cda68719e9"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

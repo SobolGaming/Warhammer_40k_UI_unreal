@@ -237,8 +237,10 @@ class MatrixTests(unittest.TestCase):
                 result = self.observe("verify")
                 self.assertIn(f"{dice} kept dice, {allocations} allocation", result)
                 choices = result.split("Defenders chosen: ")[1]
-                self.assertEqual(choices.count("("), allocations)
-                self.assertEqual(choices.startswith("none."), allocations == 0)
+                # The first defender in the pre-shot fixture is at (1, 39),
+                # even when that model is later removed as a casualty.
+                expected_positions = ", ".join(["(1.00, 39.00)"] * allocations) or "none"
+                self.assertEqual(choices.strip(), expected_positions + ".")
                 self.assertIn(f"{lost} wound", result)
                 # Includes saves offered as 6 then 4, but resolved as 4 then 6.
                 expected = ", ".join(f"{kind} {face}" for kind, values in
