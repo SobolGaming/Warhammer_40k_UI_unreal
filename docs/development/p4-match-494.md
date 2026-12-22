@@ -6,7 +6,7 @@ Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations
 
 On 2026-12-21 UTC, Codex started the package from `457c39f` at checkpoint `1463320` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4match494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. This attempt stopped before V1. V2 through V6 did not run.
 
-- [ ] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex will run V1 through V6 in a fresh game before merge. No owner gameplay test is required.
+- [x] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex verified unobstructed Session setup at 2026-12-22T03:47:14.048Z. All six checks passed in a fresh game. No owner gameplay test is required.
 
 ## Verified Windows copy
 
@@ -100,6 +100,8 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $exe = (Get-Content -LiteralPath ./.local/p4match494-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+[Automated checks](../plans/evidence/2026-12-21-p4match494-native.json) and [P4-FRESH4-V1 through V6](../plans/evidence/2026-12-22-p4match494-visible.json) passed. Reproduction is optional.
 
 ## P4-FRESH4-V1 — Create and deploy
 

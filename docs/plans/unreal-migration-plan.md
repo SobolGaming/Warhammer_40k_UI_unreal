@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 605a, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 606, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,12 +21,12 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
-- [ ] **P4-FRESH4-V1 — Create and deploy.** Create the game, record both initial views, choose Fixed, declare reserves and deploy ten Scouts. Keep private handoffs covered.
-- [ ] **P4-FRESH4-V2 — Complete round one.** Reopen the live game. Play the first 25 choices through both opening turns, checking both viewers after A’s move, before B’s Movement choice and before A’s next Movement.
-- [ ] **P4-FRESH4-V3 — Bring on both reserves.** Confirm the vehicle and three-model group separately, inspect all 14 models and play through B’s second turn. Record both histories at the start of every turn.
-- [ ] **P4-FRESH4-V4 — Play rounds three and four.** Remain stationary, decline reactions for free and complete Shooting. Verify the skipped units, command points, scores and handoffs.
-- [ ] **P4-FRESH4-V5 — Finish the game.** Play round five. Capture both views just before the final skip. Submit it once, check the receipt and inspect both players’ final results, refresh and lack of decisions.
-- [ ] **P4-FRESH4-V6 — Reopen the result.** Reopen the same completed match, verify the same board and score with no new actions, close and check both histories.
+- [x] **P4-FRESH4-V1 — Create and deploy.** Create the game, record both initial views, choose Fixed, declare reserves and deploy ten Scouts. Keep private handoffs covered.
+- [x] **P4-FRESH4-V2 — Complete round one.** Reopen the live game. Play the first 25 choices through both opening turns, checking both viewers after A’s move, before B’s Movement choice and before A’s next Movement.
+- [x] **P4-FRESH4-V3 — Bring on both reserves.** Confirm the vehicle and three-model group separately, inspect all 14 models and play through B’s second turn. Record both histories at the start of every turn.
+- [x] **P4-FRESH4-V4 — Play rounds three and four.** Remain stationary, decline reactions for free and complete Shooting. Verify the skipped units, command points, scores and handoffs.
+- [x] **P4-FRESH4-V5 — Finish the game.** Play round five. Capture both views just before the final skip. Submit it once, check the receipt and inspect both players’ final results, refresh and lack of decisions.
+- [x] **P4-FRESH4-V6 — Reopen the result.** Reopen the same completed match, verify the same board and score with no new actions, close and check both histories.
 
 Codex runs all six blocking checks in eight launches, splitting V4 between rounds and V5 between turns. Use the [same live match](../development/p4-match-494.md) in sequential packaged Windows x64 windows, one at a time, up to ten minutes each. Record UTC, tester, package, source, Core, observations and private evidence. No owner retest is required. Combat, Tactical missions and Linux remain open.
 
@@ -50,7 +50,7 @@ The median intervals between successful gameplay responses were 3.0, 7.5, 14.0, 
 
 On 2026-12-21 UTC, Codex started the package from `457c39f` at checkpoint `1463320` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](evidence/2026-12-21-p4match494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. This attempt stopped before V1. V2 through V6 did not run.
 
-- [ ] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex will run V1 through V6 in a fresh game before merge. No owner gameplay test is required.
+- [x] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex verified unobstructed Session setup at 2026-12-22T03:47:14.048Z. All six checks passed in a fresh game. No owner gameplay test is required.
 
 ### Verified Windows copy
 
@@ -60,6 +60,10 @@ The whole Windows x64 Development package has 50 files and 1,005,955,249 bytes. 
 $exe = 'C:\SWDev\warhammer\.local\manual-client\p4match494\457c39f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+### Packaged screen result
+
+[P4-FRESH4-V1 through P4-FRESH4-V6 passed](evidence/2026-12-22-p4match494-visible.json) using Computer Use from 03:46:59 to 04:36:32 UTC on 2026-12-22. Codex used eight sequential launches of the Windows x64 copy built from `457c39f` at checkpoint `c00b006` with a separate Core 49.4.0 host. Both opening views were recorded before Fixed missions. Private handoffs covered the board. Strategic Reserves added 300 points and Deep Strike added zero. Each deployment preview showed five pink markers in the displayed zone. Core accepted both placements and A saw ten placed and four unplaced at Redeploy. Reopening restored A’s pending redeploy. Both players completed setup. A moved five Scouts four inches, kept both reserves off-board and ended Shooting. B stayed stationary and skipped one shooter too. Both free declines kept CP unchanged. Session showed HTTP 200 and commitment for the move and both skips. Both histories verified 21 then 25 choices, with three units available and 3 CP each at A’s second turn. Reopening on A restored round two. For both arrivals Edit removed the pink markers and retained every coordinate and facing. Confirming each once changed the visible counts to 11 placed / 3 unplaced and then 14 / 0. A skipped Deep Strike, Scouts and Vehicle in order. B skipped Scouts. Both free declines kept CP unchanged and every submission showed HTTP 200, accepted and committed. Both histories verified 35 then 39 decisions at 4 and 5 CP each. In rounds three and four A kept Scouts, Deep Strike and Vehicle stationary in that order, B kept Scouts stationary and neither side spent CP on Overwatch. The skip lists matched all offered shooters in order. Both histories confirmed 47, 51, 59 and 63 decisions with 6, 7, 8 and 9 CP each, all 14 models in place and 0 VP. Each submission showed one more accepted action and HTTP 200 with committed status. Both histories confirmed 71 decisions with 10 CP each and 74 before B’s final skip. Session showed a single committed HTTP 200 after that skip. B saw Game complete, Round 5, a 0–0 draw and 14 placed models without gameplay controls. Inspecting the vehicle showed (7, 57) at 0° with 12 of 12 wounds. Hand off hid the score, board and selection. A saw the same result, zero accepted actions and no old receipt. Refresh preserved A’s revision, result and board. Open as B and Refresh both preserved B’s final revision, the read-only draw, 14 models and zero accepted actions. Both histories confirmed all 75 decisions, both arrivals, 14 undamaged models, no attacks and 10 CP each. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 426 screenshots. No owner retest is required.
 
 ## P4-FRESH3 — Play both opening turns through the start of round two
 
