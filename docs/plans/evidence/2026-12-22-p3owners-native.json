@@ -1,0 +1,190 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "a1acb1a43546af60d1844795fb55f4b588269c0c",
+  "criteria": "5ff4ae280fab0338c7eb75ff9a8d8a1767fd1634",
+  "runtimeSource": "7c683a1cde6d3aca19226bbe82f79df7149ecbcf",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008940039,
+    "executableSha256": "9f4e5965eae1b5488d34a7c3a542b77c024365efb993457cca65d80ee726401a",
+    "inventory": {
+      "privatePath": ".local/development/p3owners-outside-copy.json",
+      "sha256": "8b06d35cc65dfd819d05d87a0d5c49976f49ed903a581c393eb7cbbc6e445bdc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3owners-package-result.json",
+      "sha256": "e261a331545a851180c0fc5f0ea37b0597f6a503c8e0cad4262618096a0d9aa8"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T090701Z-955c092f/uat-stdout.log",
+      "sha256": "3bc8b92090e98a7cb24774e75d67f022d3080d35cbab789967e7394cca797cc3"
+    },
+    "startedUtc": "2026-12-22T09:07:01.7781300Z",
+    "finishedUtc": "2026-12-22T09:09:44.2084915Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3owners-offline.json",
+    "sha256": "fd628fa5fe514e903bf18abc71989ce92d05a92a9bdf2943c58a57d88333d267"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T091123Z-7449e66ebbdf4deda72476143927ab2c/result.json",
+        "sha256": "cbcee33c04b33dab93cd1e6c387841c999d90fd5b9204ba975951bba4d0044b0"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T091135Z-3c78e3e38e1a449d862da61d5451bfc3/result.json",
+        "sha256": "702e64039fc5ef96eddbc6de987f0a6ad0572b17afc69b7daf138ba6f99e7197"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T091135Z-97bd1654362740b39c9e98f8b94a76fd/receipt.json",
+        "sha256": "ea0b0b5575ded425bb649e184f5b3514ea9e9f44440d8bdb4a9ec6078260d1bd"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 349,
+      "report": {
+        "privatePath": ".local/development/p3owners-unit-20261222T090948Z/result.json",
+        "sha256": "b5e361ef59e20433badf5ecdd89b20b193a97eec220b8d1117a2aba9b14ec822"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T091218Z-dedd65d069e74578ba5cba9a8ab37799/result.json",
+        "sha256": "3cc7490785b42a646f31dcfdb21ee871acfd42eebd9b620ed8a455f6f364146f"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3owners-attach-result.json",
+        "sha256": "449badfa1e656d60f74ed6a9a69b4722757b84f566ed13f0ddd2fd2d5d35b00f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T091207Z-6a080bc816a4473c83d76431a0949692/receipt.json",
+        "sha256": "a9e29dca33b849af740d2a7646c91a66aa6f87b179d4ce093ad0d2cbc689bc53"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T091240Z-279d24af7e4f468f94385a267d313bfa/result.json",
+        "sha256": "c053779f96a25ee2a8269846af3616b855acf14cfafd9dccd3fdceb507d5d030"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T091241Z-e8c777636d864fe6a5e139da5e29b279/receipt.json",
+        "sha256": "2b1d9be48d8fcfa58bec27db4c226ed82204115e7e4f82c648f1c97d5cb75088"
+      }
+    },
+    "HeroicSingle494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3owners-ingress-20261222T091616Z/result.json",
+        "sha256": "424471319ab458923d3937d93495a6af738aae411e00d220dbae648c36067427"
+      },
+      "resultSummary": "PASS - both histories confirm one use of Into the Fray for 2 CP and one selection of Khârn. Core rolled 3 + 4 for a Charge budget of 6 inches. All three models are unchanged. A has 0 CP and B has 2 CP. B still owns Charge. Both have 0 VP. A's choice to target B's Khorne Lord of Skulls or decline is unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p3owners-real-recovery-check.json",
+        "sha256": "ad1c944c65a92309e26ea0f69f3ee935baf46a9d45b84a2ec55edcf397b2f13e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T091332Z-b37392bc9643435bbe268ceff98cd84f/receipt.json",
+        "sha256": "771411c6c1d35e7a9332def32ca0a58d5ece13440976f2c57dd5066e23b48954"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1231,
+    "report": {
+      "privatePath": ".local/development/p3owners-verifier.json",
+      "sha256": "26e95c7925f2a63e6248d70cbd22b2a12486f6f6b17f18ffc2b96cc7cd9a72f3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1844,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3owners-code.md",
+      "sha256": "99a4c6851fb546e72768457cf32b66d2e56f3d43519a70eb982b776db836841a"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3owners-req.md",
+      "sha256": "cc8b0d060a37df0c3fd0eafcdcbccaaf6e9e9391b3e81dd80f767378ad08688c"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-owner-markings.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. Rendered checks cover a circular character and two identically named vehicles with Core 49.4.0. No new artwork, additional controls, owner inference for hidden models or Linux verification.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T091135Z-97bd1654362740b39c9e98f8b94a76fd/stderr.log",
+        "sha256": "ecce3d5614bfe87b5a3fd99d1d3fc321a159385424e2e60b9d3b426f507e70fa"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T091207Z-6a080bc816a4473c83d76431a0949692/stderr.log",
+        "sha256": "5a35ca4a609472d9d8ef037d0c78b76e1e8531b06622c7a7511f989fc34d080f"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T091241Z-e8c777636d864fe6a5e139da5e29b279/stderr.log",
+        "sha256": "d1d88d2dcce54a538d7d77bd8c4b0b05b1c2ce25fc0e5e9aa8f126d3b92ff82b"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T091332Z-b37392bc9643435bbe268ceff98cd84f/stderr.log",
+      "sha256": "7193fbd0ba1446243796d981c0f9a798bf43728b15686ed22d2fcce8620a2e0c"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}
