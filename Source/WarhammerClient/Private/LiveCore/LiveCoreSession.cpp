@@ -18426,8 +18426,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Fail(Error);
         return;
     }
-    if ((Candidate.ReserveOffer || Candidate.ScoutUnitOffer ||
-        (Candidate.Deployment && Candidate.Deployment->ScoutDelivery)) && AlreadyAcceptedSetup(Candidate.RequestId))
+    // Apply the same per-viewer retirement check as dispatch before publishing
+    // any actionable setup row, including a pass returned on handback.
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && AlreadyAcceptedSetup(Candidate.RequestId))
     {
         LiveCoreProtocol::InvalidateProjectionPresentation(State);
         Fail(Candidate.ReserveOffer ? TEXT("Core returned a previously accepted reserve request.") :

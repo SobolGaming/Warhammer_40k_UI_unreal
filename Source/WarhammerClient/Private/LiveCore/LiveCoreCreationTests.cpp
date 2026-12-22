@@ -2177,6 +2177,21 @@ bool FLiveCoreCompleteRedeploys495Test::RunTest(const FString&)
                 !NoActions(State) || !State.Models.IsEmpty() || State.bLastCommandHasOutcome ||
                 !State.ViewerPlayerId.IsEmpty() || !State.MissionSummary.IsEmpty()) { return false; }
             Client->ContinuePlayerHandoff();
+            if (Step == ESetupView::Prebattle)
+            {
+                // A higher revision cannot make this viewer's completed pass available again.
+                const auto Retired = bViewerB ? ESetupView::RedeployB : ESetupView::Redeploy;
+                if (!TestTrue(TEXT("Handback rejects the retired pass before publishing any controls"),
+                    Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), Viewer)) &&
+                    Access::Respond(Client.Get(), 200, DeploymentProjection(Control, bViewerB, Revision, Retired)) &&
+                    State.bHandoffPending && State.Error.Contains(TEXT("previously accepted deployment request")) &&
+                    NoActions(State) && State.Models.IsEmpty())) { return false; }
+                Client->SubmitOption(PassId);
+                if (!TestTrue(TEXT("The blocked handoff issued only two reads"),
+                    Attempts.Num() == Before + 2 && !Attempts[Before].bMutation && !Attempts.Last().bMutation &&
+                    Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+                Client->ContinuePlayerHandoff();
+            }
         }
         else { Client->OpenExistingSession(Endpoint, Control.Id, Viewer); }
         return Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), Viewer)) &&
@@ -2293,6 +2308,8 @@ bool FLiveCoreCompleteRedeploys495Test::RunTest(const FString&)
             State.AcceptedActionCount == 1 && ReadOnly(bActorB))) { return false; }
     }
     TestTrue(TEXT("A also stops before the first Scout action"), ReadAs(false, ESetupView::Prebattle, 61) && ReadOnly(true));
+    TestTrue(TEXT("B can also retry handback and wait after both redeployments"),
+        ReadAs(true, ESetupView::Prebattle, 43) && NoActions(State));
     Client->Shutdown();
     TestTrue(TEXT("No lingering setup data"), NoActions(State) && State.Models.IsEmpty());
 
