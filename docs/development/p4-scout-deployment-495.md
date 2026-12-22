@@ -2,6 +2,22 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,108,998 bytes. The executable SHA-256 is `0751e2acc0034a2397586d898a90f38faf11427f0df4501d7b401bc048e5b875`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start a dedicated 49.5.0 server as described below first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout495\ece3827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout495\ece3827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -163,7 +179,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p4scout495-client-executable.txt
 | 4 | 4.8 | 3 |
 | 5 | 4.8 | 45 |
 
-6. Confirm once. Expect HTTP 422 and no acceptance. Verify handoff and refresh are unavailable. Only for this specific invalid placement use Reconcile once and check HTTP 422 again. Check that all rows return with the same values. Stop on any other response.
+6. Confirm once. Expect HTTP 422 and no acceptance. Verify handoff and refresh are unavailable. Only for this specific invalid placement use Reconcile once. Check that the error still shows HTTP 422 after the verification read. The last HTTP status can show 200 for the read. All five rows must return with the same values. If verification fails or anything else changes, stop and keep the private logs. Do not send the command again.
 7. Correct only the fifth Y to 4.8. Review anew and confirm once. Verify HTTP 200 and acceptance. Refresh B and inspect all five Scouts with nine models unplaced. Hand off, refresh A and check the same board with no B receipt or available command. Leave A’s unit choice unanswered. Close normally and verify Managed stopped.
 
 ## P4-DEP495-V2 — Check other formations
