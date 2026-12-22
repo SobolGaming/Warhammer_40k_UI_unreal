@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 705, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 706, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-DEP495 — Deploy B’s five Scouts and verify both players’ views on Core 49.5.0
+
+[PR #184](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/184) merged at 2026-12-22 17:37:27 UTC as `57f0ffff300e508af7a31361ffa699b6ee082fa6`. Branch `codex/p4-scout-deployment-495` starts there. Extend [49.5.0 reserve declarations](../development/p2-formations-495.md) on the [pinned runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0 play.
+
+### Implementation
+
+- [ ] After A reserves only the vehicle and completes, let B select the issued Scout unit and review a placement for all five models. While B acts, A sees no option or editor. Keep other formations read-only.
+- [ ] Bind the review to the current delivery. Check incomplete rows, cancellation and stale review after refresh. For Core’s explicit HTTP 422 proposal rejection, lock handoff, reconcile the same command once and restore the rows only after an unchanged projection. Require a new review and command for corrections.
+- [ ] After a successful deployment, check both players’ boards against the five reviewed poses. Show nine unplaced models and keep A’s next deployment choice unanswered. Preserve the earlier reserve test and packaged checkpoints.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, 49.5.0 Managed and Attach, 49.4.0 and default regressions and [two dedicated Editor tests](../development/p4-scout-deployment-495.md#dedicated-setup-tests).
+- [ ] **P4-DEP495-V1 — Deploy five Scouts.** [Start Managed](../development/p4-scout-deployment-495.md#p4-dep495-v1--deploy-five-scouts). Check both private handoffs, cancel, reject a misplaced Scout, reconcile and correct, then inspect both refreshed views.
+- [ ] **P4-DEP495-V2 — Check other formations.** [Start Attach](../development/p4-scout-deployment-495.md#p4-dep495-v2--check-other-formations). Complete without a declaration. Confirm both read-only deployment views and host survival after closing the game.
+
+Codex runs both [packaged checks](../development/p4-scout-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64. The 49.5.0 route requires the standard game and A’s single Strategic Reserves declaration. Other deployment routes, later play and Linux testing remain open.
 
 ## P2-RES495 — Declare Player A’s reserves and verify both deployment views on Core 49.5.0
 
