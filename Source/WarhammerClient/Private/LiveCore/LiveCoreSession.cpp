@@ -51,6 +51,13 @@ struct FLiveCoreBattleTurn
     FString TurnPlayerId, ActorId;
 };
 
+struct FLiveCoreCleanse
+{
+    FString GameId;
+    TSharedPtr<const FLiveCoreBattleTurn> Turn;
+    TMap<FString, FVector> Positions;
+};
+
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
@@ -10850,6 +10857,230 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
 }
 }
 
+namespace Cleanse
+{
+constexpr TCHAR Actor[] = TEXT("player-a");
+constexpr TCHAR Type[] = TEXT("start_mission_action");
+constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
+constexpr TCHAR Target[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+constexpr TCHAR Action[] = TEXT("cleanse-objective");
+constexpr TCHAR Skip[] = TEXT("continue_to_shooting");
+constexpr TCHAR Start[] = TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
+    TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+constexpr TCHAR StartLabel[] = TEXT("Cleanse \u2014 CORE Intercessor-like Infantry (army-alpha:scout-redeploy-unit) ")
+    TEXT("\u2014 Expansion Objective 1 (take-and-hold-vs-purge-the-foe-layout-3-expansion-01)");
+
+static bool Pair(const TArray<FLiveCoreOption>& Options)
+{
+    return Options.Num() == 2 && Options[0].bAvailable && Options[1].bAvailable &&
+        Exact(Options[0].Id, Skip) && Exact(Options[0].Label, TEXT("Continue to shooting")) &&
+        Exact(Options[1].Id, Start) && Exact(Options[1].Label, StartLabel);
+}
+
+// Identify the opportunity independently of any one request or option field.
+// Direct actions, later rounds and coherent multi-action lists keep their issued labels.
+static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Limits = Object(Object(Request, TEXT("interaction")), TEXT("constraints"));
+    bool bWindow = Field(Payload, TEXT("mission_action_opportunity")).IsValid();
+    bool bTarget = ExactStrings(Payload, TEXT("legal_action_option_ids"), {Start}) ||
+        ExactStrings(Payload, TEXT("legal_option_ids"), {Skip, Start}) ||
+        ExactStrings(Limits, TEXT("candidate_option_ids"), {Skip, Start});
+    int64 Round = 0;
+    bool bLater = Revision(View, TEXT("battle_round"), Round) && Round > 1 && MatchesInteger(Payload, TEXT("battle_round"), Round);
+    for (const auto& Value : Options)
+    {
+        const auto Row = Value->AsObject();
+        const auto Data = Object(Row, TEXT("payload"));
+        bWindow |= IsString(Row, TEXT("option_id"), Skip) || Field(Data, TEXT("mission_action_opportunity")).IsValid();
+        bTarget |= IsString(Row, TEXT("option_id"), Start) || IsString(Row, TEXT("label"), StartLabel) ||
+            ExactStrings(Data, TEXT("legal_action_option_ids"), {Start}) ||
+            (IsString(Data, TEXT("mission_action_id"), Action) && IsString(Data, TEXT("unit_instance_id"), Unit) &&
+                IsString(Data, TEXT("target_id"), Target));
+        bLater &= MatchesInteger(Data, TEXT("battle_round"), Round);
+    }
+    if (!bWindow || !bTarget || bLater) { return false; }
+    TArray<FString> Legal, Starts;
+    if (Options.Num() > 2 && StringIds(Payload, TEXT("legal_option_ids"), Legal) &&
+        StringIds(Payload, TEXT("legal_action_option_ids"), Starts) && Legal.Num() == Options.Num() &&
+        Starts.Num() == Options.Num() - 1 && CommandInteraction(Request, State, true))
+    {
+        for (int32 I = 0; I < Legal.Num(); ++I)
+        {
+            if (!Exact(Legal[I], State.Options[I].Id) || !Exact(Legal[I], I ? Starts[I - 1] : Skip)) { return true; }
+        }
+        return false;
+    }
+    return true;
+}
+
+// Only A's own revealed cards identify the Fixed pair. Never inspect selection payloads.
+enum class EHand { Pair, Other, Invalid };
+static EHand Hand(const TSharedPtr<FJsonObject>& View)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Choices = nullptr, *Cards = nullptr;
+    if (!Array(View, TEXT("public_secondary_mission_choices"), Choices) ||
+        !Array(View, TEXT("public_secondary_mission_card_states"), Cards)) { return EHand::Invalid; }
+    TArray<FString> Fixed, Active;
+    FString Mode;
+    for (const auto& Value : *Choices)
+    {
+        const auto Row = Value->AsObject();
+        if (!IsString(Row, TEXT("player_id"), Actor)) { continue; }
+        bool bSelected = false, bHidden = true;
+        if (!Mode.IsEmpty() || !String(Row, TEXT("mode"), Mode) || !Boolean(Row, TEXT("selected"), bSelected) ||
+            !bSelected || !Boolean(Row, TEXT("hidden"), bHidden) || bHidden ||
+            !StringIds(Row, TEXT("fixed_mission_ids"), Fixed)) { return EHand::Invalid; }
+    }
+    for (const auto& Value : *Cards)
+    {
+        const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        if (!IsString(Row, TEXT("player_id"), Actor) || !IsString(Row, TEXT("status"), TEXT("active"))) { continue; }
+        FString Id;
+        bool bHidden = true;
+        if (!IsString(Row, TEXT("mode"), *Mode) || !Boolean(Row, TEXT("hidden"), bHidden) || bHidden ||
+            !MatchesInteger(Row, TEXT("battle_round"), 1) || !String(Row, TEXT("secondary_mission_id"), Id) ||
+            TacticalTitle(Id).IsEmpty() || Active.Contains(Id)) { return EHand::Invalid; }
+        Active.Add(Id);
+    }
+    const auto Has = [&](const FString& Key)
+    { return Active.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Key); }); };
+    if (!Has(TEXT("cleanse"))) { return EHand::Invalid; }
+    if (Exact(Mode, TEXT("tactical")) && Fixed.IsEmpty()) { return EHand::Other; }
+    if (!Exact(Mode, TEXT("fixed")) || Fixed.Num() != 2 || Active.Num() != 2 ||
+        !Has(Fixed[0].Replace(TEXT("_"), TEXT("-"))) ||
+        !Has(Fixed[1].Replace(TEXT("_"), TEXT("-")))) { return EHand::Invalid; }
+    return Has(TEXT("assassination")) ? EHand::Pair : EHand::Other;
+}
+
+static bool Objective(const FLiveCoreState& State)
+{
+    const auto* Marker = State.Objectives.FindByPredicate([](const auto& Item) { return Exact(Item.Id, Target); });
+    return Marker && Exact(Marker->Role, TEXT("expansion")) && Marker->PositionInches == FVector(36.56, 37.92, 0) &&
+        FMath::IsNearlyEqual(Marker->RadiusInches, 20.0 / 25.4, 1.e-6);
+}
+
+static bool Source(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& State)
+{
+    const auto Setup = Object(View, TEXT("mission_setup"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative"));
+    const auto Entity = Object(Object(Board, TEXT("objectives_by_id")), Target);
+    constexpr TCHAR SourceId[] = TEXT("gw-11e-warhammer-event-companion-layouts-v1-3-2026-10:battlefield-layout:")
+        TEXT("take-and-hold-vs-purge-the-foe-layout-3:objective:take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+    const TArray<TSharedPtr<FJsonValue>>* Markers = nullptr;
+    if (!IsString(Setup, TEXT("attacker_player_id"), Actor) ||
+        !IsString(Setup, TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-07")) ||
+        !IsString(Setup, TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07")) ||
+        !IsString(Setup, TEXT("source_version"), TEXT("1.1")) ||
+        !IsString(Setup, TEXT("battlefield_layout_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3")) ||
+        !Array(Setup, TEXT("objective_markers"), Markers) || !Objective(State) ||
+        !IsString(Entity, TEXT("source_id"), SourceId) || !IsString(Entity, TEXT("measurement_anchor"), TEXT("center")))
+    { return false; }
+    bool bFound = false;
+    for (const auto& Value : *Markers)
+    {
+        const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        if (!IsString(Row, TEXT("objective_marker_id"), Target)) { continue; }
+        FVector Point;
+        double Diameter = 0;
+        if (bFound || !IsString(Row, TEXT("source_id"), SourceId) || !IsString(Row, TEXT("objective_role"), TEXT("expansion")) ||
+            !IsString(Row, TEXT("name"), TEXT("Expansion Objective 1")) || !IsString(Row, TEXT("measurement_anchor"), TEXT("center")) ||
+            !Number(Row, TEXT("marker_diameter_mm"), Diameter) || Diameter != 40 ||
+            !Position(Row, Point) || Point != FVector(36.56, 37.92, 0)) { return false; }
+        bFound = true;
+    }
+    return bFound;
+}
+
+static bool Payloads(const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Continue = Object(Options[0]->AsObject(), TEXT("payload"));
+    const auto Detail = Object(Options[1]->AsObject(), TEXT("payload"));
+    constexpr TCHAR ScopeKey[] = TEXT("objective_control_modifier_scope_id");
+    FString ScopeId;
+    if (!Null(Payload, ScopeKey) && !CommandModes::TextField(Payload, ScopeKey, ScopeId)) { return false; }
+    for (const auto& Copy : {Payload, Continue, Detail})
+    {
+        bool bOpportunity = false;
+        if (!IsString(Copy, TEXT("game_id"), *Game) || !IsString(Copy, TEXT("player_id"), Actor) ||
+            !MatchesInteger(Copy, TEXT("battle_round"), 1) || !IsString(Copy, TEXT("phase"), TEXT("shooting")) ||
+            !Boolean(Copy, TEXT("mission_action_opportunity"), bOpportunity) || !bOpportunity ||
+            !ExactStrings(Copy, TEXT("legal_action_option_ids"), {Start}) ||
+            !(ScopeId.IsEmpty() ? Null(Copy, ScopeKey) : IsString(Copy, ScopeKey, *ScopeId))) { return false; }
+    }
+    return Payload->Values.Num() == 9 && Continue->Values.Num() == 7 && Detail->Values.Num() == 21 &&
+        ExactStrings(Payload, TEXT("legal_mission_action_ids"), {Action}) &&
+        ExactStrings(Payload, TEXT("legal_option_ids"), {Skip, Start}) &&
+        IsString(Detail, TEXT("mission_action_id"), Action) && IsString(Detail, TEXT("mission_id"), TEXT("cleanse")) &&
+        IsString(Detail, TEXT("mission_kind"), TEXT("secondary")) && IsString(Detail, TEXT("unit_instance_id"), Unit) &&
+        IsString(Detail, TEXT("target_id"), Target) && IsString(Detail, TEXT("condition_target_id"), Target) &&
+        IsString(Detail, TEXT("target_policy"), TEXT("objective_marker")) && IsString(Detail, TEXT("target_kind"), TEXT("objective_marker")) &&
+        ExactStrings(Detail, TEXT("eligible_unit_instance_ids"), {Unit}) &&
+        IsString(Detail, TEXT("start_timing"), TEXT("shooting_phase_action_start")) &&
+        IsString(Detail, TEXT("completion_timing"), TEXT("turn_end")) &&
+        ExactStrings(Detail, TEXT("interruption_conditions"), {TEXT("unit_destroyed"), TEXT("unit_left_battlefield"), TEXT("unit_moved")}) &&
+        IsString(Detail, TEXT("scoring_source_id"), TEXT("cleanse")) && MatchesInteger(Detail, TEXT("victory_points"), 0);
+}
+
+static TSharedPtr<const FLiveCoreCleanse> Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State, const FString& Game)
+{
+    const auto Board = Object(View, TEXT("battlefield_view"));
+    const auto UI = Object(Board, TEXT("interaction"));
+    const auto Models = Object(Object(Board, TEXT("authoritative")), TEXT("models_by_id"));
+    const auto Squad = Object(Object(View, TEXT("unit_display_by_id")), Unit);
+    FString Enemy;
+    if (!SafeId(Game) || !SafeId(State.SessionId) || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !State.BattleTurn || State.BattleTurn->Round != 1 || !Exact(State.BattleTurn->ActorId, Actor) ||
+        !Exact(State.BattleTurn->TurnPlayerId, Actor) || !Exact(State.ViewerPlayerId, Actor) ||
+        !Exact(State.RequestType, Type) || !Exact(State.Phase, TEXT("battle / shooting")) ||
+        !Exact(State.MissionSummary, TEXT("fixed: assassination, cleanse")) ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) || !ExactStrings(View, TEXT("public_stratagem_use_records"), {}) ||
+        !ExactStrings(UI, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(UI, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(UI, TEXT("path_overlays"), {}) || !ExactStrings(UI, TEXT("measurement_overlays"), {}) || UI->Values.Num() != 5 ||
+        Request->Values.Num() != 8 || !Pair(State.Options) || Options[0]->AsObject()->Values.Num() != 3 ||
+        Options[1]->AsObject()->Values.Num() != 3 || !CommandInteraction(Request, State, true) ||
+        !Payloads(Request, Options, Game) || !Source(View, State) ||
+        !IsString(Squad, TEXT("unit_display_name"), TEXT("CORE Intercessor-like Infantry")) ||
+        !ScoutBoard(View, Models, State, Enemy) || !Exact(Enemy, TEXT("army-beta:scout-redeploy-unit"))) { return {}; }
+    auto Offer = MakeShared<FLiveCoreCleanse>();
+    Offer->GameId = Game;
+    Offer->Turn = State.BattleTurn;
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.OwnerPlayerId, Actor)) { continue; }
+        if (!Exact(Model.PlacedUnitId, Unit)) { return {}; }
+        Offer->Positions.Add(Model.Id, Model.PositionInches);
+    }
+    return Offer;
+}
+
+static bool Current(const FLiveCoreState& State)
+{
+    const auto& Turn = State.BattleTurn;
+    if (!State.Cleanse || !Turn || State.Cleanse->Turn != Turn || !State.bHasSession || State.bBusy || State.bUnknown ||
+        State.bCanReconcile || State.bHandoffPending || State.bDisplayDeclineSnapshot || State.FinalResult ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || !Exact(State.ViewerPlayerId, Actor) ||
+        !Exact(State.RequestType, Type) || !Exact(State.Phase, Turn->Phase) || !Exact(State.SessionId, Turn->SessionId) ||
+        !Exact(State.RequestId, Turn->RequestId) || State.SessionRevision != State.ProjectionRevision ||
+        State.ProjectionRevision != Turn->Revision || State.ProjectionVersion != Turn->ProjectionVersion ||
+        !Exact(State.MissionSummary, TEXT("fixed: assassination, cleanse")) || !Pair(State.Options) ||
+        !State.Options[0].bRequiresCleanse || !State.Options[1].bRequiresCleanse || !Objective(State) ||
+        !ScoutSquads(State, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.OwnerPlayerId, Actor)) { continue; }
+        const auto* PositionInches = State.Cleanse->Positions.Find(Model.Id);
+        if (!Exact(Model.PlacedUnitId, Unit) || !PositionInches || *PositionInches != Model.PositionInches) { return false; }
+    }
+    return true;
+}
+}
+
 namespace Punishment
 {
 constexpr TCHAR Type[] = TEXT("select_primary_mission_choice");
@@ -12071,6 +12302,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.bEndTurnScoring = false;
     Candidate.CoteriePledge.Reset();
     Candidate.Punishment.Reset();
+    Candidate.Cleanse.Reset();
     Candidate.AbilityModes.Reset();
     Candidate.Unshakeable.Reset();
     Candidate.OtherUnshakeable.Reset();
@@ -12409,6 +12641,25 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     Candidate.Options.Reset();
                     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+                }
+                else if (Profile == ECoreProfile::Core494 && Cleanse::Mentions(P, Pending, *Options, Candidate))
+                {
+                    const auto Hand = Cleanse::Hand(P);
+                    if (Hand == Cleanse::EHand::Pair && Exact(Candidate.SessionId, SessionId) &&
+                        IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
+                    {
+                        Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile);
+                        Candidate.Cleanse = Cleanse::Read(P, Pending, *Options, Candidate, ExpectedGameId);
+                    }
+                    if (Candidate.Cleanse)
+                    {
+                        for (auto& Item : Candidate.Options) { Item.bRequiresCleanse = true; }
+                    }
+                    else if (Hand != Cleanse::EHand::Other)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+                    }
                 }
                 else if (Profile == ECoreProfile::Core494 && HeroicCharge::Mentions(P, Pending, *Options, Candidate))
                 {
@@ -12760,7 +13011,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                 }
             }
-            if (bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
+            if (!Candidate.Cleanse && bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
                 !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
             { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile); }
         }
@@ -12861,6 +13112,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.bEndTurnScoring = false;
     State.CoteriePledge.Reset();
     State.Punishment.Reset();
+    State.Cleanse.Reset();
     State.AbilityModes.Reset();
     State.Unshakeable.Reset();
     State.OtherUnshakeable.Reset();
@@ -14058,6 +14310,7 @@ bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
     return !RequestId.IsEmpty() && Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
     {
         return Option.bAvailable && Exact(Option.Id, OptionId) &&
+            (!(Cleanse || Option.bRequiresCleanse) || LiveCoreProtocol::Cleanse::Current(*this)) &&
             (!(HasScoutGroups(*this) || Option.bRequiresScoutGroup) || CurrentScoutGroups(*this)) &&
             (!(AbilityModes || Option.bRequiresAbilityModes) || CurrentAbilityModes()) &&
             (!(HeroicCharge || Option.bRequiresHeroicCharge) || CurrentHeroicCharge()) &&
@@ -14068,6 +14321,12 @@ bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (Cleanse || Options[Index].bRequiresCleanse)
+    {
+        if (!LiveCoreProtocol::Cleanse::Current(*this)) { return {}; }
+        return Index == 0 ? TEXT("Continue to shooting\nSkip Cleanse") :
+            TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1");
+    }
     if (HasScoutGroups(*this) || Options[Index].bRequiresScoutGroup)
     { return CurrentScoutGroups(*this) ? Options[Index].Label : FString(); }
     if (HeroicCharge || Options[Index].bRequiresHeroicCharge)
@@ -14229,12 +14488,16 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     const bool bScoutGroups = HasScoutGroups(State) ||
         State.Options.ContainsByPredicate([](const auto& Item) { return Item.bRequiresScoutGroup; });
     if (bScoutGroups && !CurrentScoutGroups(State)) { return; }
+    const bool bCleanse = State.Cleanse || State.Options.ContainsByPredicate([](const auto& Item) { return Item.bRequiresCleanse; });
+    if (bCleanse && (Profile != LiveCoreProtocol::ECoreProfile::Core494 || !LiveCoreProtocol::Cleanse::Current(State) ||
+        !Exact(ExpectedViewerPlayerId, State.ViewerPlayerId) || !Exact(VerifiedGameId, State.Cleanse->GameId))) { return; }
     if (!State.HasAvailableOption(OptionId))
     { Fail(TEXT("Only an option from the current authenticated player's offered request may be submitted.")); return; }
     if (State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision) { Fail(TEXT("Session revision cannot be represented safely.")); return; }
     FPendingCommand Command; Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
+    Command.bCleanse = bCleanse;
     if (State.AbilityModes || State.Options.ContainsByPredicate([](const auto& Item) { return Item.bRequiresAbilityModes; }))
     {
         const auto* Offer = State.CurrentAbilityModes();
@@ -14802,7 +15065,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     const bool bGuardedChoice = Retained.bHeroicCharge || Retained.bFightTargets || Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave || Retained.bCoteriePledge || Retained.bPunishment || Retained.bAbilityModes ||
-        Retained.bScoutAllocation || Retained.bUnshakeable;
+        Retained.bScoutAllocation || Retained.bUnshakeable || Retained.bCleanse;
     if (bGuardedChoice &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
@@ -14817,6 +15080,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             Retained.bTacticalDraw ? TEXT("Mission draw receipt has a different game or lacks a committed visible advance.") :
             Retained.bScoutAllocation ? TEXT("Scout allocation receipt has a different game or lacks a committed visible advance.") :
             Retained.bCoteriePledge ? TEXT("Coterie pledge receipt has a different game or lacks a committed visible advance.") :
+            Retained.bCleanse ? TEXT("Cleanse receipt has a different game or lacks a committed visible advance.") :
             Retained.bPunishment ? TEXT("Punishment receipt has a different game or lacks a committed visible advance.") :
             Retained.bAbilityModes ? TEXT("Ability receipt has a different game or lacks a committed visible advance.") :
             Retained.bUnshakeable ? TEXT("Unshakeable Opponents receipt has a different game or lacks a committed visible advance.") :
@@ -14852,6 +15116,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             ? TEXT("Core rejected the Scout allocation. Reopen the session to inspect the current decision.")
             : Retained.bCoteriePledge
             ? TEXT("Core rejected the Coterie pledge. Reopen the session to inspect the current decision.")
+            : Retained.bCleanse
+            ? TEXT("Core rejected the Cleanse choice. Reopen the session to inspect the current decision.")
             : Retained.bPunishment
             ? TEXT("Core rejected the Punishment target. Reopen the session to inspect the current decision.")
             : Retained.bAbilityModes
