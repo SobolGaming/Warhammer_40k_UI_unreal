@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 676, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 677, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A declare Normal shooting for a newly arrived Deep Strike unit or Strategic Reserves vehicle on turn two. Match the visible weapons to their bearers and show Core’s availability against B’s Scouts.
-- [ ] Require explicit weapon selection and review, even for the single cannon. Support inspecting a bearer, editing, cancelling and reviewing Hold fire. Refresh and handoff retire the current draft. Submit only the chosen copies once.
-- [ ] Follow the accepted declaration to A’s first unanswered Command Re-roll in a separate game for each weapon profile. Match the pool, both histories and public board to the selected bearer. Let Core choose automatic targets and groups and roll all dice.
+- [x] Let A declare Normal shooting for a newly arrived Deep Strike unit or Strategic Reserves vehicle on turn two. Match the visible weapons to their bearers and show Core’s availability against B’s Scouts.
+- [x] Require explicit weapon selection and review, even for the single cannon. Support inspecting a bearer, editing, cancelling and reviewing Hold fire. Refresh and handoff retire the current draft. Submit only the chosen copies once.
+- [x] Follow the accepted declaration to A’s first unanswered Command Re-roll in a separate game for each weapon profile. Match the pool, both histories and public board to the selected bearer. Let Core choose automatic targets and groups and roll all dice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach, earlier and default profile checks, plus one dedicated Unreal game per weapon.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach, earlier and default profile checks, plus one dedicated Unreal game per weapon.
 - [ ] **P5-RESERVE1-V1 — Fire a drop carbine.** [Prepare the Deep Strike game](../development/p5-reserve-shooting-494.md#dedicated-game). Inspect three copies, verify cancellation and handoff, then confirm one bearer and check the three hit rolls.
 - [ ] **P5-RESERVE1-V2 — Fire the heavy cannon.** Use [a new vehicle game](../development/p5-reserve-shooting-494.md#p5-reserve1-v2--fire-the-heavy-cannon). Check explicit selection even for one weapon. Confirm once and check both hit rolls.
 
 Both graphical checks block merge. Codex runs the [packaged procedures](../development/p5-reserve-shooting-494.md) in separate windows, one at a time, each for up to ten minutes. Record UTC, tester, source, package and Core identities, observed availability, command results, host cleanup and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. Fire one drop carbine or the heavy cannon against B’s Scouts in separate games. Full resolution, spending CP, other profiles and Linux verification remain open.
+
+### Windows verification
+
+[PR #175](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/175) uses runtime `b765f72f4b14f6352992ebcbf87879ec76eed1c8` on Windows x64 with UE 5.8.3. Review of `3dd11f5` found that the new editor could shadow the existing single-target-model vehicle and Ranger paths. The revision checks the issued target first, exercises both earlier editors after arrival, updates the unsupported hint and initializes the third terminal for both history checks. Codex verified [all 1959 automated checks and both independent reviews](evidence/2026-12-22-p5reserve494-native.json) on 2026-12-22 UTC. In separate fresh games A submitted one drop carbine and one heavy cannon. Both stopped at the first unanswered reroll after 40 player decisions with 14 models placed and 3 CP and 0 VP each. The four packaged launch logs recorded 4 catalog disconnects before gameplay. The two dedicated games recorded 3 more. None occurred after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,011,156,230 bytes. The executable SHA-256 is `84f80c291f113e1d472712163735800a0185005bb84814049988fae67a09e02e`. After the [dedicated game setup](../development/p5-reserve-shooting-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one fresh game per weapon.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5reserve494\b765f72\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P10-C495 — Choose both players’ secondary missions on Core 49.5.0
 
