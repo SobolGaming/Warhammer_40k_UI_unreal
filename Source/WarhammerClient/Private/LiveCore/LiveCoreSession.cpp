@@ -3715,18 +3715,101 @@ TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& P
 
 constexpr const TCHAR* ScoutDeepStrikeId = TEXT("army-alpha:deep-strike-unit");
 
-bool ScoutSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPtr<FJsonObject>& Witness,
-    const FLiveCoreState& State, const FString& Enemy, bool bUnitFull, bool bVisibleUnit)
+// The optional RNG metadata names the same targets in the same order. It
+// cannot replace the actual visibility evidence or supply a dice outcome.
+bool ReserveSightContext(const TSharedPtr<FJsonObject>& Witness, const TArray<FString>& Targets)
+{
+    FString Hash;
+    if (!String(Witness, TEXT("context_fingerprint"), Hash) || !FightHexId(Hash)) { return false; }
+    if (!Field(Witness, TEXT("rng_compatibility_projection"))) { return Witness->Values.Num() == 10; }
+    const auto Compatibility = Object(Witness, TEXT("rng_compatibility_projection"));
+    const TArray<TSharedPtr<FJsonValue>>* Pairs = nullptr;
+    if (Witness->Values.Num() != 11 || !Compatibility || Compatibility->Values.Num() != 3 ||
+        !IsString(Compatibility, TEXT("version"), TEXT("unchanged-scalar-los-rng:1")) ||
+        !String(Compatibility, TEXT("context_fingerprint"), Hash) || !FightHexId(Hash) ||
+        !Array(Compatibility, TEXT("pairs"), Pairs) || Pairs->Num() != Targets.Num()) { return false; }
+    for (int32 I = 0; I < Targets.Num(); ++I)
+    {
+        const auto Pair = (*Pairs)[I]->Type == EJson::Object ? (*Pairs)[I]->AsObject() : nullptr;
+        if (!Pair || Pair->Values.Num() != 2 || !IsString(Pair, TEXT("target_model_id"), *Targets[I]) ||
+            !String(Pair, TEXT("input_fingerprint"), Hash) || !FightHexId(Hash)) { return false; }
+    }
+    return true;
+}
+
+// Check the issued proof's shape and predicates. No client ray test or
+// interpretation of the proof coordinates determines availability.
+bool ReserveSightRecord(const TSharedPtr<FJsonObject>& Record, const TSharedPtr<FJsonObject>& Evidence,
+    bool bVisible, bool bFull)
+{
+    FString Hash, Proof, Full;
+    int64 Count = 0;
+    const TArray<TSharedPtr<FJsonValue>> *Blockers = nullptr, *Corridor = nullptr;
+    if (Record->Values.Num() != 5 || !Array(Record, TEXT("blocker_records"), Blockers) ||
+        !Evidence || Evidence->Values.Num() != 9 ||
+        !IsString(Evidence, TEXT("algorithm_id"), TEXT("continuous-analytic-prism-visibility:2")) ||
+        !String(Evidence, TEXT("input_fingerprint"), Hash) || !FightHexId(Hash) ||
+        !Revision(Evidence, TEXT("checked_witness_count"), Count) ||
+        !String(Evidence, TEXT("visibility_proof"), Proof) ||
+        !String(Evidence, TEXT("full_visibility_proof"), Full)) { return false; }
+    for (const auto& Value : *Blockers)
+    {
+        const auto Blocker = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        bool bModel = false, bAll = false;
+        FString Token;
+        if (!Blocker || Blocker->Values.Num() != 10 || !String(Blocker, TEXT("blocker_id"), Token) ||
+            !String(Blocker, TEXT("blocker_kind"), Token) || !String(Blocker, TEXT("line_of_sight_policy"), Token) ||
+            !Boolean(Blocker, TEXT("blocks_model_visibility"), bModel) ||
+            !Boolean(Blocker, TEXT("blocks_full_visibility"), bAll) || (bModel && !bAll)) { return false; }
+        for (const TCHAR* Key : {TEXT("terrain_feature_id"), TEXT("terrain_feature_kind"), TEXT("terrain_area_id"),
+            TEXT("terrain_area_classification"), TEXT("exception_applied")})
+        { if (!Null(Blocker, Key) && !String(Blocker, Key, Token)) { return false; } }
+    }
+    const auto Point = [](const TSharedPtr<FJsonValue>& Value)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Coordinates = nullptr;
+        if (!Value || !Value->TryGetArray(Coordinates) || Coordinates->Num() != 3) { return false; }
+        for (const auto& Coordinate : *Coordinates)
+        {
+            FString Part;
+            if (Coordinate->Type != EJson::String || !Coordinate->TryGetString(Part) || Part.TrimStartAndEnd().IsEmpty())
+            { return false; }
+        }
+        return true;
+    };
+    if (Exact(Proof, TEXT("clear_corridor")))
+    {
+        if (!bVisible || !Array(Evidence, TEXT("clear_corridor"), Corridor) || Corridor->Num() != 2 ||
+            !Point((*Corridor)[0]) || !Point((*Corridor)[1])) { return false; }
+    }
+    else if (!Null(Evidence, TEXT("clear_corridor")) ||
+        !(Exact(Proof, TEXT("real_algebraic_exists")) || Exact(Proof, TEXT("real_algebraic_planar_lines")) ||
+            (bVisible ? Exact(Proof, TEXT("clear_enclosure")) :
+                Exact(Proof, TEXT("blocked_cross_section")) || Exact(Proof, TEXT("blocked_circular_enclosure")) ||
+                Exact(Proof, TEXT("blocked_endpoint_containment"))))) { return false; }
+    if (Exact(Full, TEXT("hidden_target_part"))) { return !bFull && Point(Field(Evidence, TEXT("hidden_target_part"))); }
+    return Null(Evidence, TEXT("hidden_target_part")) && (Exact(Full, TEXT("real_algebraic_target_parts")) ||
+        (bFull && Exact(Full, TEXT("clear_enclosure"))) || (!bVisible && Exact(Full, TEXT("not_visible"))));
+}
+
+bool SquadSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPtr<FJsonObject>& Witness,
+    const FLiveCoreState& State, const FString& Enemy, bool bUnitFull, bool bVisibleUnit, bool bReserve)
 {
     const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
     TArray<FString> Targets, Visible, Full, InRange, Seen;
-    const int32 Members = Exact(Enemy, ScoutDeepStrikeId) ? 3 : 5;
+    const int32 Members = !bReserve && Exact(Enemy, ScoutDeepStrikeId) ? 3 : 5;
     if (!Array(Witness, TEXT("model_records"), Records) || Records->Num() != Members ||
         !StringIds(Witness, TEXT("target_model_ids"), Targets) || Targets.Num() != Records->Num() ||
         !StringIds(Witness, TEXT("visible_model_ids"), Visible) || bVisibleUnit == Visible.IsEmpty() ||
         !StringIds(Witness, TEXT("fully_visible_model_ids"), Full) || bUnitFull != (Full.Num() == Targets.Num()) ||
         !StringIds(Candidate, TEXT("target_in_range_model_ids"), InRange) || InRange.IsEmpty() ||
         !StringIds(Candidate, TEXT("target_visible_model_ids"), Seen) || bVisibleUnit == Seen.IsEmpty()) { return false; }
+    if (bReserve)
+    {
+        // These direct-fire profiles do not support a filtered visibility inventory.
+        if (!ReserveSightContext(Witness, Targets) || Seen.Num() != Visible.Num()) { return false; }
+        for (int32 I = 0; I < Seen.Num(); ++I) { if (!Exact(Seen[I], Visible[I])) { return false; } }
+    }
     int32 V = 0, F = 0;
     for (int32 I = 0; I < Targets.Num(); ++I)
     {
@@ -3741,6 +3824,7 @@ bool ScoutSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPt
             !Boolean(Record, TEXT("model_visible"), bVisible) || !Boolean(Record, TEXT("model_fully_visible"), bFull) ||
             !Boolean(Evidence, TEXT("model_visible"), bEvidenceVisible) || bVisible != bEvidenceVisible ||
             !Boolean(Evidence, TEXT("model_fully_visible"), bEvidenceFull) || bFull != bEvidenceFull ||
+            (bReserve && !ReserveSightRecord(Record, Evidence, bVisible, bFull)) ||
             (bVisible && (!Visible.IsValidIndex(V) || !Exact(Visible[V++], Id))) ||
             (bFull && (!bVisible || !Full.IsValidIndex(F) || !Exact(Full[F++], Id)))) { return false; }
     }
@@ -3769,12 +3853,12 @@ bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCor
         !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
         !Boolean(Witness, TEXT("unit_visible"), bVisible) || bVisible != bExpectVisible ||
         !Boolean(Witness, TEXT("unit_fully_visible"), bFull)) { return false; }
-    if (Offer.UsesScoutRifles())
+    if (Offer.UsesBearerRows())
     {
         FString Fingerprint;
         if (Offer.Round == 2 && (!String(Witness, TEXT("context_fingerprint"), Fingerprint) ||
             Fingerprint.TrimStartAndEnd().IsEmpty())) { return false; }
-        return ScoutSightWitness(Candidate, Witness, State, Target, bFull, bVisible);
+        return SquadSightWitness(Candidate, Witness, State, Target, bFull, bVisible, Offer.bReserveShooter);
     }
     if (!ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
         !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
@@ -4293,6 +4377,60 @@ bool ScoutRifle(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer
         { return Exact(Prior.AttackerModelId, Shot.AttackerModelId); });
 }
 
+// The supported reserve profiles each have one physical copy per bearer.
+// Match the issued profile to its public card without deriving any targets
+// or applying Heavy, cover, range or attack rules here.
+bool ReserveWeapon(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreShootingOffer& Offer, const FLiveCoreShot& Shot, const TSharedPtr<FJsonObject>& Profile,
+    int32 InventorySize)
+{
+    const bool bCannon = Exact(Shot.WargearId, TEXT("core-heavy-cannon"));
+    const auto Model = Object(Models, *Shot.AttackerModelId);
+    const auto Card = Object(Object(Projection, TEXT("model_display_by_id")), *Shot.AttackerModelId);
+    const auto Attacks = Object(Profile, TEXT("attack_profile"));
+    const auto Range = Object(Profile, TEXT("range_profile"));
+    const auto Damage = Object(Profile, TEXT("damage_profile"));
+    const auto Stat = [&](const TCHAR* Key, const TCHAR* Characteristic, int32 Expected)
+    {
+        const auto Value = Object(Profile, Key);
+        double Raw, Base, Final;
+        return Value && Value->Values.Num() == 6 && IsString(Value, TEXT("characteristic"), Characteristic) &&
+            IsString(Value, TEXT("value_kind"), TEXT("numeric")) && ExactStrings(Value, TEXT("applied_modifier_ids"), {}) &&
+            Number(Value, TEXT("raw"), Raw) && Raw == Expected && Number(Value, TEXT("base"), Base) && Base == Expected &&
+            Number(Value, TEXT("final"), Final) && Final == Expected;
+    };
+    if ((!bCannon && !Exact(Shot.WargearId, TEXT("core-drop-carbine"))) || InventorySize != (bCannon ? 1 : 3) ||
+        !ScoringAlias(Shot.WeaponId, TEXT("weapon-instance:")) ||
+        !Exact(Shot.ProfileId, Shot.WargearId + TEXT(":standard")) ||
+        !Exact(Shot.WeaponName, bCannon ? TEXT("Core heavy cannon") : TEXT("Core drop carbine")) ||
+        !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) ||
+        !IsString(Object(Model, TEXT("state_context")), TEXT("reserve_kind"),
+            bCannon ? TEXT("strategic_reserves") : TEXT("deep_strike")) ||
+        !ExactStrings(Card, TEXT("wargear_ids"), {*Shot.WargearId}) ||
+        Offer.Weapons.ContainsByPredicate([&](const FLiveCoreShot& Prior)
+            { return Exact(Prior.AttackerModelId, Shot.AttackerModelId); }) ||
+        Profile->Values.Num() != 11 || !ExactStrings(Profile, TEXT("source_ids"), {}) ||
+        !MatchesInteger(Attacks, TEXT("fixed_attacks"), bCannon ? 2 : 3) ||
+        !Null(Attacks, TEXT("dice_expression")) || Attacks->Values.Num() != 2 ||
+        !MatchesInteger(Damage, TEXT("fixed_damage"), bCannon ? 3 : 1) ||
+        !Null(Damage, TEXT("dice_expression")) || Damage->Values.Num() != 2 ||
+        !IsString(Range, TEXT("kind"), TEXT("distance")) || Range->Values.Num() != 2 ||
+        !MatchesInteger(Range, TEXT("distance_inches"), bCannon ? 48 : 18) ||
+        !Stat(TEXT("skill"), TEXT("ballistic_skill"), bCannon ? 4 : 3) ||
+        !Stat(TEXT("strength"), TEXT("strength"), bCannon ? 10 : 4) ||
+        !Stat(TEXT("armor_penetration"), TEXT("armor_penetration"), bCannon ? -2 : 0)) { return false; }
+    if (!bCannon) { return ExactStrings(Profile, TEXT("keywords"), {}) && ExactStrings(Profile, TEXT("abilities"), {}); }
+    const TArray<TSharedPtr<FJsonValue>>* Abilities = nullptr;
+    if (!ExactStrings(Profile, TEXT("keywords"), {TEXT("Heavy")}) || !Array(Profile, TEXT("abilities"), Abilities) ||
+        Abilities->Num() != 1 || (*Abilities)[0]->Type != EJson::Object) { return false; }
+    const auto Heavy = (*Abilities)[0]->AsObject();
+    return Heavy->Values.Num() == 7 && IsString(Heavy, TEXT("ability_id"), TEXT("heavy:stationary-or-policy-defined")) &&
+        IsString(Heavy, TEXT("name"), TEXT("Heavy")) && IsString(Heavy, TEXT("ability_kind"), TEXT("heavy")) &&
+        IsString(Heavy, TEXT("timing"), TEXT("movement_conditioned")) &&
+        IsString(Heavy, TEXT("condition"), TEXT("stationary_or_policy_defined")) &&
+        ExactStrings(Heavy, TEXT("parameters"), {}) && ExactStrings(Heavy, TEXT("target_keywords"), {});
+}
+
 // Fix the two columns by issued unit identity even when the first legal row
 // belongs to Deep Strike. All other declarations retain one legal target.
 bool ReadShootingTargets(const TArray<TSharedPtr<FJsonValue>>& Candidates, FLiveCoreShootingOffer& Offer)
@@ -4369,9 +4507,9 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         !Array(Proposal, TEXT("target_candidates"), Candidates) ||
         !ReadShootingTargets(*Candidates, Offer)) { return false; }
     FString SingleAttacker;
-    if (Offer.UsesScoutRifles())
+    if (Offer.UsesBearerRows())
     {
-        if (Weapons->Num() != 5) { return false; }
+        if (Offer.bReserveShooter ? (Weapons->Num() != 1 && Weapons->Num() != 3) : Weapons->Num() != 5) { return false; }
     }
     else if (!SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, SingleAttacker))
     {
@@ -4380,7 +4518,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
     }
     else { Offer.AttackerModelId = SingleAttacker; }
     const FString Enemy = Exact(Offer.ViewerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
-    if (!Offer.UsesScoutRifles() && !SinglePlacedModel(Models, Offer.TargetUnitId, Enemy, Offer.TargetModelId)) { return false; }
+    if (!Offer.UsesBearerRows() && !SinglePlacedModel(Models, Offer.TargetUnitId, Enemy, Offer.TargetModelId)) { return false; }
 
     TArray<FString> Targets;
     if (Offer.Round == 2 && Offer.InPhaseSquad == ELiveCoreInPhaseSquad::Normal && Exact(Offer.ViewerId, TEXT("player-b")))
@@ -4412,7 +4550,11 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !String(Weapon, TEXT("wargear_id"), Shot.WargearId) || Shot.WargearId.TrimStartAndEnd().IsEmpty() ||
             !IsString(Profile, TEXT("profile_id"), *Shot.ProfileId) || !String(Profile, TEXT("name"), Shot.WeaponName) ||
             Shot.WeaponName.TrimStartAndEnd().IsEmpty() || Indices.Contains(Shot.WeaponId)) { return false; }
-        if (Offer.UsesScoutRifles())
+        if (Offer.bReserveShooter)
+        {
+            if (!ReserveWeapon(Projection, Models, Offer, Shot, Profile, Weapons->Num())) { return false; }
+        }
+        else if (Offer.UsesScoutRifles())
         {
             if (!ScoutRifle(State, Offer, Shot, Profile)) { return false; }
         }
@@ -4421,6 +4563,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         Indices.Add(Shot.WeaponId, Offer.Weapons.Num());
         Offer.Weapons.Add(MoveTemp(Shot));
     }
+    TSet<FString> WitnessContexts;
     for (const auto& Value : *Candidates)
     {
         if (Value->Type != EJson::Object) { return false; }
@@ -4429,7 +4572,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         bool bLegal = false;
         if (Candidate->Values.Num() != 17 || !String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
             !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
-            ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !MatchesInteger(Candidate, TEXT("hit_roll_modifier"), 0)) ||
+            ((Offer.bRangerRifle || Offer.UsesBearerRows()) && !MatchesInteger(Candidate, TEXT("hit_roll_modifier"), 0)) ||
             !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
             !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
@@ -4439,6 +4582,14 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             FString ReasonText;
             if (bLegal ? !Null(Candidate, TEXT("message")) :
                 (!String(Candidate, TEXT("message"), ReasonText) || ReasonText.TrimStartAndEnd().IsEmpty())) { return false; }
+        }
+        if (Offer.bReserveShooter && !Null(Candidate, TEXT("line_of_sight_witness")))
+        {
+            // One distinct observer per physical copy on this route.
+            FString Fingerprint;
+            if (!String(Object(Candidate, TEXT("line_of_sight_witness")), TEXT("context_fingerprint"), Fingerprint) ||
+                WitnessContexts.Contains(Fingerprint)) { return false; }
+            WitnessContexts.Add(Fingerprint);
         }
         if (Offer.IsInPhaseSquad() && !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {}) &&
             (!bLegal || !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {TEXT("core-rules:benefit-of-cover")}))) { return false; }
@@ -4464,7 +4615,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
                 if ((!Exact(Target, Offer.TargetUnitId) && !Exact(Target, Offer.SecondTargetUnitId)) ||
                     !MatchesShotWitness(Candidate, Offer, Shot, Ruleset, State, Target, false)) { return false; }
             }
-            else if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !OutOfRangeSquadWeapon(Candidate, Reason))
+            else if ((Offer.bRangerRifle || Offer.UsesBearerRows()) && !OutOfRangeSquadWeapon(Candidate, Reason))
             { return false; }
             if (Exact(Target, Offer.TargetUnitId)) { Shot.UnavailableReason = MoveTemp(Reason); }
             else if (Exact(Target, Offer.SecondTargetUnitId)) { Shot.SecondUnavailableReason = MoveTemp(Reason); }
@@ -4480,7 +4631,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !MatchesShotWitness(Candidate, Offer, Shot, Ruleset, State, Target, true) ||
             !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {Offer.ShootingType()})) { return false; }
-        if (!Offer.UsesScoutRifles() && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
+        if (!Offer.UsesBearerRows() && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId}))) { return false; }
         Offer.EligibleIndex = Offer.UsesExplicitSelection() ? INDEX_NONE : Index;
     }
@@ -4613,6 +4764,43 @@ bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOff
     return true;
 }
 
+// Validate the current turn and the entire board that supplied visibility,
+// including friendly bystanders, before display and at either confirmation.
+// No roster IDs, placement coordinates or previous commands identify a shot.
+bool ReserveShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
+{
+    const auto& Turn = State.BattleTurn;
+    if (!Turn || Turn->Revision != Offer.Revision || Turn->ProjectionVersion != Offer.ProjectionVersion ||
+        !Exact(Turn->SessionId, Offer.SessionId) || !Exact(Turn->ViewerId, Offer.ViewerId) ||
+        !Exact(Turn->ActorId, Offer.ViewerId) || !Exact(Turn->TurnPlayerId, Offer.ViewerId) ||
+        !Exact(Turn->RequestId, Offer.RequestId) || !Exact(Turn->RequestType, State.RequestType) ||
+        !Exact(Turn->Phase, State.Phase) || !Exact(State.Phase, TEXT("battle / shooting")) ||
+        Turn->Presentation != ELiveCoreDecisionPresentation::Shooting || Turn->Round != Offer.Round ||
+        State.bDisplayDeclineSnapshot || State.FinalResult || State.UnplacedModelCount ||
+        State.Models.Num() != Offer.SightBoard.Num() ||
+        !Offer.AllowsSelection(ELiveCoreShootingChoice::HoldFire, 0)) { return false; }
+    TSet<FString> Seen;
+    int32 Shooters = 0, Enemies = 0;
+    for (const auto& Model : State.Models)
+    {
+        const bool bTarget = Exact(Model.PlacedUnitId, Offer.TargetUnitId);
+        if (Model.PlacedUnitId.IsEmpty() || Model.Id.IsEmpty() || Seen.Contains(Model.Id) || !Model.Wounds ||
+            !Exact(Model.OwnerPlayerId, bTarget ? TEXT("player-b") : TEXT("player-a")) ||
+            !Offer.SightBoard.ContainsByPredicate([&](const auto& Bound)
+            {
+                return Exact(Bound.Id, Model.Id) && Exact(Bound.UnitId, Model.PlacedUnitId) &&
+                    Bound.Position == Model.PositionInches && Bound.Facing == Model.FacingDegrees;
+            })) { return false; }
+        Seen.Add(Model.Id);
+        if (bTarget) { ++Enemies; }
+        if (!Exact(Model.PlacedUnitId, Offer.UnitId)) { continue; }
+        if (!Offer.Weapons.ContainsByPredicate([&](const FLiveCoreShot& Shot)
+            { return Exact(Shot.AttackerModelId, Model.Id); })) { return false; }
+        ++Shooters;
+    }
+    return Shooters == Offer.Weapons.Num() && Enemies == 5;
+}
+
 bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer);
 bool ScoutBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const FLiveCoreState& State, FString& Proposed);
@@ -4621,7 +4809,7 @@ bool ReadOverwatchOrigin(const TSharedPtr<FJsonObject>& Projection, const TShare
 
 TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
-    const FString& SessionId, const FLiveCoreState& State, bool bAllowScoutRifles)
+    const FString& SessionId, const FLiveCoreState& State, bool bCore494)
 {
     const auto Context = Object(Pending, TEXT("payload"));
     const auto Proposal = Object(Context, TEXT("proposal_request"));
@@ -4658,7 +4846,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
     const bool bViewerB = Exact(Offer.ViewerId, TEXT("player-b"));
     if (IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")))
     {
-        if (!bAllowScoutRifles || !IsString(Proposal, TEXT("phase"), TEXT("movement")) ||
+        if (!bCore494 || !IsString(Proposal, TEXT("phase"), TEXT("movement")) ||
             !Null(Proposal, TEXT("selected_shooting_type")) ||
             !ReadOverwatchOrigin(Projection, Object(Context, TEXT("request_context")), Models, State, Offer)) { return {}; }
         Offer.bOverwatchSnap = true;
@@ -4667,7 +4855,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
     else if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
         !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) || !Null(Context, TEXT("request_context")) ||
         !IsString(Proposal, TEXT("phase"), TEXT("shooting"))) { return {}; }
-    else if (bAllowScoutRifles && Models &&
+    else if (bCore494 && Models &&
         Exact(Offer.UnitId, bViewerB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit")) &&
         !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, SingleScout))
     {
@@ -4682,11 +4870,6 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         if (Offer.Round == 2)
         {
             if (!ScoutCommandGrants(Projection, bViewerB ? 4 : 3) || !ScoutArrivalCards(Projection, Models, State)) { return {}; }
-            for (const auto& Model : State.Models)
-            {
-                Offer.SightBoard.Add(FLiveCoreShootingOffer::FPlacedMember{
-                    Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
-            }
         }
         else if (Offer.Round != 1 || !ScoutBoard(Projection, Models, State, SquadB) ||
             !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) || (bViewerB && !ScoutCommandGrants(Projection, 2))) { return {}; }
@@ -4700,6 +4883,42 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         Offer.SquadGameId = GameId;
     }
     else if (!IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { return {}; }
+    else if (bCore494 && Offer.Round == 2 && !bViewerB && State.Models.ContainsByPredicate([&](const auto& Model)
+        {
+            return Exact(Model.PlacedUnitId, Offer.UnitId) &&
+                KnownReserveKind(Object(Object(Models, *Model.Id), TEXT("state_context")));
+        }))
+    {
+        const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+        FString Cache = Offer.VisibilityKey;
+        if (!Exact(State.SessionId, SessionId) || !SafeId(Offer.UnitId) || !FightHexId(Ruleset) ||
+            !Cache.RemoveFromStart(TEXT("los:"), ESearchCase::CaseSensitive) || Cache.Len() != 16 ||
+            !ScoringAlias(Offer.RequestId, TEXT("view-request-")) || !ScoringAlias(Offer.SourceRequestId, TEXT("view-request-")) ||
+            !ScoringAlias(Offer.SourceResultId, TEXT("view-result-")) ||
+            !IsString(Board, TEXT("request_id"), *Offer.RequestId) ||
+            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId})) { return {}; }
+        for (const TCHAR C : Cache)
+        { if (!((C >= '0' && C <= '9') || (C >= 'a' && C <= 'f'))) { return {}; } }
+        Offer.bReserveShooter = true;
+        Offer.InPhaseSquad = ELiveCoreInPhaseSquad::Normal;
+        Offer.SquadGameId = GameId;
+    }
+    if (Offer.Round == 2 && Offer.IsInPhaseSquad())
+    {
+        const auto Cards = Object(Projection, TEXT("unit_display_by_id"));
+        const auto Members = Object(Projection, TEXT("model_display_by_id"));
+        for (const auto& Model : State.Models)
+        {
+            if (Offer.bReserveShooter)
+            {
+                FString Sheet;
+                if (!String(Object(Cards, *Model.PlacedUnitId), TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
+                    !IsString(Object(Members, *Model.Id), TEXT("datasheet_id"), *Sheet)) { return {}; }
+            }
+            Offer.SightBoard.Add(FLiveCoreShootingOffer::FPlacedMember{
+                Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
+        }
+    }
     if (!ReadShots(Proposal, Models, Offer, Ruleset, Projection, State) ||
         (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
@@ -10569,10 +10788,14 @@ bool FLiveCoreShootingOffer::AllowsSelection(ELiveCoreShootingChoice Intent, int
         }
     }
     else if (!Targets.IsEmpty()) { return false; }
-    if (UsesScoutRifles())
+    if (bReserveShooter && (Round != 2 || !Exact(ViewerId, TEXT("player-a")) ||
+        InPhaseSquad != EInPhaseSquad::Normal || bSplit || !OutOfRangeTargetIds.IsEmpty() ||
+        !SafeId(TargetUnitId) || Exact(UnitId, TargetUnitId) || (Weapons.Num() != 1 && Weapons.Num() != 3))) { return false; }
+    if (UsesBearerRows())
     {
         if (bOverwatchSnap == IsInPhaseSquad() || EligibleIndex != INDEX_NONE ||
-            Weapons.Num() != 5 || bRangerRifle || (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
+            (UsesScoutRifles() && Weapons.Num() != 5) || bRangerRifle ||
+            (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
         const auto Supported = [this](const FString& Reason)
         {
             return Reason.IsEmpty() || Exact(Reason, TEXT("out_of_range")) ||
@@ -13655,8 +13878,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 if (Parameterized && !ExpectedGameId.IsEmpty())
                 {
-                    const bool bAllowScoutRifles = Profile == ECoreProfile::Core494 && IsString(O, TEXT("game_id"), *ExpectedGameId);
-                    Candidate.Shooting = ShootingOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate, bAllowScoutRifles);
+                    const bool bCore494 = Profile == ECoreProfile::Core494 && IsString(O, TEXT("game_id"), *ExpectedGameId);
+                    Candidate.Shooting = ShootingOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate, bCore494);
                 }
                 Candidate.DecisionPresentation = Candidate.Shooting.IsValid() ? ELiveCoreDecisionPresentation::Shooting :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
@@ -14166,6 +14389,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 else if (ShootingOptions)
                 { Candidate.ShootingDie = ReadShootingDie(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
             }
+            if (Candidate.Shooting && Candidate.Shooting->bReserveShooter &&
+                !ReserveShootingSnapshot(Candidate, *Candidate.Shooting))
+            {
+                Candidate.Shooting.Reset();
+                Candidate.BattleTurn.Reset();
+                Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
         }
     }
     if (Candidate.PublicPoints && Candidate.BattleTurn &&
@@ -14503,6 +14733,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
         State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
         State.ProjectionVersion != Offer.ProjectionVersion || !Offer.AllowsSelection(Choice, Selected.Num(), Targets) ||
+        (Offer.bReserveShooter && !ReserveShootingSnapshot(State, Offer)) ||
         (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
 
     // Walk the projection, not the click order. Missing, repeated and invalid
@@ -14515,7 +14746,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         if (!Pair && !Selected.Contains(Index)) { continue; }
         const auto& Shot = Offer.Weapons[Index];
         if (!Pair && !Shot.UnavailableReason.IsEmpty()) { return {}; }
-        if (Offer.UsesScoutRifles())
+        if (Offer.UsesBearerRows())
         {
             if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
                 { return Exact(Model.Id, Shot.AttackerModelId) && Exact(Model.PlacedUnitId, Offer.UnitId); })) { return {}; }
@@ -16017,7 +16248,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { return false; }
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
-    if (Offer.UsesScoutRifles() && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
+    if (Offer.UsesBearerRows() && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
         VerifiedGameId.IsEmpty() || !Exact(Offer.IsInPhaseSquad() ? Offer.SquadGameId : Offer.SnapGameId, VerifiedGameId))) { return false; }
     FPendingCommand Command;
     Command.bOverwatchSnap = Offer.bOverwatchSnap;

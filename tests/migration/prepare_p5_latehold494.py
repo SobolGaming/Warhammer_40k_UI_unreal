@@ -49,7 +49,7 @@ def event_page(session, viewer, old, current, game):
     return events
 
 
-def snapshot(session, viewer, old, stage):
+def snapshot(session, viewer, old, stage, *, kinds=None):
     meta = fresh.get(viewer, f"/sessions/{session}")
     ow.metadata(meta, session, viewer)
     same(meta["visibility"], dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
@@ -70,8 +70,11 @@ def snapshot(session, viewer, old, stage):
     fields(view, dict(stage="battle", battle_round=2, current_battle_phase="shooting", current_setup_step=None,
            active_player_id=A, nested_interaction_requests=[], public_stratagem_use_records=[]), "wrong battle state")
     request = view["pending_decision"]
-    proposing = stage == "declaration"
-    kind = DECLARE if proposing else UNIT
+    if kinds is None:
+        kinds = (DECLARE if stage == "declaration" else UNIT,)
+    kind = request["decision_type"]
+    require(kind in kinds, "wrong pending decision")
+    proposing = kind == DECLARE
     require(meta["terminal_reason"] is None and status["status_kind"] == "waiting_for_decision"
             and status["stage"] == "battle" and status["actor_id"] == request["actor_id"] == A
             and status["decision_type"] == request["decision_type"] == kind
@@ -193,11 +196,11 @@ def rifles(p, view, units, counts_by_pose=squad.COUNTS):
     return public
 
 
-def declaration(queue, view, units, phase, counts):
-    unit = dict(phase, unit_instance_id=SCOUT)
-    chosen = opening.answer(queue, queue[0]["payload"]["request"], A, UNIT, SCOUT, dict(unit_instance_id=SCOUT))["result"]
+def normal_offer(queue, phase, shooter):
+    unit = dict(phase, unit_instance_id=shooter)
+    chosen = opening.answer(queue, queue[0]["payload"]["request"], A, UNIT, shooter, dict(unit_instance_id=shooter))["result"]
     same(take(queue, "shooting_unit_selected"), dict(unit, request_id=chosen["request_id"],
-         result_id=chosen["result_id"], phase_body_status="unit_selected"), "wrong Scout selection")
+         result_id=chosen["result_id"], phase_body_status="unit_selected"), "wrong shooter selection")
     source = dict(unit, source_decision_request_id=chosen["request_id"], source_decision_result_id=chosen["result_id"])
     types = take(queue, "decision_requested")
     context = dict(source, legal_shooting_types=["normal"])
@@ -205,9 +208,20 @@ def declaration(queue, view, units, phase, counts):
     require([o["option_id"] for o in types["options"]] == ["normal"], "wrong Shooting types")
     same(take(queue, "shooting_type_selection_requested"), dict(context, request_id=types["request_id"]),
          "wrong Shooting type request")
+    return source, types
+
+
+def select_normal(queue, phase, shooter):
+    unit = dict(phase, unit_instance_id=shooter)
+    source, types = normal_offer(queue, phase, shooter)
     answer = opening.answer(queue, types, A, TYPE, "normal", dict(source, shooting_type="normal", submission_kind=TYPE))
     same(take(queue, "shooting_type_selected"), dict(unit, shooting_type="normal", request_id=types["request_id"],
          result_id=answer["result"]["result_id"], phase_body_status="shooting_type_selected"), "wrong Normal selection")
+    return source, answer["result"]
+
+
+def declaration(queue, view, units, phase, counts):
+    source, _ = select_normal(queue, phase, SCOUT)
     request, p = view["pending_decision"], view["pending_proposal"]
     same(take(queue, "decision_requested"), fresh.decision(request), "wrong declaration request")
     same(request["payload"], dict(proposal_request=p, request_context=None, nested_interaction_requests=[]),
@@ -258,11 +272,11 @@ def hold(queue, view, phase):
     return shooters(queue, view, phase, [match.VEHICLE, match.DEEP])
 
 
-def validate(previous, current, stage):
+def validate(previous, current, stage, *, counts=COUNTS):
     require(set(current) == {"previous", "stage", "pages"} and current["stage"] == stage
             and current["previous"] == digest(previous) and set(current["pages"]) == set(PLAYERS),
             "wrong checkpoint chain")
-    count = COUNTS[stage] - COUNTS[previous["stage"]]
+    count = counts[stage] - counts[previous["stage"]]
     for viewer, row in current["pages"].items():
         old = previous["pages"][viewer]
         hashes = ("decision", "board", "projection", "roster", "display", "cp", "vp")

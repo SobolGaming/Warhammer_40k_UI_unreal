@@ -147,7 +147,7 @@ def proposal_body(view, actor, kind, previous, selected, points=match.POINTS):
     return arrival(p, selected, points)
 
 
-def play(session, path, deadline, points, readers):
+def play(session, path, deadline, points, readers, *, through_hold=False):
     last, seen = {}, set()
     previous = selected = None
     for count in range(44):
@@ -156,7 +156,7 @@ def play(session, path, deadline, points, readers):
             reader, stage = CHECKPOINTS[count]
             read = readers.get(stage, reader.main)
             read(["--" + stage, str(path)])
-        if count == 43:
+        if count == 43 or (through_hold and count == 37):
             return
         actor, kind, option = STEPS[count]
         revision, view, key = current(session, actor, kind, option, last, seen)
@@ -175,7 +175,7 @@ def play(session, path, deadline, points, readers):
         previous = key
 
 
-def main(argv=None, *, points=match.POINTS, readers=None):
+def main(argv=None, *, points=match.POINTS, readers=None, through_hold=False):
     parser = opening.Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--prepare", type=Path, action="append", required=True)
     paths = parser.parse_args(argv).prepare
@@ -195,7 +195,10 @@ def main(argv=None, *, points=match.POINTS, readers=None):
     # The original reader binds every checkpoint to this one freshly created game.
     os.environ[match.VARIABLE] = session
     try:
-        play(session, path, deadline, points, readers or {})
+        if through_hold:
+            play(session, path, deadline, points, readers or {}, through_hold=True)
+        else:
+            play(session, path, deadline, points, readers or {})
     finally:
         del os.environ[match.VARIABLE]
 

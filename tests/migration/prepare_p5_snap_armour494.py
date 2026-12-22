@@ -94,7 +94,7 @@ def check_interaction(request):
             and digest(request["interaction"]) == digest(expected), "wrong armour controls")
 
 
-def check_actions(options, window, fingerprint, context, target, state):
+def check_actions(options, window, fingerprint, context, target, state, *, unit=snap.TARGET):
     # Pair by the issued identities. Options and legal actions have different orders.
     by_id = {o["option_id"]: o for o in options}
     use_id, = (key for key in by_id if key != DECLINE)
@@ -104,7 +104,7 @@ def check_actions(options, window, fingerprint, context, target, state):
     skip = dict(action_id=DECLINE, label="Decline Command Re-roll", action_kind="pass", controller_id=None,
                 source_id="core:pass", batching_mode="none", target_ids=[], target_spec=None, cost=[], payload={"pass": True})
     use = dict(action_id=use_id, label="Command Re-roll", action_kind="reroll", controller_id=A, source_id=RULE,
-               batching_mode="one_of", target_ids=[snap.TARGET], target_spec=target, cost=[dict(resource="cp", amount=1)],
+               batching_mode="one_of", target_ids=[unit], target_spec=target, cost=[dict(resource="cp", amount=1)],
                payload=dict(stratagem_id="command-reroll", option_id=use_id, roll_state=state))
     require(digest(actions) == digest({DECLINE: skip, use_id: use}), "wrong save action, die, target or price")
     authority = {k: window[k] for k in ("window_id", "state_hash", "sequence_number", "revision")}
@@ -117,7 +117,7 @@ def check_actions(options, window, fingerprint, context, target, state):
     definition = catalog["definition"]
     spec = definition["target_spec"]
     eligible = definition["eligible_roll_types"]
-    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=snap.TARGET)
+    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=unit)
     expected = dict(submission_kind=order.REROLL, opportunity_submission=dict(submission, action=use),
                     target_binding=binding, context=context, catalog_record=catalog, effect_selection=None)
     require(digest(value) == digest(expected) and by_id[use_id]["label"] == definition["name"] == "Command Re-roll"

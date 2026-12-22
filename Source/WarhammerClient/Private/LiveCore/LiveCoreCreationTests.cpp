@@ -3238,8 +3238,15 @@ bool PlaceScoutReserves(const TSharedPtr<FJsonObject>& Root);
 FString DeclarationWire(const TSharedPtr<FJsonObject>& Root);
 }
 
+namespace LiveCoreReserveShootingTest
+{
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, const TArray<FString>& Reasons);
+}
+
+enum class EReserveShotReceipt { None, Carbines, Cannon, Hold };
+
 static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShootingOffer::EInPhaseSquad Mode,
-    bool bSecondTurn = false, bool bAfterArrivals = false)
+    bool bSecondTurn = false, bool bAfterArrivals = false, EReserveShotReceipt Reserve = EReserveShotReceipt::None)
 {
     const bool bInPhase = Mode != FLiveCoreShootingOffer::EInPhaseSquad::None;
     const bool bAssault = Mode == FLiveCoreShootingOffer::EInPhaseSquad::Assault;
@@ -3257,9 +3264,23 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic Scout session metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
-    if (!(bInPhase ? LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, Game, bAssault, bSecondTurn)
-                    : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
-    if (bAfterArrivals && !LiveCoreDeclarationTest::PlaceScoutReserves(Root)) { return false; }
+    const bool bReserve = Reserve != EReserveShotReceipt::None;
+    const bool bHold = bAfterArrivals || Reserve == EReserveShotReceipt::Hold;
+    if (bReserve)
+    {
+        const TArray<FString> Reasons = Reserve == EReserveShotReceipt::Cannon ? TArray<FString>{TEXT("")} :
+            TArray<FString>{TEXT(""), TEXT("not_visible"), TEXT("")};
+        if (!LiveCoreReserveShootingTest::Build(Test, Root, Game, Reasons)) { return false; }
+    }
+    else
+    {
+        if (!(bInPhase ? LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, Game, bAssault, bSecondTurn)
+                        : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
+        if (bAfterArrivals && !LiveCoreDeclarationTest::PlaceScoutReserves(Root)) { return false; }
+    }
+    const TArray<int32> Selected = bHold ? TArray<int32>{} : Reserve == EReserveShotReceipt::Cannon ? TArray<int32>{0} :
+        Reserve == EReserveShotReceipt::Carbines ? TArray<int32>{2, 0} :
+        bSecondTurn ? TArray<int32>{1, 0} : TArray<int32>{4};
     Root->SetStringField(TEXT("session_id"), Id);
     const FString Projection = LiveCoreDeclarationTest::DeclarationWire(Root);
     FScopedOpenCredentials Credentials;
@@ -3276,10 +3297,12 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
         const auto& State = Client->GetState();
         const auto Offer = State.Shooting;
         FLiveCoreShootingReview Review;
-        if (!Test.TestTrue(TEXT("Current Scout selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap != bInPhase && Offer->InPhaseSquad == Mode &&
+        if (!Test.TestTrue(TEXT("Current shooting selection"), Attempts.Num() == 2 && Offer &&
+            Offer->bReserveShooter == bReserve && Offer->bOverwatchSnap != bInPhase && Offer->InPhaseSquad == Mode &&
             Offer->ViewerId.Equals(Viewer, ESearchCase::CaseSensitive) && !Review.Confirm(*Client) &&
-            (bAfterArrivals ? Review.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) && Review.Holding() :
-                Review.Begin(Offer, bSecondTurn ? TArray<int32>{1, 0} : TArray<int32>{4})))) { return false; }
+            (!bReserve || (!Client->SubmitShooting(*Offer) && Attempts.Num() == 2)) &&
+            (bHold ? Review.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) && Review.Holding() :
+                Review.Begin(Offer, Selected)))) { return false; }
         if (Reply == EReply::Transport)
         {
             const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
@@ -3300,13 +3323,27 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
         if (!Test.TestTrue(TEXT("Retained original"), Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
             Command.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive))) { return false; }
-        if (bAfterArrivals)
+        if (bHold)
         {
             const auto Body = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
-            Test.TestTrue(TEXT("One explicit Hold fire for A's Scouts with neither attacks nor a deck selection"),
+            Test.TestTrue(TEXT("One explicit Hold fire for A with neither attacks nor a deck selection"),
                 Access::UsesPlayerACredential(Client.Get()) && Body->GetNumberField(TEXT("battle_round")) == 2 &&
                 Body->GetStringField(TEXT("unit_instance_id")).Equals(Offer->UnitId, ESearchCase::CaseSensitive) &&
                 Body->GetArrayField(TEXT("declarations")).IsEmpty() && Body->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")));
+        }
+        else if (bReserve)
+        {
+            const auto Body = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+            const auto& Rows = Body->GetArrayField(TEXT("declarations"));
+            if (!Test.TestTrue(TEXT("Only A's reviewed reserve weapons"), Access::UsesPlayerACredential(Client.Get()) &&
+                Rows.Num() == Selected.Num() && Body->GetNumberField(TEXT("battle_round")) == 2 &&
+                Body->GetStringField(TEXT("unit_instance_id")).Equals(Offer->UnitId, ESearchCase::CaseSensitive))) { return false; }
+            for (int32 I = 0; I < Rows.Num(); ++I)
+            {
+                const auto& Shot = Offer->Weapons[Selected[Selected.Num() - 1 - I]];
+                Test.TestEqualSensitive(TEXT("Retain physical copies in inventory order"),
+                    Rows[I]->AsObject()->GetStringField(TEXT("weapon_instance_id")), Shot.WeaponId);
+            }
         }
         const bool bRejected = Reply == EReply::Recorded || Reply == EReply::Rejected;
         const int32 Revision = Reply == EReply::NoAdvance || Reply == EReply::Rejected ? static_cast<int32>(Offer->Revision) : 107;
@@ -3387,6 +3424,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivedSquadReceiptsTest,
 bool FLiveCoreArrivedSquadReceiptsTest::RunTest(const FString&)
 {
     return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::Normal, false, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveShooterReceipts494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ReserveShooterReceipts494", CreationFlags)
+bool FLiveCoreReserveShooterReceipts494Test::RunTest(const FString&)
+{
+    for (const auto Choice : {EReserveShotReceipt::Carbines, EReserveShotReceipt::Cannon, EReserveShotReceipt::Hold})
+    {
+        if (!CheckScoutShootingReceipts(*this, ELiveCoreInPhaseSquad::Normal, false, false, Choice)) { return false; }
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultSquadReceiptsTest,

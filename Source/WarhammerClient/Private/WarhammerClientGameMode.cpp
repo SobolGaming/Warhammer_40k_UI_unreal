@@ -683,6 +683,12 @@ public:
                         case ELiveCoreDecisionPresentation::Shooting:
                             if (Value.Shooting && Value.Shooting->IsInPhaseSquad() && !ReviewingShot.Matches(Value.Shooting))
                             {
+                                if (Value.Shooting->bReserveShooter)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Normal shooting   /   Choose weapons or hold fire. Selected %d of %d."),
+                                        SelectedShots.Num(), Value.Shooting->EligibleCount));
+                                }
                                 if (Value.Shooting->UsesSplitFire())
                                 {
                                     return FText::FromString(FString::Printf(
@@ -2261,7 +2267,7 @@ public:
         const auto WeaponLabel = [this, &Offer](int32 Index)
         {
             const FString Name = Offer.WeaponLabel(Index);
-            if (!Offer.UsesScoutRifles()) { return Name; }
+            if (!Offer.UsesBearerRows()) { return Name; }
             const FString& Bearer = Offer.Weapons[Index].AttackerModelId;
             const FLiveCoreModel* Model = State().Models.FindByPredicate([&Bearer](const FLiveCoreModel& Row)
             { return Row.Id.Equals(Bearer, ESearchCase::CaseSensitive); });
@@ -2329,7 +2335,7 @@ public:
                 if (bSelected)
                 {
                     Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : Offer.IsAssault() ? TEXT("   /   Assault") : TEXT("   /   Normal")), Mint, true);
-                    if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
+                    if ((Offer.bRangerRifle || Offer.UsesBearerRows()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
                 }
                 continue;
             }
