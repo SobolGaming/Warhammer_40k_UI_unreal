@@ -445,7 +445,11 @@ The [Insane Bravery control](docs/development/p5-insane-bravery-494.md) handles 
 
 ### Rapid Ingress at the end of Movement
 
-On opt-in Core 49.4.0, A can review and decline a Rapid Ingress request at the end of B’s second Movement phase. When Core first asks for the order of Fire Overwatch and Rapid Ingress, the HUD names both choices from the current participants and keeps the existing finite submission route. The projection reader checks the issued reaction, the separate parent and source steps, the missing trigger payload, explicitly null metadata and the catalog. The review uses the same delivery binding and single-key decline as Heroic Intervention. The client sends no target or placement. Core decides which reaction or phase follows.
+On opt-in Core 49.4.0, A can review and decline a Rapid Ingress request at the end of B’s second Movement phase. When Core first asks for the order of Fire Overwatch and Rapid Ingress, the HUD names both choices from the current participants and keeps the existing finite submission route. The projection reader checks the issued reaction, the separate parent and source steps, the missing trigger payload, explicitly null metadata and the catalog. The review uses the same delivery binding and single-key decline as Heroic Intervention. Core decides which reaction or phase follows.
+
+In the round-two game with 13 placed models, one unplaced CORE Vehicle Monster and four Command grants apiece, A can also review a 1 CP target. This control requires a matching visible model and unit card, an ordinary rules-unit identity and the current unbound proposal. The HUD warns that acceptance spends CP before a required placement this client cannot submit. Cancel is local. Confirmation sends only the target proposal. A rejection or uncertain outcome blocks replay of that target.
+
+After acceptance, the session checks the next player projection against the receipt, original window and target. The public use and ledger must confirm one debit, with 3 CP for A and 4 for B. The separate placement stays read-only while B's Movement is interrupted. A failed check allows a fresh read without resending the target. Handoff clears the placement panel.
 
 ### Optional Fire Overwatch
 

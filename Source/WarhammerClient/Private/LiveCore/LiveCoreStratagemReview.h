@@ -10,7 +10,7 @@ public:
     {
         if (Reviewed.IsValid() || !CanReview(State)) { return false; }
         Reviewed = State.CurrentDecline();
-        bIntoTheFray = false;
+        Mode = EReview::Default;
         return true;
     }
 
@@ -18,29 +18,46 @@ public:
     {
         if (Reviewed.IsValid() || !LiveCoreProtocol::ReviewableIntoTheFray(State)) { return false; }
         Reviewed = State.CurrentDecline();
-        bIntoTheFray = true;
+        Mode = EReview::IntoTheFray;
         return true;
+    }
+
+    bool BeginRapidIngress(const FLiveCoreState& State)
+    {
+        if (Reviewed.IsValid() || !LiveCoreProtocol::ReviewableRapidIngress(State)) { return false; }
+        Reviewed = State.CurrentDecline();
+        Mode = EReview::RapidIngress;
+        return true;
+    }
+
+    bool MatchesRapidIngress(const FLiveCoreState& State) const
+    {
+        return Mode == EReview::RapidIngress && Reviewed.Pin() == State.CurrentDecline() &&
+            LiveCoreProtocol::ReviewableRapidIngress(State);
     }
 
     bool MatchesIntoTheFray(const FLiveCoreState& State) const
     {
-        return bIntoTheFray && Reviewed.Pin() == State.CurrentDecline() && LiveCoreProtocol::ReviewableIntoTheFray(State);
+        return Mode == EReview::IntoTheFray && Reviewed.Pin() == State.CurrentDecline() && LiveCoreProtocol::ReviewableIntoTheFray(State);
     }
 
     bool Matches(const FLiveCoreState& State) const
     {
-        return bIntoTheFray ? MatchesIntoTheFray(State) : Reviewed.Pin() == State.CurrentDecline() && CanReview(State);
+        if (Mode == EReview::IntoTheFray) { return MatchesIntoTheFray(State); }
+        if (Mode == EReview::RapidIngress) { return MatchesRapidIngress(State); }
+        return Reviewed.Pin() == State.CurrentDecline() && CanReview(State);
     }
 
-    void Cancel() { Reviewed.Reset(); bIntoTheFray = false; }
+    void Cancel() { Reviewed.Reset(); Mode = EReview::Default; }
 
     bool Confirm(FLiveCoreSession& Session)
     {
         const auto Offer = Reviewed.Pin();
         if (!Offer || !Matches(Session.GetState())) { return false; }
-        const bool bPaidHeroic = bIntoTheFray;
+        const EReview Intent = Mode;
         Cancel();
-        if (bPaidHeroic) { return Session.SubmitIntoTheFray(*Session.GetState().HeroicIntervention); }
+        if (Intent == EReview::RapidIngress) { return Session.SubmitRapidIngress(*Session.GetState().RapidIngress); }
+        if (Intent == EReview::IntoTheFray) { return Session.SubmitIntoTheFray(*Session.GetState().HeroicIntervention); }
         if (LiveCoreProtocol::CanReviewDecline(Session.GetState())) { return Session.SubmitStratagemDecline(*Offer, true); }
         return Session.SubmitStratagemUse(*Offer);
     }
@@ -51,6 +68,7 @@ private:
         return LiveCoreProtocol::CanReviewDecline(State) || LiveCoreProtocol::ReviewableStratagem(State);
     }
 
-    bool bIntoTheFray = false;
+    enum class EReview : uint8 { Default, IntoTheFray, RapidIngress };
+    EReview Mode = EReview::Default;
     TWeakPtr<const FLiveCoreDeclineOffer> Reviewed;
 };
