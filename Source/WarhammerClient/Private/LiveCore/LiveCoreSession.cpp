@@ -15062,6 +15062,9 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
     }
     if (Sent.IsPass())
     {
+        // B waits for both a unit and its action. Match the exact decision
+        // and initial inventory promised by the final pre-battle receipt.
+        const TArray<TSharedPtr<FJsonValue>>* Units = nullptr;
         const bool bNextB = Exact(Sent.Actor, TEXT("player-a"));
         const bool bBattle = Sent.bCompletePrebattle && !bNextB;
         const auto Next = bBattle && !Sent.bTacticalA && Sent.bTacticalB ? ELiveCoreDecisionPresentation::OtherActor :
@@ -15072,6 +15075,9 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
             IsString(Request, TEXT("actor_id"), bNextB ? TEXT("player-b") : TEXT("player-a")) &&
             RevealedTactical(View, TEXT("player-a")) == Sent.bTacticalA &&
             RevealedTactical(View, TEXT("player-b")) == Sent.bTacticalB &&
+            (Next != ELiveCoreDecisionPresentation::OtherActor ||
+                (IsString(Request, TEXT("decision_type"), Movement) && State.BattleTurn &&
+                    Array(Request, TEXT("options"), Units) && Units->Num() == 3)) &&
             Expected.Poses.IsEmpty() && PriorBoard(Sent, State) &&
             Exact(Sent.BoardDigest, OfferDigest(Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")))) &&
             (bBattle || IsString(Object(Request, TEXT("payload")), TEXT("ruleset_descriptor_hash"), *Sent.RulesetHash));

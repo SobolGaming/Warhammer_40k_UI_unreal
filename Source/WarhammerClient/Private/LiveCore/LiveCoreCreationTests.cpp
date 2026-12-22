@@ -2917,6 +2917,19 @@ bool FLiveCoreFixedMovementViews495Test::RunTest(const FString&)
                 Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49) &&
                 Access::Respond(Client.Get(), 200, SetupReceipt(Control, Command.CommandId, false, 57,
                     TEXT("player-b"), TEXT("player-a"), TEXT("select_movement_unit"), BattleRequest)))) { return false; }
+            for (const auto& Changed : {
+                DeploymentProjection(Control, true, 57, ESetupView::ScoutAction, true, true).Replace(ActionRequest, BattleRequest),
+                DeploymentProjection(Control, true, 57, ESetupView::RemainingUnits, true, true).Replace(SecondRequest, BattleRequest)})
+            {
+                if (!TestTrue(TEXT("B's pass cannot lead directly to an action or the second unit inventory"),
+                    Changed != B && Access::Respond(Client.Get(), 200, Changed) && !State.Error.IsEmpty() &&
+                    State.bLastCommandAccepted && NoActions(State) && State.Models.IsEmpty() &&
+                    !Client->CanBeginPlayerHandoff())) { return false; }
+                Client->Refresh();
+            }
+            if (!TestTrue(TEXT("B can refresh the correct first unit request after rejecting either substitution"),
+                Access::Respond(Client.Get(), 200, B) && MovementBoard(State, true) && NoActions(State))) { return false; }
+            Client->Refresh();
         }
         else if (!TestTrue(TEXT("Reopen as B"), Access::Respond(Client.Get(), 200, MovementMetadata(Control, true, 57, Step))))
         { return false; }
