@@ -103,6 +103,8 @@ $exe = (Get-Content -LiteralPath ./.local/p2warlord494-client-executable.txt -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p2warlord494-native.json) and [P2-PRESET1-V1 and V2](../plans/evidence/2026-12-22-p2warlord494-visible.json) passed. Reproduction is optional.
+
 ## P2-PRESET1-V1 — Preview and create
 
 1. In the startup Session menu, scroll below **Open as B** and choose **Two Warlords**. Check the 49.4.0 server address, Player A, Fulgrim and 315 points per player. A has Coterie of the Conceited. B has Court of the Phoenician and Spectacle of Slaughter. Cancel. Verify the ordinary Create and Open controls return with no game created.

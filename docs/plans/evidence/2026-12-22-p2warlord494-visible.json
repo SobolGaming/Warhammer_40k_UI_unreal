@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "588e9e03f33dc9776c00baa42cf740ea5b09ad5b",
+  "criteria": "124c273b2e990b3394a75ad69a84329c4e9bce1b",
+  "runtimeSource": "f5f98c21435f6a897215e852c67e1aefb71ed0eb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006862855,
+    "executableSha256": "dec6462b9c2a45588c127d076e0d4e239707ab9dd111ae8b36c587b9fed233d1",
+    "inventory": {
+      "privatePath": ".local/development/p2warlord494-outside-copy.json",
+      "sha256": "75c555586a57554a59d1bc61c7ad5beb9691a62ff1538655520cabdcb41b328e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2warlord494-package-result.json",
+      "sha256": "97ff9d622df2f87756f37bc06621e177840059fe8510b75a4d503fdfd04c60f3"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b3e4ab8b5420876bb834f19bf75551f7c85c870d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2warlord494-visible-20261222T054558Z-a484129eeb5740af8ce07396e1d6b940/result.json",
+    "sha256": "70cdec1b80088e5f35034bc628554dd3dfaa4aae96871680d6792eeae6a07c57"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T05:45:58.8300902Z",
+    "finishedUtc": "2026-12-22T05:50:29.1558283Z",
+    "gameLifetimeSeconds": 268.2287807,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 48,
+    "index": {
+      "privatePath": ".local/development/p2warlord494-visible-captures/index.json",
+      "sha256": "ae67e8fd8211403d825e4ba8a190da10ea802929195fee1bd81f0ba378bc1a5f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2warlord494-screen-verify.json",
+    "sha256": "c53d5e7e6b812136ec9765dec083604cf55c7040bffc75d32603b83d1cde6909"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2warlord494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T05:50:30.8465241Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p2warlord494-visible-20261222T054558Z-a484129eeb5740af8ce07396e1d6b940/native.log",
+    "sha256": "77221ecdff381f77be5c911ddb244f77f06b55c1305ace0986f75c3cd190ac88"
+  },
+  "closeMarkers": 1,
+  "cancelBeforeCreation": {
+    "privatePath": ".local/development/p2warlord494-cancel.json",
+    "sha256": "8e36f9fe18e2f204bdf334a8200c16239e7dcf0f910648f559b9f3451c7fa4dc"
+  },
+  "verifiedBeforeCreation": "2026-12-22T05:46:40.237709+00:00",
+  "createPOSTs": 1,
+  "adminStartAndPlayerPOSTs": 10,
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261222T054547Z-e43d29a9f9b64855bdd17122ad624868/stderr.log",
+    "sha256": "d6453063a69d289b8d037151dfa6684870b920ec0da4c4e56be1f32d3c48831f"
+  },
+  "P2-PRESET1-V1": "At 1201 × 721 the preview showed Player A, Core 49.4.0, the correct host, both detachments and Fulgrim at 315 points per player. Cancel restored the ordinary Create and Open controls with zero session requests. One confirmation created one game. The read-only check captured both unplayed views before the first choice.",
+  "P2-PRESET1-V2": "All nine decisions returned HTTP 200. Each handoff hid the outgoing view. Both players chose Assassination and Bring It Down and completed reserves without assignments. After each pink preview, the inspector confirmed B at (40, 4.5) facing 180° and A at (4, 55.5) facing 0°. Both had 16 wounds, 0 CP and 0 VP. Choosing Pledges to the Dark Prince committed once and left the round-one Coterie pledge blank. The other sequencing option still uses a technical identifier.",
+  "limits": "Windows x64 on opt-in Core 49.4.0, Two Warlords only, through deployment and sequencing. No custom army lists, later choices or Linux verification."
+}

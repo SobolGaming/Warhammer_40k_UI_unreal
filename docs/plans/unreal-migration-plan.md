@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 614, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 615, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run the template tests, offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
-- [ ] **P2-PRESET1-V1 — Preview and create.** Inspect both armies and cancel with no requests. Reopen and confirm once. Record both initial views before A chooses anything. Verify the existing client presets remain separate.
-- [ ] **P2-PRESET1-V2 — Set up the Warlords.** Choose Fixed and no reserves for both players. Hand off privately. Deploy B then A using the [positions and step order](../development/p2-warlord-preset-494.md#p2-preset1-v2--set-up-the-warlords). Choose the pledge first and verify HTTP 200, both models and A’s unanswered pledge. Close and verify both histories.
+- [x] **P2-PRESET1-V1 — Preview and create.** Inspect both armies and cancel with no requests. Reopen and confirm once. Record both initial views before A chooses anything. Verify the existing client presets remain separate.
+- [x] **P2-PRESET1-V2 — Set up the Warlords.** Choose Fixed and no reserves for both players. Hand off privately. Deploy B then A using the [positions and step order](../development/p2-warlord-preset-494.md#p2-preset1-v2--set-up-the-warlords). Choose the pledge first and verify HTTP 200, both models and A’s unanswered pledge. Close and verify both histories.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p2-warlord-preset-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, candidate, package and Core identities, actions and private evidence. No owner retest is required. Custom lists, later choices and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,006,862,855 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2warlord494\f5f98c2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2-PRESET1-V1 and P2-PRESET1-V2 passed](evidence/2026-12-22-p2warlord494-visible.json) using Computer Use from 05:45:58 to 05:50:29 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `f5f98c2` at checkpoint `b3e4ab8` with a separate Core 49.4.0 host. At 1201 × 721 the preview showed Player A, Core 49.4.0, the correct host, both detachments and Fulgrim at 315 points per player. Cancel restored the ordinary Create and Open controls with zero session requests. One confirmation created one game. The read-only check captured both unplayed views before the first choice. All nine decisions returned HTTP 200. Each handoff hid the outgoing view. Both players chose Assassination and Bring It Down and completed reserves without assignments. After each pink preview, the inspector confirmed B at (40, 4.5) facing 180° and A at (4, 55.5) facing 0°. Both had 16 wounds, 0 CP and 0 VP. Choosing Pledges to the Dark Prince committed once and left the round-one Coterie pledge blank. The other sequencing option still uses a technical identifier. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 48 screenshots. No owner retest is required.
 
 ## P5-BSH2 — Choose the first rifle group for B’s Normal shooting
 
@@ -5554,10 +5558,12 @@ The Windows x64 Development client runs in the Editor or as a packaged game. [Ch
 | Starting point | Verified Windows workflow | Boundary |
 |---|---|---|
 | [Create a game, default 49.3.0](../development/p4-fresh-match.md) | Both players choose Fixed missions. A declares reserves. Both deploy five Scouts. Reopen on the same host, complete prebattle and move A’s Scouts. | The next decision still belongs to A. Reopening requires the original live server. |
+| [Create a game on 49.4.0](../development/p4-match-494.md) | A and B played five Fixed rounds, brought in both reserve groups and reopened the 0–0 result on the same host. | Both players skipped attacks. Full games with combat and scoring still need coverage. |
+| [Two Warlords on 49.4.0](../development/p2-warlord-preset-494.md) | Preview or cancel locally, then confirm a fresh game as A. Choose Fixed missions, skip reserves and deploy both Warlords through the opening pledge prompt. | This preset uses two fixed armies. The test leaves A’s pledge quantity unanswered. |
 | [Inspect units](../development/p3-roster-focus.md) | Use board, roster and Movement choices to focus models. Inspect [off-board reserves](../development/p3-reserve-focus.md) and [overlapping models](../development/p3-overlap-selection.md). | Exposure follows each viewer’s projection. Physical components and less common footprints still need coverage. |
 | [Choose a shooter on 49.4.0](../development/p5-normal-volley-494.md) | A two-rifle Normal volley covers attacks, defence, allocation, wounds and B’s Movement offer. [Fire Overwatch](../development/p5-overwatch-use-494.md) also has its own game. | These are separate prepared scenarios. Multi-profile, borrowed weapons and broader assignments remain open. |
 | [Charge and react on 49.4.0](../development/p5-heroic-paid-494.md) | A can [decline](../development/p5-heroic-decline-494.md) or pay 2 CP for Into the Fray with Khârn in B’s Charge phase. | The paid test stops before the interrupted charge. [Return Fight](../development/p5-return-fight.md) is a separate workflow. |
-| [Observe setup](../development/p7-delayed-setup-494.md) or [read a final result](../development/p5-game-complete.md) | Read-only delayed setup status on 49.4.0 and reopening an already completed 49.3.0 game. | The delayed view lacks the full board. Full-match play from creation through scoring remains open. |
+| [Observe setup](../development/p7-delayed-setup-494.md) or [read a final result](../development/p5-game-complete.md) | Read-only delayed setup status on 49.4.0 and reopening an already completed 49.3.0 game. | The delayed view lacks the full board. Reopening requires the same live host. |
 
 The [evidence index](README.md) records other supported variants and exact revisions. Configurable HUD and profile compatibility, remote participants, durable recovery, clean-machine delivery and native Linux remain open. Profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted.
 
