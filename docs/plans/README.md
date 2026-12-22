@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-RESERVE1** in [PR #175](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/175) covers [Fire with reserve units on Core 49.4](../development/p5-reserve-shooting-494.md). [1959 automated checks](evidence/2026-12-22-p5reserve494-native.json) and [both screen checks](evidence/2026-12-22-p5reserve494-visible.json) passed.
+
 **P10-C495** in [PR #174](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/174) covers [Core 49.5.0 secondary missions](../development/p10-core495-client.md). [1941 automated checks](evidence/2026-12-22-client495-native.json) and [both screen checks](evidence/2026-12-22-client495-visible.json) passed.
 
 **P10-R495** in [PR #173](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/173) covers [Isolated Core 49.5.0 host](../development/p10-core495-runtime.md). [1547 automated checks](evidence/2026-12-22-core495-native.json) and [default graphical check](evidence/2026-12-22-core495-visible.json) passed.

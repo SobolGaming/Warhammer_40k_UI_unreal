@@ -259,11 +259,11 @@ def automatic(choice, record, evidence, game):
     return context
 
 
-def signature(pool):
+def signature(pool, *, expected_skill=3):
     profile = pool["weapon_profile"]
     skill = profile["skill"]
-    require(skill["characteristic"] == "ballistic_skill" and type(skill["final"]) is int and skill["final"] == 3
-            and "skill_modifiers" not in profile, "modified Scout rifle")
+    require(skill["characteristic"] == "ballistic_skill" and type(skill["final"]) is int and skill["final"] == expected_skill
+            and "skill_modifiers" not in profile, "modified weapon")
 
     def encoded(value):
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -271,7 +271,7 @@ def signature(pool):
     tokens = ["keyword:" + keyword for keyword in profile["keywords"]]
     tokens.extend("ability:" + encoded(ability) for ability in profile["abilities"])
     return dict({k: pool[k] for k in snap.GROUP_POOL_FIELDS}, targeting_rule_ids=pool["targeting_rule_ids"],
-                hit_basis="hit_target:3", wound_roll_modifiers=[], strength=encoded(profile["strength"]),
+                hit_basis=f"hit_target:{expected_skill}", wound_roll_modifiers=[], strength=encoded(profile["strength"]),
                 armor_penetration=encoded(profile["armor_penetration"]), damage=encoded(profile["damage_profile"]),
                 weapon_rule_tokens=sorted(tokens))
 

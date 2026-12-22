@@ -101,7 +101,7 @@ def hit_roll(event, sequence, shot, index):
     return roll["total"]
 
 
-def hit_offer(view, asked, first):
+def hit_offer(view, asked, first, *, battle_round=1, unit=squad.UNIT):
     request = view["pending_decision"]
     require(view["pending_proposal"] is None and digest(asked) == digest(ow.decision(request)),
             "wrong unanswered decision")
@@ -112,9 +112,9 @@ def hit_offer(view, asked, first):
     die = first["payload"]
     state = dict(original_result=die, current_values=die["values"], current_total=die["total"],
                  rerolls=[], result_override=None)
-    target = dict(roll_id=die["roll_id"], roll_type=HIT, affected_unit_instance_id=squad.UNIT)
+    target = dict(roll_id=die["roll_id"], roll_type=HIT, affected_unit_instance_id=unit)
     trigger = dict(target, source_phase="shooting", dice_roll_state=state)
-    turn = dict(game_id=view["game_id"], phase="shooting", active_player_id=A, battle_round=1)
+    turn = dict(game_id=view["game_id"], phase="shooting", active_player_id=A, battle_round=battle_round)
     context = dict(turn, player_id=A, timing_window_id=key, trigger_kind="after_dice_roll", trigger_payload=trigger)
     timing = window["timing_window"]
     descriptor = dict(descriptor_id=timing["descriptor"]["descriptor_id"], trigger_kind="after_dice_roll",
@@ -123,7 +123,7 @@ def hit_offer(view, asked, first):
     require(descriptor["descriptor_id"].strip() and digest(timing) == digest(expected)
             and window["anchor_event_ids"] == [first["event_id"]] and digest(payload["stratagem_context"]) == digest(context)
             and window["metadata"] == dict(roll_type=HIT, roll_id=die["roll_id"], phase="shooting"),
-            "offer not anchored to the selected rifle's first hit die")
+            "offer not anchored to the selected weapon's first hit die")
     fingerprint = payload["legal_action_fingerprint"]
     require(payload["finite"] is True and payload["submission_family"] == "opportunity_window"
             and key.strip() and key == payload["opportunity_window_id"] and window["acting_player_id"] == A
@@ -133,8 +133,7 @@ def hit_offer(view, asked, first):
             and type(window["sequence_number"]) is int and window["sequence_number"] > 0
             and re.fullmatch(ow.SHA, window["state_hash"]) and re.fullmatch(ow.SHA, fingerprint),
             "wrong Command Re-roll opportunity")
-    # Same A squad, catalog and nested finite actions as the armour window.
-    armour.check_actions(request["options"], window, fingerprint, context, target, state)
+    armour.check_actions(request["options"], window, fingerprint, context, target, state, unit=unit)
     use_option, = (o for o in request["options"] if o["option_id"] != armour.DECLINE)
     require(use_option["payload"]["catalog_record"]["definition"]["eligible_roll_types"].count("hit_roll") == 1,
             "Command Re-roll does not cover hits")

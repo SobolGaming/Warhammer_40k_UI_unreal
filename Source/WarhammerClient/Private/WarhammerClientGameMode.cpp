@@ -683,6 +683,12 @@ public:
                         case ELiveCoreDecisionPresentation::Shooting:
                             if (Value.Shooting && Value.Shooting->IsInPhaseSquad() && !ReviewingShot.Matches(Value.Shooting))
                             {
+                                if (Value.Shooting->bReserveShooter)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Normal shooting   /   Choose weapons or hold fire. Selected %d of %d."),
+                                        SelectedShots.Num(), Value.Shooting->EligibleCount));
+                                }
                                 if (Value.Shooting->UsesSplitFire())
                                 {
                                     return FText::FromString(FString::Printf(
@@ -742,7 +748,7 @@ public:
                                 Value.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive))
                             { return FText::FromString(TEXT("Core requests a shooting declaration during Movement. This editor cannot submit it.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad. B’s round-two Normal reply can split fire between Scouts and Deep Strike.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad. B’s round-two Normal reply can split fire between Scouts and Deep Strike. A’s arriving drop carbines or heavy cannon can fire at B’s Scouts in round two.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -2261,7 +2267,7 @@ public:
         const auto WeaponLabel = [this, &Offer](int32 Index)
         {
             const FString Name = Offer.WeaponLabel(Index);
-            if (!Offer.UsesScoutRifles()) { return Name; }
+            if (!Offer.UsesBearerRows()) { return Name; }
             const FString& Bearer = Offer.Weapons[Index].AttackerModelId;
             const FLiveCoreModel* Model = State().Models.FindByPredicate([&Bearer](const FLiveCoreModel& Row)
             { return Row.Id.Equals(Bearer, ESearchCase::CaseSensitive); });
@@ -2329,7 +2335,7 @@ public:
                 if (bSelected)
                 {
                     Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : Offer.IsAssault() ? TEXT("   /   Assault") : TEXT("   /   Normal")), Mint, true);
-                    if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
+                    if ((Offer.bRangerRifle || Offer.UsesBearerRows()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
                 }
                 continue;
             }

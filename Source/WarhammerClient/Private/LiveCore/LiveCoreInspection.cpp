@@ -384,8 +384,8 @@ int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, 
 int32 FScoutRifleRow::BearerIndex(const FLiveCoreState& State) const
 {
     const auto Current = Offer.Pin();
-    // Only the 49.4 Scout reader publishes a Normal squad. It already checked
-    // each physical copy and its bearer, including the out-of-range rifles.
+    // The 49.4 Normal readers checked each physical copy and its bearer,
+    // including unavailable Scout and reserve weapons.
     if (!Current || Current != State.Shooting || Current->InPhaseSquad != ELiveCoreInPhaseSquad::Normal ||
         Current->bOverwatchSnap || Current->bRangerRifle || Current->SquadGameId.IsEmpty() ||
         !CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||

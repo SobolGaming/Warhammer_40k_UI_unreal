@@ -717,9 +717,10 @@ struct FLiveCoreShootingOffer
     FString SourceRequestId;
     FString SourceResultId;
     FString VisibilityKey;
-    // A Scout declaration binds one physical bearer on every row.
+    // Scout and reserve declarations bind one physical bearer on every row.
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
+    bool bReserveShooter = false;
     using EInPhaseSquad = ELiveCoreInPhaseSquad;
     EInPhaseSquad InPhaseSquad = EInPhaseSquad::None;
     FString SnapGameId;
@@ -743,13 +744,15 @@ struct FLiveCoreShootingOffer
 
     bool IsInPhaseSquad() const { return InPhaseSquad != EInPhaseSquad::None; }
     bool IsAssault() const { return InPhaseSquad == EInPhaseSquad::Assault; }
-    bool UsesScoutRifles() const { return bOverwatchSnap || IsInPhaseSquad(); }
+    bool UsesBearerRows() const { return bOverwatchSnap || IsInPhaseSquad(); }
+    bool UsesScoutRifles() const { return UsesBearerRows() && !bReserveShooter; }
     int32 EligibleLimit() const
     {
+        if (bReserveShooter) { return Weapons.Num(); }
         if (bOverwatchSnap || IsAssault()) { return 4; }
         return IsInPhaseSquad() ? 5 : MaxEligibleWeapons;
     }
-    bool UsesExplicitSelection() const { return UsesScoutRifles() || EligibleCount > 1; }
+    bool UsesExplicitSelection() const { return UsesBearerRows() || EligibleCount > 1; }
     bool UsesSplitFire() const { return !SecondTargetUnitId.IsEmpty(); }
     bool CanTarget(int32 WeaponIndex, const FString& TargetId) const;
     bool ToggleTarget(TArray<FLiveCoreRifleTarget>& Selected, int32 WeaponIndex, const FString& TargetId) const;
@@ -762,7 +765,7 @@ struct FLiveCoreShootingOffer
     }
     bool HasSupportedEligibleCount() const
     {
-        // A Normal Scout declaration can offer one explicit toggle.
+        // A Normal declaration can offer one explicit toggle.
         // Snap and Assault still require four available rifles.
         const int32 Minimum = bOverwatchSnap || IsAssault() ? 4 : 1;
         return EligibleCount >= Minimum && EligibleCount <= EligibleLimit();
@@ -776,7 +779,7 @@ struct FLiveCoreShootingOffer
     {
         if (!Weapons.IsValidIndex(Index)) { return {}; }
         const auto& Shot = Weapons[Index];
-        if (bRangerRifle || UsesScoutRifles())
+        if (bRangerRifle || UsesBearerRows())
         { return FString::Printf(TEXT("%s\n%d. %s"), *Shot.AttackerModelId, Index + 1, *Shot.WeaponName); }
         return EligibleCount > 1 ? FString::Printf(TEXT("%d. %s"), Index + 1, *Shot.WeaponName) : Shot.WeaponName;
     }
