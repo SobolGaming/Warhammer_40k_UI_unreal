@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 631, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 632, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Accept B’s second-round Normal Scout reply after A’s two arrivals and Hold fire. Bind each of 15 Core candidates to its bearer, weapon, enemy and current player view. Require a complete, consistent set and just one enemy with any legal attacks. Keep other declarations unavailable.
-- [ ] List all five rifles. Identify both wholly out-of-range units and the unavailable rifle against the Scouts. Allow issued legal choices or explicit Hold fire, with a separate review step and no duplicate copies. Preserve Core’s order, IDs and existing confirmation guards.
-- [ ] Resolve one rifle through Core’s actual dice and any model allocations. Reconcile both player views, damage, remaining models and points at A’s next Movement choice.
+- [x] Accept B’s second-round Normal Scout reply after A’s two arrivals and Hold fire. Bind each of 15 Core candidates to its bearer, weapon, enemy and current player view. Require a complete, consistent set and just one enemy with any legal attacks. Keep other declarations unavailable.
+- [x] List all five rifles. Identify both wholly out-of-range units and the unavailable rifle against the Scouts. Allow issued legal choices or explicit Hold fire, with a separate review step and no duplicate copies. Preserve Core’s order, IDs and existing confirmation guards.
+- [x] Resolve one rifle through Core’s actual dice and any model allocations. Reconcile both player views, damage, remaining models and points at A’s next Movement choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
 - [ ] **P5-MATRIX1-V1 — Check targets.** [Prepare a separate game at decision 43](../development/p5-scout-reply-494.md#dedicated-game). Open as B, inspect eligible and excluded targets, review one rifle, cancel and refresh. Hand off to A and back. Verify no shot, no stale choice and no disclosure to A.
 - [ ] **P5-MATRIX1-V2 — Resolve one rifle.** Confirm B’s Scout rifle at (1, 17) once. Keep each roll and choose the first issued model when asked. Check both views at round three, then [verify both histories](../development/p5-scout-reply-494.md#p5-matrix1-v2--resolve-one-rifle) before stopping the host.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-reply-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Standard Fixed game with both arrivals, five Scout rifles, three enemy units and one legal target unit. No split fire, multiple eligible targets, profile switching, Tactical play, or Linux verification.
+
+### Windows verification
+
+[PR #160](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/160) uses runtime `0ab83708de791d98a7de72e7e4aa8900f4a7d758` on Windows x64 with UE 5.8.3. Codex verified [all 1817 automated checks and both independent reviews](evidence/2026-12-22-p5matrix494-native.json) on 2026-12-22 UTC. A held fire and skipped both arrivals. B fired one of four eligible rifles at A’s Scouts. The game reached 51 committed choices, including six kept rolls and one damage allocation. Both players had 5 CP and 0 VP. A’s round-three Movement choice remained unanswered. The dedicated server recorded 2 catalog disconnects before play. The three packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,008,036,871 bytes. The executable SHA-256 is `8229619147a78a35ac3540f2726a40d29fab8555d7ef79cab1ce71fca67fc61f`. After the [dedicated game setup](../development/p5-scout-reply-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5matrix494\0ab8370\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL9 — Show unit names in the roster and model inspector
 
