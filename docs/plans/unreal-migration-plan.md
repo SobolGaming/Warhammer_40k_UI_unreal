@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 625, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 626, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Add **Return to start** to the player session controls. Explain how to reopen on the same host and how to finish or discard a draft first. Send no command on return. Keep the endpoint and profile.
-- [ ] Clear the board, camera state, session ID, private views, selections and drafts. Invalidate old callbacks. Block leaving with an unfinished draft, during requests or handoff, or with unresolved outcomes. Keep delayed spectators separate.
-- [ ] Reuse the same client window for a standard game and a separate Two Warlords game. Reopen by ID and viewer. Verify that neither game received a decision.
+- [x] Add **Return to start** to the player session controls. Explain how to reopen on the same host and how to finish or discard a draft first. Send no command on return. Keep the endpoint and profile.
+- [x] Clear the board, camera state, session ID, private views, selections and drafts. Invalidate old callbacks. Block leaving with an unfinished draft, during requests or handoff, or with unresolved outcomes. Keep delayed spectators separate.
+- [x] Reuse the same client window for a standard game and a separate Two Warlords game. Reopen by ID and viewer. Verify that neither game received a decision.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline, template and launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated two-game Unreal run.
+- [x] Obtain independent CODE and requirements reviews. Run offline, template and launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated two-game Unreal run.
 - [ ] **P2-RETURN1-V1 — Return and reopen.** Create a standard game, record its ID privately and inspect A’s first choice. Return from Session. Verify a blank board and player menu with a cleared ID. Open as B and check the private waiting view. Return again.
 - [ ] **P2-RETURN1-V2 — Switch games.** Preview and create Two Warlords. Record its distinct ID and return. Reopen the standard game as B then A, returning through the menu each time. Check both games’ opening views and unchanged histories using the [verification commands](../development/p2-return-start-494.md#dedicated-game).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p2-return-start-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0, two unplayed games on the same local host. Completed games and blocked transitions have synthetic coverage. No server restart, midgame switch to Arcade, spectator navigation or Linux test.
+
+### Windows verification
+
+[PR #158](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/158) uses runtime `00c92f815a73593652154aa2877c42d636495194` on Windows x64 with UE 5.8.3. Source review found two documentation errors. The Unit command now includes the panel test in GameMode and the README uses the actual button labels. Codex verified [all 1785 automated checks and both independent reviews](evidence/2026-12-22-p2return494-native.json) on 2026-12-22 UTC. PASS - Unreal created the local game, checked both views, returned locally between two games and reopened the first game with no decisions submitted. Host logs recorded catalog disconnects before the first POST on all three packaged launch routes. None occurred during play. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,007,824,903 bytes. The executable SHA-256 is `28fa41d6996d48c5172f412dcc3b71bb12ed22256283d8ae7d1137d106b792ea`. After the [dedicated game setup](../development/p2-return-start-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2return494\00c92f8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-HOLD1 — Let A’s Scouts hold fire after both round-two arrivals
 

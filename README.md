@@ -4,7 +4,7 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 The [battle header](docs/development/p2-battle-turn.md) distinguishes who is viewing the game from whose turn it is and who must act. For example, **PLAYER A / R1 / TURN B / ACT A** means A is looking at the board and has a decision during B’s turn in round one. When the current decision cannot be verified, use the Action panel and refresh.
 
-To [return to the player menu](docs/development/p2-return-start-494.md), open **Session**, copy the session ID privately and choose **Return to start**. Keep the Core server running. Enter the ID and select **Open as A** or **Open as B** to resume. You can also create another game. Finish any open draft first or discard it with Refresh. Wait for pending requests and resolve uncertain submissions before leaving.
+To [return to the player menu](docs/development/p2-return-start-494.md), open **Session**, copy the session ID privately and choose **Return to start**. Keep the Core server running. Enter the ID and select **Open existing session** for A or **Open as B** for B to resume. You can also create another game. Finish any open draft first or discard it with Refresh. Wait for pending requests and resolve uncertain submissions before leaving.
 
 To [create a Two Warlords game](docs/development/p2-warlord-preset-494.md), launch the player client with `-CoreVersion 49.4.0`. Scroll below **Open as B** and choose **Two Warlords**. Check both detachments, the server and the points before choosing **Confirm and create**. Choose Fixed missions, skip reserves for both armies, deploy B then A and resolve the Coterie pledge first. The original **Create a game** still starts the Scout matchup.
 
