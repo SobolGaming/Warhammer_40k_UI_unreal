@@ -68,6 +68,9 @@ public:
         // The free decline advances through Fight and B's turn-end Outmaneuver award.
         if (State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != (bAfter ? 4 : 0))
         { return Finish(TEXT("Expected only B to score 4 VP at turn end.")); }
+        const FString Awards = Warhammer::LiveCore::TurnEndAwardsSummary(State);
+        if (bAfter ? !Exact(Awards, TEXT("Recent turn-end awards\nB   +4 VP   /   R1   /   Outmanoeuvre")) : !Awards.IsEmpty())
+        { return Finish(TEXT("Expected B's single public Outmanoeuvre award only after the decline.")); }
         if (bAfter) { return Result(State, Before, bA); }
         if (!Exact(State.Phase, TEXT("battle / charge")) || !State.Options.IsEmpty() ||
             !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) ||
@@ -169,7 +172,8 @@ private:
 
     static bool Cleared(const FLiveCoreState& State)
     {
-        return !State.BattleTurn && ClearedOffer(State) && NoHeroic(State) &&
+        return !State.BattleTurn && Warhammer::LiveCore::TurnEndAwardsSummary(State).IsEmpty() &&
+            ClearedOffer(State) && NoHeroic(State) &&
             !State.Deployment && !State.Overwatch && !State.Counteroffensive;
     }
 

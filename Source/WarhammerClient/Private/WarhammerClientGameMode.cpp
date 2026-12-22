@@ -1520,6 +1520,10 @@ public:
                                 Value.bLastCommandCommitted ? TEXT("true") : TEXT("false"))
                             : FString());
                     })]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Mint)
+                .Visibility_Lambda([this]() { return Visible(!Warhammer::LiveCore::TurnEndAwardsSummary(State()).IsEmpty()); })
+                .Text_Lambda([this]() { return FText::FromString(Warhammer::LiveCore::TurnEndAwardsSummary(State())); })]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
                 .Text(FText::FromString(TEXT("Terrain and tokens are advisory. Pink marks a draft. Click the board to focus. Use F to frame after zooming.")))];

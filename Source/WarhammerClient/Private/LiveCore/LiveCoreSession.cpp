@@ -329,6 +329,117 @@ TOptional<FLiveCorePublicPoints> ReadPublicPoints(const TSharedPtr<FJsonObject>&
     return Points;
 }
 
+// A transaction may remain hidden even when its amount is public. Only title
+// known awards whose mission is also disclosed for that player in this view.
+bool HasOutmanoeuvre(const TSharedPtr<FJsonObject>& View, const FString& Player)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Assignments = nullptr;
+    if (!Array(Object(View, TEXT("mission_setup")), TEXT("primary_mission_assignments"), Assignments) ||
+        Assignments->Num() != 2) { return false; }
+    bool bFound = false;
+    for (const auto& Value : *Assignments)
+    {
+        const auto Row = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        FString Owner, Disposition;
+        if (!String(Row, TEXT("player_id"), Owner) || !KnownPlayer(Owner)) { return false; }
+        if (!Exact(Owner, Player)) { continue; }
+        if (bFound || Row->Values.Num() != 3 || !String(Row, TEXT("force_disposition_id"), Disposition) ||
+            !IsString(Row, TEXT("primary_mission_id"), TEXT("primary-outmaneuver"))) { return false; }
+        bFound = true;
+    }
+    return bFound;
+}
+
+bool HasFixedBringItDown(const TSharedPtr<FJsonObject>& View, const FString& Player)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Choices = nullptr, *Cards = nullptr;
+    if (!Array(View, TEXT("public_secondary_mission_choices"), Choices) ||
+        !Array(View, TEXT("public_secondary_mission_card_states"), Cards)) { return false; }
+    bool bChosen = false, bActive = false;
+    for (const auto& Value : *Choices)
+    {
+        const auto Row = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        if (!IsString(Row, TEXT("player_id"), *Player)) { continue; }
+        bool bSelected = false, bHidden = true;
+        TArray<FString> Ids;
+        if (bChosen || !Boolean(Row, TEXT("hidden"), bHidden) || bHidden ||
+            !Boolean(Row, TEXT("selected"), bSelected) || !bSelected || !IsString(Row, TEXT("mode"), TEXT("fixed")) ||
+            !StringIds(Row, TEXT("fixed_mission_ids"), Ids) || Ids.Num() != 2) { return false; }
+        for (FString& Id : Ids) { Id.ReplaceInline(TEXT("_"), TEXT("-")); }
+        if (Exact(Ids[0], Ids[1]) || (!Exact(Ids[0], TEXT("bring-it-down")) && !Exact(Ids[1], TEXT("bring-it-down"))))
+        { return false; }
+        bChosen = true;
+    }
+    if (!bChosen) { return false; }
+    for (const auto& Value : *Cards)
+    {
+        const auto Row = Value && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        if (!IsString(Row, TEXT("player_id"), *Player)) { continue; }
+        bool bHidden = true;
+        if (!Boolean(Row, TEXT("hidden"), bHidden) || bHidden) { return false; }
+        if (!IsString(Row, TEXT("secondary_mission_id"), TEXT("bring-it-down"))) { continue; }
+        if (bActive || !IsString(Row, TEXT("mode"), TEXT("fixed")) ||
+            !IsString(Row, TEXT("status"), TEXT("active"))) { return false; }
+        bActive = true;
+    }
+    return bActive;
+}
+
+// ReadPublicPoints has already checked both ledger identities and totals.
+// An inconsistent transaction list suppresses this optional detail only.
+TArray<FLiveCoreTurnEndAward> ReadTurnEndAwards(const TSharedPtr<FJsonObject>& View,
+    const FLiveCorePublicPoints& Points, int32 CurrentRound)
+{
+    using EMission = FLiveCoreTurnEndAward::EMission;
+    const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+    const auto Setup = Object(View, TEXT("mission_setup"));
+    if ((!IsString(Setup, TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12")) &&
+         !IsString(Setup, TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07"))) ||
+        !Array(View, TEXT("public_victory_point_ledgers"), Rows)) { return {}; }
+    TArray<FLiveCoreTurnEndAward> Awards;
+    TSet<FString> Seen;
+    for (const auto& Value : *Rows)
+    {
+        const auto Row = Value->AsObject();
+        const TArray<TSharedPtr<FJsonValue>>* Transactions = nullptr;
+        FString Player;
+        if (!String(Row, TEXT("player_id"), Player) || !Array(Row, TEXT("transactions"), Transactions)) { return {}; }
+        const bool bA = Exact(Player, TEXT("player-a"));
+        int32 Remaining = bA ? Points.VictoryA : Points.VictoryB;
+        if (Remaining == 0 && Transactions->IsEmpty()) { continue; }
+        const bool bPrimary = HasOutmanoeuvre(View, Player);
+        const bool bFixed = HasFixedBringItDown(View, Player);
+        // Core appends awards to each ledger. Keep the latest three matches per player.
+        const int32 Limit = Awards.Num() + 3;
+        for (int32 Index = Transactions->Num() - 1; Index >= 0; --Index)
+        {
+            const auto& Item = (*Transactions)[Index];
+            const auto Entry = Item && Item->Type == EJson::Object ? Item->AsObject() : nullptr;
+            FString Id;
+            int64 Amount = 0, Round = 0;
+            bool bHidden = true;
+            if (!String(Entry, TEXT("transaction_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
+                !IsString(Entry, TEXT("player_id"), *Player) || !Boolean(Entry, TEXT("hidden"), bHidden) ||
+                !Revision(Entry, TEXT("battle_round"), Round) || Round < 1 || Round > CurrentRound ||
+                !Revision(Entry, TEXT("amount"), Amount) || Amount > Remaining) { return {}; }
+            Seen.Add(MoveTemp(Id));
+            Remaining -= static_cast<int32>(Amount);
+            if (bHidden || Amount == 0 || Awards.Num() >= Limit || Entry->Values.Num() != 10 ||
+                !Field(Entry, TEXT("metadata")) || !IsString(Entry, TEXT("phase"), TEXT("fight")) ||
+                !IsString(Entry, TEXT("scoring_timing"), TEXT("turn_end"))) { continue; }
+            EMission Mission;
+            if (bPrimary && IsString(Entry, TEXT("source_kind"), TEXT("primary")) &&
+                IsString(Entry, TEXT("source_id"), TEXT("primary-outmaneuver"))) { Mission = EMission::Outmanoeuvre; }
+            else if (bFixed && IsString(Entry, TEXT("source_kind"), TEXT("fixed_secondary")) &&
+                IsString(Entry, TEXT("source_id"), TEXT("bring-it-down"))) { Mission = EMission::BringItDown; }
+            else { continue; }
+            Awards.Add(FLiveCoreTurnEndAward{Mission, static_cast<int32>(Round), static_cast<int32>(Amount), bA});
+        }
+        if (Remaining != 0) { return {}; }
+    }
+    return Awards;
+}
+
 bool PublicRosters(const TSharedPtr<FJsonObject>& Projection, FLiveCoreState& Candidate, FString& Error)
 {
     Candidate.bHasPublicArmyRosters = false;
@@ -13230,6 +13341,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
             { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile); }
         }
+    }
+    if (Candidate.PublicPoints && Candidate.BattleTurn &&
+        (Profile == ECoreProfile::Core493 || Profile == ECoreProfile::Core494))
+    {
+        Candidate.PublicPoints->TurnEndAwards = ReadTurnEndAwards(P, *Candidate.PublicPoints, Candidate.BattleTurn->Round);
     }
     // A fresh valid snapshot recovers a GET/parser error, while a known recorded
     // command rejection remains visible until a subsequent command resolves it.

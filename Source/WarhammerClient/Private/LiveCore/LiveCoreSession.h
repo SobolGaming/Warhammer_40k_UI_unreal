@@ -946,7 +946,17 @@ enum class ELiveCoreDecisionPresentation : uint8
     Deployment
 };
 
-// One authenticated display snapshot. No transaction details or derived scores.
+// A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
+struct FLiveCoreTurnEndAward
+{
+    enum class EMission : uint8 { Outmanoeuvre, BringItDown };
+    EMission Mission;
+    int32 Round;
+    int32 Amount;
+    bool bPlayerA;
+};
+
+// One authenticated display snapshot. Both balances remain Core's explicit totals.
 struct FLiveCorePublicPoints
 {
     FString SessionId;
@@ -957,6 +967,7 @@ struct FLiveCorePublicPoints
     int32 CommandB = INDEX_NONE;
     int32 VictoryA = INDEX_NONE;
     int32 VictoryB = INDEX_NONE;
+    TArray<FLiveCoreTurnEndAward> TurnEndAwards;
 };
 
 namespace LiveCoreProtocol
