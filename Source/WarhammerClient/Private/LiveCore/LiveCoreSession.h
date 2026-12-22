@@ -1002,7 +1002,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
-    RedeploymentComplete
+    RedeploymentComplete,
+    PrebattleComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1134,6 +1135,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> ReserveOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> ScoutUnitOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> RedeployOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> PrebattleOffer;
     bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 setup read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;
@@ -1259,6 +1261,7 @@ struct FMetadata
     FString GameId;
     int64 Revision = -1;
     TOptional<FLiveCoreFinalResult> FinalResult;
+    TSharedPtr<const FLiveCoreScoutCheckpoint> FirstBattle;
 };
 
 struct FReturnedViolation
