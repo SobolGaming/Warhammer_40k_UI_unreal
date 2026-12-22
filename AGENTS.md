@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-BSH1** on `codex/p5-b-shooting-494` from PR #151 merge `fab8997`. Follow [B’s Normal Scout shooting declaration on Core 49.4](docs/development/p5-b-shooting-494.md). Keep 49.3.0 as default. Preserve issued choices. Stop at B’s first unanswered weapon group choice.
+Completed **[P5-BSH1 / PR #152](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/152)** on `codex/p5-b-shooting-494` from PR #151 merge `fab8997`. Follow [B’s Normal Scout shooting declaration on Core 49.4](docs/development/p5-b-shooting-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at B’s first unanswered weapon group choice. [1688 checks](docs/plans/evidence/2026-12-22-p5bshoot494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-22-p5bshoot494-visible.json) passed. No owner retest is required.
 
 Completed **[P4-FRESH4 / PR #151](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/151)** on `codex/p4-match-494` from PR #150 merge `c32b68f`. Follow [Fixed mission from Create through the result on Core 49.4](docs/development/p4-match-494.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at the completed match reopened on the same host. [1674 checks](docs/plans/evidence/2026-12-21-p4match494-native.json) and [all six graphical checks](docs/plans/evidence/2026-12-22-p4match494-visible.json) passed. No owner retest is required.
 

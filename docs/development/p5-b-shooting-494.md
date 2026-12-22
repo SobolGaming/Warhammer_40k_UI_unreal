@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5bshoot494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5bshoot494-native.json) and [P5-BSH1-V1 and V2](../plans/evidence/2026-12-22-p5bshoot494-visible.json) passed. Reproduction is optional.
+
 ## P5-BSH1-V1 — Check B’s rifles
 
 1. In windowed mode drag the lower right corner until the captured game window measures 1201 × 721 pixels. Check the width and height in the screenshot properties or the capture index. Open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without firing controls. Hand off through the privacy curtain and choose **Ready** for B.
