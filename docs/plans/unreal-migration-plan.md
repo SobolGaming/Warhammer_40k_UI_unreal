@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 728, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 729, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-movement-495.md#dedicated-setup-tests).
-- [ ] **P4-FM495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v1--hold-after-scouts-deploy-first). Check both actions, handoff and the unchanged board. Verify normal shutdown.
-- [ ] **P4-FM495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v2--hold-after-deep-strike-deploys-first). Verify both histories after setup, selection and holding. Check service survival and cleanup.
+- [x] **P4-FM495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v1--hold-after-scouts-deploy-first). Check both actions, handoff and the unchanged board. Verify normal shutdown.
+- [x] **P4-FM495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-movement-495.md#p4-fm495-v2--hold-after-deep-strike-deploys-first). Verify both histories after setup, selection and holding. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-fixed-movement-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-movement-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. A reserves the vehicle. Other first units, additional movement actions and Linux verification remain open.
 
@@ -41,6 +41,10 @@ A fresh Attach at the Scout action cannot establish activation order from the re
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fm495\11321a7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-FM495-V1 and P4-FM495-V2 passed](evidence/2026-12-22-p4fm495-visible.json) using Computer Use from 23:22:24 to 23:31:24 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `11321a7` at checkpoint `5edcc28` on two separate Core 49.5.0 hosts. Two earlier hosts failed the initial log check when catalog probes overlapped disconnect handling. Both stopped normally before game creation or a visible launch. Each successful Editor setup stopped before A’s first redeployment. Both player histories passed verification. In the Scouts-first game the packaged client reopened A’s pending redeployment. Both players passed redeployment and pre-battle once each. A selected the five Scouts and chose Remain Stationary. All six submissions returned HTTP 200. Refresh and private handoff restored the selected Scouts for A while B had no order controls. In the Deep Strike-first game the same six submissions returned HTTP 200. Both games preserved all 13 poses, one reserve and 1 CP and 0 VP each. The final handoff showed B waiting and restored A’s two remaining units, Deep Strike and the reserve vehicle, without submitting either choice. Each server recorded two expected HTTP 422 responses for one rejected placement and its exact replay during the nonvisible Editor setup. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 91 screenshots. No owner retest is required.
 
 ## P2-SESSION1 — Wrap long game IDs in the Session panel
 
