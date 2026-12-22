@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 629, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 630, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and the existing interrupted Charge integration on a separate game.
-- [ ] **P3-SEL9-V1 — Compare units.** Open A’s [prepared game](../development/p3-placed-names-494.md#dedicated-game). Check Khârn and both Khorne Lord of Skulls entries in wide Intel and the compact Roster. Select each vehicle. Distinguish the owners and IDs on the board and in the inspector.
-- [ ] **P3-SEL9-V2 — Verify focus and privacy.** Inspect Khârn. Only the eligible unit should focus the offer. Refresh, hand off privately, verify B waits, then return to A. Check both player histories with no selection submitted after payment.
+- [x] **P3-SEL9-V1 — Compare units.** Open A’s [prepared game](../development/p3-placed-names-494.md#dedicated-game). Check Khârn and both Khorne Lord of Skulls entries in wide Intel and the compact Roster. Select each vehicle. Distinguish the owners and IDs on the board and in the inspector.
+- [x] **P3-SEL9-V2 — Verify focus and privacy.** Inspect Khârn. Only the eligible unit should focus the offer. Refresh, hand off privately, verify B waits, then return to A. Check both player histories with no selection submitted after payment.
 
 Codex runs both checks in one packaged window for up to ten minutes using the [build and test procedure](../development/p3-placed-names-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. Public placed units only. No original roster edits, new Charge commands, spectators or Linux verification.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,007,866,887 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3names494\d268985\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3-SEL9-V1 and P3-SEL9-V2 passed](evidence/2026-12-22-p3names494-visible.json) using Computer Use from 07:44:04 to 07:45:39 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `d268985` at checkpoint `ab104b1` with a separate Core 49.4.0 host. The 2101×1227 side panel and 1201×723 Roster showed Khârn and both Khorne Lords of Skulls. All three had distinct issued IDs and one model each. Selecting each same-named vehicle by roster and on the board highlighted only its own token and showed the correct model ID and owner. Neither gained action focus. Khârn alone highlighted the Charge offer. His name appeared once in the inspector. Refresh cleared selection while retaining Fixed Assassination and Bring It Down. Each handoff hid the board. B saw all three public units and could inspect Khârn without gaining A’s controls. A returned with unchanged positions, offer and missions at 0 CP for A, 2 CP for B and 0 VP each. Both histories stayed unchanged after payment. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P2-RETURN1 — Return to the player menu and reopen either local game
 
