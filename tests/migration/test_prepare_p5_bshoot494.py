@@ -189,13 +189,17 @@ class BNormalTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in self.reads.call_args_list], [A, A, B, B])
         self.assertNotIn("weapon_instance_id", json.dumps(self.saved))
 
-    def test_no_reaction_when_core_goes_directly_to_shooting(self):
-        self.reset(reaction=False)
-        self.sent.reset_mock()
-        saved = check.prepare()
-        self.stage += 1
-        check.verify(saved)
-        self.assertEqual([c.args[1] for c in self.sent.call_args_list], [B, A, B, B, B, B])
+    def test_missing_a_reaction_stops_before_shooter_selection(self):
+        for missing in ((A,), (B,), (A, B)):
+            with self.subTest(missing=missing):
+                self.reset()
+                for viewer in missing:
+                    self.views[viewer], self.events[viewer] = fixture(viewer, reaction=False)
+                self.sent.reset_mock()
+                with self.assertRaisesRegex(SystemExit, "unexpected phase, acting player or request"):
+                    check.prepare()
+                self.assertEqual([c.args[1] for c in self.sent.call_args_list], [B, A, B, B])
+                self.assertEqual(self.stage, 4)
 
     def test_reject_wrong_game_build_or_viewer_before_reads(self):
         rows = self.saved["baseline"]

@@ -179,10 +179,10 @@ def prepare():
         same(option(request, STAY), dict(movement_phase_action=STAY, unit_instance_id=UNIT, movement_inches=0,
              model_movements=[], witness=None), "wrong stationary action")
     advance(B, ACTION, STAY)
-    if views[A]["pending_decision"]["decision_type"] == ow.REACTION:
-        for view in views.values():
-            reaction(view)
-        advance(A, ow.REACTION, ow.SUBMIT)
+    # This game must demonstrate both declines, even though other games may omit the offer.
+    for view in views.values():
+        reaction(view)
+    advance(A, ow.REACTION, ow.SUBMIT)
     for view in views.values():
         request = current(view, SHOOT)
         same(request["payload"], turn(view), "wrong Shooting context")
