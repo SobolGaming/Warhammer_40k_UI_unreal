@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 714, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 715, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BS2 — Spend 1 CP to pass a lone Leader’s Battle-shock test
+
+[PR #187](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/187) merged at 2026-12-22 19:37:26 UTC as `5d95bf9418d91f822dab64d3f1dab9059fc40004`. Branch `codex/p5-bravery-payment-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep the default and 49.5.0 preview unchanged.
+
+### Implementation
+
+- [ ] Keep the free decline. Offer a separate paid review to B only for a matching Insane Bravery proposal with the lone friendly Leader at 2 of 5 wounds. Show the target, 1 CP cost and automatic pass. Keep A waiting.
+- [ ] Bind the target using B’s current public view. Cancel, Refresh and handoff must discard the review. Send once on confirmation. Core owns legality, the debit and the Battle-shock result.
+- [ ] Verify both histories through B’s unanswered Movement choice. Require a single 1 CP debit and automatic pass. Keep all wounds and positions. Record every game without the offer separately.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated paid response in Unreal.
+- [ ] **P5-BS2-V1 — Review the paid target.** [Open the prepared game](../development/p5-bravery-payment-494.md#dedicated-game) as B. Compare the free and paid reviews. Check the cost, target, cancellation, Refresh and privacy through both handoffs. Verify no change to the offer or points.
+- [ ] **P5-BS2-V2 — Spend one command point.** [Confirm once](../development/p5-bravery-payment-494.md#p5-bs2-v2--spend-one-command-point). Check HTTP 200, B at 1 CP, A at 2 CP, the unchanged Leader, both histories and the unanswered Movement choice.
+
+Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-bravery-payment-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0, an issued Insane Bravery offer and one wounded Leader. Other targets, modifiers, alternate rosters and Linux verification remain open.
 
 ## P4-A2-495 — Deploy A’s remaining unit and check the transition to redeployment
 
