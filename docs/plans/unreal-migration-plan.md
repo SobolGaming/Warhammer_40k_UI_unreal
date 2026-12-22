@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 650, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 651, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
-- [ ] **P5-DICE1-V1 — Check the first hit.** [Prepare B’s reply](../development/p5-shooting-dice-494.md#dedicated-game). Confirm one rifle. Check the first hit die before spending CP, Refresh, hand off to A and back. Check the same choice survives without exposing B’s controls while waiting.
-- [ ] **P5-DICE1-V2 — Check the remaining rolls.** Keep every roll. Note each die and purpose. Choose the first offered model for any allocation. Check round three, then [compare the roll list with both histories](../development/p5-shooting-dice-494.md#p5-dice1-v2--check-the-remaining-rolls) before stopping the host.
+- [x] **P5-DICE1-V1 — Check the first hit.** [Prepare B’s reply](../development/p5-shooting-dice-494.md#dedicated-game). Confirm one rifle. Check the first hit die before spending CP, Refresh, hand off to A and back. Check the same choice survives without exposing B’s controls while waiting.
+- [x] **P5-DICE1-V2 — Check the remaining rolls.** Keep every roll. Note each die and purpose. Choose the first offered model for any allocation. Check round three, then [compare the roll list with both histories](../development/p5-shooting-dice-494.md#p5-dice1-v2--check-the-remaining-rolls) before stopping the host.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-shooting-dice-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Check hit, wound and armour context on a round-two Scout reply as offered by Core. Other attacks, spending CP, changes to the dice rules and Linux verification are outside this increment.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,009,439,239 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5dice494\c9a2a53\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-DICE1-V1 and P5-DICE1-V2 passed](evidence/2026-12-22-p5dice494-visible.json) using Computer Use from 10:21:56 to 10:27:38 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `c9a2a53` at checkpoint `f3551c0` with a separate Core 49.4.0 host. At 1201×721 B opened round two with 14 placed models, 4 CP and 0 VP apiece. B reviewed just the rifle at (1, 17) against A’s Scouts and confirmed once. Session showed HTTP 200, accepted and committed. Refresh and a round trip through the privacy screens preserved the first hit roll of 4 at revision 378. A saw only a waiting view. B kept hits of 4 and 3 and wounds of 6 and 2. B waited while A kept the armour save of 5 on B’s turn and chose the first allocation. The inspector showed 2 of 2 wounds at (1, 39). No wounds were lost. B waited and A retained the unanswered round-three Movement choice after another handoff in each direction. Both had 5 CP and 0 VP. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 34 screenshots. No owner retest is required.
 
 ## P5-MATRIX3 — Choose which of two enemy units resolves first after split fire
 

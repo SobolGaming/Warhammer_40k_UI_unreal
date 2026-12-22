@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e7a56bf3e6811373a3fbe182f28cb639195b5b46",
+  "criteria": "d0b96d4ef0fb8d33f12cc0c4122bdd77b66f2fd3",
+  "runtimeSource": "c9a2a535c88402c372a175c872aca3113b5c40b7",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009439239,
+    "executableSha256": "25313302d5b766764c85368b40a38593c8603bfff86d8bb195a9c8dfba986bf9",
+    "inventory": {
+      "privatePath": ".local/development/p5dice494-outside-copy.json",
+      "sha256": "05cb794b1a2827a2768705cb99d42db85c8180b043228cc93939a046939bc3c8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5dice494-package-result.json",
+      "sha256": "657046f9dfc15efd762fad7d7f0358fa57f5ee0758c02015973f558018c1a3bd"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f3551c0068583cf5fcfff1d4b12d6a0be743634d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5dice494-visible-20261222T102156Z-82f8684f05f344e8ae4d5113a5863be5/result.json",
+    "sha256": "0a99576a0d48fb20122add427742e3a68026385605a6ffc051b166bff47a1a14"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T10:21:56.0875738Z",
+    "finishedUtc": "2026-12-22T10:27:38.9614669Z",
+    "gameLifetimeSeconds": 340.6027861,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 34,
+    "index": {
+      "privatePath": ".local/development/p5dice494-visible-captures/index.json",
+      "sha256": "74a4180f4f3ae9f8a8c2a6a1f526b02d9f4e49ac66532e602b7472fb1fd430b6"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5dice494-screen-verify.json",
+    "sha256": "db0b69e3f766bb29674039d1aa9c889d14b595f15550f32119bc88bc7ddf7744"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5dice494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T10:27:44.1129399Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5dice494-visible-20261222T102156Z-82f8684f05f344e8ae4d5113a5863be5/native.log",
+    "sha256": "382f3f8cfd29f03e066a209e154bba5edea90d3b331bb3d36d251c4d02de2d0a"
+  },
+  "closeMarkers": 1,
+  "P5-DICE1-V1": "At 1201×721 B opened round two with 14 placed models, 4 CP and 0 VP apiece. B reviewed just the rifle at (1, 17) against A’s Scouts and confirmed once. Session showed HTTP 200, accepted and committed. Refresh and a round trip through the privacy screens preserved the first hit roll of 4 at revision 378. A saw only a waiting view.",
+  "P5-DICE1-V2": "B kept hits of 4 and 3 and wounds of 6 and 2. B waited while A kept the armour save of 5 on B’s turn and chose the first allocation. The inspector showed 2 of 2 wounds at (1, 39). No wounds were lost. B waited and A retained the unanswered round-three Movement choice after another handoff in each direction. Both had 5 CP and 0 VP.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. Check hit, wound and armour context on a round-two Scout reply as offered by Core. Other attacks, spending CP, changes to the dice rules and Linux verification are outside this increment."
+}

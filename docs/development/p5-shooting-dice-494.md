@@ -101,6 +101,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5dice494-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5dice494-native.json) and [P5-DICE1-V1 and V2](../plans/evidence/2026-12-22-p5dice494-visible.json) passed. Reproduction is optional.
+
 ## P5-DICE1-V1 — Check the first hit
 
 1. Enter the printed ID and choose **Open as B**. Check round two, B’s turn, 14 placed models, 4 CP and 0 VP each. Select only the rifle at (1, 17). Check the target is A’s Scouts and confirm once. Check Session for HTTP 200, accepted and committed.
