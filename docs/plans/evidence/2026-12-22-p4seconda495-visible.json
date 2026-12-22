@@ -1,0 +1,199 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "fac5036a896c9938ce11b94d6ef2bd177564fc90",
+  "criteria": "833cc98c5b0261adca4c7f4831268cf8c34d6a28",
+  "runtimeSource": "7e31a04c8902209cf6d1e256c463faa3153c0ac7",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013314310,
+    "executableSha256": "436481286913eca5f7558d896a7e8f7c8d8ed094648d3a995c596c93380a25e6",
+    "inventory": {
+      "privatePath": ".local/development/p4seconda495-outside-copy.json",
+      "sha256": "c955f1cf51f56d7653347ae20807f95d5b7d5193eff161725a39898c1e53c174"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4seconda495-package-result.json",
+      "sha256": "4bceae3e405ca16194430f5a48f5e5b3a7fb80afa295ab2f77e8216af6687c00"
+    }
+  },
+  "firstAttach": {
+    "launch": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T191507Z-ec45612b9af1405aa05ae70d8cddd078/result.json",
+      "sha256": "98a49325a70163bec1a3e210ed717c55b5afd069d428c60c169bdb896bd2e10f"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T191508Z-565d2403d9814e66bbb8e1b557e0b2da/receipt.json",
+      "sha256": "2c86c9e18d95daf5f401bc64dae51401f66843d8f301c87f5daa1f8a51bccac4"
+    },
+    "log": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T191507Z-ec45612b9af1405aa05ae70d8cddd078/native.log",
+      "sha256": "1c3ecbe5aaf760e62cf4c32882e9ebbfb4423b2d86aa1906ec36aa83dc2f3738"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T19:15:07.3681599Z",
+      "finishedUtc": "2026-12-22T19:25:21.9629383Z",
+      "gameLifetimeSeconds": 600.2473969,
+      "maximumVisibleSeconds": 600,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": true,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T191508Z-565d2403d9814e66bbb8e1b557e0b2da/stderr.log",
+        "sha256": "70900cbe95ef9609a958b0f8857a8fdb33b1cc72d2ed6320ee68028e4b881c76"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "result": "Timed out after B loaded the final 13/1 board, before the extra B refresh and normal close. The supervisor stopped its own game. No cleanup errors. Excluded from pass results. Captures 129–265."
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3da4ce73258a9e27d127e6814f1408dcee66b08c",
+  "captures": {
+    "count": 399,
+    "index": {
+      "privatePath": ".local/development/p4seconda495-visible-captures/index.json",
+      "sha256": "4787638f18a39f937b2b4ec700c6488f79363db3aebe93e3a4616d75ceb36af8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "Managed": {
+    "launch": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T190616Z-64fdcd41ce874a00b6743a6e047b3668/result.json",
+      "sha256": "aa0bb77768eab4415892c34413b8c0bf3402ed7abae6a1ee07593f7d39778500"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T190617Z-db7eb113a15b4b4d819d3c6cda12d510/receipt.json",
+      "sha256": "878c2495768bb2593ad59c4b98ff04bc7f07be7654e7b255d42ad12ed694201b"
+    },
+    "log": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T190616Z-64fdcd41ce874a00b6743a6e047b3668/native.log",
+      "sha256": "660c75eead57985abb849a52a6e25ab0c45284f95ffb40b5f6d73fd3b6d8a5d5"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T19:06:16.5593408Z",
+      "finishedUtc": "2026-12-22T19:14:50.4579946Z",
+      "gameLifetimeSeconds": 499.6106187,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T190617Z-db7eb113a15b4b4d819d3c6cda12d510/stderr.log",
+        "sha256": "f024970a3a31071021f9f90418d131a67b47ff70a4258e35935add74c8b7e9b1"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "Attach": {
+    "launch": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T192654Z-c416e1d474dd4213af2c9548ef173d35/result.json",
+      "sha256": "5042974062412ea8088b714b17a983553e1180401b300d69a69b92b5f76266c2"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T192655Z-4e586cd876c04eee8ef720845a245b6f/receipt.json",
+      "sha256": "bdb789d115c17e4e2ac934331c8b5b846331e9aafb0cd84ab9434339f48da714"
+    },
+    "log": {
+      "privatePath": ".local/development/p4seconda495-visible-20261222T192654Z-c416e1d474dd4213af2c9548ef173d35/native.log",
+      "sha256": "9cf32caa687befe9b3d1a672c5d3729b99a52f7796b06a246667a4b99d98fe61"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T19:26:54.8340752Z",
+      "finishedUtc": "2026-12-22T19:36:32.5190384Z",
+      "gameLifetimeSeconds": 563.2453816,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T192655Z-4e586cd876c04eee8ef720845a245b6f/stderr.log",
+        "sha256": "3baf62dbca5dd48312e16597e747b2b683e06393b72276568e7e60eb61ab05bd"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "P4-A2-495-V1": "Managed preserved A’s 300 points in Strategic Reserves. After B’s five Scouts, A chose the five Scouts first and saw only Deep Strike left on refresh. Handoff cleared the partially entered draft without exposing it to B. Cancelling removed all three pink previews and cleared the fields. Confirming the fresh three-model placement once returned HTTP 200 with one acceptance. Both players refreshed to 13 placed, one unplaced and A’s unanswered redeployment with no submission controls. B saw no inherited receipt.",
+  "P4-A2-495-V2": "In the fresh Attach rerun A chose Deep Strike first and refreshed to eight placed, six unplaced and only Scouts available. The handoff kept B waiting without A’s draft and cleared A’s partial entry. Cancelling the five-model review cleared all fields and pink markers. A reviewed the five fresh poses and confirmed once. HTTP 200 showed one acceptance. Both players refreshed to the same three groups with 13 models placed, one unplaced and no controls for A’s unanswered redeployment. B inherited no receipt.",
+  "limits": "Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. Redeployment actions, later play and Linux verification remain open."
+}

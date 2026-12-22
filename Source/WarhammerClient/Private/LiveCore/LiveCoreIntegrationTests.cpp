@@ -700,11 +700,13 @@ constexpr TCHAR AScoutChoice[] = TEXT("deploy:army-alpha:scout-redeploy-unit");
 using Warhammer::LiveCore::FDeploymentDraft;
 using Warhammer::LiveCore::FDeploymentRow;
 
-enum class EStop { Formations, ScoutDeployment, FirstADeep, FirstAScouts };
+// The test name identifies the unit placed at its stopping point.
+enum class EStop { Formations, ScoutDeployment, FirstADeep, FirstAScouts, SecondADeep, SecondAScouts };
 enum class EView
 {
     Missions, SecretMission, SecretReserves, InitialReserves, RemainingReserves,
-    WaitingForB, ScoutUnit, Placement, Locked, Recovered, BPlaced, AUnit, WaitingForA, APlaced
+    WaitingForB, ScoutUnit, Placement, Locked, Recovered, BPlaced, AUnit, WaitingForA, APlaced,
+    RemainingAUnit, SecondPlacement, WaitingForSecond, DeploymentComplete
 };
 enum class EAction { Submit, HandOff, Refresh, SubmitInvalid, Reconcile, Confirm, Stop };
 struct FStep
@@ -738,7 +740,7 @@ constexpr FStep Route[] = {
     {B, EView::BPlaced, EAction::Refresh},
     {B, EView::BPlaced, EAction::HandOff},
     {A, EView::AUnit, EAction::Refresh},
-    // ScoutDeployment495 stops here. Each longer test chooses just one issued row.
+    // ScoutDeployment495 stops here. A explicitly chooses one of the two issued rows.
     {A, EView::AUnit, EAction::Submit},
     {A, EView::Placement, EAction::Refresh},
     {A, EView::Placement, EAction::HandOff},
@@ -747,7 +749,18 @@ constexpr FStep Route[] = {
     {A, EView::APlaced, EAction::Refresh},
     {A, EView::APlaced, EAction::HandOff},
     {B, EView::APlaced, EAction::Refresh},
-    {B, EView::APlaced, EAction::Stop}
+    // FirstADeepDeployment495 and FirstAScoutDeployment495 stop here.
+    {B, EView::APlaced, EAction::HandOff},
+    {A, EView::RemainingAUnit, EAction::Refresh},
+    {A, EView::RemainingAUnit, EAction::Submit},
+    {A, EView::SecondPlacement, EAction::Refresh},
+    {A, EView::SecondPlacement, EAction::HandOff},
+    {B, EView::WaitingForSecond, EAction::HandOff},
+    {A, EView::SecondPlacement, EAction::Confirm},
+    {A, EView::DeploymentComplete, EAction::Refresh},
+    {A, EView::DeploymentComplete, EAction::HandOff},
+    {B, EView::DeploymentComplete, EAction::Refresh},
+    {B, EView::DeploymentComplete, EAction::Stop}
 };
 
 bool NoReceipt(const FLiveCoreState& View)
@@ -813,7 +826,8 @@ public:
             !(Step.View == EView::Recovered ? Same(View.Error, Diagnostic) : View.Error.IsEmpty()) ||
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || View.BattleTurn ||
             !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2 ||
-            View.Deployment.IsSet() != (Step.View == EView::Placement || Step.View == EView::Recovered) ||
+            View.Deployment.IsSet() != (Step.View == EView::Placement || Step.View == EView::SecondPlacement ||
+                Step.View == EView::Recovered) ||
             !BoardMatches(View, Step))
         { return Finish(TEXT("Expected the current setup board and only the permitted editor.")); }
         if (!TransitionMatches(View)) { return Finish(TEXT("The delivered projection differs from its verified transition.")); }
@@ -831,10 +845,16 @@ public:
             { return Finish(TEXT("Expected five finite choices, two placements, one exact replay and six handoffs.")); }
             if (Stop == EStop::ScoutDeployment) { return Finish(nullptr); }
         }
-        if (Step.Action == EAction::Stop)
+        if (Step.View == EView::APlaced && Same(Step.Player, B) && Step.Action == EAction::HandOff)
         {
             if (Commands.Num() != 9 || Posts != 10 || Metadata != 9 || Projections != 27)
             { return Finish(TEXT("Expected only A's unit choice and placement after B's Scouts, plus three handoffs and three refreshes.")); }
+            if (Stop == EStop::FirstADeep || Stop == EStop::FirstAScouts) { return Finish(nullptr); }
+        }
+        if (Step.Action == EAction::Stop)
+        {
+            if (Commands.Num() != 11 || Posts != 12 || Metadata != 13 || Projections != 37)
+            { return Finish(TEXT("Expected only A's remaining choice and placement, four handoffs and four refreshes before redeployment.")); }
             return Finish(nullptr);
         }
         PreviousRequest = View.RequestId;
@@ -845,7 +865,7 @@ public:
         ++Index;
         if (Step.Action == EAction::HandOff)
         {
-            if (Step.View == EView::Placement && (!RejectOldReview(*View.Deployment) || !Review(*View.Deployment)))
+            if (View.Deployment && (!RejectOldReview(*View.Deployment) || !Review(*View.Deployment)))
             { return Finish(TEXT("Refresh must retire the old review before A can review the fresh delivery.")); }
             if (!Session->BeginPlayerHandoff() || Seen != 0 || !Curtain(View, Route[Index].Player) ||
                 !DraftCleared() || View.bBusy)
@@ -854,25 +874,26 @@ public:
         }
         else if (Step.Action == EAction::Refresh)
         {
-            if (Step.View == EView::Placement && !PrepareReview(*View.Deployment))
+            if (View.Deployment && !PrepareReview(*View.Deployment, Step.View == EView::SecondPlacement))
             { return Finish(TEXT("A partial row or cancelled review must leave the original offer unanswered.")); }
             Session->Refresh();
         }
         else if (Step.Action == EAction::Reconcile) { Session->ReconcileUnknown(); }
         else if (Step.Action == EAction::SubmitInvalid || Step.Action == EAction::Confirm)
         {
-            if (!SubmitPlacement(*View.Deployment, Step.View == EView::Recovered))
+            if (!SubmitPlacement(*View.Deployment, Step.View))
             { return Finish(TEXT("Expected a fresh review of the current player's complete issued group.")); }
         }
         else
         {
-            const TCHAR* Expected = Step.View == EView::AUnit
-                ? (Stop == EStop::FirstADeep ? ADeepChoice : AScoutChoice) : Step.Choice;
+            const TCHAR* Expected = Step.Choice;
+            if (Step.View == EView::AUnit) { Expected = DeepFirst() ? ADeepChoice : AScoutChoice; }
+            if (Step.View == EView::RemainingAUnit) { Expected = DeepFirst() ? AScoutChoice : ADeepChoice; }
             const auto* Row = View.Options.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Expected); });
             if (!Row || !View.HasAvailableOption(Row->Id)) { return Finish(TEXT("Missing issued choice.")); }
             const FString Offered = Row->Id;
             Session->SubmitOption(Offered);
-            const bool bUnit = Step.View == EView::ScoutUnit || Step.View == EView::AUnit;
+            const bool bUnit = Step.View == EView::ScoutUnit || Step.View == EView::AUnit || Step.View == EView::RemainingAUnit;
             if (!Access::PendingChoice(*Session, Id, Step.Player, Revision, PreviousRequest, Offered, bUnit, Commands))
             { return Finish(TEXT("Expected a fresh retained command for the exact viewer, revision and issued IDs.")); }
         }
@@ -898,12 +919,13 @@ private:
         return true;
     }
 
-    bool PrepareReview(const FLiveCoreDeploymentRequest& Current)
+    bool PrepareReview(const FLiveCoreDeploymentRequest& Current, bool bSecond)
     {
         // These are advisory inputs. Only B's fifth Y deliberately starts outside the zone.
         const bool bA = Same(Current.PlayerId, A);
         constexpr const TCHAR* AX[] = {TEXT("2"), TEXT("2"), TEXT("2"), TEXT("3.8"), TEXT("3.8")};
         constexpr const TCHAR* AY[] = {TEXT("50"), TEXT("51.8"), TEXT("53.6"), TEXT("50"), TEXT("51.8")};
+        constexpr const TCHAR* SecondY[] = {TEXT("44"), TEXT("45.8"), TEXT("47.6"), TEXT("44"), TEXT("45.8")};
         constexpr const TCHAR* BX[] = {TEXT("3"), TEXT("3"), TEXT("3"), TEXT("4.8"), TEXT("4.8")};
         constexpr const TCHAR* BY[] = {TEXT("3"), TEXT("4.8"), TEXT("6.6"), TEXT("3"), TEXT("45")};
         if (!DraftCleared()) { return false; }
@@ -911,7 +933,7 @@ private:
         for (int32 Row = 0; Row < Current.Members.Num(); ++Row)
         {
             Rows.Add(FDeploymentRow{Current.Members[Row].ModelId, bA ? AX[Row] : BX[Row],
-                bA ? AY[Row] : BY[Row], bA ? TEXT("0") : TEXT("180")});
+                bSecond ? SecondY[Row] : bA ? AY[Row] : BY[Row], bA ? TEXT("0") : TEXT("180")});
         }
         auto Incomplete = Rows;
         Incomplete.Last().Y.Reset();
@@ -935,9 +957,10 @@ private:
             !Session->SubmitDeployment(Offer, Poses) && Seen == 0;
     }
 
-    bool SubmitPlacement(const FLiveCoreDeploymentRequest& Current, bool bRecovered)
+    bool SubmitPlacement(const FLiveCoreDeploymentRequest& Current, EView Step)
     {
         if (!RejectOldReview(Current)) { return false; }
+        const bool bRecovered = Step == EView::Recovered;
         if (bRecovered)
         {
             if (Draft.Stage != FDeploymentDraft::EStage::Editing || Draft.Offer || !Draft.Poses.IsEmpty() ||
@@ -956,9 +979,14 @@ private:
         if (!Review(Current)) { return false; }
         if (bRecovered)
         {
-            // Keep only B's public membership and expected poses for subsequent board comparisons.
             BMembers = Current.Members;
             BPoses = Poses;
+        }
+        else if (Step == EView::Placement && Same(Current.PlayerId, A))
+        {
+            // Preserve the first group independently when the editor switches to the other one.
+            FirstAMembers = Current.Members;
+            FirstAPoses = Poses;
         }
         Draft.Stage = FDeploymentDraft::EStage::Submitted;
         return Session->SubmitDeployment(Offer, Poses);
@@ -990,19 +1018,22 @@ private:
             Draft.Stage == FDeploymentDraft::EStage::Submitted && CheckPlacementCommand(EAction::Reconcile);
     }
 
-    int32 FirstACount() const { return Stop == EStop::FirstADeep ? 3 : 5; }
+    bool DeepFirst() const { return Stop == EStop::FirstADeep || Stop == EStop::SecondAScouts; }
 
     bool BoardMatches(const FLiveCoreState& View, const FStep& Step) const
     {
-        const bool bAfterA = Step.View == EView::APlaced;
+        const bool bComplete = Step.View == EView::DeploymentComplete;
+        const bool bAfterA = Step.View == EView::APlaced || Step.View == EView::RemainingAUnit ||
+            Step.View == EView::SecondPlacement || Step.View == EView::WaitingForSecond || bComplete;
         if (Step.View != EView::BPlaced && Step.View != EView::AUnit && Step.View != EView::WaitingForA &&
             !(Step.View == EView::Placement && Same(Step.Player, A)) && !bAfterA)
         { return View.Models.IsEmpty() && View.UnplacedModelCount == 14; }
-        const int32 Count = bAfterA ? FirstACount() : 0;
+        const int32 FirstCount = DeepFirst() ? 3 : 5;
+        const int32 Count = bComplete ? 8 : bAfterA ? FirstCount : 0;
         if (!DraftCleared() || View.Models.Num() != 5 + Count || View.UnplacedModelCount != 9 - Count) { return false; }
         TSet<FString> Checked;
         const auto Group = [&](const TCHAR* Owner, const TArray<FLiveCoreDeploymentMember>& Members,
-            const TArray<FLiveCoreDeploymentPose>& Expected, int32 Size)
+            const TArray<FLiveCoreDeploymentPose>& Expected, int32 Size, double StartY)
         {
             if (Members.Num() != Size || Expected.Num() != Size) { return false; }
             for (int32 Row = 0; Row < Size; ++Row)
@@ -1010,7 +1041,7 @@ private:
                 const auto& Pose = Expected[Row];
                 const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Pose.ModelId); });
                 const bool bA = Same(Owner, A);
-                const FVector2D Input((bA ? 2.0 : 3.0) + 1.8 * (Row / 3), (bA ? 50.0 : 3.0) + 1.8 * (Row % 3));
+                const FVector2D Input((bA ? 2.0 : 3.0) + 1.8 * (Row / 3), StartY + 1.8 * (Row % 3));
                 if (!Pose.PositionInches.Equals(Input, 1.e-9) || Pose.FacingDegrees != (bA ? 0.0 : 180.0) ||
                     !Model || Checked.Contains(Model->Id) || !Same(Model->OwnerPlayerId, Owner) ||
                     !Same(Pose.ModelId, Members[Row].ModelId) || Model->Rectangle || Model->Ellipse ||
@@ -1021,7 +1052,9 @@ private:
             }
             return true;
         };
-        return Group(B, BMembers, BPoses, 5) && (!bAfterA || Group(A, Offer.Members, Poses, Count));
+        return Group(B, BMembers, BPoses, 5, 3.0) &&
+            (!bAfterA || Group(A, FirstAMembers, FirstAPoses, FirstCount, 50.0)) &&
+            (!bComplete || Group(A, Offer.Members, Poses, 8 - FirstCount, 44.0));
     }
 
     void Observe(const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
@@ -1096,7 +1129,9 @@ private:
         if (Step.View == EView::Locked) { return true; } // Locked() checked the retired presentation.
         const bool bDeploy = Step.View == EView::WaitingForB || Step.View == EView::ScoutUnit ||
             Step.View == EView::Placement || Step.View == EView::Recovered || Step.View == EView::BPlaced ||
-            Step.View == EView::AUnit || Step.View == EView::WaitingForA || Step.View == EView::APlaced;
+            Step.View == EView::AUnit || Step.View == EView::WaitingForA || Step.View == EView::APlaced ||
+            Step.View == EView::RemainingAUnit || Step.View == EView::SecondPlacement ||
+            Step.View == EView::WaitingForSecond || Step.View == EView::DeploymentComplete;
         if (View.bOpeningDeployment != bDeploy) { return false; }
         for (const auto& Army : View.PublicArmyRosters)
         {
@@ -1121,19 +1156,37 @@ private:
         }
         if (bDeploy)
         {
-            if (!Same(View.Phase, TEXT("setup / deploy_armies")) || View.SecondaryOffer || View.ReserveOffer ||
-                View.Shooting || View.Melee || !View.DeploymentZones) { return false; }
+            if (View.SecondaryOffer || View.ReserveOffer || View.Shooting || View.Melee || !View.DeploymentZones)
+            { return false; }
             const auto Prompt = View.SetupPrompt(true, true);
             if (!Prompt) { return false; }
-            if (Step.View == EView::WaitingForB || Step.View == EView::WaitingForA)
+            const bool bA = Same(Step.Player, A);
+            if (Step.View == EView::DeploymentComplete)
+            {
+                // Both public views validate the pending redeploy choice without exposing either option.
+                return Same(View.Phase, TEXT("setup / redeploy_units")) && NoChoice(View) &&
+                    View.DecisionPresentation == Presentation::DeploymentComplete &&
+                    (bA ? View.AcceptedActionCount == 1 : NoReceipt(View)) &&
+                    Same(Prompt->Title, TEXT("Deployment complete")) &&
+                    Same(Prompt->Detail, TEXT("The Core 49.5.0 preview ends here. Player A's redeployment choice remains unanswered."));
+            }
+            if (!Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
+            if (Step.View == EView::WaitingForB || Step.View == EView::WaitingForA || Step.View == EView::WaitingForSecond)
             {
                 return NoChoice(View) && View.DecisionPresentation == Presentation::OtherActor &&
                     Same(Prompt->Title, TEXT("Waiting for a decision"));
             }
-            const bool bA = Same(Step.Player, A);
-            if (Step.View == EView::ScoutUnit || Step.View == EView::AUnit)
+            if (Step.View == EView::APlaced && !bA)
             {
-                if (View.DecisionPresentation != Presentation::FiniteOptions || !View.ScoutUnitOffer || !NoReceipt(View) ||
+                return NoChoice(View) && NoReceipt(View) && View.DecisionPresentation == Presentation::FirstADeployed &&
+                    Same(Prompt->Title, TEXT("Player A deployed one unit")) &&
+                    Same(Prompt->Detail, TEXT("Hand off to Player A to deploy the remaining unit."));
+            }
+            const bool bRemaining = Step.View == EView::APlaced || Step.View == EView::RemainingAUnit;
+            if (Step.View == EView::ScoutUnit || Step.View == EView::AUnit || bRemaining)
+            {
+                if (View.DecisionPresentation != Presentation::FiniteOptions || !View.ScoutUnitOffer ||
+                    (Step.View == EView::APlaced ? View.AcceptedActionCount != 1 : !NoReceipt(View)) ||
                     !Same(View.RequestType, TEXT("select_deployment_unit")) ||
                     !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) ||
                     !Same(Prompt->Title, TEXT("Choose a unit to deploy"))) { return false; }
@@ -1142,10 +1195,25 @@ private:
                     return Same(View.Options[Row].Id, Choice) && Same(View.Options[Row].Label, Label) &&
                         View.HasAvailableOption(Choice);
                 };
-                return bA ? View.Options.Num() == 2 &&
-                    Issued(0, ADeepChoice, TEXT("Deploy army-alpha:deep-strike-unit")) &&
-                    Issued(1, AScoutChoice, TEXT("Deploy army-alpha:scout-redeploy-unit")) :
-                    View.Options.Num() == 1 && Issued(0, ScoutChoice, TEXT("Deploy army-beta:scout-redeploy-unit"));
+                if (!bA)
+                { return View.Options.Num() == 1 && Issued(0, ScoutChoice, TEXT("Deploy army-beta:scout-redeploy-unit")); }
+                if (bRemaining)
+                {
+                    // Only compare A's deliveries. Refresh and return bind a fresh offer to the same unanswered request.
+                    if (LastARequest.IsEmpty())
+                    {
+                        LastARequest = View.RequestId;
+                        LastARevision = View.ProjectionRevision;
+                    }
+                    if (!Same(View.RequestId, LastARequest) || View.ProjectionRevision != LastARevision ||
+                        View.ScoutUnitOffer == LastAOffer) { return false; }
+                    LastAOffer = View.ScoutUnitOffer;
+                    return View.Options.Num() == 1 && (DeepFirst()
+                        ? Issued(0, AScoutChoice, TEXT("Deploy army-alpha:scout-redeploy-unit"))
+                        : Issued(0, ADeepChoice, TEXT("Deploy army-alpha:deep-strike-unit")));
+                }
+                return View.Options.Num() == 2 && Issued(0, ADeepChoice, TEXT("Deploy army-alpha:deep-strike-unit")) &&
+                    Issued(1, AScoutChoice, TEXT("Deploy army-alpha:scout-redeploy-unit"));
             }
             if (Step.View == EView::BPlaced)
             {
@@ -1153,17 +1221,11 @@ private:
                     View.AcceptedActionCount == 2 && Same(Prompt->Title, TEXT("Scouts deployed")) &&
                     Same(Prompt->Detail, TEXT("Hand off to Player A to choose a unit to deploy."));
             }
-            if (Step.View == EView::APlaced)
-            {
-                // After handoff A has only the placement receipt. B has no local receipt.
-                return NoChoice(View) && View.DecisionPresentation == Presentation::FirstADeployed &&
-                    (bA ? View.AcceptedActionCount == 1 : NoReceipt(View)) &&
-                    Same(Prompt->Title, TEXT("Player A deployed one unit")) &&
-                    FString(Prompt->Detail).Contains(TEXT("Player A's next deployment choice remains unanswered"));
-            }
+            if (!View.Deployment) { return false; }
             const auto& Current = *View.Deployment;
+            const bool bDeep = bA && (Step.View == EView::SecondPlacement ? !DeepFirst() : DeepFirst());
             const TCHAR* Unit = !bA ? TEXT("army-beta:scout-redeploy-unit") :
-                Stop == EStop::FirstADeep ? TEXT("army-alpha:deep-strike-unit") : TEXT("army-alpha:scout-redeploy-unit");
+                bDeep ? TEXT("army-alpha:deep-strike-unit") : TEXT("army-alpha:scout-redeploy-unit");
             const bool bReturned = bA && Step.Action == EAction::Confirm;
             return View.DecisionPresentation == Presentation::Deployment && Same(Prompt->Title, TEXT("Place models")) &&
                 (bReturned ? NoReceipt(View) : View.AcceptedActionCount == 1) && View.Options.IsEmpty() && !View.ScoutUnitOffer &&
@@ -1173,7 +1235,7 @@ private:
                 Same(Current.PlayerId, Step.Player) && Same(Current.ArmyId, bA ? TEXT("army-alpha") : TEXT("army-beta")) &&
                 Same(Current.UnitId, Unit) && Current.ScoutDelivery && !Current.ArrivalMethods &&
                 Current.Action == ELiveCoreGroundAction::Deployment && Current.HasPlacementContext() &&
-                Current.Members.Num() == (bA ? FirstACount() : 5) &&
+                Current.Members.Num() == (bDeep ? 3 : 5) &&
                 !Current.Members.ContainsByPredicate([](const auto& Member)
                 { return Member.ModelId.IsEmpty() || Member.Rectangle || Member.Ellipse || !Member.HasSupport(); });
         }
@@ -1201,8 +1263,11 @@ private:
     FDeploymentDraft Draft;
     TArray<FDeploymentRow> Rows;
     FLiveCoreDeploymentRequest Offer;
-    TArray<FLiveCoreDeploymentPose> Poses, BPoses;
-    TArray<FLiveCoreDeploymentMember> BMembers;
+    TArray<FLiveCoreDeploymentPose> Poses, BPoses, FirstAPoses;
+    TArray<FLiveCoreDeploymentMember> BMembers, FirstAMembers;
+    FString LastARequest;
+    int64 LastARevision = -1;
+    TSharedPtr<const FLiveCoreOpeningOffer> LastAOffer;
     FString InvalidId, InvalidBody, Diagnostic;
     TSharedPtr<FLiveCoreSession> Session;
     TSet<FString> Commands;
@@ -1254,6 +1319,22 @@ bool FLiveCoreFirstAScouts495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::FirstAScouts);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondADeep495RealTest,
+    "Warhammer.LiveCore.Setup.SecondADeepDeployment495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreSecondADeep495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::SecondADeep);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondAScouts495RealTest,
+    "Warhammer.LiveCore.Setup.SecondAScoutDeployment495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreSecondAScouts495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::SecondAScouts);
 }
 #endif // WITH_EDITOR
 
