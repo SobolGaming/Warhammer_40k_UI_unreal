@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 712, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 713, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,37 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After either first placement let A choose the remaining unit explicitly. Require a new placement for its exact members. Keep B waiting without controls.
-- [ ] Bind review to the complete board, viewer and delivery. Exercise editing, cancellation, refresh, stale review and private handoff. Check the placement receipt and preserve both previously placed groups.
-- [ ] Verify both refreshed boards have 13 models placed, one vehicle in reserve and no available submission. Leave A’s first redeployment decision unanswered.
+- [x] After either first placement let A choose the remaining unit explicitly. Require a new placement for its exact members. Keep B waiting without controls.
+- [x] Bind review to the complete board, viewer and delivery. Exercise editing, cancellation, refresh, stale review and private handoff. Check the placement receipt and preserve both previously placed groups.
+- [x] Verify both refreshed boards have 13 models placed, one vehicle in reserve and no available submission. Leave A’s first redeployment decision unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, 49.4.0 and default regressions plus the [dedicated Editor games](../development/p4-second-a-deployment-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, 49.4.0 and default regressions plus the [dedicated Editor games](../development/p4-second-a-deployment-495.md#dedicated-setup-tests).
 - [ ] **P4-A2-495-V1 — Finish with Deep Strike.** [Start Managed](../development/p4-second-a-deployment-495.md#p4-a2-495-v1--finish-with-deep-strike). Place A’s three remaining models, inspect both views and check normal shutdown.
 - [ ] **P4-A2-495-V2 — Finish with Scouts.** [Start Attach](../development/p4-second-a-deployment-495.md#p4-a2-495-v2--finish-with-scouts). Place A’s remaining five models. Verify both views and host survival.
 
 Codex runs both [packaged checks](../development/p4-second-a-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. Redeployment actions, later play and Linux verification remain open.
+
+### Windows verification
+
+[PR #187](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/187) uses runtime `7e31a04c8902209cf6d1e256c463faa3153c0ac7` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. In two more games A then deployed either the five Scouts or the three Deep Strike models, checked both groups as both players and stopped before choosing A’s remaining unit. The final two games covered both orders for the second deployment, checked all 13 placed models and the reserved vehicle with both players and left redeployment unanswered. Codex verified [all 2058 automated checks and both independent reviews](evidence/2026-12-22-p4seconda495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,314,310 bytes. The executable SHA-256 is `436481286913eca5f7558d896a7e8f7c8d8ed094648d3a995c596c93380a25e6`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start [a dedicated 49.5.0 server](../development/p4-second-a-deployment-495.md#separate-server) first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4seconda495\7e31a04\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4seconda495\7e31a04\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-A495 — Choose and deploy A’s Scouts or Deep Strike unit on Core 49.5.0
 
