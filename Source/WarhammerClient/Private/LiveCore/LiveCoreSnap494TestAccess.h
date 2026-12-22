@@ -22,6 +22,7 @@ inline constexpr TCHAR OrdersGame[] = TEXT("WH_P5ORDERS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ShootingSkipGame[] = TEXT("WH_P5SKIP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR CleanseGame[] = TEXT("WH_P5CLEANSE494_DISPOSABLE_SESSION");
+inline constexpr TCHAR CleanseStartGame[] = TEXT("WH_P5CLEANSESTART494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR FightPairGame[] = TEXT("WH_P5FIGHTPAIR494_DISPOSABLE_SESSION");
@@ -77,6 +78,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         Exact(Variable, CommandModeGame) ? TEXT("session-p5commandmode494-") :
         Exact(Variable, UnshakeGame) ? TEXT("session-p5unshake494-") :
         Exact(Variable, CleanseGame) ? TEXT("session-p5cleanse494-") :
+        Exact(Variable, CleanseStartGame) ? TEXT("session-p5cleansestart494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame) || Exact(Variable, ShootingSkipGame))
         ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
@@ -89,7 +91,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, BShootGame, BOrderGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
-        CleanseGame,
+        CleanseGame, CleanseStartGame,
         HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, CommandModeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
         HeroicSingleGame, UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
@@ -220,7 +222,7 @@ struct FLiveCoreSnap494TestAccess
     {
         using LiveCoreSnap494Integration::Exact;
         const auto& Pending = Client.PendingCommand;
-        return Pending && !Pending->Id.IsEmpty() && Exact(OptionId, TEXT("continue_to_shooting")) &&
+        return Pending && Pending->bCleanse && !Pending->Id.IsEmpty() && !Pending->Body.IsEmpty() &&
             Pending->ExpectedRevision == Revision && Pending->Credential == FLiveCoreSession::ECredential::Player &&
             Exact(Pending->ViewerPlayerId, LiveCoreSnap494Integration::PlayerA) &&
             Exact(Pending->Operation, TEXT("submit_finite_decision")) &&
@@ -269,7 +271,8 @@ struct FLiveCoreSnap494TestAccess
         }
     }
 
-    bool CurrentNormal(const FLiveCoreState& State, const FString& Id, bool bA, bool bAfter) const
+    bool CurrentNormal(const FLiveCoreState& State, const FString& Id, bool bA, bool bAfter,
+        bool bVehiclePlaced = false) const
     {
         using LiveCoreSnap494Integration::Exact;
         using LiveCoreSnap494Integration::PlayerA;
@@ -278,7 +281,8 @@ struct FLiveCoreSnap494TestAccess
         if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || !State.Error.IsEmpty() ||
             !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
             !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) || !Exact(State.Phase, TEXT("battle / shooting")) ||
-            State.RequestId.IsEmpty() || State.RequestType.IsEmpty() || State.Models.Num() != 10 || State.UnplacedModelCount != 4 ||
+            State.RequestId.IsEmpty() || State.RequestType.IsEmpty() ||
+            State.Models.Num() != (bVehiclePlaced ? 11 : 10) || State.UnplacedModelCount != (bVehiclePlaced ? 3 : 4) ||
             State.Deployment || State.Overwatch || State.Counteroffensive || State.Melee || State.AttackDice || State.AttackCount ||
             !Points || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) || !Exact(Points->SessionId, Id) ||
             Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
