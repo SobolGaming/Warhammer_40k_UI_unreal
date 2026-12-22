@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,902,342 bytes. The executable SHA-256 is `f3d0cf6d3918dab7cbe94ca9bd429ea670a5f33bbfce38b0f16e3fdce709dd31`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2fields494\83c0a81\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Check both packaged templates against the installed Core from the Unreal repository root. The checked-in templates are sufficient for normal play.
@@ -112,7 +120,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Initial check failed.' }
 ## P2-PRESET2-V2 — Reach deployment
 
 1. Choose **Fixed** with Assassination and Bring It Down as A. At each change of player use **Hand off**, check the board and private details disappear and choose **Ready** for that player. Choose the same missions as B. Check HTTP 200 on each decision. Stop on any uncertain submission.
-2. As A complete reserve declarations without assigning a unit. Repeat as B. Check the battlefield shown by Core is Layout C, with Central Objective 1 at approximately (26.09, 32.69) inches. Check both players have 0 CP and 0 VP and both models are unplaced.
+2. As A complete reserve declarations without assigning a unit. Repeat as B. Hover the objective marker whose ID ends in `layout-3-central-01`. Check that its tooltip shows approximately (26.09, 32.69) inches on Layout C. Check both players have 0 CP and 0 VP and both models are unplaced.
 3. Verify B is offered deployment of Fulgrim. Leave the unit unselected. Hand off to A and check that A waits. Hand back to B, check that the same choice is available and close normally.
 4. Verify the four decisions for both players in terminal 3. Stop the server with Enter in terminal 1.
 
