@@ -10962,27 +10962,41 @@ static EHand Hand(const TSharedPtr<FJsonObject>& View)
     return Has(TEXT("assassination")) ? EHand::Pair : EHand::Other;
 }
 
-static bool Objective(const FLiveCoreState& State)
+enum class ELayout { July, December };
+
+static FVector ExpansionPosition(ELayout Layout)
+{
+    return Layout == ELayout::July ? FVector(36.56, 37.92, 0) : FVector(30.75, 49.25, 0);
+}
+
+static bool Objective(const FLiveCoreState& State, ELayout Layout)
 {
     const auto* Marker = State.Objectives.FindByPredicate([](const auto& Item) { return Exact(Item.Id, Target); });
-    return Marker && Exact(Marker->Role, TEXT("expansion")) && Marker->PositionInches == FVector(36.56, 37.92, 0) &&
+    return Marker && Exact(Marker->Role, TEXT("expansion")) && Marker->PositionInches == ExpansionPosition(Layout) &&
         FMath::IsNearlyEqual(Marker->RadiusInches, 20.0 / 25.4, 1.e-6);
 }
 
-static bool Source(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& State)
+// The two packs reuse the same objective ID. Match each complete source
+// and both marker copies before selecting a presentation for the offer.
+static bool Source(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& State, ELayout Layout)
 {
     const auto Setup = Object(View, TEXT("mission_setup"));
     const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative"));
     const auto Entity = Object(Object(Board, TEXT("objectives_by_id")), Target);
-    constexpr TCHAR SourceId[] = TEXT("gw-11e-warhammer-event-companion-layouts-v1-3-2026-10:battlefield-layout:")
-        TEXT("take-and-hold-vs-purge-the-foe-layout-3:objective:take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
+    const bool bJuly = Layout == ELayout::July;
+    const TCHAR* SourceId = bJuly
+        ? TEXT("gw-11e-warhammer-event-companion-layouts-v1-3-2026-10:battlefield-layout:")
+          TEXT("take-and-hold-vs-purge-the-foe-layout-3:objective:take-and-hold-vs-purge-the-foe-layout-3-expansion-01")
+        : TEXT("gw-11e-event-companion-layouts-v14-a71bb5889d3b254ce8e76aaee99f0a4fca9b1fe651d5fe8798ad505de135114c:")
+          TEXT("battlefield-layout:gw_event_companion_v1_take_and_hold_vs_purge_the_foe_layout_3:objective:expansion-01");
     const TArray<TSharedPtr<FJsonValue>>* Markers = nullptr;
-    if (!IsString(Setup, TEXT("attacker_player_id"), Actor) ||
-        !IsString(Setup, TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-07")) ||
-        !IsString(Setup, TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07")) ||
-        !IsString(Setup, TEXT("source_version"), TEXT("1.1")) ||
+    FString Attacker;
+    if (!String(Setup, TEXT("attacker_player_id"), Attacker) || !KnownPlayer(Attacker) ||
+        !IsString(Setup, TEXT("mission_pack_id"), bJuly ? TEXT("11e-warhammer-event-companion-2026-07") : TEXT("11e-warhammer-event-companion-2026-12")) ||
+        !IsString(Setup, TEXT("source_id"), bJuly ? TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07") : TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12")) ||
+        !IsString(Setup, TEXT("source_version"), bJuly ? TEXT("1.1") : TEXT("1.4")) ||
         !IsString(Setup, TEXT("battlefield_layout_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3")) ||
-        !Array(Setup, TEXT("objective_markers"), Markers) || !Objective(State) ||
+        !Array(Setup, TEXT("objective_markers"), Markers) || !Objective(State, Layout) ||
         !IsString(Entity, TEXT("source_id"), SourceId) || !IsString(Entity, TEXT("measurement_anchor"), TEXT("center")))
     { return false; }
     bool bFound = false;
@@ -10995,7 +11009,7 @@ static bool Source(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& St
         if (bFound || !IsString(Row, TEXT("source_id"), SourceId) || !IsString(Row, TEXT("objective_role"), TEXT("expansion")) ||
             !IsString(Row, TEXT("name"), TEXT("Expansion Objective 1")) || !IsString(Row, TEXT("measurement_anchor"), TEXT("center")) ||
             !Number(Row, TEXT("marker_diameter_mm"), Diameter) || Diameter != 40 ||
-            !Position(Row, Point) || Point != FVector(36.56, 37.92, 0)) { return false; }
+            !Position(Row, Point) || Point != ExpansionPosition(Layout)) { return false; }
         bFound = true;
     }
     return bFound;
@@ -11076,7 +11090,7 @@ static TSharedPtr<const FLiveCoreCleanse> Read(const TSharedPtr<FJsonObject>& Vi
         !ExactStrings(UI, TEXT("path_overlays"), {}) || !ExactStrings(UI, TEXT("measurement_overlays"), {}) || UI->Values.Num() != 5 ||
         Request->Values.Num() != 8 || !Pair(State.Options) || Options[0]->AsObject()->Values.Num() != 3 ||
         Options[1]->AsObject()->Values.Num() != 3 || !CommandInteraction(Request, State, true) ||
-        !Payloads(Request, Options, Game) || !Source(View, State) ||
+        !Payloads(Request, Options, Game) || !Source(View, State, ELayout::July) ||
         !IsString(Squad, TEXT("unit_display_name"), TEXT("CORE Intercessor-like Infantry")) ||
         !SquadAndEligibility(View, Object(Options[1]->AsObject(), TEXT("payload")), State)) { return {}; }
     auto Offer = MakeShared<FLiveCoreCleanse>();
@@ -11101,7 +11115,7 @@ static bool Current(const FLiveCoreState& State)
         !Exact(State.RequestId, Turn->RequestId) || State.SessionRevision != State.ProjectionRevision ||
         State.ProjectionRevision != Turn->Revision || State.ProjectionVersion != Turn->ProjectionVersion ||
         !Exact(State.MissionSummary, TEXT("fixed: assassination, cleanse")) || !Pair(State.Options) ||
-        !State.Options[0].bRequiresCleanse || !State.Options[1].bRequiresCleanse || !Objective(State) ||
+        !State.Options[0].bRequiresCleanse || !State.Options[1].bRequiresCleanse || !Objective(State, ELayout::July) ||
         State.Models.Num() != State.Cleanse->Placed.Num() || State.UnplacedModelCount != State.Cleanse->Unplaced) { return false; }
     for (int32 Index = 0; Index < State.Models.Num(); ++Index)
     {
@@ -12675,7 +12689,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Candidate.Options.Reset();
                     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
                 }
-                else if (Profile == ECoreProfile::Core494 && Cleanse::Mentions(P, Pending, *Options, Candidate))
+                else if (Profile == ECoreProfile::Core494 && Cleanse::Mentions(P, Pending, *Options, Candidate) &&
+                    !Cleanse::Source(P, Candidate, Cleanse::ELayout::December))
                 {
                     const auto Hand = Cleanse::Hand(P);
                     if (Hand == Cleanse::EHand::Pair && Exact(Candidate.SessionId, SessionId) &&

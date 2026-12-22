@@ -2761,6 +2761,34 @@ bool FLiveCoreCleanseOffer494Test::RunTest(const FString&)
         Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
     { Copy->SetNumberField(TEXT("battle_round"), 2); }
     TestTrue(TEXT("Later round stays generic"), Read(Root, State) && Generic());
+    for (const auto& Copy : {View, Request->GetObjectField(TEXT("payload")), Rows[0]->AsObject()->GetObjectField(TEXT("payload")),
+        Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
+    { Copy->SetNumberField(TEXT("battle_round"), 1); }
+    const auto Setup = View->GetObjectField(TEXT("mission_setup"));
+    Setup->SetStringField(TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-12"));
+    Setup->SetStringField(TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12"));
+    Setup->SetStringField(TEXT("source_version"), TEXT("1.4"));
+    TestTrue(TEXT("December setup cannot use July markers"), Read(Root, State) && State.Options.IsEmpty());
+    constexpr TCHAR December[] = TEXT("gw-11e-event-companion-layouts-v14-")
+        TEXT("a71bb5889d3b254ce8e76aaee99f0a4fca9b1fe651d5fe8798ad505de135114c:")
+        TEXT("battlefield-layout:gw_event_companion_v1_take_and_hold_vs_purge_the_foe_layout_3:objective:expansion-01");
+    for (const auto& Value : Setup->GetArrayField(TEXT("objective_markers")))
+    {
+        const auto Marker = Value->AsObject();
+        if (Marker->GetStringField(TEXT("objective_marker_id")) != Target) { continue; }
+        Marker->SetStringField(TEXT("source_id"), December);
+        Marker->SetNumberField(TEXT("x_inches"), 30.75);
+        Marker->SetNumberField(TEXT("y_inches"), 49.25);
+    }
+    const auto Entity = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("objectives_by_id"))->GetObjectField(Target);
+    Entity->SetStringField(TEXT("source_id"), December);
+    TestTrue(TEXT("Matching sources still require matching positions"), Read(Root, State) && State.Options.IsEmpty());
+    Entity->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 30.75);
+    Entity->GetObjectField(TEXT("position"))->SetNumberField(TEXT("y_inches"), 49.25);
+    TestTrue(TEXT("December retains both issued IDs and their original labels"), Read(Root, State) && Generic());
+    Setup->SetStringField(TEXT("source_version"), TEXT("1.1"));
+    TestTrue(TEXT("December marker cannot excuse a mismatched source version"), Read(Root, State) && State.Options.IsEmpty());
     if (!TestTrue(TEXT("Unrelated deployed vehicle does not remove the original Scout options"),
         BuildWithVehicle(*this, Root) && Read(Root, State) && State.Cleanse && State.Models.Num() == 11 &&
         State.UnplacedModelCount == 3 && State.HasAvailableOption(Start) && State.HasAvailableOption(Skip))) { return false; }
