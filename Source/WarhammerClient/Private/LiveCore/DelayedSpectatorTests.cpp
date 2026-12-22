@@ -327,7 +327,7 @@ const FString Card = TEXT(R"({"player_id":"player-a","mode":"fixed","status":"ac
 const FString BothCards = Card + TEXT(",") + Card.Replace(TEXT("assassination"), TEXT("bring-it-down"));
 const FString Pair = Fixed + TEXT(",") + Tactical;
 
-FString Projection(const FString& Choices, const FString& Cards)
+FString DelayedMissionFixture(const FString& Choices, const FString& Cards)
 {
     return FString::Printf(TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","visibility_role":"delayed_spectator",
@@ -367,10 +367,10 @@ bool FDelayedSpectatorMissionPolicyTest::RunTest(const FString&)
     };
     for (const FString& Choices : {FString(), Masked})
     {
-        TestTrue(TEXT("No public reveal discloses neither count nor owner"), Read(Projection(Choices, TEXT(""))) &&
+        TestTrue(TEXT("No public reveal discloses neither count nor owner"), Read(DelayedMissionFixture(Choices, TEXT(""))) &&
             Details.Missions.IsSet() && Details.Missions->PlayerA.IsEmpty() && Details.Missions->PlayerB.IsEmpty());
     }
-    const auto Public = Projection(Pair, BothCards);
+    const auto Public = DelayedMissionFixture(Pair, BothCards);
     const FString Titles = TEXT("Fixed  /  Assassination, Bring It Down");
     TestTrue(TEXT("Public titles only"), Read(Public) && Details.Missions.IsSet() &&
         Details.Missions->PlayerA == Titles && Details.Missions->PlayerB == TEXT("Tactical"));
@@ -378,15 +378,15 @@ bool FDelayedSpectatorMissionPolicyTest::RunTest(const FString&)
         .Replace(TEXT("player-b"), TEXT("player-a")).Replace(TEXT("other"), TEXT("player-b"));
     TestTrue(TEXT("B first"), Read(Reversed) && Details.Missions.IsSet() &&
         Details.Missions->PlayerB == Titles && Details.Missions->PlayerA == TEXT("Tactical"));
-    TestTrue(TEXT("No Tactical hand inferred"), Read(Projection(Tactical + TEXT(",") +
+    TestTrue(TEXT("No Tactical hand inferred"), Read(DelayedMissionFixture(Tactical + TEXT(",") +
         Tactical.Replace(TEXT("player-b"), TEXT("player-a")), TEXT(""))) &&
         Details.Missions.IsSet() && Details.Missions->PlayerA == TEXT("Tactical") && Details.Missions->PlayerB == TEXT("Tactical"));
-    for (const auto& Bad : {Projection(Masked, BothCards), Projection(Fixed, BothCards),
-        Projection(Masked + TEXT(",") + Tactical, TEXT("")), Projection(Pair, Card), Projection(Pair, BothCards + TEXT(",") + Card),
-        Projection(Pair, BothCards.Replace(TEXT("player-a"), TEXT("player-b"))),
-        Projection(Pair, BothCards.Replace(TEXT("bring-it-down"), TEXT("assassination"))),
-        Projection(Pair, BothCards.Replace(TEXT("false"), TEXT("true"))),
-        Projection(Masked.Replace(TEXT(R"("hidden":true)"), TEXT(R"("hidden":true,"mode":"fixed")")), TEXT(""))})
+    for (const auto& Bad : {DelayedMissionFixture(Masked, BothCards), DelayedMissionFixture(Fixed, BothCards),
+        DelayedMissionFixture(Masked + TEXT(",") + Tactical, TEXT("")), DelayedMissionFixture(Pair, Card), DelayedMissionFixture(Pair, BothCards + TEXT(",") + Card),
+        DelayedMissionFixture(Pair, BothCards.Replace(TEXT("player-a"), TEXT("player-b"))),
+        DelayedMissionFixture(Pair, BothCards.Replace(TEXT("bring-it-down"), TEXT("assassination"))),
+        DelayedMissionFixture(Pair, BothCards.Replace(TEXT("false"), TEXT("true"))),
+        DelayedMissionFixture(Masked.Replace(TEXT(R"("hidden":true)"), TEXT(R"("hidden":true,"mode":"fixed")")), TEXT(""))})
     {
         TestTrue(TEXT("Reject partial or conflicting reveal"), !Read(Bad) && !Details.Missions.IsSet());
     }
@@ -424,8 +424,8 @@ bool FDelayedSpectatorMissionReadsTest::RunTest(const FString&)
     using Access = FDelayedSpectatorTestAccess;
     const auto Watch = Access::Offline(TEXT("synthetic-observer"), TEXT("-WarhammerCoreVersion=49.4.0"));
     const auto& State = Watch->GetState();
-    const FString Public = Projection(Pair, BothCards);
-    const FString Hidden = Projection(Masked, TEXT(""));
+    const FString Public = DelayedMissionFixture(Pair, BothCards);
+    const FString Hidden = DelayedMissionFixture(Masked, TEXT(""));
     const auto Pending = [&]() { return Access::Pending(Watch.Get()); };
     const auto CheckGet = [&](const FString& Expected)
     {
@@ -484,7 +484,21 @@ bool FDelayedSpectatorMissionReadsTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Start redirect control"), Begin())) { return false; }
     Access::Reply(Watch.Get(), Pending(), 200, Public, URL);
     TestTrue(TEXT("Projection redirect clears both reads"), !State.Details.IsSet() && !State.Error.IsEmpty());
-    if (!TestTrue(TEXT("Start shutdown control"), StatusOnly() && Begin())) { return false; }
+    if (!TestTrue(TEXT("Recover after redirect"), StatusOnly())) { return false; }
+    const FString Newer = MissionStatus.Replace(TEXT(R"("session_revision":17)"), TEXT(R"("session_revision":18)"));
+    Watch->ReadMissions();
+    Access::Reply(Watch.Get(), Pending(), 200, Newer);
+    if (!TestTrue(TEXT("Check the newer projection"), CheckGet(MissionURL))) { return false; }
+    Access::Reply(Watch.Get(), Pending(), 403, TEXT("denied"), MissionURL);
+    TestTrue(TEXT("Denied projection preserves the newer metadata floor"), !StatusOnly() &&
+        !State.Details.IsSet() && !State.Error.IsEmpty() && Watch->CanRefresh());
+    Watch->Refresh();
+    Access::Reply(Watch.Get(), Pending(), 200, Newer);
+    if (!TestTrue(TEXT("Same newer revision recovers"), Watch->CanReadMissions() &&
+        State.Details.IsSet() && State.Details->Revision == 18 && !State.Details->Missions.IsSet())) { return false; }
+    Watch->ReadMissions();
+    Access::Reply(Watch.Get(), Pending(), 200, Newer);
+    if (!TestTrue(TEXT("Start shutdown control"), CheckGet(MissionURL))) { return false; }
     const auto Last = Pending();
     Watch->Shutdown();
     Access::Reply(Watch.Get(), Last, 200, Public, MissionURL);
