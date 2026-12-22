@@ -102,6 +102,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5rapid3-client-executable.txt -Raw).T
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5rapid3-native.json) and [P5-RAPID3-V1 and V2](../plans/evidence/2026-12-22-p5rapid3-visible.json) passed. Reproduction is optional.
+
 ## P5-RAPID3-V1 — Review a point
 
 1. Open as A. Check B’s second Movement phase, A acting, 13 placed models and one unplaced vehicle. A has 3 CP, B has 4 and both have 0 VP. Confirm that the placement is mandatory and there is no second payment.

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 689, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 690, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Verify a first-attempt arrival using a dedicated Unreal live game.
-- [ ] **P5-RAPID3-V1 — Review a point.** [Open the prepared game](../development/p5-rapid-placement-494.md#dedicated-game) as A. Check the previous 1 CP payment, preview and edit, Refresh, handoff and B waiting. Check the draft clears and the board stays unchanged.
-- [ ] **P5-RAPID3-V2 — Correct a point.** [Submit the invalid position](../development/p5-rapid-placement-494.md#p5-rapid3-v2--correct-a-point). Require a committed HTTP 422 and a fresh placement with no new payment. Confirm a valid point once, verify HTTP 200, both histories and the vehicle on both boards. Stop at B’s first unanswered Shooting unit choice after A’s arrival.
+- [x] **P5-RAPID3-V1 — Review a point.** [Open the prepared game](../development/p5-rapid-placement-494.md#dedicated-game) as A. Check the previous 1 CP payment, preview and edit, Refresh, handoff and B waiting. Check the draft clears and the board stays unchanged.
+- [x] **P5-RAPID3-V2 — Correct a point.** [Submit the invalid position](../development/p5-rapid-placement-494.md#p5-rapid3-v2--correct-a-point). Require a committed HTTP 422 and a fresh placement with no new payment. Confirm a valid point once, verify HTTP 200, both histories and the vehicle on both boards. Stop at B’s first unanswered Shooting unit choice after A’s arrival.
 
 Both checks block merge. Codex runs them using [the Windows package](../development/p5-rapid-placement-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible results, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One paid Strategic Reserves vehicle for A during B’s second Movement phase. Other groups, discounts, timing variants and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,012,263,174 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid3\9aae191\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-RAPID3-V1 and P5-RAPID3-V2 passed](evidence/2026-12-22-p5rapid3-visible.json) using Computer Use from 15:51:08 to 15:56:43 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `9aae191` at checkpoint `3a7986b` with a separate Core 49.4.0 host. At 1200×720, A reviewed (7,57) at 0°, edited and reviewed again. Refresh and a two-way private handoff cleared the pink draft. B waited. Both histories still showed 39 decisions, one payment, 13 placed and one unplaced. Core recorded (7,55) at 0° as HTTP 422 with a six-inch edge violation. Session showed accepted=false and committed=true after the HTTP 200 refresh. Both histories confirmed the empty replacement request at decision 40. One correction to (7,57) at 0° returned HTTP 200. Both viewers inspected A’s vehicle at that point with 12/12 wounds, 14 placed, A/B at 3/4 CP and 0/0 VP. A waited and B’s Shooting choice stayed unanswered through decision 41. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 58 screenshots. No owner retest is required.
 
 ## P5-RAPID2 — Confirm a single reserve vehicle for Rapid Ingress
 
