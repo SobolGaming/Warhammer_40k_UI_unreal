@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 634, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 635, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show recent public turn-end VP awards for each player in Session. Keep Core’s running totals and separate the read-only details from Action controls.
-- [ ] Show only supported awards with a disclosed source for this viewer. Clear stale details on refresh, handoff and return. Keep terminal results distinct. Never reconstruct scores from board state.
-- [ ] Verify B’s Outmanoeuvre award and point totals in both live player views. Keep A’s current Command choices private.
+- [x] Show recent public turn-end VP awards for each player in Session. Keep Core’s running totals and separate the read-only details from Action controls.
+- [x] Show only supported awards with a disclosed source for this viewer. Clear stale details on refresh, handoff and return. Keep terminal results distinct. Never reconstruct scores from board state.
+- [x] Verify B’s Outmanoeuvre award and point totals in both live player views. Keep A’s current Command choices private.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate Heroic Intervention game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate Heroic Intervention game.
 - [ ] **P5-VP1-V1 — Inspect before scoring.** Open A’s [prepared game](../development/p5-turn-awards-494.md#dedicated-game) and check 0 VP each, no awards and no command from inspection. Review and cancel the free decline.
 - [ ] **P5-VP1-V2 — Verify the award.** Confirm the free decline once. Inspect the single award and unchanged CP in both views. Test Refresh and handoff. [Verify both histories](../development/p5-turn-awards-494.md#p5-vp1-v2--verify-the-award) without answering A’s Blessings.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-turn-awards-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. The live test shows B’s 4 VP for Outmanoeuvre. No private objectives, new scoring rules, spectator changes or Linux verification.
+
+### Windows verification
+
+[PR #161](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/161) uses runtime `e711f215e2f749da9a24c595a6f8080e34a7c1eb` on Windows x64 with UE 5.8.3. Codex verified [all 1819 automated checks and both independent reviews](evidence/2026-12-22-p5awards494-native.json) on 2026-12-22 UTC. B rolled 4 on the Charge. After A declined Heroic Intervention, both views showed one 4 VP award for B from Outmanoeuvre, 2 CP each and A’s unanswered round-two Blessings. Both histories agreed. The dedicated host logged 2 early catalog disconnects. The three packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested. Future regression coverage should check more than three qualifying awards per player in the same game, including their order.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,008,204,295 bytes. The executable SHA-256 is `92943812756b29d51e96e8d0693a9053510ed51e7d305e60632d95a7ee1e087f`. After the [dedicated game setup](../development/p5-turn-awards-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5awards494\e711f21\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-MATRIX1 — Let B fire at the only enemy in range after A’s reserve arrivals
 
