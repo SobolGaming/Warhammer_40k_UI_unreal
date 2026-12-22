@@ -1,0 +1,131 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e95d2ddff357023a703b2732f80c12f10936c267",
+  "criteria": "def78a510b0bb2d14bf758e33544f6bd68e496c7",
+  "runtimeSource": "5d8d1bc5073eae6d9bbbfbb04bb3158c55849e3e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012544774,
+    "executableSha256": "c149a061fa371769bcd78946c0b29fad074bba223c518559a784aacebe261387",
+    "inventory": {
+      "privatePath": ".local/development/p6import-outside-copy.json",
+      "sha256": "a09f0cc0b71e1875705765f99b4543191c96a8780cb8bde38b3b0b20532dde17"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6import-package-result.json",
+      "sha256": "15a61dfdd5152c7b10a1f759826179a6bddfc71d512cf3d9ebc334b12eaf22ec"
+    }
+  },
+  "launches": [
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6import-visible-20261222T165817Z-8e3a0333c34a4e70a17104b7bc5f2e3a/result.json",
+        "sha256": "6722e5d0fe7432c1fbd40bdfc1f40db360bc38f075b16fab7079d1ce0314e30d"
+      },
+      "log": {
+        "privatePath": ".local/development/p6import-visible-20261222T165817Z-8e3a0333c34a4e70a17104b7bc5f2e3a/native.log",
+        "sha256": "573f0c3c6cf2fc1282b97ecb8b331b4ed9c7819d59d97fa29b6c6d6044da245a"
+      },
+      "startedUtc": "2026-12-22T16:58:17.2309991Z",
+      "finishedUtc": "2026-12-22T17:00:07.0612229Z",
+      "lifetime": 107.1620395
+    },
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6import-visible-20261222T170007Z-9fd9f566218b4b5d9587aa1c2beecc61/result.json",
+        "sha256": "c4422b65c42b07ab1c6eed7ac5624f6bbe8bb0ea39d4af8bac79f443027d32ca"
+      },
+      "log": {
+        "privatePath": ".local/development/p6import-visible-20261222T170007Z-9fd9f566218b4b5d9587aa1c2beecc61/native.log",
+        "sha256": "afae3d7bb3d303d52ef1279d60a8b11fa7f518309f4c1a19b1d9ee20f6b67a01"
+      },
+      "startedUtc": "2026-12-22T17:00:07.7290462Z",
+      "finishedUtc": "2026-12-22T17:01:18.0714878Z",
+      "lifetime": 68.0060061
+    },
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6import-visible-20261222T170118Z-e9db4cc634ce4ff7b2e2a074d6a340c9/result.json",
+        "sha256": "85d92daa3a63eadce15f450c51a8f4312e8370bc9d27c19dc5958c755245dbaa"
+      },
+      "log": {
+        "privatePath": ".local/development/p6import-visible-20261222T170118Z-e9db4cc634ce4ff7b2e2a074d6a340c9/native.log",
+        "sha256": "9101ca9fa11702273db5724c87728b202d34cac0862cbe7cd2ad8597669b3244"
+      },
+      "startedUtc": "2026-12-22T17:01:18.7422405Z",
+      "finishedUtc": "2026-12-22T17:01:58.0860529Z",
+      "lifetime": 36.957088
+    }
+  ],
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c2bcf8f75f7745e2190fba0d27c044af3e68ddac",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6import-visible-20261222T170118Z-e9db4cc634ce4ff7b2e2a074d6a340c9/result.json",
+    "sha256": "85d92daa3a63eadce15f450c51a8f4312e8370bc9d27c19dc5958c755245dbaa"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T17:01:18.7422405Z",
+    "finishedUtc": "2026-12-22T17:01:58.0860529Z",
+    "gameLifetimeSeconds": 36.957088,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 44,
+    "index": {
+      "privatePath": ".local/development/p6import-visible-captures/index.json",
+      "sha256": "c8fe594a2284e92701b621335ab8bac005aac4909caf249d901cb23443a86798"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6import-screen-verify.json",
+    "sha256": "5ea8e2b6d86dcb3530f1723df7b134fdf93e501492f40df6fe1cdc333e3ce461"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6import-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "settingsPasses": 3,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T17:01:58.7105299Z"
+  },
+  "closeMarkers": 3,
+  "P6-PREF3-V1": "At 1919 × 1125 A opened revision 26 with three deployment choices, five placed models, nine unplaced and zero submissions. Initially the two switches were On. Three clicks at (1456, 220) cycled B’s Scouts 005, 004, 005. Import set both switches Off and reported that no file was written. The phase label and cycling hint disappeared. Hover still counted two models and three clicks selected 005 at (4.8, 4.8) each time. Refresh and both privacy curtains retained the switches. B waited at revision 23 and A returned to the same unanswered decision. Closing without saving left no settings file.",
+  "P6-PREF3-V2": "On restart the client showed both defaults. A string in place of a boolean produced a corrective message with no profile data and left both switches On. A fresh import set phase Off and cycling On. Save confirmed the change. The third launch loaded that exact pair despite a different staged profile. All staged inputs stayed byte-identical and no pending file remained.",
+  "limits": "Windows x64 with default 49.3.0 in the visible game and 49.4.0 and 49.5.0 regression launches. Two flags only. Full profile or HUD conversion, YAML parsing, automatic discovery, export and native Linux verification remain open.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T165754Z-b05f880b05074b48a9601ea9a160cdb4/stderr.log",
+      "sha256": "a9da2436f4cef0973a55077b7a194319f5b4b2d544a331b4fb3b8d3e4a679867"
+    }
+  }
+}

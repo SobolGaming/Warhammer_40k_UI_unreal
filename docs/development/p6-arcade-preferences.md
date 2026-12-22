@@ -120,6 +120,8 @@ Set-DisplayExample 'false'
 Open-PlayerGame
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p6import-native.json) and [P6-PREF3-V1 and V2](../plans/evidence/2026-12-22-p6import-visible.json) passed. Reproduction is optional.
+
 ## P6-PREF3-V1 — Apply without saving
 
 1. Open the printed ID as A. Keep the deployment unanswered. Note the current revision, zero accepted actions, five placed models and nine unplaced. Check both settings are On, then click **Import from Arcade**. Check the message, hidden phase and both flags Off.
