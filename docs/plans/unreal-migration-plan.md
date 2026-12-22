@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 618, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 619, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ACT2 — Start Cleanse with the Scouts and leave the vehicle available to shoot
+
+[PR #155](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/155) merged at 2026-12-22 06:17:55 UTC as `e942720ce5a7acbc5f17149b6fdc46301eb271d4`. Branch `codex/p5-cleanse-start-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+With only A’s Scouts deployed, the Core-only Start Cleanse check returned HTTP 409. Both players kept their existing request and revision. [Core issue #881](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) tracks this case. This check uses a separate game with A’s vehicle deployed and eligible to shoot. Keep the two outcomes separate. Starting Cleanse does not prove scoring. In a separate in-process 49.4.0 [Core check](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881#issuecomment-7937559465), starting Fixed Cleanse with the vehicle still available succeeded. Completing Shooting then returned 409 with `session_contract_rejected`. Neither player saw new events or a changed projection. The engine adapter reported a missing scoring rule. Leave Fixed Cleanse scoring open pending a Core fix.
+
+### Implementation
+
+- [ ] Keep the original Scout-only route. Also recognize the Fixed Cleanse choice with both Scout squads deployed, A’s vehicle stationary on the board and three Deep Strike models off-board. Validate the actor, unit, objective and choices.
+- [ ] Select Start Cleanse once. Show the committed result and next shooter selection. Accept only Core’s issued eligible shooters. Verify that A’s vehicle is the sole offered shooter on this route.
+- [ ] Check one decision, one mission action started and one new request in each public history. Verify the unchanged model positions, missions, 1 CP and 0 VP each. Keep handoffs private and refresh read-only.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Cleanse game.
+- [ ] **P5-ACT2-V1 — Inspect the opportunity.** Verify both labels, the unit, objective, eleven placed models, three off-board, 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
+- [ ] **P5-ACT2-V2 — Start the action.** Use Start Cleanse once. Check HTTP 200, accepted and committed. Confirm only the vehicle is offered, Cleanse started and both histories agree. Verify another handoff and refresh without selecting anything.
+
+Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-cleanse-start-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. A starts Fixed Cleanse with Scouts at Expansion Objective 1 and has a second unit available to shoot. No vehicle shot, scoring, Tactical mission or Linux check.
 
 ## P5-ACT1 — Show the Scout Cleanse choice and continue to Shooting
 
