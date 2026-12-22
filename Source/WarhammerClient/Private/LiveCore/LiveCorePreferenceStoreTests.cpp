@@ -3,9 +3,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "HAL/FileManager.h"
+#include "LiveCore/LiveCoreArcadePreferences.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 
 namespace Warhammer::LiveCore
 {
@@ -179,6 +181,49 @@ bool FLiveCorePreferencesConflictTest::RunTest(const FString&)
     TestTrue(TEXT("External update is preserved"), FFileHelper::SaveArrayToFile(OtherVersion, *Files.Path) &&
         !Second.Save({}) && Second.Status() == EPreferenceFileStatus::Changed &&
         PreferenceFileEquals(Files.Path, OtherVersion) && !FPaths::FileExists(Files.Pending));
+
+    // An external edit before import must still block Save after export.
+    const FGuid Id = FGuid::NewGuid();
+    const FString Folder = ArcadePreferenceTests::Directory(Id);
+    const FString Settings = FPaths::Combine(Folder, TEXT("display.prefs"));
+    const FString Input = FPaths::Combine(Folder, TEXT("arcade.json"));
+    const FString Copy = FPaths::Combine(Folder, TEXT("arcade-export.json"));
+    auto& Manager = IFileManager::Get();
+    if (!TestTrue(TEXT("Own an isolated folder for all three files"), !Manager.DirectoryExists(*Folder) &&
+        Manager.MakeDirectory(*Folder, true))) { return false; }
+    ON_SCOPE_EXIT
+    {
+        Manager.Delete(*(Settings + TEXT(".pending")), false);
+        Manager.Delete(*(Copy + TEXT(".pending")), false);
+        Manager.Delete(*Settings, false);
+        Manager.Delete(*Input, false);
+        Manager.Delete(*Copy, false);
+        Manager.DeleteDirectory(*Folder, false, false);
+    };
+
+    const auto Source = PreferenceBytes(R"({"schema_version":"1","profile_name":"test",)"
+        R"("hud":{"show_phase":false},"selection":{"cycle_overlapping_bases":false}})");
+    const auto Expected = PreferenceBytes(R"({"schema_version":"1","profile_name":"test",)"
+        R"("hud":{"show_phase":false},"selection":{"cycle_overlapping_bases":true}})");
+    const auto External = PreferenceBytes("WHUI/1\nphase=1\ncycle=0\n");
+    FPreferenceStore Store;
+    auto Current = FPreferenceStoreTestAccess::Load(Store, Folder);
+    if (!TestTrue(TEXT("Save the defaults, then stage a profile and an external edit"), Store.Save(Current) &&
+        FFileHelper::SaveArrayToFile(Source, *Input) && FFileHelper::SaveArrayToFile(External, *Settings)))
+    { return false; }
+    FString Error;
+    if (!TestTrue(TEXT("Import both switches"), ArcadePreferenceTests::Read(Id, Current, Error) &&
+        !Current.bShowPhase && !Current.bCycleOverlappingBases)) { return false; }
+    Current.bCycleOverlappingBases = true;
+    if (!TestTrue(TEXT("Export the adjusted pair without saving locally"),
+        ArcadePreferenceTests::Export(Id, Current, Error) && PreferenceFileEquals(Settings, External)))
+    { return false; }
+    TestTrue(TEXT("Save still detects the external edit"), !Store.Save(Current) &&
+        Store.Status() == EPreferenceFileStatus::Changed && Store.HasError() && !Store.CanSave());
+    TestTrue(TEXT("Preserve both profiles and the external edit without staging files"),
+        PreferenceFileEquals(Input, Source) && PreferenceFileEquals(Copy, Expected) &&
+        PreferenceFileEquals(Settings, External) && !FPaths::FileExists(Settings + TEXT(".pending")) &&
+        !FPaths::FileExists(Copy + TEXT(".pending")));
     return true;
 }
 

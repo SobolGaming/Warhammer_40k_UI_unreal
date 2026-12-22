@@ -1,0 +1,126 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4696191c7436cc69ac351e194c65b1e9fa797432",
+  "criteria": "f69e0453e5b52036250ddb5b8395fe5c03d51134",
+  "runtimeSource": "4f4764b4f451adcce8064c292393a851678853cb",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012701446,
+    "executableSha256": "71691b7ed756485d7426df71c805c1a3d782ca5b50ffb6b9ba15d4090e6e4276",
+    "inventory": {
+      "privatePath": ".local/development/p6export-outside-copy.json",
+      "sha256": "60c6da60e0e730ce758164ff3993c947f8a436c77911d408c92944024eb770ad"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6export-package-result.json",
+      "sha256": "3e9da034baf1a9e15e3c294344715a9247b4843694c1d02dc248c9d5803d50d5"
+    }
+  },
+  "launches": [
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6export-visible-20261222T171026Z-bee46670133f45a98258e96bc9107d2b/result.json",
+        "sha256": "63897910a79161ac224ae4d49f6e74199c7844b365c55a1e7d438bcbb066242b"
+      },
+      "log": {
+        "privatePath": ".local/development/p6export-visible-20261222T171026Z-bee46670133f45a98258e96bc9107d2b/native.log",
+        "sha256": "1f8ab30b23b09dcc1b18e4977ff250a997fd13f5b0f6b3c3b615ce869d732dc0"
+      },
+      "startedUtc": "2026-12-22T17:10:26.4430942Z",
+      "finishedUtc": "2026-12-22T17:11:25.2783089Z",
+      "lifetime": 56.1345758
+    },
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6export-visible-20261222T171125Z-227cccab44f74179a791b4cf656f2a83/result.json",
+        "sha256": "047aed0ef4f6490e682ee69cbcedc4383d239289fac77d5cea65a8473961abcd"
+      },
+      "log": {
+        "privatePath": ".local/development/p6export-visible-20261222T171125Z-227cccab44f74179a791b4cf656f2a83/native.log",
+        "sha256": "6b546af161f1c536755af9961b5973ca0a258f2d153b0140e7ca120f71543e05"
+      },
+      "startedUtc": "2026-12-22T17:11:25.9673151Z",
+      "finishedUtc": "2026-12-22T17:13:03.4298454Z",
+      "lifetime": 95.0055546
+    }
+  ],
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "811da954078b254922f9978db4b4c0f363df4844",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6export-visible-20261222T171125Z-227cccab44f74179a791b4cf656f2a83/result.json",
+    "sha256": "047aed0ef4f6490e682ee69cbcedc4383d239289fac77d5cea65a8473961abcd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T17:11:25.9673151Z",
+    "finishedUtc": "2026-12-22T17:13:03.4298454Z",
+    "gameLifetimeSeconds": 95.0055546,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p6export-visible-captures/index.json",
+      "sha256": "086ed6db0ca36f6f260e7faedf6535427e8e317a4784495a5883d89340dda6c1"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6export-screen-verify.json",
+    "sha256": "770a9ad9fde75499a2889e87bc7ff45a2ba33dc23d9357aeac906914f08ef880"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6export-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "settingsPasses": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T17:13:04.0761049Z"
+  },
+  "closeMarkers": 2,
+  "arcadeReadback": {
+    "reference": "5088c1c49dcaff29eb59fb64b3063d30214dde73",
+    "reader": "warhammer40k_arcade_ui.preferences.io.load_preferences_from_text",
+    "originalSha256": "09b51d07c65890cf6155a5ad163ce47128fbfd014d93968a765fc818ba84ab17",
+    "exportedSha256": "8f883f33978fac655fc417ea46a5888ccd3b7ec25e1c26002945b219ce5c180e",
+    "unchangedWarnings": 7,
+    "details": "Arcade read both synthetic files. Only the two specified boolean tokens differed. The seven inactive_planned_setting warnings matched those of the built-in dense-debug profile."
+  },
+  "P6-PREF4-V1": "A reopened deployment at revision 26 with five placed, nine unplaced and zero accepted actions. Both switches started On. With both Off, Export Arcade copy confirmed a new file. Reset restored the defaults and a second export refused to replace the first. The original 3,791 bytes stayed intact. The 3,793-byte output changed only the two intended JSON booleans.",
+  "P6-PREF4-V2": "A reopened with both switches On. Importing the export set both Off and hid the phase. In the 1201 × 721 window after three zoom steps the hover at (920, 168) counted two models without a cycling hint. All three clicks selected B’s Scout 005 at (4.8, 4.8). Both privacy curtains worked. B waited at revision 23 and A returned to the original three choices without a submission. No local save or pending file appeared. Arcade’s reader at `5088c1c` accepted the original and the export, preserving the nested switch and integer 9007199254740993. The seven inactive-setting warnings matched the built-in dense-debug profile.",
+  "limits": "Windows x64 with default 49.3.0 for interactive play. The two display flags are the only settings the client edits. Other fields are copied as supplied. Full HUD conversion, YAML and Linux remain open.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T171003Z-10dd192e3b1c47ae9fe6c7b346a71308/stderr.log",
+      "sha256": "6e175d58697706650038525ebc381efc529be1d001c5284695175cdc1feeb7fb"
+    }
+  }
+}

@@ -5,17 +5,21 @@
 #include "Dom/JsonObject.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/App.h"
+#include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreMisc.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Serialization/JsonReader.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
 #elif PLATFORM_LINUX
 #include <fcntl.h>
+#include <linux/fs.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #endif
 
@@ -41,10 +45,18 @@ static bool Interactive()
     return true;
 }
 
-// Trust the project Saved root only. Hold the directory during open, reject links and
-// read one extra byte to detect growth without allocating from an unchecked file size.
-static bool ReadBytes(const FString& Directory, TArray<uint8>& Bytes)
+// Keep the validated directory and source open through publication. On Windows
+// the directory handle denies delete sharing. On Linux address siblings by fd.
+#if PLATFORM_LINUX
+using FFolder = int;
+#else
+using FFolder = FString;
+#endif
+
+static bool WithSource(const FString& Directory,
+    TFunctionRef<bool(const FFolder&, const TArray<uint8>&)> Use)
 {
+    TArray<uint8> Bytes;
 #if PLATFORM_WINDOWS
     const ::HANDLE Folder = ::CreateFileW(*Directory, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
         nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
@@ -82,7 +94,46 @@ static bool ReadBytes(const FString& Directory, TArray<uint8>& Bytes)
     return false;
 #endif
     Bytes.SetNum(Bytes.Num() - 1, EAllowShrinking::No);
-    return true;
+#if PLATFORM_LINUX
+    return Use(Folder, Bytes);
+#else
+    return Use(Directory, Bytes);
+#endif
+}
+
+// Publish the flushed sibling in one move. Even a destination that appears
+// during the write must survive, so the move itself must refuse replacement.
+static bool Publish(const FFolder& Folder, const TArray<uint8>& Bytes)
+{
+#if PLATFORM_WINDOWS
+    const FString Path = FPaths::Combine(Folder, TEXT("arcade-export.json"));
+    const FString Pending = Path + TEXT(".pending");
+    const ::HANDLE File = ::CreateFileW(*Pending, GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (File == INVALID_HANDLE_VALUE) { return false; }
+    bool bPublished = false;
+    ON_SCOPE_EXIT { if (!bPublished) { ::DeleteFileW(*Pending); } };
+    const ::DWORD Size = static_cast<::DWORD>(Bytes.Num());
+    ::DWORD Written = 0;
+    const bool bFlushed = ::WriteFile(File, Bytes.GetData(), Size, &Written, nullptr) &&
+        Written == Size && ::FlushFileBuffers(File);
+    if (!::CloseHandle(File) || !bFlushed) { return false; }
+    bPublished = ::MoveFileExW(*Pending, *Path, MOVEFILE_WRITE_THROUGH) != 0;
+    return bPublished;
+#elif PLATFORM_LINUX
+    constexpr char Pending[] = "arcade-export.json.pending";
+    const int File = ::openat(Folder, Pending, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (File < 0) { return false; }
+    bool bPublished = false;
+    ON_SCOPE_EXIT { if (!bPublished) { ::unlinkat(Folder, Pending, 0); } };
+    const bool bFlushed = ::write(File, Bytes.GetData(), static_cast<size_t>(Bytes.Num())) == Bytes.Num() &&
+        ::fsync(File) == 0;
+    if (::close(File) != 0 || !bFlushed) { return false; }
+    bPublished = ::syscall(SYS_renameat2, Folder, Pending, Folder, "arcade-export.json", RENAME_NOREPLACE) == 0;
+    return bPublished;
+#else
+    return false;
+#endif
 }
 
 // E01 checks JSON grammar. Reject escaped NUL and unpaired UTF-16 code units before
@@ -130,18 +181,14 @@ static bool Flag(const TSharedPtr<FJsonObject>& Root, const TCHAR* Section, cons
     return Value.IsValid() && Value->TryGetBool(Out);
 }
 
-static bool Read(const FString& Directory, FDisplayPreferences& Out, FString& Error)
+static bool Decode(const TArray<uint8>& Bytes, FString& Text, FDisplayPreferences& Out, FString& Error)
 {
-    TArray<uint8> Bytes;
-    if (!ReadBytes(Directory, Bytes))
-    {
-        Error = TEXT("Cannot read Saved/Preferences/arcade.json. Check access and the 64 KiB limit.");
-        return false;
-    }
     Error = TEXT("Use a valid UTF-8 Arcade JSON export.");
-    if (Bytes.Contains(0)) { return false; }
+    if (Bytes.IsEmpty() || Bytes.Num() > MaxBytes || Bytes.Contains(0)) { return false; }
+    // Use the same BOM-free UTF-8 format for import and export as Arcade's JSON writer.
+    if (Bytes.Num() >= 3 && Bytes[0] == 0xef && Bytes[1] == 0xbb && Bytes[2] == 0xbf) { return false; }
     const FUTF8ToTCHAR Decoded(reinterpret_cast<const ANSICHAR*>(Bytes.GetData()), Bytes.Num());
-    const FString Text(Decoded.Length(), Decoded.Get());
+    Text = FString(Decoded.Length(), Decoded.Get());
     const FTCHARToUTF8 Encoded(*Text, Text.Len());
     TSharedPtr<FJsonObject> Root;
     Migration::E01::FReadError Detail;
@@ -167,6 +214,108 @@ static bool Read(const FString& Directory, FDisplayPreferences& Out, FString& Er
     Error.Reset();
     return true;
 }
+
+static bool Read(const FString& Directory, FDisplayPreferences& Out, FString& Error)
+{
+    Error = TEXT("Cannot read Saved/Preferences/arcade.json. Check access and the 64 KiB limit.");
+    return WithSource(Directory, [&](const FFolder&, const TArray<uint8>& Bytes)
+    {
+        FString Text;
+        return Decode(Bytes, Text, Out, Error);
+    });
+}
+
+// Decode has already checked strict JSON. Outside strings only true and false
+// contain a 't' or 'f'. Pair these byte offsets with UE's decoded boolean tokens
+// in document order, independent of line endings and UTF-8 character widths.
+static int32 NextBoolean(const TArray<uint8>& Bytes, int32& Cursor)
+{
+    bool bQuoted = false;
+    while (Cursor < Bytes.Num())
+    {
+        const uint8 C = Bytes[Cursor++];
+        if (C == '"') { bQuoted = !bQuoted; }
+        else if (bQuoted && C == '\\') { ++Cursor; }
+        else if (!bQuoted && (C == 't' || C == 'f')) { return Cursor - 1; }
+    }
+    return INDEX_NONE;
+}
+
+static bool CopyWithFlags(const TArray<uint8>& Bytes, const FString& Text,
+    const FDisplayPreferences& Values, TArray<uint8>& Copy)
+{
+    const auto Reader = TJsonReaderFactory<>::Create(Text);
+    EJsonNotation Token;
+    int32 Depth = 0;
+    FString Section;
+    int32 Cursor = 0;
+    int32 Uncopied = 0;
+    bool bSawPhase = false;
+    bool bSawCycle = false;
+    while (Reader->ReadNext(Token))
+    {
+        if (Token == EJsonNotation::Error) { return false; }
+        if (Token == EJsonNotation::ObjectStart || Token == EJsonNotation::ArrayStart)
+        {
+            if (Depth == 1)
+            {
+                Section = Token == EJsonNotation::ObjectStart ? Reader->GetIdentifier() : FString();
+            }
+            ++Depth;
+        }
+        else if (Token == EJsonNotation::ObjectEnd || Token == EJsonNotation::ArrayEnd) { --Depth; }
+        else if (Token == EJsonNotation::Boolean)
+        {
+            const int32 At = NextBoolean(Bytes, Cursor);
+            if (At == INDEX_NONE || Reader->GetValueAsBoolean() != (Bytes[At] == 't')) { return false; }
+            if (Depth != 2) { continue; }
+            const FString& Key = Reader->GetIdentifier();
+            const bool bPhase = Section.Equals(TEXT("hud"), ESearchCase::CaseSensitive) &&
+                Key.Equals(TEXT("show_phase"), ESearchCase::CaseSensitive);
+            const bool bCycle = Section.Equals(TEXT("selection"), ESearchCase::CaseSensitive) &&
+                Key.Equals(TEXT("cycle_overlapping_bases"), ESearchCase::CaseSensitive);
+            if (!bPhase && !bCycle) { continue; }
+            bool& bSeen = bPhase ? bSawPhase : bSawCycle;
+            if (bSeen || At < Uncopied) { return false; }
+            bSeen = true;
+            Copy.Append(Bytes.GetData() + Uncopied, At - Uncopied);
+            const bool bValue = bPhase ? Values.bShowPhase : Values.bCycleOverlappingBases;
+            Copy.Append(reinterpret_cast<const uint8*>(bValue ? "true" : "false"), bValue ? 4 : 5);
+            Uncopied = At + (Bytes[At] == 't' ? 4 : 5);
+        }
+    }
+    if (Depth != 0 || !bSawPhase || !bSawCycle || Uncopied > Bytes.Num() ||
+        NextBoolean(Bytes, Cursor) != INDEX_NONE || !Reader->GetErrorMessage().IsEmpty()) { return false; }
+    Copy.Append(Bytes.GetData() + Uncopied, Bytes.Num() - Uncopied);
+    return true;
+}
+
+static bool Export(const FString& Directory, const FDisplayPreferences& Values, FString& Error)
+{
+    Error = TEXT("Cannot read the staged Arcade profile. Check access and the 64 KiB limit.");
+    return WithSource(Directory, [&](const FFolder& Folder, const TArray<uint8>& Bytes)
+    {
+        FDisplayPreferences Checked;
+        FString Text;
+        if (!Decode(Bytes, Text, Checked, Error)) { return false; }
+
+        TArray<uint8> Copy;
+        if (!CopyWithFlags(Bytes, Text, Values, Copy) || Copy.Num() > MaxBytes ||
+            !Decode(Copy, Text, Checked, Error) || Checked.bShowPhase != Values.bShowPhase ||
+            Checked.bCycleOverlappingBases != Values.bCycleOverlappingBases)
+        {
+            Error = TEXT("Cannot produce a valid Arcade copy within 64 KiB.");
+            return false;
+        }
+        if (!Publish(Folder, Copy))
+        {
+            Error = TEXT("Cannot create the copy. Check write access and move any earlier export aside.");
+            return false;
+        }
+        Error.Reset();
+        return true;
+    });
+}
 }
 
 bool ReadArcadePreferences(FDisplayPreferences& Out, FString& Error)
@@ -180,6 +329,17 @@ bool ReadArcadePreferences(FDisplayPreferences& Out, FString& Error)
     return ArcadePreferenceFile::Read(Directory, Out, Error);
 }
 
+bool ExportArcadePreferences(const FDisplayPreferences& Values, FString& Error)
+{
+    if (!ArcadePreferenceFile::Interactive())
+    {
+        Error = TEXT("Arcade export is available only in an interactive player window.");
+        return false;
+    }
+    const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Preferences")));
+    return ArcadePreferenceFile::Export(Directory, Values, Error);
+}
+
 #if WITH_DEV_AUTOMATION_TESTS
 FString ArcadePreferenceTests::Directory(const FGuid& Id)
 {
@@ -190,6 +350,11 @@ FString ArcadePreferenceTests::Directory(const FGuid& Id)
 bool ArcadePreferenceTests::Read(const FGuid& Id, FDisplayPreferences& Out, FString& Error)
 {
     return ArcadePreferenceFile::Read(Directory(Id), Out, Error);
+}
+
+bool ArcadePreferenceTests::Export(const FGuid& Id, const FDisplayPreferences& Values, FString& Error)
+{
+    return ArcadePreferenceFile::Export(Directory(Id), Values, Error);
 }
 #endif
 }

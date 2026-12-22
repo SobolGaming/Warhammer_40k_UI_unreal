@@ -505,7 +505,7 @@ public:
         return SNew(SButton).ButtonStyle(Button()).ContentPadding(0)
             .OnClicked_Lambda([this, Target]()
             {
-                if (Page != Target) { ArcadeImport.Reset(); }
+                if (Page != Target) { ArcadeResult.Reset(); }
                 Page = Target;
                 if (Scene) { Scene->CancelAim(); }
                 return FReply::Handled();
@@ -1351,14 +1351,16 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset, ImportArcade, Save };
+    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset, ImportArcade, ExportArcade, Save };
     TFunction<bool(Warhammer::LiveCore::FDisplayPreferences&, FString&)> ReadArcade;
-    struct FArcadeImportResult
+    TFunction<bool(const Warhammer::LiveCore::FDisplayPreferences&, FString&)> ExportCopy;
+    enum class EArcadeOutcome : uint8 { Failed, Imported, Exported };
+    struct FArcadeResult
     {
-        bool bApplied;
+        EArcadeOutcome Outcome;
         FString Message;
     };
-    TOptional<FArcadeImportResult> ArcadeImport;
+    TOptional<FArcadeResult> ArcadeResult;
 
     bool CanChangePreferences(uint64 Version) const
     {
@@ -1368,9 +1370,11 @@ public:
 
     FReply ChangePreference(EPreferenceAction Action, uint64 Version)
     {
-        if (!CanChangePreferences(Version) || (Action == EPreferenceAction::ImportArcade && !ReadArcade))
+        if (!CanChangePreferences(Version) ||
+            (Action == EPreferenceAction::ImportArcade && !ReadArcade) ||
+            (Action == EPreferenceAction::ExportArcade && !ExportCopy))
         { return FReply::Handled(); }
-        ArcadeImport.Reset();
+        ArcadeResult.Reset();
         auto Updated = Scene->DisplayPreferences;
         switch (Action)
         {
@@ -1382,11 +1386,20 @@ public:
             FString Error;
             if (!ReadArcade(Updated, Error))
             {
-                ArcadeImport = FArcadeImportResult{false, TEXT("Settings unchanged. ") + Error};
+                ArcadeResult = FArcadeResult{EArcadeOutcome::Failed, TEXT("Settings unchanged. ") + Error};
                 return FReply::Handled();
             }
-            ArcadeImport = FArcadeImportResult{true, TEXT("Applied both settings for both players in this window. No file written.")};
+            ArcadeResult = FArcadeResult{EArcadeOutcome::Imported,
+                TEXT("Applied both settings for both players in this window. No file written.")};
             break;
+        }
+        case EPreferenceAction::ExportArcade:
+        {
+            FString Error;
+            ArcadeResult = ExportCopy(Updated, Error)
+                ? FArcadeResult{EArcadeOutcome::Exported, TEXT("Created arcade-export.json. Local settings unchanged.")}
+                : FArcadeResult{EArcadeOutcome::Failed, TEXT("Could not export. ") + Error};
+            return FReply::Handled();
         }
         case EPreferenceAction::Save:
             Scene->PreferenceStore.Save(Updated);
@@ -1410,6 +1423,7 @@ public:
                 ? TEXT("Cycle overlapping models   /   On") : TEXT("Cycle overlapping models   /   Off"));
         case EPreferenceAction::Reset: return FText::FromString(TEXT("Reset both to defaults"));
         case EPreferenceAction::ImportArcade: return FText::FromString(TEXT("Import from Arcade"));
+        case EPreferenceAction::ExportArcade: return FText::FromString(TEXT("Export Arcade copy"));
         case EPreferenceAction::Save: return FText::FromString(TEXT("Save preferences"));
         default: return FText::GetEmpty();
         }
@@ -1419,12 +1433,12 @@ public:
     {
         if (!Scene) { return {}; }
         const auto& Store = Scene->PreferenceStore;
-        if (!ArcadeImport) { return Store.Notice(Scene->DisplayPreferences); }
-        // Keep save conflicts visible, but don't report an earlier Save as the outcome of this import.
-        if (Store.HasError()) { return ArcadeImport->Message + TEXT("\n") + Store.Notice(Scene->DisplayPreferences); }
-        if (ArcadeImport->bApplied && Store.CanSave())
-        { return ArcadeImport->Message + TEXT(" Choose Save preferences to keep changes."); }
-        return ArcadeImport->Message;
+        if (!ArcadeResult) { return Store.Notice(Scene->DisplayPreferences); }
+        // Keep save conflicts visible alongside the latest import or export.
+        if (Store.HasError()) { return ArcadeResult->Message + TEXT("\n") + Store.Notice(Scene->DisplayPreferences); }
+        if (ArcadeResult->Outcome == EArcadeOutcome::Imported && Store.CanSave())
+        { return ArcadeResult->Message + TEXT(" Choose Save preferences to keep changes."); }
+        return ArcadeResult->Message;
     }
 
     void AddPreferenceControls()
@@ -1434,7 +1448,7 @@ public:
         PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 8)
             [Label(TEXT("PREFERENCES"), 10, Brass, true)];
         for (const auto Action : {EPreferenceAction::Phase, EPreferenceAction::Overlap,
-            EPreferenceAction::Reset, EPreferenceAction::ImportArcade, EPreferenceAction::Save})
+            EPreferenceAction::Reset, EPreferenceAction::ImportArcade, EPreferenceAction::ExportArcade, EPreferenceAction::Save})
         {
             if (Action == EPreferenceAction::ImportArcade)
             {
@@ -1444,6 +1458,15 @@ public:
                     .Text(FText::FromString(TEXT("Copy an Arcade JSON export to Saved/Preferences/arcade.json. ")
                         TEXT("Import changes only the phase label in the header and cycling through overlapping models. ")
                         TEXT("Other settings and HUD layouts stay unchanged.")))];
+            }
+            if (Action == EPreferenceAction::ExportArcade)
+            {
+                if (!ExportCopy) { continue; }
+                PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
+                [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted).AutoWrapText(true)
+                    .Text(FText::FromString(TEXT("Export reads Saved/Preferences/arcade.json each time. ")
+                        TEXT("It creates arcade-export.json beside it with both current settings and all other content unchanged. ")
+                        TEXT("It never overwrites a file.")))];
             }
             if (Action == EPreferenceAction::Save && Scene->PreferenceStore.Status() == EPreferenceFileStatus::Disabled)
             { continue; }
@@ -1471,7 +1494,8 @@ public:
                 {
                     const auto Pinned = WeakPanel.Pin();
                     return FSlateColor(Pinned && Pinned->Scene && (Pinned->Scene->PreferenceStore.HasError() ||
-                        (Pinned->ArcadeImport && !Pinned->ArcadeImport->bApplied)) ? LiveHud::Warning : LiveHud::Muted);
+                        (Pinned->ArcadeResult && Pinned->ArcadeResult->Outcome == EArcadeOutcome::Failed))
+                        ? LiveHud::Warning : LiveHud::Muted);
                 })
                 .Text_Lambda([WeakPanel]()
                 {
@@ -1484,7 +1508,7 @@ public:
     {
         using namespace LiveHud;
         ++SessionControlVersion;
-        ArcadeImport.Reset();
+        ArcadeResult.Reset();
         GridChoices->ClearChildren();
         ZoneChoices->ClearChildren();
         PreferenceControls->ClearChildren();
@@ -2105,9 +2129,12 @@ public:
     {
         using namespace LiveHud;
         Scene = InScene;
-        // Only interactive player windows have file access. Read on a guarded click, never on startup.
+        // Only interactive player windows have file access. Read staged JSON only on a guarded click.
         if (Scene->PreferenceStore.Status() != EPreferenceFileStatus::Disabled)
-        { ReadArcade = &Warhammer::LiveCore::ReadArcadePreferences; }
+        {
+            ReadArcade = &Warhammer::LiveCore::ReadArcadePreferences;
+            ExportCopy = &Warhammer::LiveCore::ExportArcadePreferences;
+        }
         ChildSlot
         [SNew(SDPIScaler).DPIScale_Lambda([this]() { return HudSize.Scale; })
         [SNew(SOverlay)
@@ -3089,8 +3116,9 @@ public:
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
         ++SessionControlVersion;
-        ArcadeImport.Reset();
+        ArcadeResult.Reset();
         ReadArcade = nullptr;
+        ExportCopy = nullptr;
         if (ReturnControls) { ReturnControls->ClearChildren(); }
         if (PreferenceControls) { PreferenceControls->ClearChildren(); }
         if (GridChoices) { GridChoices->ClearChildren(); }
@@ -3923,8 +3951,24 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     const auto CanLeave = [&]() { return Panel.CanReturnToStart(Version, *Binding); };
     TestFalse(TEXT("Only the Session tab can return"), CanLeave());
     using EPreference = SLiveCorePanel::EPreferenceAction;
+    using EOutcome = SLiveCorePanel::EArcadeOutcome;
     const auto& Prefs = Local.DisplayPreferences;
-    TestTrue(TEXT("Synthetic panels start without a file reader"), !Panel.ReadArcade);
+    TestTrue(TEXT("Synthetic panels start without Arcade file access"), !Panel.ReadArcade && !Panel.ExportCopy);
+    Panel.Page = SLiveCorePanel::EPage::Session;
+    Panel.ChangePreference(EPreference::ExportArcade, Version);
+    TestTrue(TEXT("A missing exporter blocks a valid control"), Panel.CanChangePreferences(Version) &&
+        !Panel.ArcadeResult && Prefs.bShowPhase && Prefs.bCycleOverlappingBases && Requests == 0);
+    Panel.Page = SLiveCorePanel::EPage::Orders;
+    int32 Exports = 0;
+    bool bRejectExport = false;
+    Warhammer::LiveCore::FDisplayPreferences Exported;
+    Panel.ExportCopy = [&](const Warhammer::LiveCore::FDisplayPreferences& Values, FString& Error)
+    {
+        ++Exports;
+        if (bRejectExport) { Error = TEXT("Copy already exists."); return false; }
+        Exported = Values;
+        return true;
+    };
     int32 Reads = 0;
     bool bReject = false;
     Warhammer::LiveCore::FDisplayPreferences Staged{true, false};
@@ -3938,10 +3982,12 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     };
     const auto Blocked = [&](const TCHAR* Reason)
     {
-        const int32 Before = Reads;
+        const int32 BeforeReads = Reads, BeforeExports = Exports;
         Panel.ChangePreference(EPreference::Phase, Version);
         Panel.ChangePreference(EPreference::ImportArcade, Version);
-        TestTrue(Reason, Prefs.bShowPhase && !Panel.CanChangePreferences(Version) && Reads == Before);
+        Panel.ChangePreference(EPreference::ExportArcade, Version);
+        TestTrue(Reason, Prefs.bShowPhase && !Panel.CanChangePreferences(Version) &&
+            Reads == BeforeReads && Exports == BeforeExports && Requests == 0);
     };
     Blocked(TEXT("The Action tab cannot change preferences"));
     Panel.Page = SLiveCorePanel::EPage::Session;
@@ -3994,12 +4040,36 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     TestEqual(TEXT("Off then on restarts even without a click in between"), Pick(), 1);
     TestEqual(TEXT("Re-enabled scene cycles"), Pick(), 0);
     Local.SelectedModel = 0;
+    TestEqual(TEXT("Cycle to the front before exporting"), Pick(), 1);
+    Panel.ChangePreference(EPreference::ExportArcade, Version);
+    TestTrue(TEXT("Export sends the live pair without an import or save"), Reads == 0 && Exports == 1 &&
+        Panel.PreferenceLabel(EPreference::ExportArcade).ToString() == TEXT("Export Arcade copy") &&
+        Panel.ArcadeResult && Panel.ArcadeResult->Outcome == EOutcome::Exported &&
+        Panel.PreferenceNotice().Contains(TEXT("Created arcade-export.json")) &&
+        !Exported.bShowPhase && Exported.bCycleOverlappingBases && !Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
+        Local.PreferenceStore.Status() == Warhammer::LiveCore::EPreferenceFileStatus::Disabled && Requests == 0);
+    TestEqual(TEXT("Export preserves the pick sequence"), Pick(), 0);
+    TestEqual(TEXT("Return to the front before retrying"), Pick(), 1);
+    bRejectExport = true;
+    Panel.ChangePreference(EPreference::ExportArcade, Version);
+    TestTrue(TEXT("A refused second export replaces success and leaves settings and edits alone"),
+        Reads == 0 && Exports == 2 && Panel.ArcadeResult && Panel.ArcadeResult->Outcome == EOutcome::Failed &&
+        Panel.PreferenceNotice().Contains(TEXT("Copy already exists.")) &&
+        !Prefs.bShowPhase && Prefs.bCycleOverlappingBases && Local.SelectedModel == 0 &&
+        Panel.DeploymentFields[0].End.X->GetText().ToString() == TEXT("3.") && Requests == 0);
+    TestEqual(TEXT("Failed export also preserves the pick sequence"), Pick(), 0);
     TestEqual(TEXT("Cycle back to the front before importing"), Pick(), 1);
     Panel.ChangePreference(EPreference::ImportArcade, Version);
-    TestTrue(TEXT("One click applies both settings in memory"), Reads == 1 && Panel.ArcadeImport &&
-        Panel.ArcadeImport->bApplied && Panel.PreferenceNotice().Contains(TEXT("No file written")) &&
+    TestTrue(TEXT("One click applies both settings in memory"), Reads == 1 && Panel.ArcadeResult &&
+        Panel.ArcadeResult->Outcome == EOutcome::Imported && Panel.PreferenceNotice().Contains(TEXT("No file written")) &&
         Prefs.bShowPhase && !Prefs.bCycleOverlappingBases &&
         Local.PreferenceStore.Status() == Warhammer::LiveCore::EPreferenceFileStatus::Disabled && Requests == 0);
+    bRejectExport = false;
+    Panel.ChangePreference(EPreference::ExportArcade, Version);
+    TestTrue(TEXT("Retry uses the changed switches and replaces import feedback"),
+        Reads == 1 && Exports == 3 && Exported.bShowPhase && !Exported.bCycleOverlappingBases &&
+        Prefs.bShowPhase && !Prefs.bCycleOverlappingBases && Panel.ArcadeResult &&
+        Panel.ArcadeResult->Outcome == EOutcome::Exported && Requests == 0);
     Staged = {false, true};
     Panel.ChangePreference(EPreference::ImportArcade, Version);
     TestTrue(TEXT("A second click reads the new pair"), Reads == 2 && !Prefs.bShowPhase && Prefs.bCycleOverlappingBases);
@@ -4007,12 +4077,12 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     bReject = true;
     Staged = {true, false};
     Panel.ChangePreference(EPreference::ImportArcade, Version);
-    TestTrue(TEXT("Failed read replaces success and discards partial values"), Reads == 3 && Panel.ArcadeImport &&
-        !Panel.ArcadeImport->bApplied && Panel.PreferenceNotice().Contains(TEXT("Synthetic error.")) &&
+    TestTrue(TEXT("Failed read replaces success and discards partial values"), Reads == 3 && Panel.ArcadeResult &&
+        Panel.ArcadeResult->Outcome == EOutcome::Failed && Panel.PreferenceNotice().Contains(TEXT("Synthetic error.")) &&
         !Prefs.bShowPhase && Prefs.bCycleOverlappingBases && Requests == 0);
     TestEqual(TEXT("Failed import leaves the pick sequence alone"), Pick(), 0);
     Panel.ChangePreference(EPreference::Overlap, Version);
-    TestTrue(TEXT("Editing clears import feedback"), !Panel.ArcadeImport &&
+    TestTrue(TEXT("Editing clears import feedback"), !Panel.ArcadeResult &&
         Panel.PreferenceNotice() == Local.PreferenceStore.Notice(Prefs));
     TestEqual(TEXT("Disabled scene selects the nearest"), Pick(), 1);
     TestEqual(TEXT("Repeated disabled scene pick"), Pick(), 1);
@@ -4044,10 +4114,16 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Panel.ChangePreference(EPreference::ImportArcade, Version);
     Panel.RefreshSessionControls();
     Panel.ChangePreference(EPreference::ImportArcade, Version);
-    TestTrue(TEXT("Rebuild retires import feedback and old callbacks without reading"), Reads == 4 && !Panel.ArcadeImport);
+    Panel.ChangePreference(EPreference::ExportArcade, Version);
+    TestTrue(TEXT("Rebuild retires import feedback and both old callbacks without file access"),
+        Reads == 4 && Exports == 3 && !Panel.ArcadeResult);
     Panel.ChangePreference(EPreference::Reset, Version);
     TestTrue(TEXT("Rebuild retains both settings and expires the old reset"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases);
+    Panel.ChangePreference(EPreference::ExportArcade, Panel.SessionControlVersion);
+    TestTrue(TEXT("New controls export the current pair"), Reads == 4 && Exports == 4 &&
+        !Exported.bShowPhase && !Exported.bCycleOverlappingBases && Panel.ArcadeResult && Requests == 0);
     Panel.ChangePreference(EPreference::Reset, Panel.SessionControlVersion);
+    TestTrue(TEXT("Reset clears export feedback"), !Panel.ArcadeResult);
     TestTrue(TEXT("Current reset restores both defaults without Core"), Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
         Panel.PreferenceLabel(EPreference::Phase).ToString().EndsWith(TEXT("On")) &&
         Panel.PreferenceLabel(EPreference::Overlap).ToString().EndsWith(TEXT("On")) && Requests == 0);
@@ -4074,6 +4150,8 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Local.Session->OnChanged.Unbind();
     Panel.Detach();
     Blocked(TEXT("Detached callbacks are harmless"));
+    TestTrue(TEXT("Detach drops both Arcade callbacks and feedback"),
+        !Panel.ReadArcade && !Panel.ExportCopy && !Panel.ArcadeResult && Panel.PreferenceNotice().IsEmpty());
     TestTrue(TEXT("Detached preference labels clear"), Panel.PreferenceLabel(EPreference::Phase).IsEmpty());
     return true;
 }
