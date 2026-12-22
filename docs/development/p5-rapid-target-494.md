@@ -102,6 +102,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5rapid2-client-executable.txt -Raw).T
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5rapid2-native.json) and [P5-RAPID2-V1 and V2](../plans/evidence/2026-12-22-p5rapid2-visible.json) passed. Reproduction is optional.
+
 ## P5-RAPID2-V1 — Review the vehicle
 
 1. Open as A after the 38 initial decisions. Check B’s turn, A acting, 13 placed models, one reserve, 4 CP and 0 VP each. Review the free decline and cancel. Check the paid review identifies A’s vehicle, the 1 CP payment and the pending placement limitation. Cancel.
