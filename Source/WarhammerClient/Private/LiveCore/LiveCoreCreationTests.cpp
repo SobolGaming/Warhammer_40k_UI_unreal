@@ -2766,6 +2766,7 @@ namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 bool LoadSecondTurnOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+bool LoadResolveTargets(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
@@ -3155,7 +3156,7 @@ bool FLiveCoreCleanseCopies494Test::RunTest(const FString&)
     return true;
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable, Cleanse, CleanseStart };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, SecondTurnGroup, ResolveTargets, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable, Cleanse, CleanseStart };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -3173,6 +3174,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bSingle = bDraw || bPunishment;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bSecondTurn = Path == EScoutReceipt::SecondTurnGroup;
+    const bool bResolve = Path == EScoutReceipt::ResolveTargets;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup || bSecondTurn;
     const bool bImpact = Path == EScoutReceipt::ImpactPair;
     const bool bTerror = Path == EScoutReceipt::TerrorPair;
@@ -3202,12 +3204,13 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 bWound ? LoadScoutWound(Test, Root, 4, Attack) : bAttackDie ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
                 bSave ? LoadSnapArmour(Test, Root, 4) :
                 bSecondTurn ? LoadSecondTurnOrder(Test, Root) :
+                bResolve ? LoadResolveTargets(Test, Root) :
                 bInPhase ? LoadInPhaseOrder(Test, Root, 2, bAssault) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase || bUnshakeable || bCleanse) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase || bResolve || bUnshakeable || bCleanse) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -3228,7 +3231,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
-        (bModes || bCard || bTargets || bCleanse) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
+        (bModes || bCard || bTargets || bCleanse || bResolve) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
     const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || (bInPhase && !bSecondTurn) || bSingle || bCard || bUnshakeable || bCleanse) ?
         TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
@@ -3396,10 +3399,85 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 !State.WeaponGroups->bOverwatchSnap && State.FiniteOptionLabel(Selection).Equals(Label, ESearchCase::CaseSensitive)))
             { return false; }
         }
+        else if (bResolve)
+        {
+            if (!Test.TestTrue(TEXT("Only B has a current target order"), Access::UsesPlayerBCredential(Client.Get()) &&
+                State.CurrentResolveTargets() && State.HasAvailableOption(Issued))) { return false; }
+        }
         else if (!Test.TestTrue(TEXT("B selects the group"), Access::UsesPlayerBCredential(Client.Get()) &&
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
+        if (bResolve)
+        {
+            using namespace Warhammer::LiveCore;
+            const auto Old = State.ResolveTargets;
+            const auto Members = FocusMembers(State, Selection);
+            Client->SelectOfferedOption(Selected);
+            Client->SubmitOption(State.Options[1 - Selection].Id);
+            if (!Test.TestTrue(TEXT("Inspection and IDs alone cannot send"), Members.Num() == (Selection == 0 ? 3 : 5) &&
+                FocusForModel(State, Members[0]) == Selection && !Client->SubmitResolveTarget(*Old, INDEX_NONE) &&
+                !Client->SubmitResolveTarget(*Old, 2) && Attempts.IsEmpty() && State.AcceptedActionCount == 0)) { return false; }
+            Client->Refresh();
+            if (!Test.TestTrue(TEXT("The pending read retires both controls"), !State.ResolveTargets && State.Options.IsEmpty() &&
+                FocusMembers(State, Selection).IsEmpty() && !Client->SubmitResolveTarget(*Old, Selection))) { return false; }
+            Access::ProjectionReply(Client.Get(), 200, Projection);
+            if (!Test.TestTrue(TEXT("A fresh copy at the same revision requires a fresh button"), State.CurrentResolveTargets() &&
+                !Client->SubmitResolveTarget(*Old, Selection) && Attempts.Num() == 1 && !Attempts[0].bMutation)) { return false; }
+            Attempts.Reset();
+            const auto Valid = State;
+            const auto Block = [&]()
+            {
+                Client->SelectOfferedOption(State.Options[Selection].Id);
+                const bool bBlocked = Test.TestTrue(TEXT("Binding drift blocks both focus and submission"),
+                    !State.CurrentResolveTargets() && !State.HasAvailableOption(Selected) &&
+                    State.FiniteOptionLabel(Selection).IsEmpty() && FocusMembers(State, Selection).IsEmpty() &&
+                    !Client->SubmitResolveTarget(*Valid.ResolveTargets, Selection) && Attempts.IsEmpty() &&
+                    Access::PendingBody(Client.Get()).IsEmpty());
+                State = Valid;
+                return bBlocked;
+            };
+            State.ResolveTargets.Reset();
+            if (!Block()) { return false; }
+            State.Options[1 - Selection].bRequiresResolveTarget = false;
+            if (!Block()) { return false; }
+            State.Options[Selection].OfferedUnit->ModelIds.Swap(0, 1);
+            if (!Block()) { return false; }
+            State.Options.Swap(0, 1);
+            if (!Block()) { return false; }
+            State.Options[Selection].Id = TEXT("different");
+            if (!Block()) { return false; }
+            State.Options[Selection].Label = TEXT("different");
+            if (!Block()) { return false; }
+            State.Models[Members[0]].PositionInches.X += 1;
+            if (!Block()) { return false; }
+            State.Models[Members[0]].OwnerPlayerId = TEXT("player-b");
+            if (!Block()) { return false; }
+            State.Models[Members[0]].PlacedUnitName.Reset();
+            if (!Block()) { return false; }
+            State.BattleTurn.Reset();
+            if (!Block()) { return false; }
+            State.PublicPoints->CommandB = 3;
+            if (!Block()) { return false; }
+            State.ViewerPlayerId = TEXT("player-a");
+            if (!Block()) { return false; }
+            State.RequestId = TEXT("old");
+            if (!Block()) { return false; }
+            State.SessionId = TEXT("different");
+            if (!Block()) { return false; }
+            ++State.ProjectionVersion;
+            if (!Block()) { return false; }
+            State.bHandoffPending = true;
+            if (!Block()) { return false; }
+            State.bCanReconcile = true;
+            if (!Block()) { return false; }
+            auto OtherGame = MakeShared<FLiveCoreResolveTargets>(*State.ResolveTargets);
+            OtherGame->GameId = TEXT("other-game");
+            State.ResolveTargets = OtherGame;
+            if (!Test.TestTrue(TEXT("Only the authenticated game may send"),
+                !Client->SubmitResolveTarget(*OtherGame, Selection) && Attempts.IsEmpty())) { return false; }
+            State = Valid;
+        }
         FLiveCoreUnshakeableReview Review;
         if (bUnshakeable)
         {
@@ -3791,7 +3869,15 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         if (!Test.TestTrue(TEXT("Stale projection cannot dispatch"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
         { return false; }
         State.ProjectionRevision = Before;
-        if (bUnshakeable)
+        if (bResolve)
+        {
+            const auto Delivery = State.ResolveTargets;
+            if (!Test.TestTrue(TEXT("Resolve exactly once, without sending a weapon group"),
+                Delivery && Client->SubmitResolveTarget(*Delivery, Selection) && !State.ResolveTargets &&
+                !Client->SubmitResolveTarget(*Delivery, Selection) && !Client->SubmitResolveTarget(*Delivery, 1 - Selection)))
+            { return false; }
+        }
+        else if (bUnshakeable)
         {
             if (!Test.TestTrue(TEXT("Confirm only once"), Review.Begin(State, Selected) && Review.Confirm(*Client) &&
                 !Review.Confirm(*Client) && !State.Unshakeable && !Review.IsCurrent(State))) { return false; }
@@ -4042,6 +4128,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondTurnOrderReceiptsTest,
 bool FLiveCoreSecondTurnOrderReceiptsTest::RunTest(const FString&)
 {
     return CheckScoutReceipt(*this, EScoutReceipt::SecondTurnGroup);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreResolveTargetReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.ResolveTargetReceipts494", CreationFlags)
+bool FLiveCoreResolveTargetReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::ResolveTargets, 0) &&
+        CheckScoutReceipt(*this, EScoutReceipt::ResolveTargets, 1);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,

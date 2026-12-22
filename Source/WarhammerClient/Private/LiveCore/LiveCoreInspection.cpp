@@ -244,7 +244,8 @@ bool CanFocusUnit(const FLiveCoreState& State)
     return CanInspect(State) && !State.bCanReconcile &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
         !State.RequestId.IsEmpty() &&
-        (State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+        (State.ResolveTargets ? State.CurrentResolveTargets() != nullptr :
+            State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
             State.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive) ||
             State.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive) ||
             State.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive));
@@ -256,16 +257,25 @@ TArray<int32> FocusMembers(const FLiveCoreState& State, int32 OptionIndex)
     if (!CanFocusUnit(State) || !State.Options.IsValidIndex(OptionIndex)) { return {}; }
     const auto& Option = State.Options[OptionIndex];
     if (!Option.bAvailable || !Option.OfferedUnit.IsSet() ||
+        Option.bRequiresResolveTarget != State.ResolveTargets.IsValid() ||
         ((State.HeroicCharge || Option.bRequiresHeroicCharge) && !State.CurrentHeroicCharge()) ||
         Option.OfferedUnit->Location != ELiveCoreUnitLocation::Battlefield) { return {}; }
 
+    // Only the current split-fire choice verifies the opposing card and every
+    // member. Friendly movement, shooting, Charge and Fight stay owner-bound.
     TArray<int32> Members;
     for (const FString& Id : Option.OfferedUnit->ModelIds)
     {
         const int32 Index = State.Models.IndexOfByPredicate([&](const FLiveCoreModel& Model)
         { return Model.Id.Equals(Id, ESearchCase::CaseSensitive); });
-        if (Index == INDEX_NONE || Members.Contains(Index) ||
-            !State.Models[Index].OwnerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive)) { return {}; }
+        if (Index == INDEX_NONE || Members.Contains(Index)) { return {}; }
+        const auto& Member = State.Models[Index];
+        if (const auto* Order = State.ResolveTargets.Get())
+        {
+            if (!Member.OwnerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+                !Member.PlacedUnitId.Equals(Order->Targets[OptionIndex].Id, ESearchCase::CaseSensitive)) { return {}; }
+        }
+        else if (!Member.OwnerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive)) { return {}; }
         Members.Add(Index);
     }
     return Members;

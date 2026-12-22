@@ -1,0 +1,225 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e9f52877ae68c093014638fb99e91113bbdbc519",
+  "criteria": "5cd5bb09e5943cc95c22b9629df84e01dde4c5de",
+  "runtimeSource": "e63cf51bef711ab55e1722fc6145d7658179e907",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009248775,
+    "executableSha256": "079aa9f86f06e372002935c678cb70b37c4fbf5b290a40bf60efd534324acd8c",
+    "inventory": {
+      "privatePath": ".local/development/p5resolve494-outside-copy.json",
+      "sha256": "052c995a6ef8bbadaf21372091159bcc1586c916d313a8269232b1b2b426dfe5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5resolve494-package-result.json",
+      "sha256": "2dfd235a019f2c3b0b1a215ee973865917217cca8d79fb25377a8d5b43f12eb5"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T093408Z-9c0e43a6/uat-stdout.log",
+      "sha256": "401d55acfe62065b3f50f78a527e5f1323b4b81a68508e6d9de480fb99574d60"
+    },
+    "startedUtc": "2026-12-22T09:34:08.2254472Z",
+    "finishedUtc": "2026-12-22T09:35:12.9530706Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5resolve494-offline.json",
+    "sha256": "76acaa2406e7955ce74b7512e9a18e484ed11634594189dd4ff2aff378624e93"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T093652Z-613060a8b7eb4bbbb5507c3ec51b16b0/result.json",
+        "sha256": "3ffe9c97dcbbaa92be70f671c8a87b37bb943d42320cc8af38ad4307ac40988b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T093702Z-fb2615a0733d48189ec33ce1330d86bb/result.json",
+        "sha256": "3834ccd30bc6fe8527cba6606a1dc645c0fb9fd07d29732f9982bae793c2578a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T093703Z-5c8e92d6c50744c6a1f1d438deb43685/receipt.json",
+        "sha256": "15bf61d087ad4f4c21122bd1e406e5f74b24d6c031145868b2af238998c6478c"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 352,
+      "report": {
+        "privatePath": ".local/development/p5resolve494-unit-20261222T093516Z/result.json",
+        "sha256": "cf86945b784cbe1a78f8c3814b49b7b9d21f8135682532700bc329d96019b6b2"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T093745Z-068d9779b8a8441fab25fa0bdd3fd223/result.json",
+        "sha256": "b7dff43950a284cb1f804a0013b64d707b16049f5862e1afcf0ed7351f85bced"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5resolve494-attach-result.json",
+        "sha256": "01ab3876a99ca4176ea0ffe331441e7c2ec47307144ce19a192ad92eba308eee"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T093734Z-3248eef313184380b72d55d59c4953e7/receipt.json",
+        "sha256": "7976f534b27c2622a1c82356bb871903a622b7d82f21875f55117785c683adfa"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T093806Z-3c5ba8061b474ffbbf755c4f51aad0c8/result.json",
+        "sha256": "3f206830fe85597554078dd73a6d0d34efbb526c011ba46259ce201ba25be9ed"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T093806Z-ac0470c33c9e44dc9e403abd0bbfacad/receipt.json",
+        "sha256": "c5aad2d41ce49b3e1ef218a93ba3c0c9d4da8bcfa2fc0b91f3cbf3666fe314a9"
+      }
+    },
+    "Resolve494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5resolve494-ingress-20261222T093900Z/result.json",
+        "sha256": "35557be3c3a7dce85d0881a50a96654dad8e7abb9c063c47fcebb7a5ebd357fb"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, chose Deep Strike first after split fire and checked the first hit reroll.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5resolve494-real-recovery-check.json",
+        "sha256": "5a315743948dd41899b71681d66cfc80667743c3c71ccde9bbcb8cf4eeb20c16"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T093849Z-73a42981265641558aa5017581e742da/receipt.json",
+        "sha256": "d341e7a19c17a54008860a158fa0448f4e17846c85f7ad9a32f6f312dad387bf"
+      },
+      "playerEventCheck": {
+        "privatePath": ".local/development/p5resolve494-native-deep-player.json",
+        "sha256": "c0683dfa87681f41f205b264b9ad816a6ed3ecfae0e927fccacdb3375a0b5472"
+      },
+      "eventSummary": {
+        "source": "e63cf51bef711ab55e1722fc6145d7658179e907",
+        "status": "PASS",
+        "observed": "B",
+        "target": "Deep Strike",
+        "faces": [
+          1,
+          5
+        ],
+        "firstDieBound": true,
+        "automaticGroup": true,
+        "commandsIncludingStart": 46
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1244,
+    "report": {
+      "privatePath": ".local/development/p5resolve494-verifier.json",
+      "sha256": "1759dd9ccbe7cc29206f7ab1b69213ab2cc6ecf363be60518f04557c35e5cd2c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1860,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5resolve494-code.md",
+      "sha256": "999b49ece3cae5ba039b3c1b49843e5b49362a626c1a2b9b5e2da2aa3ddeba85"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5resolve494-req.md",
+      "sha256": "76945121a63b229eb3e375a5837e6c6bf8542ad0d8c7ff720d607df4f7c6b4a7"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-target-order-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewaabfc0b": {
+    "runtimeSource": "aabfc0bcbae9840aec5cd4191fbebb2a473b7757",
+    "code": {
+      "privatePath": ".local/development/p5resolve494-initial-aabfc0b/p5resolve494-code.md",
+      "sha256": "825db4e94ba62cb89a1ff59733b08860264b8ace1241f78a75df5f10be3fe420"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5resolve494-initial-aabfc0b/p5resolve494-req.md",
+      "sha256": "25f9543d82f453ec84ecdc1f99bd6392cb12a5983f0e4d297b13b34d5a210ee0"
+    },
+    "result": "CODE requested changes for truncated target lists and mismatched model maps. Requirements passed."
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0. Two targets after the round-two split declaration. The checks stop at the first hit reroll. Subsequent combat, richer reroll details, other target configurations and Linux remain outside this increment.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T093703Z-5c8e92d6c50744c6a1f1d438deb43685/stderr.log",
+        "sha256": "35ad31ad4be9940235add0561aa67d02fc502ced531101010f5fdf62b13840e8"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T093734Z-3248eef313184380b72d55d59c4953e7/stderr.log",
+        "sha256": "41dea0029e890dcd7eea48098b6e85fa43fbb53fe1d500c568fc5d9e4251d63e"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T093806Z-ac0470c33c9e44dc9e403abd0bbfacad/stderr.log",
+        "sha256": "b221835e8bc4e6c8845dfcf474f0e09801e56468a69aec8bac59002c996fa687"
+      }
+    }
+  },
+  "supplementaryReader": {
+    "firstAttempt": "Missing local player environment before any GET. Restarted the read-only reader after Attach. No commands or gameplay repeated.",
+    "script": {
+      "privatePath": ".local/development/p5resolve494-deep-reader.py",
+      "sha256": "34f35f2efc1b535f1c0abc6847562b5b58d04ec511f3c1c08496df1def6651e0"
+    },
+    "scope": "GET B metadata after setup command 43, then B projection and B events after 46 including start on the same disposable game. No mutations."
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T093849Z-73a42981265641558aa5017581e742da/stderr.log",
+      "sha256": "60ce4e381d6ff2d545f102599cf34b4727a8f69a1e22bd5e9b8be3d7f22a6282"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

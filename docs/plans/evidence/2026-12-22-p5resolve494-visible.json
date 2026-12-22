@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e9f52877ae68c093014638fb99e91113bbdbc519",
+  "criteria": "5cd5bb09e5943cc95c22b9629df84e01dde4c5de",
+  "runtimeSource": "e63cf51bef711ab55e1722fc6145d7658179e907",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009248775,
+    "executableSha256": "079aa9f86f06e372002935c678cb70b37c4fbf5b290a40bf60efd534324acd8c",
+    "inventory": {
+      "privatePath": ".local/development/p5resolve494-outside-copy.json",
+      "sha256": "052c995a6ef8bbadaf21372091159bcc1586c916d313a8269232b1b2b426dfe5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5resolve494-package-result.json",
+      "sha256": "2dfd235a019f2c3b0b1a215ee973865917217cca8d79fb25377a8d5b43f12eb5"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "e4ca60b8b8d1223b882f3196b6f85ddbc2cc6ec4",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5resolve494-visible-20261222T094922Z-5bfe5e003ebc4f528f01e6586d759a41/result.json",
+    "sha256": "02b7ec343e6bbc40c7da5989ca974809402bb54be83bb0b2a507fdfc1a0e006c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T09:49:22.2768954Z",
+    "finishedUtc": "2026-12-22T09:50:58.7326137Z",
+    "gameLifetimeSeconds": 94.1294411,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p5resolve494-visible-captures/index.json",
+      "sha256": "e11699b259a01358706dbc6d515f0ee1d5821c6947396f8d604cd72db436246c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5resolve494-screen-verify.json",
+    "sha256": "2026ac72494ce262c78e13b192c86a2bc022903d496a0f05e03b7220c9bef766"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5resolve494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T09:51:03.7169506Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5resolve494-visible-20261222T094922Z-5bfe5e003ebc4f528f01e6586d759a41/native.log",
+    "sha256": "506e93ccc120b1bf3a8cbc0530afb558d5812734d8c662250cc12810d2ecbf35"
+  },
+  "closeMarkers": 1,
+  "P5-MATRIX3-V1": "At B’s round-two Shooting choice, Show on board highlighted exactly the three Deep Strike models, then the five Scouts. The inspector agreed with each card. Refresh cleared the highlight. The privacy curtains hid the board, A waited without B’s controls and B regained both choices at revision 370. Both histories still had 44 decisions.",
+  "P5-MATRIX3-V2": "I submitted the second option once to resolve Scouts first. Session showed one accepted and committed command with HTTP 200. After another handoff to A and back, A still waited and B retained the unanswered Command Re-roll at revision 377. Both histories confirmed decision 45, the automatic rifle at (1, 17) and two hit rolls of 6. All 14 models were undamaged and each side had 4 CP and 0 VP. The generic reroll panel did not show the die faces.",
+  "limits": "Windows x64, opt-in Core 49.4.0. Two targets after the round-two split declaration. The checks stop at the first hit reroll. Subsequent combat, richer reroll details, other target configurations and Linux remain outside this increment."
+}

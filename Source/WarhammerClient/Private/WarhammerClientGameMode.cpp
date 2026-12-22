@@ -595,6 +595,7 @@ public:
                     { return FText::FromString(V.FuryReaction->DistanceInches > 0 ? TEXT("Surge target") : TEXT("Goaded to Fury")); }
                     if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
                     if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
+                    if (V.CurrentResolveTargets()) { return FText::FromString(TEXT("Which target resolves first?")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
@@ -928,6 +929,8 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedScoutArmour:
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedResolveTargets:
+                            return FText::FromString(TEXT("Cannot verify both declared targets. Refresh to check the current order choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
                             return FText::FromString(TEXT("Cannot verify these shooting groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
@@ -985,6 +988,10 @@ public:
                                 {
                                     return FText::FromString(TEXT("Submit now sends your choice immediately. Disabled Fall Back choices are unsupported. This editor handles A's ordinary round-two ground move with one vehicle per side."));
                                 }
+                            }
+                            if (Value.CurrentResolveTargets())
+                            {
+                                return FText::FromString(TEXT("Your Scouts declared attacks against both enemy units. Show on board highlights a unit. Submit now tells Core to resolve attacks against that unit first."));
                             }
                             if (Value.WeaponGroups.IsSet())
                             {
@@ -1909,7 +1916,8 @@ public:
                     [SNew(STextBlock).AutoWrapText(true).Font(Font(12, true)).ColorAndOpacity(Ice)
                         .WrappingPolicy(Option.bShowShootingUnitId ? ETextWrappingPolicy::AllowPerCharacterWrapping :
                             ETextWrappingPolicy::DefaultWrapping)
-                        .Text(FText::FromString(Option.bShowShootingUnitId ? State().FiniteOptionLabel(Index) : Option.Label))]
+                        .Text(FText::FromString(Option.bShowShootingUnitId || Option.bRequiresResolveTarget
+                            ? State().FiniteOptionLabel(Index) : Option.Label))]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)
                     [SNew(STextBlock).AutoWrapText(true).Font(Font(10)).ColorAndOpacity(Mint)
                         .Text_Lambda([this, Detail, Index, bPlaced]()
@@ -1938,6 +1946,25 @@ public:
                         EReserveSurface::Action, EditorVersion)
                     [Label(TEXT("Inspect reserve"), 10, Ice, true)]];
             }
+        }
+        if (State().ResolveTargets || Option.bRequiresResolveTarget)
+        {
+            const TWeakPtr<const FLiveCoreResolveTargets> Delivery = State().ResolveTargets;
+            TSharedPtr<SButton> Resolve;
+            Buttons->AddSlot().FillWidth(1)
+            [SAssignNew(Resolve, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+                .IsEnabled(State().CurrentResolveTargets() != nullptr)
+                .OnClicked_Lambda([this, Delivery, Index, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        EditorProjection == State().ProjectionVersion && Offer)
+                    { Scene->Session->SubmitResolveTarget(*Offer, Index); }
+                    return FReply::Handled();
+                })
+                [Label(TEXT("Submit now"), 10, Ink, true)]];
+            ConsumeDoubleClicks(*Resolve);
+            return;
         }
         if (State().HeroicCharge || Option.bRequiresHeroicCharge)
         {

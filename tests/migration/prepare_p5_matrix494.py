@@ -239,8 +239,7 @@ def end_and_reply(queue, old, view, units, current, following, target_counts):
     return declaration(queue, following, view, units, target_counts)
 
 
-def accepted_pools(queue, phase, recorded, choices):
-    request, result = recorded["request"], recorded["result"]
+def declaration_body(request, choices):
     proposal = request["payload"]["proposal_request"]
     # The opening event digest binds this proposal to the validated 15-pair offer.
     shots, pools = [], []
@@ -261,6 +260,12 @@ def accepted_pools(queue, phase, recorded, choices):
             "source_decision_result_id", "visibility_cache_key")
     body = dict({k: proposal[k] for k in keys}, proposal_request_id=request["request_id"], player_id=B,
                 firing_deck_selection=None, declarations=shots)
+    return body, pools
+
+
+def accepted_pools(queue, phase, recorded, choices):
+    request, result = recorded["request"], recorded["result"]
+    body, pools = declaration_body(request, choices)
     ids = dict(request_id=request["request_id"], result_id=result["result_id"])
     same(result, dict(ids, actor_id=B, decision_type=late.DECLARE, selected_option_id=ow.SUBMIT, payload=body),
          "wrong rifle, bearer or target in declaration")

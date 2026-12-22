@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 645, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 648, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MATRIX3 — Choose which of two enemy units resolves first after split fire
+
+[PR #164](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/164) merged at 2026-12-22 09:25:28 UTC as `e9f52877ae68c093014638fb99e91113bbdbc519`. Branch `codex/p5-target-order-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Explain B’s choice of the first enemy to resolve after the round-two split. Show the two placed units by name and count in Core’s order. Check the offer, interaction, visible models, player and sequence together. Keep both options unselected.
+- [x] Let B inspect either enemy on the board without submitting or changing the current offer. Keep normal friendly-unit focus elsewhere. Discard stale controls and never show B’s actions as A.
+- [x] Submit exactly one chosen option. Core selects the sole weapon group and rolls both hit dice. Do not answer the reroll. Verify both target choices across two independent games.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game choosing Deep Strike first.
+- [x] **P5-MATRIX3-V1 — Inspect both targets.** [Prepare an independent split declaration](../development/p5-target-order-494.md#dedicated-game). Show each enemy, check labels and counts, refresh, hand off to A and back and compare the unchanged histories.
+- [x] **P5-MATRIX3-V2 — Choose Scouts.** Submit B’s second option once. Check the accepted command and following reroll, then [verify both histories](../development/p5-target-order-494.md#p5-matrix3-v2--choose-scouts). Leave that decision unanswered.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-target-order-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Two targets after the round-two split declaration. The checks stop at the first hit reroll. Subsequent combat, richer reroll details, other target configurations and Linux remain outside this increment.
+
+### Windows verification
+
+[PR #165](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/165) uses runtime `e63cf51bef711ab55e1722fc6145d7658179e907` on Windows x64 with UE 5.8.3. Review of `aabfc0b` found that deleting both the target and its option or omitting the same member from both model lists could expose an unverified generic action. The repair checks target counts, interaction candidates, board references and the independently issued unit cards. Regression cases retain valid alternative pairs and reject these damaged offers. The earlier build passed its existing tests but did not proceed to live gameplay. Codex verified [all 1860 automated checks and both independent reviews](evidence/2026-12-22-p5resolve494-native.json) on 2026-12-22 UTC. In a fresh match, Unreal chose Deep Strike first, verified A’s waiting view and returned to B’s unanswered Command Re-roll. An additional read-only check of B’s public events verified the Deep Strike target, the automatic rifle group, hit dice 1 and 5, and the first die’s connection to the reroll prompt. The Scouts check uses both histories. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. The earlier build repeated the E02 C4701 warnings. They did not recur in the incremental rebuild. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,248,775 bytes. The executable SHA-256 is `079aa9f86f06e372002935c678cb70b37c4fbf5b290a40bf60efd534324acd8c`. After the [dedicated game setup](../development/p5-target-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5resolve494\e63cf51\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-MATRIX3-V1 and P5-MATRIX3-V2 passed](evidence/2026-12-22-p5resolve494-visible.json) using Computer Use from 09:49:22 to 09:50:58 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `e63cf51` at checkpoint `e4ca60b` with a separate Core 49.4.0 host. At B’s round-two Shooting choice, Show on board highlighted exactly the three Deep Strike models, then the five Scouts. The inspector agreed with each card. Refresh cleared the highlight. The privacy curtains hid the board, A waited without B’s controls and B regained both choices at revision 370. Both histories still had 44 decisions. I submitted the second option once to resolve Scouts first. Session showed one accepted and committed command with HTTP 200. After another handoff to A and back, A still waited and B retained the unanswered Command Re-roll at revision 377. Both histories confirmed decision 45, the automatic rifle at (1, 17) and two hit rolls of 6. All 14 models were undamaged and each side had 4 CP and 0 VP. The generic reroll panel did not show the die faces. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P3-OWN1 — Distinguish the players’ models on the battlefield
 

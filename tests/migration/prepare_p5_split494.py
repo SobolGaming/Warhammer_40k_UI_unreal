@@ -34,17 +34,23 @@ def require(ok, reason):
         raise SystemExit(f"P5 split fire failed - {reason}")
 
 
-def shot_order(proposal, models, declarations, viewer):
-    # Both histories must show B's issued order. A may have a different inventory
-    # order and different copy IDs, so compare only public positions and targets.
+def rifles(proposal, models):
     picks = {}
     for weapon in proposal["available_weapons"]:
         point = models[weapon["model_instance_id"]]["pose"]["position"]
         xy = (point["x_inches"], point["y_inches"])
         if xy in SHOTS:
             picks[weapon["weapon_instance_id"]] = xy
+    require(len(picks) == 2 and set(picks.values()) == SHOTS.keys(), "wrong split rifles")
+    return picks
+
+
+def shot_order(proposal, models, declarations, viewer):
+    # Both histories must show B's issued order. A may have a different inventory
+    # order and different copy IDs, so compare only public positions and targets.
+    picks = rifles(proposal, models)
     copies = [shot["weapon_instance_id"] for shot in declarations]
-    require(len(copies) == len(picks) == 2 and set(copies) == picks.keys() and set(picks.values()) == SHOTS.keys()
+    require(len(copies) == 2 and set(copies) == picks.keys()
             and (viewer != B or copies == list(picks)), "wrong split rifles, copies or order")
     return [(key, SHOTS[picks[key]]) for key in copies], [picks[key] for key in copies]
 
@@ -76,7 +82,7 @@ def unanswered(view, issued):
 
 
 def verify(session, checkpoint):
-    orders = {}
+    orders, pages = {}, {}
     for viewer in matrix.PLAYERS:
         old = checkpoint["pages"][viewer]
         row, view, events = matrix.snapshot(session, viewer, old, RESOLVE)
@@ -93,7 +99,10 @@ def verify(session, checkpoint):
         matrix.accepted_pools(queue, phase, record, choices)
         unanswered(view, take(queue, "decision_requested"))
         require(not queue, "extra events after split fire")
+        snapshot = matrix.digest([row, view])
+        pages[viewer] = dict(history=matrix.digest([old, snapshot, events]), snapshot=snapshot)
     same(orders[A], orders[B], "players disagree on declaration order")
+    return pages
 
 
 def read(stage, path, *, initial=False):
@@ -115,6 +124,12 @@ def read(stage, path, *, initial=False):
     print("Both histories confirm 43 decisions. B has 15 pairs, two legal against Scouts and five against Deep Strike.")
 
 
+def prepare(path, reply):
+    readers = dict(shoot=partial(late.main, points=POINTS), declaration=partial(late.main, counts=A_COUNTS),
+                   reply=reply)
+    setup.main(["--prepare", str(path)], points=POINTS, readers=readers)
+
+
 def main(argv=None):
     parser = opening.Parser(description=__doc__, allow_abbrev=False)
     modes = parser.add_mutually_exclusive_group(required=True)
@@ -124,9 +139,7 @@ def main(argv=None):
     require(len(paths) == 1, "expected one private receipt")
     path, = paths
     if stage == "prepare":
-        readers = dict(shoot=partial(late.main, points=POINTS), declaration=partial(late.main, counts=A_COUNTS),
-                       reply=lambda args: read("reply", path, initial=True))
-        setup.main(["--prepare", str(path)], points=POINTS, readers=readers)
+        prepare(path, lambda args: read("reply", path, initial=True))
     else:
         read(stage, path)
 
