@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 646, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 647, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Explain B’s choice of the first enemy to resolve after the round-two split. Show the two placed units by name and count in Core’s order. Check the offer, interaction, visible models, player and sequence together. Keep both options unselected.
-- [ ] Let B inspect either enemy on the board without submitting or changing the current offer. Keep normal friendly-unit focus elsewhere. Discard stale controls and never show B’s actions as A.
-- [ ] Submit exactly one chosen option. Core selects the sole weapon group and rolls both hit dice. Do not answer the reroll. Verify both target choices across two independent games.
+- [x] Explain B’s choice of the first enemy to resolve after the round-two split. Show the two placed units by name and count in Core’s order. Check the offer, interaction, visible models, player and sequence together. Keep both options unselected.
+- [x] Let B inspect either enemy on the board without submitting or changing the current offer. Keep normal friendly-unit focus elsewhere. Discard stale controls and never show B’s actions as A.
+- [x] Submit exactly one chosen option. Core selects the sole weapon group and rolls both hit dice. Do not answer the reroll. Verify both target choices across two independent games.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game choosing Deep Strike first.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game choosing Deep Strike first.
 - [ ] **P5-MATRIX3-V1 — Inspect both targets.** [Prepare an independent split declaration](../development/p5-target-order-494.md#dedicated-game). Show each enemy, check labels and counts, refresh, hand off to A and back and compare the unchanged histories.
 - [ ] **P5-MATRIX3-V2 — Choose Scouts.** Submit B’s second option once. Check the accepted command and following reroll, then [verify both histories](../development/p5-target-order-494.md#p5-matrix3-v2--choose-scouts). Leave that decision unanswered.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-target-order-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Two targets after the round-two split declaration. The checks stop at the first hit reroll. Subsequent combat, richer reroll details, other target configurations and Linux remain outside this increment.
+
+### Windows verification
+
+[PR #165](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/165) uses runtime `e63cf51bef711ab55e1722fc6145d7658179e907` on Windows x64 with UE 5.8.3. Review of `aabfc0b` found that deleting both the target and its option or omitting the same member from both model lists could expose an unverified generic action. The repair checks target counts, interaction candidates, board references and the independently issued unit cards. Regression cases retain valid alternative pairs and reject these damaged offers. The earlier build passed its existing tests but did not proceed to live gameplay. Codex verified [all 1860 automated checks and both independent reviews](evidence/2026-12-22-p5resolve494-native.json) on 2026-12-22 UTC. In a fresh match, Unreal chose Deep Strike first, verified A’s waiting view and returned to B’s unanswered Command Re-roll. An additional read-only check of B’s public events verified the Deep Strike target, the automatic rifle group, hit dice 1 and 5, and the first die’s connection to the reroll prompt. The Scouts check uses both histories. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. The earlier build repeated the E02 C4701 warnings. They did not recur in the incremental rebuild. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,248,775 bytes. The executable SHA-256 is `079aa9f86f06e372002935c678cb70b37c4fbf5b290a40bf60efd534324acd8c`. After the [dedicated game setup](../development/p5-target-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5resolve494\e63cf51\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-OWN1 — Distinguish the players’ models on the battlefield
 
