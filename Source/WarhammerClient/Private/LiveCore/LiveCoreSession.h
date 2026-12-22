@@ -1070,10 +1070,10 @@ struct FLiveCoreShootingDie
     TArray<FLiveCoreShootingOffer::FPlacedMember> Board;
 };
 
-// Optional captions for a single viewer's five issued model choices.
+// Optional captions for the current defender's issued model choices.
 struct FLiveCoreShootingAllocation
 {
-    FString GameId, UnitName, Title, Summary;
+    FString GameId, UnitId, UnitName, Title, Summary;
     TArray<FString> ModelIds, Labels;
     TSharedPtr<const FLiveCoreBattleTurn> Turn;
     TArray<FLiveCoreShootingOffer::FPlacedMember> Board;

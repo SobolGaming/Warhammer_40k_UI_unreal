@@ -7669,12 +7669,18 @@ TSharedPtr<const FLiveCoreHeroicCharge> Read(const FRow& View, const FRow& Pendi
 
 namespace ScoutChoice
 {
-enum class EVolley { Overwatch, Opening, Reply };
+enum class EVolley { Overwatch, Opening, Reply, DeepStrikeReply };
 constexpr const TCHAR* Decision = TEXT("select_damage_allocation_model");
 constexpr const TCHAR* Shooter = TEXT("army-beta:scout-redeploy-unit");
 constexpr const TCHAR* Target = TEXT("army-alpha:scout-redeploy-unit");
 constexpr const TCHAR* Rifle = TEXT("core-bolt-rifle:standard");
 constexpr const TCHAR* SequencePrefix = TEXT("out-of-phase-attack-sequence:");
+
+const TCHAR* Defenders(EVolley Volley)
+{
+    if (Volley == EVolley::DeepStrikeReply) { return ScoutDeepStrikeId; }
+    return Volley == EVolley::Opening ? Shooter : Target;
+}
 
 // Only history establishes the preceding declaration and decision. The
 // current die carries its own original result and any replacement.
@@ -7686,7 +7692,8 @@ bool Save(EVolley Volley, const TSharedPtr<FJsonObject>& Payload, const FLiveCor
     const TCHAR* Attacker = bOpening ? TEXT("player-a") : TEXT("player-b");
     const TCHAR* Defender = bOpening ? TEXT("player-b") : TEXT("player-a");
     const TCHAR* FiringUnit = bOpening ? Target : Shooter;
-    const TCHAR* DefendingUnit = bOpening ? Shooter : Target;
+    const TCHAR* DefendingUnit = Defenders(Volley);
+    const int64 LastPool = bOpening ? 4 : Volley == EVolley::Reply ? 0 : 1;
     const TCHAR* Prefix = Result.bInPhase ? TEXT("attack-sequence:") : SequencePrefix;
     const auto Attack = Object(Payload, TEXT("attack_context"));
     const auto Die = Object(Payload, TEXT("save_die"));
@@ -7709,9 +7716,8 @@ bool Save(EVolley Volley, const TSharedPtr<FJsonObject>& Payload, const FLiveCor
         !ScoringAlias(Weapon, TEXT("weapon-instance:")) || !String(Attack, TEXT("attacker_model_instance_id"), Bearer) ||
         !String(Attack, TEXT("sequence_id"), Sequence) || !Sequence.StartsWith(Prefix, ESearchCase::CaseSensitive) ||
         !SafeId(Sequence.Mid(FCString::Strlen(Prefix))) ||
-        !Revision(Attack, TEXT("pool_index"), Pool) || Pool > (Result.bInPhase ? 4 : 1) ||
-        !Revision(Attack, TEXT("attack_index"), Index) || Index > (Result.bInPhase ? 998 : 1) ||
-        (Volley == EVolley::Reply && (Pool != 0 || Index > 1)) ||
+        !Revision(Attack, TEXT("pool_index"), Pool) || Pool > LastPool ||
+        !Revision(Attack, TEXT("attack_index"), Index) || Index > (bOpening ? 998 : 1) ||
         !MatchesInteger(Attack, TEXT("generated_hit_index"), 0) || !String(Attack, TEXT("attack_context_id"), ContextId) ||
         !Exact(ContextId, FString::Printf(TEXT("%s:pool-%03d:attack-%03d"), *Sequence,
             static_cast<int32>(Pool + 1), static_cast<int32>(Index + 1))) ||
@@ -7983,10 +7989,11 @@ TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(ScoutChoice::EVolley Vo
     bool bWounded = true;
     FLiveCoreScoutAllocation Result;
     const bool bInPhase = Volley != EVolley::Overwatch;
-    const bool bReply = Volley == EVolley::Reply;
+    const bool bDeep = Volley == EVolley::DeepStrikeReply;
+    const bool bReply = Volley == EVolley::Reply || bDeep;
     const TCHAR* Defender = Volley == EVolley::Opening ? TEXT("player-b") : TEXT("player-a");
-    const TCHAR* Unit = Volley == EVolley::Opening ? Shooter : Target;
-    const int32 Count = Volley == EVolley::Opening ? Options.Num() : 5;
+    const TCHAR* Unit = Defenders(Volley);
+    const int32 Count = Volley == EVolley::Opening ? Options.Num() : bDeep ? 3 : 5;
     TSharedPtr<FJsonObject> Reroll;
     if (!Models || Game.IsEmpty() || !IsString(Projection, TEXT("game_id"), *Game) ||
         !Exact(State.ViewerPlayerId, Defender) || !Exact(State.RequestType, Decision) ||
@@ -8071,20 +8078,27 @@ TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(ScoutChoice::EVolley Vo
 // leaves all issued labels intact, including the original model IDs.
 bool MatchesShootingAllocation(const FLiveCoreState& State, const FLiveCoreShootingAllocation& Offer)
 {
+    const bool bDeep = Exact(Offer.UnitId, ScoutDeepStrikeId);
+    const int32 Count = bDeep ? 3 : 5;
     if (!MatchesShootingTurn(State, Offer.Turn, TEXT("player-a"), ScoutChoice::Decision) ||
         State.ScoutAllocation || State.ShootingDie || !State.BoardBoundsInches.bIsValid ||
-        !ScoutArrivalBoard(State, Offer.Board) || !Exact(Offer.UnitName, TEXT("CORE Intercessor-like Infantry")) ||
-        State.Options.Num() != 5 || Offer.ModelIds.Num() != 5 || Offer.Labels.Num() != 5) { return false; }
+        !ScoutArrivalBoard(State, Offer.Board) || (!bDeep && !Exact(Offer.UnitId, ScoutChoice::Target)) ||
+        !Exact(Offer.UnitName, bDeep ? TEXT("CORE Deep Strike Unit") : TEXT("CORE Intercessor-like Infantry")) ||
+        State.Options.Num() != Count || Offer.ModelIds.Num() != Count || Offer.Labels.Num() != Count) { return false; }
     for (const auto& Model : State.Models)
     {
         const int32 Starting = Exact(Model.PlacedUnitId, TEXT("army-alpha:strategic-reserve-unit")) ? 12 : 2;
-        if (!Model.Wounds || Model.Wounds->Starting != Starting || Model.Wounds->Remaining != Starting) { return false; }
-        if (!Exact(Model.PlacedUnitId, ScoutChoice::Target)) { continue; }
+        // When Scouts resolved first, their damage does not change the three Deep Strike choices.
+        const bool bOtherScouts = bDeep && Exact(Model.PlacedUnitId, ScoutChoice::Target);
+        if (!Model.Wounds || Model.Wounds->Starting != Starting ||
+            (Model.Wounds->Remaining != Starting && !(bOtherScouts && Model.Wounds->Remaining == 1))) { return false; }
+        if (!Exact(Model.PlacedUnitId, Offer.UnitId)) { continue; }
         const auto& Position = Model.PositionInches;
-        if (!Exact(Model.PlacedUnitName, Offer.UnitName) || Position.Z != 0.0 ||
+        if (!Exact(Model.PlacedUnitName, Offer.UnitName) ||
+            !Offer.ModelIds.ContainsByPredicate([&](const FString& Id) { return Exact(Model.Id, Id); }) || Position.Z != 0.0 ||
             !State.BoardBoundsInches.IsInsideOrOn(FVector2D(Position.X, Position.Y))) { return false; }
     }
-    for (int32 I = 0; I < 5; ++I)
+    for (int32 I = 0; I < Count; ++I)
     {
         const auto& Option = State.Options[I];
         if (!Option.bAvailable || !Exact(Option.Id, Offer.ModelIds[I]) || !Exact(Option.Label, Option.Id)) { return false; }
@@ -8097,10 +8111,15 @@ TSharedPtr<const FLiveCoreShootingAllocation> ReadShootingAllocation(const TShar
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
 {
     if (!State.BattleTurn || !SafeId(Game) || !SafeId(State.SessionId) || State.Models.Num() != 14) { return {}; }
-    auto Choice = ScoutAllocationOffer(ScoutChoice::EVolley::Reply, View, Request, Models, Options, Game, State);
+    // Both attack copies, the group, the current context and all recipients must agree.
+    const auto Attack = Object(Object(Request, TEXT("payload")), TEXT("attack_context"));
+    const bool bDeep = IsString(Attack, TEXT("target_unit_instance_id"), ScoutDeepStrikeId);
+    const auto Volley = bDeep ? ScoutChoice::EVolley::DeepStrikeReply : ScoutChoice::EVolley::Reply;
+    auto Choice = ScoutAllocationOffer(Volley, View, Request, Models, Options, Game, State);
     if (!Choice) { return {}; }
     auto Offer = MakeShared<FLiveCoreShootingAllocation>();
     Offer->GameId = Game;
+    Offer->UnitId = ScoutChoice::Defenders(Volley);
     Offer->Turn = State.BattleTurn;
     Offer->ModelIds = MoveTemp(Choice->ModelIds);
     Offer->Labels = MoveTemp(Choice->Labels);
@@ -8108,12 +8127,12 @@ TSharedPtr<const FLiveCoreShootingAllocation> ReadShootingAllocation(const TShar
     {
         Offer->Board.Add(FLiveCoreShootingOffer::FPlacedMember{
             Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
-        if (Exact(Model.PlacedUnitId, ScoutChoice::Target)) { Offer->UnitName = Model.PlacedUnitName; }
+        if (Exact(Model.PlacedUnitId, Offer->UnitId)) { Offer->UnitName = Model.PlacedUnitName; }
     }
     if (!MatchesShootingAllocation(State, *Offer)) { return {}; }
-    Offer->Title = TEXT("Choose a defending Scout");
-    Offer->Summary = Offer->UnitName +
-        TEXT("\n\nChoose one Scout by board position in inches. Submit now sends your choice to Core to resolve the save.");
+    Offer->Title = bDeep ? TEXT("Choose a Deep Strike model") : TEXT("Choose a defending Scout");
+    Offer->Summary = Offer->UnitName + (bDeep ? TEXT("\n\nChoose one model") : TEXT("\n\nChoose one Scout")) +
+        TEXT(" by board position in inches. Submit now sends your choice to Core to resolve the save.");
     return Offer;
 }
 
