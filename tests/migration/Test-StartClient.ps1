@@ -137,6 +137,15 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=49.4.0"')) 'Editor did not select the requested wire profile'
     Assert-True ($probe.CoreVersion -ceq '49.4.0' -and $probe.Mode -eq 'Managed' -and $probe.StopCalls -eq 1) 'Opt-in Editor host profile or cleanup changed'
 
+    foreach ($selection in @(
+        @{ EngineRoot = $engine; CoreVersion = '49.5.0' }
+        @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = '49.5.0' }
+        @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = '49.5.0'; DelayedSpectator = $true }
+    )) {
+        $probe = Invoke-LauncherCase $selection @{} '49.5.0'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Standalone Core profile reached a helper or client'
+    }
+
     $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; DelayedSpectator = $true }
     Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"')) 'Unexpected spectator Editor arguments'
     Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
