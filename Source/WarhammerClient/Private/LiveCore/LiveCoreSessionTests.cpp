@@ -11065,6 +11065,20 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
         { return false; }
         const FString Original = Client->PendingCommand->Body;
         const bool bRejected = Case == EReply::Recorded || Case == EReply::Rejected;
+        const FString OriginalId = Client->PendingCommand->Id;
+        const auto ReplyBody = [&](EReply Kind)
+        {
+            const int32 Revision = Kind == EReply::NoAdvance || Kind == EReply::Rejected ? 83 : 91;
+            for (const auto& Row : {Meta, Checkpoint}) { Row->SetNumberField(TEXT("session_revision"), Revision); }
+            Lifecycle->SetStringField(TEXT("pending_request_id"), Kind == EReply::WrongRequest ? Offer->RequestId : NextId);
+            Meta->SetStringField(TEXT("server_contract_version"), Kind == EReply::WrongProfile ? TEXT("49.3.0") : TEXT("49.4.0"));
+            Meta->SetStringField(TEXT("game_id"), Kind == EReply::WrongGame ? TEXT("other") : TEXT("game-1"));
+            Receipt->SetStringField(TEXT("command_id"), OriginalId);
+            Receipt->SetBoolField(TEXT("accepted"), !bRejected);
+            Receipt->SetBoolField(TEXT("committed"), Kind != EReply::Rejected);
+            Receipt->SetStringField(TEXT("outcome_code"), bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"));
+            return Serialize(Receipt.ToSharedRef());
+        };
         if (Case == EReply::Transport) { Client->HandleCommandReply(503, FString()); }
         else if (Case == EReply::Bare)
         {
@@ -11073,31 +11087,45 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
         }
         else
         {
-            const int32 Revision = Case == EReply::NoAdvance || Case == EReply::Rejected ? 83 : 91;
-            for (const auto& Row : {Meta, Checkpoint}) { Row->SetNumberField(TEXT("session_revision"), Revision); }
-            Lifecycle->SetStringField(TEXT("pending_request_id"), Case == EReply::WrongRequest ? Offer->RequestId : NextId);
-            Meta->SetStringField(TEXT("server_contract_version"), Case == EReply::WrongProfile ? TEXT("49.3.0") : TEXT("49.4.0"));
-            Meta->SetStringField(TEXT("game_id"), Case == EReply::WrongGame ? TEXT("other") : TEXT("game-1"));
-            Receipt->SetStringField(TEXT("command_id"), Client->PendingCommand->Id);
-            Receipt->SetBoolField(TEXT("accepted"), !bRejected);
-            Receipt->SetBoolField(TEXT("committed"), Case != EReply::Rejected);
-            Receipt->SetStringField(TEXT("outcome_code"), bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"));
-            Client->HandleCommandReply(bRejected ? 422 : 200, Serialize(Receipt.ToSharedRef()));
+            Client->HandleCommandReply(bRejected ? 422 : 200, ReplyBody(Case));
         }
-        Client->ReconcileUnknown();
+        const bool bUncertain = !bRejected && Case != EReply::Accepted;
         if (Case != EReply::Accepted)
         {
             Client->Refresh();
-            TestTrue(TEXT("Only bound refusals count as known. Neither refusal nor uncertainty allows replay."),
-                Current.bUnknown == !bRejected && Current.bLastCommandHasOutcome == bRejected && !Current.bCanReconcile &&
+            if (!TestTrue(TEXT("No automatic retry, handoff, replacement or new review"),
+                Current.bUnknown == bUncertain && Current.bLastCommandHasOutcome == bRejected && Current.bCanReconcile == bUncertain &&
                 Current.AcceptedActionCount == 0 && !Client->BeginPlayerHandoff() && !Current.RapidIngress &&
+                !Review.BeginRapidIngress(Current) && !Review.Confirm(*Client) &&
                 Client->PendingCommand && Client->PendingCommand->Body == Original && Posts == 1 && Reads == 0 &&
-                (Case != EReply::Bare || Current.Error.Contains(TEXT("HTTP 422"))));
+                (Case != EReply::Bare || Current.Error.Contains(TEXT("HTTP 422"))))) { return false; }
+        }
+        if (bUncertain)
+        {
+            Client->BlockedReplyForTests.Emplace();
+            Client->ReconcileUnknown();
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Only one explicit reconciliation in flight with the retained command"),
+                Current.bBusy && Posts == 2 && Reads == 0 && Client->PendingCommand &&
+                Client->PendingCommand->Id == OriginalId && Client->PendingCommand->Body == Original &&
+                Client->PendingCommand->ExpectedRevision == Before.SessionRevision &&
+                Client->PendingCommand->ViewerPlayerId == Before.ViewerPlayerId && Client->BlockedReplyForTests.GetValue()))
+            { return false; }
+            auto Reply = MoveTemp(Client->BlockedReplyForTests.GetValue());
+            Client->BlockedReplyForTests.Reset();
+            Client->State.bBusy = false;
+            Client->State.LastHttpStatus = 200;
+            Reply(200, ReplyBody(EReply::Accepted));
+        }
+        Client->ReconcileUnknown();
+        if (bRejected)
+        {
+            TestTrue(TEXT("A bound refusal blocks replay"), Posts == 1 && Reads == 0 && !Current.bCanReconcile);
         }
         else
         {
             TestTrue(TEXT("Strict receipt, now verify the new delivery"), Current.AcceptedActionCount == 1 &&
-                Current.SessionRevision == 91 && !Client->PendingCommand && !Client->BeginPlayerHandoff() && Reads == 1);
+                !Current.bUnknown && !Current.bCanReconcile && Current.SessionRevision == 91 && !Client->PendingCommand && !Client->BeginPlayerHandoff() && Reads == 1);
             LedgerA->SetNumberField(TEXT("command_points"), 4);
             Client->HandleProjectionReply(200, Serialize(Root.ToSharedRef()), {});
             TestTrue(TEXT("No actionable state on payment drift"), !Current.Error.IsEmpty() && !Current.RapidPlacement &&
@@ -11114,7 +11142,7 @@ bool FLiveCoreRapidTarget494Test::RunTest(const FString& Parameters)
             Client->HandleProjectionReply(200, Serialize(Root.ToSharedRef()), {});
             TestTrue(TEXT("GET only, one accepted target, no placement post, handoff clears details"),
                 Current.RapidPlacement && !Current.Deployment && Current.AcceptedActionCount == 1 && Current.Error.IsEmpty() &&
-                Reads == 3 && Posts == 1 && Client->BeginPlayerHandoff() && !Current.RapidPlacement && !Current.PublicPoints);
+                Reads == 3 && Posts == (bUncertain ? 2 : 1) && Client->BeginPlayerHandoff() && !Current.RapidPlacement && !Current.PublicPoints);
         }
         Client->Shutdown();
     }

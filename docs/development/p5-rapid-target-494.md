@@ -1,6 +1,6 @@
 # Pay for a Rapid Ingress vehicle on Core 49.4
 
-Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). For launch regressions also [prepare 49.5.0](../development/p10-core495-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
+Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). For launch regressions also [prepare 49.5.0](../development/p10-core495-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Stop this live test on any uncertain response. Never submit a replacement command. The automated lost-response test covers the separate “Reconcile unknown command” action, which sends the retained command with its original ID and player credentials.
 
 ## Prepare and compile
 

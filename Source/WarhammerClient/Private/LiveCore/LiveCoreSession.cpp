@@ -15701,12 +15701,6 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
-    if (PendingCommand && PendingCommand->RapidTarget)
-    {
-        // This increment cannot answer placement or safely replay the paid target.
-        State.bCanReconcile = false;
-        State.Status = TEXT("Rapid Ingress outcome UNKNOWN. Do not repeat the target. Close this test game.");
-    }
     if (bDeclineSchemaError)
     {
         State.bCanReconcile = false;
