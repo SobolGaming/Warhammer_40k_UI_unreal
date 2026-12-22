@@ -520,7 +520,18 @@ def finish(queue, old, view, current, following):
     units = board(view, old, wounds, removed)
     issued = change_turn(queue, current, following, old, view, units)
     same(issued, fresh.decision(view["pending_decision"]), "wrong A Movement choice")
-    return dict(bearer=bearer, dice=facts, rolls=len(facts), allocations=sum(f[4] for f in facts if f[0] == "save"),
+    # The verified pre-shot board digest also covers each casualty's last public position.
+    defenders = []
+    for roll in facts:
+        if roll[0] == "save" and roll[4]:
+            model = roll[3]
+            if model in removed:
+                point = removed[model]["position"]
+                defenders.append((point["x"], point["y"]))
+            else:
+                point = models[model]["pose"]["position"]
+                defenders.append((point["x_inches"], point["y_inches"]))
+    return dict(bearer=bearer, dice=facts, rolls=len(facts), defenders=defenders, allocations=sum(f[4] for f in facts if f[0] == "save"),
                 wounds=wounds, lost=sum(2 - n for n in wounds.values()))
 
 
@@ -629,9 +640,10 @@ def main(argv=None):
     ordered = sorted(facts["dice"], key=lambda row: (("hit", "wound", "save").index(row[0]), row[1]))
     dice = ", ".join(f"{kind} {face}" for kind, _, face, *_ in ordered)
     wounds = "wound" if facts["lost"] == 1 else "wounds"
+    positions = ", ".join(f"({x:.2f}, {y:.2f})" for x, y in facts["defenders"]) or "none"
     print(f"PASS - both histories confirm one Normal rifle, {facts['rolls']} kept dice, "
           f"{facts['allocations']} allocation {allocations}, {facts['lost']} {wounds} lost, 5 CP and 0 VP each. "
-          f"A's round-three Movement choice is unanswered. Verified rolls in order: {dice}.")
+          f"A's round-three Movement choice is unanswered. Verified rolls in order: {dice}. Defenders chosen: {positions}.")
 
 
 def run(argv=None):

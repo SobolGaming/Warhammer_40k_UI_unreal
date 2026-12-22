@@ -1,0 +1,133 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "77143ba27db28e51c1f012db5c7dbd368dc24584",
+  "criteria": "407cb3cb35e7adcdc8aa6e96ef7ed8be536e3256",
+  "runtimeSource": "3bf587d53527648a862cde715e691c3e93e101a2",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009646087,
+    "executableSha256": "0ee2003d3a34308a443662298ede66a0e73c4d4d2f216cd367dfdde25499ab86",
+    "inventory": {
+      "privatePath": ".local/development/p5alloc494-outside-copy.json",
+      "sha256": "6d4e6881f7c9106214242ac7a1f6a31e6935d6a3b348a096deac2fff7d402085"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5alloc494-package-result.json",
+      "sha256": "cc5903f9e942fe3a12829590e7e33a62737c465143508027cd6f8cd22e46e673"
+    }
+  },
+  "gamesWithoutChoice": [
+    {
+      "launch": {
+        "privatePath": ".local/development/p5alloc494-visible-20261222T104712Z-e6977740ec734dff829779551d18350e/result.json",
+        "sha256": "ed9215d41f9733546ee0bda3fb4aa6b3f1bd1ae24ee7627a4e04a9b5c8cb8c3f"
+      },
+      "log": {
+        "privatePath": ".local/development/p5alloc494-visible-20261222T104712Z-e6977740ec734dff829779551d18350e/native.log",
+        "sha256": "98463972c17c4052d456de403990b5c48229c26feceecec5de48110b199c0eea"
+      },
+      "note": {
+        "note": "One Normal shot at (1, 17). B kept hit rolls of 1 and 2. No allocation was offered. Both histories agreed on zero wounds lost and 5 CP and 0 VP each. B waited and A could choose among three units in round three. Movement remained unanswered.",
+        "capturesThrough": 14,
+        "verify": {
+          "status": "PASS",
+          "confirmedViews": 2,
+          "health": "ATTACHED_HEALTHY",
+          "verifiedUtc": "2026-12-22T10:49:04.7426802Z"
+        },
+        "stop": {
+          "status": "STOPPED",
+          "forcedTermination": false
+        }
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p5alloc494-visible-20261222T105337Z-d05c40a102444f03bb58b50bebd16a69/result.json",
+        "sha256": "c3128c716969e81337842ac910118dbb25259c1cab4d87ca5d4e71d077453f9f"
+      },
+      "log": {
+        "privatePath": ".local/development/p5alloc494-visible-20261222T105337Z-d05c40a102444f03bb58b50bebd16a69/native.log",
+        "sha256": "fb2b04a8618dbfdae5640b96fa2bc865be3d2df1eca184014bb979eb6aa0e02c"
+      },
+      "note": {
+        "note": "One Normal rifle at (1, 17), hits of 6 and 4, wounds of 3 and 3. No save or allocation was offered. Both histories agreed on zero wounds lost, 5 CP and 0 VP each. B waited and A could choose among three units in round three. Movement remained unanswered.",
+        "capturesThrough": 29,
+        "verify": {
+          "status": "PASS",
+          "confirmedViews": 2,
+          "health": "ATTACHED_HEALTHY",
+          "verifiedUtc": "2026-12-22T10:56:24.6498469Z"
+        },
+        "stop": {
+          "status": "STOPPED",
+          "forcedTermination": false
+        }
+      }
+    }
+  ],
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "845c8693938bb0ceaf557ab54230fd5dc6fd489e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5alloc494-visible-20261222T110058Z-2f10df937116467599d610784295802f/result.json",
+    "sha256": "d20a46ee6fd00ebfd6e4133d00c4bcd70de2ca0fc31051047cf30ffa61c9fccd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T11:00:58.4278369Z",
+    "finishedUtc": "2026-12-22T11:06:16.8678143Z",
+    "gameLifetimeSeconds": 316.1350838,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 67,
+    "index": {
+      "privatePath": ".local/development/p5alloc494-visible-captures/index.json",
+      "sha256": "8ea15c55f699952f2aaa9b1600a7c7aefe184d8d39baca1b3e358c0829b7fd4f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5alloc494-screen-verify.json",
+    "sha256": "8717a1e7973c072db34fd208208f025921ff33c5b016be3a7c66185b7b34d649"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5alloc494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T11:06:20.5920138Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5alloc494-visible-20261222T110058Z-2f10df937116467599d610784295802f/native.log",
+    "sha256": "6ce629434cc68703ed1543356a44e00699aa4639ca6c53931ea70819ce9ed775"
+  },
+  "closeMarkers": 1,
+  "P5-ALLOC1-V1": "At 1201×721 B fired only the rifle at (1, 17) at A’s Scouts. Both players began with 4 CP and 0 VP. B kept hits of 6 and 6 and wounds of 1 and 5. A kept the armour save of 1. At revision 411 the five Scouts on A’s roster matched the inspector and choices at (1, 39), (1, 40.8), (1, 42.6), (2.8, 39) and (2.8, 40.8), all with two wounds. A short scroll revealed the complete fifth entry. Refresh and both private handoffs preserved the order. B saw no allocation controls.",
+  "P5-ALLOC1-V2": "A chose (1, 39) once. Session showed HTTP 200, accepted and committed. Only that Scout lost one wound. Its inspector showed 1 of 2 remaining. Round three opened with 14 placed, 5 CP and 0 VP each. A’s choice of three units to move stayed unanswered and B waited.",
+  "limits": "Windows x64 and opt-in Core 49.4.0. Cover A’s five intact Scouts when B fires a bolt rifle in round two. No new allocation rules, model picking, spending, other targets or Linux verification."
+}

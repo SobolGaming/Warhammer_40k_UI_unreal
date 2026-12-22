@@ -6330,24 +6330,34 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
         Game, State.RequestId, State.ProjectionRevision, Attack, bWound};
 }
 
-// Supplement the ordinary finite buttons with the current die. Leave the
-// opposing unit, the bearer and the eventual outcome unspecified.
-bool MatchesShootingDie(const FLiveCoreState& State, const FLiveCoreShootingDie& Die)
+// The die and the allocation each bind to their own delivery, even when
+// refreshing an unchanged revision in B's second Shooting phase.
+bool MatchesShootingTurn(const FLiveCoreState& State, const TSharedPtr<const FLiveCoreBattleTurn>& Delivery,
+    const TCHAR* Actor, const TCHAR* Decision)
 {
     const auto& Turn = State.BattleTurn;
     const auto& Points = State.PublicPoints;
-    const TCHAR* Actor = Die.Step == FLiveCoreShootingDie::EStep::Armour ? TEXT("player-a") : TEXT("player-b");
-    if (!Turn || Die.Turn != Turn || Turn->Round != 2 || !Exact(Turn->TurnPlayerId, TEXT("player-b")) ||
+    if (!Turn || Delivery != Turn || Turn->Round != 2 || !Exact(Turn->TurnPlayerId, TEXT("player-b")) ||
         !Exact(Turn->ViewerId, Actor) || !Exact(Turn->ActorId, Actor) || !Exact(State.ViewerPlayerId, Actor) ||
         !Exact(Turn->SessionId, State.SessionId) || !Exact(Turn->RequestId, State.RequestId) ||
-        !Exact(Turn->RequestType, State.RequestType) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+        !Exact(Turn->RequestType, State.RequestType) || !Exact(State.RequestType, Decision) ||
         !Exact(Turn->Phase, State.Phase) || !Exact(State.Phase, TEXT("battle / shooting")) ||
         Turn->Presentation != State.DecisionPresentation || State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
         State.SessionRevision != State.ProjectionRevision || Turn->Revision != State.ProjectionRevision ||
         !State.ProjectionVersion || Turn->ProjectionVersion != State.ProjectionVersion ||
         !Points || Points->CommandA != 4 || Points->CommandB != 4 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
         !Exact(Points->ViewerPlayerId, Actor) || !Exact(Points->SessionId, State.SessionId) ||
-        Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+        Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion)
+    { return false; }
+    return true;
+}
+
+// Supplement the ordinary finite buttons with the current die. Leave the
+// opposing unit, the bearer and the eventual outcome unspecified.
+bool MatchesShootingDie(const FLiveCoreState& State, const FLiveCoreShootingDie& Die)
+{
+    const TCHAR* Actor = Die.Step == FLiveCoreShootingDie::EStep::Armour ? TEXT("player-a") : TEXT("player-b");
+    if (!MatchesShootingTurn(State, Die.Turn, Actor, TEXT("use_stratagem")) ||
         State.Options.Num() != 2 || !State.Options.IsValidIndex(Die.DeclineIndex) || !ScoutArrivalBoard(State, Die.Board))
     { return false; }
     const auto& Pass = State.Options[Die.DeclineIndex];
@@ -6854,6 +6864,7 @@ TSharedPtr<const FLiveCoreHeroicCharge> Read(const FRow& View, const FRow& Pendi
 
 namespace ScoutChoice
 {
+enum class EVolley { Overwatch, Opening, Reply };
 constexpr const TCHAR* Decision = TEXT("select_damage_allocation_model");
 constexpr const TCHAR* Shooter = TEXT("army-beta:scout-redeploy-unit");
 constexpr const TCHAR* Target = TEXT("army-alpha:scout-redeploy-unit");
@@ -6862,13 +6873,15 @@ constexpr const TCHAR* SequencePrefix = TEXT("out-of-phase-attack-sequence:");
 
 // Only history establishes the preceding declaration and decision. The
 // current die carries its own original result and any replacement.
-bool Save(const TSharedPtr<FJsonObject>& Payload, const FLiveCoreState& State,
+bool Save(EVolley Volley, const TSharedPtr<FJsonObject>& Payload, const FLiveCoreState& State,
     FLiveCoreScoutAllocation& Result, TSharedPtr<FJsonObject>& Reroll)
 {
-    const TCHAR* Attacker = Result.bInPhase ? TEXT("player-a") : TEXT("player-b");
-    const TCHAR* Defender = Result.bInPhase ? TEXT("player-b") : TEXT("player-a");
-    const TCHAR* FiringUnit = Result.bInPhase ? Target : Shooter;
-    const TCHAR* DefendingUnit = Result.bInPhase ? Shooter : Target;
+    const bool bOpening = Volley == EVolley::Opening;
+    Result.bInPhase = Volley != EVolley::Overwatch;
+    const TCHAR* Attacker = bOpening ? TEXT("player-a") : TEXT("player-b");
+    const TCHAR* Defender = bOpening ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* FiringUnit = bOpening ? Target : Shooter;
+    const TCHAR* DefendingUnit = bOpening ? Shooter : Target;
     const TCHAR* Prefix = Result.bInPhase ? TEXT("attack-sequence:") : SequencePrefix;
     const auto Attack = Object(Payload, TEXT("attack_context"));
     const auto Die = Object(Payload, TEXT("save_die"));
@@ -6893,6 +6906,7 @@ bool Save(const TSharedPtr<FJsonObject>& Payload, const FLiveCoreState& State,
         !SafeId(Sequence.Mid(FCString::Strlen(Prefix))) ||
         !Revision(Attack, TEXT("pool_index"), Pool) || Pool > (Result.bInPhase ? 4 : 1) ||
         !Revision(Attack, TEXT("attack_index"), Index) || Index > (Result.bInPhase ? 998 : 1) ||
+        (Volley == EVolley::Reply && (Pool != 0 || Index > 1)) ||
         !MatchesInteger(Attack, TEXT("generated_hit_index"), 0) || !String(Attack, TEXT("attack_context_id"), ContextId) ||
         !Exact(ContextId, FString::Printf(TEXT("%s:pool-%03d:attack-%03d"), *Sequence,
             static_cast<int32>(Pool + 1), static_cast<int32>(Index + 1))) ||
@@ -7069,7 +7083,7 @@ bool IsScoutAllocation(const TSharedPtr<FJsonObject>& Projection, const TSharedP
             {
                 FLiveCoreScoutAllocation Current;
                 TSharedPtr<FJsonObject> Reroll;
-                if (Save(Payload, State, Current, Reroll) && !Reroll) { return false; }
+                if (Save(EVolley::Overwatch, Payload, State, Current, Reroll) && !Reroll) { return false; }
             }
         }
     }
@@ -7112,11 +7126,11 @@ bool IsScoutAllocation(const TSharedPtr<FJsonObject>& Projection, const TSharedP
 
 // A group's membership and wound flags describe the earlier save batch.
 // Validate current identities against the board, never against an old pose.
-bool ScoutDefenders(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreState& State,
+bool ScoutDefenders(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreState& State, const TCHAR* Unit,
     const TSharedPtr<FJsonObject>& Group, const TSharedPtr<FJsonObject>& Context, bool bWasWounded,
     const TArray<FString>& Members, const TArray<FString>& Alive, const TArray<FString>& Legal)
 {
-    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), ScoutChoice::Shooter);
+    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), Unit);
     TArray<FString> All, Wounded, Prior, GroupWounded, GroupPrior;
     if (!StringIds(Card, TEXT("model_instance_ids"), All) || !MatchesInteger(Group, TEXT("save"), 3) ||
         !Null(Group, TEXT("invulnerable_save")) || !StringIds(Group, TEXT("wounded_model_ids"), GroupWounded) ||
@@ -7134,7 +7148,7 @@ bool ScoutDefenders(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreSt
     for (const auto& Id : All)
     {
         const auto* Token = State.Models.FindByPredicate([&](const FLiveCoreModel& Model)
-        { return Exact(Model.Id, Id) && Exact(Model.PlacedUnitId, ScoutChoice::Shooter); });
+        { return Exact(Model.Id, Id) && Exact(Model.PlacedUnitId, Unit); });
         if (Contains(Alive, Id) != (Token != nullptr)) { return false; }
         if (!Token) { continue; }
         if (!Contains(Members, Id) || !Token->Wounds ||
@@ -7148,7 +7162,7 @@ bool ScoutDefenders(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreSt
     return Legal.Num() == Offered.Num() && Subset(Legal, Offered);
 }
 
-TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(bool bInPhase, const TSharedPtr<FJsonObject>& Projection,
+TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(ScoutChoice::EVolley Volley, const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
 {
@@ -7163,23 +7177,24 @@ TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(bool bInPhase, const TS
     FString GroupId;
     bool bWounded = true;
     FLiveCoreScoutAllocation Result;
-    Result.bInPhase = bInPhase;
-    const TCHAR* Defender = bInPhase ? TEXT("player-b") : TEXT("player-a");
-    const TCHAR* Unit = bInPhase ? Shooter : Target;
-    const int32 Count = bInPhase ? Options.Num() : 5;
+    const bool bInPhase = Volley != EVolley::Overwatch;
+    const bool bReply = Volley == EVolley::Reply;
+    const TCHAR* Defender = Volley == EVolley::Opening ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* Unit = Volley == EVolley::Opening ? Shooter : Target;
+    const int32 Count = Volley == EVolley::Opening ? Options.Num() : 5;
     TSharedPtr<FJsonObject> Reroll;
     if (!Models || Game.IsEmpty() || !IsString(Projection, TEXT("game_id"), *Game) ||
         !Exact(State.ViewerPlayerId, Defender) || !Exact(State.RequestType, Decision) ||
         !ScoringAlias(State.RequestId, TEXT("view-request-")) || !IsString(Request, TEXT("actor_id"), Defender) ||
         !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) || Request->Values.Num() != 8 ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
-        !IsString(Projection, TEXT("current_battle_phase"), bInPhase ? TEXT("shooting") : TEXT("movement")) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
-        !IsString(Projection, TEXT("active_player_id"), TEXT("player-a")) || !Null(Projection, TEXT("pending_proposal")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), bInPhase ? TEXT("shooting") : TEXT("movement")) ||
+        !MatchesInteger(Projection, TEXT("battle_round"), bReply ? 2 : 1) ||
+        !IsString(Projection, TEXT("active_player_id"), bReply ? TEXT("player-b") : TEXT("player-a")) ||
+        !Null(Projection, TEXT("pending_proposal")) ||
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
         !IsString(Payload, TEXT("selection_kind"), TEXT("damage_allocation_model")) || Payload->Values.Num() != 6 ||
-        !Save(Payload, State, Result, Reroll) ||
-        !(bInPhase ? InPhaseScoutEvidence(Projection, Models, State, Unit, true) :
-            PaidSnapEvidence(Projection, Models, State, Shooter, FString(), Reroll)) ||
+        !Save(Volley, Payload, State, Result, Reroll) ||
         !FiniteEntityInteraction(UI, TEXT("model")) || !IsString(Board, TEXT("request_id"), *State.RequestId) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
         !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !Array(Board, TEXT("legal_candidate_refs"), Refs) ||
@@ -7195,11 +7210,23 @@ TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(bool bInPhase, const TS
         !StringIds(Group, TEXT("model_ids"), Members) || !StringIds(Context, TEXT("alive_model_ids"), Alive)) { return {}; }
     if (bInPhase)
     {
-        if (!ScoutDefenders(Projection, State, Group, Context, bWounded, Members, Alive, Legal)) { return {}; }
+        if (bReply)
+        {
+            TArray<FString> Roles;
+            if (!ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) || !ScoutCommandGrants(Projection, 4) ||
+                !ScoutArrivalCards(Projection, Models, State) || !ExactStrings(Group, TEXT("already_allocated_model_ids"), {}) ||
+                !ExactStrings(Group, TEXT("legality_reasons"), {TEXT("legal_allocation_group")}) ||
+                !StringIds(Group, TEXT("role_evidence"), Roles) ||
+                !Roles.ContainsByPredicate([](const FString& Role) { return Exact(Role, TEXT("allocation-role:non_character")); }))
+            { return {}; }
+        }
+        else if (!InPhaseScoutEvidence(Projection, Models, State, Unit, true)) { return {}; }
+        if (!ScoutDefenders(Projection, State, Unit, Group, Context, bWounded, Members, Alive, Legal)) { return {}; }
     }
     else
     {
-        if (Members.Num() != 5 || Alive.Num() != 5) { return {}; }
+        if (!PaidSnapEvidence(Projection, Models, State, Shooter, FString(), Reroll) || Members.Num() != 5 || Alive.Num() != 5)
+        { return {}; }
         for (const auto& Row : {Group, Context})
         {
             if (!ExactStrings(Row, TEXT("wounded_model_ids"), {}) || !ExactStrings(Row, TEXT("already_allocated_model_ids"), {})) { return {}; }
@@ -7220,15 +7247,69 @@ TOptional<FLiveCoreScoutAllocation> ScoutAllocationOffer(bool bInPhase, const TS
             !IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) || !IsString(Ref, TEXT("reference_id"), *Entry.Id) ||
             Ref->Values.Num() != 2 || Row->Values.Num() != 3 || !IsString(Choice, TEXT("submission_kind"), Decision) ||
             !IsString(Choice, TEXT("selected_model_id"), *Entry.Id) || Choice->Values.Num() != 2) { return {}; }
-        const FString Label = FString::Printf(TEXT("X %.2f   Y %.2f"), Model->PositionInches.X, Model->PositionInches.Y);
+        FString Label = FString::Printf(TEXT("X %.2f   Y %.2f"), Model->PositionInches.X, Model->PositionInches.Y);
+        if (bReply)
+        {
+            Label += FString::Printf(TEXT("   /   Wounds %d of %d"), Model->Wounds->Remaining, Model->Wounds->Starting);
+        }
         if (Result.Labels.Contains(Label)) { return {}; }
         Result.ModelIds.Add(Entry.Id);
-        Result.Labels.Add(Label);
+        Result.Labels.Add(MoveTemp(Label));
     }
     Result.GameId = Game;
     Result.RequestId = State.RequestId;
     Result.Revision = State.ProjectionRevision;
     return Result;
+}
+
+// B's reply uses the ordinary finite command. An incomplete or stale join
+// leaves all issued labels intact, including the original model IDs.
+bool MatchesShootingAllocation(const FLiveCoreState& State, const FLiveCoreShootingAllocation& Offer)
+{
+    if (!MatchesShootingTurn(State, Offer.Turn, TEXT("player-a"), ScoutChoice::Decision) ||
+        State.ScoutAllocation || State.ShootingDie || !State.BoardBoundsInches.bIsValid ||
+        !ScoutArrivalBoard(State, Offer.Board) || !Exact(Offer.UnitName, TEXT("CORE Intercessor-like Infantry")) ||
+        State.Options.Num() != 5 || Offer.ModelIds.Num() != 5 || Offer.Labels.Num() != 5) { return false; }
+    for (const auto& Model : State.Models)
+    {
+        const int32 Starting = Exact(Model.PlacedUnitId, TEXT("army-alpha:strategic-reserve-unit")) ? 12 : 2;
+        if (!Model.Wounds || Model.Wounds->Starting != Starting || Model.Wounds->Remaining != Starting) { return false; }
+        if (!Exact(Model.PlacedUnitId, ScoutChoice::Target)) { continue; }
+        const auto& Position = Model.PositionInches;
+        if (!Exact(Model.PlacedUnitName, Offer.UnitName) || Position.Z != 0.0 ||
+            !State.BoardBoundsInches.IsInsideOrOn(FVector2D(Position.X, Position.Y))) { return false; }
+    }
+    for (int32 I = 0; I < 5; ++I)
+    {
+        const auto& Option = State.Options[I];
+        if (!Option.bAvailable || !Exact(Option.Id, Offer.ModelIds[I]) || !Exact(Option.Label, Option.Id)) { return false; }
+    }
+    return true;
+}
+
+TSharedPtr<const FLiveCoreShootingAllocation> ReadShootingAllocation(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
+{
+    if (!State.BattleTurn || !SafeId(Game) || !SafeId(State.SessionId) || State.Models.Num() != 14) { return {}; }
+    auto Choice = ScoutAllocationOffer(ScoutChoice::EVolley::Reply, View, Request, Models, Options, Game, State);
+    if (!Choice) { return {}; }
+    auto Offer = MakeShared<FLiveCoreShootingAllocation>();
+    Offer->GameId = Game;
+    Offer->Turn = State.BattleTurn;
+    Offer->ModelIds = MoveTemp(Choice->ModelIds);
+    Offer->Labels = MoveTemp(Choice->Labels);
+    for (const auto& Model : State.Models)
+    {
+        Offer->Board.Add(FLiveCoreShootingOffer::FPlacedMember{
+            Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
+        if (Exact(Model.PlacedUnitId, ScoutChoice::Target)) { Offer->UnitName = Model.PlacedUnitName; }
+    }
+    if (!MatchesShootingAllocation(State, *Offer)) { return {}; }
+    Offer->Title = TEXT("Choose a defending Scout");
+    Offer->Summary = Offer->UnitName +
+        TEXT("\n\nChoose one Scout by board position in inches. Submit now sends your choice to Core to resolve the save.");
+    return Offer;
 }
 
 TSharedPtr<const FLiveCoreStratagemBinding> OverwatchBinding(const TSharedPtr<FJsonObject>& Projection,
@@ -13152,6 +13233,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ScoutArmour.Reset();
     Candidate.ScoutAttackRoll.Reset();
     Candidate.ShootingDie.Reset();
+    Candidate.ShootingAllocation.Reset();
     Candidate.Blessings.Reset();
     Candidate.TacticalDraw.Reset();
     Candidate.NewOrders.Reset();
@@ -13682,8 +13764,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                     {
-                        Candidate.ScoutAllocation = ScoutAllocationOffer(bInPhaseAllocation, P, Pending, Models, *Options,
-                            ExpectedGameId, Candidate);
+                        const auto Volley = bInPhaseAllocation ? ScoutChoice::EVolley::Opening : ScoutChoice::EVolley::Overwatch;
+                        Candidate.ScoutAllocation = ScoutAllocationOffer(Volley, P, Pending, Models, *Options, ExpectedGameId, Candidate);
                     }
                     if (!Candidate.ScoutAllocation)
                     {
@@ -13876,6 +13958,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 }
                 else if (Exact(Candidate.RequestType, TEXT("select_faction_rule_fight_phase_start_option")))
                 { Candidate.FightStart = FightStartOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                else if (Profile == ECoreProfile::Core494 && Exact(Candidate.RequestType, ScoutChoice::Decision) &&
+                    MatchesInteger(P, TEXT("battle_round"), 2))
+                { ShootingOptions = Options; }
                 else if (Exact(Candidate.RequestType, TEXT("resolve_sequencing_order")))
                 { BindScoringOrder(P, Pending, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")))
@@ -13901,7 +13986,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
             {
                 Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile);
-                if (ShootingOptions)
+                if (ShootingOptions && Exact(Candidate.RequestType, ScoutChoice::Decision))
+                { Candidate.ShootingAllocation = ReadShootingAllocation(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
+                else if (ShootingOptions)
                 { Candidate.ShootingDie = ReadShootingDie(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
             }
         }
@@ -14000,6 +14087,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.ScoutArmour.Reset();
     State.ScoutAttackRoll.Reset();
     State.ShootingDie.Reset();
+    State.ShootingAllocation.Reset();
     State.Blessings.Reset();
     State.TacticalDraw.Reset();
     State.NewOrders.Reset();
@@ -15247,6 +15335,14 @@ const FLiveCoreHeroicCharge* FLiveCoreState::CurrentHeroicCharge() const
     return bHero && bEnemy && bLord ? HeroicCharge.Get() : nullptr;
 }
 
+const FLiveCoreShootingAllocation* FLiveCoreState::CurrentShootingAllocation() const
+{
+    if (!ShootingAllocation || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending ||
+        bDisplayDeclineSnapshot || FinalResult || SessionRevision < 0 || SessionRevision >= E01::MaximumExactRevision ||
+        !MatchesShootingAllocation(*this, *ShootingAllocation)) { return nullptr; }
+    return ShootingAllocation.Get();
+}
+
 const FLiveCoreShootingDie* FLiveCoreState::CurrentShootingDie() const
 {
     if (!ShootingDie || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending ||
@@ -15435,6 +15531,7 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
             if (!A.IsEmpty() && !B.IsEmpty()) { return TEXT("Fixed   /   ") + A + TEXT(" and ") + B; }
         }
     }
+    if (const auto* Offer = CurrentShootingAllocation()) { return Offer->Labels[Index]; }
     return Option.Label;
 }
 
@@ -16389,7 +16486,7 @@ void FLiveCoreSession::Shutdown()
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     State.HeroicChargeRoll.Reset();
     if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes ||
-        State.Unshakeable || State.HeroicCharge || State.ResolveTargets || State.ShootingDie)
+        State.Unshakeable || State.HeroicCharge || State.ResolveTargets || State.ShootingDie || State.ShootingAllocation)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;

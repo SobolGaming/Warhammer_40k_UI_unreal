@@ -1037,6 +1037,15 @@ struct FLiveCoreShootingDie
     TArray<FLiveCoreShootingOffer::FPlacedMember> Board;
 };
 
+// Optional captions for a single viewer's five issued model choices.
+struct FLiveCoreShootingAllocation
+{
+    FString GameId, UnitName, Title, Summary;
+    TArray<FString> ModelIds, Labels;
+    TSharedPtr<const FLiveCoreBattleTurn> Turn;
+    TArray<FLiveCoreShootingOffer::FPlacedMember> Board;
+};
+
 struct FLiveCoreActionPrompt
 {
     const TCHAR* Title;
@@ -1131,6 +1140,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreScoutRoll> ScoutAttackRoll;
     TSharedPtr<const FLiveCoreShootingDie> ShootingDie;
     const FLiveCoreShootingDie* CurrentShootingDie() const;
+    TSharedPtr<const FLiveCoreShootingAllocation> ShootingAllocation;
+    const FLiveCoreShootingAllocation* CurrentShootingAllocation() const;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;

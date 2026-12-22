@@ -4180,16 +4180,26 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, bool bInPhase)
+enum class EAllocationFixture { Overwatch, Opening, Reply };
+
+static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face,
+    EAllocationFixture Fixture, int32 ReplyAttack = 1)
 {
-    if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
+    const bool bInPhase = Fixture != EAllocationFixture::Overwatch;
+    const bool bReply = Fixture == EAllocationFixture::Reply;
+    if (bReply)
+    {
+        if (!LoadReplyDie(Test, Root, EReplyStep::Armour, Face, ReplyAttack)) { return false; }
+    }
+    else if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Roll = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
         ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
-    const TCHAR* Target = bInPhase ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
-    const TCHAR* Shooter = bInPhase ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+    const bool bFiringA = Fixture == EAllocationFixture::Opening;
+    const TCHAR* Target = bFiringA ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    const TCHAR* Shooter = bFiringA ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
     const auto& Members = Units->GetObjectField(Target)->GetArrayField(TEXT("model_instance_ids"));
     const auto& Shooters = Units->GetObjectField(Shooter)->GetArrayField(TEXT("model_instance_ids"));
     if (Members.Num() != 5 || Shooters.Num() != 5) { return false; }
@@ -4215,8 +4225,8 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
         TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
     Json.ReplaceInline(TEXT("$sequence"), *Sequence);
     Json.ReplaceInline(TEXT("$minimum"), bInPhase ? TEXT("2") : TEXT("6"));
-    Json.ReplaceInline(TEXT("$attacker"), bInPhase ? TEXT("player-a") : TEXT("player-b"));
-    Json.ReplaceInline(TEXT("$defender"), bInPhase ? TEXT("player-b") : TEXT("player-a"));
+    Json.ReplaceInline(TEXT("$attacker"), bFiringA ? TEXT("player-a") : TEXT("player-b"));
+    Json.ReplaceInline(TEXT("$defender"), bFiringA ? TEXT("player-b") : TEXT("player-a"));
     Json.ReplaceInline(TEXT("$shooter"), Shooter);
     Json.ReplaceInline(TEXT("$weapon"), *(TEXT("weapon-instance:") + FString::ChrN(64, TEXT('b'))));
     Json.ReplaceInline(TEXT("$bearer"), *Shooters[1]->AsString());
@@ -4225,6 +4235,13 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
     Boundary::FReadError Error;
     if (!Boundary::ParseObject(Json, Payload, Error)) { return false; }
 
+    if (bReply)
+    {
+        const auto Attack = Payload->GetObjectField(TEXT("attack_context"));
+        Attack->SetNumberField(TEXT("pool_index"), 0);
+        Attack->SetNumberField(TEXT("attack_index"), ReplyAttack - 1);
+        Attack->SetStringField(TEXT("attack_context_id"), FString::Printf(TEXT("%s:pool-001:attack-%03d"), *Sequence, ReplyAttack));
+    }
     const auto Die = Payload->GetObjectField(TEXT("save_die"));
     Die->SetNumberField(TEXT("value"), Face);
     Die->SetObjectField(TEXT("roll_state"), Roll);
@@ -4278,7 +4295,7 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
 
 bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
 {
-    return BuildScoutAllocation(Test, Root, Face, false);
+    return BuildScoutAllocation(Test, Root, Face, EAllocationFixture::Overwatch);
 }
 
 static void SetDefenderWounds(const TSharedPtr<FJsonObject>& View, int32 Index, int32 Wounds)
@@ -4293,6 +4310,243 @@ static void SetDefenderWounds(const TSharedPtr<FJsonObject>& View, int32 Index, 
             GetObjectField(TEXT("models_by_id"))->GetObjectField(Id)->SetStringField(TEXT("state"), TEXT("destroyed"));
     }
 }
+
+// The save representative is first on the card but third in the offered order.
+static bool ReplyRecipients(const FLiveCoreState& State, const TSharedPtr<FJsonObject>& Pending, bool bGeneric)
+{
+    const auto& Options = Pending->GetArrayField(TEXT("options"));
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+        !State.RequestId.Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) ||
+        Options.Num() != 5 || State.Options.Num() != Options.Num() || State.ScoutAllocation || State.ShootingDie ||
+        (bGeneric && (State.ShootingAllocation || State.CurrentShootingAllocation()))) { return false; }
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto Row = Options[I]->AsObject();
+        const FString Id = Row->GetStringField(TEXT("option_id"));
+        const FString Label = Row->GetStringField(TEXT("label"));
+        if (!State.HasAvailableOption(Id) || !State.Options[I].Id.Equals(Id, ESearchCase::CaseSensitive) ||
+            !State.Options[I].Label.Equals(Label, ESearchCase::CaseSensitive) ||
+            (bGeneric && !State.FiniteOptionLabel(I).Equals(Label, ESearchCase::CaseSensitive))) { return false; }
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingAllocation494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingAllocation494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingAllocation494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    for (int32 Attack : {1, 2})
+    {
+        TSharedPtr<FJsonObject> Root;
+        if (!BuildScoutAllocation(*this, Root, Attack == 1 ? 1 : 6, EAllocationFixture::Reply, Attack)) { return false; }
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+        const auto Payload = Pending->GetObjectField(TEXT("payload"));
+        const auto& Members = Payload->GetObjectField(TEXT("allocation_group"))->GetArrayField(TEXT("model_ids"));
+        if (Attack == 2)
+        {
+            // An earlier save can advance the group while every Scout is still intact.
+            Payload->GetObjectField(TEXT("allocation_context"))->SetArrayField(TEXT("already_allocated_model_ids"), Members);
+        }
+        FLiveCoreState State;
+        if (!TestTrue(TEXT("All five issued recipients are available after both arrivals"),
+            ReadReplyDie(Root, State, TEXT("player-a")) && ReplyRecipients(State, Pending, false) &&
+            State.Models.Num() == 14 && State.UnplacedModelCount == 0 && State.AcceptedActionCount == 0 &&
+            State.CurrentShootingAllocation() && State.ShootingAllocation->Labels.Num() == 5 &&
+            State.ShootingAllocation->ModelIds.Num() == 5)) { return false; }
+        const auto& Detail = *State.ShootingAllocation;
+        TestEqualSensitive(TEXT("A chooses during B's shooting"), State.PlayerHeader(),
+            FString(TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A")));
+        TestEqualSensitive(TEXT("Allocation title"), Detail.Title, FString(TEXT("Choose a defending Scout")));
+        TestEqualSensitive(TEXT("Defending unit"), Detail.UnitName, FString(TEXT("CORE Intercessor-like Infantry")));
+        TestTrue(TEXT("The current unit and coordinate units are clear"), Detail.Turn == State.BattleTurn &&
+            Detail.GameId == TEXT("game-Test") && Detail.Summary.Contains(Detail.UnitName, ESearchCase::CaseSensitive) &&
+            Detail.Summary.Contains(TEXT("inches")));
+        TestEqualSensitive(TEXT("The first choice need not be the save representative"), State.Options[0].Id, Members[4]->AsString());
+        const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        for (int32 I = 0; I < State.Options.Num(); ++I)
+        {
+            const auto Issued = Pending->GetArrayField(TEXT("options"))[I]->AsObject();
+            const FString Id = Issued->GetStringField(TEXT("option_id"));
+            const auto Position = Models->GetObjectField(Id)->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+            const FString Caption = FString::Printf(TEXT("X %.2f   Y %.2f   /   Wounds 2 of 2"),
+                Position->GetNumberField(TEXT("x_inches")), Position->GetNumberField(TEXT("y_inches")));
+            TestEqualSensitive(TEXT("Caption follows the issued model"), Detail.ModelIds[I], Id);
+            TestEqualSensitive(TEXT("Defender coordinates and wounds"), Detail.Labels[I], Caption);
+            TestEqualSensitive(TEXT("The finite button uses the caption"), State.FiniteOptionLabel(I), Caption);
+
+            Boundary::FCommandEnvelope Envelope;
+            Boundary::FReadError Error;
+            const FString Command = FString::Printf(TEXT("allocate-%d-%d"), Attack, I);
+            const FString Wire = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command,
+                State.SessionRevision, State.RequestId, State.Options[I].Id);
+            TestTrue(TEXT("The command sends only the selected issued ID for this request and revision"),
+                Boundary::ReadCommandEnvelope(Wire, Envelope, Error, Boundary::EWireProfile::Contract49) &&
+                Envelope.CommandId.Equals(Command, ESearchCase::CaseSensitive) &&
+                Envelope.SessionId.Equals(Root->GetStringField(TEXT("session_id")), ESearchCase::CaseSensitive) &&
+                Envelope.ExpectedSessionRevision == 137 && Envelope.RequestId &&
+                Envelope.RequestId->Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) &&
+                Envelope.SubmissionKind == TEXT("finite_option") &&
+                Envelope.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
+                Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(
+                    Id, ESearchCase::CaseSensitive));
+        }
+        View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+        FLiveCoreState Waiting;
+        TestTrue(TEXT("B waits without choices or A's captions"), ReadReplyDie(Root, Waiting, TEXT("player-b")) &&
+            Waiting.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && Waiting.Options.IsEmpty() &&
+            !Waiting.ShootingAllocation && !Waiting.CurrentShootingAllocation() && Waiting.FiniteOptionLabel(0).IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingAllocationScope494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingAllocationScope494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingAllocationScope494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!BuildScoutAllocation(*this, Root, 4, EAllocationFixture::Reply)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Attack = Payload->GetObjectField(TEXT("attack_context"));
+    const auto Die = Payload->GetObjectField(TEXT("save_die"));
+    const auto Copy = Die->GetObjectField(TEXT("attack_context"));
+    const auto Roll = Die->GetObjectField(TEXT("roll_state"));
+    const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
+    const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
+    const auto Members = Group->GetArrayField(TEXT("model_ids"));
+    const auto First = Pending->GetArrayField(TEXT("options"))[0]->AsObject();
+    const auto Field = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Field->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Card = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("army-alpha:scout-redeploy-unit"));
+    FLiveCoreState State;
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")); };
+    const auto Generic = [&]() { return Read() && ReplyRecipients(State, Pending, true); };
+    if (!TestTrue(TEXT("Verified offer starts with captions"), Read() && State.CurrentShootingAllocation())) { return false; }
+    FString Error;
+    TestTrue(TEXT("The default profile preserves all original labels"),
+        LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test")) &&
+        ReplyRecipients(State, Pending, true));
+
+    const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Generic());
+        Row->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(Value); };
+    const auto Num = [](double Value) { return MakeShared<FJsonValueNumber>(Value); };
+    const auto Array = [](TArray<TSharedPtr<FJsonValue>> Values) { return MakeShared<FJsonValueArray>(MoveTemp(Values)); };
+    Withhold(TEXT("Later round"), View, TEXT("battle_round"), Num(3));
+    Withhold(TEXT("Wrong turn owner"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Withhold(TEXT("Missing public grants"), View->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject(),
+        TEXT("transactions"), Array({}));
+    Withhold(TEXT("A prior stratagem"), View, TEXT("public_stratagem_use_records"),
+        Array({MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
+    Withhold(TEXT("Another target in the saved attack"), Copy, TEXT("target_unit_instance_id"),
+        Str(TEXT("army-alpha:deep-strike-unit")));
+    Withhold(TEXT("Inconsistent save value"), Die, TEXT("value"), Num(5));
+    Withhold(TEXT("Unrelated save representative"), Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec")),
+        TEXT("reason"), MakeShared<FJsonValueString>(
+            TEXT("armour save for unknown from ") + Attack->GetStringField(TEXT("attack_context_id"))));
+    Withhold(TEXT("Rerolled save"), Roll, TEXT("rerolls"), Array({MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
+    Withhold(TEXT("Invulnerable save profile"), Group, TEXT("invulnerable_save"), Num(4));
+    Withhold(TEXT("Different wound profile"), Group, TEXT("wounds"), Num(3));
+    Withhold(TEXT("Earlier allocation in the saved group"), Group, TEXT("already_allocated_model_ids"), Array(Members));
+    Withhold(TEXT("Incomplete current group"), Context, TEXT("alive_model_ids"), Array({Members[0], Members[1]}));
+    Withhold(TEXT("Current wound missing from the board"), Context, TEXT("wounded_model_ids"), Array({Members[1]}));
+    Withhold(TEXT("Contradictory selected model"), First->GetObjectField(TEXT("payload")), TEXT("selected_model_id"), Members[0]);
+    Withhold(TEXT("A custom label is never overwritten"), First, TEXT("label"), Str(TEXT("Issued choice")));
+    Withhold(TEXT("Wrong board reference"), Field->GetObjectField(TEXT("interaction"))
+        ->GetArrayField(TEXT("legal_candidate_refs"))[0]->AsObject(), TEXT("reference_id"), Members[0]);
+    Withhold(TEXT("Different candidate order"), Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")),
+        TEXT("candidate_option_ids"), Array(Members));
+    Withhold(TEXT("Unverified unit name"), Card, TEXT("unit_display_name"), Str(TEXT("Other squad")));
+    Withhold(TEXT("Wounded defender"), View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Members[4]->AsString()),
+        TEXT("wounds_remaining"), Num(1));
+    const auto Pose = [&](int32 Index) { return Models->GetObjectField(Members[Index]->AsString())->GetObjectField(TEXT("pose")); };
+    const auto Near = MakeShared<FJsonObject>(*Pose(0)->GetObjectField(TEXT("position")));
+    Near->SetNumberField(TEXT("x_inches"), Near->GetNumberField(TEXT("x_inches")) + 0.001);
+    Withhold(TEXT("Two positions round to the same label"), Pose(4), TEXT("position"), MakeShared<FJsonValueObject>(Near));
+    for (const auto& Part : {Attack, Copy}) { Part->SetStringField(TEXT("weapon_profile_id"), TEXT("other")); }
+    TestTrue(TEXT("A different weapon keeps its finite controls"), Generic());
+    for (const auto& Part : {Attack, Copy}) { Part->SetStringField(TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")); }
+    const FString Sequence = Copy->GetStringField(TEXT("sequence_id"));
+    Copy->SetStringField(TEXT("sequence_id"), Sequence + TEXT("-other"));
+    TestTrue(TEXT("Conflicting sequences still reach the existing strict reader"), Read() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedScoutAllocation &&
+        State.Options.IsEmpty() && !State.ShootingAllocation && !State.ScoutAllocation);
+    Copy->SetStringField(TEXT("sequence_id"), Sequence);
+    TestTrue(TEXT("Restored copies restore the captions"), Read() && State.CurrentShootingAllocation());
+    if (!BuildScoutAllocation(*this, Root, 4, EAllocationFixture::Reply, 3)) { return false; }
+    return TestTrue(TEXT("A consistent third attack keeps ordinary labels"), Read() &&
+        ReplyRecipients(State, Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision")), true));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingAllocationRefresh494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingAllocationRefresh494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingAllocationRefresh494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!BuildScoutAllocation(*this, Root, 3, EAllocationFixture::Reply)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    FLiveCoreState State;
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")) && State.CurrentShootingAllocation(); };
+    if (!TestTrue(TEXT("Current allocation"), Read())) { return false; }
+    const auto Previous = State.ShootingAllocation;
+    const auto Revision = State.SessionRevision;
+    if (!TestTrue(TEXT("Same-revision refresh replaces the allocation"), Read() &&
+        State.SessionRevision == Revision && Previous != State.ShootingAllocation &&
+        Previous->Turn != State.BattleTurn)) { return false; }
+    const auto Hide = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Changed.CurrentShootingAllocation() &&
+            Changed.FiniteOptionLabel(0).Equals(Changed.Options[0].Label, ESearchCase::CaseSensitive));
+    };
+    Hide(TEXT("Earlier delivery"), [&](auto& S) { S.ShootingAllocation = Previous; });
+    Hide(TEXT("Changed session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Hide(TEXT("Changed viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Hide(TEXT("Changed request"), [](auto& S) { S.RequestId += TEXT("-other"); });
+    Hide(TEXT("Changed revision"), [](auto& S) { ++S.SessionRevision; });
+    Hide(TEXT("Changed projection"), [](auto& S) { ++S.ProjectionVersion; });
+    Hide(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Hide(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Hide(TEXT("Unknown outcome"), [](auto& S) { S.bUnknown = true; });
+    Hide(TEXT("Reconciliation required"), [](auto& S) { S.bCanReconcile = true; });
+    Hide(TEXT("No current points"), [](auto& S) { S.PublicPoints.Reset(); });
+    Hide(TEXT("Unavailable last model"), [](auto& S) { S.Options.Last().bAvailable = false; });
+    Hide(TEXT("Issued labels changed"), [](auto& S) { S.Options.Last().Label += TEXT("-other"); });
+    Hide(TEXT("Reordered rows"), [](auto& S) { S.Options.Swap(0, 1); });
+    Hide(TEXT("One model absent"), [](auto& S) { S.Models.RemoveAt(0); });
+    Hide(TEXT("A moved model"), [](auto& S) { S.Models[0].PositionInches.X += 1; });
+    Hide(TEXT("Missing wounds"), [](auto& S) { S.Models[0].Wounds.Reset(); });
+    Hide(TEXT("Changed defender health"), [](auto& S)
+    {
+        for (auto& Model : S.Models)
+        {
+            if (Model.Id == S.Options[0].Id) { Model.Wounds->Remaining = 1; }
+        }
+    });
+    State.ShootingAllocation.Reset();
+    TestTrue(TEXT("Captions are optional for every offered model"), ReplyRecipients(State, Pending, true));
+    if (!Read()) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch retires the captions and options"), !State.ShootingAllocation && State.Options.IsEmpty());
+    if (!Read()) { return false; }
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    return TestTrue(TEXT("Refresh retires the turn, captions and options"), !State.ShootingAllocation &&
+        !State.CurrentShootingAllocation() && !State.BattleTurn && State.Options.IsEmpty());
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutArmour494Test,
@@ -4385,7 +4639,8 @@ bool FLiveCoreVolleyAllocation494Test::RunTest(const FString& Parameters)
     using namespace LiveCoreProtocol;
     using Presentation = ELiveCoreDecisionPresentation;
     TSharedPtr<FJsonObject> Root;
-    if (!TestTrue(TEXT("Synthetic in-phase allocation"), BuildScoutAllocation(*this, Root, 6, true))) { return false; }
+    if (!TestTrue(TEXT("Synthetic in-phase allocation"), BuildScoutAllocation(*this, Root, 6, EAllocationFixture::Opening)))
+    { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Payload = Pending->GetObjectField(TEXT("payload"));

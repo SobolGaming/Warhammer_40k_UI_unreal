@@ -198,7 +198,8 @@ bool ControlsCleared(const FLiveCoreState& State)
         State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.Deployment && !State.PublicPoints &&
         !State.Overwatch && !State.Counteroffensive && !State.HeroicIntervention && !State.Shooting && !State.Melee &&
         !State.BattleTurn && !State.HeroicCharge && !State.HeroicChargeRoll && !State.Blessings && !State.ResolveTargets &&
-        !State.ShootingDie && !State.CurrentShootingDie() && !State.FinalResult && FinalResultSummary(State).IsEmpty() &&
+        !State.ShootingDie && !State.CurrentShootingDie() &&
+        !State.ShootingAllocation && !State.CurrentShootingAllocation() && !State.FinalResult && FinalResultSummary(State).IsEmpty() &&
         !State.DeploymentZones && !State.bHasPublicArmyRosters && State.PublicArmyRosters.IsEmpty() &&
         !CanInspect(State) && PlacedUnitRows(State).IsEmpty();
 }
@@ -518,6 +519,7 @@ private:
         const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = Current ? Current->Decision.Player : bReaction ? (bTurnB ? A : B) : Owner;
+        const bool bOwnAllocation = Current && Same(Current->Decision.Request, Allocate) && Same(Viewer, Actor);
         const bool bOwnDie = Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor);
         if (Stop == EStop::OpeningRound || !Later.IsEmpty())
         {
@@ -529,6 +531,8 @@ private:
         if (!Same(State.Phase, bShooting ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
             State.RequestId.IsEmpty() || State.Deployment.IsSet() != bArrival || State.Counteroffensive || State.HeroicIntervention ||
             State.Shooting.IsValid() != (bDeclaration && Same(Viewer, Actor)) ||
+            State.ShootingAllocation.IsValid() != bOwnAllocation ||
+            State.CurrentShootingAllocation() != State.ShootingAllocation.Get() ||
             State.ShootingDie.IsValid() != bOwnDie || State.CurrentShootingDie() != State.ShootingDie.Get() ||
             State.Melee || State.WeaponGroups || State.bDisplayDeclineSnapshot ||
             State.Overwatch.IsValid() != (bReaction && Same(Viewer, Actor)) ||
@@ -950,12 +954,23 @@ private:
         { return false; }
         if (bAllocate)
         {
-            if (Allocations >= Saves || State.Options.Num() > 5) { return false; }
-            for (const auto& Option : State.Options)
+            const auto* Prompt = State.CurrentShootingAllocation();
+            if (!Prompt || Allocations >= Saves || State.Options.Num() != 5 || Prompt->ModelIds.Num() != 5 ||
+                !Same(Prompt->Title, TEXT("Choose a defending Scout")) ||
+                !Same(Prompt->UnitName, TEXT("CORE Intercessor-like Infantry")) ||
+                !Prompt->Summary.Contains(Prompt->UnitName, ESearchCase::CaseSensitive)) { return false; }
+            TSet<FString> Captions;
+            for (int32 Index = 0; Index < State.Options.Num(); ++Index)
             {
+                const auto& Option = State.Options[Index];
                 const auto* Model = FindModel(State.Models, Option.Id);
-                if (!Option.bAvailable || !Same(Option.Label, Option.Id) || !Model ||
+                if (!Option.bAvailable || !Same(Option.Label, Option.Id) || !Same(Prompt->ModelIds[Index], Option.Id) ||
+                    !Model || !Model->Wounds || Model->Wounds->Remaining != 2 || Model->Wounds->Starting != 2 ||
                     !Same(Model->OwnerPlayerId, A) || !Same(Model->PlacedUnitId, ScoutsA)) { return false; }
+                const FString Caption = FString::Printf(TEXT("X %.2f   Y %.2f   /   Wounds 2 of 2"),
+                    Model->PositionInches.X, Model->PositionInches.Y);
+                if (!Same(State.FiniteOptionLabel(Index), Caption) || Captions.Contains(Caption)) { return false; }
+                Captions.Add(Caption);
             }
             // Use the first issued model. Keep its ID until the ordinary dispatch
             // copies the selected option and invalidates the projection.

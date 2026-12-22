@@ -236,6 +236,9 @@ class MatrixTests(unittest.TestCase):
                 self.pages = {p: Journal(p, data, rolls).pages for p, data in self.players.items()}
                 result = self.observe("verify")
                 self.assertIn(f"{dice} kept dice, {allocations} allocation", result)
+                choices = result.split("Defenders chosen: ")[1]
+                self.assertEqual(choices.count("("), allocations)
+                self.assertEqual(choices.startswith("none."), allocations == 0)
                 self.assertIn(f"{lost} wound", result)
                 # Includes saves offered as 6 then 4, but resolved as 4 then 6.
                 expected = ", ".join(f"{kind} {face}" for kind, values in
