@@ -97,6 +97,7 @@ struct FLiveCoreScoutDelivery
     uint64 ProjectionVersion = 0;
     int32 AcceptedActionCount = 0;
     bool bLastUnit = false;
+    bool bCompleteRedeploys = false;
 };
 
 struct FLiveCoreScoutCheckpoint
@@ -14146,6 +14147,9 @@ constexpr TCHAR SelectUnit[] = TEXT("select_deployment_unit");
 constexpr TCHAR Place[] = TEXT("submit_deployment_placement");
 constexpr TCHAR Redeploy[] = TEXT("redeploy_units");
 constexpr TCHAR SelectRedeploy[] = TEXT("select_redeploy_unit");
+constexpr TCHAR CompleteRedeploys[] = TEXT("complete_redeploys");
+constexpr TCHAR Prebattle[] = TEXT("resolve_prebattle_actions");
+constexpr TCHAR SelectPrebattle[] = TEXT("select_prebattle_action");
 constexpr TCHAR Scouts[] = TEXT("army-beta:scout-redeploy-unit");
 constexpr TCHAR Vehicle[] = TEXT("army-alpha:strategic-reserve-unit");
 using FObject = TSharedPtr<FJsonObject>;
@@ -14381,47 +14385,64 @@ static bool Units(const FObject& View, const FObject& Models, const TArray<TShar
     return true;
 }
 
-// The standard game now offers A a Scout redeploy and a completion row.
-// Check the public boundary in both views without publishing either option.
-static bool RedeployBoundary(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, const FString& Zone)
+// Validate the public pair for either player. Only the actor may complete
+// redeployments. Keep the subsequent Scout choice entirely read-only.
+static bool AfterDeployment(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
 {
-    constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
-    constexpr TCHAR Reposition[] = TEXT("redeploy:army-alpha:scout-redeploy-unit");
-    constexpr TCHAR Complete[] = TEXT("complete_redeploys");
     const auto Request = Object(View, TEXT("pending_decision"));
+    const bool bPrebattle = IsString(View, TEXT("current_setup_step"), Prebattle);
+    const bool bActorB = !bPrebattle && IsString(Request, TEXT("actor_id"), TEXT("player-b"));
+    const TCHAR* Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* Unit = bActorB ? Scouts : TEXT("army-alpha:scout-redeploy-unit");
+    const FString& Zone = bActorB ? State.DeploymentZones->B.Id : State.DeploymentZones->A.Id;
+    const TCHAR* Decision = bPrebattle ? SelectPrebattle : SelectRedeploy;
+    const TCHAR* Complete = bPrebattle ? TEXT("complete_prebattle_actions") : CompleteRedeploys;
+    const TCHAR* Action = bPrebattle ? TEXT("scout_move") : TEXT("redeploy");
+    const FString UnitChoice = FString(Action) + TEXT(":") + Unit;
+    const FString UnitLabel = bPrebattle ? FString(TEXT("Scout Move ")) + Unit + TEXT(" (6 inches)") :
+        FString(TEXT("Redeploy ")) + Unit;
     const auto Payload = Object(Request, TEXT("payload"));
     const auto UI = Object(Request, TEXT("interaction"));
     const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Mission = Object(View, TEXT("mission_setup"));
     const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
     FString Rules;
-    if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("decision_type"), SelectRedeploy) ||
-        !IsString(Request, TEXT("actor_id"), TEXT("player-a")) || !FiniteEntityInteraction(UI, TEXT("unit")) ||
-        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), TEXT("player-a")) ||
-        !IsString(Payload, TEXT("setup_step"), Redeploy) || Payload->Values.Num() != 4 ||
+    if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("decision_type"), Decision) ||
+        !IsString(Request, TEXT("actor_id"), Actor) || (!bPrebattle && !FiniteEntityInteraction(UI, TEXT("unit"))) ||
+        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), Actor) ||
+        !IsString(Payload, TEXT("setup_step"), bPrebattle ? Prebattle : Redeploy) || Payload->Values.Num() != 4 ||
         !String(Payload, TEXT("ruleset_descriptor_hash"), Rules) || !FightHexId(Rules) ||
-        !ExactStrings(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), {Complete, Reposition}) ||
+        !ExactStrings(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), {Complete, *UnitChoice}) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
-        !Array(Board, TEXT("legal_candidate_refs"), Refs) || Refs->Num() != 2 || Options.Num() != 2) { return false; }
+        // Core projects board references for entity selection only.
+        !Array(Board, TEXT("legal_candidate_refs"), Refs) || Refs->Num() != (bPrebattle ? 0 : 2) ||
+        Options.Num() != 2) { return false; }
     for (int32 Index = 0; Index < 2; ++Index)
     {
-        if (Options[Index]->Type != EJson::Object || (*Refs)[Index]->Type != EJson::Object) { return false; }
+        if (Options[Index]->Type != EJson::Object) { return false; }
         // DecisionRequest orders these rows by issued option ID.
         const bool bComplete = Index == 0;
-        const TCHAR* Id = bComplete ? Complete : Reposition;
-        const auto Ref = (*Refs)[Index]->AsObject();
+        const TCHAR* Id = bComplete ? Complete : *UnitChoice;
+        const TCHAR* Label = bComplete ? (bPrebattle ? TEXT("Complete Pre-battle Actions") : TEXT("Complete Redeploys")) : *UnitLabel;
+        if (!bPrebattle)
+        {
+            const auto Ref = (*Refs)[Index]->Type == EJson::Object ? (*Refs)[Index]->AsObject() : nullptr;
+            if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
+                !IsString(Ref, TEXT("reference_id"), Id) || Ref->Values.Num() != 2) { return false; }
+        }
+        FLiveCoreOption Issued;
         const auto Row = Options[Index]->AsObject();
         const auto Data = Object(Row, TEXT("payload"));
-        if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
-            !IsString(Ref, TEXT("reference_id"), Id) || Ref->Values.Num() != 2 ||
-            !IsString(Row, TEXT("option_id"), Id) || Row->Values.Num() != 3 ||
-            !IsString(Row, TEXT("label"), bComplete ? TEXT("Complete Redeploys") : TEXT("Redeploy army-alpha:scout-redeploy-unit")) ||
-            !IsString(Data, TEXT("submission_kind"), SelectRedeploy) || !IsString(Data, TEXT("game_id"), *Game) ||
-            !IsString(Data, TEXT("player_id"), TEXT("player-a")) || !IsString(Data, TEXT("setup_step"), Redeploy) ||
+        if (!String(Row, TEXT("option_id"), Issued.Id) || !Exact(Issued.Id, Id) || Row->Values.Num() != 3 ||
+            !String(Row, TEXT("label"), Issued.Label) || !Exact(Issued.Label, Label) ||
+            !IsString(Data, TEXT("submission_kind"), Decision) || !IsString(Data, TEXT("game_id"), *Game) ||
+            !IsString(Data, TEXT("player_id"), Actor) || !IsString(Data, TEXT("setup_step"), bPrebattle ? Prebattle : Redeploy) ||
             !IsString(Data, TEXT("ruleset_descriptor_hash"), *Rules) ||
-            !IsString(Data, TEXT("action_kind"), bComplete ? Complete : TEXT("redeploy")) ||
+            !IsString(Data, TEXT("action_kind"), bComplete ? Complete : Action) ||
             Data->Values.Num() != (bComplete ? 6 : 18)) { return false; }
+        // State is a private candidate until ReadProjection commits it.
+        if (bPrebattle || (bComplete && Exact(State.ViewerPlayerId, Actor))) { State.Options.Add(MoveTemp(Issued)); }
     }
     const auto Data = Object(Options[1]->AsObject(), TEXT("payload"));
     TArray<FString> Members;
@@ -14430,8 +14451,8 @@ static bool RedeployBoundary(const FObject& View, const FObject& Models, const T
     double Distance;
     if (!IsString(Data, TEXT("unit_instance_id"), Unit) || !ExactStrings(Data, TEXT("component_unit_instance_ids"), {Unit}) ||
         !Boolean(Data, TEXT("is_attached_rules_unit"), Attached) || Attached ||
-        !IsString(Data, TEXT("source_rule_id"), TEXT("core_rules:redeploy")) ||
-        !IsString(Data, TEXT("proposal_kind"), TEXT("redeploy_placement")) ||
+        !IsString(Data, TEXT("source_rule_id"), bPrebattle ? TEXT("core_rules:scouts") : TEXT("core_rules:redeploy")) ||
+        !IsString(Data, TEXT("proposal_kind"), bPrebattle ? TEXT("scout_move") : TEXT("redeploy_placement")) ||
         !ExactStrings(Data, TEXT("deployment_zone_ids"), {*Zone}) ||
         !StringIds(Data, TEXT("model_instance_ids"), Members) || Members.Num() != 5 ||
         !Number(Data, TEXT("scout_distance_inches"), Distance) || Distance != 6.0 ||
@@ -14452,7 +14473,29 @@ static bool RedeployBoundary(const FObject& View, const FObject& Models, const T
             !IsString(Object(Models, *Member), TEXT("unit_instance_id"), Unit) ||
             Members.RemoveAll([&](const FString& Id) { return Exact(Id, Member); }) != 1) { return false; }
     }
-    return Members.IsEmpty();
+    if (!Members.IsEmpty()) { return false; }
+    if (bPrebattle)
+    {
+        if (!CommandInteraction(Request, State, false)) { return false; }
+        State.Options.Reset();
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::RedeploymentComplete;
+    }
+    else if (!Exact(State.ViewerPlayerId, Actor))
+    {
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::DeploymentComplete;
+    }
+    else
+    {
+        State.RequestId = Delivery->RequestId;
+        State.RequestType = SelectRedeploy;
+        Delivery->Actor = Actor;
+        Delivery->RulesetHash = Rules;
+        Delivery->bCompleteRedeploys = true;
+        auto Offer = BindFinite(State, Game);
+        Offer->Options[0].Scout = Delivery;
+        State.RedeployOffer = Offer;
+    }
+    return true;
 }
 
 static bool Deployment(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
@@ -14471,15 +14514,6 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
         !ExactStrings(Interaction, TEXT("measurement_overlays"), {}) || !ExactStrings(Interaction, TEXT("path_overlays"), {}) ||
         (!Placed.IsEmpty() && (!bRoute || !bAfterB))) { return false; }
     State.bOpeningDeployment = true;
-    if (IsString(View, TEXT("current_setup_step"), Redeploy))
-    {
-        if (bParameterized || Placed.Num() != 3 || !Undeployed.IsEmpty() ||
-            State.Models.Num() != 13 || State.UnplacedModelCount != 1 ||
-            !RedeployBoundary(View, Models, Options, Game, State.DeploymentZones->A.Id)) { return false; }
-        State.DecisionPresentation = ELiveCoreDecisionPresentation::DeploymentComplete;
-        return true;
-    }
-    if (Undeployed.IsEmpty()) { return false; }
     auto Delivery = MakeShared<FLiveCoreScoutDelivery>();
     Delivery->bLastUnit = Placed.Num() == 2;
     Delivery->RequestId = Id;
@@ -14488,6 +14522,12 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     Delivery->MissionDigest = OfferDigest(Mission);
     Delivery->ProjectionVersion = State.ProjectionVersion;
     Delivery->AcceptedActionCount = State.AcceptedActionCount;
+    if (IsString(View, TEXT("current_setup_step"), Redeploy) || IsString(View, TEXT("current_setup_step"), Prebattle))
+    {
+        return !bParameterized && Placed.Num() == 3 && Undeployed.IsEmpty() && State.Models.Num() == 13 &&
+            State.UnplacedModelCount == 1 && AfterDeployment(View, Models, Options, Game, State, Delivery);
+    }
+    if (Undeployed.IsEmpty()) { return false; }
     if (!bParameterized) { return Units(View, Models, Options, Game, Undeployed, bRoute, State, Delivery); }
 
     const auto Request = Object(View, TEXT("pending_decision"));
@@ -14550,7 +14590,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
         }
     }
     const bool bDeployment = IsString(View, TEXT("current_setup_step"), Deploy) ||
-        IsString(View, TEXT("current_setup_step"), Redeploy);
+        IsString(View, TEXT("current_setup_step"), Redeploy) || IsString(View, TEXT("current_setup_step"), Prebattle);
     const auto Request = Object(View, TEXT("pending_decision"));
     const auto Payload = Object(Request, TEXT("payload"));
     const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
@@ -14643,7 +14683,8 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
 // Compare only with this viewer's own authenticated board.
 static bool PriorBoard(const FLiveCoreScoutDelivery& Delivery, const FLiveCoreState& State, int32 Added = 0)
 {
-    const int32 Before = Delivery.bLastUnit ? 13 - Delivery.Members.Num() : Exact(Delivery.Actor, TEXT("player-a")) ? 5 : 0;
+    const int32 Before = Delivery.bCompleteRedeploys ? 13 : Delivery.bLastUnit ? 13 - Delivery.Members.Num() :
+        Exact(Delivery.Actor, TEXT("player-a")) ? 5 : 0;
     if (!State.bOpeningDeployment || !StandardRosters(State) || Delivery.PriorModels.Num() != Before ||
         State.Models.Num() != Before + Added || State.UnplacedModelCount != 14 - State.Models.Num()) { return false; }
     for (const auto& Prior : Delivery.PriorModels)
@@ -14661,14 +14702,19 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
 {
     const bool bReserve = State.ReserveOffer.IsValid();
     const bool bScout = State.ScoutUnitOffer.IsValid();
-    const auto& Offer = bScout ? State.ScoutUnitOffer : bReserve ? State.ReserveOffer : State.SecondaryOffer;
-    if (!Offer || (bScout && (bReserve || State.SecondaryOffer)) || (bReserve && State.SecondaryOffer) ||
-        bScout != State.bOpeningDeployment ||
+    const bool bRedeploy = State.RedeployOffer.IsValid();
+    const bool bBoard = bScout || bRedeploy;
+    const auto& Offer = bRedeploy ? State.RedeployOffer : bScout ? State.ScoutUnitOffer :
+        bReserve ? State.ReserveOffer : State.SecondaryOffer;
+    if (!Offer || (bRedeploy && (bScout || State.Options.Num() != 1 || !Exact(Option, CompleteRedeploys))) ||
+        (bBoard && (bReserve || State.SecondaryOffer)) || (bReserve && State.SecondaryOffer) ||
+        bBoard != State.bOpeningDeployment ||
         State.bHandoffPending || State.bCanReconcile || State.bDisplayDeclineSnapshot || State.Deployment ||
         State.Shooting || State.Melee || State.AcceptedActionCount != Offer->AcceptedActionCount ||
-        (!bReserve && !bScout && State.AcceptedActionCount != 0) ||
-        !Exact(Offer->RequestType, bScout ? SelectUnit : bReserve ? Reserve : Type) || !Exact(State.RequestType, Offer->RequestType) ||
-        !Exact(State.Phase, bScout ? TEXT("setup / deploy_armies") :
+        (!bReserve && !bBoard && State.AcceptedActionCount != 0) ||
+        !Exact(Offer->RequestType, bRedeploy ? SelectRedeploy : bScout ? SelectUnit : bReserve ? Reserve : Type) ||
+        !Exact(State.RequestType, Offer->RequestType) ||
+        !Exact(State.Phase, bRedeploy ? TEXT("setup / redeploy_units") : bScout ? TEXT("setup / deploy_armies") :
             bReserve ? TEXT("setup / declare_battle_formations") : TEXT("setup / select_secondary_missions")) ||
         State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
         !Exact(Game, Offer->GameId) || !Exact(State.SessionId, Offer->SessionId) ||
@@ -14680,10 +14726,11 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
         const auto& Row = State.Options[Index];
         const auto& Issued = Offer->Options[Index];
         if (!Row.bAvailable || !Exact(Row.Id, Issued.Id) || !Exact(Row.Label, Issued.Label) ||
-            bScout != Issued.Scout.IsValid()) { return false; }
-        if (bScout && Exact(Option, Issued.Id)) { Selected = Issued.Scout; }
+            bBoard != Issued.Scout.IsValid()) { return false; }
+        if (bBoard && Exact(Option, Issued.Id)) { Selected = Issued.Scout; }
     }
-    return State.HasAvailableOption(Option) && (!bScout || (Selected && Exact(Selected->Actor, Viewer) &&
+    return State.HasAvailableOption(Option) && (!bBoard || (Selected && Exact(Selected->Actor, Viewer) &&
+        Selected->bCompleteRedeploys == bRedeploy && Selected->AcceptedActionCount == State.AcceptedActionCount &&
         Exact(Selected->RequestId, State.RequestId) && Selected->ProjectionVersion == State.ProjectionVersion &&
         PriorBoard(*Selected, State)));
 }
@@ -14699,7 +14746,7 @@ static bool CurrentPlacement(const FLiveCoreState& State, const FLiveCoreDeploym
         !Exact(Offer.ArmyId, DisclosedArmyId(State, Delivery->Actor)) ||
         !Exact(Offer.UnitId, Delivery->Unit) || Offer.Action != ELiveCoreGroundAction::Deployment ||
         !Exact(State.Phase, TEXT("setup / deploy_armies")) || !Exact(State.RequestType, Place) ||
-        !State.Options.IsEmpty() || State.ScoutUnitOffer || State.ReserveOffer || State.SecondaryOffer ||
+        !State.Options.IsEmpty() || State.RedeployOffer || State.ScoutUnitOffer || State.ReserveOffer || State.SecondaryOffer ||
         State.bCanReconcile || State.bDisplayDeclineSnapshot || State.Shooting || State.Melee ||
         !PriorBoard(*Delivery, State) || Delivery->Members != Offer.Members) { return false; }
     return true;
@@ -14715,6 +14762,15 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
         !IsString(Object(View, TEXT("pending_decision")), TEXT("request_id"), *Expected.NextRequestId)) { return false; }
     const auto& Sent = *Expected.Sent;
     if (!Exact(Sent.MissionDigest, OfferDigest(Object(View, TEXT("mission_setup"))))) { return false; }
+    if (Sent.bCompleteRedeploys)
+    {
+        const auto Next = Exact(Sent.Actor, TEXT("player-a")) ? ELiveCoreDecisionPresentation::DeploymentComplete :
+            ELiveCoreDecisionPresentation::RedeploymentComplete;
+        return State.DecisionPresentation == Next && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            Expected.Poses.IsEmpty() && PriorBoard(Sent, State) &&
+            Exact(Sent.BoardDigest, OfferDigest(Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")))) &&
+            IsString(Object(Object(View, TEXT("pending_decision")), TEXT("payload")), TEXT("ruleset_descriptor_hash"), *Sent.RulesetHash);
+    }
     if (Exact(Sent.RequestId, Sent.SelectionId))
     {
         if (!State.Deployment || !State.Deployment->ScoutDelivery) { return false; }
@@ -14723,11 +14779,11 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
             Exact(Sent.Actor, Next.Actor) && Exact(Sent.Unit, Next.Unit) &&
             Sent.bLastUnit == Next.bLastUnit && Exact(Sent.BoardDigest, Next.BoardDigest) && Sent.Members == Next.Members;
     }
-    const auto NextStep = Sent.bLastUnit ? ELiveCoreDecisionPresentation::DeploymentComplete :
-        Exact(Sent.Actor, TEXT("player-a")) ? ELiveCoreDecisionPresentation::FiniteOptions :
+    const auto NextStep = Exact(Sent.Actor, TEXT("player-a")) ? ELiveCoreDecisionPresentation::FiniteOptions :
         ELiveCoreDecisionPresentation::ScoutDeployed;
+    const auto& NextOffer = Sent.bLastUnit ? State.RedeployOffer : State.ScoutUnitOffer;
     if (State.DecisionPresentation != NextStep || Expected.Poses.Num() != Sent.Members.Num() ||
-        (NextStep == ELiveCoreDecisionPresentation::FiniteOptions && (!State.ScoutUnitOffer || State.Options.Num() != 1)) ||
+        (NextStep == ELiveCoreDecisionPresentation::FiniteOptions && (!NextOffer || State.Options.Num() != 1)) ||
         !PriorBoard(Sent, State, Sent.Members.Num()) ||
         !IsString(Object(Object(View, TEXT("pending_decision")), TEXT("payload")), TEXT("ruleset_descriptor_hash"), *Sent.RulesetHash))
     { return false; }
@@ -14781,6 +14837,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.SecondaryOffer.Reset();
     Candidate.ReserveOffer.Reset();
     Candidate.ScoutUnitOffer.Reset();
+    Candidate.RedeployOffer.Reset();
     Candidate.bOpeningDeployment = false;
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
@@ -14966,7 +15023,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         // The generic finite reader also accepts families introduced after
         // 49.4. Do not fall through to that reader or to the older editors.
         if (!Opening495::Read(P, Models, ExpectedGameId, *Choices, Candidate))
-        { OutError = TEXT("Unsupported or inconsistent Core 49.5.0 setup. This preview ends at redeployment with A's vehicle reserved."); return false; }
+        { OutError = TEXT("Unsupported or inconsistent Core 49.5.0 setup. This preview ends at the first pre-battle action with A's vehicle reserved."); return false; }
         if (Scout && !Opening495::MatchesCheckpoint(*Scout, P, Candidate))
         { OutError = TEXT("The deployment view differs from the last accepted setup command."); return false; }
         if (OutCompletedView) { OutCompletedView->Reset(); }
@@ -15708,6 +15765,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.SecondaryOffer.Reset();
     State.ReserveOffer.Reset();
     State.ScoutUnitOffer.Reset();
+    State.RedeployOffer.Reset();
     State.BattleTurn.Reset();
     if (State.FinalResult.IsSet())
     {
@@ -15878,17 +15936,19 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         if (Scout && Candidate.bAccepted)
         {
             const bool bSelection = Exact(Scout->RequestId, Scout->SelectionId);
-            const TCHAR* NextType = bSelection ? Opening495::Place :
-                Scout->bLastUnit ? Opening495::SelectRedeploy : Opening495::SelectUnit;
+            const bool bPass = Scout->bCompleteRedeploys;
+            const bool bNextB = bPass && Exact(Scout->Actor, TEXT("player-a"));
+            const TCHAR* NextType = bPass ? (bNextB ? Opening495::SelectRedeploy : Opening495::SelectPrebattle) :
+                bSelection ? Opening495::Place : Scout->bLastUnit ? Opening495::SelectRedeploy : Opening495::SelectUnit;
             if (Profile != ECoreProfile::Core495 || bAdministrator || !Exact(ExpectedViewerPlayerId, Scout->Actor) ||
-                !Exact(Operation, bSelection ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) ||
+                !Exact(Operation, (bPass || bSelection) ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) ||
                 !Candidate.bCommitted || HttpStatus != 200 || Candidate.Revision <= ExpectedRevision ||
                 !IsString(Metadata, TEXT("session_state"), TEXT("active")) || !Null(Metadata, TEXT("terminal_reason")) ||
                 !IsString(Metadata, TEXT("ruleset_descriptor_hash"), *Scout->RulesetHash) ||
                 !String(Metadata, TEXT("projection_state_hash"), Candidate.PlacementHash) || !FightHexId(Candidate.PlacementHash) ||
                 !IsString(Lifecycle, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
                 !IsString(Lifecycle, TEXT("stage"), TEXT("setup")) ||
-                !IsString(Lifecycle, TEXT("actor_id"), bSelection ? *Scout->Actor : TEXT("player-a")) ||
+                !IsString(Lifecycle, TEXT("actor_id"), bSelection ? *Scout->Actor : bNextB ? TEXT("player-b") : TEXT("player-a")) ||
                 !IsString(Lifecycle, TEXT("decision_type"), NextType) ||
                 !String(Lifecycle, TEXT("pending_request_id"), Candidate.PlacementRequest) ||
                 !ScoringAlias(Candidate.PlacementRequest, TEXT("view-request-")) ||
@@ -17010,8 +17070,14 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::DeploymentComplete)
     {
-        return FLiveCoreActionPrompt{TEXT("Deployment complete"),
-            TEXT("The Core 49.5.0 preview ends here. Player A's redeployment choice remains unanswered.")};
+        return FLiveCoreActionPrompt{TEXT("Deployment complete"), Exact(ViewerPlayerId, TEXT("player-a"))
+            ? TEXT("Hand off to Player B for redeployment.")
+            : TEXT("Hand off to Player A for redeployment.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::RedeploymentComplete)
+    {
+        return FLiveCoreActionPrompt{TEXT("Redeployment complete"),
+            TEXT("The Core 49.5.0 preview ends here. Player A's first pre-battle action remains unanswered.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete)
     {
@@ -17059,6 +17125,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (Exact(RequestType, TEXT("select_redeploy_unit")) && Exact(Phase, TEXT("setup / redeploy_units")))
     {
+        if (RedeployOffer)
+        {
+            return FLiveCoreActionPrompt{TEXT("Redeploy units"),
+                TEXT("Submit now skips your redeployment and leaves your Scouts in place. This preview does not support repositioning.")};
+        }
         return FLiveCoreActionPrompt{TEXT("Redeploy units"), Offers(TEXT("complete_redeploys"))
             ? TEXT("Select a unit or choose Complete Redeploys to finish. Submit now sends your choice.")
             : TEXT("Submit now sends the chosen redeployment option.")};
@@ -17451,9 +17522,10 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
         if (ActiveRequest.IsValid() || State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
             AlreadyAcceptedSetup(State.RequestId) ||
             !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId, Command.Scout)) { return; }
-        // The only finite continuation after a deployment command is A's
-        // remaining unit at the checkpoint returned by the first placement.
-        if (AcceptedScout && (!Command.Scout || !Command.Scout->bLastUnit || AcceptedScout->Poses.IsEmpty() ||
+        // A placement can lead to A's remaining unit or the first redeploy.
+        // A completed redeploy never grants this viewer another submission.
+        if (AcceptedScout && (!Command.Scout || (!Command.Scout->bLastUnit && !Command.Scout->bCompleteRedeploys) ||
+            AcceptedScout->Poses.IsEmpty() ||
             !Exact(AcceptedScout->NextRequestId, State.RequestId) || AcceptedScout->Revision != State.ProjectionRevision)) { return; }
         Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
         Command.Operation = TEXT("submit_finite_decision");
@@ -17463,7 +17535,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
         BeginPlayerCommand(MoveTemp(Command));
         return;
     }
-    if (State.SecondaryOffer || State.ReserveOffer || State.ScoutUnitOffer) { return; }
+    if (State.SecondaryOffer || State.ReserveOffer || State.ScoutUnitOffer || State.RedeployOffer) { return; }
     if (State.HeroicCharge || State.ResolveTargets || State.Options.ContainsByPredicate([](const auto& Item)
         { return Item.bRequiresHeroicCharge || Item.bRequiresResolveTarget; }))
     { return; }

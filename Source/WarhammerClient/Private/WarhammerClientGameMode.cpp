@@ -3030,8 +3030,9 @@ public:
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
-            // Also protect the plain finite fallback after Command, pledge or Heroic Intervention.
-            if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
+            // Protect the first pass button after placement and the other finite controls below.
+            if (State().RedeployOffer ||
+                State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) ||
                 State().CurrentMovementOrder() || State().CurrentBlessings() || State().CurrentShootingDie() || State().CurrentShootingAllocation())
