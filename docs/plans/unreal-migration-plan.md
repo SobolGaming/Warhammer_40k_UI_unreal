@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 624, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 625, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-RETURN1 — Return to the player menu and reopen either local game
+
+[PR #157](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/157) merged at 2026-12-22 07:16:49 UTC as `a15a3818471bbc8857380c438a70dc13b7c9de20`. Branch `codex/p2-return-start-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Add **Return to start** to the player session controls. Explain how to reopen on the same host and how to finish or discard a draft first. Send no command on return. Keep the endpoint and profile.
+- [ ] Clear the board, camera state, session ID, private views, selections and drafts. Invalidate old callbacks. Block leaving with an unfinished draft, during requests or handoff, or with unresolved outcomes. Keep delayed spectators separate.
+- [ ] Reuse the same client window for a standard game and a separate Two Warlords game. Reopen by ID and viewer. Verify that neither game received a decision.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline, template and launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated two-game Unreal run.
+- [ ] **P2-RETURN1-V1 — Return and reopen.** Create a standard game, record its ID privately and inspect A’s first choice. Return from Session. Verify a blank board and player menu with a cleared ID. Open as B and check the private waiting view. Return again.
+- [ ] **P2-RETURN1-V2 — Switch games.** Preview and create Two Warlords. Record its distinct ID and return. Reopen the standard game as B then A, returning through the menu each time. Check both games’ opening views and unchanged histories using the [verification commands](../development/p2-return-start-494.md#dedicated-game).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p2-return-start-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0, two unplayed games on the same local host. Completed games and blocked transitions have synthetic coverage. No server restart, midgame switch to Arcade, spectator navigation or Linux test.
 
 ## P5-HOLD1 — Let A’s Scouts hold fire after both round-two arrivals
 
