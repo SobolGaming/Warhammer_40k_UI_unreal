@@ -162,6 +162,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p4seconda495-native.json) and [P4-A2-495-V1 and V2](../plans/evidence/2026-12-22-p4seconda495-visible.json) passed. Reproduction is optional.
+
 ## P4-A2-495-V1 — Finish with Deep Strike
 
 Use a fresh terminal with no other server on port 19159.
