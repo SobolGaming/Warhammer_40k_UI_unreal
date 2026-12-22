@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "7cc685d804d745fbe44fa25997cd6be20765dad1",
+  "criteria": "1b5e8673ed76333998bbdae2c85d9a20377be990",
+  "runtimeSource": "ed1ee30ad502679799085883c54f47e4000a0196",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010009350,
+    "executableSha256": "93647e6af6d291832006e1b8e776a0be135486d2d21a4155179e97ce8d95b1ad",
+    "inventory": {
+      "privatePath": ".local/development/p3stepped-outside-copy.json",
+      "sha256": "fb4f0683ee345a631ddd3a9c039ffd7691b88a03b21c9d4bfbda64cc0f10b350"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3stepped-package-result.json",
+      "sha256": "baa713bde47931a8c4d802aaf3553744375f0af6c89d2f9e6bf696b7a200e715"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "9fa564d34e60d4c290410fabd3381429fcb34762",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3stepped-visible-20261222T123102Z-69c38f4b4d944d9dafe838cbf425ba6e/result.json",
+    "sha256": "ad37e6d7bba43bc158c28968742321f6e3ded1cafc5e197a1dc2d24b0ab8295e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T12:31:02.3424667Z",
+    "finishedUtc": "2026-12-22T12:35:31.0278647Z",
+    "gameLifetimeSeconds": 266.4982875,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 41,
+    "index": {
+      "privatePath": ".local/development/p3stepped-visible-captures/index.json",
+      "sha256": "e925196d60e888b32d587d605b90d8c46cc770a9e92d2daf3d212d8d7cf7988a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3stepped-screen-verify.json",
+    "sha256": "596a397cd83e1ce3cafd4a9c683a19f0140e724a636b6a6ab17ef687626b64c9"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3stepped-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T12:35:32.0535186Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3stepped-visible-20261222T123102Z-69c38f4b4d944d9dafe838cbf425ba6e/native.log",
+    "sha256": "adaa1473d7f2170b88e795944f3356e61b55011c2070add8facbbe8b19656db0"
+  },
+  "closeMarkers": 1,
+  "cancelBeforeCreation": {
+    "privatePath": ".local/development/p3stepped-cancel.json",
+    "sha256": "3b6a77ef96d49106f15f178c668ad707746b1a15e2656a49f1297303910b79ef"
+  },
+  "verifiedBeforeCreation": "2026-12-22T12:33:01.651294+00:00",
+  "createPOSTs": 1,
+  "adminStartAndPlayerPOSTs": 5,
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261222T123050Z-5b27266e2c5245a78fea7502f5c33c85/stderr.log",
+    "sha256": "d8b0706bc7516970fe922bdb8431cce0afcde584205935be752df53dfdcc66ac"
+  },
+  "P3-ZONE2-V1": "The 315-point preview opened on B with the expected detachments. Switching to C then cancelling returned to the menu with zero sessions and zero POSTs. Reopening restored B. I chose C once. At revision 9 with zero accepted actions both aids started off. The cyan A and orange B boundaries each had one inside corner with no diagonal or line crossing the missing section. Both turns aligned to Y 30 and the 8/14 and 30/36 inch limits on the 5-inch grid. Terrain obscured short sections. Hiding zones left the grid intact. Both aids survived the resize from 1601 × 946 to 1201 × 721 and cleared on refresh at revision 9 with zero accepted.",
+  "P3-ZONE2-V2": "A’s Fixed choice cleared the outlines. I restored them before handoff. All five privacy curtains hid the board and private details, with the next view clear. Both players chose Assassination and Bring It Down and completed reserves without assigning a unit. All four decisions returned HTTP 200. As B I saw the same zones and ownership. Hover showed Layout 3 Central Objective 1 at (26.090, 32.690) for both players. A waited and B returned to the unanswered Fulgrim choice at revision 20. Both player histories confirmed two unplaced Warlords, 16 wounds each, 0 CP and 0 VP. The client and host closed normally.",
+  "limits": "Windows x64, Core 49.4.0 opt-in. The display covers rectangles and orthogonal six-corner L shapes with disjoint bounds and no cutouts. Diagonals, multipart zones, cutouts, overlapping bounds, placement validation changes and Linux verification remain outside this increment."
+}

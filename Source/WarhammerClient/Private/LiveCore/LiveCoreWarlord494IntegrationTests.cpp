@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformTime.h"
+#include "LiveCore/LiveCoreZones.h"
 
 namespace LiveCoreWarlord494Integration
 {
@@ -11,6 +12,8 @@ using LiveCoreSnap494Integration::PlayerA;
 using LiveCoreSnap494Integration::PlayerB;
 using LiveCoreSnap494Integration::Presentation;
 using Warhammer::LiveCore::CanInspect;
+using Warhammer::LiveCore::CanShowDeploymentZones;
+using Warhammer::LiveCore::DeploymentZoneTransforms;
 using Warhammer::LiveCore::PlacedUnitRows;
 using ELayout = FLiveCoreWarlordReview::ELayout;
 
@@ -70,6 +73,7 @@ bool NoReceipt(const FLiveCoreState& State)
 bool Retired(const FLiveCoreState& State)
 {
     return ClearedOffer(State) && !State.Deployment && !State.DeploymentZones && !State.BattleTurn &&
+        DeploymentZoneTransforms(State, PlayerA).IsEmpty() && DeploymentZoneTransforms(State, PlayerB).IsEmpty() &&
         !State.CoteriePledge && !LiveCoreProtocol::CanReviewPledge(State) && !State.Punishment &&
         !State.AbilityModes && !State.Unshakeable && !State.OtherUnshakeable && !State.CurrentDecline() &&
         !State.bHasPublicArmyRosters && State.PublicArmyRosters.IsEmpty() && !CanInspect(State) &&
@@ -138,6 +142,15 @@ bool MatchesLayout(const FLiveCoreState& State, ELayout Layout)
     const FString Prefix = Layout == ELayout::C ? TEXT("purge-the-foe-vs-disruption-layout-3-") :
         TEXT("purge-the-foe-vs-disruption-layout-2-");
     const FString TerrainPrefix = Prefix + TEXT("terrain-area-");
+    if (!CanShowDeploymentZones(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion) ||
+        DeploymentZoneTransforms(State, PlayerA).Num() != 6 || DeploymentZoneTransforms(State, PlayerB).Num() != 6)
+    { return false; }
+    // Check both players' issued rings on every delivery, including after
+    // each handoff. Core reverses the Layout B mission rings on projection.
+    const auto& Zones = State.DeploymentZones.GetValue();
+    if (!Exact(Zones.A.Id, Prefix + TEXT("attacker")) || !Exact(Zones.A.OwnerPlayerId, PlayerA) ||
+        !Exact(Zones.B.Id, Prefix + TEXT("defender")) || !Exact(Zones.B.OwnerPlayerId, PlayerB))
+    { return false; }
     if (State.Terrain.Num() != 30 || State.Objectives.Num() != 6) { return false; }
     for (const auto& Feature : State.Terrain)
     {
@@ -152,11 +165,15 @@ bool MatchesLayout(const FLiveCoreState& State, ELayout Layout)
     };
     if (Layout == ELayout::B)
     {
-        return At(TEXT("attacker-home-01"), 17.44, 49.02) && At(TEXT("defender-home-01"), 26.68, 11.3) &&
+        return Zones.A.PolygonInches == TArray<FVector2D>{{0, 40}, {22, 40}, {22, 48}, {44, 48}, {44, 60}, {0, 60}} &&
+            Zones.B.PolygonInches == TArray<FVector2D>{{44, 20}, {22, 20}, {22, 12}, {0, 12}, {0, 0}, {44, 0}} &&
+            At(TEXT("attacker-home-01"), 17.44, 49.02) && At(TEXT("defender-home-01"), 26.68, 11.3) &&
             At(TEXT("central-01"), 21.97, 33.75) && At(TEXT("central-02"), 22.14, 26.21) &&
             At(TEXT("expansion-01"), 34.99, 42.95) && At(TEXT("expansion-02"), 9.1, 17.03);
     }
-    return At(TEXT("attacker-home-01"), 8.56, 50.1) && At(TEXT("defender-home-01"), 35.34, 9.9) &&
+    return Zones.A.PolygonInches == TArray<FVector2D>{{0, 0}, {8, 0}, {8, 30}, {14, 30}, {14, 60}, {0, 60}} &&
+        Zones.B.PolygonInches == TArray<FVector2D>{{44, 60}, {36, 60}, {36, 30}, {30, 30}, {30, 0}, {44, 0}} &&
+        At(TEXT("attacker-home-01"), 8.56, 50.1) && At(TEXT("defender-home-01"), 35.34, 9.9) &&
         At(TEXT("central-01"), 26.09, 32.69) && At(TEXT("central-02"), 18.16, 27.29) &&
         At(TEXT("expansion-01"), 25.19, 50.06) && At(TEXT("expansion-02"), 18.98, 10.13);
 }
@@ -213,7 +230,7 @@ public:
         { return Finish(TEXT("Unexpected phase, mission visibility, public roster, points or Warlord placement.")); }
 
         if (!MatchesLayout(State, Layout))
-        { return Finish(TEXT("The terrain or objective positions do not match the reviewed layout.")); }
+        { return Finish(TEXT("Deployment outlines, terrain or objectives differ from the reviewed layout.")); }
         if (Layout == ELayout::C && Completed >= 4) { return FirstDeployment(State); }
         if (Completed >= Count - 1) { return Command(State); }
         const auto& Next = Steps[Completed];
@@ -457,6 +474,7 @@ private:
                 Completed, Handoffs, Session->GetState().LastHttpStatus, Error));
         }
         Session->Shutdown();
+        if (Session->GetState().DeploymentZones) { Test->AddError(TEXT("Shutdown retained deployment zones.")); }
         return true;
     }
 
