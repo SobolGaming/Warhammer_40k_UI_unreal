@@ -1,0 +1,107 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "73fb2365a21ca6d3a7b0a974dbf6ed6487e03d1e",
+  "criteria": "298a04e105b44d8c314a3b660106780ded1e1d3d",
+  "runtimeSource": "ec82000a00573191eca4ea5fe1902820c677579e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008445959,
+    "executableSha256": "678e910ef9e13abea789294709270463c8c80a06175a7e3359ab42002c67de9e",
+    "inventory": {
+      "privatePath": ".local/development/p7missions494-outside-copy.json",
+      "sha256": "aeeca87de77ed473146aa6fbff02be442fa9aeebe5743fefb60261dedebd5fae"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7missions494-package-result.json",
+      "sha256": "2dd742097d1b1b7844f297346dd6d63645b2896cb9c1708372435c0506ad5255"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "327d8ee397e26b98af3849b19200b4a4fe8068f3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p7missions494-visible-20261222T084249Z-082415c13db944159cbc20ad863bc4ef/result.json",
+    "sha256": "9d7a4e16c307a53f5e1e950b4a795b06b57ba9f6483f36cdb71e30520a1e6ecb"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T08:42:49.6937863Z",
+    "finishedUtc": "2026-12-22T08:43:19.6555213Z",
+    "gameLifetimeSeconds": 27.9471739,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 13,
+    "index": {
+      "privatePath": ".local/development/p7missions494-visible-captures/index.json",
+      "sha256": "e125bd7bda8c826589d7aa131e434b19ccd937ff595be47a5d667326f92adf97"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p7missions494-screen-verify.json",
+    "sha256": "f00e092e9b81abecd6fac24ad408ba617910e6b708e9bf5c458b756891080677"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p7missions494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T08:43:20.6101833Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p7missions494-visible-20261222T084249Z-082415c13db944159cbc20ad863bc4ef/native.log",
+    "sha256": "9e015a692ed4b4ba7a01d1c299a7a91a6d4684782a1e99b8727aba4d1286f73a"
+  },
+  "closeMarkers": 1,
+  "withheldView": {
+    "launch": {
+      "privatePath": ".local/development/p7missions494-visible-20261222T084201Z-8bdee6ea17ea4bf592c615bb893597f1/result.json",
+      "sha256": "c1c215ff51fcfc708edac986c5565a7b6584cbe97594fa8130bde402250455b7"
+    },
+    "log": {
+      "privatePath": ".local/development/p7missions494-visible-20261222T084201Z-8bdee6ea17ea4bf592c615bb893597f1/native.log",
+      "sha256": "efcfe9e15c933e9b232115135e7e97f0252db8211b6b28d2d023ae4e9163067f"
+    },
+    "observations": {
+      "startedUtc": "2026-12-22T08:42:01.5456679Z",
+      "finishedUtc": "2026-12-22T08:42:46.9090946Z",
+      "gameLifetimeSeconds": 43.0766928,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P7-WATCH3-V1": "The first observer masked the ID and opened active setup at delayed revision 8. Two explicit reads returned the unrevealed message without either player’s choices. Refresh cleared the message.",
+  "P7-WATCH3-V2": "The second observer masked the ID and opened at revision 10 with only setup status. Secondary missions showed Assassination and Bring It Down for A’s Fixed choice and Tactical for B. Refresh cleared both labels. A second read restored them at revision 10. Neither observer exposed a board, player actions or private card details.",
+  "limits": "Windows x64, opt-in Core 49.4.0 in local Attach mode only. Setup secondary mission status for known spectator sessions. No board, live player state, later tactical draw, scoring, remote access or Linux proof."
+}

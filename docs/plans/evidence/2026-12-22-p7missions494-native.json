@@ -1,0 +1,245 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "73fb2365a21ca6d3a7b0a974dbf6ed6487e03d1e",
+  "criteria": "298a04e105b44d8c314a3b660106780ded1e1d3d",
+  "runtimeSource": "ec82000a00573191eca4ea5fe1902820c677579e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008445959,
+    "executableSha256": "678e910ef9e13abea789294709270463c8c80a06175a7e3359ab42002c67de9e",
+    "inventory": {
+      "privatePath": ".local/development/p7missions494-outside-copy.json",
+      "sha256": "aeeca87de77ed473146aa6fbff02be442fa9aeebe5743fefb60261dedebd5fae"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7missions494-package-result.json",
+      "sha256": "2dd742097d1b1b7844f297346dd6d63645b2896cb9c1708372435c0506ad5255"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T083529Z-7b60a7af/uat-stdout.log",
+      "sha256": "1b9d4ce2b4cf25c8e88016ab0b60c3325be5eda1836b6286c00b7d9fd98a5493"
+    },
+    "startedUtc": "2026-12-22T08:35:29.3388509Z",
+    "finishedUtc": "2026-12-22T08:36:07.7275094Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p7missions494-offline.json",
+    "sha256": "48b209623d010b3895f8967b7cc9a1339d10ab60cdc8a12ad7fa0820a9d8493c"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T083747Z-e67f66108a084161bf871f556ffe7038/result.json",
+        "sha256": "dd6a7541c33b9c00e90e4b0fae2f004f71bfe8e8f710e645bfe97a613862baf0"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T083758Z-b1382b9caf42463a9f54c62d69f820ff/result.json",
+        "sha256": "f75eb81ca97eb751127d34779d9ddee7d3ffb6381c2eb3d6cfd73e870fde6e52"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T083759Z-6cba5d571a01456a8bebcf312e680005/receipt.json",
+        "sha256": "5a634484498d74fb65e6d2c788eed04cab5c2d34c21053c2d8c1120f9894feea"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 344,
+      "report": {
+        "privatePath": ".local/development/p7missions494-unit-20261222T083612Z/result.json",
+        "sha256": "eefe0e0ef489100d201934e20694c4e53ed126bb81adef8774f6e09473a21d55"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T083841Z-a3888bc0e0814a44829978e112c97d6d/result.json",
+        "sha256": "1926eb26cf830c1068ce0b8551d62416785349eaace0c21882dab2adf3a6d6b4"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p7missions494-attach-result.json",
+        "sha256": "43a974145f4b0218ba51f782bc25788169bebcc66538184484e36cee98dde36b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T083830Z-1d728613109647b1ab8630fb31d9faca/receipt.json",
+        "sha256": "cb68fc9987a7304fb785534f64228964c4543e5f33a3c4ea8df73a1bf6856f67"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T083902Z-8d2c903b7cc243ad9e714647ca51068c/result.json",
+        "sha256": "7fccd00bc61acbe8ac7e99a5826abfc072039d941eeea7f6b5be847bad1416af"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T083903Z-9427541a2f234757980dee77ca4837fb/receipt.json",
+        "sha256": "1d6fb073698046a81efdfd28eb89ac57605773089ef68af6f0a8c4c20895d500"
+      }
+    },
+    "Transport493": {
+      "passed": 1,
+      "test": "Warhammer.LiveCore.Session.DelayedWatchTransportFailure",
+      "summary": {
+        "privatePath": ".local/development/p7missions494-transport-49.3.0.json",
+        "sha256": "de1682724330b406612be1310bb4908d380968ca8d3bebf7b2bf25a90b8966b4"
+      },
+      "report": {
+        "privatePath": ".local/watch-transport-4f4e024fc01547838ba004e9e3b06cdf/report/index.json",
+        "sha256": "0ee548cec6f330eb3c3038d4376227316311b14ca0571264b56947cdc4b4fa77"
+      },
+      "log": {
+        "privatePath": ".local/watch-transport-4f4e024fc01547838ba004e9e3b06cdf/native.log",
+        "sha256": "08535cc2f8fda1aeece5d6dd472add8979351ef48c49bd89bca2d32f2519056c"
+      }
+    },
+    "Transport494": {
+      "passed": 1,
+      "test": "Warhammer.LiveCore.Session.DelayedWatchTransportFailure",
+      "summary": {
+        "privatePath": ".local/development/p7missions494-transport-49.4.0.json",
+        "sha256": "be4fc9dbedcefbb0d98e754a5dd7df525740cfbcd4e7bc12acbf46843eb3c1e9"
+      },
+      "report": {
+        "privatePath": ".local/watch-transport-e35659a914fd45239e578d7e7502e478/report/index.json",
+        "sha256": "6be87b71324d36f59f1fcc3fca93d448c9b9ebbff8b805c66a1d0086a21f525a"
+      },
+      "log": {
+        "privatePath": ".local/watch-transport-e35659a914fd45239e578d7e7502e478/native.log",
+        "sha256": "a2f2cd6ce57502fa6598a23ef94cda65deb3dab3685821f618cf3661a3bc980c"
+      }
+    },
+    "DelayedSpectatorMissions494": {
+      "passed": 1,
+      "test": "Warhammer.LiveCore.Session.DelayedSpectatorMissions494",
+      "summary": {
+        "privatePath": ".local/development/p7missions494-ingress-summary.json",
+        "sha256": "f40772c8b226a52abe81e2efa16ea5c42419134e82653cb912c76daf2414ab48"
+      },
+      "report": {
+        "privatePath": ".local/p7missions494-native-1999a303e20c44299a3b4686f715d053/report/index.json",
+        "sha256": "20160aa4e616daefb5e13c3374dad5dc0cad2cc8e46acddff1e9b3aa0f44f900"
+      },
+      "log": {
+        "privatePath": ".local/p7missions494-native-1999a303e20c44299a3b4686f715d053/native.log",
+        "sha256": "27822792bdb7fc4e5186789ce55b5d814fbe618028a8bba4d033935f7fafe4aa"
+      },
+      "resultSummary": "PASS - hidden delayed revision 8, released delayed revision 10",
+      "viewCheck": {
+        "privatePath": ".local/development/p7missions494-real-recovery-check.json",
+        "sha256": "115a666d327ed528902a6450f06470ea02242c4dcb9acd34c15c21d98e981a5b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T084014Z-4bd768e1785a4254a66d685d1160618d/receipt.json",
+        "sha256": "427e69d1102a7ec903834d6a5f12106b86153eebff77935c3034681c800527e2"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1220,
+    "report": {
+      "privatePath": ".local/development/p7missions494-verifier.json",
+      "sha256": "71b54b1aa57e6feaa244cbb284e009e770a9c673808986595ef957a6c309ec6c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1830,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p7missions494-code.md",
+      "sha256": "f6ad74954db5e63a21b4a9a3ee3ecbf0399160f264e5875a7baf2e6e2b1608f4"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7missions494-req.md",
+      "sha256": "ba3e4495f5ba5c38d2f8fa87ea61cb44e993b19cf9d397c10b7a3e29c5d323e1"
+    }
+  },
+  "commands": [
+    "See docs/development/p7-delayed-missions-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "firstCandidate": {
+    "runtimeSource": "428800f1ee449615501f2993a1af79afa64ecbca",
+    "buildResult": "FAIL. Editor and Game compilation selected a different Projection overload for string literal arguments in the new test fixture. Gave the helper a specific name and restarted the build and reviews.",
+    "compiler": {
+      "privatePath": ".local/development/p7missions494-initial-428800f/compiler.log",
+      "sha256": "f5d865330ae08959b36fa57877034f545a8adc1e76f7222158ea8508f2799cdd"
+    },
+    "sourceReview": {
+      "privatePath": ".local/development/p7missions494-initial-428800f/p7missions494-code.md",
+      "sha256": "658d4daa195a607acabc3600e32b5bd40e1ac3ef2040ccc1b0d9d3282a62a7ce"
+    },
+    "package": {
+      "privatePath": ".local/packages/20261222T083244Z-2e652be1/package-result.json",
+      "sha256": "19a5ec05dce747843f6750ba4e26b91fbca54afc39891815f83685e544353f53"
+    }
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0 in local Attach mode only. Setup secondary mission status for known spectator sessions. No board, live player state, later tactical draw, scoring, remote access or Linux proof.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T083759Z-6cba5d571a01456a8bebcf312e680005/stderr.log",
+        "sha256": "a19f21795441fa587f8ef30d783fc334d84cc29d1d02c400047c491e8d7b11fc"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T083830Z-1d728613109647b1ab8630fb31d9faca/stderr.log",
+        "sha256": "ecd8b06379e6908ed22af8bbedfa08b7f9892175b291d9bc02736a1000b452f3"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T083903Z-9427541a2f234757980dee77ca4837fb/stderr.log",
+        "sha256": "93b5188d0750842ccdcb5e8fcc23a75e75da664d67424f6e38f5184233f2f7d6"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T084014Z-4bd768e1785a4254a66d685d1160618d/stderr.log",
+      "sha256": "406cd1174679ef6122be9b31f58563a33cddcc0791ff48b6a1ed09c72a53db29"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

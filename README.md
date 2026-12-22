@@ -265,7 +265,7 @@ On Windows, keep your trusted local Core host running. The [49.4.0 observer](doc
 & ./scripts/Start-Client.ps1 -CoreMode Attach -DelayedSpectator -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:8765/'
 ```
 
-Enter the existing session ID from the game owner and open its status. Use Refresh to check for a new delayed revision. This view shows session status and stage only. It has no board or play controls. Closing the window leaves the attached server running.
+Enter the existing session ID from the game owner and open its status. Use Refresh to check for a new delayed revision. The 49.3.0 observer shows session status and stage only. With a matching 49.4.0 server and `-CoreVersion 49.4.0`, choose [Secondary missions](docs/development/p7-delayed-missions-494.md) during active setup to check the delayed spectator view. Choices stay hidden until Core releases them. Refresh clears the mission result and checks status again. It has no board or play controls. Closing the window leaves the attached server running.
 
 ### In the window
 

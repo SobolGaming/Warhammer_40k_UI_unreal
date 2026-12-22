@@ -65,7 +65,23 @@ void FDelayedSpectatorSession::Open(const FString& Endpoint, const FString& Id)
 void FDelayedSpectatorSession::Refresh()
 {
     check(IsInGameThread());
-    if (!CanRefresh()) { return; }
+    if (CanRefresh()) { BeginRead(false); }
+}
+
+bool FDelayedSpectatorSession::CanReadMissions() const
+{
+    return CanRefresh() && Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
+        State.Details.IsSet() && State.Details->Lifecycle == TEXT("active") && State.Details->Stage == TEXT("setup");
+}
+
+void FDelayedSpectatorSession::ReadMissions()
+{
+    check(IsInGameThread());
+    if (CanReadMissions()) { BeginRead(true); }
+}
+
+void FDelayedSpectatorSession::BeginRead(bool bMissions)
+{
     State = {};
     FString Token;
 #if WITH_DEV_AUTOMATION_TESTS
@@ -105,8 +121,17 @@ void FDelayedSpectatorSession::Refresh()
         }
 #endif
     }
+    // Bind the optional follow-up to the same spectator credential. Do not
+    // read it again between the two GETs or keep it after the second dispatch.
+    if (bMissions) { PendingMissions.Emplace().SpectatorToken = Token; }
+    Send(Token);
+}
+
+void FDelayedSpectatorSession::Send(const FString& Token)
+{
+    const bool bProjection = PendingMissions.IsSet() && PendingMissions->Anchor.IsSet();
     const auto Request = FHttpModule::Get().CreateRequest();
-    Request->SetURL(MetadataURL);
+    Request->SetURL(bProjection ? MetadataURL + TEXT("/projection") : MetadataURL);
     Request->SetVerb(TEXT("GET"));
     Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
     Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
@@ -132,8 +157,9 @@ void FDelayedSpectatorSession::Refresh()
     {
         Request->OnProcessRequestComplete().Unbind();
         ActiveRequest.Reset();
+        PendingMissions.Reset();
         State.bBusy = false;
-        State.Error = TEXT("Could not send the status request.");
+        State.Error = bProjection ? TEXT("Could not request delayed missions.") : TEXT("Could not send the status request.");
     }
 }
 
@@ -144,9 +170,13 @@ void FDelayedSpectatorSession::Receive(const FRequest& Completed, int32 Status, 
     // Every read owns a fresh request. A late or duplicate callback cannot match it.
     if (bStopped || !Completed || Completed != ActiveRequest) { return; }
     ActiveRequest.Reset();
+    auto Missions = MoveTemp(PendingMissions);
+    PendingMissions.Reset();
+    const bool bProjection = Missions.IsSet() && Missions->Anchor.IsSet();
     State.bBusy = false;
     State.LastHttpStatus = Status;
-    if (!Body || !EffectiveURL.Equals(MetadataURL, ESearchCase::CaseSensitive))
+    const FString ExpectedURL = bProjection ? MetadataURL + TEXT("/projection") : MetadataURL;
+    if (!Body || !EffectiveURL.Equals(ExpectedURL, ESearchCase::CaseSensitive))
     {
         State.Error = TEXT("No complete response from the requested local address.");
         return;
@@ -154,13 +184,27 @@ void FDelayedSpectatorSession::Receive(const FRequest& Completed, int32 Status, 
     if (Status != 200)
     {
         State.Error = (Status == 401 || Status == 403) ? TEXT("Spectator access denied.") :
-            (Status == 404 ? TEXT("Session unavailable.") : TEXT("Core did not return spectator status."));
+            (Status == 404 ? TEXT("Session unavailable.") : TEXT("Core did not return the requested spectator data."));
+        return;
+    }
+    if (bProjection)
+    {
+        auto& Details = Missions->Details;
+        if (!LiveCoreProtocol::ReadDelayedMissions(*Body, SessionId, Missions->Anchor.GetValue(), Details) ||
+            (bObservedReveal && Details.Missions->PlayerA.IsEmpty()))
+        {
+            State.Error = TEXT("Delayed missions are incompatible or the view changed. Refresh and try again.");
+            return;
+        }
+        bObservedReveal = !Details.Missions->PlayerA.IsEmpty();
+        State.Details = MoveTemp(Details);
         return;
     }
     FDelayedSpectatorDetails Details;
     // A delayed change of lifecycle can share a visible revision. Refresh
     // failures clear the displayed details, but must preserve both floors.
-    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Profile, Details) ||
+    LiveCoreProtocol::FDelayedAnchor* Anchor = Missions.IsSet() ? &Missions->Anchor.Emplace() : nullptr;
+    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Profile, Details, Anchor) ||
         (bObservedActiveSetup && Details.Lifecycle == TEXT("created")))
     {
         State.Error = TEXT("Spectator status is incompatible, out of date or outside this viewer's scope.");
@@ -169,6 +213,17 @@ void FDelayedSpectatorSession::Receive(const FRequest& Completed, int32 Status, 
     if (Profile == LiveCoreProtocol::ECoreProfile::Core494 && Details.Lifecycle == TEXT("active"))
     { bObservedActiveSetup = true; }
     RevisionFloor = Details.Revision;
+    if (Missions.IsSet())
+    {
+        // Publish the pair together or neither. The revision floor survives
+        // a failed projection so the next metadata read cannot go backwards.
+        FString Token = MoveTemp(Missions->SpectatorToken);
+        Missions->Details = MoveTemp(Details);
+        PendingMissions = MoveTemp(Missions);
+        State.LastHttpStatus = 0;
+        Send(Token);
+        return;
+    }
     State.Details = MoveTemp(Details);
 }
 
@@ -186,8 +241,10 @@ void FDelayedSpectatorSession::Shutdown()
         ActiveRequest.Reset();
     }
     State = {};
+    PendingMissions.Reset();
     SessionId.Reset();
     MetadataURL.Reset();
     RevisionFloor = -1;
     bObservedActiveSetup = false;
+    bObservedReveal = false;
 }

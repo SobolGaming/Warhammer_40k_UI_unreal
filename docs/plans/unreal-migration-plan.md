@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 636, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 639, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P7-WATCH3 — Let spectators read released secondary missions during setup
+
+[PR #161](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/161) merged at 2026-12-22 08:31:46 UTC as `73fb2365a21ca6d3a7b0a974dbf6ed6487e03d1e`. Branch `codex/p7-delayed-missions-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Retain metadata-only Open and Refresh. Enable a separate read of delayed secondary missions for active setup on Core 49.4.0. Use the spectator credential only. Bind the result to the same delayed session, profile, revision and stage. Clear stale information.
+- [x] Keep both players’ choices hidden before release. After release show only supported mission names and modes from this public view. Never fetch a player or administrator projection in the observer.
+- [x] Exercise both disclosure states on separate disposable games. Confirm unchanged delayed views with read-only checks.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, package checks for both profiles, spectator transport checks and the dedicated Unreal observer test.
+- [x] **P7-WATCH3-V1 — Check withheld missions.** [Prepare both views](../development/p7-delayed-missions-494.md#dedicated-game). Open the first in the packaged observer. Check masking, delayed status, hidden missions, Refresh and repeat. Close normally.
+- [x] **P7-WATCH3-V2 — Read disclosed missions.** Open the second game in a fresh observer. Check the delayed labels against Core. Verify Refresh clears the display until explicitly read again. Close and [verify both delayed views](../development/p7-delayed-missions-494.md#p7-watch3-v2--read-disclosed-missions).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p7-delayed-missions-494.md). Both block merge. Use two sequential packaged windows for up to ten minutes each. Record UTC, tester, source, package and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0 in local Attach mode only. Setup secondary mission status for known spectator sessions. No board, live player state, later tactical draw, scoring, remote access or Linux proof.
+
+### Windows verification
+
+[PR #162](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/162) uses runtime `ec82000a00573191eca4ea5fe1902820c677579e` on Windows x64 with UE 5.8.3. The first build at `428800f` failed because the test helper conflicted with Unreal’s `Projection` overload. The revised test fixture has a unique name and checks that a failed mission read cannot lower the revision on Refresh. Codex verified [all 1830 automated checks and both independent reviews](evidence/2026-12-22-p7missions494-native.json) on 2026-12-22 UTC. The native observer confirmed withheld missions at revision 8 and released missions at revision 10. The dedicated server recorded one catalog disconnect before the first command. The three packaged player launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,008,445,959 bytes. The executable SHA-256 is `678e910ef9e13abea789294709270463c8c80a06175a7e3359ab42002c67de9e`. After the [dedicated game setup](../development/p7-delayed-missions-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use the same command again after closing the first observer.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7missions494\ec82000\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P7-WATCH3-V1 and P7-WATCH3-V2 passed](evidence/2026-12-22-p7missions494-visible.json) using Computer Use from 08:42:01 to 08:43:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ec82000` at checkpoint `327d8ee` with a separate Core 49.4.0 host. The first observer masked the ID and opened active setup at delayed revision 8. Two explicit reads returned the unrevealed message without either player’s choices. Refresh cleared the message. The second observer masked the ID and opened at revision 10 with only setup status. Secondary missions showed Assassination and Bring It Down for A’s Fixed choice and Tactical for B. Refresh cleared both labels. A second read restored them at revision 10. Neither observer exposed a board, player actions or private card details. Both delayed views passed read-only verification. Both games and launchers exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P5-VP1 — Show how a visible turn-end award changed the score
 
