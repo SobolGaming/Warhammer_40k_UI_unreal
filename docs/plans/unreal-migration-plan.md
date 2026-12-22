@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 667, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 668, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Load the two display preferences for the local player on interactive startup. Use defaults when the file is absent. Do not read personal settings during automated runs or spectator play.
-- [ ] Provide an explicit Save button with status feedback. Store only the phase and cycling switches under the project Saved directory. Keep changes and reset local until the user saves.
-- [ ] Preserve invalid, newer or externally changed data. Test all four combinations, malformed records, blocked staging, concurrent clients and launch isolation. Document limitations of file replacement and conflict detection.
+- [x] Load the two display preferences for the local player on interactive startup. Use defaults when the file is absent. Do not read personal settings during automated runs or spectator play.
+- [x] Provide an explicit Save button with status feedback. Store only the phase and cycling switches under the project Saved directory. Keep changes and reset local until the user saves.
+- [x] Preserve invalid, newer or externally changed data. Test all four combinations, malformed records, blocked staging, concurrent clients and launch isolation. Document limitations of file replacement and conflict detection.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
 - [ ] **P6-PREF2-V1 — Save changes.** [Use a fresh disposable copy](../development/p6-saved-preferences.md#dedicated-game). Save one setting, save both Off, reset without saving and close. Check the file contains only the two Off values.
 - [ ] **P6-PREF2-V2 — Reload and restore.** [Reopen twice](../development/p6-saved-preferences.md#p6-pref2-v2--reload-and-restore). Check both Off, refresh and hand off. Reset, save and close. Verify both On after restarting, with no deployment or history change.
 
 Codex runs both blocking checks using the [Windows build and play procedure](../development/p6-saved-preferences.md). Use three sequential windows, each limited to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical tests and opt-in 49.4.0 in launch checks. These two preferences belong to a local client installation. Profile import, other settings, synchronized writes from unrelated applications and Linux verification remain open.
+
+### Windows verification
+
+[PR #172](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/172) uses runtime `30fdd270b4ceb65ea422354d42d44c7d8f5725eb` on Windows x64 with UE 5.8.3. Codex verified [all 1891 automated checks and both independent reviews](evidence/2026-12-22-p6save-native.json) on 2026-12-22 UTC. The three packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. The competing-client tests used two stores with interleaved saves and an occupied staging file. Simultaneous processes and Linux remain untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. The executable SHA-256 is `c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26`. This exact package is for normal play after the [dedicated game setup](../development/p6-saved-preferences.md#dedicated-game). It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P6-PREF1 — Control phase visibility and overlapping model selection
 
