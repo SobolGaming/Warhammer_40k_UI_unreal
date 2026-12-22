@@ -8889,7 +8889,9 @@ bool FLiveCoreOverwatch494Test::RunTest(const FString& Parameters)
     Variant->SetStringField(Field, Submission);
     Constraints->SetStringField(Field, Submission);
     TestTrue(TEXT("49.3 rejects the new descriptor"), Unsupported(Profile::Core493));
-    TestTrue(TEXT("Unknown profile"), Unsupported(Profile::Invalid));
+    TestTrue(TEXT("An unknown profile rejects the projection without an Overwatch control"),
+        !Read(Profile::Invalid) && Error == TEXT("Unsupported Core profile.") && !State.Overwatch &&
+        !State.CurrentDecline() && State.Options.IsEmpty());
     Variant->SetStringField(TEXT("variant_id"), TEXT("stratagem_target_submission"));
     TestTrue(TEXT("The variant ID is unchanged"), Unsupported(Profile::Core494));
     Variant->SetStringField(TEXT("variant_id"), TEXT("stratagem_target_binding"));
@@ -9160,7 +9162,10 @@ bool FLiveCoreCounter494Test::RunTest(const FString& Parameters)
     }
     Constraints->SetStringField(Field, Submission);
     Variant->SetStringField(Field, Submission);
-    TestTrue(TEXT("Corrected schema needs exact 49.4"), Unsupported(Profile::Invalid) && Unsupported(Profile::Core493));
+    TestTrue(TEXT("An unknown profile rejects the projection without a Counter-offensive control"),
+        !Read(Profile::Invalid) && Error == TEXT("Unsupported Core profile.") && !C.State.Counteroffensive &&
+        !C.State.Overwatch && !C.State.CurrentDecline() && C.State.Options.IsEmpty());
+    TestTrue(TEXT("Corrected schema needs exact 49.4"), Unsupported(Profile::Core493));
     auto Offered = [&]()
     {
         return Read(Profile::Core494) && C.State.DecisionPresentation == Presentation::Counteroffensive &&

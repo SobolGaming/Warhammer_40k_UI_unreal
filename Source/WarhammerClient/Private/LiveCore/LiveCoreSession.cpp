@@ -152,7 +152,11 @@ bool Identity(const TSharedPtr<FJsonObject>& O, LiveCoreProtocol::ECoreProfile P
         return IsString(O, TEXT("server_contract_version"), TEXT("49.4.0")) &&
             IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
     case LiveCoreProtocol::ECoreProfile::Core495:
-        return IsString(O, TEXT("server_contract_version"), TEXT("49.5.0")) &&
+        // Opening a session bypasses the preset picker. Check the same standard
+        // catalog on create, player reads, handoff and every command receipt.
+        return IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
+            IsString(O, TEXT("source_package_id"), TEXT("data-package:core-v2:phase9a-canonical:0.1.0")) &&
+            IsString(O, TEXT("server_contract_version"), TEXT("49.5.0")) &&
             IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326"));
     default:
         return false;
@@ -16345,9 +16349,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         return;
     }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495 &&
-        (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId)))
+        (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
+            // The chooser sees secondary_mission_choice_recorded. Only Core knows the size of the advance.
+            (!bAdministrator && Outcome.bAccepted && Outcome.Revision <= Retained.ExpectedRevision)))
     {
-        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), TEXT("Opening receipt differs from the verified game.")), false);
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Opening receipt differs from the verified game or lacks the player's visible advance.")), false);
         return;
     }
     if ((Retained.bArrivalMethods || Retained.bPairMove || Retained.bVehicleAdvance) &&

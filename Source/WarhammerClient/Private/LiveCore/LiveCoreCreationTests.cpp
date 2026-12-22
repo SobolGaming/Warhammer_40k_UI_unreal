@@ -302,6 +302,18 @@ constexpr FRuntime Profiles[] = {
 constexpr TCHAR Selection[] = TEXT("-WarhammerCoreVersion=49.5.0");
 constexpr TCHAR Endpoint[] = TEXT("http://127.0.0.1:8765");
 
+// Change only one metadata field at a time. Both Two Warlords templates
+// share a catalog and source package distinct from the standard game.
+static FString OtherCatalog(const FString& Body)
+{
+    return Body.Replace(TEXT(R"("phase9a-canonical")"), TEXT(R"("core-v2:court-of-slaughter-anvanth:2026-08-rhino")"),
+        ESearchCase::CaseSensitive);
+}
+static FString OtherSourcePackage(const FString& Body)
+{
+    return Body.Replace(TEXT("data-package:core-v2:phase9a-canonical:0.1.0"),
+        TEXT("data-package:core-v2:court-of-slaughter-anvanth:2026-08"), ESearchCase::CaseSensitive);
+}
 static FString Identity(FString Body, const FRuntime& Version = Profiles[2], const FRuntime& Build = Profiles[2])
 {
     Body.ReplaceInline(Profiles[0].Version, Version.Version, ESearchCase::CaseSensitive);
@@ -787,7 +799,7 @@ bool FLiveCoreOpeningMetadata495Test::RunTest(const FString&)
     const FString Active = Identity(Control.Active);
     for (const FString& BadCreate : {Control.Created, Identity(Control.Created, Profiles[2], Profiles[1]),
         Identity(Control.Created, Profiles[1], Profiles[2]), Created.Replace(TEXT("engine_build_id"), TEXT("other")),
-        Created.Replace(*Control.Game, TEXT("different-game")), FString()})
+        Created.Replace(*Control.Game, TEXT("different-game")), OtherCatalog(Created), OtherSourcePackage(Created), FString()})
     {
         int32 Attempts = 0;
         auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -802,7 +814,7 @@ bool FLiveCoreOpeningMetadata495Test::RunTest(const FString&)
     for (const FString& BadOpen : {Control.Active, Identity(Control.Active, Profiles[2], Profiles[1]),
         Identity(Control.Active, Profiles[1], Profiles[2]), Active.Replace(TEXT("player-a"), TEXT("player-b")),
         Active.Replace(TEXT("setup"), TEXT("battle")), Active.Replace(TEXT("active"), TEXT("terminal")),
-        Active.Replace(TEXT("server_contract_version"), TEXT("other"))})
+        Active.Replace(TEXT("server_contract_version"), TEXT("other")), OtherCatalog(Active), OtherSourcePackage(Active)})
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -812,6 +824,31 @@ bool FLiveCoreOpeningMetadata495Test::RunTest(const FString&)
             Attempts.Num() == 1 && !Attempts[0].bMutation && !Attempts[0].bAdministrator &&
             !Client->GetState().bHasSession && !Client->GetState().Error.IsEmpty() &&
             Access::CredentialsCleared(Client.Get()));
+    }
+    const FString PlayerB = Active.Replace(TEXT("player-a"), TEXT("player-b"));
+    for (const FString& BadB : {OtherCatalog(PlayerB), OtherSourcePackage(PlayerB)})
+    {
+        for (bool bHandoff : {false, true})
+        {
+            TArray<FOpenRequestAttempt> Attempts;
+            auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Access::HoldRequests(Client.Get(), Attempts);
+            if (bHandoff)
+            {
+                if (!TestTrue(TEXT("Start an authenticated handoff from A"),
+                    ReadView(Client.Get(), Control, false, 0, 8) && Client->BeginPlayerHandoff())) { return false; }
+                Attempts.Reset();
+                Client->ContinuePlayerHandoff();
+            }
+            else { Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b")); }
+            if (!TestTrue(TEXT("Receive B metadata"), Access::Respond(Client.Get(), 200, BadB))) { return false; }
+            Client->SubmitOption(FixedId);
+            const auto& State = Client->GetState();
+            TestTrue(TEXT("An unsupported catalog stops B before projection and cannot disclose A's offer"),
+                Attempts.Num() == 1 && !Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                State.bHandoffPending == bHandoff && State.ViewerPlayerId.IsEmpty() && !State.Error.IsEmpty() &&
+                !State.bHasSession && State.MissionSummary.IsEmpty() && NoActions(State) && Access::CredentialsCleared(Client.Get()));
+        }
     }
     return true;
 }
@@ -833,7 +870,7 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
         const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
         const TCHAR* Option = bViewerB ? FixedId : TEXT("tactical");
         const int32 Before = bAdmin ? 0 : bViewerB ? 3 : 8;
-        const int32 After = bAdmin ? 1 : bViewerB ? 13 : 8;
+        const int32 After = bAdmin ? 1 : bViewerB ? 13 : 11;
         for (const EReply Case : {EReply::Accepted, EReply::Recorded, EReply::Unrecorded, EReply::Reconciled})
         {
             TArray<FOpenRequestAttempt> Attempts;
@@ -891,7 +928,10 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 };
                 const FString OtherViewer = bAdmin ? Good.Replace(TEXT("administrator"), TEXT("coach")) :
                     Good.Replace(Viewer, bViewerB ? TEXT("player-a") : TEXT("player-b"));
-                for (const FString& Mismatch : {Receipt, Identity(Receipt, Profiles[1], Profiles[2]),
+                if (!bAdmin && !TestTrue(TEXT("An accepted choice must advance the chooser's own revision"),
+                    Uncertain(200, Identity(Control.Receipt(CommandId, false, Viewer, Before))))) { return false; }
+                for (const FString& Mismatch : {Receipt, OtherCatalog(Good), OtherSourcePackage(Good),
+                    Identity(Receipt, Profiles[1], Profiles[2]),
                     Identity(Receipt, Profiles[2], Profiles[1]), Good.Replace(*CommandId, TEXT("wrong-command")),
                     Good.Replace(bAdmin ? TEXT("start_session") : TEXT("submit_finite_decision"), TEXT("advance_session")),
                     Identity(Control.Receipt(CommandId, bAdmin, Viewer, After, true, true, TEXT("foreign-game"))),
