@@ -86,6 +86,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5cleansestart494-client-executable.tx
 
 With only A’s Scouts deployed, the Core-only Start Cleanse check returned HTTP 409. Both players kept their existing request and revision. [Core issue #881](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) tracks this case. This check uses a separate game with A’s vehicle deployed and eligible to shoot. Keep the two outcomes separate. Starting Cleanse does not prove scoring.
 
+[Automated checks](../plans/evidence/2026-12-22-p5cleansestart494-native.json) and [P5-ACT2-V1 and V2](../plans/evidence/2026-12-22-p5cleansestart494-visible.json) passed. Reproduction is optional.
+
 ## P5-ACT2-V1 — Check the Scout opportunity
 
 1. Enter the printed session ID and open as A. Check round one, A’s Shooting phase, 1 CP and 0 VP each. Inspect the five Scouts on each side, A’s vehicle at (7, 57) and three models still off-board. Find **Continue to shooting** with **Skip Cleanse** and **Start Cleanse** with the Scout unit and Expansion Objective 1. Leave both untouched.

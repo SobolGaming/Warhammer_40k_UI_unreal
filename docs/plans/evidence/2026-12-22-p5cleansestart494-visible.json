@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e942720ce5a7acbc5f17149b6fdc46301eb271d4",
+  "criteria": "90377bfe27a7a653d3ac255a33b3551570573975",
+  "runtimeSource": "f47f18a612fc870fae20702495e1152c4064ccab",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007303687,
+    "executableSha256": "3d0c84486af97dee8d9fb567be238e9cdef8e1853a37c9724f3797e483b8c552",
+    "inventory": {
+      "privatePath": ".local/development/p5cleansestart494-outside-copy.json",
+      "sha256": "65e5035c808cdd89556de7bd2581af2a055240d1d8eb01b4dcb383ce495cf73c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5cleansestart494-package-result.json",
+      "sha256": "b55fc5f650f7e05710558f7aa3768f942ba9287c30606b4e46874535ec3a2476"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "62a0d725cb154f3f7293805546bea4be5e5a6d37",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5cleansestart494-visible-20261222T063024Z-2cd332287dbf4983819a99290cd7e8ee/result.json",
+    "sha256": "89f924ad82ee8565ddba009283f2c43702012cc77989fdff62cc90c44c49b336"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T06:30:24.0777023Z",
+    "finishedUtc": "2026-12-22T06:37:47.6069974Z",
+    "gameLifetimeSeconds": 441.3206446,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 25,
+    "index": {
+      "privatePath": ".local/development/p5cleansestart494-visible-captures/index.json",
+      "sha256": "6f346f7bac51808fec1a2812294920547a1a668dfc4e8ca7147334b959de01d8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5cleansestart494-screen-verify.json",
+    "sha256": "1ec445dfe526cf70507cdcfe534f3558493bb05e5fa80cb24d0339dbcfc2de69"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5cleansestart494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T06:37:49.8209548Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5cleansestart494-visible-20261222T063024Z-2cd332287dbf4983819a99290cd7e8ee/native.log",
+    "sha256": "06f1d8f76dea7148a35a44b6460cc214fbdceb1baddf613ecaa0235a95f75465"
+  },
+  "closeMarkers": 1,
+  "P5-ACT2-V1": "The Roster showed five Scouts per side. Inspection confirmed A’s vehicle at (7, 57), eleven placed models and three off-board. A saw Continue to shooting with Skip Cleanse and Start Cleanse with CORE Intercessor-like Infantry at Expansion Objective 1. Refresh and a private handoff to B and back preserved both choices and zero submissions. B waited.",
+  "P5-ACT2-V2": "One click on Start Cleanse advanced A from revision 122 to 125. Session showed HTTP 200, accepted=true, committed=true and one accepted action. Only CORE Vehicle Monster appeared as a shooter. Show on board highlighted that model alone. After a private handoff B waited, A regained the vehicle choice and Refresh kept it unanswered. Both players retained 1 CP and 0 VP. The verifier confirmed one mission action start and unchanged positions. Scoring remains open.",
+  "limits": "Windows x64, opt-in Core 49.4.0. A starts Fixed Cleanse with Scouts at Expansion Objective 1 and has a second unit available to shoot. No vehicle shot, scoring, Tactical mission or Linux check."
+}

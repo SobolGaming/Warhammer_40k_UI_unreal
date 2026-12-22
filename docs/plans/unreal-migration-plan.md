@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 620, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 621, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -23,8 +23,8 @@ With only A’s Scouts deployed, the Core-only Start Cleanse check returned HTTP
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Cleanse game.
-- [ ] **P5-ACT2-V1 — Inspect the opportunity.** Verify both labels, the unit, objective, eleven placed models, three off-board, 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
-- [ ] **P5-ACT2-V2 — Start the action.** Use Start Cleanse once. Check HTTP 200, accepted and committed. Confirm only the vehicle is offered, Cleanse started and both histories agree. Verify another handoff and refresh without selecting anything.
+- [x] **P5-ACT2-V1 — Inspect the opportunity.** Verify both labels, the unit, objective, eleven placed models, three off-board, 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
+- [x] **P5-ACT2-V2 — Start the action.** Use Start Cleanse once. Check HTTP 200, accepted and committed. Confirm only the vehicle is offered, Cleanse started and both histories agree. Verify another handoff and refresh without selecting anything.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-cleanse-start-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. A starts Fixed Cleanse with Scouts at Expansion Objective 1 and has a second unit available to shoot. No vehicle shot, scoring, Tactical mission or Linux check.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,007,303,687 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5cleansestart494\f47f18a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ACT2-V1 and P5-ACT2-V2 passed](evidence/2026-12-22-p5cleansestart494-visible.json) using Computer Use from 06:30:24 to 06:37:47 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `f47f18a` at checkpoint `62a0d72` with a separate Core 49.4.0 host. The Roster showed five Scouts per side. Inspection confirmed A’s vehicle at (7, 57), eleven placed models and three off-board. A saw Continue to shooting with Skip Cleanse and Start Cleanse with CORE Intercessor-like Infantry at Expansion Objective 1. Refresh and a private handoff to B and back preserved both choices and zero submissions. B waited. One click on Start Cleanse advanced A from revision 122 to 125. Session showed HTTP 200, accepted=true, committed=true and one accepted action. Only CORE Vehicle Monster appeared as a shooter. Show on board highlighted that model alone. After a private handoff B waited, A regained the vehicle choice and Refresh kept it unanswered. Both players retained 1 CP and 0 VP. The verifier confirmed one mission action start and unchanged positions. Scoring remains open. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 25 screenshots. No owner retest is required.
 
 ## P5-ACT1 — Show the Scout Cleanse choice and continue to Shooting
 
