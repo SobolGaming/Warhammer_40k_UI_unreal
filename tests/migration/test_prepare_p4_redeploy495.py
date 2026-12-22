@@ -1,4 +1,4 @@
-"""Offline synthetic player envelopes for the read-only 49.5.0 redeployment checks."""
+"""Synthetic 49.5.0 player GETs for redeployment, prebattle and the first unanswered draw."""
 
 import io
 import json
@@ -42,12 +42,17 @@ def models(deep_first):
 
 
 def request(viewer, index):
-    actor = (A, B, A)[index]
+    actor = (A, B, A, B, A)[index]
+    key = "view-request-" + f"{BASE[viewer] + index:064x}"
+    if index == 4:
+        draw = dict(battle_round=1, draw_count=2)
+        return dict(actor_id=A, decision_type="draw_tactical_secondary_missions", request_id=key,
+                    payload=dict(draw, phase="command", game_id=GAME),
+                    options=[dict(option_id="draw", label="Draw tactical secondary missions", payload=draw)])
     unit = probe.SCOUT[actor]
-    scout = index == 2
+    scout = index >= 2
     step = "resolve_prebattle_actions" if scout else "redeploy_units"
     kind = "select_prebattle_action" if scout else "select_redeploy_unit"
-    key = "view-request-" + f"{BASE[viewer] + index:064x}"
     detail = dict(game_id=GAME, player_id=actor, setup_step=step, ruleset_descriptor_hash=RULES)
     end = "complete_prebattle_actions" if scout else "complete_redeploys"
     move = "scout_move" if scout else "redeploy"
@@ -65,6 +70,42 @@ def request(viewer, index):
     return dict(actor_id=actor, decision_type=kind, request_id=key, payload=detail, options=options)
 
 
+def battle_events(add, viewer):
+    turn = dict(game_id=GAME, active_player_id=A, battle_round=1)
+    phase = dict(turn, phase="command")
+    snapshot = dict(turn, snapshot_id="turn-one")
+    add("primary_turn_start_evidence_recorded", dict(turn, primary_rules_unit_turn_start_snapshot=deepcopy(snapshot)))
+    step = "resolve_prebattle_actions"
+    ready = dict(game_id=GAME, current_setup_step=step, placed_model_count=13, unarrived_reserve_unit_count=1,
+                 redeploy_next_player_id=None, prebattle_next_player_id=None)
+    report = dict(is_legal=True, violations=[], readiness_snapshot=ready)
+    add("setup_completion_gate_passed", dict(game_id=GAME, setup_step=step, setup_legality_report=deepcopy(report)))
+    add("battle_started", dict(turn, turn_order=[A, B], first_battle_phase="command", completed_setup_step=step,
+                               ruleset_descriptor_hash=RULES, readiness_snapshot=deepcopy(ready), setup_legality_report=report))
+    add("setup_step_completed", dict(turn, step=step, stage="battle", battle_phase="command", next_setup_step=None))
+    for i, trigger in enumerate(("start_battle_round", "start_turn", "start_phase")):
+        window = dict(turn, window_id=f"view-window-{BASE[viewer] + i:064x}", phase="command" if i == 2 else None,
+                      descriptor=dict(trigger_kind=trigger))
+        for event in ("timing_window_opened", "timing_window_resolved"):
+            add(event, dict(timing_window=deepcopy(window), resolution_order=[]))
+    for event in ("command_phase_start_synchronous_hooks_completed", "command_phase_start_effect_pass_completed",
+                  "command_phase_start_boundary_completed"):
+        add(event, phase.copy())
+    ledgers, gains = [], []
+    for player in PLAYERS:
+        source = dict(player_id=player, battle_round=1, source_kind="command_phase_start",
+                      source_id="gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a")
+        tx = dict(source, amount=1, transaction_id="cp-" + player, cap_exempt=True)
+        ledgers.append(dict(player_id=player, command_points=1, transactions=[tx]))
+        gain = dict(source, requested_amount=1, applied_amount=1, status="applied", transaction=deepcopy(tx),
+                    capped_reason=None)
+        add("command_points_gained", gain)
+        gains.append(deepcopy(gain))
+    add("command_step_started", dict(phase, command_point_gains=gains))
+    add("command_phase_scoring_hooks_resolved", dict(phase, timing="command_step_after_cp_before_battle_shock"))
+    return ledgers, [snapshot]
+
+
 def replies(viewer, count, deep_first=False):
     events = []
 
@@ -72,24 +113,40 @@ def replies(viewer, count, deep_first=False):
         n = BASE[viewer] + len(events) + 1
         events.append(dict(sequence_number=n, event_id=f"view-event-{n:064x}", event_type=kind, payload=payload))
 
-    for i, actor in enumerate(PLAYERS[:count]):
+    battle = count == 4
+    stage = "battle" if battle else "setup"
+    cp = [dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS]
+    snapshots = []
+    for i, actor in enumerate((A, B, A, B)[:count]):
         issued = request(viewer, i)
         selected = issued["options"][0]
-        result = dict(actor_id=actor, request_id=issued["request_id"], decision_type="select_redeploy_unit",
-                      result_id=f"view-result-{BASE[viewer] + i:064x}", selected_option_id="complete_redeploys",
+        result = dict(actor_id=actor, request_id=issued["request_id"], decision_type=issued["decision_type"],
+                      result_id=f"view-result-{BASE[viewer] + i:064x}", selected_option_id=selected["option_id"],
                       payload=deepcopy(selected["payload"]))
         add("decision_recorded", dict(request=issued, result=result, record_id=f"view-record-{BASE[viewer] + i:064x}"))
-        add("prebattle_redeploys_completed", dict(game_id=GAME, setup_step="redeploy_units", player_id=actor))
-        if i:
+        if i < 2:
+            add("prebattle_redeploys_completed", dict(game_id=GAME, setup_step="redeploy_units", player_id=actor))
+        else:
+            add("prebattle_actions_completed", dict(game_id=GAME, setup_step="resolve_prebattle_actions", player_id=actor))
+        if i == 1:
             for before, after in (("redeploy_units", "determine_first_turn"),
                                   ("determine_first_turn", "resolve_prebattle_actions")):
                 add("setup_step_completed", dict(game_id=GAME, step=before, next_setup_step=after,
                     stage="setup", battle_round=0, active_player_id=None, battle_phase=None))
+        if i == 3:
+            cp, snapshots = battle_events(add, viewer)
         add("decision_requested", request(viewer, i + 1))
     issued = request(viewer, count)
     ids = [o["option_id"] for o in issued["options"]]
-    ui = dict(interaction_kind="finite_option_list" if count == 2 else "entity_selection", submission_kind="finite",
+    ui = dict(interaction_kind="entity_selection" if count < 2 else "finite_option_list", submission_kind="finite",
               proposal_kind=None, selected_entity_ids=[], constraints=dict(candidate_option_ids=ids))
+    if battle:
+        variant = dict(variant_id="finite_option", interaction_kind="confirmation", display_label="Confirm",
+                       required_inputs=["selected_option"], proposal_schema_ref=None)
+        ui.update(schema_version="interaction-descriptor-v2-variants", interaction_kind="confirmation",
+                  required_inputs=["selected_option"], submission_variants=[variant])
+        ui["constraints"].update(minimum_selections=1, maximum_selections=1, entity_kinds=[],
+                                 submission_schema_ref="finite-submission.schema.json", proposal_schema_ref=None)
     pending = dict(issued, schema_version="decision-request-view-v6-viewer-identities", is_parameterized=False,
                    interaction=ui)
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if count < 2 else []
@@ -97,7 +154,7 @@ def replies(viewer, count, deep_first=False):
     revision = BASE[viewer] + len(events)
     common = dict(game_id=GAME, session_id=SESSION, session_revision=revision, event_cursor=f"{revision:064d}",
                   projection_state_hash=f"{revision:064x}")
-    status = dict(stage="setup", status_kind="waiting_for_decision", pending_request_id=issued["request_id"],
+    status = dict(stage=stage, status_kind="waiting_for_decision", pending_request_id=issued["request_id"],
                   actor_id=issued["actor_id"], decision_type=issued["decision_type"], message=None, payload=None)
     scope = dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
                  may_submit_decision=True, may_mutate_lifecycle=False)
@@ -107,12 +164,16 @@ def replies(viewer, count, deep_first=False):
     view = dict(game_id=GAME, projection_schema="game-view-v14-viewer-identities", viewer_player_id=viewer,
                 projection_state_hash=common["projection_state_hash"], viewer_role="player", player_ids=[A, B],
                 mission_setup=probe.MISSION.copy(), rules_catalog=dict(probe.CATALOG, source_hash=SOURCE),
-                stage="setup", current_setup_step=issued["payload"]["setup_step"], battle_round=0,
-                current_battle_phase=None, active_player_id=None, pending_proposal=None, pending_decision=pending,
+                stage=stage, current_setup_step=issued["payload"].get("setup_step"), battle_round=int(battle),
+                current_battle_phase="command" if battle else None, active_player_id=A if battle else None,
+                pending_proposal=None, pending_decision=pending, primary_rules_unit_turn_start_snapshots=snapshots,
                 nested_interaction_requests=[], public_stratagem_use_records=[], public_secondary_mission_choices=[
                     dict(player_id=A, mode="tactical", fixed_mission_ids=[], selected=True, hidden=False),
                     dict(player_id=B, mode="fixed", fixed_mission_ids=["bring_it_down", "cleanse"], selected=True, hidden=False)],
-                public_command_point_ledgers=[dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS],
+                public_secondary_mission_card_states=[dict(player_id=B, mode="fixed", hidden=False, status="active",
+                    secondary_mission_id=key, battle_round=1, source_result_id=None, discarded_result_id=None,
+                    scored_transaction_id=None, selection_payload=None) for key in ("bring-it-down", "cleanse")],
+                public_command_point_ledgers=cp,
                 public_victory_point_ledgers=[dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS],
                 battlefield_view=dict(interaction=board, authoritative=dict(models_by_id=models(deep_first))))
     projection = dict(common, schema_version="session-projection-v10-viewer-identities",
@@ -150,7 +211,7 @@ class Redeploy495(unittest.TestCase):
             self.stage(0, deep_first)
             saved = probe.prepare()
             self.assertEqual(self.calls[-4:], [A, A, B, B])
-            for count in (1, 2):
+            for count in (1, 2, 3, 4):
                 self.stage(count, deep_first)
                 probe.verify(saved, count)
                 self.assertEqual(self.calls[-6:], [A, A, A, B, B, B])
@@ -237,6 +298,56 @@ class Redeploy495(unittest.TestCase):
                     target.update(change)
                     probe.verify(self.saved, 2)
 
+    def test_new_stops_cannot_be_interchanged_or_skip_a(self):
+        for actual, expected in ((2, 3), (3, 2), (3, 4), (4, 3)):
+            self.stage(actual)
+            with self.assertRaises(SystemExit):
+                probe.verify(self.saved, expected)
+        for viewer in PLAYERS:
+            for actual in (3, 4):
+                self.stage(actual)
+                events = self.responses[viewer][2]["events"]
+                events[8]["payload"]["result"]["selected_option_id"] = "scout_move:" + probe.SCOUT[A]
+                with self.assertRaises(SystemExit):
+                    probe.verify(self.saved, actual)
+            self.stage(3)
+            self.responses[viewer][1]["projection"]["pending_decision"]["options"][1]["payload"]["player_id"] = A
+            with self.assertRaises(SystemExit):
+                probe.verify(self.saved, 3)
+
+    def test_prebattle_rejects_bad_view_or_history(self):
+        for viewer in PLAYERS:
+            for case in range(22):
+                with self.subTest(viewer=viewer, case=case), self.assertRaises(SystemExit):
+                    self.stage(4)
+                    meta, data, delta = self.responses[viewer]
+                    view = data["projection"]
+                    pending = view["pending_decision"]
+                    rows = view["battlefield_view"]["authoritative"]["models_by_id"]
+                    events = delta["events"]
+                    event = [e["payload"] for e in events]
+                    target, change = [
+                        (meta["lifecycle_status"], dict(stage="setup")), (view, dict(current_battle_phase="movement")),
+                        (view, dict(active_player_id=B)), (pending, dict(actor_id=B)),
+                        (pending["options"][0]["payload"], dict(draw_count=1)),
+                        (pending["interaction"], dict(interaction_kind="finite_option_list")),
+                        (view["public_secondary_mission_card_states"][0], dict(player_id=A, mode="tactical")),
+                        (rows[UNITS[probe.SCOUT[A]][0]]["pose"], dict(facing_degrees=180)),
+                        (view["public_command_point_ledgers"][1]["transactions"][0], dict(amount=2)),
+                        (view["public_victory_point_ledgers"][0], dict(victory_points=1)),
+                        (event[9], dict(player_id=B)), (event[10], dict(request_id="view-request-" + "a" * 64)),
+                        (event[11]["result"], dict(selected_option_id="scout_move:" + probe.SCOUT[B])),
+                        (event[11]["result"]["payload"], dict(player_id=A)),
+                        (events[12], dict(event_type="prebattle_action_selected")),
+                        (event[14]["setup_legality_report"], dict(is_legal=False)),
+                        (event[15], dict(turn_order=[B, A])), (event[16], dict(next_setup_step="movement")),
+                        (event[17]["timing_window"]["descriptor"], dict(trigger_kind="end_turn")),
+                        (event[26], dict(status="capped")), (event[-1], dict(actor_id=B)),
+                        (events[-1], dict(event_type="decision_recorded")),
+                    ][case]
+                    target.update(change)
+                    probe.verify(self.saved, 4)
+
     def test_bad_receipt_cannot_reuse_player_cursor(self):
         self.calls.clear()
         self.saved["baseline"][B] = self.saved["baseline"][A]
@@ -257,12 +368,19 @@ class Redeploy495(unittest.TestCase):
         self.assertNotIn("synthetic", path.read_text())
         with self.assertRaises(SystemExit):
             probe.run(["--prepare", str(path)])
-        for count, flag in ((1, "--after-a"), (2, "--verify")):
+        for count, flag in ((1, "--after-a"), (2, "--verify"), (3, "--after-prebattle-a"), (4, "--verify-prebattle")):
             self.stage(count)
             probe.run([flag, str(path)])
             self.assertEqual(json.loads(path.read_bytes()), receipt)
         self.assertIn("PASS", output.getvalue())
+        self.assertIn("unanswered two-card Tactical draw", output.getvalue())
         self.assertNotIn(SESSION, output.getvalue())
+        self.assertNotIn("view-", output.getvalue())
+        self.assertNotIn("synthetic", output.getvalue())
+        self.responses[B][1]["projection"]["pending_decision"]["request_id"] = SESSION
+        with self.assertRaises(SystemExit) as failure:
+            probe.run(["--verify-prebattle", str(path)])
+        self.assertNotIn(SESSION, str(failure.exception))
         with self.assertRaises(SystemExit) as failure:
             probe.run(["--verify", SESSION])
         self.assertNotIn(SESSION, str(failure.exception))

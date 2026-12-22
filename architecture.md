@@ -447,6 +447,10 @@ The draft uses the same ground editor, picker and advisory markers as deployment
 
 The [live check](Source/WarhammerClient/Private/LiveCore/LiveCoreDeepStrikeIntegrationTests.cpp) uses a [test-only roster variant](tests/migration/prepare_p4_ingress.py) with B solely in reserve. This avoids the blocked Overwatch window without modifying game state outside the public API. Client creation still uses the canonical roster.
 
+### Reaching round one on 49.5.0
+
+After redeployment, the [pre-battle controls](docs/development/p4-pass-prebattle-495.md) let A and B each choose to keep their Scouts in place. The client checks both issued rows and offers the completion option alone. Each receipt must agree with the next projection for that viewer. The first battle decision is read-only. A sees the Tactical draw in Command or the initial Movement choice for Fixed missions. Both views keep all 13 poses and A’s vehicle in reserve.
+
 ### Insane Bravery before Battle-shock
 
 The [Insane Bravery control](docs/development/p5-insane-bravery-494.md) handles a Command phase offer to the active player on Core 49.4.0. The client matches the current proposal, catalog, timing and player view before showing B’s lone wounded Leader. A fresh review is required after Refresh or handoff. The free response carries just the decline. The separate [1 CP review](docs/development/p5-bravery-payment-494.md) uses the current viewer’s rules unit ID on a supported offer and retains the issued catalog and timing. Core records the spend and resolves the automatic pass. The [disposable game check](tests/migration/prepare_p5_bravery494.py) verifies the attack and both public histories independently. It records games without an offer separately.

@@ -1,7 +1,9 @@
 """Observe a disposable Standard 49.5.0 game on 127.0.0.1:19159 via player GETs.
 
 Use --prepare at A's first redeployment, optionally --after-a before B acts,
-then --verify while A's first Scout choice is unanswered. Keep the receipt private.
+then --verify while A's first Scout choice is unanswered. With the same private
+receipt, use --after-prebattle-a when B can choose and --verify-prebattle at
+A's unanswered first Tactical draw. Both players must explicitly complete each step.
 """
 
 import getpass
@@ -30,6 +32,16 @@ ABILITY = "datasheet:core-intercessor-like-infantry:ability:setup-smoke-scouts-6
 REDEPLOY, PREBATTLE = "redeploy_units", "resolve_prebattle_actions"
 SELECT, NEXT = "select_redeploy_unit", "select_prebattle_action"
 PASS = "complete_redeploys"
+DRAW = "draw_tactical_secondary_missions"
+STOPS = {
+    "--after-a": (1, "Both histories confirm A completed redeployment. B has yet to choose."),
+    "--verify": (2, "PASS - both histories confirm A then B completed redeployment, 13 unchanged poses, "
+                  "the reserved vehicle, zero CP and VP each and A's unanswered first Scout choice."),
+    "--after-prebattle-a": (3, "Both histories confirm A completed prebattle. B has yet to choose."),
+    "--verify-prebattle": (4, "PASS - both histories confirm both prebattle completions without Scout moves, "
+                            "13 unchanged poses, the reserved vehicle, 1 CP and 0 VP each and A's unanswered "
+                            "two-card Tactical draw in round-one Command."),
+}
 CURSOR = r"[a-zA-Z0-9_-]{64}"
 
 
@@ -72,9 +84,9 @@ def board(view):
 
 
 def offer(request, game, rules, groups, index):
-    # Index 0 and 1 are the public A and B offers. Index 2 must remain unanswered.
-    scout = index == 2
-    actor = (A, B, A)[index]
+    # The two public redeployment offers are followed by two public Scout offers.
+    scout = index >= 2
+    actor = (A, B, A, B)[index]
     step, kind = (PREBATTLE, NEXT) if scout else (REDEPLOY, SELECT)
     complete = "complete_prebattle_actions" if scout else PASS
     action = "scout_move" if scout else "redeploy"
@@ -100,6 +112,24 @@ def offer(request, game, rules, groups, index):
     return done
 
 
+def draw_offer(request, game, interaction):
+    key = request["request_id"]
+    payload = dict(battle_round=1, draw_count=2)
+    option = dict(option_id="draw", label="Draw tactical secondary missions", payload=payload)
+    expected = dict(request_id=key, decision_type=DRAW, actor_id=A, options=[option],
+                    payload=dict(payload, game_id=game, phase="command"))
+    require(re.fullmatch("view-request-" + fresh.SHA, key) and digest(request) == digest(expected),
+            "expected A's first two-card Tactical draw")
+    variant = dict(variant_id="finite_option", interaction_kind="confirmation", required_inputs=["selected_option"],
+                   proposal_schema_ref=None, display_label="Confirm")
+    limits = interaction["constraints"]
+    require(fields(interaction, dict(schema_version="interaction-descriptor-v2-variants",
+                   required_inputs=["selected_option"], submission_variants=[variant]))
+            and fields(limits, dict(minimum_selections=1, maximum_selections=1, entity_kinds=[],
+                       submission_schema_ref="finite-submission.schema.json", proposal_schema_ref=None)),
+            "wrong draw confirmation")
+
+
 def snapshot(session, viewer, index):
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
@@ -114,7 +144,10 @@ def snapshot(session, viewer, index):
     data = fresh.get(viewer, f"/sessions/{session}/projection")
     view = data["projection"]
     projection = view["projection_state_hash"]
-    scout = index == 2
+    battle = index == 4
+    scout = index in (2, 3)
+    stage = "battle" if battle else "setup"
+    step = None if battle else PREBATTLE if scout else REDEPLOY
     require(re.fullmatch(fresh.SHA, projection) and projection == meta["projection_state_hash"]
             and type(data["session_revision"]) is int and fields(data, dict(session_id=session, game_id=game,
             visibility_role="player", schema_version="session-projection-v10-viewer-identities",
@@ -122,40 +155,100 @@ def snapshot(session, viewer, index):
             and fields(view["rules_catalog"], dict(CATALOG, source_hash=meta["source_hash"]))
             and fields(view["mission_setup"], MISSION) and type(view["battle_round"]) is int
             and fields(view, dict(projection_schema="game-view-v14-viewer-identities", viewer_player_id=viewer,
-            viewer_role="player", game_id=game, player_ids=list(PLAYERS), stage="setup", battle_round=0,
-            current_setup_step=PREBATTLE if scout else REDEPLOY, current_battle_phase=None, active_player_id=None,
+            viewer_role="player", game_id=game, player_ids=list(PLAYERS), stage=stage, battle_round=int(battle),
+            current_setup_step=step, current_battle_phase="command" if battle else None,
+            active_player_id=A if battle else None,
             pending_proposal=None, nested_interaction_requests=[], public_stratagem_use_records=[])),
-            "wrong setup stage, player or stale projection")
+            "wrong stage, player or stale projection")
     require(matches(view["public_secondary_mission_choices"], [
         dict(player_id=A, selected=True, hidden=False, mode="tactical", fixed_mission_ids=[]),
         dict(player_id=B, selected=True, hidden=False, mode="fixed", fixed_mission_ids=["bring_it_down", "cleanse"]),
     ]), "unexpected public missions")
+    if battle:
+        cards = [dict(player_id=B, mode="fixed", hidden=False, secondary_mission_id=mission, battle_round=1,
+                      status="active", source_result_id=None, scored_transaction_id=None, discarded_result_id=None,
+                      selection_payload=None) for mission in ("bring-it-down", "cleanse")]
+        require(digest(view["public_secondary_mission_card_states"]) == digest(cards), "unexpected cards before draw")
     for name in ("command", "victory"):
         key = name + "_points"
         ledgers = view[f"public_{name}_point_ledgers"]
+        points = int(battle and name == "command")
         require([row["player_id"] for row in ledgers] == list(PLAYERS)
-                and all(type(row[key]) is int and row[key] == 0 and row["transactions"] == [] for row in ledgers),
-                "expected zero points and no transactions")
+                and all(type(row[key]) is int and row[key] == points and isinstance(row["transactions"], list)
+                        and len(row["transactions"]) == points for row in ledgers), "unexpected points or transactions")
     poses, groups = board(view)
     pending = view["pending_decision"]
     request = fresh.decision(pending)
-    offer(request, game, rules, groups, index)
-    status = dict(actor_id=request["actor_id"], decision_type=request["decision_type"], stage="setup",
+    if battle:
+        draw_offer(request, game, pending["interaction"])
+    else:
+        offer(request, game, rules, groups, index)
+    status = dict(actor_id=request["actor_id"], decision_type=request["decision_type"], stage=stage,
                   status_kind="waiting_for_decision", pending_request_id=request["request_id"], message=None, payload=None)
     ids = [o["option_id"] for o in request["options"]]
     interaction = pending["interaction"]
-    refs = [] if scout else [dict(reference_kind="decision_option", reference_id=key) for key in ids]
+    kind = "confirmation" if battle else "finite_option_list" if scout else "entity_selection"
+    refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if index < 2 else []
     require(matches(meta["lifecycle_status"], status)
             and matches(pending, dict(request, schema_version="decision-request-view-v6-viewer-identities",
                         is_parameterized=False, interaction=interaction))
-            and fields(interaction, dict(interaction_kind="finite_option_list" if scout else "entity_selection",
+            and fields(interaction, dict(interaction_kind=kind,
                        submission_kind="finite", proposal_kind=None, selected_entity_ids=[]))
             and interaction["constraints"]["candidate_option_ids"] == ids
             and fields(view["battlefield_view"]["interaction"], dict(request_id=request["request_id"],
                        selected_or_acting_entity_ids=[], legal_candidate_refs=refs)), "mismatched pending offer")
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=projection, board=poses,
                decision=digest(request), rules=rules, source=meta["source_hash"])
+    if battle:
+        # Only the original setup receipt goes to disk.
+        row["cp"] = view["public_command_point_ledgers"]
+        row["turn"] = view["primary_rules_unit_turn_start_snapshots"]
     return row, request, groups
+
+
+def battle_start(take, unique, game, current):
+    turn = dict(game_id=game, active_player_id=A, battle_round=1)
+    phase = dict(turn, phase="command")
+    evidence = take("primary_turn_start_evidence_recorded")
+    require(fields(evidence, turn) and fields(evidence["primary_rules_unit_turn_start_snapshot"], turn)
+            and matches(current["turn"], [evidence["primary_rules_unit_turn_start_snapshot"]]),
+            "wrong first turn evidence")
+    gate = take("setup_completion_gate_passed")
+    start = take("battle_started")
+    report = gate["setup_legality_report"]
+    ready = report["readiness_snapshot"]
+    require(fields(gate, dict(game_id=game, setup_step=PREBATTLE))
+            and fields(report, dict(is_legal=True, violations=[]))
+            and fields(ready, dict(game_id=game, current_setup_step=PREBATTLE, placed_model_count=13,
+                       unarrived_reserve_unit_count=1, redeploy_next_player_id=None, prebattle_next_player_id=None))
+            and fields(start, dict(turn, completed_setup_step=PREBATTLE, first_battle_phase="command",
+                       ruleset_descriptor_hash=current["rules"], turn_order=list(PLAYERS),
+                       setup_legality_report=report, readiness_snapshot=ready))
+            and matches(take("setup_step_completed"), dict(turn, stage="battle", step=PREBATTLE,
+                        next_setup_step=None, battle_phase="command")), "wrong setup completion or battle start")
+    for trigger in ("start_battle_round", "start_turn", "start_phase"):
+        opened = take("timing_window_opened")
+        window = opened["timing_window"]
+        unique(window["window_id"], "window")
+        require(fields(window, dict(turn, phase="command" if trigger == "start_phase" else None))
+                and window["descriptor"]["trigger_kind"] == trigger and opened["resolution_order"] == []
+                and matches(take("timing_window_resolved"), opened), "wrong opening timing window")
+    for kind in ("command_phase_start_synchronous_hooks_completed", "command_phase_start_effect_pass_completed",
+                 "command_phase_start_boundary_completed"):
+        require(fields(take(kind), phase), "wrong Command start")
+    gains = [take("command_points_gained") for _ in PLAYERS]
+    for player, ledger, gain in zip(PLAYERS, current["cp"], gains, strict=True):
+        tx = ledger["transactions"][0]
+        source = dict(player_id=player, battle_round=1, source_kind="command_phase_start",
+                      source_id="gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a")
+        expected = dict(source, transaction_id=tx["transaction_id"], amount=1, cap_exempt=True)
+        require(tx["transaction_id"].strip() and digest(tx) == digest(expected)
+                and digest(gain) == digest(dict(source, requested_amount=1, applied_amount=1, status="applied",
+                                          transaction=tx, capped_reason=None)), "wrong first CP gain")
+    require(len({gain["transaction"]["transaction_id"] for gain in gains}) == 2
+            and matches(take("command_step_started"), dict(phase, command_point_gains=gains))
+            and matches(take("command_phase_scoring_hooks_resolved"),
+                        dict(phase, timing="command_step_after_cp_before_battle_shock")), "wrong Command step")
 
 
 def history(session, old, current, pending, groups, count):
@@ -174,7 +267,7 @@ def history(session, old, current, pending, groups, count):
             and all(type(delta[key]) is int and delta[key] > 0 for key in limits)
             and fields(delta, expected) and type(delta["from_revision"]) is type(delta["to_revision"]) is int
             and isinstance(events, list) and len(events) == current["revision"] - old["revision"]
-            and len(events) == (3 if count == 1 else 8), "incomplete or stale history")
+            and len(events) == {1: 3, 2: 8, 3: 11, 4: 31}[count], "incomplete or stale history")
     seen = set()
 
     def unique(key, family):
@@ -192,7 +285,7 @@ def history(session, old, current, pending, groups, count):
         return event["payload"]
 
     issued = old["decision"]
-    for index, actor in enumerate(PLAYERS[:count]):
+    for index, actor in enumerate((PLAYERS + PLAYERS)[:count]):
         record = take("decision_recorded")
         request, result = record["request"], record["result"]
         selected = offer(request, game, old["rules"], groups, index)
@@ -201,16 +294,20 @@ def history(session, old, current, pending, groups, count):
         unique(result["result_id"], "result")
         require(set(record) == {"record_id", "request", "result"} and digest(request) == issued
                 and matches(result, dict(request_id=request["request_id"], result_id=result["result_id"],
-                            actor_id=actor, decision_type=SELECT, selected_option_id=PASS, payload=selected)),
+                            actor_id=actor, decision_type=request["decision_type"],
+                            selected_option_id=selected["action_kind"], payload=selected)),
                 "completion did not match the issued choice")
-        require(matches(take("prebattle_redeploys_completed"),
-                        dict(game_id=game, setup_step=REDEPLOY, player_id=actor)), "missing completion effect")
-        if actor == B:
+        effect_kind = "prebattle_redeploys_completed" if index < 2 else "prebattle_actions_completed"
+        require(matches(take(effect_kind), dict(game_id=game, setup_step=selected["setup_step"], player_id=actor)),
+                "missing completion effect")
+        if index == 1:
             for step, following in ((REDEPLOY, "determine_first_turn"), ("determine_first_turn", PREBATTLE)):
                 effect = take("setup_step_completed")
                 require(type(effect["battle_round"]) is int and matches(effect, dict(game_id=game, stage="setup",
                         step=step, next_setup_step=following, battle_round=0, active_player_id=None, battle_phase=None)),
                         "unexpected setup transition")
+        elif index == 3:
+            battle_start(take, unique, game, current)
         issued = digest(take("decision_requested"))
     unique(pending["request_id"], "request")
     require(issued == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
@@ -229,7 +326,7 @@ def prepare():
 def verify(saved, count):
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "baseline"} and re.fullmatch(fresh.SESSION, session)
-            and set(baseline) == set(PLAYERS) and type(count) is int and count in (1, 2), "invalid receipt")
+            and set(baseline) == set(PLAYERS) and type(count) is int and count in (1, 2, 3, 4), "invalid receipt")
     hashes = ("board", "decision", "rules", "projection", "source")
     for viewer in PLAYERS:
         old = baseline[viewer]
@@ -248,8 +345,8 @@ def verify(saved, count):
 
 def run(argv):
     try:
-        require(len(argv) == 2 and argv[0] in ("--prepare", "--after-a", "--verify"),
-                "supply --prepare, --after-a or --verify and the private receipt path")
+        require(len(argv) == 2 and argv[0] in ("--prepare", *STOPS),
+                "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
                 and path.parent == LOCAL == LOCAL.resolve() and path.resolve() == path, "invalid private receipt path")
@@ -264,11 +361,9 @@ def run(argv):
             print("Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-            after_a = argv[0] == "--after-a"
-            verify(json.loads(path.read_bytes()), 1 if after_a else 2)
-            print("Both histories confirm A completed redeployment. B has yet to choose." if after_a else
-                  "PASS - both histories confirm A then B completed redeployment, 13 unchanged poses, "
-                  "the reserved vehicle, zero CP and VP each and A's unanswered first Scout choice.")
+            count, message = STOPS[argv[0]]
+            verify(json.loads(path.read_bytes()), count)
+            print(message)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError,
             EOFError, getpass.GetPassWarning, RuntimeError, OverflowError, StopIteration) as error:
         raise SystemExit("P4 RD495 failed - " + type(error).__name__) from None
