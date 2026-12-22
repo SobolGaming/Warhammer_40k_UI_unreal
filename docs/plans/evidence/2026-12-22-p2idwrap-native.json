@@ -1,0 +1,190 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b8bb9c284f26c21e3c99efa95c670baf9d6d411d",
+  "criteria": "33c4f23b9b626298e2bea7c1bf202feff550dcc7",
+  "runtimeSource": "ffbd5c4f30b13125ec306301451dc3c40d2d2363",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013743366,
+    "executableSha256": "0d0c72a0a9d84ab6d742f2fda15fc972af40d5e24f36e7f0c6a4dbd8bfe18313",
+    "inventory": {
+      "privatePath": ".local/development/p2idwrap-outside-copy.json",
+      "sha256": "112a0d6f27ef9c1b8e64201725a1acc2ea1877840cb4d8adbf7d3d3581959239"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2idwrap-package-result.json",
+      "sha256": "5cf38e3b97d9f8d8bba1f74dfda5f39d56ae34eb0673111daed5d6a824adbf1c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T205812Z-adec2de4/uat-stdout.log",
+      "sha256": "6c4e1233a97f0e5d8001c551a358f33392d20b6ab78a6a3ea8439e048c017340"
+    },
+    "startedUtc": "2026-12-22T20:58:12.1569829Z",
+    "finishedUtc": "2026-12-22T21:01:16.6464784Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2idwrap-offline.json",
+    "sha256": "a59b41fda7d5867e887645f7070f00517dab5b2909e7b8bc69b1313a69d100f7"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T210311Z-8c1cec5d6af0405e9e1545c771071d04/result.json",
+        "sha256": "91cfdd94d545780215c8095871c7cb2a064e591605133f85b8e3e2c7e9937d14"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T210324Z-7e80d540e8e34c7b9286d0e8ebd60d43/result.json",
+        "sha256": "d1b0148514d65f1a2e436a61833ef053defcf15cea1ac6fa6024f0bc35b9dfe3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T210324Z-2473afb3dc92452892e1f8d0a02effb4/receipt.json",
+        "sha256": "5e8975877adc2dfb7fa16d14b44965eb98f3a507d5a67fce1908a1dff969e5b8"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 402,
+      "report": {
+        "privatePath": ".local/development/p2idwrap-unit-20261222T210120Z/result.json",
+        "sha256": "e6612670dcf3a219b4b2568b0e50d92d360bdd75fe9eadb67757f6ba41f70805"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T210408Z-606d471c1cfb485dab698bb248672d0a/result.json",
+        "sha256": "9a041b04a28da8197db763ebb2dcdfb887dc2fb3fd275ac2085a421ac22b82a6"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2idwrap-attach-result.json",
+        "sha256": "4bac3436d2996e4fa3b6d9c8dd28d3f8d97a1a970c605e31af259bc7b7e3931d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T210357Z-0e8b7e17e7344e9fb9db03f6fa45b632/receipt.json",
+        "sha256": "690276a7c72cc3c9a5e7f84e1e0b3d35fb4b1d194332395078eb54d69840aea7"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T210501Z-7a72dce672584ec9890626cc68dbd4b6/result.json",
+        "sha256": "b9aa326c6766de9b79984337037125a3a10460fbd1ec2486c71989664f342937"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T210502Z-b77400b435f84a50924aaaa85d71851f/receipt.json",
+        "sha256": "531f49d15f87ff3c7652358811b671f790dc3bb009d757515601d68c96eccd2a"
+      }
+    },
+    "Newer": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T210429Z-ce4a151f91454017b182616fe6aa6e16/result.json",
+        "sha256": "9cbeba1d7ef5a8f83c2b4b4d04a076c91c525258684391c92d892aa198cacccb"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T210429Z-4600eb56687a41c1b4f7cf3ad0d517bf/receipt.json",
+        "sha256": "f7e7728a3ba35c1688993cb0e6d5bbf9b494e23b3b2f0a2913140327f3b18352"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1363,
+    "report": {
+      "privatePath": ".local/development/p2idwrap-verifier.json",
+      "sha256": "ff4c3c4d343018e0c550423feef48087b0035a9e6aa83098fc590035d65b086d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "newerContract": "49.5.0",
+  "newerCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "automatedPassed": 2073,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2idwrap-code.md",
+      "sha256": "d0dbb7cb18b9eff909234d79c279c977a5b3f7fe39ace4467eb49289b25aadf1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2idwrap-req.md",
+      "sha256": "22280adbf59c16f18bc13024966665dcb23c4b2aa6d27d30ca1eeeb406a25af2"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-session-id-wrap.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 in a disposable game on Core 49.4.0. The selection field stays single-line. No change to the stored ID, session lifetime or protocol. Linux remains untested.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T210324Z-2473afb3dc92452892e1f8d0a02effb4/stderr.log",
+        "sha256": "e7cd93ff94a555044c88df9fc31799820777fd32bc7fbf2fb40c02d066713dde"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T210357Z-0e8b7e17e7344e9fb9db03f6fa45b632/stderr.log",
+        "sha256": "e997174aa0530019620781f3570bd9c5d7a3e1bfbe0b212601bf22b999b92e01"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T210502Z-b77400b435f84a50924aaaa85d71851f/stderr.log",
+        "sha256": "387e1ea3d66c2eb5fa305a6e2126206efac417d604f91e788e0f280b4d5a558c"
+      }
+    },
+    "Newer": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T210429Z-4600eb56687a41c1b4f7cf3ad0d517bf/stderr.log",
+        "sha256": "0ae666fcf3f0e83fa9cbd3e57b5823dd095952faee2bc5b36b4f5bf489beafb9"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}

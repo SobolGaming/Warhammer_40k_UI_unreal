@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 724, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 725, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Allow the Session status to wrap within an otherwise unbroken ID when needed. Preserve the full original string and selectable ID field.
-- [ ] Preserve privacy on handoff, return and reopen. Leave the rest of the HUD and all Core contracts unchanged.
-- [ ] Check narrow Slate layout and exact ID selection against a synthetic 53-character ID.
+- [x] Allow the Session status to wrap within an otherwise unbroken ID when needed. Preserve the full original string and selectable ID field.
+- [x] Preserve privacy on handoff, return and reopen. Leave the rest of the HUD and all Core contracts unchanged.
+- [x] Check narrow Slate layout and exact ID selection against a synthetic 53-character ID.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed and Attach, default and 49.5.0 regressions.
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed and Attach, default and 49.5.0 regressions.
 - [ ] **P2-SESSION1-V1 — Read a long ID.** [Open the game](../development/p2-session-id-wrap.md#dedicated-game). Check the whole ID against the private receipt at compact and wide sizes. Check the lines below it, scrolling and text selection.
 - [ ] **P2-SESSION1-V2 — Reopen the same game.** [Check handoff and return](../development/p2-session-id-wrap.md#p2-session1-v2--reopen-the-same-game). Confirm the privacy curtain hides details. Reopen as A and verify the unchanged offer and both public histories.
 
 Codex runs [both checks](../development/p2-session-id-wrap.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package and Core versions, viewer results, shutdown and private evidence. No owner retest is required. Windows x64 in a disposable game on Core 49.4.0. The selection field stays single-line. No change to the stored ID, session lifetime or protocol. Linux remains untested.
+
+### Windows verification
+
+[PR #191](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/191) uses runtime `ffbd5c4f30b13125ec306301451dc3c40d2d2363` on Windows x64 with UE 5.8.3. Codex verified [all 2073 automated checks and both independent reviews](evidence/2026-12-22-p2idwrap-native.json) on 2026-12-22 UTC. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,743,366 bytes. The executable SHA-256 is `0d0c72a0a9d84ab6d742f2fda15fc972af40d5e24f36e7f0c6a4dbd8bfe18313`. After the [dedicated game setup](../development/p2-session-id-wrap.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2idwrap\ffbd5c4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-PB495 — Keep Scouts in place and reach round one on Core 49.5.0
 
