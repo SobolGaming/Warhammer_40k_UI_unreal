@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 621, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 622, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-HOLD1 — Let A’s Scouts hold fire after both round-two arrivals
+
+[PR #156](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/156) merged at 2026-12-22 06:38:31 UTC as `e53ccfe67496dc12a48201161d76619d0f004b57`. Branch `codex/p5-late-hold-494` starts there. Continue the [fresh Fixed match](../development/p4-match-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Accept the issued round-two Normal Scout declaration for A with both reserve groups placed. Verify current viewer, active player, request, unit and weapon membership, target, points and ledger. Keep existing round-one paths covered.
+- [ ] Reuse the rifle editor, bearer inspection and explicit review. Confirm Hold fire once with no weapon declarations. Preserve both arriving units as available shooters.
+- [ ] Check both histories from creation to the 37th choice, including no attacks, unchanged health and positions of 14 models, 3 CP each and 0 VP. Do not select another shooter.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [ ] **P5-HOLD1-V1 — Create and deploy.** Create a fresh Fixed game and deploy the Scouts using the prescribed coordinates. Check the concealed handoffs.
+- [ ] **P5-HOLD1-V2 — Finish round one.** Reopen as A, perform the Normal move, leave both groups in reserve, play both opening turns and verify both histories.
+- [ ] **P5-HOLD1-V3 — Bring on both reserves.** Land both groups, keep the Scouts stationary and decline Overwatch as B. Verify the three shooters and both histories at choice 34.
+- [ ] **P5-HOLD1-V4 — Review and hold fire.** Choose Scouts and Normal, inspect legal rifles, cancel review, refresh, hand off and return. Confirm Hold fire once. Check HTTP 200 and commitment, both remaining shooters, board, points and both final histories.
+
+Codex runs all four blocking checks in the [same live game](../development/p5-late-hold-494.md), with one packaged Windows x64 window at a time for up to ten minutes each. Record UTC, tester, source, package, Core, actions and private evidence. No owner retest is required. Attacks, later rounds and Linux remain open.
 
 ## P5-ACT2 — Start Cleanse with the Scouts and leave the vehicle available to shoot
 
