@@ -75,11 +75,16 @@ constexpr FStep Reply494[] = {
 constexpr int32 RoundActionCount = TurnActionCount + static_cast<int32>(UE_ARRAY_COUNT(Reply494));
 static_assert(TurnActionCount == 21 && RoundActionCount == 25);
 
-enum class EStop { NormalMove, OpeningTurn, OpeningRound, Match, HoldFire, Matrix, Split, Resolve };
+enum class EStop { NormalMove, OpeningTurn, OpeningRound, Match, HoldFire, Matrix, Split, Resolve, SplitEnd };
+
+bool ChoosesTarget(EStop Stop)
+{
+    return Stop == EStop::Resolve || Stop == EStop::SplitEnd;
+}
 
 bool IncludesSplit(EStop Stop)
 {
-    return Stop == EStop::Split || Stop == EStop::Resolve;
+    return Stop == EStop::Split || ChoosesTarget(Stop);
 }
 
 bool IncludesReply(EStop Stop)
@@ -234,7 +239,7 @@ public:
             if ((Stop == EStop::Match && RoundActionCount + Later.Num() != MatchActionCount) ||
                 (Stop == EStop::HoldFire && RoundActionCount + Later.Num() != HoldActionCount + 1) ||
                 (Stop == EStop::Matrix && RoundActionCount + Later.Num() != MatrixActionCount) ||
-                (Stop == EStop::Split && RoundActionCount + Later.Num() != MatrixActionCount + 1) ||
+                ((Stop == EStop::Split || Stop == EStop::SplitEnd) && RoundActionCount + Later.Num() != ResolveActionCount) ||
                 (Stop == EStop::Resolve && RoundActionCount + Later.Num() != ResolveActionCount + 1))
             { Test->AddError(TEXT("Unexpected match script length.")); return true; }
             Session = FLiveCoreSession::Create();
@@ -310,6 +315,13 @@ public:
         const FMatchStep* Current = Later.IsValidIndex(LaterIndex) ? &Later[LaterIndex] : nullptr;
         FMatchStep Resolution{};
         const bool bResolving = Stop == EStop::Matrix && Completed >= MatrixActionCount;
+        const bool bSplitEnding = Stop == EStop::SplitEnd && Completed >= ResolveActionCount;
+        if (bSplitEnding)
+        {
+            if (!SplitStep(State, Resolution))
+            { return Finish(TEXT("Expected a current roll, allocation or round-three Movement after split fire.")); }
+            Current = &Resolution;
+        }
         if (bResolving)
         {
             if (!RifleStep(State, Resolution))
@@ -320,7 +332,7 @@ public:
         {
             if (!TurnProjection(State, Current))
             { return Finish(TEXT("Unexpected turn, phase, points, model condition or controls.")); }
-            if (Stop == EStop::Resolve && HeldTargets && !RetiredTargetsLocked())
+            if (ChoosesTarget(Stop) && HeldTargets && !RetiredTargetsLocked())
             { return Finish(TEXT("A button from an earlier target offer remained actionable.")); }
             if (Stop == EStop::HoldFire && Completed == HoldActionCount) { return FinishHold(State); }
             if (IncludesSplit(Stop) && Completed == MatrixActionCount)
@@ -341,7 +353,10 @@ public:
                 }
             }
             if (Stop == EStop::Resolve && Completed == ResolveActionCount) { return FinishResolve(State); }
-            if (bResolving && Current->Round == 3) { return FinishMatrix(State); }
+            if ((bResolving || bSplitEnding) && Current->Round == 3) { return FinishMatrix(State); }
+            // When the same actor continues, inspect the waiting view before returning to submit.
+            if (bSplitEnding && LocalCount && Same(Viewer, Current->Decision.Player))
+            { return HandOff(Same(Viewer, A) ? B : A); }
             if (Completed == TurnActionCount && Stop == EStop::OpeningTurn) { return FinishTurn(State); }
             if (Completed == RoundActionCount && Stop == EStop::OpeningRound) { return FinishRound(State); }
         }
@@ -464,7 +479,7 @@ public:
         {
             // Keep this delivery alive while dispatch synchronously retires its controls.
             HeldTargets = State.ResolveTargets;
-            if (Stop != EStop::Resolve || !HeldTargets || !Session->SubmitResolveTarget(*HeldTargets, 0) ||
+            if (!ChoosesTarget(Stop) || !HeldTargets || !Session->SubmitResolveTarget(*HeldTargets, 0) ||
                 !RetiredTargetsLocked() || Session->CanRefresh() || !TargetFocusCleared(State))
             { return Finish(TEXT("Expected one locked Deep Strike selection and no second target command.")); }
         }
@@ -519,8 +534,12 @@ private:
         const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = Current ? Current->Decision.Player : bReaction ? (bTurnB ? A : B) : Owner;
-        const bool bOwnAllocation = Current && Same(Current->Decision.Request, Allocate) && Same(Viewer, Actor);
-        const bool bOwnDie = Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor);
+        // The optional readers cover Scout defenders only. A casualty retires
+        // the full-board die detail, and any prior damage retires the Scout captions.
+        const bool bOwnAllocation = Current && Same(Current->Decision.Request, Allocate) && Same(Viewer, Actor) &&
+            (Stop != EStop::SplitEnd || (bSecondPool && !DeepPool.Lost));
+        const bool bOwnDie = Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor) &&
+            (Stop != EStop::SplitEnd || (State.Models.Num() == 14 && (Same(Actor, B) || bSecondPool)));
         if (Stop == EStop::OpeningRound || !Later.IsEmpty())
         {
             const FString Header = FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
@@ -573,10 +592,10 @@ private:
             Same(State.FiniteOptionLabel(Index), FString(TEXT("End Shooting and skip 1 unit\n")) + Unit);
     }
 
-    static bool PlacedChoice(const FLiveCoreState& State, const FString& Unit, int32 Scouts = 5)
+    static bool PlacedChoice(const FLiveCoreState& State, const FString& Unit, int32 Scouts = 5, int32 Deep = 3)
     {
         const int32 Index = Choice(State, *Unit);
-        const int32 Count = Same(Unit, ScoutsA) ? Scouts : Same(Unit, DeepStrike) ? 3 : Same(Unit, Strategic) ? 1 : 0;
+        const int32 Count = Same(Unit, ScoutsA) ? Scouts : Same(Unit, DeepStrike) ? Deep : Same(Unit, Strategic) ? 1 : 0;
         if (Index == INDEX_NONE || Count == 0 || !State.Options[Index].SkippedShootingUnitIds.IsEmpty() ||
             FocusMembers(State, Index).Num() != Count) { return false; }
         for (int32 I = 0; I < State.Models.Num(); ++I)
@@ -865,6 +884,18 @@ private:
 
     using EDieStep = FLiveCoreShootingDie::EStep;
 
+    static bool RerollButtons(const FLiveCoreState& State, int32 Pass)
+    {
+        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+            !State.Options.IsValidIndex(Pass)) { return false; }
+        const auto& Free = State.Options[Pass];
+        const auto& Paid = State.Options[1 - Pass];
+        return Free.bAvailable && Paid.bAvailable && !Paid.Id.IsEmpty() && !Same(Free.Id, Paid.Id) &&
+            State.HasAvailableOption(Free.Id) && State.HasAvailableOption(Paid.Id) &&
+            Same(Free.Label, TEXT("Decline Stratagem Window")) && Same(Paid.Label, TEXT("Command Re-roll")) &&
+            Same(State.FiniteOptionLabel(Pass), Free.Label) && Same(State.FiniteOptionLabel(1 - Pass), Paid.Label);
+    }
+
     const FLiveCoreShootingDie* RerollChoices(const FLiveCoreState& State, EDieStep Step) const
     {
         const auto* Roll = State.CurrentShootingDie();
@@ -872,15 +903,9 @@ private:
         if (!Roll || !Roll->Turn || Roll->Turn != State.BattleTurn || Roll->Step != Step ||
             !FLiveCoreSnap494TestAccess::SameGame(*Session, Roll->GameId) || Roll->RollId.IsEmpty() ||
             Roll->Attack < 1 || Roll->Attack > 2 || Roll->Die < 1 || Roll->Die > 6 || Roll->Cost != 1 ||
-            State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
-            Pass == INDEX_NONE || Roll->DeclineIndex != Pass || !State.Options[1 - Pass].bAvailable ||
-            Roll->RerollId.IsEmpty() || Same(Roll->DeclineId, Roll->RerollId) ||
-            !Same(Roll->DeclineId, State.Options[Pass].Id) || !Same(Roll->RerollId, State.Options[1 - Pass].Id) ||
-            !State.HasAvailableOption(Roll->DeclineId) || !State.HasAvailableOption(Roll->RerollId) ||
-            !Same(State.Options[Pass].Label, TEXT("Decline Stratagem Window")) ||
-            !Same(State.Options[1 - Pass].Label, TEXT("Command Re-roll")) ||
-            !Same(State.FiniteOptionLabel(Pass), TEXT("Decline Stratagem Window")) ||
-            !Same(State.FiniteOptionLabel(1 - Pass), TEXT("Command Re-roll"))) { return nullptr; }
+            !RerollButtons(State, Pass) || Roll->DeclineIndex != Pass ||
+            !Same(Roll->DeclineId, State.Options[Pass].Id) || !Same(Roll->RerollId, State.Options[1 - Pass].Id))
+        { return nullptr; }
 
         const TCHAR* Name = Step == EDieStep::Hit ? TEXT("Hit") : Step == EDieStep::Wound ? TEXT("Wound") : TEXT("Armour");
         const TCHAR* Title = Step == EDieStep::Hit ? TEXT("Bolt rifle hit roll") :
@@ -924,6 +949,30 @@ private:
         return Finish(nullptr);
     }
 
+    static bool AllocationChoices(const FLiveCoreState& State, const TCHAR* Unit, bool bCaptions)
+    {
+        const auto* Prompt = State.CurrentShootingAllocation();
+        if (State.Options.Num() != (Same(Unit, ScoutsA) ? 5 : 3) || bCaptions != (Prompt != nullptr)) { return false; }
+        if (Prompt && (Prompt->ModelIds.Num() != 5 || !Same(Prompt->Title, TEXT("Choose a defending Scout")) ||
+            !Same(Prompt->UnitName, TEXT("CORE Intercessor-like Infantry")) ||
+            !Prompt->Summary.Contains(Prompt->UnitName, ESearchCase::CaseSensitive))) { return false; }
+        TSet<FString> Labels;
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            const auto& Option = State.Options[Index];
+            const auto* Model = FindModel(State.Models, Option.Id);
+            if (!Option.bAvailable || !State.HasAvailableOption(Option.Id) || !Same(Option.Label, Option.Id) ||
+                (Prompt && !Same(Prompt->ModelIds[Index], Option.Id)) ||
+                !Model || !Model->Wounds || Model->Wounds->Remaining != 2 || Model->Wounds->Starting != 2 ||
+                !Same(Model->OwnerPlayerId, A) || !Same(Model->PlacedUnitId, Unit)) { return false; }
+            const FString Label = Prompt ? FString::Printf(TEXT("X %.2f   Y %.2f   /   Wounds 2 of 2"),
+                Model->PositionInches.X, Model->PositionInches.Y) : Option.Id;
+            if (!Same(State.FiniteOptionLabel(Index), Label) || Labels.Contains(Label)) { return false; }
+            Labels.Add(Label);
+        }
+        return true;
+    }
+
     // Check only the rolls Core actually offers. The die annotation never selects an option.
     bool RifleStep(const FLiveCoreState& State, FMatchStep& Out)
     {
@@ -954,24 +1003,7 @@ private:
         { return false; }
         if (bAllocate)
         {
-            const auto* Prompt = State.CurrentShootingAllocation();
-            if (!Prompt || Allocations >= Saves || State.Options.Num() != 5 || Prompt->ModelIds.Num() != 5 ||
-                !Same(Prompt->Title, TEXT("Choose a defending Scout")) ||
-                !Same(Prompt->UnitName, TEXT("CORE Intercessor-like Infantry")) ||
-                !Prompt->Summary.Contains(Prompt->UnitName, ESearchCase::CaseSensitive)) { return false; }
-            TSet<FString> Captions;
-            for (int32 Index = 0; Index < State.Options.Num(); ++Index)
-            {
-                const auto& Option = State.Options[Index];
-                const auto* Model = FindModel(State.Models, Option.Id);
-                if (!Option.bAvailable || !Same(Option.Label, Option.Id) || !Same(Prompt->ModelIds[Index], Option.Id) ||
-                    !Model || !Model->Wounds || Model->Wounds->Remaining != 2 || Model->Wounds->Starting != 2 ||
-                    !Same(Model->OwnerPlayerId, A) || !Same(Model->PlacedUnitId, ScoutsA)) { return false; }
-                const FString Caption = FString::Printf(TEXT("X %.2f   Y %.2f   /   Wounds 2 of 2"),
-                    Model->PositionInches.X, Model->PositionInches.Y);
-                if (!Same(State.FiniteOptionLabel(Index), Caption) || Captions.Contains(Caption)) { return false; }
-                Captions.Add(Caption);
-            }
+            if (Allocations >= Saves || !AllocationChoices(State, ScoutsA, true)) { return false; }
             // Use the first issued model. Keep its ID until the ordinary dispatch
             // copies the selected option and invalidates the projection.
             AllocationId = State.Options[0].Id;
@@ -1007,6 +1039,141 @@ private:
         return true;
     }
 
+    struct FSplitPool
+    {
+        int32 ShooterDice = 0, Armour = 0, LastArmour = 0;
+        int32 Lost = 0, Removed = 0;
+        TArray<int32> WoundNumbers;
+        TArray<FString> Selected;
+
+        int32 Actions() const { return ShooterDice + Armour + Selected.Num(); }
+
+        bool Complete() const
+        {
+            // A wounded recipient can absorb the second save without another prompt.
+            return ShooterDice >= 2 && (Selected.Num() == Armour || (Armour == 2 && Selected.Num() == 1 && Lost > 0));
+        }
+    };
+
+    bool SplitRoll(const FLiveCoreState& State, bool bDefender)
+    {
+        const auto* Roll = State.CurrentShootingDie();
+        // Core picks the remaining target and its only group. If A never had
+        // to act, B's next first hit still starts a new batch on the intact board.
+        if (!bSecondPool && !bDefender && (DeepPool.Armour ||
+            (DeepPool.ShooterDice >= 2 && Roll && Roll->Step == EDieStep::Hit && Roll->Attack == 1)))
+        {
+            if (!DeepPool.Complete()) { return false; }
+            bSecondPool = true;
+        }
+        auto& Pool = bSecondPool ? ScoutPool : DeepPool;
+        if (bDefender ? !Pool.Selected.IsEmpty() || Pool.Armour >= Pool.ShooterDice - 2 :
+            Pool.Armour || Pool.ShooterDice >= 4)
+        { return false; }
+        const EDieStep Step = bDefender ? EDieStep::Armour : Pool.ShooterDice < 2 ? EDieStep::Hit : EDieStep::Wound;
+        if (Roll)
+        {
+            auto& Seen = bDefender ? SaveRollIds : ShooterRollIds;
+            if (!RerollChoices(State, Step) || Seen.Contains(Roll->RollId)) { return false; }
+            Seen.Add(Roll->RollId);
+            if (Step == EDieStep::Hit && Roll->Attack != Pool.ShooterDice + 1) { return false; }
+            if (Step == EDieStep::Wound)
+            {
+                if (!Pool.WoundNumbers.IsEmpty() && Roll->Attack <= Pool.WoundNumbers.Last()) { return false; }
+                Pool.WoundNumbers.Add(Roll->Attack);
+            }
+            if (Step == EDieStep::Armour)
+            {
+                if (Roll->Attack <= Pool.LastArmour || !Pool.WoundNumbers.Contains(Roll->Attack)) { return false; }
+                Pool.LastArmour = Roll->Attack;
+            }
+        }
+        // Generic windows expose the buttons alone. The histories check the actual dice and target.
+        else if (!RerollButtons(State, Choice(State, Keep))) { return false; }
+        if (bDefender) { ++Pool.Armour; }
+        else { ++Pool.ShooterDice; }
+        return true;
+    }
+
+    bool SplitStep(const FLiveCoreState& State, FMatchStep& Out)
+    {
+        if (Completed != ResolveActionCount + DeepPool.Actions() + ScoutPool.Actions() ||
+            AnsweredA.Num() + AnsweredB.Num() != Completed || Readbacks != 2 ||
+            !HeldTargets || !FLiveCoreSnap494TestAccess::SameGame(*Session, HeldTargets->GameId) ||
+            State.ScoutAllocation || State.ScoutAttackRoll || State.ScoutArmour || State.OverwatchArmour ||
+            State.ResolveTargets || !Session->CanRefresh() || !Session->CanBeginPlayerHandoff() ||
+            (!WaitingFor.IsEmpty() && !Same(WaitingFor, State.RequestType))) { return false; }
+        if (Same(State.RequestType, UnitChoice))
+        {
+            Out = FMatchStep{{A, UnitChoice, nullptr}, 3, A};
+            return bSecondPool && DeepPool.Complete() && ScoutPool.Complete() && WaitingFor.IsEmpty();
+        }
+        const bool bWaiting = State.DecisionPresentation == Presentation::OtherActor;
+        const bool bDefender = Same(Viewer, A) != bWaiting;
+        const bool bAllocate = Same(State.RequestType, Allocate);
+        if (bSawMovement || Completed >= ResolveActionCount + 16 || !TargetFocusCleared(State) ||
+            (bAllocate ? !bDefender : !Same(State.RequestType, Reroll))) { return false; }
+        Out = FMatchStep{{bDefender ? A : B, bAllocate ? Allocate : Reroll, nullptr}, 2, B};
+
+        // Visit both projections for every prompt. If we first saw the actor,
+        // compare only that viewer's original request and options on return.
+        if (LocalCount)
+        {
+            if (SplitActor || !WaitingFor.IsEmpty() || !RemainingRequest.IsEmpty()) { return false; }
+            SplitActor = Out.Decision.Player;
+            WaitingFor = State.RequestType;
+        }
+        else if (!SplitActor || !Same(SplitActor, Out.Decision.Player)) { return false; }
+        if (bWaiting)
+        {
+            return State.Options.IsEmpty();
+        }
+        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() < 2) { return false; }
+        if (LocalCount)
+        {
+            RemainingRequest = State.RequestId;
+            RemainingRevision = State.ProjectionRevision;
+            HeldDie = State.ShootingDie;
+            for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+            {
+                if (!State.Options[Index].bAvailable) { return false; }
+                HeldOptions.Emplace(State.Options[Index].Id, State.FiniteOptionLabel(Index));
+            }
+            return true;
+        }
+        if (!RemainingRequest.IsEmpty())
+        {
+            const auto* Roll = State.CurrentShootingDie();
+            if (!Same(RemainingRequest, State.RequestId) || State.ProjectionRevision != RemainingRevision ||
+                HeldOptions.Num() != State.Options.Num() || HeldDie.IsValid() != (Roll != nullptr) ||
+                (HeldDie && (HeldDie.Get() == Roll || !Same(HeldDie->RollId, Roll->RollId) ||
+                    HeldDie->Die != Roll->Die || HeldDie->Step != Roll->Step || HeldDie->Attack != Roll->Attack)))
+            { return false; }
+            for (int32 Index = 0; Index < HeldOptions.Num(); ++Index)
+            {
+                if (!Same(HeldOptions[Index].Key, State.Options[Index].Id) ||
+                    !Same(HeldOptions[Index].Value, State.FiniteOptionLabel(Index))) { return false; }
+            }
+            HeldOptions.Reset();
+            HeldDie.Reset();
+            RemainingRequest.Reset();
+        }
+        SplitActor = nullptr;
+        WaitingFor.Reset();
+        if (!bAllocate)
+        {
+            Out.Decision.Option = Keep;
+            return SplitRoll(State, bDefender);
+        }
+        auto& Pool = bSecondPool ? ScoutPool : DeepPool;
+        if (Pool.Selected.Num() >= Pool.Armour || Pool.Lost ||
+            !AllocationChoices(State, bSecondPool ? ScoutsA : DeepStrike, bSecondPool && !DeepPool.Lost)) { return false; }
+        AllocationId = State.Options[0].Id;
+        Pool.Selected.Add(AllocationId);
+        Out.Decision.Option = *AllocationId;
+        return true;
+    }
+
     bool FinishMatrix(const FLiveCoreState& State)
     {
         // Either player may submit the final Shooting choice. Visit both
@@ -1021,10 +1188,12 @@ private:
             bSawMovement = true;
             return HandOff(A);
         }
+        const int32 Scouts = 5 - (Stop == EStop::SplitEnd ? ScoutPool.Removed : State.UnplacedModelCount);
+        const int32 Deep = 3 - DeepPool.Removed;
         if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 3 ||
             AnsweredA.Contains(State.RequestId) || !ReserveUnitRows(State).IsEmpty() ||
-            !PlacedChoice(State, ScoutsA, 5 - State.UnplacedModelCount) ||
-            !PlacedChoice(State, DeepStrike) || !PlacedChoice(State, Strategic))
+            !PlacedChoice(State, ScoutsA, Scouts) || !PlacedChoice(State, DeepStrike, Scouts, Deep) ||
+            !PlacedChoice(State, Strategic))
         { return Finish(TEXT("Expected A's three units and their surviving Movement members.")); }
         if (!bSawMovement)
         {
@@ -1035,6 +1204,15 @@ private:
         if (!RemainingRequest.IsEmpty() && (!Same(State.RequestId, RemainingRequest) ||
             State.ProjectionRevision != RemainingRevision))
         { return Finish(TEXT("Handoff changed A's unanswered Movement request.")); }
+        if (Stop == EStop::SplitEnd)
+        {
+            const int32 Selected = DeepPool.Selected.Num() + ScoutPool.Selected.Num();
+            Test->AddInfo(FString::Printf(TEXT("SplitEnd494 PASS deep_first=1 committed=%d declines=%d allocations=%d ")
+                TEXT("deep_losses=%d scout_losses=%d deep_survivors=%d scout_survivors=%d ")
+                TEXT("cp_each=5 vp_each=0 movement_unanswered=1"),
+                Completed, Completed - ResolveActionCount - Selected, Selected, DeepPool.Lost, ScoutPool.Lost, Deep, Scouts));
+            return Finish(nullptr);
+        }
         Test->AddInfo(FString::Printf(TEXT("Checked die details for hit (%d), wound (%d) and armour save (%d) offers."),
             ShooterRolls - WoundAttacks.Num(), WoundAttacks.Num(), Saves));
         Test->AddInfo(FString::Printf(TEXT("A held fire and skipped both arrivals. B fired one of four eligible rifles ")
@@ -1215,7 +1393,7 @@ private:
         const int32 BeforeHandoff = Requests.RequestsSeen;
         Viewer = Target;
         if (!Session->BeginPlayerHandoff() || !CurtainClear(Session->GetState(), Target) ||
-            (Stop == EStop::Resolve && HeldTargets && !RetiredTargetsLocked()) ||
+            (ChoosesTarget(Stop) && HeldTargets && !RetiredTargetsLocked()) ||
             !FormerSurfacesHidden(Session->GetState()) || Session->GetState().bBusy ||
             Session->CanRefresh() || Session->CanBeginPlayerHandoff() || Requests.RequestsSeen != BeforeHandoff)
         { return Finish(TEXT("The privacy curtain retained a viewer surface or allowed interaction.")); }
@@ -1233,6 +1411,29 @@ private:
         return Expected.Num() == 14 ? 4 : Expected.Num() == 11 ? 3 : 2;
     }
 
+    bool SplitHealthMatches(TArray<int32>& Health)
+    {
+        if (Health.Num() != 14 || (!FinalHealth.IsEmpty() && FinalHealth.Num() != Health.Num())) { return false; }
+        // Compare the same ordered public members on every delivery. Only
+        // the current recipient can change on the allocation's committed read.
+        for (int32 Index = 0; Index < FinalHealth.Num(); ++Index)
+        {
+            const int32 Loss = FinalHealth[Index] - Health[Index];
+            if (!Loss) { continue; }
+            const auto& Want = Expected[Index];
+            auto& Pool = bSecondPool ? ScoutPool : DeepPool;
+            if (!bAwaitingResult || !Same(Want.Id, AllocationId) ||
+                !Same(Want.PlacedUnitId, bSecondPool ? ScoutsA : DeepStrike) ||
+                Loss < 0 || Loss > Pool.Armour - Pool.Selected.Num() + 1) { return false; }
+            Pool.Lost += Loss;
+            if (Pool.Lost > Pool.Armour) { return false; }
+            if (Health[Index] == 0) { ++Pool.Removed; }
+        }
+        FinalHealth = MoveTemp(Health);
+        AllocationId.Reset();
+        return true;
+    }
+
     bool BoardMatches(const FLiveCoreState& State)
     {
         if (Completed == ActionCount && (!State.PublicPoints || State.PublicPoints->CommandA != 1 ||
@@ -1246,7 +1447,9 @@ private:
         {
             const auto* Model = FindModel(State.Models, Want.Id);
             const int32 Wounds = Same(Want.PlacedUnitId, Strategic) ? 12 : 2;
-            const bool bRecipient = Same(Want.PlacedUnitId, ScoutsA) && Recipients.Contains(Want.Id);
+            const bool bRecipient = (Same(Want.PlacedUnitId, ScoutsA) &&
+                (Recipients.Contains(Want.Id) || ScoutPool.Selected.Contains(Want.Id))) ||
+                (Same(Want.PlacedUnitId, DeepStrike) && DeepPool.Selected.Contains(Want.Id));
             if (!Model && bRecipient)
             {
                 ++Removed;
@@ -1267,7 +1470,13 @@ private:
                 Health.Add(Model->Wounds->Remaining);
             }
         }
-        if (Removed > 1 || Lost > Saves || State.Models.Num() != Expected.Num() - Removed) { return false; }
+        if (State.Models.Num() != Expected.Num() - Removed) { return false; }
+        if (Stop == EStop::SplitEnd && Completed >= MatrixActionCount)
+        {
+            return SplitHealthMatches(Health) && Removed == ScoutPool.Removed + DeepPool.Removed &&
+                Lost == ScoutPool.Lost + DeepPool.Lost;
+        }
+        if (Removed > 1 || Lost > Saves) { return false; }
         if (Stop == EStop::Matrix && Completed >= MatrixActionCount && Same(State.RequestType, UnitChoice))
         {
             if (!FinalHealth.IsEmpty() && FinalHealth != Health) { return false; }
@@ -1487,6 +1696,10 @@ private:
     int64 RemainingRevision = -1;
     bool bRefreshingRifles = false;
     FString WaitingFor, AllocationId;
+    FSplitPool DeepPool, ScoutPool;
+    bool bSecondPool = false;
+    const TCHAR* SplitActor = nullptr;
+    TArray<TPair<FString, FString>> HeldOptions;
     TSet<FString> Recipients;
     TSet<FString> ShooterRollIds, SaveRollIds;
     TArray<int32> WoundAttacks;
@@ -1619,6 +1832,20 @@ bool FLiveCoreFreshResolve494RealTest::RunTest(const FString&)
     { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
     ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
         this, Valid, LiveCoreFreshPathIntegration::EStop::Resolve));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFreshSplitEnd494RealTest,
+    "Warhammer.LiveCore.Fresh.SplitEnd494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFreshSplitEnd494RealTest::RunTest(const FString&)
+{
+    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
+    FString Valid, Error;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
+    { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
+        this, Valid, LiveCoreFreshPathIntegration::EStop::SplitEnd));
     return true;
 }
 #endif
