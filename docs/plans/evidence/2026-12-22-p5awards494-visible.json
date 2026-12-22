@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "28c123c7d78211673b2d467a7be40eec692a5269",
+  "criteria": "1f658ad4c0572dd876828a326c6732989e72a62e",
+  "runtimeSource": "e711f215e2f749da9a24c595a6f8080e34a7c1eb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008204295,
+    "executableSha256": "92943812756b29d51e96e8d0693a9053510ed51e7d305e60632d95a7ee1e087f",
+    "inventory": {
+      "privatePath": ".local/development/p5awards494-outside-copy.json",
+      "sha256": "1f6cf328a44288419262046525fa17fefe7e596959ba15cd63d2dbd6ba1a50c9"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5awards494-package-result.json",
+      "sha256": "88be96b33cfaa4be8cdae232a415aadfc834b4836fc7ab367e34847800daaca3"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "71bb350dd818693c074baec189c0b45cf7b46814",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5awards494-visible-20261222T082745Z-8529da1d6552454fbbcef374211f5d99/result.json",
+    "sha256": "e933d75b1f0378d25a76d6cc3312d7348fd29791bd17a6ca7c5af53da21d1fcf"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T08:27:45.2588483Z",
+    "finishedUtc": "2026-12-22T08:29:37.5514384Z",
+    "gameLifetimeSeconds": 110.1161328,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p5awards494-visible-captures/index.json",
+      "sha256": "680278c9ec99121368361057f40fb88fe1fec49083ab16115525c5723c65998b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5awards494-screen-verify.json",
+    "sha256": "fc5201ef568b6e2179f48e69fef1901ce09aba34f436ecc93322b7d5e6853d06"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5awards494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T08:29:40.3513548Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5awards494-visible-20261222T082745Z-8529da1d6552454fbbcef374211f5d99/native.log",
+    "sha256": "2d6207f6cc3d5c37aedc1452a73eebbc4dd8dd89bb01432014045fa7613c4f1c"
+  },
+  "closeMarkers": 1,
+  "P5-VP1-V1": "B’s separate Charge roll was 8. A had the Heroic Intervention response during B’s turn. Both players began with 2 CP and 0 VP. Session had no awards. Cancelling the free decline review kept A’s revision and zero accepted actions.",
+  "P5-VP1-V2": "A confirmed the free decline once. Session showed HTTP 200, accepted and committed, and exactly one round-one Outmanoeuvre award of 4 VP for B. Refresh kept a single row. Both privacy curtains hid the entire game. B waited without A’s controls and saw the same public award. A regained the original unanswered round-two Blessings choice. Both players retained 2 CP and A stayed at 0 VP.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. The live test shows B’s 4 VP for Outmanoeuvre. No private objectives, new scoring rules, spectator changes or Linux verification."
+}

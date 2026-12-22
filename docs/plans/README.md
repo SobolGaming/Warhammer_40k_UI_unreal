@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-VP1** in [PR #161](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/161) covers [Public turn-end victory points on Core 49.4](../development/p5-turn-awards-494.md). [1819 automated checks](evidence/2026-12-22-p5awards494-native.json) passed.
+**P5-VP1** in [PR #161](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/161) covers [Public turn-end victory points on Core 49.4](../development/p5-turn-awards-494.md). [1819 automated checks](evidence/2026-12-22-p5awards494-native.json) and [both screen checks](evidence/2026-12-22-p5awards494-visible.json) passed.
 
 **P5-MATRIX1** in [PR #160](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/160) covers [One Scout rifle against three enemy units on Core 49.4](../development/p5-scout-reply-494.md). [1817 automated checks](evidence/2026-12-22-p5matrix494-native.json) and [both screen checks](evidence/2026-12-22-p5matrix494-visible.json) passed.
 

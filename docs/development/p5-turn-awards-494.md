@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5awards494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5awards494-native.json) and [P5-VP1-V1 and V2](../plans/evidence/2026-12-22-p5awards494-visible.json) passed. Reproduction is optional.
+
 ## P5-VP1-V1 — Inspect before scoring
 
 1. Enter the private session ID. Click **Open existing session**. Check round one, B’s Charge, A acting, 2 CP and 0 VP each. Open Session. Check no awards appear before B scores.
