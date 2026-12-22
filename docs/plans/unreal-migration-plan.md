@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 711, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 712, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-A2-495 — Deploy A’s remaining unit and check the transition to redeployment
+
+[PR #186](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/186) merged at 2026-12-22 18:51:32 UTC as `fac5036a896c9938ce11b94d6ef2bd177564fc90`. Branch `codex/p4-second-a-deployment-495` starts there. Continue after [A’s first unit](../development/p4-first-a-deployment-495.md) on the [49.5.0 runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0.
+
+### Implementation
+
+- [ ] After either first placement let A choose the remaining unit explicitly. Require a new placement for its exact members. Keep B waiting without controls.
+- [ ] Bind review to the complete board, viewer and delivery. Exercise editing, cancellation, refresh, stale review and private handoff. Check the placement receipt and preserve both previously placed groups.
+- [ ] Verify both refreshed boards have 13 models placed, one vehicle in reserve and no available submission. Leave A’s first redeployment decision unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, 49.4.0 and default regressions plus the [dedicated Editor games](../development/p4-second-a-deployment-495.md#dedicated-setup-tests).
+- [ ] **P4-A2-495-V1 — Finish with Deep Strike.** [Start Managed](../development/p4-second-a-deployment-495.md#p4-a2-495-v1--finish-with-deep-strike). Place A’s three remaining models, inspect both views and check normal shutdown.
+- [ ] **P4-A2-495-V2 — Finish with Scouts.** [Start Attach](../development/p4-second-a-deployment-495.md#p4-a2-495-v2--finish-with-scouts). Place A’s remaining five models. Verify both views and host survival.
+
+Codex runs both [packaged checks](../development/p4-second-a-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. Redeployment actions, later play and Linux verification remain open.
 
 ## P4-A495 — Choose and deploy A’s Scouts or Deep Strike unit on Core 49.5.0
 
