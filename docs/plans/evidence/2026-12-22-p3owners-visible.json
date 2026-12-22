@@ -1,0 +1,106 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "a1acb1a43546af60d1844795fb55f4b588269c0c",
+  "criteria": "5ff4ae280fab0338c7eb75ff9a8d8a1767fd1634",
+  "runtimeSource": "7c683a1cde6d3aca19226bbe82f79df7149ecbcf",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008940039,
+    "executableSha256": "9f4e5965eae1b5488d34a7c3a542b77c024365efb993457cca65d80ee726401a",
+    "inventory": {
+      "privatePath": ".local/development/p3owners-outside-copy.json",
+      "sha256": "8b06d35cc65dfd819d05d87a0d5c49976f49ed903a581c393eb7cbbc6e445bdc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3owners-package-result.json",
+      "sha256": "e261a331545a851180c0fc5f0ea37b0597f6a503c8e0cad4262618096a0d9aa8"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "8ac26f5eb1aeba14d83f9dbd645caf03dca14450",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3owners-visible-20261222T092244Z-6ea07e532412485fa482b6ff6286a1f8/result.json",
+    "sha256": "ca72814ec8af39672e9586b2d938f9977e417dc1b1d8dfebd1a65b9b3d2dbe22"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T09:22:44.7177083Z",
+    "finishedUtc": "2026-12-22T09:24:37.7070978Z",
+    "gameLifetimeSeconds": 110.6152611,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 29,
+    "index": {
+      "privatePath": ".local/development/p3owners-visible-captures/index.json",
+      "sha256": "813820b2e92008e5f3f0fd5a208442b5c450f752f8fa281a0a48a53741c52f80"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3owners-screen-verify.json",
+    "sha256": "4dce181dc48adf3a16b216f5d305febbd2975b11422c242862dc9e5823846212"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3owners-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T09:24:40.4646107Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3owners-visible-20261222T092244Z-6ea07e532412485fa482b6ff6286a1f8/native.log",
+    "sha256": "9445122f651e679f4d1c688d0942a2da283935dc540af47cb7fbd87eb92bbfdb"
+  },
+  "closeMarkers": 1,
+  "preparationWithoutWindow": [
+    {
+      "record": {
+        "privatePath": ".local/development/p3owners-preparation-untested-091730.json",
+        "sha256": "4f35edbb1793f01db7ba073ebed7a6cb4de0a83970b455597f855d0e075d2ee5"
+      },
+      "source": "8ac26f5eb1aeba14d83f9dbd645caf03dca14450",
+      "status": "UNTESTED",
+      "why": "B rolled below four. No game window opened.",
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T091730Z-1971bf7eb9ea4b62b0d8e95688f2af8b/receipt.json",
+        "sha256": "c6a678283b1ce769c06c1e89ae8aaf75a59040a2f80d2b3e90fe4cd67d722fc2"
+      },
+      "stop": {
+        "status": "STOPPED",
+        "forcedTermination": false
+      },
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T091730Z-1971bf7eb9ea4b62b0d8e95688f2af8b/stderr.log",
+        "sha256": "f43addf29ec9d6c22749118f3b29739267ff95331b4723e895771cbbdd039cdf"
+      }
+    }
+  ],
+  "P3-OWN1-V1": "At 2882 × 1668 the public roster and inspector identified all three placed models. A’s character and vehicle had one dark stripe on cyan. B’s identical vehicle had two on orange. The compact 1201 × 721 window retained the key, counts and distinct owner IDs. Zoom worked with board focus and F restored the full board. Hover, picking and roster selection agreed. Green highlights preserved stripes and clearing restored player colors.",
+  "P3-OWN1-V2": "Only Khârn had a Charge offer. His highlighted name appeared once in the inspector. Refresh cleared focus. Each curtain hid the board. B saw the same public marks and could inspect the two-stripe vehicle while waiting. A regained the same unanswered offer at 0 CP, B at 2 CP and both at 0 VP with zero commands accepted by this window.",
+  "limits": "Windows x64. Rendered checks cover a circular character and two identically named vehicles with Core 49.4.0. No new artwork, additional controls, owner inference for hidden models or Linux verification."
+}

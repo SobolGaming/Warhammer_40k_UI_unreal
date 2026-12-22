@@ -70,7 +70,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p3owners-client-executable.txt')
 
 ## Dedicated game
 
-In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper builds the two-target Charge game, declines the optional move as B and pays once as A for Into the Fray. If B cannot reach both targets, discard that game and host. Never retry any command in that session. Use a wide window for the initial check. Leave terminal 2 open for the history check.
+In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper builds the two-target Charge game, declines the optional move as B and pays once as A for Into the Fray. If B cannot reach both targets, discard that game and host. Never retry any command in that session. Use a wide window for the initial check. Leave terminal 2 open for the history check. The shared preparation helper also prints a prompt to choose Khârn for the separate automated Charge test. For these screen checks, inspect the roster and leave **Confirm Charge** untouched.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -83,6 +83,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
 $exe = (Get-Content -LiteralPath ./.local/p3owners-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+[Automated checks](../plans/evidence/2026-12-22-p3owners-native.json) and [P3-OWN1-V1 and V2](../plans/evidence/2026-12-22-p3owners-visible.json) passed. Reproduction is optional.
 
 ## P3-OWN1-V1 — Check the owner marks
 
