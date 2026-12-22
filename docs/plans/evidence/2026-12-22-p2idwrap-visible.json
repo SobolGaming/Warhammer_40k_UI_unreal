@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b8bb9c284f26c21e3c99efa95c670baf9d6d411d",
+  "criteria": "33c4f23b9b626298e2bea7c1bf202feff550dcc7",
+  "runtimeSource": "ffbd5c4f30b13125ec306301451dc3c40d2d2363",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013743366,
+    "executableSha256": "0d0c72a0a9d84ab6d742f2fda15fc972af40d5e24f36e7f0c6a4dbd8bfe18313",
+    "inventory": {
+      "privatePath": ".local/development/p2idwrap-outside-copy.json",
+      "sha256": "112a0d6f27ef9c1b8e64201725a1acc2ea1877840cb4d8adbf7d3d3581959239"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2idwrap-package-result.json",
+      "sha256": "5cf38e3b97d9f8d8bba1f74dfda5f39d56ae34eb0673111daed5d6a824adbf1c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a9f6190e0081d242dfe00db3901f8dbf7c6a9b29",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2idwrap-visible-20261222T210941Z-4a8418a45804429bb78695e48c133e73/result.json",
+    "sha256": "29cc17716d03f9939ea35b020f6c2acbea582e46efe427230e6ef91f8d0c0b80"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T21:09:41.4998688Z",
+    "finishedUtc": "2026-12-22T21:13:19.9231919Z",
+    "gameLifetimeSeconds": 216.3165,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 26,
+    "index": {
+      "privatePath": ".local/development/p2idwrap-visible-captures/index.json",
+      "sha256": "73c925b0e088f0c1af1f1d186f7d0572b63343bb974cb450578be7c77156c2fd"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2idwrap-screen-verify.json",
+    "sha256": "41cff0b32d10ff992fc6a88d21f31675fcff996c8e07d753f7dc33b1f115b484"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2idwrap-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T21:13:22.9377038Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p2idwrap-visible-20261222T210941Z-4a8418a45804429bb78695e48c133e73/native.log",
+    "sha256": "b629af89fe3c970101c7d6e061df291c63f0dad5dc8de0c22b28452f093e12a5"
+  },
+  "closeMarkers": 1,
+  "P2-SESSION1-V1": "The 53-character ID matched the receipt through the last 32 hex characters at 1202 × 723, maximized at 3840 × 2088 and back at compact width. Revision 350, Movement, viewer A, zero accepted actions and HTTP 200 each had a separate line. Ctrl+A selected the read-only field.",
+  "P2-SESSION1-V2": "The handoff hid both board and ID. B waited at revision 342 with the same full ID and viewer B. Return to start cleared the field. Reopening as A restored the same ID, revision 350, unanswered Rapid Ingress and 4 CP and 0 VP each. Both histories matched the original 38 decisions.",
+  "limits": "Windows x64 in a disposable game on Core 49.4.0. The selection field stays single-line. No change to the stored ID, session lifetime or protocol. Linux remains untested."
+}

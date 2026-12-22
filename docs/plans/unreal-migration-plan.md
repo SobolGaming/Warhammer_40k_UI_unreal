@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 725, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 726, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed and Attach, default and 49.5.0 regressions.
-- [ ] **P2-SESSION1-V1 — Read a long ID.** [Open the game](../development/p2-session-id-wrap.md#dedicated-game). Check the whole ID against the private receipt at compact and wide sizes. Check the lines below it, scrolling and text selection.
-- [ ] **P2-SESSION1-V2 — Reopen the same game.** [Check handoff and return](../development/p2-session-id-wrap.md#p2-session1-v2--reopen-the-same-game). Confirm the privacy curtain hides details. Reopen as A and verify the unchanged offer and both public histories.
+- [x] **P2-SESSION1-V1 — Read a long ID.** [Open the game](../development/p2-session-id-wrap.md#dedicated-game). Check the whole ID against the private receipt at compact and wide sizes. Check the lines below it, scrolling and text selection.
+- [x] **P2-SESSION1-V2 — Reopen the same game.** [Check handoff and return](../development/p2-session-id-wrap.md#p2-session1-v2--reopen-the-same-game). Confirm the privacy curtain hides details. Reopen as A and verify the unchanged offer and both public histories.
 
 Codex runs [both checks](../development/p2-session-id-wrap.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package and Core versions, viewer results, shutdown and private evidence. No owner retest is required. Windows x64 in a disposable game on Core 49.4.0. The selection field stays single-line. No change to the stored ID, session lifetime or protocol. Linux remains untested.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,013,743,366 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2idwrap\ffbd5c4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2-SESSION1-V1 and P2-SESSION1-V2 passed](evidence/2026-12-22-p2idwrap-visible.json) using Computer Use from 21:09:41 to 21:13:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ffbd5c4` at checkpoint `a9f6190` with a separate Core 49.4.0 host. The 53-character ID matched the receipt through the last 32 hex characters at 1202 × 723, maximized at 3840 × 2088 and back at compact width. Revision 350, Movement, viewer A, zero accepted actions and HTTP 200 each had a separate line. Ctrl+A selected the read-only field. The handoff hid both board and ID. B waited at revision 342 with the same full ID and viewer B. Return to start cleared the field. Reopening as A restored the same ID, revision 350, unanswered Rapid Ingress and 4 CP and 0 VP each. Both histories matched the original 38 decisions. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 26 screenshots. No owner retest is required.
 
 ## P4-PB495 — Keep Scouts in place and reach round one on Core 49.5.0
 

@@ -102,6 +102,8 @@ $exe = (Get-Content -LiteralPath ./.local/p2idwrap-client-executable.txt -Raw).T
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p2idwrap-native.json) and [P2-SESSION1-V1 and V2](../plans/evidence/2026-12-22-p2idwrap-visible.json) passed. Reproduction is optional.
+
 ## P2-SESSION1-V1 — Read a long ID
 
 1. Open as A using the private ID from terminal 2. Open Session and resize to about 1200 × 720. Scroll to its status text. Check the ID against the receipt including all 32 final hex characters. Check the full last line fits. Verify revision, phase, viewer, action count and HTTP status start on separate lines.
