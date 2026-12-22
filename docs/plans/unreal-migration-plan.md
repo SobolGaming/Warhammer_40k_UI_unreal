@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 645, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 646, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MATRIX3 — Choose which of two enemy units resolves first after split fire
+
+[PR #164](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/164) merged at 2026-12-22 09:25:28 UTC as `e9f52877ae68c093014638fb99e91113bbdbc519`. Branch `codex/p5-target-order-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Explain B’s choice of the first enemy to resolve after the round-two split. Show the two placed units by name and count in Core’s order. Check the offer, interaction, visible models, player and sequence together. Keep both options unselected.
+- [ ] Let B inspect either enemy on the board without submitting or changing the current offer. Keep normal friendly-unit focus elsewhere. Discard stale controls and never show B’s actions as A.
+- [ ] Submit exactly one chosen option. Core selects the sole weapon group and rolls both hit dice. Do not answer the reroll. Verify both target choices across two independent games.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game choosing Deep Strike first.
+- [ ] **P5-MATRIX3-V1 — Inspect both targets.** [Prepare an independent split declaration](../development/p5-target-order-494.md#dedicated-game). Show each enemy, check labels and counts, refresh, hand off to A and back and compare the unchanged histories.
+- [ ] **P5-MATRIX3-V2 — Choose Scouts.** Submit B’s second option once. Check the accepted command and following reroll, then [verify both histories](../development/p5-target-order-494.md#p5-matrix3-v2--choose-scouts). Leave that decision unanswered.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-target-order-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Two targets after the round-two split declaration. The checks stop at the first hit reroll. Subsequent combat, richer reroll details, other target configurations and Linux remain outside this increment.
 
 ## P3-OWN1 — Distinguish the players’ models on the battlefield
 
