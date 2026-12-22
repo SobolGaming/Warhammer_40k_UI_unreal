@@ -495,6 +495,38 @@ bool CanHoverModel(const FLiveCoreState& State, int32 Index)
 }
 }
 
+FModelOwnerCue ModelOwnerCue(const FLiveCoreState& State, int32 Index)
+{
+    if (!CanHoverModel(State, Index) ||
+        (!State.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+         !State.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive))) { return {}; }
+    const auto& Owner = State.Models[Index].OwnerPlayerId;
+    if (Owner.Equals(TEXT("player-a"), ESearchCase::CaseSensitive))
+    { return {TEXT("Player A (player-a)"), PlayerAColour, 1}; }
+    if (Owner.Equals(TEXT("player-b"), ESearchCase::CaseSensitive))
+    { return {TEXT("Player B (player-b)"), PlayerBColour, 2}; }
+    return {};
+}
+
+void FModelOwnerCue::AppendStripes(const FLiveCoreModel& Model, const FVector& TokenCentreCm, TArray<FTransform>& Out) const
+{
+    if (!StripeCount) { return; }
+    // The stripes fit inside the inscribed circle at any facing, even on an oval.
+    double Span = 2.0 * Model.RadiusInches;
+    if (Model.Rectangle) { Span = FMath::Min(Model.Rectangle->LengthInches, Model.Rectangle->WidthInches); }
+    else if (Model.Ellipse) { Span = FMath::Min(Model.Ellipse->LengthInches, Model.Ellipse->WidthInches); }
+    Span *= CmPerInch;
+    if (!FMath::IsFinite(Span) || Span <= 0.0 || TokenCentreCm.ContainsNaN()) { return; }
+
+    // A 100 cm cube just above the token cap, below even the shallow pink destinations.
+    const FVector Scale = FVector(0.20 * Span, 0.60 * Span, 0.04) / 100.0;
+    for (int32 I = 0; I < StripeCount; ++I)
+    {
+        const double X = (I - (StripeCount - 1) * 0.5) * 0.36 * Span;
+        Out.Emplace(FQuat::Identity, TokenCentreCm + FVector(X, 0, TokenHeightCm * 0.5 + 0.02), Scale);
+    }
+}
+
 int32 PickObjective(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction)
 {
     if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
@@ -595,12 +627,12 @@ FString FBoardHover::Details(const FLiveCoreState& State) const
             *EntityId, *ObjectiveRole, Position.X, Position.Y, Position.Z, RadiusInches * 2.0);
     }
     FString Text = FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
-        *EntityId, *OwnerId, Position.X, Position.Y, Position.Z);
+        *EntityId, ModelOwnerCue(State, Index).Label, Position.X, Position.Y, Position.Z);
     if (HitCount > 1) { Text += FString::Printf(TEXT("\n%d models here. Click again to cycle."), HitCount); }
     return Text;
 }
 
-FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption)
+FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption, bool bOwnerStripesVisible)
 {
     if (ShowDeclineSnapshot(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion))
     { return TEXT("Last verified board. Model inspection is paused."); }
@@ -619,7 +651,8 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 Foc
             { Text += TEXT("\nUnit   ") + Label; }
         }
         Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nFacing   %.3f°"),
-            *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
+            *Model.Id, ModelOwnerCue(State, SelectedIndex).Label,
+            Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
         if (Model.Rectangle.IsSet())
         {
             const auto& Support = Model.Rectangle.GetValue();
@@ -640,7 +673,9 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 Foc
     }
     else if (!State.Models.IsEmpty())
     {
-        Text += TEXT("\nClick a blue token to inspect it.");
+        if (bOwnerStripesVisible && !State.bCanReconcile && !State.bDisplayDeclineSnapshot)
+        { Text += TEXT("\nPlayer A   1 stripe     Player B   2 stripes"); }
+        Text += TEXT("\nClick a token to inspect its owner.");
     }
     else
     {

@@ -62,8 +62,6 @@ namespace
 using Warhammer::LiveCore::CmPerInch;
 using Warhammer::LiveCore::DisplayPoint;
 constexpr double CameraHelpHeight = Warhammer::LiveCore::HudHelpHeight;
-const FLinearColor ModelBlue(0.20f, 0.65f, 0.90f);
-const FLinearColor SelectedModelGreen(0.16f, 1.0f, 0.28f);
 }
 
 class SLiveCorePanel;
@@ -108,7 +106,14 @@ struct FLiveCoreScene
     // Keep the same local indices as State.Objectives, including failed mesh creation.
     TArray<TWeakObjectPtr<UStaticMeshComponent>> ObjectiveTokens;
     // Parallel to the current projection's placed-model array. Never join by roster position.
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> ModelTokens;
+    struct FModelToken
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Mesh;
+        Warhammer::LiveCore::FModelOwnerCue OwnerCue;
+        bool IsVisible() const { return Mesh.IsValid() && Mesh->IsVisible(); }
+    };
+    TArray<FModelToken> ModelTokens;
+    TWeakObjectPtr<AActor> OwnerStripes;
     int32 SelectedModel = INDEX_NONE;
     int32 FocusedOption = INDEX_NONE;
     TArray<int32> FocusedModels;
@@ -159,23 +164,24 @@ struct FLiveCoreScene
     void SetSelectedModel(int32 Index, bool bBoardPick = false)
     {
         if (!bBoardPick) { PickCycle.Reset(); }
-        auto TintToken = [this](int32 TokenIndex, const FLinearColor& Colour)
+        auto TintToken = [this](int32 TokenIndex, bool bSelected)
         {
             if (!ModelTokens.IsValidIndex(TokenIndex)) { return; }
-            if (const auto Token = ModelTokens[TokenIndex].Get())
+            const auto& Displayed = ModelTokens[TokenIndex];
+            if (const auto Token = Displayed.Mesh.Get())
             {
                 if (auto Tint = Cast<UMaterialInstanceDynamic>(Token->GetMaterial(0)))
-                { Tint->SetVectorParameterValue(TEXT("Color"), Colour); }
+                { Tint->SetVectorParameterValue(TEXT("Color"), Displayed.OwnerCue.Tint(bSelected)); }
             }
         };
-        for (int32 Member : FocusedModels) { TintToken(Member, ModelBlue); }
-        TintToken(SelectedModel, ModelBlue);
+        for (int32 Member : FocusedModels) { TintToken(Member, false); }
+        TintToken(SelectedModel, false);
         SelectedModel = Index;
         const auto& State = Session->GetState();
         FocusedOption = Warhammer::LiveCore::FocusForModel(State, Index);
         FocusedModels = Warhammer::LiveCore::FocusMembers(State, FocusedOption);
-        for (int32 Member : FocusedModels) { TintToken(Member, SelectedModelGreen); }
-        TintToken(SelectedModel, SelectedModelGreen);
+        for (int32 Member : FocusedModels) { TintToken(Member, true); }
+        TintToken(SelectedModel, true);
     }
 
     // Advisory markers never enter ModelTokens or the camera bounds.
@@ -276,6 +282,8 @@ struct FLiveCoreScene
         FocusedModels.Reset();
         ObjectiveTokens.Reset();
         ModelTokens.Reset();
+        if (OwnerStripes.IsValid()) { OwnerStripes->Destroy(); }
+        OwnerStripes.Reset();
         for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { Actor->Destroy(); } }
         BoardActors.Empty();
     }
@@ -339,8 +347,6 @@ const FLinearColor Brass(0.94f, 0.637f, 0.278f);
 const FLinearColor Ice(0.88f, 0.929f, 0.939f);
 const FLinearColor Muted(0.462f, 0.587f, 0.645f);
 const FLinearColor Mint(0.217f, 0.874f, 0.733f);
-const FLinearColor ZoneAColour(0.12f, 0.88f, 1.00f);
-const FLinearColor ZoneBColour(1.00f, 0.36f, 0.10f);
 const FLinearColor Warning(1.f, 0.461f, 0.255f);
 
 const FSlateBrush* White()
@@ -889,7 +895,7 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
                             { return FText::FromString(FString::Printf(TEXT("Scout move   /   %.15g in\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0."), Value.Deployment->ScoutDistanceInches)); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
-                            { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
+                            { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Board tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::UnsupportedBattleFocus:
                             return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
@@ -1291,9 +1297,9 @@ public:
                         ? TEXT("Hide zones") : TEXT("Show zones"));
                 })]];
         ZoneChoices->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0)
-            [Label(TEXT("Player A"), 11, ZoneAColour, true)];
+            [Label(TEXT("Player A"), 11, PlayerAColour, true)];
         ZoneChoices->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0)
-            [Label(TEXT("Player B"), 11, ZoneBColour, true)];
+            [Label(TEXT("Player B"), 11, PlayerBColour, true)];
         for (int32 Inches : {0, 1, 5})
         {
             GridChoices->AddSlot().FillWidth(1).Padding(3, 0)
@@ -1597,7 +1603,7 @@ public:
         if (Model == INDEX_NONE) { return FReply::Handled(); }
         for (int32 Member : Row.Members)
         {
-            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].IsValid())
+            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].Mesh.IsValid())
             { return FReply::Handled(); }
         }
         Scene->CancelAim();
@@ -1705,7 +1711,8 @@ public:
                 Row->ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"),
                 *Row->UnitId, *FString::Join(Row->ModelIds, TEXT("\n"))));
         }
-        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel, Scene->FocusedOption));
+        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel, Scene->FocusedOption,
+            Scene->OwnerStripes.IsValid() && !Scene->OwnerStripes->IsHidden()));
     }
 
     TSharedRef<SWidget> Inspector()
@@ -2027,8 +2034,7 @@ public:
     {
         if (Page != EPage::Orders || !CurrentRifleView(Version)) { return FReply::Handled(); }
         const int32 Model = Row.BearerIndex(State());
-        if (!Scene->ModelTokens.IsValidIndex(Model) || !Scene->ModelTokens[Model].IsValid() ||
-            !Scene->ModelTokens[Model]->IsVisible()) { return FReply::Handled(); }
+        if (!Scene->ModelTokens.IsValidIndex(Model) || !Scene->ModelTokens[Model].IsVisible()) { return FReply::Handled(); }
         Scene->SetSelectedModel(Model);
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
@@ -2700,7 +2706,7 @@ public:
         { return FReply::Handled(); }
         for (int32 Member : Members)
         {
-            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].IsValid())
+            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].Mesh.IsValid())
             { return FReply::Handled(); }
         }
         // Preserve the inspected model when it already belongs to this unit.
@@ -3762,7 +3768,7 @@ int32 FLiveCoreScene::PickMarker(const FVector& Origin, const FVector& Ray) cons
 int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray, int32& HitCount) const
 {
     const int32 Hit = Warhammer::LiveCore::PickModel(Session->GetState(), Origin, Ray, &HitCount);
-    return ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() && ModelTokens[Hit]->IsVisible()
+    return ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsVisible()
         ? Hit : INDEX_NONE;
 }
 
@@ -3787,7 +3793,7 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
         return;
     }
     const int32 Hit = PickCycle.Pick(State, Origin, Ray);
-    if (!ModelTokens.IsValidIndex(Hit) || !ModelTokens[Hit].IsValid() || !ModelTokens[Hit]->IsVisible())
+    if (!ModelTokens.IsValidIndex(Hit) || !ModelTokens[Hit].IsVisible())
     { SetSelectedModel(INDEX_NONE); return; }
     SetSelectedModel(Hit, true);
 }
@@ -3841,8 +3847,8 @@ void FLiveCoreScene::ToggleZones()
 
     using Warhammer::LiveCore::DeploymentZoneTransforms;
     const auto& State = Session->GetState();
-    ZoneAActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-a")), LiveHud::ZoneAColour);
-    ZoneBActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-b")), LiveHud::ZoneBColour);
+    ZoneAActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-a")), Warhammer::LiveCore::PlayerAColour);
+    ZoneBActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-b")), Warhammer::LiveCore::PlayerBColour);
     if (!ZonesVisible())
     {
         ClearZones();
@@ -3912,10 +3918,13 @@ void FLiveCoreScene::Changed()
     {
         const bool bKeepVisible = Warhammer::LiveCore::ShowDeclineSnapshot(
             State, RenderedSession, RenderedViewer, RenderedProjectionVersion);
-        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(bKeepVisible); } }
+        for (const auto& Token : ModelTokens) { if (Token.Mesh.IsValid()) { Token.Mesh->SetVisibility(bKeepVisible); } }
+        if (OwnerStripes.IsValid()) { OwnerStripes->SetActorHiddenInGame(!bKeepVisible); }
         return;
     }
-    if (RenderedSession != State.SessionId || RenderedProjectionVersion != State.ProjectionVersion)
+    if (!RenderedSession.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !RenderedViewer.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        RenderedProjectionVersion != State.ProjectionVersion)
     {
         RebuildBoard();
     }
@@ -3949,25 +3958,33 @@ void FLiveCoreScene::RebuildBoard()
         ObjectiveTokens.Add(Disc(DisplayPoint(Objective.PositionInches, Centre) + FVector(0, 0, Height * 0.5),
             Objective.RadiusInches, Height, FLinearColor(0.95f, 0.68f, 0.12f)));
     }
-    for (const auto& Model : State.Models)
+    TArray<FTransform> Stripes;
+    for (int32 Index = 0; Index < State.Models.Num(); ++Index)
     {
+        const auto& Model = State.Models[Index];
+        const auto Cue = Warhammer::LiveCore::ModelOwnerCue(State, Index);
         constexpr double Height = Warhammer::LiveCore::TokenHeightCm;
         const FVector Location = DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, Height * 0.5);
+        UStaticMeshComponent* Token = nullptr;
         if (Model.Rectangle.IsSet())
         {
             const auto& Support = Model.Rectangle.GetValue();
-            ModelTokens.Add(Box(Location, Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches),
-                ModelBlue, Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees)));
+            Token = Box(Location, Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches),
+                Cue.Colour, Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees));
         }
         else if (Model.Ellipse.IsSet())
         {
-            ModelTokens.Add(EllipticalDisc(Location, *Model.Ellipse, Model.FacingDegrees, ModelBlue));
+            Token = EllipticalDisc(Location, *Model.Ellipse, Model.FacingDegrees, Cue.Colour);
         }
         else
         {
-            ModelTokens.Add(Disc(Location, Model.RadiusInches, Height, ModelBlue));
+            Token = Disc(Location, Model.RadiusInches, Height, Cue.Colour);
         }
+        ModelTokens.Add(FModelToken{Token, Cue});
+        if (Token) { Cue.AppendStripes(Model, Location, Stripes); }
     }
+    // One optional batch. It belongs to this board only and never contributes to camera fit or picking.
+    OwnerStripes = DrawBoardStrips(Stripes, LiveHud::Ink);
     FBox DisplayBounds(FVector(-Size.X * CmPerInch * 0.5, -Size.Y * CmPerInch * 0.5, -2),
         FVector(Size.X * CmPerInch * 0.5, Size.Y * CmPerInch * 0.5, 2));
     for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { DisplayBounds += Actor->GetComponentsBoundingBox(true); } }
