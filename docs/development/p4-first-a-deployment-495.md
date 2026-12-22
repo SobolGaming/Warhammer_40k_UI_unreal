@@ -47,7 +47,7 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp,Source/WarhammerClient/Private/WarhammerClientGameMode.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -ne 396 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+if ($taskExpected.Count -ne 397 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-A495 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
@@ -168,7 +168,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p4firsta495-client-executable.tx
 | 5 | 4.8, 4.8, 180 | 3.8, 51.8, 0 | — |
 
 5. A should see two deployment choices with no B receipt. Choose Scouts once. Check five rows. Begin editing and hand off to B. Verify privacy and a waiting view without an editor. Return to A and check the draft cleared.
-6. Enter A’s five Scout poses above, review, cancel and review again. Confirm once. Require HTTP 200 and acceptance. Refresh and verify ten placed, four unplaced, B’s five still in position and no further actions. Hand over to B through the privacy screen, refresh and check the same board. Leave the remaining unit unanswered. Close normally and verify Managed stopped.
+6. Enter A’s five Scout poses above, review, choose Cancel draft, re-enter the same positions and review again. Confirm once. Require HTTP 200 and acceptance. Refresh and verify ten placed, four unplaced, B’s five still in position and no further actions. Hand over to B through the privacy screen, refresh and check the same board. Leave the remaining unit unanswered. Close normally and verify Managed stopped.
 
 ## P4-A495-V2 — Select Deep Strike
 

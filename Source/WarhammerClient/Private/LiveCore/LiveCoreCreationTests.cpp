@@ -1626,6 +1626,70 @@ bool FLiveCoreScoutBoundary495Test::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacementHandback495Test,
+    "Warhammer.LiveCore.Unit.Profile.PlacementHandback495", CreationFlags)
+bool FLiveCorePlacementHandback495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using namespace Warhammer::LiveCore;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (bool bDeep : {false, true})
+    {
+        const auto Step = bDeep ? ESetupView::PlaceADeep : ESetupView::PlaceAScouts;
+        const auto Other = bDeep ? ESetupView::PlaceAScouts : ESetupView::PlaceADeep;
+        const auto Placement = DeploymentProjection(Control, false, 34, Step);
+        const auto Swapped = DeploymentProjection(Control, false, 34, Other);
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-a"));
+        if (!TestTrue(TEXT("A starts with both issued units"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active)) &&
+            Access::Respond(Client.Get(), 200, DeploymentProjection(Control, false, 30, ESetupView::Placed)) &&
+            State.Options.Num() == 2)) { return false; }
+        Client->SubmitOption(bDeep ? ADeepId : AScoutId);
+        Wire::FCommandEnvelope Choice;
+        Wire::FReadError Error;
+        if (!TestTrue(TEXT("Verify A's selected group before switching viewers"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Choice, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Client.Get(), 200, ScoutReceipt(Control, Choice.CommandId, false, 34, true)) &&
+            Access::Respond(Client.Get(), 200, Placement) && State.Deployment && State.bLastCommandAccepted))
+        { return false; }
+        const auto Original = *State.Deployment;
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Hide selection receipt and rows"), Client->BeginPlayerHandoff() &&
+            NoActions(State) && !State.bLastCommandHasOutcome && State.Models.IsEmpty())) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B waits at B's own revision"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
+            Access::Respond(Client.Get(), 200, DeploymentProjection(Control, true, 20, Step)) &&
+            !State.bHandoffPending && State.Error.IsEmpty() && NoActions(State) && State.Models.Num() == 5 &&
+            !State.bLastCommandHasOutcome && State.ProjectionRevision == 20 && Client->BeginPlayerHandoff()))
+        { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("The same alias, revision and hash cannot substitute the other group"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active)) && Access::Respond(Client.Get(), 200, Swapped) &&
+            State.bHandoffPending && State.Error.Contains(TEXT("pending placement differs")) && NoActions(State) &&
+            State.Models.IsEmpty() && !State.bLastCommandHasOutcome)) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("A can recover exactly the original group without the old editor or receipt"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active)) && Access::Respond(Client.Get(), 200, Placement) &&
+            !State.bHandoffPending && State.Error.IsEmpty() && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+            State.Deployment && State.Deployment->Matches(Original) && State.Deployment->ScoutDelivery != Original.ScoutDelivery))
+        { return false; }
+        Client->Refresh();
+        if (!TestTrue(TEXT("A subsequent refresh cannot change this selection either"),
+            Access::Respond(Client.Get(), 200, Swapped) && !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty() &&
+            Attempts.Num() == 7 && !Attempts.ContainsByPredicate([](const auto& Request) { return Request.bMutation; })))
+        { return false; }
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFirstADeployment495Test,
     "Warhammer.LiveCore.Unit.Profile.FirstADeployment495", CreationFlags)
 bool FLiveCoreFirstADeployment495Test::RunTest(const FString&)
@@ -1750,6 +1814,12 @@ bool FLiveCoreFirstADeployment495Test::RunTest(const FString&)
         if (!TestTrue(TEXT("Exact replay and one follow-up GET"), Attempts.Num() == 2 &&
             Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
             Access::Respond(Client.Get(), 200, Receipt) && Attempts.Num() == 3 && !Attempts.Last().bMutation)) { return false; }
+        const FString Rotated = Final.Replace(TEXT(R"("facing_degrees":0)"), TEXT(R"("facing_degrees":90)"));
+        if (!TestTrue(TEXT("Even with the correct positions, a changed facing cannot verify the receipt"),
+            Rotated != Final && Access::Respond(Client.Get(), 200, Rotated) && State.bLastCommandAccepted &&
+            !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty() && !Client->CanBeginPlayerHandoff()))
+        { return false; }
+        Client->Refresh();
         for (const auto& Changed : {Final.Replace(TEXT(R"("x_inches":3,"y_inches":2)"), TEXT(R"("x_inches":4,"y_inches":2)")),
             Final.Replace(TEXT(R"("x_inches":2,"y_inches":50)"), TEXT(R"("x_inches":4,"y_inches":50)"))})
         {

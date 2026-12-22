@@ -1524,6 +1524,8 @@ private:
     FString PlayerToken;
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
+    // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
+    TMap<FString, FString> PendingPlacementViews;
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their accepted request to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedSetupRequests;

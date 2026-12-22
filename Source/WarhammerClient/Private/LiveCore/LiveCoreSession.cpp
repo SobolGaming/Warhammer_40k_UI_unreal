@@ -14421,7 +14421,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
     TSet<FString> Undeployed, Placed;
     FString Id;
-    bool Secret, Parameterized;
+    bool Secret = false, Parameterized = false;
     if (!IsString(View, TEXT("stage"), TEXT("setup")) || !MatchesInteger(View, TEXT("battle_round"), 0) ||
         !Null(View, TEXT("current_battle_phase")) || !Null(View, TEXT("active_player_id")) ||
         !ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
@@ -16528,7 +16528,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     State.Status = TEXT("Ready to create a game or reopen a session on this server.");
     AdministratorToken.Reset(); PlayerToken.Reset();
     CreatingGameId.Reset(); VerifiedGameId.Reset(); ExpectedViewerPlayerId.Reset();
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -16585,7 +16585,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
         State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
         HandoffMinimumRevision = -1; VerifiedGameId.Reset();
-        AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
+        AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -16670,7 +16670,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     // Preserve exact credentials in memory for this session and any same-command reconciliation.
     AdministratorToken = Admin; PlayerToken = Player; ExpectedViewerPlayerId = TEXT("player-a");
     State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset();
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -18092,6 +18092,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if (Outcome.bAccepted && Retained.Scout)
     {
         AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.Scout->RequestId);
+        if (!Retained.ScoutPoses.IsEmpty()) { PendingPlacementViews.Remove(ExpectedViewerPlayerId); }
         AcceptedScout = MakeShared<FLiveCoreScoutCheckpoint>(FLiveCoreScoutCheckpoint{
             Retained.Scout, Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.Revision, Retained.ScoutPoses});
     }
@@ -18135,8 +18136,18 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
-    if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
-        History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), AcceptedScout.Get()))
+    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
+        History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), AcceptedScout.Get());
+    // The receipt is hidden on handoff. A returning player must still see exactly the
+    // placement authorized by that player's own selection, even if aliases are reused.
+    const auto* Placement = Candidate.Deployment ? Candidate.Deployment->ScoutDelivery.Get() : nullptr;
+    const FString* ExpectedView = PendingPlacementViews.Find(ExpectedViewerPlayerId);
+    if (bVerified && ExpectedView && (!Placement || !Exact(*ExpectedView, Placement->PlacementViewDigest)))
+    {
+        Error = TEXT("The pending placement differs from the selected unit's verified view.");
+        bVerified = false;
+    }
+    if (!bVerified)
     {
         if (State.bUnknown && PendingCommand && PendingCommand->Scout)
         {
@@ -18156,6 +18167,10 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Fail(Candidate.ReserveOffer ? TEXT("Core returned a previously accepted reserve request.") :
             TEXT("Core returned a previously accepted deployment request."));
         return;
+    }
+    if (AcceptedScout && Placement)
+    {
+        PendingPlacementViews.Add(ExpectedViewerPlayerId, Placement->PlacementViewDigest);
     }
     ExpectedRapidPlacement.Reset();
     if (State.bUnknown)
@@ -18377,6 +18392,6 @@ void FLiveCoreSession::Shutdown()
     ExpectedRapidPlacement.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }
