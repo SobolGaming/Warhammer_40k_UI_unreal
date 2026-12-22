@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "86d1ca4ba273c8aa3e6d046356c57ea1274d9731",
+  "criteria": "833db9c5935a7f668e250854b43f534c7c009493",
+  "runtimeSource": "510dae2466549cfc3166c75838f3224fe337954d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1011369222,
+    "executableSha256": "c27fd1443e359d53b79730d942234cfbc835407bb0c412fa99b0996fc2d2e19b",
+    "inventory": {
+      "privatePath": ".local/development/p5rapid494-outside-copy.json",
+      "sha256": "51adbd502248eff5a993fda26d20d025efb5f77583b6c7399b4fd34fff79f020"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rapid494-package-result.json",
+      "sha256": "2d9eb517902d03265ae0e38a59fede4b7692254d5c29704c8cbb93f05b5e8e9c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "06f413822a838e18fc01475758965594d0de897d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5rapid494-visible-20261222T144044Z-6425c13491074ef09a2d8d55b77f575f/result.json",
+    "sha256": "5b1c42095aca1318619a0c3800be227288e2a84d56a010723a3a060879a0e1cf"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T14:40:44.9909795Z",
+    "finishedUtc": "2026-12-22T14:43:45.3558915Z",
+    "gameLifetimeSeconds": 178.2597024,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 34,
+    "index": {
+      "privatePath": ".local/development/p5rapid494-visible-captures/index.json",
+      "sha256": "0cce39832fef712e5ec470b30c803d2ec7322231682011056ef41efbabc743f1"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5rapid494-screen-verify.json",
+    "sha256": "c34a2216585a78acc6c47716058bd8d8b220357961f2b8e6aa82970a35596ced"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5rapid494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T14:43:48.4690668Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5rapid494-visible-20261222T144044Z-6425c13491074ef09a2d8d55b77f575f/native.log",
+    "sha256": "63199e47246dcdc9567e2eb651be451f9a7d1a66db05a7a82552eada371d1481"
+  },
+  "closeMarkers": 1,
+  "P5-RAPID1-V1": "Both reaction choices survived Refresh and private handoffs. B could only wait. A selected Fire Overwatch first and declined it directly. Core confirmed both choices, then showed the 1 CP base cost and a free Rapid Ingress decline.",
+  "P5-RAPID1-V2": "Cancel, Refresh and private handoff discarded A’s review. B had no response. B’s header omitted round, turn and actor during the Rapid Ingress offer only. Restore these public labels with the vehicle target work. Both histories verified the unchanged offer at 38 decisions. A confirmed one free decline. Session showed HTTP 200, accepted and committed. B’s first Shooting choice remained unanswered with 13 models placed, the vehicle in reserve and 4 CP and 0 VP each.",
+  "limits": "Windows x64 on opt-in Core 49.4.0. A has one vehicle in Strategic Reserves. This covers a free decline after Overwatch. Paid deployment, command point spending, other reactions and Linux verification remain open."
+}

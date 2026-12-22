@@ -804,6 +804,12 @@ struct FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
+struct FLiveCoreRapidIngressOffer : FLiveCoreDeclineOffer
+{
+    FString GameId;
+    int32 BaseCost = 0;
+};
+
 struct FLiveCoreFrayBinding;
 struct FLiveCoreHeroicOffer : FLiveCoreDeclineOffer
 {
@@ -965,6 +971,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
+    RapidIngress,
     HeroicIntervention,
     CoteriePledge,
     Shooting,
@@ -1027,6 +1034,11 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
 
 // Opaque read-only snapshot for the player header. No command consumes it.
 struct FLiveCoreBattleTurn;
+struct FLiveCoreMovementOrder
+{
+    TSharedPtr<const FLiveCoreBattleTurn> Turn;
+    FString OverwatchId, IngressId;
+};
 struct FLiveCoreCleanse;
 struct FLiveCoreSecondaryOffer;
 
@@ -1108,6 +1120,7 @@ struct FLiveCoreState
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
+    TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngress;
     TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
     TSharedPtr<const FLiveCoreResolveTargets> ResolveTargets;
     const FLiveCoreResolveTargets* CurrentResolveTargets() const;
@@ -1116,6 +1129,12 @@ struct FLiveCoreState
     TOptional<FLiveCoreHeroicChargeRoll> HeroicChargeRoll;
     TSharedPtr<const FLiveCoreDeclineOffer> CurrentDecline() const
     {
+        if (RapidIngress)
+        {
+            if (!Overwatch && !Counteroffensive && !HeroicIntervention &&
+                DecisionPresentation == ELiveCoreDecisionPresentation::RapidIngress) { return RapidIngress; }
+            return {};
+        }
         if (HeroicIntervention)
         {
             if (!Overwatch && !Counteroffensive && DecisionPresentation == ELiveCoreDecisionPresentation::HeroicIntervention)
@@ -1164,6 +1183,8 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
+    TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
+    const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString ReserveMovementSummary() const;
@@ -1265,6 +1286,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 bool CanReviewPledge(const FLiveCoreState& State);
 bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
+bool CanDeclineRapidIngress(const FLiveCoreState& State);
+bool CanReviewDecline(const FLiveCoreState& State);
 bool CanDeclineHeroic(const FLiveCoreState& State);
 const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State);
 FString MakeIntoTheFray(const FLiveCoreState& State, const FLiveCoreHeroicOffer& Offer, const FString& CommandId);
@@ -1388,7 +1411,7 @@ private:
     friend class FLiveCorePledgeReview;
     bool SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Quantity);
     friend class FLiveCoreStratagemReview;
-    bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedHeroic);
+    bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedDecline);
     bool SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer);
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
     friend struct Warhammer::LiveCore::FDeploymentDraft;
@@ -1415,6 +1438,7 @@ private:
         bool bAbilityModes = false;
         bool bUnshakeable = false;
         bool bIntoTheFray = false;
+        bool bRapidIngressDecline = false;
         bool bHeroicDecline = false;
         bool bHeroicCharge = false;
         bool bStratagemDecline = false;

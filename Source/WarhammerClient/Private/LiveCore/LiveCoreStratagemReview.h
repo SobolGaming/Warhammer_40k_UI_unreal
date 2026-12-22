@@ -41,14 +41,14 @@ public:
         const bool bPaidHeroic = bIntoTheFray;
         Cancel();
         if (bPaidHeroic) { return Session.SubmitIntoTheFray(*Session.GetState().HeroicIntervention); }
-        if (Session.GetState().HeroicIntervention) { return Session.SubmitStratagemDecline(*Offer, true); }
+        if (LiveCoreProtocol::CanReviewDecline(Session.GetState())) { return Session.SubmitStratagemDecline(*Offer, true); }
         return Session.SubmitStratagemUse(*Offer);
     }
 
 private:
     static bool CanReview(const FLiveCoreState& State)
     {
-        return LiveCoreProtocol::CanDeclineHeroic(State) || LiveCoreProtocol::ReviewableStratagem(State);
+        return LiveCoreProtocol::CanReviewDecline(State) || LiveCoreProtocol::ReviewableStratagem(State);
     }
 
     bool bIntoTheFray = false;

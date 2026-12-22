@@ -1,0 +1,296 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "86d1ca4ba273c8aa3e6d046356c57ea1274d9731",
+  "criteria": "833db9c5935a7f668e250854b43f534c7c009493",
+  "runtimeSource": "510dae2466549cfc3166c75838f3224fe337954d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1011369222,
+    "executableSha256": "c27fd1443e359d53b79730d942234cfbc835407bb0c412fa99b0996fc2d2e19b",
+    "inventory": {
+      "privatePath": ".local/development/p5rapid494-outside-copy.json",
+      "sha256": "51adbd502248eff5a993fda26d20d025efb5f77583b6c7399b4fd34fff79f020"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rapid494-package-result.json",
+      "sha256": "2d9eb517902d03265ae0e38a59fede4b7692254d5c29704c8cbb93f05b5e8e9c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T142824Z-f6b20ca0/uat-stdout.log",
+      "sha256": "c5ecc664e3fd502cdcea14798bfd5d1700c0ffcc0ec10175944889f2c9a000cb"
+    },
+    "startedUtc": "2026-12-22T14:28:24.5664675Z",
+    "finishedUtc": "2026-12-22T14:28:43.4878769Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5rapid494-offline.json",
+    "sha256": "0853f72f16d50b29cf076628dbabb63a52e28d7395629d0f4a1e37bae04a9aad"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T143033Z-37aae2f94afa4b6aa16950ecf70fbe87/result.json",
+        "sha256": "8c50dc6d5fe95866772dc441a12f18c43f64ec4950ace5ea8b08b6beff72680e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T143047Z-97aa65072ea040b98c8b7efb30a9c278/result.json",
+        "sha256": "429b48ce036e0c2d8e3d65b7a962b9e754ceac5020c7e829e170d1c5c3b0c914"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T143047Z-8d596f6232594d858005766f95bd8cac/receipt.json",
+        "sha256": "ec0b4f75580862642b08c8a44fb92af29222ffcc4aa905101b815732922a1e65"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 379,
+      "report": {
+        "privatePath": ".local/development/p5rapid494-unit-20261222T142847Z/result.json",
+        "sha256": "7145f702a4e852b1bea67e361d21795b0db3d7333c64d19a4f463edb7dd79739"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T143130Z-795d1226d4064df6bbfdca806b48d172/result.json",
+        "sha256": "985354c0ddeadaf84c3f2cd950f18080a69b1a1d903755567e1286b6e4878748"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5rapid494-attach-result.json",
+        "sha256": "39bbe7aa6ea32a8f71e2cc93341d798b9c7aaf375d1658344d80cabfd0d4b0f0"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T143118Z-2c77e287c8a443efb0e76b6a18a9a86c/receipt.json",
+        "sha256": "4b29949c35131e0449c942449dfef51afc1a36182a0e05709df838427df2fcce"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T143223Z-ca4974ebcfd6435a88c61dc03328bd99/result.json",
+        "sha256": "bbe3b955ddf6028b91d25fd63fc44020e6b63397b02bf116f6f3b8eccb95fb8a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T143224Z-647757d87c8246968710e81eac744d9a/receipt.json",
+        "sha256": "9599726721e2ee62ab1fb325cd7e7efe7002a3732e41520dce23abf18cefe7ba"
+      }
+    },
+    "Newer": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T143151Z-29a14b2a395b4dedb03180694087a1ed/result.json",
+        "sha256": "ab237309d701eb3cd75736f945ea1c8ec98c6f82517dbe79e06aa4e6631e1001"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T143151Z-5643286bdf4e4dea8f1f9f20c3a44bb3/receipt.json",
+        "sha256": "2801f34517d51e2797c6c61640925993d2ab43f682b7fa810e11a93bb35b8940"
+      }
+    },
+    "RapidIngress494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5rapid494-ingress-20261222T143626Z/result.json",
+        "sha256": "ea64cf2d444ce12ded14f52f8e1b0747b38b7212d107c6710e0a1ae4c353773b"
+      },
+      "resultSummary": "A declined Rapid Ingress once. 13 models remain placed, 4 CP and 0 VP each. B's Shooting is unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5rapid494-real-recovery-check.json",
+        "sha256": "ee3678a32ece7f86591b0b05e6543e8b84779464379e20510bef24966717c424"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T143303Z-8de89edbe53446a3ab2871944397d445/receipt.json",
+        "sha256": "e602acdf0b6d74092dfadf9c7a39bc1052b176611626a57eb952fa9da1b02db0"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5rapid494-ingress-20261222T143626Z/report/index.json",
+        "sha256": "ea353894273b9c6c96b99343707109d2cb37104c4426a870b9869125cf7411a3"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1286,
+    "report": {
+      "privatePath": ".local/development/p5rapid494-verifier.json",
+      "sha256": "7116c60ed174645e08898e0ee78af08c854d28fd94dc227e3fd3313d96e91734"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "newerContract": "49.5.0",
+  "newerCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "automatedPassed": 1974,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5rapid494-code.md",
+      "sha256": "b211ba76ec68273b0699c15a2e8799f04f1e3c5f36300e4ac999b598ac1c8341"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rapid494-req.md",
+      "sha256": "4475c3a0bfc05e87cb72b47e7e8f19c982eab1f2de6f071800c9154dc139e8a3"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-rapid-ingress-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview03cba7a": {
+    "runtimeSource": "03cba7aed23491cd00806a7ba2416b2fabececcb",
+    "code": {
+      "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-code.md",
+      "sha256": "7a374430385a2bb867b8caea45d130af9fc6aaad74e30e9010099d40bf0bffb1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-req.md",
+      "sha256": "a01432a0ec0492af88bf74d014e8ca35fd27e3b16da090eaf1d834c8dcac4a15"
+    },
+    "result": "Both reviews passed. The live game preparation failed before the Unreal test at decision 38. Separate diagnostics confirmed that the verifier had omitted turn_end_faction_rule_requested immediately after the ordering request. Both hosts stopped. No graphical acceptance was claimed.",
+    "reports": [
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-attach-outer-core.json",
+        "sha256": "8eee4c3695e37e19417649632fad3e5b6d04ce44c00fd2ad1c2b1dac66a56005"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-attach-result.json",
+        "sha256": "8efcc9c36210f722a28a61ebe23a3b3ccec92614b59d3820dd0827b4d10238f8"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-default-result.json",
+        "sha256": "4a0a902e0bb471e972c45b4d50072365b0ca877e559eea863649682f0d471b5c"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-managed-result.json",
+        "sha256": "f195ca9b7c74da948604079d1005a0c7695b00dad80fabe511dde84a76a34f45"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-newer-result.json",
+        "sha256": "9a67ea25c45d8a62f2fa2496eff68f088e762d47440331784caea6d77c406a8e"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-offline.json",
+        "sha256": "f9c4d3fedd5d05e01063f92b1e3bb4ccc3c779fbe1bef4aa71da4a9ec4f87f85"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-outside-copy.json",
+        "sha256": "569b43360e84fd203e6b6d30896cf89d6762c3dea9c5c88f64b71286132ed75b"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-package-result.json",
+        "sha256": "88129be13c063902f58322593295c90f8a609c2198a8b481b3d19b82d0292eb7"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-real-outer-stop.json",
+        "sha256": "6983295d15ec0b818a601816c762bb1f414d174de145387a65e91138ab1d5b34"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-resource-result.json",
+        "sha256": "786a4d90e4a8c3ad49679f242099e25de39e15655f0e6f43454dfff99576866f"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-unit-summary.json",
+        "sha256": "01087ca7b1735721410a670847a701a197f61ee4d1eac3d6a61a28e98a67f74d"
+      },
+      {
+        "privatePath": ".local/development/p5rapid494-initial-03cba7a/p5rapid494-verifier.json",
+        "sha256": "179bef9a47e2c66719bb7f2e95b941388b4227d6d32656e4cbfc2ed776426e27"
+      }
+    ],
+    "logs": [
+      {
+        "privatePath": ".local/development/core-host/20261222T141830Z-828751f719d5416c948908000927a702/stderr.log",
+        "sha256": "a308a3a7538dda1c207151410f8c4ebacec178ddb1cefa6bd7db406769780379"
+      },
+      {
+        "privatePath": ".local/development/core-host/20261222T142429Z-6bfe925bd8564658983202f7f3caf619/stderr.log",
+        "sha256": "3c3de6b81ae979c9c3027cd2611b980b06a588d8b9714f1db4aef4dae058385b"
+      }
+    ],
+    "diagnosticStop": {
+      "privatePath": ".local/development/p5rapid494-diag-outer-stop.json",
+      "sha256": "1756bb44f4eedd76207e092570e713ba751456a4b42feb3f401579fc9c67e4ea"
+    }
+  },
+  "limits": "Windows x64 on opt-in Core 49.4.0. A has one vehicle in Strategic Reserves. This covers a free decline after Overwatch. Paid deployment, command point spending, other reactions and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T143047Z-8d596f6232594d858005766f95bd8cac/stderr.log",
+        "sha256": "6be48d3e4d1fafb2fe777f3adf8197e831871fd1e24a1839bc215d1feafcaa28"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T143118Z-2c77e287c8a443efb0e76b6a18a9a86c/stderr.log",
+        "sha256": "3ada431e13b0bd10ce35b97f6c5f0d7c86534b0490403ede8ab5e7a69a6c4c02"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T143224Z-647757d87c8246968710e81eac744d9a/stderr.log",
+        "sha256": "17f915ad304e302d8864da580f3787a6fe2f0d1bd3c508d4de7547d376f31d0e"
+      }
+    },
+    "Newer": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T143151Z-5643286bdf4e4dea8f1f9f20c3a44bb3/stderr.log",
+        "sha256": "fee170e153642c6a504a6ad4508d538c70675ba7b18b291d40322019fda7aff0"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T143303Z-8de89edbe53446a3ab2871944397d445/stderr.log",
+      "sha256": "186a6939c3e654260b809e44462328f2d879e70d15d38e8006856b95dbf8fe27"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

@@ -10311,6 +10311,239 @@ bool FLiveCoreHeroicDecline494Test::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementOrder494Test,
+    "Warhammer.LiveCore.Unit.Movement.ReactionOrder494", LiveSessionTestFlags)
+bool FLiveCoreMovementOrder494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreOverwatchTest::Build(*this, Root, TEXT("game-1"))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('d'));
+    Board->SetStringField(TEXT("request_id"), Request);
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {});
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    View->SetNumberField(TEXT("battle_round"), 2);
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    // List Rapid Ingress first. Neither the index nor a substring of the ID identifies the rule.
+    FString Wire = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"$request","actor_id":"player-a",
+        "decision_type":"resolve_sequencing_order","is_parameterized":false,
+        "options":[{"option_id":"next:p1","label":"p1","payload":{"selected_participant_id":"p1",$choice}},
+                   {"option_id":"next:p2","label":"p2","payload":{"selected_participant_id":"p2",$choice}}],
+        "payload":{"sequencing_model":"select_next_participant","secret":false,"eligible_tier":3,
+            "sequencing_source_rule_id":"gw-11e-core-sequencing:rules-sequencing","previously_selected_participant_ids":[],
+            "sequencing_conflict":{"game_id":"game-1","conflict_id":"conflict-1","active_player_id":"player-b",
+                "player_ids":["player-a","player-b"],"timing_window":$window,"sequence_exception_source_id":null},
+            "participants":[
+                {"participant_id":"p1","source_rule_id":"gw-11e-core-stratagems:core:rapid-ingress",$participant,
+                    "payload":{"catalog_record_id":"record-1","context":{$context,"timing_window_id":"$ingress"}}},
+                {"participant_id":"p2","source_rule_id":"gw-11e-core-stratagems:core:fire-overwatch",$participant,
+                    "payload":{"catalog_record_id":"record-2","context":{$context,"timing_window_id":"$overwatch",
+                        "trigger_payload":{"trigger_window":"end_opponent_movement_phase","timing_window_id":"$overwatch"}}}}]},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"ordered_sequencing",
+            "submission_kind":"finite","proposal_kind":null,"required_inputs":["ordered_options"],"selected_entity_ids":[],
+            "display_hints":{"confirm_label":"Confirm Order","decline_label":null},
+            "constraints":{"candidate_option_ids":["next:p1","next:p2"],"entity_kinds":[],"placement_kinds":[],
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null,
+                "minimum_selections":null,"maximum_selections":null,"maximum_distance_in":null,"minimum_enemy_distance_in":null,
+                "exact_model_count":null,"may_enter_engagement_range":null,"must_preserve_coherency":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"ordered_sequencing",
+                "display_label":"Confirm Order","required_inputs":["ordered_options"],"proposal_schema_ref":null}]}})");
+    Wire.ReplaceInline(TEXT("$request"), *Request);
+    Wire.ReplaceInline(TEXT("$choice"), TEXT(R"("deciding_player_id":"player-a","previously_selected_participant_ids":[],
+        "remaining_participant_ids":["p1","p2"],"sequencing_conflict_id":"conflict-1","timing_window":$window)"));
+    Wire.ReplaceInline(TEXT("$window"), TEXT(R"({$timing,"window_id":"$boundary","trigger_event_id":null,
+        "descriptor":{"descriptor_id":"boundary","source_step":"movement","trigger_kind":"end_phase",
+            "source_rule_id":"core-rules-lifecycle-timing","phase":"movement","metadata":null}})"));
+    Wire.ReplaceInline(TEXT("$participant"), TEXT(R"("player_id":"player-a","origin":"player","requirement":"optional","secret":false,"label":null)"));
+    Wire.ReplaceInline(TEXT("$context"), TEXT(R"($timing,"trigger_kind":"end_phase","player_id":"player-a")"));
+    Wire.ReplaceInline(TEXT("$timing"), TEXT(R"("game_id":"game-1","active_player_id":"player-b","battle_round":2,"phase":"movement")"));
+    Wire.ReplaceInline(TEXT("$ingress"), *(TEXT("view-window-") + FString::ChrN(64, TEXT('a'))));
+    Wire.ReplaceInline(TEXT("$overwatch"), *(TEXT("view-window-") + FString::ChrN(64, TEXT('b'))));
+    Wire.ReplaceInline(TEXT("$boundary"), *(TEXT("view-window-") + FString::ChrN(64, TEXT('c'))));
+    E01::FReadError ParseError;
+    TSharedPtr<FJsonObject> Pending;
+    if (!TestTrue(TEXT("Synthetic phase-end order"), E01::ParseObject(Wire, Pending, ParseError))) { return false; }
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    auto Read = [&](ECoreProfile Profile)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            View->GetStringField(TEXT("viewer_player_id")), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    if (!TestTrue(TEXT("A chooses the next reaction without a target"), Read(ECoreProfile::Core494) &&
+        State.CurrentMovementOrder() && !State.CurrentDecline() && State.Options.Num() == 2)) { return false; }
+    TestEqualSensitive(TEXT("First choice"), State.FiniteOptionLabel(0), FString(TEXT("Rapid Ingress first")));
+    TestEqualSensitive(TEXT("Second choice"), State.FiniteOptionLabel(1), FString(TEXT("Fire Overwatch first")));
+    TestEqualSensitive(TEXT("Issued ID"), State.Options[1].Id, FString(TEXT("next:p2")));
+    TestEqualSensitive(TEXT("Original label"), State.Options[1].Label, FString(TEXT("p2")));
+    const auto First = State.MovementOrder;
+    TestTrue(TEXT("Fresh delivery"), Read(ECoreProfile::Core494) && State.CurrentMovementOrder() && State.MovementOrder != First);
+    TestTrue(TEXT("No captions on 49.3"), Read(ECoreProfile::Core493) && !State.MovementOrder &&
+        State.FiniteOptionLabel(0).Equals(TEXT("p1"), ESearchCase::CaseSensitive));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits without options"), Read(ECoreProfile::Core494) && !State.MovementOrder && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"))->
+        SetStringField(TEXT("selected_participant_id"), TEXT("p1"));
+    TestTrue(TEXT("No captions for an inconsistent option"), Read(ECoreProfile::Core494) && !State.MovementOrder &&
+        State.FiniteOptionLabel(1).Equals(TEXT("p2"), ESearchCase::CaseSensitive));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidIngress494Test,
+    "Warhammer.LiveCore.Unit.Movement.RapidIngress494", LiveSessionTestFlags)
+bool FLiveCoreRapidIngress494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreOverwatchTest::Build(*this, Root, TEXT("game-1"))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Data = Pending->GetObjectField(TEXT("payload"));
+    const auto Window = Data->GetObjectField(TEXT("reaction_window"));
+    const auto Timing = Window->GetObjectField(TEXT("timing_window"));
+    const auto Descriptor = Timing->GetObjectField(TEXT("descriptor"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Rule = Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Spec = Rule->GetObjectField(TEXT("target_spec"));
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    const FString Occurrence = TEXT("view-window-") + FString::ChrN(64, TEXT('b'));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    for (const auto& Row : {View, Timing, Context})
+    {
+        Row->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        Row->SetNumberField(TEXT("battle_round"), 2);
+    }
+    for (const auto& Row : {Pending, Proposal})
+    {
+        Row->SetStringField(TEXT("request_id"), Request);
+        Row->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    }
+    Board->SetStringField(TEXT("request_id"), Request);
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    const auto Ref = MakeShared<FJsonObject>();
+    Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+    Ref->SetStringField(TEXT("reference_id"), TEXT("submit_parameterized_payload"));
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {MakeShared<FJsonValueObject>(Ref)});
+    Window->SetArrayField(TEXT("eligible_player_ids"), {MakeShared<FJsonValueString>(TEXT("player-a"))});
+    Timing->SetStringField(TEXT("window_id"), Occurrence);
+    Context->SetStringField(TEXT("timing_window_id"), Occurrence);
+    Context->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    Context->GetObjectField(TEXT("trigger_payload"))->SetStringField(TEXT("timing_window_id"), Occurrence);
+    Descriptor->SetObjectField(TEXT("metadata"), Context->GetObjectField(TEXT("trigger_payload")));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            View->GetStringField(TEXT("viewer_player_id")), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    if (!TestTrue(TEXT("A can only decline Overwatch in this variant"), Read() && State.Overwatch &&
+        !State.RapidIngress && !ReviewableStratagem(State) && !CanReviewDecline(State))) { return false; }
+    const auto Prior = State.Overwatch;
+
+    const FString NextRequest = TEXT("view-request-") + FString::ChrN(64, TEXT('c'));
+    const FString NextWindow = TEXT("view-window-") + FString::ChrN(64, TEXT('d'));
+    for (const auto& Row : {Pending, Proposal, Board}) { Row->SetStringField(TEXT("request_id"), NextRequest); }
+    Timing->SetStringField(TEXT("window_id"), NextWindow);
+    Context->SetStringField(TEXT("timing_window_id"), NextWindow);
+    Context->RemoveField(TEXT("trigger_payload"));
+    Descriptor->SetField(TEXT("metadata"), MakeShared<FJsonValueNull>());
+    Descriptor->SetStringField(TEXT("source_step"), TEXT("move_units"));
+    Descriptor->SetStringField(TEXT("source_rule_id"), TEXT("core:rapid-ingress"));
+    Descriptor->SetStringField(TEXT("descriptor_id"), TEXT("core-rapid-ingress-end-movement"));
+    Rule->SetStringField(TEXT("stratagem_id"), TEXT("rapid-ingress"));
+    Rule->SetStringField(TEXT("handler_id"), TEXT("core:rapid-ingress"));
+    Rule->SetStringField(TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:rapid-ingress"));
+    Rule->SetStringField(TEXT("name"), TEXT("Rapid Ingress"));
+    Rule->SetStringField(TEXT("target_descriptor"), TEXT("One friendly unit that is in strategic reserves (excluding AIRCRAFT)."));
+    Rule->SetStringField(TEXT("effect_descriptor"), TEXT("Your unit makes an Ingress Move (20.04)."));
+    Rule->SetStringField(TEXT("restrictions_descriptor"), TEXT("You cannot use this stratagem during the first battle round."));
+    Spec->SetStringField(TEXT("target_policy_id"), TEXT("reserves_unit"));
+    const FString Command = TEXT("decline-ingress-1");
+    FLiveCoreStratagemReview Review;
+    if (!TestTrue(TEXT("A may review only the free response"), Read() && CanDeclineRapidIngress(State) &&
+        !State.Overwatch && !State.Counteroffensive && !State.HeroicIntervention && State.Options.IsEmpty() &&
+        !State.RapidIngress->Binding && !ReviewableStratagem(State) && !Review.BeginIntoTheFray(State) &&
+        MakeStratagemUse(State, *State.RapidIngress, Command).IsEmpty() &&
+        MakeStratagemDecline(State, *Prior, Command).IsEmpty() && Review.Begin(State))) { return false; }
+    TestEqualSensitive(TEXT("Owner and actor"), State.PlayerHeader(), FString(TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A")));
+    const auto First = State.RapidIngress;
+    Review.Cancel();
+    TestTrue(TEXT("Cancel is local"), !Review.Matches(State) && Review.Begin(State) && !State.AcceptedActionCount);
+    if (!TestTrue(TEXT("Same-revision refresh invalidates the review"), Read() && CanDeclineRapidIngress(State) &&
+        !Review.Matches(State) && MakeStratagemDecline(State, *First, Command).IsEmpty())) { return false; }
+    Review.Cancel();
+    const auto Offer = State.RapidIngress;
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Only the current request and visible revision"), Review.Begin(State) &&
+        E01::ReadCommandEnvelope(MakeStratagemDecline(State, *Offer, Command), Envelope, ParseError,
+            E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == Offer->Revision &&
+        Envelope.RequestId && Envelope.RequestId->Equals(NextRequest, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Submission = Envelope.Json->GetObjectField(TEXT("submission"));
+    const auto Body = Submission->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("One decline key without proposal or payment"), Submission->Values.Num() == 2 && Body->Values.Num() == 1 &&
+        Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    for (auto Flag : {&FLiveCoreState::bBusy, &FLiveCoreState::bHandoffPending, &FLiveCoreState::bUnknown,
+                      &FLiveCoreState::bCanReconcile, &FLiveCoreState::bDisplayDeclineSnapshot})
+    {
+        FLiveCoreState Changed = State;
+        Changed.*Flag = true;
+        TestTrue(TEXT("Stale review cannot submit"), !Review.Matches(Changed) &&
+            MakeStratagemDecline(Changed, *Offer, Command).IsEmpty());
+    }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits without A's offer"), Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        !State.CurrentDecline() && !State.RapidIngress && !Review.Matches(State) && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    auto Blocked = [&](ECoreProfile Profile)
+    {
+        return Read(Profile) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.CurrentDecline() && !State.RapidIngress && State.Options.IsEmpty();
+    };
+    TestTrue(TEXT("No old profile fallback"), Blocked(ECoreProfile::Core493) && !Read(ECoreProfile::Invalid) && !State.RapidIngress);
+    auto Block = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Replacement)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Replacement);
+        TestTrue(Key, Blocked(ECoreProfile::Core494));
+        if (Original) { Row->SetField(Key, Original); } else { Row->RemoveField(Key); }
+    };
+    const auto Other = MakeShared<FJsonValueString>(TEXT("other"));
+    Block(Root, TEXT("game_id"), Other);
+    Block(Board, TEXT("request_id"), Other);
+    Block(Proposal, TEXT("target_binding"), Other);
+    Block(Data, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Block(Data->GetObjectField(TEXT("handler_payload")), TEXT("proposal_request"), Other);
+    Block(Data->GetObjectField(TEXT("parent")), TEXT("step"), MakeShared<FJsonValueString>(TEXT("move_units")));
+    Block(Descriptor, TEXT("source_step"), MakeShared<FJsonValueString>(TEXT("end_movement_phase_reactions")));
+    Block(Descriptor, TEXT("metadata"), Other);
+    Block(Context, TEXT("trigger_payload"), MakeShared<FJsonValueNull>());
+    Block(Context, TEXT("timing_window_id"), MakeShared<FJsonValueString>(Occurrence));
+    Block(Rule, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(2));
+    Block(Rule, TEXT("handler_id"), MakeShared<FJsonValueString>(TEXT("core:fire-overwatch")));
+    Block(Spec, TEXT("target_policy_id"), Other);
+    Block(Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"), Other);
+    TestTrue(TEXT("Restored offer"), Read() && CanDeclineRapidIngress(State));
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears the response"), !State.RapidIngress && !State.CurrentDecline());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", LiveSessionTestFlags)
 bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
 {

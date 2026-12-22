@@ -612,6 +612,7 @@ public:
                     if (V.FuryReaction.IsSet())
                     { return FText::FromString(V.FuryReaction->DistanceInches > 0 ? TEXT("Surge target") : TEXT("Goaded to Fury")); }
                     if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
+                    if (V.CurrentMovementOrder()) { return FText::FromString(TEXT("Choose the first reaction")); }
                     if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
                     if (V.CurrentResolveTargets()) { return FText::FromString(TEXT("Which target resolves first?")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
@@ -645,6 +646,8 @@ public:
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
                     { return FText::FromString(ReviewingPledge.Matches(V) ? TEXT("Review pledge") : TEXT("Coterie pledge")); }
+                    if (LiveCoreProtocol::CanDeclineRapidIngress(V))
+                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Rapid Ingress")); }
                     if (V.HeroicIntervention)
                     {
                         if (ReviewingStratagem.MatchesIntoTheFray(V)) { return FText::FromString(TEXT("Review Into the Fray")); }
@@ -764,6 +767,17 @@ public:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
+                        case ELiveCoreDecisionPresentation::RapidIngress:
+                            if (!LiveCoreProtocol::CanDeclineRapidIngress(Value)) { return FText::GetEmpty(); }
+                            if (ReviewingStratagem.Matches(Value))
+                            {
+                                return FText::FromString(TEXT("Decline Rapid Ingress for this window?\n")
+                                    TEXT("You spend 0 CP and bring in no unit. Cancel to go back."));
+                            }
+                            return FText::FromString(FString::Printf(
+                                TEXT("End of B's Movement. A may decline for 0 CP.\n")
+                                TEXT("Rapid Ingress brings in a unit from Strategic Reserves for a base cost of %d CP. ")
+                                TEXT("This client cannot select or place the unit here."), Value.RapidIngress->BaseCost));
                         case ELiveCoreDecisionPresentation::HeroicIntervention:
                             if (!Value.HeroicIntervention) { return FText::GetEmpty(); }
                             if (ReviewingStratagem.MatchesIntoTheFray(Value))
@@ -996,6 +1010,11 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("React during the opposing turn\n%s    /    Normal Move up to %d in\nChoose the unit or decline. Choosing opens a path request. The ground editor supports up to five models."),
                                     *Reaction.UnitId, Reaction.DistanceInches));
+                            }
+                            if (Value.CurrentMovementOrder())
+                            {
+                                return FText::FromString(TEXT("End of B's Movement. Pick which offer A sees first. ")
+                                    TEXT("Choosing the order spends no CP. This client supports declining both offers."));
                             }
                             if (Value.bEndTurnScoring)
                             {
@@ -2601,7 +2620,7 @@ public:
     FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
-            (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanDeclineHeroic(State())))
+            (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanReviewDecline(State())))
         { return FReply::Handled(); }
         const bool bConfirm = Action == EStratagemAction::Confirm || Action == EStratagemAction::ConfirmFray;
         if ((bConfirm || Action == EStratagemAction::Cancel) != ReviewingStratagem.Matches(State()))
@@ -2615,7 +2634,7 @@ public:
         }
         if (Action == EStratagemAction::Decline)
         {
-            if (State().HeroicIntervention) { return FReply::Handled(); }
+            if (State().HeroicIntervention || State().RapidIngress) { return FReply::Handled(); }
             const auto Current = State().CurrentDecline();
             Scene->Session->DeclineStratagem(*Current);
             return FReply::Handled();
@@ -2643,13 +2662,13 @@ public:
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
             // Reflow can put a rebuilt button under the second press.
-            if (State().HeroicIntervention)
+            if (State().HeroicIntervention || State().RapidIngress)
             {
                 ActionButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
                     [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
             }
         };
-        if (State().HeroicIntervention)
+        if (State().HeroicIntervention || State().RapidIngress)
         {
             if (ReviewingStratagem.Matches(State()))
             {
@@ -2805,9 +2824,9 @@ public:
         {
             AddShooting();
         }
-        if (State().HeroicIntervention)
+        if (State().HeroicIntervention || State().RapidIngress)
         {
-            if (LiveCoreProtocol::CanDeclineHeroic(State())) { AddStratagem(0); }
+            if (LiveCoreProtocol::CanReviewDecline(State())) { AddStratagem(0); }
         }
         else if (const auto* Target = LiveCoreProtocol::ReviewableStratagem(State()))
         {
@@ -2818,8 +2837,9 @@ public:
             const TWeakPtr<const FLiveCoreDeclineOffer> Offer = Decline;
             const TCHAR* DeclineLabel = Decline->bDiagnostic ? TEXT("Send decline now (diagnostic)") :
                 State().Counteroffensive ? TEXT("Decline Counteroffensive") : TEXT("Decline Fire Overwatch");
+            TSharedPtr<SButton> DeclineButton;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton)
+            [SAssignNew(DeclineButton, SButton)
                 .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bUnknown && !State().bHandoffPending; })
                 .OnClicked_Lambda([this, Offer]()
                 {
@@ -2828,6 +2848,8 @@ public:
                     return FReply::Handled();
                 })
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(DeclineLabel))]];
+            // An order click can be followed immediately by a new Overwatch button.
+            if (State().Overwatch && !Decline->bDiagnostic) { ConsumeDoubleClicks(*DeclineButton); }
         }
         for (int32 Index = 0; Index < State().Options.Num(); ++Index)
         {
@@ -2858,7 +2880,7 @@ public:
             if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) ||
-                State().CurrentBlessings() || State().CurrentShootingDie() || State().CurrentShootingAllocation())
+                State().CurrentMovementOrder() || State().CurrentBlessings() || State().CurrentShootingDie() || State().CurrentShootingAllocation())
             { ConsumeDoubleClicks(*OptionButton); }
         }
     }
