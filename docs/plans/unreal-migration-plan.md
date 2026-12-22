@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 693, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 694, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ALLOC2 — Identify Deep Strike defenders by position and wounds
+
+[PR #180](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/180) merged at 2026-12-22 16:22:09 UTC as `c27d9147afadefe171df62d75e823aadb5d0b7bb`. Branch `codex/p5-deep-allocation-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default and preserve the 49.5.0 preview.
+
+### Implementation
+
+- [ ] Show the Deep Strike unit name, board coordinates in inches and remaining wounds in the order of A’s three issued defenders. Each button still selects its own model immediately.
+- [ ] Join each issued option to one intact member of the defending squad and its current visible pose. Do not preselect the representative named by a previous save or predict damage.
+- [ ] Preserve the issued finite commands, earlier Scout controls, viewer isolation and ordinary fallback when details cannot be verified. Check both players’ public histories for the single-rifle game.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Check a separate split attack in Unreal through round three. Record which dice and allocations actually occurred.
+- [ ] **P5-ALLOC2-V1 — Check the three defenders.** [Open the dedicated game](../development/p5-deep-allocation-494.md#dedicated-game) as A. Match the three ordered positions and wound counts to Core. Refresh and hand off to B. Check B waits. Return to A and verify the same offer without a command.
+- [ ] **P5-ALLOC2-V2 — Choose one defender.** [Choose the first issued defender](../development/p5-deep-allocation-494.md#p5-alloc2-v2--choose-one-defender) once. Check HTTP 200, both histories and the unanswered decision after A chooses one Deep Strike defender.
+
+Both checks block merge. Codex runs them in one [Windows game](../development/p5-deep-allocation-494.md) for up to ten minutes. If the attack yields no save and therefore no allocation, keep the attempt, verify that outcome and start another fresh disposable game before launching. Record UTC, tester, source, package and Core identities, observed outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.
 
 ## P5-DICE2 — Show the armour roll for a Deep Strike defender
 
