@@ -498,6 +498,8 @@ constexpr TCHAR Fixed[] = TEXT(R"({"player_id":"player-b","selected":true,"hidde
 
 static FString Projection(const FControl& Control, bool bViewerB, int32 Choices, int32 Revision)
 {
+    // Tactical comes first here to exercise the order in a synthetic projection.
+    // The packaged test checks the real Core order with Tactical last.
     const bool bFormations = Choices == 2;
     const bool bActing = bViewerB == (Choices == 1);
     FString Rows;
@@ -573,7 +575,7 @@ static bool ReadView(FLiveCoreSession& Client, const FControl& Control, bool bVi
     if (bHandoff) { Client.ContinuePlayerHandoff(); }
     else { Client.OpenExistingSession(Endpoint, Control.Id, Viewer); }
     return Access::Respond(Client, 200, Identity(Control.Active).Replace(TEXT("player-a"), Viewer)) &&
-        Access::Respond(Client, 200, Projection(Control, bViewerB, Choices, Revision)) &&
+        Access::Respond(Client, 200, Profile495Tests::Projection(Control, bViewerB, Choices, Revision)) &&
         Client.GetState().Error.IsEmpty() && !Client.GetState().bBusy && Client.GetState().bHasSession &&
         Client.GetState().ViewerPlayerId == Viewer && Client.GetState().SessionRevision == Revision &&
         Client.GetState().ProjectionRevision == Revision;
@@ -656,10 +658,10 @@ bool FLiveCoreMalformedOpening495Test::RunTest(const FString&)
     using namespace Profile495Tests;
     FControl Control;
     if (!Control.Load(*this)) { return false; }
-    const FString Acting = Projection(Control, false, 0, 8);
-    const FString Waiting = Projection(Control, true, 0, 3);
-    const FString Second = Projection(Control, true, 1, 3);
-    const FString Revealed = Projection(Control, false, 2, 8);
+    const FString Acting = Profile495Tests::Projection(Control, false, 0, 8);
+    const FString Waiting = Profile495Tests::Projection(Control, true, 0, 3);
+    const FString Second = Profile495Tests::Projection(Control, true, 1, 3);
+    const FString Revealed = Profile495Tests::Projection(Control, false, 2, 8);
     const auto Reject = [&](const TCHAR* Label, const FString& Source, const TCHAR* From, const TCHAR* To, bool bViewerB = false)
     {
         const FString Changed = Source.Replace(From, To, ESearchCase::CaseSensitive);
@@ -736,7 +738,7 @@ bool FLiveCoreStaleOpening495Test::RunTest(const FString&)
     Client->SubmitOption(TEXT("tactical"));
     if (!TestTrue(TEXT("Refresh withdraws controls before HTTP and rebinds an equal count to a new delivery"),
         NoActions(State) && State.bBusy && Attempts.Num() == 3 && !Attempts.Last().bMutation &&
-        Access::Respond(Client.Get(), 200, Projection(Control, false, 0, 8)) &&
+        Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, false, 0, 8)) &&
         State.SecondaryOffer && State.SecondaryOffer != First && State.Options.Num() == 4 &&
         State.ProjectionVersion == 2 && State.SessionRevision == 8)) { return false; }
     const auto Baseline = State;
@@ -766,7 +768,7 @@ bool FLiveCoreStaleOpening495Test::RunTest(const FString&)
     Block(TEXT("Reconciliation pending"), [](auto& S) { S.bCanReconcile = true; });
     Client->Refresh();
     if (!TestTrue(TEXT("Malformed refresh does not revive the offer"), Access::Respond(Client.Get(), 200,
-        Projection(Control, false, 0, 8).Replace(ARequest, TEXT("other"))) && !State.Error.IsEmpty() &&
+        Profile495Tests::Projection(Control, false, 0, 8).Replace(ARequest, TEXT("other"))) && !State.Error.IsEmpty() &&
         NoActions(State) && State.ProjectionVersion == 2)) { return false; }
     Client->SubmitOption(FixedId);
     TestTrue(TEXT("A failed delivery cannot dispatch"), Attempts.Num() == 4 && Access::PendingBody(Client.Get()).IsEmpty());
@@ -926,7 +928,7 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
             const int32 Next = bAdmin ? 0 : bViewerB ? 2 : 1;
             if (!TestTrue(TEXT("Only the new player projection can restore presentation"),
-                Access::Respond(Client.Get(), 200, Projection(Control, bViewerB, Next, bAdmin ? 0 : After)) &&
+                Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, bViewerB, Next, bAdmin ? 0 : After)) &&
                 !State.bBusy && State.Error.IsEmpty() && State.AcceptedActionCount == (bAdmin ? 0 : 1) &&
                 State.ProjectionRevision == (bAdmin ? 0 : After) &&
                 (bAdmin ? State.SecondaryOffer.IsValid() : NoActions(State)))) { return false; }
