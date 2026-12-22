@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 632, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 633, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
-- [ ] **P5-MATRIX1-V1 — Check targets.** [Prepare a separate game at decision 43](../development/p5-scout-reply-494.md#dedicated-game). Open as B, inspect eligible and excluded targets, review one rifle, cancel and refresh. Hand off to A and back. Verify no shot, no stale choice and no disclosure to A.
-- [ ] **P5-MATRIX1-V2 — Resolve one rifle.** Confirm B’s Scout rifle at (1, 17) once. Keep each roll and choose the first issued model when asked. Check both views at round three, then [verify both histories](../development/p5-scout-reply-494.md#p5-matrix1-v2--resolve-one-rifle) before stopping the host.
+- [x] **P5-MATRIX1-V1 — Check targets.** [Prepare a separate game at decision 43](../development/p5-scout-reply-494.md#dedicated-game). Open as B, inspect eligible and excluded targets, review one rifle, cancel and refresh. Hand off to A and back. Verify no shot, no stale choice and no disclosure to A.
+- [x] **P5-MATRIX1-V2 — Resolve one rifle.** Confirm B’s Scout rifle at (1, 17) once. Keep each roll and choose the first issued model when asked. Check both views at round three, then [verify both histories](../development/p5-scout-reply-494.md#p5-matrix1-v2--resolve-one-rifle) before stopping the host.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-reply-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Standard Fixed game with both arrivals, five Scout rifles, three enemy units and one legal target unit. No split fire, multiple eligible targets, profile switching, Tactical play, or Linux verification.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,008,036,871 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5matrix494\0ab8370\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-MATRIX1-V1 and P5-MATRIX1-V2 passed](evidence/2026-12-22-p5matrix494-visible.json) using Computer Use from 08:07:09 to 08:12:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `0ab8370` at checkpoint `613ef4c` with a separate Core 49.4.0 host. B saw 14 placed models, 4 CP and 0 VP each, four eligible rifles against A’s Scouts, one excluded rifle and both arrivals out of range. Show bearer identified the model at (1, 17). Cancel returned to editing and Refresh cleared the draft. Both curtains hid the view, A waited and B returned to zero selected rifles. A repeat check of both histories confirmed the original 43 decisions. B confirmed the single reviewed rifle at (1, 17) against A’s Scouts once. Session reported HTTP 200, accepted and committed. B kept four rolls and A kept one, then chose the first issued damage recipient. The inspector showed that Scout at (1, 39) with one of two wounds left. All 14 models remained. B waited and A could choose among three units in round three with 5 CP and 0 VP each. Movement remained unanswered. The reroll controls used generic stratagem labels. Showing the die and reason for this later-round offer remains a HUD follow-up. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 48 screenshots. No owner retest is required.
 
 ## P3-SEL9 — Show unit names in the roster and model inspector
 

@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "481abb4b58929e502915452914384480a12ba4d5",
+  "criteria": "6713c0add4eed2266a21e36ec9c183c89b8af612",
+  "runtimeSource": "0ab83708de791d98a7de72e7e4aa8900f4a7d758",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008036871,
+    "executableSha256": "8229619147a78a35ac3540f2726a40d29fab8555d7ef79cab1ce71fca67fc61f",
+    "inventory": {
+      "privatePath": ".local/development/p5matrix494-outside-copy.json",
+      "sha256": "ea4462c4c34b53794289334301219efc814695ca80851b07117ae02b67ba1323"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5matrix494-package-result.json",
+      "sha256": "deaf69f23212f0b3d1c1b9efe65f05a6fc1e03e2d30446f91a3a51e65dc28d83"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "613ef4c09ea85d8a45fa4941e136181dd0688700",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5matrix494-visible-20261222T080709Z-7e9b5d03ae154c32bcc5308b808ec97a/result.json",
+    "sha256": "093e675291f67260f67e3056ff74fd2836e9e836f5f841580c946b4c5318fc8a"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T08:07:09.2352026Z",
+    "finishedUtc": "2026-12-22T08:12:19.0905502Z",
+    "gameLifetimeSeconds": 307.6401351,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 48,
+    "index": {
+      "privatePath": ".local/development/p5matrix494-visible-captures/index.json",
+      "sha256": "dc25957aae32cb1446ad98da5caf6aad64524405baa31f2e586b3608dd2ca5f7"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5matrix494-screen-verify.json",
+    "sha256": "c1bac73e70fe49f98d02e01629185962e329ee35cd9bf88bac9bd75344f4c939"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5matrix494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T08:12:22.7972487Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5matrix494-visible-20261222T080709Z-7e9b5d03ae154c32bcc5308b808ec97a/native.log",
+    "sha256": "0e0e958b9772dff1b08f0df99b58a5a70dd5fc4973f556ff117a1256f8607412"
+  },
+  "closeMarkers": 1,
+  "P5-MATRIX1-V1": "B saw 14 placed models, 4 CP and 0 VP each, four eligible rifles against A’s Scouts, one excluded rifle and both arrivals out of range. Show bearer identified the model at (1, 17). Cancel returned to editing and Refresh cleared the draft. Both curtains hid the view, A waited and B returned to zero selected rifles. A repeat check of both histories confirmed the original 43 decisions.",
+  "P5-MATRIX1-V2": "B confirmed the single reviewed rifle at (1, 17) against A’s Scouts once. Session reported HTTP 200, accepted and committed. B kept four rolls and A kept one, then chose the first issued damage recipient. The inspector showed that Scout at (1, 39) with one of two wounds left. All 14 models remained. B waited and A could choose among three units in round three with 5 CP and 0 VP each. Movement remained unanswered. The reroll controls used generic stratagem labels. Showing the die and reason for this later-round offer remains a HUD follow-up.",
+  "limits": "Windows x64, opt-in Core 49.4.0. Standard Fixed game with both arrivals, five Scout rifles, three enemy units and one legal target unit. No split fire, multiple eligible targets, profile switching, Tactical play, or Linux verification."
+}

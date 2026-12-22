@@ -101,6 +101,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5matrix494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5matrix494-native.json) and [P5-MATRIX1-V1 and V2](../plans/evidence/2026-12-22-p5matrix494-visible.json) passed. Reproduction is optional.
+
 ## P5-MATRIX1-V1 — Check targets
 
 1. Enter the printed ID and choose **Open as B**. Check round two, B’s turn, 14 placed models, 4 CP and 0 VP each. Verify the Scouts are the only available target. A’s Deep Strike unit and vehicle should both be listed out of range. Look through the five rifle rows. Four can fire and one cannot.
@@ -118,7 +120,7 @@ if ($LASTEXITCODE) { throw 'Check declaration' }
 
 ## P5-MATRIX1-V2 — Resolve one rifle
 
-1. Choose only the rifle at (1, 17), review against A’s Scouts and confirm once. Inspect Session for accepted and committed HTTP 200. Follow the acting player through the privacy screen. Keep every roll without spending CP. If asked to allocate to a model, use the first issued choice. Do not answer a different request.
+1. Choose only the rifle at (1, 17), review against A’s Scouts and confirm once. Inspect Session for accepted and committed HTTP 200. Follow the acting player through the privacy screen. Keep every roll without spending CP. When the two choices are **Decline Stratagem Window** and **Command Re-roll**, choose **Decline Stratagem Window**. Wait until the accepted count and revision advance before answering another prompt. This round-two view does not yet show individual die faces. If asked to allocate to a model, use the first issued choice. Do not answer a different request.
 2. At round three, check B waits and A has a Movement decision. Check 5 CP and 0 VP each. Inspect A’s Scouts for any damage. Dice and the number of choices vary. Leave Movement unanswered.
 3. Close normally and run the following in terminal 2. Both histories must agree with Core’s result, allocations and model health. Stop the host by pressing Enter in terminal 1.
 
