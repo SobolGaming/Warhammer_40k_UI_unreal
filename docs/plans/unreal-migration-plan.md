@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 691, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 692, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Replace the generic Deep Strike defensive reroll heading seen in PR #168 with the armour die face, attack number and issued Command Re-roll cost. Explain how to keep the die for free.
-- [ ] Bind captions to the direct save, affected unit and representative on the current battlefield. Do not identify a rifle or predict the result or recipient from this offer alone.
-- [ ] Preserve the issued finite commands, earlier Scout controls, viewer isolation and ordinary fallback when details cannot be verified. Check both players’ public histories for the single-rifle game.
+- [x] Replace the generic Deep Strike defensive reroll heading seen in PR #168 with the armour die face, attack number and issued Command Re-roll cost. Explain how to keep the die for free.
+- [x] Bind captions to the direct save, affected unit and representative on the current battlefield. Do not identify a rifle or predict the result or recipient from this offer alone.
+- [x] Preserve the issued finite commands, earlier Scout controls, viewer isolation and ordinary fallback when details cannot be verified. Check both players’ public histories for the single-rifle game.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Check a separate split attack in Unreal through round three. Record which dice and allocations actually occurred.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Check a separate split attack in Unreal through round three. Record which dice and allocations actually occurred.
 - [ ] **P5-DICE2-V1 — Check the die.** [Open the dedicated game](../development/p5-deep-save-494.md#dedicated-game) as A. Match the attack, die and cost to Core. Refresh and hand off to B. Check B waits. Return to A and verify the same offer without a command.
 - [ ] **P5-DICE2-V2 — Keep the roll.** [Decline the reroll](../development/p5-deep-save-494.md#p5-dice2-v2--keep-the-roll) once. Check HTTP 200, both histories and the unanswered decision after A keeps one Deep Strike armour die.
 
 Both checks block merge. Codex runs them in one [Windows game](../development/p5-deep-save-494.md) for up to ten minutes. If Core issues no armour save, keep the attempt, verify that outcome and start another fresh disposable game before launching. Record UTC, tester, source, package and Core identities, observed outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.
+
+### Windows verification
+
+[PR #180](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/180) uses runtime `49fe80327908d05b492845db230fa8c51a38b0b7` on Windows x64 with UE 5.8.3. Codex verified [all 2023 automated checks and both independent reviews](evidence/2026-12-22-p5deepsave494-native.json) on 2026-12-22 UTC. The separate Unreal split attack made 52 committed decisions with seven free declines. Both players’ public event pages agreed. Against Deep Strike the hits rolled 4 and 1, then attack one rolled 2 to wound. Against Scouts the hits rolled 3 and 4, then both wound rolls were 3. Neither target received a save or allocation. All three Deep Strike models and five Scouts survived unhurt. The game stopped at A’s round-three Movement choice with 5 CP and 0 VP each. Only a separate single-rifle game with an actual save can satisfy the graphical criteria. The four packaged launch logs recorded 6 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,306,694 bytes. The executable SHA-256 is `b2260a26c0462a4e933f731c08345bb824680af50a7ebe2925d35a02414e0529`. After the [dedicated game setup](../development/p5-deep-save-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5deepsave494\49fe803\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-RAPID3 — Place a paid Rapid Ingress vehicle and correct a rejected point
 
