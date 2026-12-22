@@ -1,0 +1,178 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "588e9e03f33dc9776c00baa42cf740ea5b09ad5b",
+  "criteria": "124c273b2e990b3394a75ad69a84329c4e9bce1b",
+  "runtimeSource": "f5f98c21435f6a897215e852c67e1aefb71ed0eb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006862855,
+    "executableSha256": "dec6462b9c2a45588c127d076e0d4e239707ab9dd111ae8b36c587b9fed233d1",
+    "inventory": {
+      "privatePath": ".local/development/p2warlord494-outside-copy.json",
+      "sha256": "75c555586a57554a59d1bc61c7ad5beb9691a62ff1538655520cabdcb41b328e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2warlord494-package-result.json",
+      "sha256": "97ff9d622df2f87756f37bc06621e177840059fe8510b75a4d503fdfd04c60f3"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T054006Z-7f516f1d/uat-stdout.log",
+      "sha256": "c1c8c021903387ceedd4e0de196cca51874ccb7560d91e230f6339b432bb5790"
+    },
+    "startedUtc": "2026-12-22T05:40:06.2412713Z",
+    "finishedUtc": "2026-12-22T05:40:25.0584199Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2warlord494-offline.json",
+    "sha256": "743c8293cab1c2ce29ceffcb8072bfbd21f5ff937db4f2cf4ebbdba531f103da"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T054154Z-1ba040987232415d86e45beff22213a0/result.json",
+        "sha256": "fa3b610672a974bdfd2daefbb0b741d7ad1cc5f6535db928cc3106f4793bf9f2"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T054205Z-9de348c2fff34e4e9275e470e39d210c/result.json",
+        "sha256": "8e0ebbc8301e584abcecf4a2ec943b75cc6fc3ed4b45cf0a8bff7c76cf9ebb0f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T054205Z-340ee22862b44bbb98b9046a95149f0e/receipt.json",
+        "sha256": "95acd9d208e70c1fcb7b6a237456851f701bffa58ccca221f9d2f8a1eb7a0c5a"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 325,
+      "report": {
+        "privatePath": ".local/development/p2warlord494-unit-20261222T054028Z/result.json",
+        "sha256": "645878529407e7d4d7fbc1543ebdd8b1a005e91d7dd6b25191d43ae863c54261"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T054248Z-db1b7f62c4864c09ab4581fcf78b53fc/result.json",
+        "sha256": "be10404910ca8e7947d1d0f655f4c6005a3605b62259836c0c4bc3fd18ec6ac6"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2warlord494-attach-result.json",
+        "sha256": "8500396631b02bde487b3c552a62ae15a3abce336c5b48ea6190709b55a55260"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T054237Z-3b6d33bb8a974f59b1ff222ccde0148d/receipt.json",
+        "sha256": "d3d23fe63914726dfbe911be59abb424e03224ce9857eb08d351127cbf7d036e"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T054309Z-0ee472d101f84628b581c09d5869f5fd/result.json",
+        "sha256": "89e4177df188ee21e4ef00dd822c0b61ff360b26f47d73dc2316b604ec302014"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T054309Z-651ade20ea74436e87a5db298218ab3e/receipt.json",
+        "sha256": "b637e5d3783417b899607b4b218c323ae50b4ef8c72766f247324ec390e68a59"
+      }
+    },
+    "Warlord494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p2warlord494-ingress-20261222T054403Z/result.json",
+        "sha256": "e6875e3cc2f76f3c4da3f62cf38e25e9527b9d49b6f4a394d8ce637a379a6808"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed nine setup and sequencing choices and stopped at the unanswered pledge.",
+      "viewCheck": {
+        "privatePath": ".local/development/p2warlord494-real-recovery-check.json",
+        "sha256": "965e1cb769c1bd21b304ae689121dccfdd903ea62613433b2cde3b0512d97bbb"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T054351Z-07294e6290074c669256accfa7082aa9/receipt.json",
+        "sha256": "8205d169df9284ae28c57c47060bf04ba0f68a72ced3f36720d7bc1ce0fefd33"
+      }
+    },
+    "Template": {
+      "passed": 7,
+      "report": {
+        "privatePath": ".local/development/p2warlord494-template-tests.json",
+        "sha256": "7fd0d96bcc53d946deed492a7ec9f50cf6176a4fa720fe8292a0c9c2ce4f529c"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1124,
+    "report": {
+      "privatePath": ".local/development/p2warlord494-verifier.json",
+      "sha256": "27c20b11844f63eaaf254b416769a7dba9d028e469473f682a11b5df70b7d362"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1720,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2warlord494-code.md",
+      "sha256": "9655cdb17c51bc071bef5d880996160fd85190714792daa67e37a59ea777034d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2warlord494-req.md",
+      "sha256": "e4b2b3cf6ae8bbe67188238fe13291648bbab9b305dfb4ac88705927a4dcd38c"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-warlord-preset-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview98cbb0d": {
+    "runtimeSource": "98cbb0db888003151caa4412bdbb57c48f8cf93f",
+    "code": {
+      "privatePath": ".local/development/p2warlord494-initial-98cbb0d/p2warlord494-code.md",
+      "sha256": "3494c3d99b1712d97f0ea01489085059bdda0d6aa6ad4eff84c8802e87197576"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2warlord494-initial-98cbb0d/p2warlord494-req.md",
+      "sha256": "e339e679d7c311395d6d5cac29fd1dcc060942d535fe18e8cfb048cd4f90c555"
+    },
+    "result": "Requirements passed. CODE identified an omitted public round-start notice in the history checker. The Windows build repeated the older E02 C4701 warnings for Pixel and Origin."
+  },
+  "limits": "Windows x64 on opt-in Core 49.4.0, Two Warlords only, through deployment and sequencing. No custom army lists, later choices or Linux verification.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T054351Z-07294e6290074c669256accfa7082aa9/stderr.log",
+      "sha256": "9e51a5753099ddd7192f991a3b8040f3ec5512b6409eeee82e787a5fec968c57"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

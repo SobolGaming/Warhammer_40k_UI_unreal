@@ -15,4 +15,10 @@ FString CanonicalSessionCreatePath();
 // payload. Path is explicit for focused missing/corrupt-data tests; production
 // always supplies CanonicalSessionCreatePath.
 bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
+
+// Opt-in Core 49.4.0 preset. The staged template contains neither per-game
+// field. This reader adds a fresh private seed under the same safeguards as
+// the canonical reader. The caller must check the profile and set game_id.
+FString WarlordSessionCreatePath();
+bool ReadWarlordSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
 }

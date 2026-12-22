@@ -48,6 +48,22 @@ struct FLiveCoreSessionCreationTestAccess
         Client.RequestAttemptForTests = [&Attempts](const FString& Verb, const FString& Path, bool bMutation, bool bAdministrator)
         { Attempts.Add({Verb, Path, bMutation, bAdministrator}); };
     }
+    static void HoldRequests(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts)
+    {
+        RecordAndBlockRequests(Client, Attempts);
+        Client.BlockedReplyForTests.Emplace();
+    }
+    static bool Respond(FLiveCoreSession& Client, int32 Status, const FString& Body)
+    {
+        if (!Client.State.bBusy || !Client.BlockedReplyForTests.IsSet() || !Client.BlockedReplyForTests.GetValue())
+        { return false; }
+        auto Reply = MoveTemp(Client.BlockedReplyForTests.GetValue());
+        Client.State.bBusy = false;
+        Client.State.LastHttpStatus = Status;
+        Reply(Status, Body);
+        return true;
+    }
+    static FString CreatingGame(const FLiveCoreSession& Client) { return Client.CreatingGameId; }
     static FLiveCoreState& MutableState(FLiveCoreSession& Client) { return Client.State; }
     static void RetainPending(FLiveCoreSession& Client)
     {
@@ -348,6 +364,135 @@ bool FLiveCoreProfileBindingTest::RunTest(const FString&)
             State.AcceptedActionCount == (bAdmin ? 0 : 1) && Access::PendingBody(Client.Get()).IsEmpty() &&
             Attempts.Num() == 1 && !Attempts[0].bMutation && !Attempts[0].bAdministrator &&
             Attempts[0].Path.EndsWith(TEXT("/projection")));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlordPresetTest,
+    "Warhammer.LiveCore.Unit.Creation.WarlordPreset", CreationFlags)
+bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    const TCHAR* Endpoint = TEXT("http://127.0.0.1:8765");
+    const TCHAR* OptIn = TEXT("-WarhammerCoreVersion=49.4.0");
+    int32 Attempts = 0;
+    FLiveCoreWarlordReview Review;
+    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=49.4"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -DelayedSpectator"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.4.0")})
+    {
+        const auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::BlockRequests(Client.Get(), Attempts);
+        TestFalse(TEXT("Preset requires one explicit 49.4 player profile"), Client->CanCreateWarlords());
+        TestFalse(TEXT("No review on a different profile"), Review.Begin(Client.Get(), Endpoint));
+        Client->CreateWarlordsAndStart(Endpoint);
+        TestTrue(TEXT("No fallback to canonical creation"), Attempts == 0 && Access::CredentialsCleared(Client.Get()));
+    }
+    const auto Client = MakeShared<FLiveCoreSession>(OptIn);
+    Access::BlockRequests(Client.Get(), Attempts);
+    Client->InitializeEndpoint(Endpoint);
+    TestFalse(TEXT("Cannot review an invalid endpoint"), Review.Begin(Client.Get(), TEXT("http://example.com:8765")));
+    Client->CreateWarlordsAndStart(TEXT("http://example.com:8765"));
+    TestTrue(TEXT("Invalid address stays local with a diagnostic"), !Client->GetState().Error.IsEmpty() && Attempts == 0);
+    TestTrue(TEXT("Review the selected loopback endpoint"), Review.Begin(Client.Get(), Endpoint) &&
+        Review.IsOpen() && Review.GetEndpoint() == Endpoint);
+    TestFalse(TEXT("Another click cannot replace an open review"), Review.Begin(Client.Get(), Endpoint));
+    Review.Cancel();
+    Review.Confirm();
+    TestTrue(TEXT("Cancel retires confirmation before credential lookup or HTTP"), !Review.IsOpen() &&
+        Review.GetEndpoint().IsEmpty() && Access::CredentialsCleared(Client.Get()) && Attempts == 0);
+    TestTrue(TEXT("Review again after cancelling"), Review.Begin(Client.Get(), Endpoint));
+    Client->InitializeEndpoint(TEXT("http://127.0.0.1:8766"));
+    Review.Confirm();
+    TestTrue(TEXT("A changed endpoint invalidates confirmation"), !Review.IsOpen() && Attempts == 0);
+
+    for (int32 Case = 0; Case < 7; ++Case)
+    {
+        const auto Guarded = MakeShared<FLiveCoreSession>(OptIn);
+        Access::BlockRequests(Guarded.Get(), Attempts);
+        TestTrue(TEXT("Open review before the state changes"), Review.Begin(Guarded.Get(), Endpoint));
+        auto& State = Access::MutableState(Guarded.Get());
+        if (Case == 0) { State.bBusy = true; }
+        if (Case == 1) { State.bUnknown = true; }
+        if (Case == 2) { State.bHasSession = true; }
+        if (Case == 3) { State.bHandoffPending = true; }
+        if (Case == 4) { Access::RetainPending(Guarded.Get()); }
+        if (Case == 5) { Access::SetUnsentActiveRequest(Guarded.Get()); }
+        if (Case == 6) { Guarded->Shutdown(); }
+        Review.Confirm();
+        Guarded->CreateWarlordsAndStart(Endpoint);
+        TestTrue(TEXT("Unavailable preset rejects stale and direct starts"), !Guarded->CanCreateWarlords() &&
+            !Review.IsOpen() && Attempts == 0 && Access::CredentialsCleared(Guarded.Get()));
+        if (Case == 4) { TestTrue(TEXT("Pending command is untouched"), Access::HasExactRetainedCommand(Guarded.Get())); }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlordDispatchTest,
+    "Warhammer.LiveCore.Unit.Creation.WarlordDispatch", CreationFlags)
+bool FLiveCoreWarlordDispatchTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    AddInfo(TEXT("Real runtime data, synthetic replies. No request leaves the client."));
+    const TCHAR* Endpoint = TEXT("http://127.0.0.1:8765");
+    const TCHAR* OptIn = TEXT("-WarhammerCoreVersion=49.4.0");
+    for (const TCHAR* Launch : {TEXT(""), OptIn})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        Client->CreateAndStart(Endpoint);
+        TestTrue(TEXT("Ordinary Create still loads the canonical game on both profiles"),
+            Access::Respond(Client.Get(), 200, TEXT("{}")) && Attempts.Num() == 2 &&
+            Attempts[1].Path == TEXT("/sessions") && Client->GetState().Status.Contains(TEXT("canonical")));
+    }
+    for (bool bMatching : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(OptIn);
+        Access::HoldRequests(Client.Get(), Attempts);
+        FLiveCoreWarlordReview Review;
+        TestTrue(TEXT("Preview sends nothing"), Review.Begin(Client.Get(), Endpoint) && Attempts.IsEmpty());
+        Review.Confirm();
+        Review.Confirm();
+        Client->CreateWarlordsAndStart(Endpoint);
+        Client->CreateAndStart(Endpoint);
+        if (!TestTrue(TEXT("Only one administrator readiness read"), !Review.IsOpen() && Attempts.Num() == 1 &&
+            Attempts[0].Verb == TEXT("GET") && Attempts[0].Path == TEXT("/rules-catalog") &&
+            Attempts[0].bAdministrator && !Attempts[0].bMutation && Client->GetState().bBusy)) { return false; }
+        TestTrue(TEXT("Catalog callback is available"), Access::Respond(Client.Get(), 200, TEXT("{}")));
+        Client->CreateWarlordsAndStart(Endpoint);
+        Client->NewSession();
+        const FString Game = Access::CreatingGame(Client.Get());
+        if (!TestTrue(TEXT("Only one privileged preset POST with a fresh game identity"),
+            Attempts.Num() == 2 && Attempts[1].Verb == TEXT("POST") && Attempts[1].Path == TEXT("/sessions") &&
+            Attempts[1].bMutation && Attempts[1].bAdministrator && Client->GetState().Status.Contains(TEXT("Two Warlords")) &&
+            Game.StartsWith(TEXT("unreal-live-")) && Game.Len() == 44 && !Client->CanCreateWarlords())) { return false; }
+        const FString Created = FString::Printf(TEXT(R"({
+            "schema_version":"session-metadata-v47-contract","server_contract_version":"49.4.0",
+            "engine_build_id":"warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021",
+            "session_id":"session-synthetic","game_id":"%s","session_revision":0,"session_state":"created",
+            "visibility":{"role":"administrator","player_id":null}
+        })"), bMatching ? *Game : TEXT("wrong-game"));
+        TestTrue(TEXT("Create callback is available"), Access::Respond(Client.Get(), 201, Created));
+        Client->CreateWarlordsAndStart(Endpoint);
+        Client->CreateAndStart(Endpoint);
+        Client->ReconcileUnknown();
+        const auto& State = Client->GetState();
+        if (bMatching)
+        {
+            TestTrue(TEXT("Only the matching game starts once as A"), State.bHasSession && !State.bUnknown &&
+                State.ViewerPlayerId == TEXT("player-a") && Attempts.Num() == 3 && Attempts[2].bAdministrator &&
+                Attempts[2].bMutation && Attempts[2].Verb == TEXT("POST") &&
+                Attempts[2].Path == TEXT("/sessions/session-synthetic/commands"));
+        }
+        else
+        {
+            TestTrue(TEXT("A different game stays UNKNOWN with no start, retry or recreation"),
+                State.bUnknown && !State.bCanReconcile && !State.bHasSession && Attempts.Num() == 2);
+        }
     }
     return true;
 }

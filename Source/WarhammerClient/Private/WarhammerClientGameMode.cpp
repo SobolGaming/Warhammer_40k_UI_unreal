@@ -395,6 +395,8 @@ public:
     TSharedPtr<SScrollBox> OrdersScroll;
     TSharedPtr<SScrollBox> RosterScroll;
     TSharedPtr<SScrollBox> IntelScroll;
+    TSharedPtr<SScrollBox> SessionScroll;
+    FLiveCoreWarlordReview ReviewingWarlords;
 
     virtual void Tick(const FGeometry& G, const double Time, const float Delta) override
     {
@@ -1299,17 +1301,89 @@ public:
             .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
             .OnClicked_Lambda([this, ViewerPlayerId]()
             {
-                if (!Scene || !Scene->Session || !EndpointBox || !SessionIdBox) { return FReply::Handled(); }
+                if (!Scene || !Scene->Session || !EndpointBox || !SessionIdBox || ReviewingWarlords.IsOpen())
+                { return FReply::Handled(); }
                 Scene->Endpoint = EndpointBox->GetText().ToString();
                 Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString(), ViewerPlayerId);
                 return FReply::Handled();
             });
     }
 
+    enum class EWarlordAction : uint8 { Preview, Cancel, Confirm };
+
+    FReply WarlordAction(EWarlordAction Action)
+    {
+        if (!Scene || !Scene->Session || !EndpointBox) { return FReply::Handled(); }
+        if (Action == EWarlordAction::Preview)
+        {
+            if (!ReviewingWarlords.Begin(*Scene->Session, EndpointBox->GetText().ToString()))
+            { return FReply::Handled(); }
+        }
+        else if (!ReviewingWarlords.IsOpen()) { return FReply::Handled(); }
+        else if (Action == EWarlordAction::Cancel) { ReviewingWarlords.Cancel(); }
+        else
+        {
+            Scene->Endpoint = ReviewingWarlords.GetEndpoint();
+            ReviewingWarlords.Confirm();
+        }
+        if (SessionScroll) { SessionScroll->ScrollToStart(); }
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
+    }
+
+    TSharedRef<SWidget> WarlordButton(const TCHAR* Caption, EWarlordAction Action)
+    {
+        using namespace LiveHud;
+        const auto Control = SNew(SButton).ButtonStyle(Button(Action == EWarlordAction::Confirm))
+            .ContentPadding(FMargin(12, 10)).HAlign(HAlign_Center)
+            .Visibility_Lambda([this, Action]()
+            {
+                return Visible(Action != EWarlordAction::Preview ||
+                    (Scene && Scene->Session && Scene->Session->CanCreateWarlords()));
+            })
+            .Text(FText::FromString(Caption)).OnClicked(this, &SLiveCorePanel::WarlordAction, Action);
+        ConsumeDoubleClicks(*Control);
+        return Control;
+    }
+
+    TSharedRef<SWidget> WarlordPreview()
+    {
+        using namespace LiveHud;
+        // Replace the startup form so review and confirmation fit on the compact HUD.
+        return SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(ReviewingWarlords.IsOpen()); })
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)
+            [Label(TEXT("CREATE AS PLAYER A   /   CORE 49.4.0"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Label(TEXT("Two Warlords"), 17, Ice, true)]
+                + SHorizontalBox::Slot().AutoWidth()[WarlordButton(TEXT("Cancel"), EWarlordAction::Cancel)]]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 4)
+            [Label(TEXT("315 points per player"), 12, Mint, true)]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("Each player fields Fulgrim as their Warlord.")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 4)
+            [Label(TEXT("PLAYER A"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()
+            [Label(TEXT("Coterie of the Conceited"), 11, Ice)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 4)
+            [Label(TEXT("PLAYER B"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("Court of the Phoenician and Spectacle of Slaughter")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 10)
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("After creation, choose a Fixed pair or Tactical missions in Action.")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+            [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted)
+                .Text_Lambda([this]() { return FText::FromString(ReviewingWarlords.GetEndpoint()); })]
+            + SVerticalBox::Slot().AutoHeight()
+            [WarlordButton(TEXT("Confirm and create"), EWarlordAction::Confirm)];
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
-        return SNew(SVerticalBox)
+        return SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!ReviewingWarlords.IsOpen()); })
             + SVerticalBox::Slot().AutoHeight()[BoardAidControls()]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
@@ -1327,7 +1401,7 @@ public:
                     .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
                     .OnClicked_Lambda([this]()
                     {
-                        if (!Scene || !Scene->Session.IsValid()) { return FReply::Handled(); }
+                        if (!Scene || !Scene->Session.IsValid() || ReviewingWarlords.IsOpen()) { return FReply::Handled(); }
                         Scene->Endpoint = EndpointBox->GetText().ToString();
                         Scene->Session->CreateAndStart(Scene->Endpoint);
                         return FReply::Handled();
@@ -1342,6 +1416,8 @@ public:
                 [OpenSessionButton(TEXT("Open existing session"), TEXT("player-a"))]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [OpenSessionButton(TEXT("Open as B"), TEXT("player-b"))]
+                + SVerticalBox::Slot().AutoHeight()
+                [WarlordButton(TEXT("Two Warlords"), EWarlordAction::Preview)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 6)
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
                 .Text_Lambda([this]() { return FText::FromString(State().Status); })]
@@ -1641,8 +1717,9 @@ public:
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SAssignNew(RosterUnits, SVerticalBox)]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[RosterText()]]
                 + SOverlay::Slot()
-                [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                [SAssignNew(SessionScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                     .Visibility_Lambda([this]() { return Visible(!State().bHasSession || Page == EPage::Session); })
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[WarlordPreview()]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SessionForm()]]]]];
     }
 
@@ -2507,6 +2584,7 @@ public:
 
     void SessionChanged()
     {
+        ReviewingWarlords.Cancel();
         if (Scene) { Scene->ClearPreview(); }
         if (State().bHandoffPending || !State().bHasSession)
         {
@@ -2533,6 +2611,7 @@ public:
 
     void Detach()
     {
+        ReviewingWarlords.Cancel();
         ReviewingPledge.Cancel();
         ReviewingUnshakeable.Cancel();
         ClearPledgeInput();
