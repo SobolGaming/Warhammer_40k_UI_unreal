@@ -57,11 +57,12 @@ bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSes
 // Return a local index into this projection only. The display token has no rules significance.
 int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction, int32* HitCount = nullptr);
 
-// Repeated primary clicks follow Arcade's default. A hover never enters this state.
+// Repeated primary clicks cycle by default. A hover never enters this state.
 class FModelPickCycle
 {
 public:
-    int32 Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
+    int32 Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction,
+        bool bCycleOverlappingBases = true);
     void Reset();
 
 private:
@@ -134,7 +135,7 @@ public:
     bool Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit = INDEX_NONE, int32 ModelHits = 1);
     bool Clear();
     bool IsCurrent(const FLiveCoreState& State) const;
-    FString Details(const FLiveCoreState& State) const;
+    FString Details(const FLiveCoreState& State, bool bCycleOverlappingBases = true) const;
 
 private:
     int32 Index = INDEX_NONE;

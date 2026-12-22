@@ -206,8 +206,14 @@ void FModelPickCycle::Reset()
     LastIds.Reset();
 }
 
-int32 FModelPickCycle::Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction)
+int32 FModelPickCycle::Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction,
+    bool bCycleOverlappingBases)
 {
+    if (!bCycleOverlappingBases)
+    {
+        Reset();
+        return PickModel(State, OriginCm, Direction);
+    }
     TArray<FTokenHit, TInlineAllocator<4>> Hits;
     ForEachTokenHit(State, OriginCm, Direction, [&](const FTokenHit& Hit) { Hits.Add(Hit); });
     if (Hits.Num() < 2)
@@ -628,7 +634,7 @@ bool FBoardHover::Clear()
     return true;
 }
 
-FString FBoardHover::Details(const FLiveCoreState& State) const
+FString FBoardHover::Details(const FLiveCoreState& State, bool bCycleOverlappingBases) const
 {
     if (!IsCurrent(State)) { return {}; }
     if (bObjective)
@@ -638,7 +644,11 @@ FString FBoardHover::Details(const FLiveCoreState& State) const
     }
     FString Text = FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
         *EntityId, ModelOwnerCue(State, Index).Label, Position.X, Position.Y, Position.Z);
-    if (HitCount > 1) { Text += FString::Printf(TEXT("\n%d models here. Click again to cycle."), HitCount); }
+    if (HitCount > 1)
+    {
+        Text.Appendf(TEXT("\n%d models here."), HitCount);
+        if (bCycleOverlappingBases) { Text += TEXT(" Click again to cycle."); }
+    }
     return Text;
 }
 

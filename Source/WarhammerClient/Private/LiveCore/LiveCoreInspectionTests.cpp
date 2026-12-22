@@ -172,6 +172,43 @@ bool FLiveCoreOverlapCycleTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverlapPreferenceTest,
+    "Warhammer.LiveCore.Unit.Inspection.OverlapPreference", InspectionFlags)
+bool FLiveCoreOverlapPreferenceTest::RunTest(const FString&)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Raised = State.Models[0];
+    Raised.Id = TEXT("model:b/Issued");
+    Raised.PositionInches.Z += 1;
+    State.Models.Add(Raised);
+    const FVector Origin(10.795, 8.89, 100);
+    FModelPickCycle Cycle;
+    const auto Pick = [&](bool bCycle) { return Cycle.Pick(State, Origin, FVector::DownVector, bCycle); };
+    int32 Hits = 0;
+    const int32 Front = PickModel(State, Origin, FVector::DownVector, &Hits);
+    FBoardHover Hover;
+    TestTrue(TEXT("Hover sees both models, nearest first"), Front == 1 && Hits == 2 &&
+        Hover.Update(State, Front, INDEX_NONE, Hits));
+    TestTrue(TEXT("The count remains when the hint is disabled"),
+        Hover.Details(State, true).Contains(TEXT("2 models here. Click again to cycle.")) &&
+        Hover.Details(State, false).Contains(TEXT("2 models here.")) &&
+        !Hover.Details(State, false).Contains(TEXT("cycle")));
+    TestEqual(TEXT("Start at the front"), Pick(true), 1);
+    TestEqual(TEXT("Disabling overrides the next pick"), Pick(false), 1);
+    TestEqual(TEXT("Repeat stays at the front"), Pick(false), 1);
+    TestEqual(TEXT("Enabling starts a new cycle"), Pick(true), 1);
+    TestEqual(TEXT("Second hit"), Pick(true), 0);
+    TestEqual(TEXT("Wrap to front"), Pick(true), 1);
+    TestEqual(TEXT("Empty ground with cycling off"),
+        Cycle.Pick(State, FVector(0, 0, 100), FVector::DownVector, false), INDEX_NONE);
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Disabling cycling cannot bypass handoff"),
+        Pick(false) == INDEX_NONE && Hover.Details(State, false).IsEmpty());
+    TestEqual(TEXT("No accepted actions"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverlapResetTest,
     "Warhammer.LiveCore.Unit.Inspection.OverlapReset", InspectionFlags)
 bool FLiveCoreOverlapResetTest::RunTest(const FString& Parameters)

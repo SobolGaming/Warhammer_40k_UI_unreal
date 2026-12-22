@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 663, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 666, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF1 — Control phase visibility and overlapping model selection
+
+[PR #170](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/170) merged at 2026-12-22 12:36:25 UTC as `3e2f0fd984f2c39fe38f90e599f79eff47ecd340`. Branch `codex/p6-display-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [x] Bring two Arcade preferences, `hud.show_phase` and `selection.cycle_overlapping_bases`, into Session. Keep phase display and repeated-click cycling on by default. Allow either to be changed during play and provide a reset.
+- [x] Hide only the phase caption. Retain the active viewer, turn, actor, pending decision and notices. Clear per-player interaction state on handoff while keeping the two local settings.
+- [x] When cycling is off, pick the front model on each click. Show the overlap count without promising cycling. Reset the cycle when the setting changes. Keep selection local and preserve normal placement controls.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
+- [x] **P6-PREF1-V1 — Compare repeated clicks.** [Prepare a live deployment](../development/p6-display-preferences.md#dedicated-game). Inspect the same pair with cycling enabled and disabled. Compare hover text, positions, the first model after re-enabling and the pending controls.
+- [x] **P6-PREF1-V2 — Restore the defaults.** Check the phase setting in wide and compact views, refresh, hand off both ways, reset and [check both histories](../development/p6-display-preferences.md#p6-pref1-v2--restore-the-defaults).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p6-display-preferences.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical test. Both Core profiles in launch checks. These two preferences are local to the running client. File storage, imports and exports, broader HUD customization and Linux remain open.
+
+### Windows verification
+
+[PR #171](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/171) uses runtime `a92b6f775faedde0bea61be8ad58b05c4a649132` on Windows x64 with UE 5.8.3. Codex verified [all 1886 automated checks and both independent reviews](evidence/2026-12-22-p6prefs-native.json) on 2026-12-22 UTC. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,156,806 bytes. The executable SHA-256 is `c63d9cb8442fff95ff01290039b2dd6a695ad9f8cc0f0c1680ad3c71b9b9046c`. After the [dedicated game setup](../development/p6-display-preferences.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6prefs\a92b6f7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P6-PREF1-V1 and P6-PREF1-V2 passed](evidence/2026-12-22-p6prefs-visible.json) using Computer Use from 12:45:01 to 12:47:24 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `a92b6f7` at checkpoint `3d40566` with a separate default Core 49.3.0 host. At 1919 × 1125 both settings started On. After three zoom steps, hover at (1456, 220) identified two Scouts and explained cycling. Three clicks picked B’s 005 at (4.8, 4.8), then 004 at (4.8, 3), then 005. Switching cycling Off left the count visible without the hint. Three clicks picked 005 each time. Re-enabling began with 005 and continued to 004. Switching Off again kept the selection until the next click picked 005. Turning the phase Off hid the caption while preserving Player A, the scores, missions and three deployment choices. Setup had no battle turn or actor labels. Some button labels wrapped onto two lines and remained readable. At 1201 × 723 refresh cleared selection and kept both settings Off. Each handoff hid the board behind the curtain. B waited at revision 23 with both settings Off. A returned to revision 26 with five placed and nine unplaced models. Reset restored both switches and the phase caption. A had the same choices with zero actions accepted and HTTP 200. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 40 screenshots. No owner retest is required.
 
 ## P3-ZONE2 — Show the L-shaped deployment boundaries in Two Warlords
 
