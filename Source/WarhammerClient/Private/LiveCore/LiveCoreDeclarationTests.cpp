@@ -3516,6 +3516,18 @@ bool FLiveCoreShootingDieScope494Test::RunTest(const FString&)
     Withhold(TEXT("Prior stratagem use"), View, TEXT("public_stratagem_use_records"),
         MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
     TestTrue(TEXT("Restored offer shows the wound"), Read() && State.CurrentShootingDie());
+    // Change only the delivery revision. Both actions still agree with the window.
+    const double Boundary = Window->GetNumberField(TEXT("sequence_number"));
+    const auto SavedRevision = Root->TryGetField(TEXT("session_revision"));
+    for (const double Offset : {-1.0, 0.0, 2.0})
+    {
+        Root->SetNumberField(TEXT("session_revision"), Boundary + Offset);
+        FLiveCoreState Fresh;
+        TestTrue(TEXT("Future, equal and stale roll boundaries retain the ordinary choices only"),
+            ReadReplyDie(Root, Fresh, TEXT("player-b")) && ReplyChoices(Fresh, Request) &&
+            !Fresh.ShootingDie && !Fresh.CurrentShootingDie());
+    }
+    Root->SetField(TEXT("session_revision"), SavedRevision);
     for (const int32 Face : {0, 7})
     {
         if (!LoadReplyDie(*this, Root, EReplyStep::Hit, Face, 1)) { return false; }

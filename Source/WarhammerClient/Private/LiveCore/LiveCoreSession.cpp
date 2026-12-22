@@ -6371,7 +6371,9 @@ TSharedPtr<const FLiveCoreShootingDie> ReadShootingDie(const TSharedPtr<FJsonObj
         !SafeId(Game) || !SafeId(State.SessionId) || State.Models.Num() != 14 || State.Options.Num() != 2 ||
         !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
         !Descriptor || Descriptor->Values.Num() != 6 || !Target || Target->Values.Num() != 3 ||
-        !Metadata || Metadata->Values.Num() != 3 || !Revision(Window, TEXT("sequence_number"), Number) || Number < 1)
+        !Metadata || Metadata->Values.Num() != 3 || !Revision(Window, TEXT("sequence_number"), Number) || Number < 1 ||
+        // The direct shooting offer follows its boundary by one visible decision_requested event.
+        Number != State.ProjectionRevision - 1)
     { return {}; }
 
     const bool bArmour = IsString(Trigger, TEXT("roll_type"), ScoutArmourKind.RollType);
