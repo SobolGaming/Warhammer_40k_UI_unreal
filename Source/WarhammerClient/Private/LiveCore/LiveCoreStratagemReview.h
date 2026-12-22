@@ -14,6 +14,20 @@ public:
         return true;
     }
 
+    bool BeginInsaneBravery(const FLiveCoreState& State)
+    {
+        if (Reviewed.IsValid() || !LiveCoreProtocol::ReviewableInsaneBravery(State)) { return false; }
+        Reviewed = State.CurrentDecline();
+        Mode = EReview::InsaneBravery;
+        return true;
+    }
+
+    bool MatchesInsaneBravery(const FLiveCoreState& State) const
+    {
+        return Mode == EReview::InsaneBravery && Reviewed.Pin() == State.CurrentDecline() &&
+            LiveCoreProtocol::ReviewableInsaneBravery(State);
+    }
+
     bool BeginIntoTheFray(const FLiveCoreState& State)
     {
         if (Reviewed.IsValid() || !LiveCoreProtocol::ReviewableIntoTheFray(State)) { return false; }
@@ -43,6 +57,7 @@ public:
 
     bool Matches(const FLiveCoreState& State) const
     {
+        if (Mode == EReview::InsaneBravery) { return MatchesInsaneBravery(State); }
         if (Mode == EReview::IntoTheFray) { return MatchesIntoTheFray(State); }
         if (Mode == EReview::RapidIngress) { return MatchesRapidIngress(State); }
         return Reviewed.Pin() == State.CurrentDecline() && CanReview(State);
@@ -56,6 +71,7 @@ public:
         if (!Offer || !Matches(Session.GetState())) { return false; }
         const EReview Intent = Mode;
         Cancel();
+        if (Intent == EReview::InsaneBravery) { return Session.SubmitInsaneBravery(*Session.GetState().InsaneBravery); }
         if (Intent == EReview::RapidIngress) { return Session.SubmitRapidIngress(*Session.GetState().RapidIngress); }
         if (Intent == EReview::IntoTheFray) { return Session.SubmitIntoTheFray(*Session.GetState().HeroicIntervention); }
         if (LiveCoreProtocol::CanReviewDecline(Session.GetState())) { return Session.SubmitStratagemDecline(*Offer, true); }
@@ -68,7 +84,7 @@ private:
         return LiveCoreProtocol::CanReviewDecline(State) || LiveCoreProtocol::ReviewableStratagem(State);
     }
 
-    enum class EReview : uint8 { Default, IntoTheFray, RapidIngress };
+    enum class EReview : uint8 { Default, IntoTheFray, RapidIngress, InsaneBravery };
     EReview Mode = EReview::Default;
     TWeakPtr<const FLiveCoreDeclineOffer> Reviewed;
 };

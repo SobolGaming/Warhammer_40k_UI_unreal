@@ -10398,15 +10398,14 @@ bool FLiveCoreMovementOrder494Test::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInsaneBravery494Test,
-    "Warhammer.LiveCore.Unit.Command.InsaneBravery494", LiveSessionTestFlags)
-bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
+namespace LiveCoreBraveryTest
 {
-    using namespace LiveCoreProtocol;
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
     // Reuse the synthetic selection descriptor and public model joins. The
     // direct Command decision has neither an interrupt nor a reaction window.
-    TSharedPtr<FJsonObject> Root, Pair;
-    if (!LiveCoreHeroicTest::Build(*this, Root) || !LiveCoreChargePairTest::Build(*this, Pair)) { return false; }
+    TSharedPtr<FJsonObject> Pair;
+    if (!LiveCoreHeroicTest::Build(Test, Root) || !LiveCoreChargePairTest::Build(Test, Pair)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Data = Pending->GetObjectField(TEXT("payload"));
@@ -10459,6 +10458,26 @@ bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
     Rule->SetField(TEXT("effect_payload"), MakeShared<FJsonValueNull>());
     Rule->GetObjectField(TEXT("target_spec"))->SetStringField(TEXT("target_policy_id"), TEXT("battle_shock_test_unit"));
     Rule->GetObjectField(TEXT("restriction_policy"))->SetBoolField(TEXT("once_per_battle"), true);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInsaneBravery494Test,
+    "Warhammer.LiveCore.Unit.Command.InsaneBravery494", LiveSessionTestFlags)
+bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreBraveryTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Data = Pending->GetObjectField(TEXT("payload"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Rule = Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Card = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(TEXT("m2"));
 
     FLiveCoreState State;
     State.bHasSession = true;
@@ -10476,6 +10495,7 @@ bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
         State.InsaneBravery->Wounds.Remaining == 2 && State.InsaneBravery->Wounds.Starting == 5 &&
         State.InsaneBravery->BaseCost == 1 && !State.InsaneBravery->Binding && State.Options.IsEmpty() &&
         !ReviewableStratagem(State) && !Review.BeginIntoTheFray(State) && !Review.Matches(State) &&
+        !ReviewableInsaneBravery(State) && !Review.BeginInsaneBravery(State) &&
         MakeStratagemUse(State, *State.InsaneBravery, Id).IsEmpty() && Review.Begin(State) && !Review.Begin(State)))
     { return false; }
     TestEqualSensitive(TEXT("B owns and acts"), State.PlayerHeader(), FString(TEXT("PLAYER B   /   R1   /   TURN B   /   ACT B")));
@@ -10580,6 +10600,245 @@ bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
     InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Dispatch clears private controls"), !State.InsaneBravery && !State.CurrentDecline() &&
         !Review.Matches(State) && MakeStratagemDecline(State, *Offer, Id).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePaidBravery494Test,
+    "Warhammer.LiveCore.Unit.Command.PaidBravery494", LiveSessionTestFlags)
+bool FLiveCorePaidBravery494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreBraveryTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    const auto Vehicle = Cards->GetObjectField(TEXT("m1"));
+    Units->GetObjectField(TEXT("Alpha"))->SetStringField(TEXT("datasheet_id"), TEXT("core-vehicle-monster"));
+    Vehicle->SetStringField(TEXT("datasheet_id"), TEXT("core-vehicle-monster"));
+    Vehicle->SetStringField(TEXT("model_profile_id"), TEXT("core-vehicle-monster"));
+    Vehicle->SetNumberField(TEXT("starting_wounds"), 12);
+    Vehicle->SetNumberField(TEXT("wounds_remaining"), 12);
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
+    const auto& Ledgers = View->GetArrayField(TEXT("public_command_point_ledgers"));
+    for (const auto& Value : Ledgers)
+    {
+        const auto Ledger = Value->AsObject();
+        const FString Owner = Ledger->GetStringField(TEXT("player_id"));
+        TArray<TSharedPtr<FJsonValue>> Grants;
+        for (const TCHAR* Turn : {TEXT("player-a"), TEXT("player-b")})
+        {
+            const auto Grant = MakeShared<FJsonObject>();
+            Grant->SetStringField(TEXT("player_id"), Owner);
+            Grant->SetStringField(TEXT("transaction_id"), Owner + TEXT("-grant-") + Turn);
+            Grant->SetStringField(TEXT("source_kind"), TEXT("command_phase_start"));
+            Grant->SetStringField(TEXT("source_id"), FString(TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-")) + Turn);
+            Grant->SetNumberField(TEXT("battle_round"), 1);
+            Grant->SetNumberField(TEXT("amount"), 1);
+            Grant->SetBoolField(TEXT("cap_exempt"), true);
+            Grants.Add(MakeShared<FJsonValueObject>(Grant));
+        }
+        Ledger->SetArrayField(TEXT("transactions"), Grants);
+    }
+
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            View->GetStringField(TEXT("viewer_player_id")), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    const FString Id = TEXT("bravery-use-1");
+    FLiveCoreStratagemReview Review;
+    if (!TestTrue(TEXT("Only the 49.4 player can choose between spending and declining"),
+        Read(ECoreProfile::Core493) && !Review.BeginInsaneBravery(State) && !Read(ECoreProfile::Core495) &&
+        Read() && CanDeclineInsaneBravery(State) && ReviewableInsaneBravery(State) &&
+        ReviewableInsaneBravery(State)->UnitId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+        ReviewableInsaneBravery(State)->Cost == 1 && !ReviewableStratagem(State) &&
+        Review.Begin(State) && !Review.MatchesInsaneBravery(State) && !Review.BeginInsaneBravery(State)))
+    { return false; }
+    Review.Cancel();
+    const auto First = State.InsaneBravery;
+    if (!TestTrue(TEXT("A paid review cannot change intent or survive same-revision redelivery"),
+        Review.BeginInsaneBravery(State) && Review.MatchesInsaneBravery(State) && !Review.Begin(State) &&
+        !Review.BeginRapidIngress(State) && !Review.BeginIntoTheFray(State) &&
+        Read() && State.SessionRevision == First->Revision && !Review.Matches(State) &&
+        MakeInsaneBravery(State, *First, Id).IsEmpty())) { return false; }
+    Review.Cancel();
+
+    const auto Offer = State.InsaneBravery;
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Bind only the reviewed request, command and same-viewer revision"),
+        Offer && Review.BeginInsaneBravery(State) && !Review.BeginInsaneBravery(State) &&
+        MakeInsaneBravery(State, FLiveCoreInsaneBraveryOffer(*Offer), Id).IsEmpty() &&
+        MakeInsaneBravery(State, *Offer, TEXT("bad id")).IsEmpty() && MakeStratagemUse(State, *Offer, Id).IsEmpty() &&
+        E01::ReadCommandEnvelope(MakeInsaneBravery(State, *Offer, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == Offer->Revision &&
+        Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) && Envelope.RequestId &&
+        Envelope.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive) && Envelope.ResultId &&
+        Envelope.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Sent = Body->GetObjectField(TEXT("proposal"));
+    const auto Target = Sent->GetObjectField(TEXT("target_binding"));
+    const auto Selection = Sent->TryGetField(TEXT("effect_selection"));
+    TestTrue(TEXT("One B rules unit, null effect selection and no payment, dice or model"),
+        Body->Values.Num() == 1 && Sent->Values.Num() == 5 && Target->Values.Num() == 3 &&
+        Selection && Selection->Type == EJson::Null &&
+        Sent->GetStringField(TEXT("proposal_kind")).Equals(TEXT("stratagem_target_binding"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_kind")).Equals(TEXT("friendly_unit"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_player_id")).Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_unit_instance_id")).Equals(TEXT("sentinel"), ESearchCase::CaseSensitive));
+    const auto Issued = View->GetObjectField(TEXT("pending_proposal"));
+    for (const TCHAR* Key : {TEXT("context"), TEXT("catalog_record")})
+    {
+        const auto Before = Issued->TryGetField(Key);
+        const auto After = Sent->TryGetField(Key);
+        TestTrue(TEXT("Preserve opaque viewer identities and the entire subtree"), Before && After && FJsonValue::CompareEqual(*Before, *After));
+    }
+
+    const auto Stale = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Review.Matches(Changed) && !ReviewableInsaneBravery(Changed) &&
+            MakeInsaneBravery(Changed, *Offer, Id).IsEmpty());
+    };
+    Stale(TEXT("Another viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    Stale(TEXT("Another session"), [](auto& S) { S.SessionId += TEXT("x"); });
+    Stale(TEXT("Different request"), [](auto& S) { S.RequestId += TEXT("x"); });
+    Stale(TEXT("New delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Stale(TEXT("New revision"), [](auto& S) { ++S.SessionRevision; });
+    Stale(TEXT("No current turn"), [](auto& S) { S.BattleTurn.Reset(); });
+    Stale(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Stale(TEXT("Pending"), [](auto& S) { S.bBusy = true; });
+    Stale(TEXT("Uncertain"), [](auto& S) { S.bUnknown = true; });
+    Stale(TEXT("Recovery"), [](auto& S) { S.bCanReconcile = true; });
+    Stale(TEXT("Wrong ledger owner"), [](auto& S) { S.PublicPoints->ViewerPlayerId = TEXT("player-a"); });
+    Stale(TEXT("Wrong ledger revision"), [](auto& S) { ++S.PublicPoints->Revision; });
+    Stale(TEXT("Wrong ledger delivery"), [](auto& S) { ++S.PublicPoints->ProjectionVersion; });
+    Stale(TEXT("Balance changed"), [](auto& S) { --S.PublicPoints->CommandB; });
+    Stale(TEXT("No public balance"), [](auto& S) { S.PublicPoints.Reset(); });
+    Stale(TEXT("Changed unit"), [](auto& S) { S.Models[0].PlacedUnitId += TEXT("x"); });
+    Stale(TEXT("Changed model"), [](auto& S) { S.Models[1].Id += TEXT("x"); });
+    Stale(TEXT("Changed wounds"), [](auto& S) { S.Models[0].Wounds.Reset(); });
+    Stale(TEXT("Removed model"), [](auto& S) { S.Models.Pop(); });
+    Stale(TEXT("Dispatch"), [](auto& S) { InvalidateDecisionPresentation(S); });
+    const auto Supported = State;
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits without a target or review"), Read() && !State.InsaneBravery && !Review.Matches(State) &&
+        !ReviewableInsaneBravery(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    Review.Cancel();
+
+    const auto FreeOnly = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Key, Read() && CanDeclineInsaneBravery(State) && !Review.BeginInsaneBravery(State) &&
+            MakeInsaneBravery(State, *State.InsaneBravery, Id).IsEmpty() &&
+            !MakeStratagemDecline(State, *State.InsaneBravery, Id).IsEmpty());
+        if (Original) { Row->SetField(Key, Original); } else { Row->RemoveField(Key); }
+    };
+    const auto Other = MakeShared<FJsonValueString>(TEXT("other"));
+    FreeOnly(Vehicle, TEXT("model_profile_id"), Other);
+    FreeOnly(Vehicle, TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(11));
+    FreeOnly(Cards->GetObjectField(TEXT("m2")), TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(1));
+    FreeOnly(Ledgers[0]->AsObject(), TEXT("command_points"), MakeShared<FJsonValueNumber>(1));
+    FreeOnly(Ledgers[1]->AsObject()->GetArrayField(TEXT("transactions"))[0]->AsObject(), TEXT("source_id"), Other);
+    FreeOnly(View, TEXT("public_stratagem_use_records"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Other}));
+    if (!TestTrue(TEXT("Original paid response restored"), Read() && ReviewableInsaneBravery(State))) { return false; }
+
+    // Synthetic transport interception runs before token lookup, HTTP or any host access.
+    for (const TCHAR* Mode : {TEXT(""), TEXT("-WarhammerCoreVersion=49.5.0"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -DelayedSpectator")})
+    {
+        auto Client = MakeShared<FLiveCoreSession>(Mode);
+        Client->State = Supported;
+        Client->ExpectedViewerPlayerId = Supported.ViewerPlayerId;
+        Client->VerifiedGameId = Offer->GameId;
+        Client->RequestAttemptForTests = [&](const FString&, const FString&, bool, bool)
+        { AddError(TEXT("Unexpected transport outside the 49.4 player session")); };
+        TestTrue(TEXT("A copied state cannot enable this spend"), Review.BeginInsaneBravery(Supported) && !Review.Confirm(*Client));
+        Client->Shutdown();
+    }
+
+    FString Bytes;
+    TSharedPtr<FJsonObject> Receipt;
+    if (!LoadReceiptControl(*this, TEXT("wire/movement_accepted/playerA.json"), Bytes) ||
+        !E01::ParseObject(Bytes, Receipt, ParseError)) { return false; }
+    const auto Meta = Receipt->GetObjectField(TEXT("session"));
+    const auto Checkpoint = Receipt->GetObjectField(TEXT("checkpoint"));
+    Meta->SetStringField(TEXT("session_id"), Supported.SessionId);
+    Meta->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
+    Meta->SetStringField(TEXT("engine_build_id"),
+        TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    Meta->GetObjectField(TEXT("lifecycle_status"))->SetStringField(TEXT("actor_id"), Supported.ViewerPlayerId);
+    Meta->GetObjectField(TEXT("visibility"))->SetStringField(TEXT("player_id"), Supported.ViewerPlayerId);
+    Checkpoint->SetStringField(TEXT("viewer_player_id"), Supported.ViewerPlayerId);
+    enum class EReply { Lost, WrongGame, NoAdvance, Rejected, Accepted };
+    for (const auto Case : {EReply::Lost, EReply::WrongGame, EReply::NoAdvance, EReply::Rejected, EReply::Accepted})
+    {
+        int32 Posts = 0, Reads = 0;
+        auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Client->State = Supported;
+        Client->ExpectedViewerPlayerId = Supported.ViewerPlayerId;
+        Client->VerifiedGameId = Offer->GameId;
+        Client->RequestAttemptForTests = [&](const FString& Verb, const FString&, bool bMutation, bool bAdmin)
+        {
+            TestTrue(TEXT("Player transport only"), !bAdmin && Verb == (bMutation ? TEXT("POST") : TEXT("GET")));
+            if (bMutation) { ++Posts; } else { ++Reads; }
+        };
+        const auto& Current = Client->GetState();
+        if (!TestTrue(TEXT("Review only"), Review.BeginInsaneBravery(Current))) { return false; }
+        Review.Cancel();
+        if (!TestTrue(TEXT("Cancel sends nothing. Confirm locks dispatch and retires the review"),
+            !Review.Confirm(*Client) && !Posts && !Reads && Review.BeginInsaneBravery(Current) && Review.Confirm(*Client) &&
+            !Review.Confirm(*Client) && !Current.CurrentDecline() && !Current.PublicPoints && !Client->CanRefresh() &&
+            !Client->BeginPlayerHandoff() && Client->PendingCommand && Posts == 1 && Reads == 0)) { return false; }
+        const FString Original = Client->PendingCommand->Body;
+        const FString CommandId = Client->PendingCommand->Id;
+        TestTrue(TEXT("Confirmed the paid payload, never the decline"), Client->PendingCommand->bInsaneBraveryUse &&
+            !Client->PendingCommand->bStratagemDecline &&
+            Original.Equals(MakeInsaneBravery(Supported, *Offer, CommandId), ESearchCase::CaseSensitive));
+        const bool bRejected = Case == EReply::Rejected;
+        if (Case == EReply::Lost) { Client->HandleCommandReply(503, FString()); }
+        else
+        {
+            for (const auto& Row : {Meta, Checkpoint})
+            { Row->SetNumberField(TEXT("session_revision"), Case == EReply::NoAdvance || bRejected ? 83 : 91); }
+            Meta->SetStringField(TEXT("game_id"), Case == EReply::WrongGame ? FString(TEXT("other")) : Offer->GameId);
+            Receipt->SetStringField(TEXT("command_id"), CommandId);
+            Receipt->SetBoolField(TEXT("accepted"), !bRejected);
+            Receipt->SetBoolField(TEXT("committed"), !bRejected);
+            Receipt->SetStringField(TEXT("outcome_code"), bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"));
+            Client->HandleCommandReply(bRejected ? 422 : 200, Serialize(Receipt.ToSharedRef()));
+        }
+        if (Case == EReply::Accepted)
+        {
+            TestTrue(TEXT("A committed advance fetches the projection without guessing a result"),
+                Current.bLastCommandAccepted && Current.bLastCommandCommitted && Current.AcceptedActionCount == 1 &&
+                Current.SessionRevision == 91 && !Current.InsaneBravery && !Current.PublicPoints &&
+                !Client->PendingCommand && Posts == 1 && Reads == 1);
+        }
+        else
+        {
+            Client->Refresh();
+            TestTrue(TEXT("Only a bound rejection is known. No automatic replay or replacement"),
+                Current.bUnknown == !bRejected && Current.bCanReconcile == !bRejected &&
+                Current.bLastCommandHasOutcome == bRejected && !Current.bLastCommandAccepted &&
+                !Current.AcceptedActionCount && !Current.InsaneBravery && !Client->BeginPlayerHandoff() && Posts == 1 && !Reads);
+            Client->ReconcileUnknown();
+            TestTrue(TEXT("Only uncertainty permits explicit reconciliation of the exact original command"),
+                Client->PendingCommand && Client->PendingCommand->Id.Equals(CommandId, ESearchCase::CaseSensitive) &&
+                Client->PendingCommand->Body.Equals(Original, ESearchCase::CaseSensitive) &&
+                Posts == (bRejected ? 1 : 2) && !Reads);
+        }
+        Client->Shutdown();
+    }
     return true;
 }
 
