@@ -151,6 +151,8 @@ struct FLiveCoreModel
     // Current visible battlefield identity only. Never an original army selection or a command target.
     FString PlacedUnitId = {};
     TOptional<FLiveCoreEllipse> Ellipse = {};
+    // Optional, viewer-scoped text for the verified placement. Never a lookup key.
+    FString PlacedUnitName = {};
 };
 
 // Original pre-session selection identities, not inferred current formation or

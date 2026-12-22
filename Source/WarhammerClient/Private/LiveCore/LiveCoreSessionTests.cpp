@@ -1384,6 +1384,73 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedUnitNamesTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlacedUnitNames", LiveSessionTestFlags)
+bool FLiveCorePlacedUnitNamesTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FString Text, Error;
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text) ||
+        !E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto Units = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Own = Units->GetObjectField(TEXT("army-alpha:scout-redeploy-unit"));
+    const auto Other = Units->GetObjectField(TEXT("army-beta:scout-redeploy-unit"));
+    const FString Name(TEXT("Éclaireurs"));
+    for (const auto& Card : {Own, Other}) { Card->SetStringField(TEXT("unit_display_name"), Name); }
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    auto Read = [&]()
+    {
+        if (!LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error))
+        { AddError(Error); return TArray<FPlacedUnitRow>(); }
+        return PlacedUnitRows(State);
+    };
+    const auto Rows = Read();
+    if (!TestTrue(TEXT("Equal names leave distinct rows"), Rows.Num() == 2 && Rows[0].UnitId != Rows[1].UnitId))
+    { return false; }
+    for (const auto& Row : Rows)
+    {
+        TestEqualSensitive(TEXT("Exact name and ID"), Row.Label, Name + TEXT("\n") + Row.UnitId);
+        TestEqual(TEXT("All placed members retained"), Row.Members.Num(), 5);
+        for (int32 Index : Row.Members)
+        {
+            TestEqual(TEXT("Keep the selected member"), InspectPlacedUnit(State, Row, Index), Index);
+            TestTrue(TEXT("Selected model identifies the unit"), ModelSummary(State, Index).Contains(Name, ESearchCase::CaseSensitive));
+        }
+    }
+    const int32 Pick = InspectPlacedUnit(State, Rows[1], INDEX_NONE);
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Curtain hides both surfaces"), PlacedUnitRows(State).IsEmpty() && !ModelSummary(State, Pick).Contains(Name));
+    State.bHandoffPending = false;
+    auto ExpectId = [&]()
+    {
+        const auto Fresh = Read();
+        TestTrue(TEXT("Unsafe or absent name falls back to ID without affecting the other unit"),
+            Fresh.Num() == 2 && Fresh[0].Label == Rows[0].Label && Fresh[1].Label == Rows[1].UnitId &&
+            ModelSummary(State, InspectPlacedUnit(State, Fresh[1], INDEX_NONE)).Contains(TEXT("Unit   ") + Rows[1].UnitId) &&
+            InspectPlacedUnit(State, Rows[1], Pick) == INDEX_NONE);
+    };
+    Other->RemoveField(TEXT("unit_display_name")); ExpectId();
+    Other->SetField(TEXT("unit_display_name"), MakeShared<FJsonValueNull>()); ExpectId();
+    Other->SetNumberField(TEXT("unit_display_name"), 7); ExpectId();
+    for (const FString& Invalid : {FString(TEXT(" ")), FString(TEXT("Line\nbreak")), FString::ChrN(129, TEXT('a'))})
+    { Other->SetStringField(TEXT("unit_display_name"), Invalid); ExpectId(); }
+    Other->SetStringField(TEXT("unit_display_name"), Name);
+    Other->GetObjectField(TEXT("redaction"))->SetBoolField(TEXT("hidden"), true);
+    TestTrue(TEXT("A failed join leaves no retained names"), Read().IsEmpty() && State.Models.Num() == 10 &&
+        !State.Models.ContainsByPredicate([](const auto& Model) { return !Model.PlacedUnitName.IsEmpty(); }));
+    Other->GetObjectField(TEXT("redaction"))->SetBoolField(TEXT("hidden"), false);
+    TestEqual(TEXT("A fresh disclosed delivery restores both rows"), Read().Num(), 2);
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestFalse(TEXT("Invalidation clears names with IDs"),
+        State.Models.ContainsByPredicate([](const auto& Model) { return !Model.PlacedUnitName.IsEmpty(); }));
+    TestEqual(TEXT("Inspection never submits"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedUnitFocusTest,
     "Warhammer.LiveCore.Unit.Inspection.PlacedUnitFocus", LiveSessionTestFlags)
 bool FLiveCorePlacedUnitFocusTest::RunTest(const FString& Parameters)
@@ -1411,7 +1478,9 @@ bool FLiveCorePlacedUnitFocusTest::RunTest(const FString& Parameters)
     Add(TEXT("player-a"), TEXT("Unit"), TEXT("m2"));
     Add(TEXT("player-a"), TEXT("unit"), TEXT("m3"));
     Add(TEXT("player-a"), TEXT("Unit"), TEXT("m1"));
+    State.Models[1].PlacedUnitName = State.Models[3].PlacedUnitName = TEXT("Scouts");
     auto& Option = State.Options.AddDefaulted_GetRef();
+    Option.Label = TEXT("Scouts");
     Option.Id = TEXT("issued");
     Option.OfferedUnit.Emplace();
     Option.OfferedUnit->ModelIds = {TEXT("m1"), TEXT("m2")};
@@ -1423,6 +1492,10 @@ bool FLiveCorePlacedUnitFocusTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Stable representative by ID"), Pick, 3);
     TestEqual(TEXT("Retain existing inspection"), InspectPlacedUnit(State, Row, 1), 1);
     TestEqual(TEXT("Same action row as a board pick"), FocusForModel(State, Pick), 0);
+    TestTrue(TEXT("Show the name once when the option already supplies it"),
+        ModelSummary(State, Pick).Contains(TEXT("Unit   Scouts")) && !ModelSummary(State, Pick, 0).Contains(TEXT("Scouts")));
+    Option.Label = TEXT("Move");
+    TestTrue(TEXT("Distinct action text keeps the unit name"), ModelSummary(State, Pick, 0).Contains(TEXT("Unit   Scouts")));
     TestTrue(TEXT("Same action members"), FocusMembers(State, 0) == Row.Members);
     TestEqual(TEXT("Other player can be inspected without offering a command"),
         FocusForModel(State, InspectPlacedUnit(State, Rows[2], Pick)), INDEX_NONE);

@@ -586,6 +586,20 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     });
 }
 
+FString PlacedUnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id)
+{
+    // Keep the issued ID usable when a card has no safe single-line name.
+    FString Name;
+    if (!String(Unit, TEXT("unit_display_name"), Name) || Name.Len() > 128 ||
+        Name.TrimStartAndEnd().IsEmpty() || Exact(Name, Id)) { return {}; }
+    for (const TCHAR C : Name)
+    {
+        if (C < 32 || (C >= 127 && C <= 159) || (C >= 0x2028 && C <= 0x202e) ||
+            (C >= 0x2066 && C <= 0x2069)) { return {}; }
+    }
+    return Name;
+}
+
 TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Detail, bool bDestroyed = false)
 {
     int64 Remaining = 0, Starting = 0;
@@ -12558,7 +12572,15 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         { Item.PlacedUnitId = MoveTemp(CurrentUnit); }
         Candidate.Models.Add(MoveTemp(Item));
     }
-    if (!ConsistentPlacedMembership(P, Models, Candidate.Models))
+    if (ConsistentPlacedMembership(P, Models, Candidate.Models))
+    {
+        // InspectorDetail checked visibility, redaction and owner. The reverse join
+        // must also agree before any member can display the physical unit's name.
+        const auto Units = Object(P, TEXT("unit_display_by_id"));
+        for (auto& Item : Candidate.Models)
+        { Item.PlacedUnitName = PlacedUnitName(Object(Units, *Item.PlacedUnitId), Item.PlacedUnitId); }
+    }
+    else
     {
         for (auto& Item : Candidate.Models) { Item.PlacedUnitId.Reset(); }
     }
@@ -13248,7 +13270,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
-    for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); }
+    for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); Model.PlacedUnitName.Reset(); }
     State.DeploymentZones.Reset();
     State.PublicPoints.Reset();
     State.UnplacedModelCount = 0;
