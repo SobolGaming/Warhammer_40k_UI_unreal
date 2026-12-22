@@ -1,0 +1,171 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "fab8997f989fdc7afb6d3360d5e7d99ca232b7b0",
+  "criteria": "540fb085b43d76d31511bb883875dd28e3808392",
+  "runtimeSource": "92ab43e8da7935e08363a3d2922f0b0e69ee3b10",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006129841,
+    "executableSha256": "358ed88bc2fe3ec59652b42befbb1173256644cf5292e1b3a94434d06e9813e0",
+    "inventory": {
+      "privatePath": ".local/development/p5bshoot494-outside-copy.json",
+      "sha256": "b30dbe16c9b283f4193c7b0d10030641b59dce25f1a0c37f2ac9a1bf7ed832f6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bshoot494-package-result.json",
+      "sha256": "e54b1084f79f2c2e1607477e94f63868bb5afad6b94114ee2396a7f258dfdc77"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T044830Z-d480723e/uat-stdout.log",
+      "sha256": "9dad385d44cbc2915452e0f506a151ddcbd8a99f8d12ebe013636a4a36fe20db"
+    },
+    "startedUtc": "2026-12-22T04:48:31.0122349Z",
+    "finishedUtc": "2026-12-22T04:48:49.9289728Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5bshoot494-offline.json",
+    "sha256": "1bb63768223e46659ca588da6c3687d0d78aca76ef814cfdded72d92c73bf25d"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T045019Z-d7cbcff0252a45d6ad57796494ab93f5/result.json",
+        "sha256": "989f1079f9220b83ec757a5254a6cb28b313b092a513b5c039feebafbef5a160"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T045030Z-a5c5377103234fd5b99b2f739d867c81/result.json",
+        "sha256": "1c3fe4fdc52503d428b4edf09c16f6e2118d9f7abc0a855ef2f44982e26ee7a9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T045031Z-3ad6b0e44b594a54882b38f63ef1b6da/receipt.json",
+        "sha256": "696ce9a111319cd0bb8c42148ce19cb811cfc3619be18b76b4009484f19b5783"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 318,
+      "report": {
+        "privatePath": ".local/development/p5bshoot494-unit-20261222T044853Z/result.json",
+        "sha256": "8e64d5885597df60a7d74b2656667ae9c00719d187dcbb180a284a1fedae4c17"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T045113Z-9bf043f9df474ceb9e3d0a588417b95f/result.json",
+        "sha256": "3756731270c5f8d5f1df7a079e98d0bbeb770ef55bcf2a20d7264325d0ca4eea"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5bshoot494-attach-result.json",
+        "sha256": "519571df9375648441c6b1ef0269c669a8ce043979fb74563477a312db06680f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T045102Z-fff3faff93fb492d8121d869b895d29a/receipt.json",
+        "sha256": "0ef86a4069000248154117343fd548f3c97331f821c55d429d25f0829215efd4"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T045134Z-c0461f2659194c38bd55e4df47b34b86/result.json",
+        "sha256": "124187bfddfc0d3dc55ee02b08fed63969bfcc54a3359bc5313cca5e891be634"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T045134Z-a6391c6c69ec4b3595b738ea82aa75cc/receipt.json",
+        "sha256": "2d6ed0c367dff38cbc2eccb70b7191c0ee54323c31ce5d3d377367f9ac00700b"
+      }
+    },
+    "BShoot494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5bshoot494-ingress-20261222T045356Z/result.json",
+        "sha256": "c670b398019c965339eb742d85e2c1267fa8db8c5827a88215634c25bc0f1458"
+      },
+      "resultSummary": "PASS - both histories confirm B's two Normal rifles, 2 CP and 0 VP each, and no group selected.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5bshoot494-real-recovery-check.json",
+        "sha256": "a39876aa5fa07ed76202100c5c4835c3bac5aaa6c17635559089c08e9b589781"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T045212Z-6d3a8fa309e746b2912d735b5cf4d17f/receipt.json",
+        "sha256": "16e3eb3435662068fc78457604cba7e3e7e39cf681b6a0f8dce215836a81fbff"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1106,
+    "report": {
+      "privatePath": ".local/development/p5bshoot494-verifier.json",
+      "sha256": "f3d0940d8d921d070aa71e82ab09f1711f003a3ec02d7c1b92bca669519f9c3d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1688,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5bshoot494-code.md",
+      "sha256": "8ba23cd3a3429e7ec34bce598dda44efe288dd72b8874dbfb7fb05e3c8fc0aad"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5bshoot494-req.md",
+      "sha256": "70ac96e46c81d2a350fa38f051e50401e9236358b46a6700d9e9a27dfb6fed2e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-b-shooting-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview1e6eea6": {
+    "runtimeSource": "1e6eea6c52b132e46b2ae2912c91b45d403137ef",
+    "code": {
+      "privatePath": ".local/development/p5bshoot494-initial-1e6eea6/p5bshoot494-code.md",
+      "sha256": "efcc5ac8e3cd8d7bb3a8306559ea40900f6e803af1b1a7b2f370e84da234a663"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5bshoot494-initial-1e6eea6/p5bshoot494-req.md",
+      "sha256": "9f19454b24cbd0b59799a8cf92049536001140530341ac7aa9e2ca5f1dba402a"
+    },
+    "result": "Both reviews requested changes because the helper could bypass A’s decline."
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0. Round-one Normal fire for B’s Scouts against one squad, stopping before ordering. No change to Snap, attack resolution or the default contract. Linux untested.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T045212Z-6d3a8fa309e746b2912d735b5cf4d17f/stderr.log",
+      "sha256": "4bcb5908a8765052cabd6f85fda1783a8cb62c7ad6d8cbcc1fa70c22938b7db1"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

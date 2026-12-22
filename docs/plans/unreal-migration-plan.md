@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 606, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 609, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BSH1 — Declare two Normal Scout rifles on B’s own turn
+
+[PR #151](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/151) merged at 2026-12-22 04:39:43 UTC as `fab8997f989fdc7afb6d3360d5e7d99ca232b7b0`. Branch `codex/p5-b-shooting-494` starts there. Test [B’s Shooting phase](../development/p5-b-shooting-494.md) with opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Recognize B’s eligible Normal Scout rifles after A moved, both opponents declined Fire Overwatch, A ended Shooting and B remained stationary. Preserve A’s own Shooting and the distinct Snap path.
+- [x] Allow B to select and review two distinct eligible rifles against the opposing Scout squad. Clear the selection on refresh or handoff. A waits without firing controls.
+- [x] Confirm the declaration once. Verify both histories show the same two physical rifles and B’s unanswered group decision. Check 2 CP and 0 VP each, ten Scouts placed and four models unplaced.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated B Shooting game.
+- [x] **P5-BSH1-V1 — Check B’s rifles.** Check both viewer headers, A waiting, B’s selection, review, cancellation, refresh and both handoffs with zero accepted actions.
+- [x] **P5-BSH1-V2 — Confirm the declaration.** Verify one committed HTTP 200, both public histories, board, scores and B’s unanswered choice. Check A still waits.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-b-shooting-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Weapon group ordering, attacks and Linux remain open.
+
+### Windows verification
+
+[PR #152](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/152) uses runtime `92ab43e8da7935e08363a3d2922f0b0e69ee3b10` on Windows x64 with UE 5.8.3. Review of `1e6eea6` found that the helper could proceed without A’s Fire Overwatch offer. It now requires that offer in both views, submits the decline once and checks both histories. The regression test covers either or both views missing the offer. Codex verified [all 1688 automated checks and both independent reviews](evidence/2026-12-22-p5bshoot494-native.json) on 2026-12-22 UTC. PASS - both histories confirm B's two Normal rifles, 2 CP and 0 VP each, and no group selected. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,006,129,841 bytes. The executable SHA-256 is `358ed88bc2fe3ec59652b42befbb1173256644cf5292e1b3a94434d06e9813e0`. After the [dedicated game setup](../development/p5-b-shooting-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bshoot494\92ab43e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-BSH1-V1 and P5-BSH1-V2 passed](evidence/2026-12-22-p5bshoot494-visible.json) using Computer Use from 04:56:47 to 04:58:50 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `92ab43e` at checkpoint `d195647` with a separate Core 49.4.0 host. The 1201 × 721 window showed B’s turn in round one. A waited without shooting controls. B had four eligible rifles and one out of range. Inspecting the bearers at (1, 17) and (1, 15.2) highlighted different models. Selecting them in reverse order showed both positions in issued order against A’s Scouts. Cancel kept the draft editable. Refresh and a round trip through the privacy curtain cleared selections with no accepted actions. B reviewed both rifles again and confirmed once. Session showed HTTP 200, one accepted action and a committed command. Two weapon groups remained unanswered. A waited after handoff. Both views showed ten placed models, four unplaced, 2 CP and 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 33 screenshots. No owner retest is required.
 
 ## P4-FRESH4 — Play a five-round Fixed game from Create through the final score
 

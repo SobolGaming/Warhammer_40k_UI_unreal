@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "fab8997f989fdc7afb6d3360d5e7d99ca232b7b0",
+  "criteria": "540fb085b43d76d31511bb883875dd28e3808392",
+  "runtimeSource": "92ab43e8da7935e08363a3d2922f0b0e69ee3b10",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006129841,
+    "executableSha256": "358ed88bc2fe3ec59652b42befbb1173256644cf5292e1b3a94434d06e9813e0",
+    "inventory": {
+      "privatePath": ".local/development/p5bshoot494-outside-copy.json",
+      "sha256": "b30dbe16c9b283f4193c7b0d10030641b59dce25f1a0c37f2ac9a1bf7ed832f6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bshoot494-package-result.json",
+      "sha256": "e54b1084f79f2c2e1607477e94f63868bb5afad6b94114ee2396a7f258dfdc77"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d1956472f69047f81d71362d2465bbf5dfc57866",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5bshoot494-visible-20261222T045647Z-25fc1290ffee4cc2bb08b66cc8dafded/result.json",
+    "sha256": "a3bf6acbc2c1db88c315b085d130fcf3443c0a8f71066661f9acd865c6708282"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T04:56:47.5064752Z",
+    "finishedUtc": "2026-12-22T04:58:50.0669250Z",
+    "gameLifetimeSeconds": 120.2633774,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 33,
+    "index": {
+      "privatePath": ".local/development/p5bshoot494-visible-captures/index.json",
+      "sha256": "926aec3dc0854f9c44ec13ee8a1a0313008dc1a2925db26e9515a8b75e9d63ef"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5bshoot494-screen-verify.json",
+    "sha256": "f3601e7d07ab05d1243bbccf761e657563aa7a7b7872c17319197390fee41749"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5bshoot494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T04:58:52.5409291Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5bshoot494-visible-20261222T045647Z-25fc1290ffee4cc2bb08b66cc8dafded/native.log",
+    "sha256": "e677ba2373c669f988d0f701f4c9fcff563aa58002959e417869d2a79accd4b4"
+  },
+  "closeMarkers": 1,
+  "P5-BSH1-V1": "The 1201 × 721 window showed B’s turn in round one. A waited without shooting controls. B had four eligible rifles and one out of range. Inspecting the bearers at (1, 17) and (1, 15.2) highlighted different models. Selecting them in reverse order showed both positions in issued order against A’s Scouts. Cancel kept the draft editable. Refresh and a round trip through the privacy curtain cleared selections with no accepted actions.",
+  "P5-BSH1-V2": "B reviewed both rifles again and confirmed once. Session showed HTTP 200, one accepted action and a committed command. Two weapon groups remained unanswered. A waited after handoff. Both views showed ten placed models, four unplaced, 2 CP and 0 VP each.",
+  "limits": "Windows x64, opt-in Core 49.4.0. Round-one Normal fire for B’s Scouts against one squad, stopping before ordering. No change to Snap, attack resolution or the default contract. Linux untested."
+}

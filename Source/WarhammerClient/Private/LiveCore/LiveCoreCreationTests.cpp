@@ -2279,11 +2279,13 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game);
-bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault);
+bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game,
+    bool bAssault, bool bSecondTurn);
 FString DeclarationWire(const TSharedPtr<FJsonObject>& Root);
 }
 
-static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShootingOffer::EInPhaseSquad Mode)
+static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShootingOffer::EInPhaseSquad Mode,
+    bool bSecondTurn = false)
 {
     const bool bInPhase = Mode != FLiveCoreShootingOffer::EInPhaseSquad::None;
     const bool bAssault = Mode == FLiveCoreShootingOffer::EInPhaseSquad::Assault;
@@ -2291,8 +2293,9 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
     namespace Wire = Warhammer::Migration::E01;
     FString Legacy, Id;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id)) { return false; }
-    const TCHAR* Viewer = bInPhase ? TEXT("player-a") : TEXT("player-b");
-    if (!bInPhase) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
+    const bool bViewerB = !bInPhase || bSecondTurn;
+    const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
+    if (bViewerB) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
     FString Active = Legacy.Replace(TEXT("49.3.0"), TEXT("49.4.0"));
     Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
         TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
@@ -2300,7 +2303,8 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic Scout session metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
-    if (!(bInPhase ? LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, Game, bAssault) : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
+    if (!(bInPhase ? LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, Game, bAssault, bSecondTurn)
+                    : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const FString Projection = LiveCoreDeclarationTest::DeclarationWire(Root);
     FScopedOpenCredentials Credentials;
@@ -2318,7 +2322,8 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
         const auto Offer = State.Shooting;
         FLiveCoreShootingReview Review;
         if (!Test.TestTrue(TEXT("Current Scout selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap != bInPhase && Offer->InPhaseSquad == Mode &&
-            !Review.Confirm(*Client) && Review.Begin(Offer, {4}))) { return false; }
+            Offer->ViewerId.Equals(Viewer, ESearchCase::CaseSensitive) && !Review.Confirm(*Client) &&
+            Review.Begin(Offer, bSecondTurn ? TArray<int32>{1, 0} : TArray<int32>{4}))) { return false; }
         if (Reply == EReply::Transport)
         {
             const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
@@ -2404,6 +2409,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadReceiptsTest,
 bool FLiveCoreNormalSquadReceiptsTest::RunTest(const FString& Parameters)
 {
     return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::Normal);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondTurnSquadReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.SecondTurnSquadReceipts494", CreationFlags)
+bool FLiveCoreSecondTurnSquadReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::Normal, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultSquadReceiptsTest,
