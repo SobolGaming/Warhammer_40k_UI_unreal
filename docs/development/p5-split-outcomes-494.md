@@ -2,14 +2,6 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
-## Verified Windows copy
-
-The whole Windows x64 Development package has 50 files and 1,009,680,903 bytes. The executable SHA-256 is `068b1a55150b5c47838fb7ff0920745272744925904f85d8d8e78ebeb7130adc`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
-
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5splitend494\80326c5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
-
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -104,13 +96,24 @@ $exe = (Get-Content -LiteralPath ./.local/p5splitend494-client-executable.txt -R
 ## P5-MATRIX4-V1 — Resolve Scouts first
 
 1. Open as B at the target order choice. Verify round two, B’s turn, 14 placed models, 4 CP and 0 VP each. Submit the second option once for **CORE Intercessor-like Infantry**. Verify Session shows an accepted and committed command with HTTP 200.
-2. Refresh and check the unanswered hit. Hand off to A, verify the privacy curtain and waiting state, then return to B. Keep the hit by declining the stratagem. Wait for each new revision. Keep each further roll. Follow Core’s acting player. If A is asked to choose a model, choose the first issued option. Do not spend CP.
+2. Refresh and check the unanswered hit. Hand off to A, verify the privacy curtain and waiting state, then return to B. Keep the hit by declining the stratagem. Wait for each new revision. Keep each further roll for the Scouts. Stop at the first hit of the second rifle for the history check below. Follow Core’s acting player. If A is asked to choose a model, choose the first issued option. Do not spend CP.
 
 ## P5-MATRIX4-V2 — Finish both attacks
 
-1. Core resolves the other target automatically after the first rifle finishes. No second order or weapon group choice should be needed. Continue to decline each Command Re-roll and pick the first offered defender on any allocation. Each rifle has two hit dice. Later choices depend on the rolls. Some choices have generic labels. Do not respond to a different request.
-2. At round three check that B waits and A can choose among three units to move. Inspect the Scouts and Deep Strike for any damage. Check 5 CP and 0 VP each. Leave Movement unanswered.
-3. Close normally and run the following in terminal 2. Verify both histories agree on target order, rolls, damage and scores. Stop the host with Enter in terminal 1.
+1. Core resolves the other target automatically after the first rifle finishes. No second order or weapon group choice should be needed. At the second rifle’s first unanswered hit for B, open a fresh PowerShell 7 terminal 3. Run this once before responding. Supply the private receipt path printed by terminal 2. This reads each player’s public history before the start of the attack falls outside Core’s replay window. Keep all nine files private.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receipt = Read-Host 'Local receipt path from terminal 2'
+& ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_split_end494.py --second $receipt
+if ($LASTEXITCODE) { throw 'Stop before the second rifle and check the histories.' }
+```
+
+2. Continue to decline each Command Re-roll and pick the first offered defender on any allocation. Each rifle has two hit dice. Later choices depend on the rolls. Some choices have generic labels. Do not respond to a different request.
+3. At round three check that B waits and A can choose among three units to move. Inspect the Scouts and Deep Strike for any damage. Check 5 CP and 0 VP each. Leave Movement unanswered.
+4. Close normally and run the following in terminal 2. Verify both histories agree on target order, rolls, damage and scores. Stop the host with Enter in terminal 1.
 
 ```powershell
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_split_end494.py --verify $receiptPath

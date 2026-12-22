@@ -1,9 +1,10 @@
 """Finish both rifles in B's split declaration on Core 49.4.0.
 
 Run --prepare once with a fresh absolute .local/p4match494-<32 lowercase
-hex>.json path on the dedicated 127.0.0.1:19159 host. Keep all eight
+hex>.json path on the dedicated 127.0.0.1:19159 host. Keep all nine
 receipts private. Choose Scouts first, decline every Command Re-roll and
-use A's first offered allocation whenever asked. Run --verify before A
+use A's first offered allocation whenever asked. Run --second at the
+second rifle's first unanswered hit and --verify before A
 chooses a round-three Movement unit. Only --prepare sends commands.
 """
 
@@ -99,13 +100,69 @@ def history(viewer, old, checkpoint, view, events, first):
     return facts
 
 
+def second_file(path):
+    file = path.with_suffix(".second-rifle.json")
+    require(file.resolve() == file and not file.is_symlink(), "invalid second rifle receipt path")
+    return file
+
+
+def boundary(old, checkpoint, row, events):
+    # At this point Core has automatically chosen the last target and its
+    # only group. Both hit dice are public and the first is unanswered.
+    require(10 < len(events) <= 128 and isinstance(events, list)
+            and row["viewer"] == old["viewer"] and row["revision"] == old["revision"] + len(events)
+            and row["cursor"].strip() and row["cursor"] != old["cursor"] and len(row["cursor"]) <= 2048
+            and all(type(e["sequence_number"]) is int and e["sequence_number"] == i
+                    for i, e in enumerate(events, old["revision"] + 1)), "invalid first interval")
+    same(digest([old, checkpoint["snapshot"], events[:3]]), checkpoint["history"], "wrong declaration")
+    kinds = [event["event_type"] for event in events]
+    end = "attack_sequence_models_attacked"
+    require(kinds.count(end) == 1 and kinds[-10:] == [
+        end, *snap.AUTO, *snap.AUTO, "dice_rolled", "dice_rolled", "decision_requested"
+    ], "expected first hit on the second rifle")
+    requested = events[-1]["payload"]
+    require(requested["actor_id"] == B and requested["decision_type"] == resolve.order.REROLL
+            and row["decision"] == digest(requested) and row["vp"] == old["vp"]
+            and row["roster"] == old["roster"] and row["cp"] == old["cp"]
+            and row["used"] == old["used"] + opening.identities(events), "incorrect second rifle boundary")
+    return [events[-3]["payload"]["total"], events[-2]["payload"]["total"]]
+
+
+def second(path):
+    session, reply, pages = resolve.checkpoint(path, "verify")
+    file = second_file(path)
+    require(not file.exists(), "second rifle already recorded")
+    saved, dice = {}, {}
+    for viewer in matrix.PLAYERS:
+        old = reply["pages"][viewer]
+        row, view, events = matrix.snapshot(session, viewer, old, resolve.order.REROLL)
+        dice[viewer] = boundary(old, pages[viewer], row, events)
+        same(matrix.fresh.decision(view["pending_decision"]), events[-1]["payload"], "wrong pending hit")
+        saved[viewer] = dict(row=row, events=events, checksum=digest([old, row, events]))
+    same(dice[A], dice[B], "different second rifle dice")
+    opening.save(file, saved)
+    print("Both player histories recorded through the first unanswered hit on the second rifle.")
+
+
 def verify(path, first=SCOUTS):
     session, reply, pages = resolve.checkpoint(path, "verify")
+    file = second_file(path)
+    # Short histories can still be checked from the declaration in one
+    # interval. Never ignore an existing checkpoint or a server resync.
+    saved = opening.read(file, 16 * 1024 * 1024) if file.exists() else None
+    if saved is not None:
+        require(set(saved) == set(matrix.PLAYERS), "missing player history")
     facts = {}
     for viewer in matrix.PLAYERS:
         old = reply["pages"][viewer]
-        _, view, events = matrix.snapshot(session, viewer, old, match.first.UNIT)
-        facts[viewer] = history(viewer, old, pages[viewer], view, events, first)
+        start, prefix = old, []
+        if saved is not None:
+            part = saved[viewer]
+            start, prefix = part["row"], part["events"]
+            same(digest([old, start, prefix]), part["checksum"], "changed second rifle receipt")
+            boundary(old, pages[viewer], start, prefix)
+        _, view, events = matrix.snapshot(session, viewer, start, match.first.UNIT)
+        facts[viewer] = history(viewer, old, pages[viewer], view, prefix + events, first)
     same(facts[A], facts[B], "players disagree on order, rifle, dice, allocation or damage")
     return facts[A]
 
@@ -113,13 +170,16 @@ def verify(path, first=SCOUTS):
 def main(argv=None):
     parser = opening.Parser(description=__doc__, allow_abbrev=False)
     modes = parser.add_mutually_exclusive_group(required=True)
-    for name in ("prepare", "verify"):
+    for name in ("prepare", "second", "verify"):
         modes.add_argument("--" + name, type=Path, action="append")
     stage, paths = next((k, v) for k, v in vars(parser.parse_args(argv)).items() if v is not None)
     require(len(paths) == 1, "expected one private receipt")
     path, = paths
     if stage == "prepare":
         resolve.main(["--prepare", str(path)])
+        return
+    if stage == "second":
+        second(path)
         return
     facts = verify(path)
     choices = 45 + sum(len(row["dice"]) + row["allocations"] for row in facts)

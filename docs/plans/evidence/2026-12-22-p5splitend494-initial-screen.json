@@ -1,0 +1,34 @@
+{
+  "tester": "Codex with Computer Use",
+  "dateUtc": "2026-12-22",
+  "status": "FAILED",
+  "runtimeSource": "80326c5eb7637330ab5fbc6362195e4a462b2756",
+  "launchCheckpoint": "95f61fa012b2abd12fa31e1454614e73004b3e7b",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "executableSha256": "068b1a55150b5c47838fb7ff0920745272744925904f85d8d8e78ebeb7130adc",
+  "launch": {
+    "privatePath": ".local/development/p5splitend494-visible-20261222T112824Z-c5cce0e388614111935e979444d5dd09/result.json",
+    "sha256": "a445533a2f00b3411f68112eb431a581805a2b62a1930d15d3a4139bb28fb021"
+  },
+  "captures": 47,
+  "index": {
+    "privatePath": ".local/development/p5splitend494-visible-captures/index.json",
+    "sha256": "b77843b4254478f64ae8723d7211fd8b7517776d5510d5993cf0aaa49862223b"
+  },
+  "result": "P5 Normal volley failed - wrong or incomplete player history",
+  "observedIntervals": {
+    "A": [
+      375,
+      513
+    ],
+    "B": [
+      367,
+      505
+    ]
+  },
+  "hostStop": {
+    "privatePath": ".local/development/p5splitend494-initial-80326c5/p5splitend494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  }
+}

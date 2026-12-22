@@ -125,6 +125,75 @@ class SplitEndTests(unittest.TestCase):
                 patch.dict(Journal.outcomes, {SCOUTS: scouts, DEEP: deep}):
             self.pages = {p: Journal(p, match.prior.fixture(p)).pages for p in PLAYERS}
 
+    def split_pages(self):
+        # The original two-casualty test spans 143 visible events. Simulate
+        # a real retention boundary with viewer-specific cursors.
+        for player in PLAYERS:
+            meta, envelope, _ = deepcopy(self.pages[player]["order"])
+            tail = self.pages[player]["verify"][2]
+            prefix = deepcopy(tail)
+            rows = tail["events"]
+            cut = next(i for i, row in enumerate(rows) if row["event_type"] == "attack_sequence_models_attacked") + 10
+            self.assertLessEqual(cut, 128)
+            self.assertLessEqual(len(rows) - cut, 128)
+            prefix["events"], tail["events"] = rows[:cut], rows[cut:]
+            request = rows[cut - 1]["payload"]
+            cursor = player + "-second"
+            revision = prefix["from_revision"] + cut
+            state = check.digest(cursor)
+            for page in meta, envelope:
+                page.update(session_revision=revision, event_cursor=cursor, projection_state_hash=state)
+            meta["lifecycle_status"].update(pending_request_id=request["request_id"], decision_type=request["decision_type"])
+            view = envelope["projection"]
+            view["projection_state_hash"] = state
+            view["pending_decision"].update(deepcopy(request))
+            prefix.update(to_revision=revision, next_cursor=cursor, projection_state_hash=state)
+            tail.update(from_revision=revision, supplied_cursor=cursor)
+            self.pages[player]["second"] = (meta, envelope, prefix)
+
+    def test_checkpoint_across_retention_limit(self):
+        self.prepare()
+        self.assertGreater(len(self.pages[A]["verify"][2]["events"]), 128)
+        self.split_pages()
+        self.assertIn("unanswered hit", self.observe("second"))
+        file = check.second_file(self.path)
+        original = file.read_bytes()
+        with self.assertRaises(SystemExit):
+            self.observe("second")
+        for _ in range(2):
+            self.assertIn("59 decisions", self.observe("verify"))
+        self.assertEqual(original, file.read_bytes())
+        self.sent.assert_called_once()
+
+    def test_checkpoint_cannot_hide_resync_or_wrong_boundary(self):
+        self.prepare()
+        self.split_pages()
+        page = self.pages[B]["second"][2]
+        self.reject("second", [(page, "resync_required", True), (page, "has_more", True),
+                               (page["events"][-10], "event_type", "extra"),
+                               (page["events"][-1]["payload"], "request_id", "wrong")])
+        self.assertFalse(check.second_file(self.path).exists())
+        self.observe("second")
+        tail = self.pages[A]["verify"][2]
+        self.reject("verify", [(tail, "resync_required", True), (tail, "supplied_cursor", "wrong"),
+                               (tail, "from_revision", tail["from_revision"] + 1),
+                               (tail["events"][0]["payload"]["request"], "request_id", "wrong")])
+
+    def test_checkpoint_cannot_swap_players_or_skip_initial_rolls(self):
+        self.prepare()
+        self.split_pages()
+        self.observe("second")
+        file = check.second_file(self.path)
+        original = json.loads(file.read_bytes())
+        for changed in ({A: original[B], B: original[A]}, {A: original[A]}, {}):
+            file.write_text(json.dumps(changed))
+            with self.assertRaises(SystemExit):
+                self.observe("verify")
+        original[A]["events"][7]["payload"]["total"] = 99
+        file.write_text(json.dumps(original))
+        with self.assertRaisesRegex(SystemExit, "changed second rifle receipt"):
+            self.observe("verify")
+
     def test_both_casualties_and_repeated_verification(self):
         self.prepare()
         saved = {p: p.read_bytes() for p in self.path.parent.glob("*.json")}
