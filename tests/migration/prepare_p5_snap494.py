@@ -71,10 +71,10 @@ def read_view(session, viewer, old):
     return row, view, events
 
 
-def sight(p, model, candidate, targets, counts):
+def sight(p, model, candidate, targets, counts, *, visible=True):
     los = candidate["line_of_sight_witness"]
     records = los["model_records"]
-    require(los["observer_model_id"] == model and los["unit_visible"] is True
+    require(los["observer_model_id"] == model and los["unit_visible"] is visible
             and los["los_cache_key"] == p["visibility_cache_key"]
             and los["ruleset_descriptor_hash"] == p["ruleset_descriptor_hash"]
             and len(records) == len(targets) and set(los["target_model_ids"]) == set(targets)

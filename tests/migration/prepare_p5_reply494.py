@@ -92,24 +92,24 @@ def current(session, actor, kind, option, last, seen):
     return revision, view, key
 
 
-def arrival(proposal, unit):
+def arrival(proposal, unit, points=match.POINTS):
     kind = fresh.RESERVES[unit]
     context = proposal["context"]
     ids = context["model_instance_ids"]
     require(proposal["unit_instance_id"] == unit and proposal["placement_kinds"] == [kind]
             and proposal["proposal_kind"] == kind + "_placement" and proposal["battle_round"] == 2
             and proposal["phase"] == "movement" and context["component_unit_instance_ids"] == [unit]
-            and len(ids) == len(set(ids)) == len(match.POINTS[unit]) and all(m.strip() for m in ids),
+            and len(ids) == len(set(ids)) == len(points[unit]) and all(m.strip() for m in ids),
             "wrong reserve arrival")
     owner = dict(player_id=A, army_id=fresh.ARMY[A], unit_instance_id=unit)
     models = [dict(owner, model_instance_id=model, pose=layout.pose(x, y, 0))
-              for model, (x, y) in zip(ids, match.POINTS[unit], strict=True)]
+              for model, (x, y) in zip(ids, points[unit], strict=True)]
     return dict(proposal_request_id=proposal["request_id"], proposal_kind=proposal["proposal_kind"],
                 placement_kind=proposal["placement_kinds"][0], unit_instance_id=unit,
                 attempted_placement=dict(owner, model_placements=models))
 
 
-def proposal_body(view, actor, kind, previous, selected):
+def proposal_body(view, actor, kind, previous, selected, points=match.POINTS):
     request, p = view["pending_decision"], view["pending_proposal"]
     matrix.same(request["payload"]["proposal_request"], p, "wrong proposal copy")
     require([o["option_id"] for o in request["options"]] == [ow.SUBMIT]
@@ -144,23 +144,24 @@ def proposal_body(view, actor, kind, previous, selected):
     if kind == fresh.MOVE:
         return layout.move(view, previous)["payload"]
     require(kind == match.PLACE, "unexpected proposal")
-    return arrival(p, selected)
+    return arrival(p, selected, points)
 
 
-def play(session, path, deadline):
+def play(session, path, deadline, points, readers):
     last, seen = {}, set()
     previous = selected = None
     for count in range(44):
         require(monotonic() < deadline, "setup timed out")
         if count in CHECKPOINTS:
             reader, stage = CHECKPOINTS[count]
-            reader.main(["--" + stage, str(path)])
+            read = readers.get(stage, reader.main)
+            read(["--" + stage, str(path)])
         if count == 43:
             return
         actor, kind, option = STEPS[count]
         revision, view, key = current(session, actor, kind, option, last, seen)
         if option is None:
-            payload = proposal_body(view, actor, kind, previous, selected)
+            payload = proposal_body(view, actor, kind, previous, selected, points)
             submission = dict(submission_kind="parameterized_payload", payload=payload)
         else:
             require(view["pending_proposal"] is None, "unexpected proposal with a finite option")
@@ -174,7 +175,7 @@ def play(session, path, deadline):
         previous = key
 
 
-def main(argv=None):
+def main(argv=None, *, points=match.POINTS, readers=None):
     parser = opening.Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--prepare", type=Path, action="append", required=True)
     paths = parser.parse_args(argv).prepare
@@ -194,7 +195,7 @@ def main(argv=None):
     # The original reader binds every checkpoint to this one freshly created game.
     os.environ[match.VARIABLE] = session
     try:
-        play(session, path, deadline)
+        play(session, path, deadline, points, readers or {})
     finally:
         del os.environ[match.VARIABLE]
 

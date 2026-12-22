@@ -657,6 +657,17 @@ struct FLiveCoreShot
     FString WargearId;
     FString WeaponName;
     FString UnavailableReason;
+    // In a split offer the reasons are independent for the two targets.
+    FString SecondUnavailableReason;
+};
+
+struct FLiveCoreRifleTarget
+{
+    int32 WeaponIndex = INDEX_NONE;
+    FString TargetId;
+
+    bool Matches(int32 Index, const FString& UnitId) const
+    { return WeaponIndex == Index && TargetId.Equals(UnitId, ESearchCase::CaseSensitive); }
 };
 
 struct FLiveCoreMeleeProfile
@@ -712,6 +723,15 @@ struct FLiveCoreShootingOffer
     FString SnapGameId;
     FString SquadGameId;
     TArray<FLiveCoreShot> Weapons;
+    // Only B's second-round Normal reply can offer two eligible enemy units.
+    FString SecondTargetUnitId;
+    struct FPlacedMember
+    {
+        FString Id, UnitId;
+        FVector Position;
+        double Facing;
+    };
+    TArray<FPlacedMember> SightBoard;
     // Targets for which every issued rifle carries Core's out_of_range code.
     // A partial exclusion stays on the individual rifle in Weapons.
     TArray<FString> OutOfRangeTargetIds;
@@ -728,9 +748,12 @@ struct FLiveCoreShootingOffer
         return IsInPhaseSquad() ? 5 : MaxEligibleWeapons;
     }
     bool UsesExplicitSelection() const { return UsesScoutRifles() || EligibleCount > 1; }
+    bool UsesSplitFire() const { return !SecondTargetUnitId.IsEmpty(); }
+    bool CanTarget(int32 WeaponIndex, const FString& TargetId) const;
+    bool ToggleTarget(TArray<FLiveCoreRifleTarget>& Selected, int32 WeaponIndex, const FString& TargetId) const;
     bool ToggleSelection(TArray<int32>& Selected, int32 Index) const
     {
-        if (!UsesExplicitSelection() || !HasSupportedEligibleCount() || !Weapons.IsValidIndex(Index) ||
+        if (UsesSplitFire() || !UsesExplicitSelection() || !HasSupportedEligibleCount() || !Weapons.IsValidIndex(Index) ||
             !Weapons[Index].UnavailableReason.IsEmpty()) { return false; }
         if (!Selected.Remove(Index)) { Selected.Add(Index); }
         return true;
@@ -744,26 +767,8 @@ struct FLiveCoreShootingOffer
     }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
 
-    bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count) const
-    {
-        if (UsesScoutRifles())
-        {
-            if (bOverwatchSnap == IsInPhaseSquad() || EligibleIndex != INDEX_NONE ||
-                Weapons.Num() != 5 || bRangerRifle || (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
-            int32 Available = 0;
-            for (const auto& Rifle : Weapons)
-            {
-                if (Rifle.UnavailableReason.IsEmpty()) { ++Available; }
-                else if (!Rifle.UnavailableReason.Equals(TEXT("out_of_range"), ESearchCase::CaseSensitive)) { return false; }
-            }
-            if (Available != EligibleCount) { return false; }
-            if (bOverwatchSnap && Intent != ELiveCoreShootingChoice::Fire) { return false; }
-        }
-        if (!HasSupportedEligibleCount() || Count > EligibleCount) { return false; }
-        // Only explicit Hold Fire can send an empty in-phase declaration.
-        return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
-            Intent == ELiveCoreShootingChoice::Fire && Count > 0;
-    }
+    bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count,
+        const TArray<FLiveCoreRifleTarget>& Targets = {}) const;
 
     FString WeaponLabel(int32 Index) const
     {
@@ -1203,7 +1208,8 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
 FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer& Offer, const FString& CommandId, int32 Index);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
-    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
+    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire,
+    const TArray<FLiveCoreRifleTarget>& Targets = {});
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 bool CanReviewPledge(const FLiveCoreState& State);
 bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
@@ -1297,7 +1303,8 @@ public:
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
-        ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
+        ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire,
+        const TArray<FLiveCoreRifleTarget>& Targets = {});
     bool DeclineStratagem(const FLiveCoreDeclineOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,

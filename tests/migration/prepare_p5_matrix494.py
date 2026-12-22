@@ -32,7 +32,7 @@ def require(ok, reason):
         raise SystemExit(f"P5 Normal matrix failed - {reason}")
 
 
-def snapshot(session, viewer, old, final):
+def snapshot(session, viewer, old, kind):
     meta = fresh.get(viewer, f"/sessions/{session}")
     ow.metadata(meta, session, viewer)
     same(meta["visibility"], dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
@@ -50,8 +50,9 @@ def snapshot(session, viewer, old, final):
             and view["projection_schema"] == "game-view-v14-viewer-identities" and view["viewer_role"] == "player"
             and view["viewer_player_id"] == viewer and view["player_ids"] == list(PLAYERS),
             "wrong player, session, cursor or projection")
-    turn = match.turn(view["game_id"], "a3" if final else "b2")
-    phase, kind = ("movement", match.first.UNIT) if final else ("shooting", late.DECLARE)
+    movement = kind == match.first.UNIT
+    turn = match.turn(view["game_id"], "a3" if movement else "b2")
+    phase = "movement" if movement else "shooting"
     fields(view, dict(turn, stage="battle", current_battle_phase=phase, current_setup_step=None,
            nested_interaction_requests=[], public_stratagem_use_records=[]), "wrong battle state")
     request = view["pending_decision"]
@@ -60,7 +61,8 @@ def snapshot(session, viewer, old, final):
             and status["decision_type"] == request["decision_type"] == kind
             and status["pending_request_id"] == request["request_id"] and request["request_id"].strip()
             and request["schema_version"] == "decision-request-view-v6-viewer-identities"
-            and request["is_parameterized"] is (not final) and (view["pending_proposal"] is None) is final,
+            and request["is_parameterized"] is (kind == late.DECLARE)
+            and (view["pending_proposal"] is None) is (kind != late.DECLARE),
             "wrong pending choice")
     require(digest(view["public_victory_point_ledgers"]) == old["vp"], "changed victory points")
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=view["projection_state_hash"],
@@ -131,7 +133,7 @@ def change_turn(queue, current, following, old, view, units):
     return request
 
 
-def rifles(proposal, models, units):
+def rifles(proposal, models, units, target_counts):
     weapons = {w["weapon_instance_id"]: w for w in proposal["available_weapons"]}
     candidates = proposal["target_candidates"]
     pairs = {(c["weapon_instance_id"], c["target_unit_instance_id"]) for c in candidates}
@@ -139,7 +141,7 @@ def rifles(proposal, models, units):
             and {w["model_instance_id"] for w in weapons.values()} == set(units[UNIT])
             and len(candidates) == 15 and pairs == {(key, unit) for key in weapons for unit in match.UNITS[A]},
             "expected all fifteen distinct rifle-target pairs")
-    facts = {}
+    facts = {target: {} for target in target_counts}
     for candidate in candidates:
         key, target = candidate["weapon_instance_id"], candidate["target_unit_instance_id"]
         w = weapons[key]
@@ -161,23 +163,27 @@ def rifles(proposal, models, units):
                required_weapon_ability_selections=[], visibility_cache_key=proposal["visibility_cache_key"]),
                "wrong weapon or visibility")
         point = models[model]["pose"]["position"]
-        counts = reply.COUNTS[(point["x_inches"], point["y_inches"])] if target == TARGET else None
+        counts = target_counts[target][(point["x_inches"], point["y_inches"])] if target in target_counts else None
         if counts is None:
             fields(candidate, dict(is_legal=False, violation_code="out_of_range", observer_model_id=None,
                    shooting_types=[], targeting_rule_ids=[], line_of_sight_witness=None, target_visible_model_ids=[],
                    target_in_range_model_ids=[]), "expected a Core out-of-range exclusion")
+        elif not counts[0]:
+            late.blocked(proposal, model, candidate, units[target], counts)
         else:
             fields(candidate, dict(is_legal=True, violation_code=None, observer_model_id=model, shooting_types=["normal"]),
                    "wrong Normal rifle availability")
             require(candidate["targeting_rule_ids"] in ([], ["core-rules:benefit-of-cover"]), "wrong targeting rules")
-            snap.sight(proposal, model, candidate, units[TARGET], counts)
-            facts[model] = [profile, sorted(candidate["target_visible_model_ids"]),
-                            sorted(candidate["target_in_range_model_ids"]), candidate["targeting_rule_ids"]]
-    require(len(facts) == 4, "expected four eligible rifles against the Scouts")
+            snap.sight(proposal, model, candidate, units[target], counts)
+            facts[target][model] = [profile, sorted(candidate["target_visible_model_ids"]),
+                                    sorted(candidate["target_in_range_model_ids"]), candidate["targeting_rule_ids"]]
+    for target, rows in target_counts.items():
+        expected = sum(bool(row and row[0]) for row in rows.values())
+        require(len(facts[target]) == expected, "wrong number of eligible rifles for target")
     return facts
 
 
-def declaration(queue, turn, view, units):
+def declaration(queue, turn, view, units, target_counts):
     phase = dict(turn, phase="shooting")
     issued = take(queue, "decision_requested")
     match.shooting(issued, turn)
@@ -210,10 +216,10 @@ def declaration(queue, turn, view, units):
     reply.matrix(request, UNIT, [ow.SUBMIT], finite=False)
     same(take(queue, "shooting_declaration_requested"), dict(offer, available_weapon_count=5,
          target_candidate_count=15, visibility_cache_key=proposal["visibility_cache_key"]), "wrong declaration notice")
-    return rifles(proposal, view["battlefield_view"]["authoritative"]["models_by_id"], units)
+    return rifles(proposal, view["battlefield_view"]["authoritative"]["models_by_id"], units, target_counts)
 
 
-def end_and_reply(queue, old, view, units, current, following):
+def end_and_reply(queue, old, view, units, current, following, target_counts):
     request = queue[0]["payload"]["request"]
     phase = dict(current, phase="shooting")
     done = dict(phase, skipped_unit_ids=SKIPPED, phase_body_status="shooting_phase_complete")
@@ -230,39 +236,46 @@ def end_and_reply(queue, old, view, units, current, following):
     same(take(queue, "battle_phase_completed"), dict(following, completed_phase="movement", next_phase="shooting",
          phase_body_status="move_units_complete"), "wrong Movement transition")
     opening.window(queue, following, "start_phase", "shooting", seen)
-    return declaration(queue, following, view, units)
+    return declaration(queue, following, view, units, target_counts)
 
 
-def accept(queue, phase):
-    recorded = take(queue, "decision_recorded")
+def accepted_pools(queue, phase, recorded, choices):
     request, result = recorded["request"], recorded["result"]
     proposal = request["payload"]["proposal_request"]
     # The opening event digest binds this proposal to the validated 15-pair offer.
-    shot, = result["payload"]["declarations"]
-    key = shot["weapon_instance_id"]
-    weapon, = (w for w in proposal["available_weapons"] if w["weapon_instance_id"] == key)
-    candidate, = (c for c in proposal["target_candidates"]
-                  if c["weapon_instance_id"] == key and c["target_unit_instance_id"] == TARGET)
-    require(candidate["is_legal"] is True and candidate["shooting_types"] == ["normal"], "ineligible rifle")
-    expected = dict(attacker_model_instance_id=weapon["model_instance_id"], weapon_instance_id=key,
-                    weapon_profile_id=snap.RIFLE, wargear_id=weapon["wargear_id"], target_unit_instance_id=TARGET,
+    shots, pools = [], []
+    for key, target in choices:
+        weapon, = (w for w in proposal["available_weapons"] if w["weapon_instance_id"] == key)
+        candidate, = (c for c in proposal["target_candidates"]
+                      if c["weapon_instance_id"] == key and c["target_unit_instance_id"] == target)
+        require(candidate["is_legal"] is True and candidate["shooting_types"] == ["normal"], "ineligible rifle")
+        shot = dict(attacker_model_instance_id=weapon["model_instance_id"], weapon_instance_id=key,
+                    weapon_profile_id=snap.RIFLE, wargear_id=weapon["wargear_id"], target_unit_instance_id=target,
                     shooting_type="normal", selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None,
                     firing_deck_source_model_instance_id=None)
+        keys = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier", "targeting_rule_ids")
+        shots.append(shot)
+        pools.append(dict(shot, **{k: candidate[k] for k in keys}, weapon_profile=weapon["weapon_profile"], attacks=2,
+                          weapon_selection_context=candidate["weapon_ability_selection_context"]))
     keys = ("proposal_kind", "battle_round", "unit_instance_id", "source_decision_request_id",
             "source_decision_result_id", "visibility_cache_key")
     body = dict({k: proposal[k] for k in keys}, proposal_request_id=request["request_id"], player_id=B,
-                firing_deck_selection=None, declarations=[expected])
+                firing_deck_selection=None, declarations=shots)
     ids = dict(request_id=request["request_id"], result_id=result["result_id"])
     same(result, dict(ids, actor_id=B, decision_type=late.DECLARE, selected_option_id=ow.SUBMIT, payload=body),
          "wrong rifle, bearer or target in declaration")
     history = dict(ids, player_id=B, active_player_id=B, phase="shooting", battle_round=2, unit_instance_id=UNIT)
-    keys = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier", "targeting_rule_ids")
-    pool = dict(shot, **{k: candidate[k] for k in keys}, weapon_profile=weapon["weapon_profile"], attacks=2,
-                weapon_selection_context=candidate["weapon_ability_selection_context"])
     same(take(queue, "shooting_declaration_accepted"), dict(phase, **ids, unit_instance_id=UNIT,
          proposal_request_id=request["request_id"], visibility_cache_key=body["visibility_cache_key"],
-         phase_body_status="declaration_accepted", attack_pools=[pool], ranged_attack_history_record=history,
+         phase_body_status="declaration_accepted", attack_pools=pools, ranged_attack_history_record=history,
          one_shot_weapon_use_records=[], ineligible_unit_instance_ids=[]), "wrong accepted attack pool")
+    return pools
+
+
+def accept(queue, phase):
+    recorded = take(queue, "decision_recorded")
+    shot, = recorded["result"]["payload"]["declarations"]
+    pool, = accepted_pools(queue, phase, recorded, [(shot["weapon_instance_id"], TARGET)])
     sequence = queue[0]["payload"]["payload"]["sequence_id"]
     require(sequence.strip(), "missing attack sequence")
     for kind in (snap.RESOLVE, snap.GROUP):
@@ -506,8 +519,8 @@ def finish(queue, old, view, current, following):
                 wounds=wounds, lost=sum(2 - n for n in wounds.values()))
 
 
-def reply_receipt(previous, current):
-    require(set(current) == {"stage", "previous", "pages"} and current["stage"] == "reply"
+def reply_receipt(previous, current, stage="reply"):
+    require(set(current) == {"stage", "previous", "pages"} and current["stage"] == stage
             and current["previous"] == digest(previous) and set(current["pages"]) == set(PLAYERS), "wrong reply chain")
     for viewer, row in current["pages"].items():
         old = previous["pages"][viewer]
@@ -525,11 +538,11 @@ def reply_receipt(previous, current):
                 "wrong reply count or repeated identity")
 
 
-def observe(session, previous, final):
+def observe(session, previous, final, *, target_counts=None, stage="reply"):
     pages, facts = {}, {}
     for viewer in PLAYERS:
         old = previous["pages"][viewer]
-        row, view, events = snapshot(session, viewer, old, final)
+        row, view, events = snapshot(session, viewer, old, match.first.UNIT if final else late.DECLARE)
         game = view["game_id"]
         current = match.turn(game, "b2" if final else "a2")
         following = match.turn(game, "a3" if final else "b2")
@@ -539,23 +552,19 @@ def observe(session, previous, final):
             facts[viewer] = finish(queue, old, view, current, following)
         else:
             units = match.board(view, old, "reply")
-            facts[viewer] = end_and_reply(queue, old, view, units, current, following)
+            facts[viewer] = end_and_reply(queue, old, view, units, current, following,
+                                          target_counts if target_counts is not None else {TARGET: reply.COUNTS})
         require(not queue, "extra events after the pending choice")
         pages[viewer] = row
     same(facts[A], facts[B], "players disagree on rifles, rolls, allocations or damage")
     if final:
         return facts[A]
-    checkpoint = dict(previous=digest(previous), stage="reply", pages=pages)
-    reply_receipt(previous, checkpoint)
+    checkpoint = dict(previous=digest(previous), stage=stage, pages=pages)
+    reply_receipt(previous, checkpoint, stage)
     return checkpoint
 
 
-def main(argv=None):
-    parser = opening.Parser(description=__doc__, allow_abbrev=False)
-    modes = parser.add_mutually_exclusive_group(required=True)
-    for name in STAGES:
-        modes.add_argument("--" + name, type=Path)
-    stage, path = next((k, v) for k, v in vars(parser.parse_args(argv)).items() if v is not None)
+def receipts(path, stage):
     files = {s: path.with_suffix(f".{s}.json") for s in ("moved", "turn", "a2")}
     files.update({s: path.with_suffix(f".late-{s}.json") for s in ("shoot", "declaration")})
     files.update({s: path.with_suffix(f".matrix-{s}.json") for s in ("hold", "reply")})
@@ -579,14 +588,26 @@ def main(argv=None):
         checkpoint = opening.read(files[name], 512 * 1024)
         late.validate(previous, checkpoint, name)
         previous = checkpoint
+    if stage != "hold":
+        hold = opening.read(files["hold"], 512 * 1024)
+        late.validate(previous, hold, "verify")
+        previous = hold
+    return session, previous, files
+
+
+def main(argv=None):
+    parser = opening.Parser(description=__doc__, allow_abbrev=False)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    for name in STAGES:
+        modes.add_argument("--" + name, type=Path)
+    stage, path = next((k, v) for k, v in vars(parser.parse_args(argv)).items() if v is not None)
+    session, previous, files = receipts(path, stage)
     if stage == "hold":
         opening.save(files[stage], late.observe(session, previous, "verify"))
         print("Both histories confirm 37 decisions. A held fire and two units can still shoot.")
         return
-    hold = opening.read(files["hold"], 512 * 1024)
-    late.validate(previous, hold, "verify")
     if stage == "reply":
-        current = observe(session, hold, False)
+        current = observe(session, previous, False)
         if files[stage].exists():
             same(current, opening.read(files[stage], 512 * 1024), "B's declaration changed during review")
         else:
@@ -594,7 +615,7 @@ def main(argv=None):
         print("Both histories confirm 43 decisions. B has 15 pairs and four legal rifles against A's Scouts.")
         return
     checkpoint = opening.read(files["reply"], 512 * 1024)
-    reply_receipt(hold, checkpoint)
+    reply_receipt(previous, checkpoint)
     facts = observe(session, checkpoint, True)
     allocations = "choice" if facts["allocations"] == 1 else "choices"
     wounds = "wound" if facts["lost"] == 1 else "wounds"

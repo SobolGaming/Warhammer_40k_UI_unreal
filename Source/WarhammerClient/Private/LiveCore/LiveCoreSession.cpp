@@ -3700,17 +3700,20 @@ TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& P
     return Result;
 }
 
+constexpr const TCHAR* ScoutDeepStrikeId = TEXT("army-alpha:deep-strike-unit");
+
 bool ScoutSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPtr<FJsonObject>& Witness,
-    const FLiveCoreState& State, const FString& Enemy, bool bUnitFull)
+    const FLiveCoreState& State, const FString& Enemy, bool bUnitFull, bool bVisibleUnit)
 {
     const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
     TArray<FString> Targets, Visible, Full, InRange, Seen;
-    if (!Array(Witness, TEXT("model_records"), Records) || Records->Num() != 5 ||
+    const int32 Members = Exact(Enemy, ScoutDeepStrikeId) ? 3 : 5;
+    if (!Array(Witness, TEXT("model_records"), Records) || Records->Num() != Members ||
         !StringIds(Witness, TEXT("target_model_ids"), Targets) || Targets.Num() != Records->Num() ||
-        !StringIds(Witness, TEXT("visible_model_ids"), Visible) || Visible.IsEmpty() ||
+        !StringIds(Witness, TEXT("visible_model_ids"), Visible) || bVisibleUnit == Visible.IsEmpty() ||
         !StringIds(Witness, TEXT("fully_visible_model_ids"), Full) || bUnitFull != (Full.Num() == Targets.Num()) ||
         !StringIds(Candidate, TEXT("target_in_range_model_ids"), InRange) || InRange.IsEmpty() ||
-        !StringIds(Candidate, TEXT("target_visible_model_ids"), Seen) || Seen.IsEmpty()) { return false; }
+        !StringIds(Candidate, TEXT("target_visible_model_ids"), Seen) || bVisibleUnit == Seen.IsEmpty()) { return false; }
     int32 V = 0, F = 0;
     for (int32 I = 0; I < Targets.Num(); ++I)
     {
@@ -3741,7 +3744,8 @@ bool ScoutSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPt
 // Bind the public line-of-sight record to the owner of this exact weapon copy.
 // A partially visible model is still a valid target when Core offers it.
 bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
-    const FLiveCoreShot& Shot, const FString& Ruleset, const FLiveCoreState& State)
+    const FLiveCoreShot& Shot, const FString& Ruleset, const FLiveCoreState& State,
+    const FString& Target, bool bExpectVisible)
 {
     const auto Witness = Object(Candidate, TEXT("line_of_sight_witness"));
     const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
@@ -3749,9 +3753,16 @@ bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCor
     if (!IsString(Witness, TEXT("los_cache_key"), *Offer.VisibilityKey) ||
         !IsString(Witness, TEXT("ruleset_descriptor_hash"), *Ruleset) ||
         !IsString(Witness, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
-        !Boolean(Witness, TEXT("unit_visible"), bVisible) || !bVisible ||
+        !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
+        !Boolean(Witness, TEXT("unit_visible"), bVisible) || bVisible != bExpectVisible ||
         !Boolean(Witness, TEXT("unit_fully_visible"), bFull)) { return false; }
-    if (Offer.UsesScoutRifles()) { return ScoutSightWitness(Candidate, Witness, State, Offer.TargetUnitId, bFull); }
+    if (Offer.UsesScoutRifles())
+    {
+        FString Fingerprint;
+        if (Offer.Round == 2 && (!String(Witness, TEXT("context_fingerprint"), Fingerprint) ||
+            Fingerprint.TrimStartAndEnd().IsEmpty())) { return false; }
+        return ScoutSightWitness(Candidate, Witness, State, Target, bFull, bVisible);
+    }
     if (!ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
         !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
         !(bFull ? ExactStrings(Witness, TEXT("fully_visible_model_ids"), {*Offer.TargetModelId}) :
@@ -4269,9 +4280,9 @@ bool ScoutRifle(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer
         { return Exact(Prior.AttackerModelId, Shot.AttackerModelId); });
 }
 
-// The existing editor confirms one enemy for every selected copy. Select it
-// only when all legal candidates agree, even when the first row is unavailable.
-bool ReadSingleShootingTarget(const TArray<TSharedPtr<FJsonValue>>& Candidates, FString& Target)
+// Fix the two columns by issued unit identity even when the first legal row
+// belongs to Deep Strike. All other declarations retain one legal target.
+bool ReadShootingTargets(const TArray<TSharedPtr<FJsonValue>>& Candidates, FLiveCoreShootingOffer& Offer)
 {
     for (const auto& Value : Candidates)
     {
@@ -4282,10 +4293,20 @@ bool ReadSingleShootingTarget(const TArray<TSharedPtr<FJsonValue>>& Candidates, 
         if (!bLegal) { continue; }
         FString Id;
         if (!String(Candidate, TEXT("target_unit_instance_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
-            (!Target.IsEmpty() && !Exact(Id, Target))) { return false; }
-        Target = MoveTemp(Id);
+            Exact(Id, Offer.UnitId)) { return false; }
+        if (Offer.TargetUnitId.IsEmpty()) { Offer.TargetUnitId = MoveTemp(Id); }
+        else if (!Exact(Id, Offer.TargetUnitId))
+        {
+            if (Offer.Round != 2 || Offer.InPhaseSquad != ELiveCoreInPhaseSquad::Normal ||
+                !Exact(Offer.ViewerId, TEXT("player-b")) ||
+                (Offer.UsesSplitFire() && !Exact(Id, Offer.SecondTargetUnitId))) { return false; }
+            Offer.SecondTargetUnitId = MoveTemp(Id);
+        }
     }
-    return !Target.IsEmpty();
+    if (!Offer.UsesSplitFire()) { return !Offer.TargetUnitId.IsEmpty(); }
+    if (Exact(Offer.TargetUnitId, ScoutDeepStrikeId)) { Swap(Offer.TargetUnitId, Offer.SecondTargetUnitId); }
+    return Exact(Offer.TargetUnitId, TEXT("army-alpha:scout-redeploy-unit")) &&
+        Exact(Offer.SecondTargetUnitId, ScoutDeepStrikeId);
 }
 
 bool TakeShotTarget(TArray<FString>& Remaining, const FString& Target)
@@ -4317,6 +4338,14 @@ bool MatchShotProfiles(const TSharedPtr<FJsonObject>& Context, const TSharedPtr<
     return Remaining.IsEmpty();
 }
 
+bool SupportsBlockedSight(const FLiveCoreShootingOffer& Offer)
+{
+    // The same Deep Strike placement can interrupt sight on A's preceding
+    // Normal declaration. Use the issued witness on both sides of the turn.
+    return Offer.Round == 2 && Offer.InPhaseSquad == ELiveCoreInPhaseSquad::Normal &&
+        (Exact(Offer.ViewerId, TEXT("player-a")) || Offer.UsesSplitFire());
+}
+
 // Match candidates to physical copies even when Core orders the two inventories differently.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
     FLiveCoreShootingOffer& Offer, const FString& Ruleset, const TSharedPtr<FJsonObject>& Projection,
@@ -4325,7 +4354,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
     const TArray<TSharedPtr<FJsonValue>> *Weapons = nullptr, *Candidates = nullptr;
     if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
         !Array(Proposal, TEXT("target_candidates"), Candidates) ||
-        !ReadSingleShootingTarget(*Candidates, Offer.TargetUnitId) || Exact(Offer.TargetUnitId, Offer.UnitId)) { return false; }
+        !ReadShootingTargets(*Candidates, Offer)) { return false; }
     FString SingleAttacker;
     if (Offer.UsesScoutRifles())
     {
@@ -4392,6 +4421,12 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
             !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
             !ExactStrings(Candidate, TEXT("required_weapon_ability_selections"), {})) { return false; }
+        if (SupportsBlockedSight(Offer))
+        {
+            FString ReasonText;
+            if (bLegal ? !Null(Candidate, TEXT("message")) :
+                (!String(Candidate, TEXT("message"), ReasonText) || ReasonText.TrimStartAndEnd().IsEmpty())) { return false; }
+        }
         if (Offer.IsInPhaseSquad() && !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {}) &&
             (!bLegal || !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {TEXT("core-rules:benefit-of-cover")}))) { return false; }
         const int32* IndexPtr = Indices.Find(WeaponId);
@@ -4408,9 +4443,18 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         {
             FString Reason;
             if (!ExactStrings(Candidate, TEXT("shooting_types"), {}) ||
-                !String(Candidate, TEXT("violation_code"), Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
-                ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !OutOfRangeSquadWeapon(Candidate, Reason))) { return false; }
+                !String(Candidate, TEXT("violation_code"), Reason) || Reason.TrimStartAndEnd().IsEmpty()) { return false; }
+            if (SupportsBlockedSight(Offer) && Exact(Reason, TEXT("not_visible")))
+            {
+                // Unlike out_of_range, this exclusion still carries the bearer's
+                // complete witness and a separate, nonempty in-range inventory.
+                if ((!Exact(Target, Offer.TargetUnitId) && !Exact(Target, Offer.SecondTargetUnitId)) ||
+                    !MatchesShotWitness(Candidate, Offer, Shot, Ruleset, State, Target, false)) { return false; }
+            }
+            else if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !OutOfRangeSquadWeapon(Candidate, Reason))
+            { return false; }
             if (Exact(Target, Offer.TargetUnitId)) { Shot.UnavailableReason = MoveTemp(Reason); }
+            else if (Exact(Target, Offer.SecondTargetUnitId)) { Shot.SecondUnavailableReason = MoveTemp(Reason); }
             else { Offer.OutOfRangeTargetIds.AddUnique(Target); }
             continue;
         }
@@ -4419,17 +4463,25 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             if (Offer.EligibleCount != 0 || !Exact(Shot.WargearId, RangerRifleGear)) { return false; }
             Offer.AttackerModelId = Shot.AttackerModelId;
         }
-        if (++Offer.EligibleCount > Offer.EligibleLimit() ||
-            !MatchesShotWitness(Candidate, Offer, Shot, Ruleset, State) ||
+        if ((!Offer.UsesSplitFire() && ++Offer.EligibleCount > Offer.EligibleLimit()) ||
+            !MatchesShotWitness(Candidate, Offer, Shot, Ruleset, State, Target, true) ||
             !Null(Candidate, TEXT("violation_code")) ||
-            !ExactStrings(Candidate, TEXT("shooting_types"), {Offer.ShootingType()}) ||
-            !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId)) { return false; }
+            !ExactStrings(Candidate, TEXT("shooting_types"), {Offer.ShootingType()})) { return false; }
         if (!Offer.UsesScoutRifles() && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId}))) { return false; }
         Offer.EligibleIndex = Offer.UsesExplicitSelection() ? INDEX_NONE : Index;
     }
-    return Offer.HasSupportedEligibleCount() && !Remaining.ContainsByPredicate(
-        [](const TArray<FString>& Missing) { return !Missing.IsEmpty(); });
+    if (Remaining.ContainsByPredicate([](const TArray<FString>& Missing) { return !Missing.IsEmpty(); }))
+    { return false; }
+    if (Offer.UsesSplitFire())
+    {
+        // Count copies once, including rifles with only a second target.
+        for (const auto& Rifle : Offer.Weapons)
+        {
+            if (Rifle.UnavailableReason.IsEmpty() || Rifle.SecondUnavailableReason.IsEmpty()) { ++Offer.EligibleCount; }
+        }
+    }
+    return Offer.HasSupportedEligibleCount();
 }
 
 // Mirror each player's A1, B1 and (after both arrivals) A2 and B2 Command grants.
@@ -4513,7 +4565,8 @@ bool ScoutArrivalCards(const TSharedPtr<FJsonObject>& Projection, const TSharedP
 // Repeat the membership check at confirmation, including when no rifle is selected.
 bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
 {
-    if (State.Models.Num() != 14 || State.UnplacedModelCount != 0) { return false; }
+    if (State.Models.Num() != 14 || State.UnplacedModelCount != 0 ||
+        Offer.SightBoard.Num() != State.Models.Num()) { return false; }
     TSet<FString> Seen;
     for (const auto& Unit : ScoutArrivalUnits)
     {
@@ -4522,6 +4575,11 @@ bool ScoutArrivalMembers(const FLiveCoreState& State, const FLiveCoreShootingOff
         {
             if (!Exact(Model.PlacedUnitId, Unit.Id)) { continue; }
             if (!Exact(Model.OwnerPlayerId, Unit.Owner) || Model.Id.IsEmpty() || Seen.Contains(Model.Id)) { return false; }
+            // Reordering is harmless. A moved or replaced model invalidates
+            // the visibility evidence, even when its unit count is unchanged.
+            if (!Offer.SightBoard.ContainsByPredicate([&](const FLiveCoreShootingOffer::FPlacedMember& Bound)
+                { return Exact(Bound.Id, Model.Id) && Exact(Bound.UnitId, Unit.Id) &&
+                    Bound.Position == Model.PositionInches && Bound.Facing == Model.FacingDegrees; })) { return false; }
             if (Exact(Model.PlacedUnitId, Offer.UnitId) && !Offer.Weapons.ContainsByPredicate(
                 [&](const FLiveCoreShot& Shot) { return Exact(Shot.AttackerModelId, Model.Id); })) { return false; }
             Seen.Add(Model.Id);
@@ -4601,6 +4659,11 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         if (Offer.Round == 2)
         {
             if (!ScoutCommandGrants(Projection, bViewerB ? 4 : 3) || !ScoutArrivalCards(Projection, Models, State)) { return {}; }
+            for (const auto& Model : State.Models)
+            {
+                Offer.SightBoard.Add(FLiveCoreShootingOffer::FPlacedMember{
+                    Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
+            }
         }
         else if (Offer.Round != 1 || !ScoutBoard(Projection, Models, State, SquadB) ||
             !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) || (bViewerB && !ScoutCommandGrants(Projection, 2))) { return {}; }
@@ -5170,8 +5233,15 @@ bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingO
     if (Offer.Round == 2)
     {
         const int32 Balance = bShooterB ? 4 : 3;
-        if (Offer.OutOfRangeTargetIds.Num() != (bShooterB ? 2 : 0)) { return false; }
-        if (bShooterB)
+        if (State.bDisplayDeclineSnapshot || State.FinalResult) { return false; }
+        if (Offer.UsesSplitFire())
+        {
+            if (!bShooterB || !Exact(Offer.SecondTargetUnitId, ScoutDeepStrikeId) ||
+                Offer.OutOfRangeTargetIds.Num() != 1 ||
+                !Exact(Offer.OutOfRangeTargetIds[0], TEXT("army-alpha:strategic-reserve-unit"))) { return false; }
+        }
+        else if (Offer.OutOfRangeTargetIds.Num() != (bShooterB ? 2 : 0)) { return false; }
+        else if (bShooterB)
         {
             for (const auto& Unit : ScoutArrivalUnits)
             {
@@ -5183,7 +5253,7 @@ bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingO
             Points->CommandA == Balance && Points->CommandB == Balance && Points->VictoryA == 0 && Points->VictoryB == 0 &&
             ScoutArrivalMembers(State, Offer);
     }
-    if (Offer.Round != 1 || !ScoutSquads(State, SquadB)) { return false; }
+    if (Offer.UsesSplitFire() || Offer.Round != 1 || !ScoutSquads(State, SquadB)) { return false; }
     if (bInPhase && bShooterB)
     {
         if (Offer.InPhaseSquad != ELiveCoreInPhaseSquad::Normal || Offer.EligibleCount != 4 ||
@@ -10068,6 +10138,71 @@ TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FCh
 }
 }
 
+bool FLiveCoreShootingOffer::CanTarget(int32 WeaponIndex, const FString& TargetId) const
+{
+    if (!UsesSplitFire() || !Weapons.IsValidIndex(WeaponIndex)) { return false; }
+    const auto& Rifle = Weapons[WeaponIndex];
+    return (Exact(TargetId, TargetUnitId) && Rifle.UnavailableReason.IsEmpty()) ||
+        (Exact(TargetId, SecondTargetUnitId) && Rifle.SecondUnavailableReason.IsEmpty());
+}
+
+bool FLiveCoreShootingOffer::ToggleTarget(TArray<FLiveCoreRifleTarget>& Selected, int32 WeaponIndex,
+    const FString& TargetId) const
+{
+    if (!CanTarget(WeaponIndex, TargetId)) { return false; }
+    const int32 Prior = Selected.IndexOfByPredicate(
+        [WeaponIndex](const FLiveCoreRifleTarget& Row) { return Row.WeaponIndex == WeaponIndex; });
+    if (Prior == INDEX_NONE) { Selected.Add(FLiveCoreRifleTarget{WeaponIndex, TargetId}); }
+    else if (Exact(Selected[Prior].TargetId, TargetId)) { Selected.RemoveAt(Prior); }
+    else { Selected[Prior].TargetId = TargetId; }
+    return true;
+}
+
+bool FLiveCoreShootingOffer::AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count,
+    const TArray<FLiveCoreRifleTarget>& Targets) const
+{
+    const bool bSplit = UsesSplitFire();
+    if (bSplit)
+    {
+        // A bare inventory index cannot choose between enemies. Never infer a
+        // target for a rifle, even when only one of its two pairs is legal.
+        if (Count != 0 || InPhaseSquad != EInPhaseSquad::Normal || Round != 2 ||
+            !Exact(ViewerId, TEXT("player-b")) || !Exact(TargetUnitId, TEXT("army-alpha:scout-redeploy-unit")) ||
+            !Exact(SecondTargetUnitId, ScoutDeepStrikeId)) { return false; }
+        Count = Targets.Num();
+        TSet<int32> Assigned;
+        for (const auto& Row : Targets)
+        {
+            if (Assigned.Contains(Row.WeaponIndex) || !CanTarget(Row.WeaponIndex, Row.TargetId)) { return false; }
+            Assigned.Add(Row.WeaponIndex);
+        }
+    }
+    else if (!Targets.IsEmpty()) { return false; }
+    if (UsesScoutRifles())
+    {
+        if (bOverwatchSnap == IsInPhaseSquad() || EligibleIndex != INDEX_NONE ||
+            Weapons.Num() != 5 || bRangerRifle || (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
+        const auto Supported = [this](const FString& Reason)
+        {
+            return Reason.IsEmpty() || Exact(Reason, TEXT("out_of_range")) ||
+                (SupportsBlockedSight(*this) && Exact(Reason, TEXT("not_visible")));
+        };
+        int32 Available = 0;
+        for (const auto& Rifle : Weapons)
+        {
+            if (!Supported(Rifle.UnavailableReason) ||
+                !(bSplit ? Supported(Rifle.SecondUnavailableReason) : Rifle.SecondUnavailableReason.IsEmpty())) { return false; }
+            if (Rifle.UnavailableReason.IsEmpty() || (bSplit && Rifle.SecondUnavailableReason.IsEmpty())) { ++Available; }
+        }
+        if (Available != EligibleCount) { return false; }
+        if (bOverwatchSnap && Intent != ELiveCoreShootingChoice::Fire) { return false; }
+    }
+    if (!HasSupportedEligibleCount() || Count > EligibleCount) { return false; }
+    // Only explicit Hold Fire can send an empty in-phase declaration.
+    return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
+        Intent == ELiveCoreShootingChoice::Fire && Count > 0;
+}
+
 bool FLiveCoreObjective::HasDisplayData() const
 {
     // Keep the same diameter limit as the public numeric reader in this file.
@@ -13771,7 +13906,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 }
 
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
-    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice)
+    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice, const TArray<FLiveCoreRifleTarget>& Targets)
 {
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Shooting || State.Shooting.Get() != &Offer ||
         !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
@@ -13780,7 +13915,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
         State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
-        State.ProjectionVersion != Offer.ProjectionVersion || !Offer.AllowsSelection(Choice, Selected.Num()) ||
+        State.ProjectionVersion != Offer.ProjectionVersion || !Offer.AllowsSelection(Choice, Selected.Num(), Targets) ||
         (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
 
     // Walk the projection, not the click order. Missing, repeated and invalid
@@ -13788,9 +13923,11 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     TArray<TSharedPtr<FJsonValue>> Rows;
     for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
     {
-        if (!Selected.Contains(Index)) { continue; }
+        const auto* Pair = Targets.FindByPredicate(
+            [Index](const FLiveCoreRifleTarget& Row) { return Row.WeaponIndex == Index; });
+        if (!Pair && !Selected.Contains(Index)) { continue; }
         const auto& Shot = Offer.Weapons[Index];
-        if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
+        if (!Pair && !Shot.UnavailableReason.IsEmpty()) { return {}; }
         if (Offer.UsesScoutRifles())
         {
             if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
@@ -13803,14 +13940,14 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         Row->SetStringField(TEXT("weapon_instance_id"), Shot.WeaponId);
         Row->SetStringField(TEXT("wargear_id"), Shot.WargearId);
         Row->SetStringField(TEXT("weapon_profile_id"), Shot.ProfileId);
-        Row->SetStringField(TEXT("target_unit_instance_id"), Offer.TargetUnitId);
+        Row->SetStringField(TEXT("target_unit_instance_id"), Pair ? Pair->TargetId : Offer.TargetUnitId);
         Row->SetStringField(TEXT("shooting_type"), Offer.ShootingType());
         Row->SetArrayField(TEXT("selected_weapon_ability_ids"), TArray<TSharedPtr<FJsonValue>>{});
         Row->SetField(TEXT("firing_deck_source_unit_instance_id"), MakeShared<FJsonValueNull>());
         Row->SetField(TEXT("firing_deck_source_model_instance_id"), MakeShared<FJsonValueNull>());
         Rows.Add(MakeShared<FJsonValueObject>(Row));
     }
-    if (Rows.Num() != Selected.Num()) { return {}; }
+    if (Rows.Num() != Selected.Num() + Targets.Num()) { return {}; }
 
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("proposal_kind"), TEXT("shooting_declaration"));
@@ -15204,7 +15341,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
 }
 
 bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
-    ELiveCoreShootingChoice Choice)
+    ELiveCoreShootingChoice Choice, const TArray<FLiveCoreRifleTarget>& Targets)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
@@ -15218,7 +15355,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
-    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected, Choice);
+    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected, Choice, Targets);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
     return true;

@@ -130,9 +130,9 @@ def shooters(queue, view, phase, expected):
     return list(choices)
 
 
-def arrivals(queue, view, units, phase):
+def arrivals(queue, view, units, phase, points):
     turn = match.turn(view["game_id"], "a2")
-    match.movement(queue, turn, units, view)
+    match.movement(queue, turn, units, view, points=points)
     fields(take(queue, "end_boundary_objective_control_determined"), dict(game_id=turn["game_id"], phase="movement",
            battle_round=2, source_rule_id=opening.volley.CONTROL_SOURCE), "wrong Movement boundary")
     seen = set()
@@ -143,7 +143,14 @@ def arrivals(queue, view, units, phase):
     return shooters(queue, view, phase, match.UNITS[A])
 
 
-def rifles(p, view, units):
+def blocked(proposal, model, candidate, targets, counts):
+    fields(candidate, dict(is_legal=False, violation_code="not_visible", observer_model_id=model,
+           shooting_types=[], targeting_rule_ids=[]), "expected a blocked rifle")
+    squad.snap.sight(proposal, model, candidate, targets, counts, visible=False)
+    same(candidate["line_of_sight_witness"]["visible_model_ids"], [], "unexpected visible model")
+
+
+def rifles(p, view, units, counts_by_pose=squad.COUNTS):
     # The opening Scout positions match the four-rifle Normal fixture.
     # Join candidates by each viewer's issued copy, never by array index.
     weapons, candidates = p["available_weapons"], p["target_candidates"]
@@ -168,22 +175,25 @@ def rifles(p, view, units):
                weapon_ability_selection_context=binding, required_weapon_ability_selections=[], hit_roll_modifier=0),
                "wrong target, weapon context or visibility")
         point = view["battlefield_view"]["authoritative"]["models_by_id"][model]["pose"]["position"]
-        counts = squad.COUNTS[(point["x_inches"], point["y_inches"])]
+        counts = counts_by_pose[(point["x_inches"], point["y_inches"])]
         if counts is None:
             fields(candidate, dict(is_legal=False, violation_code="out_of_range", shooting_types=[],
                    observer_model_id=None, line_of_sight_witness=None, target_visible_model_ids=[],
                    target_in_range_model_ids=[]), "wrong unavailable rifle")
+        elif not counts[0]:
+            blocked(p, model, candidate, units[TARGET], counts)
         else:
             fields(candidate, dict(is_legal=True, violation_code=None, shooting_types=["normal"],
                    observer_model_id=model), "wrong eligible rifle")
             squad.snap.sight(p, model, candidate, units[TARGET], counts)
         public[model] = [profile, candidate["is_legal"], sorted(candidate["target_visible_model_ids"]),
                          sorted(candidate["target_in_range_model_ids"]), candidate["targeting_rule_ids"]]
-    require(sum(row[1] for row in public.values()) == 4, "expected four eligible rifles")
+    expected = sum(bool(counts and counts[0]) for counts in counts_by_pose.values())
+    require(sum(row[1] for row in public.values()) == expected, "wrong number of eligible rifles")
     return public
 
 
-def declaration(queue, view, units, phase):
+def declaration(queue, view, units, phase, counts):
     unit = dict(phase, unit_instance_id=SCOUT)
     chosen = opening.answer(queue, queue[0]["payload"]["request"], A, UNIT, SCOUT, dict(unit_instance_id=SCOUT))["result"]
     same(take(queue, "shooting_unit_selected"), dict(unit, request_id=chosen["request_id"],
@@ -221,7 +231,7 @@ def declaration(queue, view, units, phase):
             and p.get("targetless_weapon_candidates", []) == [], "wrong Normal allocation matrix")
     same(take(queue, "shooting_declaration_requested"), dict(offer, available_weapon_count=5,
          target_candidate_count=5, visibility_cache_key=p["visibility_cache_key"]), "wrong declaration notice")
-    return rifles(p, view, units)
+    return rifles(p, view, units, counts)
 
 
 def hold(queue, view, phase):
@@ -273,15 +283,15 @@ def validate(previous, current, stage):
                 "wrong decision count or repeated identity")
 
 
-def observe(session, previous, stage):
+def observe(session, previous, stage, *, points=match.POINTS, counts=squad.COUNTS):
     pages, facts = {}, {}
     for viewer in PLAYERS:
         row, view, units, queue = snapshot(session, viewer, previous["pages"][viewer], stage)
         phase = dict(match.turn(view["game_id"], "a2"), phase="shooting")
         if stage == "shoot":
-            choices = arrivals(queue, view, units, phase)
+            choices = arrivals(queue, view, units, phase, points)
         elif stage == "declaration":
-            choices = declaration(queue, view, units, phase)
+            choices = declaration(queue, view, units, phase, counts)
         else:
             choices = hold(queue, view, phase)
         require(not queue, "extra events after the pending choice")
@@ -296,7 +306,7 @@ def observe(session, previous, stage):
     return current
 
 
-def main(argv=None):
+def main(argv=None, *, points=match.POINTS, counts=squad.COUNTS):
     parser = opening.Parser(description=__doc__, allow_abbrev=False)
     modes = parser.add_mutually_exclusive_group(required=True)
     for name in STAGES:
@@ -324,7 +334,7 @@ def main(argv=None):
         checkpoint = opening.read(files[name], 512 * 1024)
         validate(previous, checkpoint, name)
         previous = checkpoint
-    current = observe(session, previous, stage)
+    current = observe(session, previous, stage, points=points, counts=counts)
     if stage == "verify":
         print("PASS - both histories confirm 37 decisions, five events after Hold fire, no attacks, "
               "14 undamaged models, 3 CP and 0 VP each. The vehicle and Deep Strike unit can still shoot.")

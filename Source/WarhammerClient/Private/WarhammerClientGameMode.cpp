@@ -656,6 +656,12 @@ public:
                         case ELiveCoreDecisionPresentation::Shooting:
                             if (Value.Shooting && Value.Shooting->IsInPhaseSquad() && !ReviewingShot.Matches(Value.Shooting))
                             {
+                                if (Value.Shooting->UsesSplitFire())
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Normal shooting   /   Choose one target per rifle, or hold fire. Select again to remove. Selected %d of %d."),
+                                        TargetedShots.Num(), Value.Shooting->EligibleCount));
+                                }
                                 if (Value.Shooting->EligibleCount == 1)
                                 {
                                     return FText::FromString(FString::Printf(
@@ -709,7 +715,7 @@ public:
                                 Value.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive))
                             { return FText::FromString(TEXT("Core requests a shooting declaration during Movement. This editor cannot submit it.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad. B’s round-two Normal reply can split fire between Scouts and Deep Strike.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -1958,8 +1964,9 @@ public:
     }
 
     enum class EDeclarationAction { Toggle, Review, Cancel, Confirm };
-    enum class EShotAction { Toggle, Review, HoldFire, Cancel, Confirm };
+    enum class EShotAction { Toggle, FirstTarget, SecondTarget, Review, HoldFire, Cancel, Confirm };
     TArray<int32> SelectedShots;
+    TArray<FLiveCoreRifleTarget> TargetedShots;
     FLiveCoreShootingReview ReviewingShot;
 
     FReply ShotAction(EShotAction Action, uint64 Version, int32 WeaponIndex)
@@ -1975,9 +1982,18 @@ public:
         {
             if (!Offer->ToggleSelection(SelectedShots, WeaponIndex)) { return FReply::Handled(); }
         }
+        else if (Action == EShotAction::FirstTarget || Action == EShotAction::SecondTarget)
+        {
+            const FString& Target = Action == EShotAction::FirstTarget ? Offer->TargetUnitId : Offer->SecondTargetUnitId;
+            if (!Offer->ToggleTarget(TargetedShots, WeaponIndex, Target)) { return FReply::Handled(); }
+            RefreshOptions();
+            return FReply::Handled();
+        }
         else if (Action == EShotAction::Review)
         {
-            if (!ReviewingShot.Begin(Offer, SelectedShots)) { return FReply::Handled(); }
+            const bool bStarted = Offer->UsesSplitFire() ? ReviewingShot.BeginTargets(Offer, TargetedShots) :
+                ReviewingShot.Begin(Offer, SelectedShots);
+            if (!bStarted) { return FReply::Handled(); }
         }
         else if (Action == EShotAction::HoldFire)
         {
@@ -2082,10 +2098,47 @@ public:
         {
             Line(TEXT("Hold fire   /   No weapons will fire. This completes the declaration for this unit."), Ice, true);
         }
+        else if (Offer.UsesSplitFire())
+        {
+            Line(TEXT("Scouts   /   ") + Offer.TargetUnitId, Ice);
+            Line(TEXT("Deep Strike   /   ") + Offer.SecondTargetUnitId, Ice);
+        }
         else { Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice); }
         for (int32 Index = 0; !bHolding && Index < Offer.Weapons.Num(); ++Index)
         {
             const auto& Weapon = Offer.Weapons[Index];
+            if (Offer.UsesSplitFire())
+            {
+                if (!bReview) { Line(WeaponLabel(Index), Ice, true, Index); }
+                const auto TargetRow = [&](const TCHAR* Title, const FString& Unit, const FString& Reason, EShotAction Action)
+                {
+                    if (bReview)
+                    {
+                        if (ReviewingShot.IncludesTarget(Index, Unit))
+                        {
+                            Line(WeaponLabel(Index) + TEXT("\nNormal   /   ") + Title, Mint, true);
+                            Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice);
+                        }
+                        return;
+                    }
+                    if (!Reason.IsEmpty())
+                    {
+                        Line(FString(Title) + TEXT("   /   Unavailable — ") + Reason.Replace(TEXT("_"), TEXT(" ")), Muted);
+                        return;
+                    }
+                    const bool bChosen = TargetedShots.ContainsByPredicate(
+                        [&](const FLiveCoreRifleTarget& Row) { return Row.Matches(Index, Unit); });
+                    const FString Caption = FString(bChosen ? TEXT("[x]   ") : TEXT("[ ]   ")) + Title;
+                    Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                    [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
+                        .OnClicked(this, &SLiveCorePanel::ShotAction, Action, EditorVersion, Index)
+                        [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bChosen ? Mint : Ice)
+                            .Text(FText::FromString(Caption))]];
+                };
+                TargetRow(TEXT("Scouts"), Offer.TargetUnitId, Weapon.UnavailableReason, EShotAction::FirstTarget);
+                TargetRow(TEXT("Deep Strike"), Offer.SecondTargetUnitId, Weapon.SecondUnavailableReason, EShotAction::SecondTarget);
+                continue;
+            }
             if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
             const bool bSelected = bReview ? ReviewingShot.Includes(Index) : SelectedShots.Contains(Index);
             const FString Name = WeaponLabel(Index);
@@ -2109,9 +2162,10 @@ public:
         {
             for (const FString& UnitId : Offer.OutOfRangeTargetIds)
             {
-                Line(UnitId + TEXT("   /   All rifles out of range"), Muted);
+                const FString Title = Offer.UsesSplitFire() ? TEXT("Reserve vehicle   /   ") + UnitId : UnitId;
+                Line(Title + TEXT("   /   All rifles out of range"), Muted);
             }
-            for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
+            for (int32 Index = 0; !Offer.UsesSplitFire() && Index < Offer.Weapons.Num(); ++Index)
             {
                 const auto& Other = Offer.Weapons[Index];
                 if (!Other.UnavailableReason.IsEmpty())
@@ -2123,12 +2177,14 @@ public:
             }
         }
         const FString ConfirmLabel = Offer.bOverwatchSnap ? TEXT("Confirm Snap Shooting") : bHolding ? TEXT("Confirm hold fire") : bExplicit ? TEXT("Confirm shooting") : TEXT("Confirm shot");
-        const FString ReviewLabel = Offer.bOverwatchSnap ? FString::Printf(TEXT("Review Snap Shooting (%d)"), SelectedShots.Num()) : bExplicit ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
+        const int32 SelectionCount = Offer.UsesSplitFire() ? TargetedShots.Num() : SelectedShots.Num();
+        const FString ReviewLabel = Offer.bOverwatchSnap ? FString::Printf(TEXT("Review Snap Shooting (%d)"), SelectionCount) :
+            bExplicit ? FString::Printf(TEXT("Review selected (%d)"), SelectionCount)
             : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SAssignNew(SendButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .IsEnabled(bHolding || !SelectedShots.IsEmpty())
+            .IsEnabled(bHolding || SelectionCount > 0)
             .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
@@ -2695,6 +2751,7 @@ public:
         SelectedProfile = INDEX_NONE;
         ReviewingShot.Cancel();
         SelectedShots.Reset();
+        TargetedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1 && !State().Shooting->UsesExplicitSelection())
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
         RefreshRosterUnits();
@@ -2705,6 +2762,9 @@ public:
 
     void Detach()
     {
+        ReviewingShot.Cancel();
+        SelectedShots.Reset();
+        TargetedShots.Reset();
         ReviewingWarlords.Cancel();
         ReviewingPledge.Cancel();
         ReviewingUnshakeable.Cancel();
@@ -2761,7 +2821,7 @@ private:
         if (ReviewingWarlords.IsOpen() || ReviewingPledge.GetQuantity() >= 0 || bPledgeNotSent ||
             (PledgeInput && !PledgeInput->GetText().IsEmpty()) || ReviewingUnshakeable.SelectedIndex() != INDEX_NONE ||
             ReviewingStratagem.Matches(View) || ReviewingMelee.IsValid() || SelectedProfile != INDEX_NONE ||
-            ReviewingShot.Matches(View.Shooting) || Scene->AimingRow() != INDEX_NONE || !Scene->DeploymentPreview.IsEmpty() ||
+            ReviewingShot.Matches(View.Shooting) || !TargetedShots.IsEmpty() || Scene->AimingRow() != INDEX_NONE || !Scene->DeploymentPreview.IsEmpty() ||
             Draft.Stage != FDeploymentDraft::EStage::Editing || Draft.Offer || !Draft.Rows.IsEmpty() ||
             !Draft.Poses.IsEmpty() || !Draft.Error.IsEmpty() || Draft.PlacementChoice() != ELiveCorePlacementChoice::Offered)
         { return true; }
@@ -3519,6 +3579,9 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Panel.SelectedShots.Add(0);
     TestFalse(TEXT("Unsubmitted shooting choices"), CanLeave());
     Panel.SelectedShots.Reset();
+    Panel.TargetedShots.Add(FLiveCoreRifleTarget{0, TEXT("synthetic-target")});
+    TestFalse(TEXT("Unsubmitted rifle target"), CanLeave());
+    Panel.TargetedShots.Reset();
     Panel.PledgeInput = SNew(SEditableTextBox).Text(FText::FromString(TEXT("0")));
     TestFalse(TEXT("Zero is a pledge draft"), CanLeave());
     Panel.ClearPledgeInput();
