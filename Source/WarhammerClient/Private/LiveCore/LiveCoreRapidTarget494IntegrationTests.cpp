@@ -43,11 +43,11 @@ public:
         { return Finish(TEXT("Expected A's reaction followed by a separate placement during B's Movement.")); }
         const TCHAR* Header = bA ? TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A") :
             TEXT("PLAYER B   /   R2   /   TURN B   /   ACT A");
-        if (!Exact(State.PlayerHeader(), Header) || !State.Options.IsEmpty() || State.Deployment ||
+        if (!Exact(State.PlayerHeader(), Header) || !State.Options.IsEmpty() || State.Deployment.IsSet() != (bPaid && bA) ||
             State.MovementOrder || State.Melee || State.Shooting || State.HeroicIntervention || State.InsaneBravery ||
             State.Counteroffensive || State.Overwatch || LiveCoreProtocol::ReviewableStratagem(State) ||
             LiveCoreProtocol::ReviewableIntoTheFray(State))
-        { return Finish(TEXT("Expected no other actions, finite options or placement editor.")); }
+        { return Finish(TEXT("Only A's paid placement may have an editor.")); }
 
         // A and B have independent request aliases, event counters and board baselines.
         auto& Before = bA ? BeforeA : BeforeB;
@@ -207,9 +207,13 @@ private:
     {
         // The session publishes this opaque checkpoint only after matching the paid request, window,
         // unit, model and receipt to the placement. The --paid verifier checks both histories independently.
-        if (State.DecisionPresentation != Presentation::RapidIngressPlacement || !State.RapidPlacement ||
+        if (State.DecisionPresentation != Presentation::Deployment || !State.RapidPlacement || !State.Deployment ||
+            State.Deployment->RapidPlacement != State.RapidPlacement || !State.Deployment->HasPlacementContext() ||
+            !State.Deployment->IsStrategicReserves() || State.Deployment->ArrivalMethods ||
+            !Exact(State.Deployment->UnitId, Vehicle) || State.Deployment->Members.Num() != 1 ||
+            !Exact(State.Deployment->RequestId, State.RequestId) || State.Deployment->Revision != State.ProjectionRevision ||
             !NoReview(State) || Requests.ReceiptStatus != 200 || Requests.ReceiptRevision != State.ProjectionRevision)
-        { return Finish(TEXT("Expected A's verified, mandatory Rapid Ingress placement without a response control.")); }
+        { return Finish(TEXT("Expected A's single mandatory Rapid Ingress placement to remain unanswered.")); }
         if (Step != EStep::FinalA && (!State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || !Exact(State.LastOutcomeCode, TEXT("command_committed")) ||
             State.AcceptedActionCount != 1))
