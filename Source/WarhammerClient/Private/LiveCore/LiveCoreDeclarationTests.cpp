@@ -1392,6 +1392,59 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveShooterScope494Test,
 bool FLiveCoreReserveShooterScope494Test::RunTest(const FString&)
 {
     using namespace LiveCoreReserveShootingTest;
+    // Both pre-existing Normal editors must survive arrival with a reserve
+    // kind on the placed shooter. Exercise the 49.4 routing with visible cards.
+    for (const bool bRangers : {false, true})
+    {
+        TSharedPtr<FJsonObject> Root;
+        if (!(bRangers ? LiveCoreDeclarationTest::LoadRangerRifle(Root) :
+            LiveCoreDeclarationTest::LoadDeclaration(Root))) { return false; }
+        Root->SetStringField(TEXT("game_id"), TEXT("game-Test"));
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        if (!bRangers)
+        {
+            const auto Units = MakeShared<FJsonObject>();
+            const auto Members = MakeShared<FJsonObject>();
+            for (const bool bEnemy : {false, true})
+            {
+                const FString Unit = bEnemy ? TEXT("Unit-B") : TEXT("Unit-A");
+                const FString Id = bEnemy ? TEXT("Model-B") : TEXT("Model-A");
+                const auto Visible = MakeShared<FJsonObject>();
+                const auto Redaction = MakeShared<FJsonObject>();
+                Redaction->SetBoolField(TEXT("hidden"), false);
+                Redaction->SetField(TEXT("reason"), MakeShared<FJsonValueNull>());
+                Visible->SetObjectField(TEXT("redaction"), Redaction);
+                Visible->SetStringField(TEXT("unit_instance_id"), Unit);
+                Visible->SetStringField(TEXT("visible_status"), TEXT("visible"));
+                const auto Member = MakeShared<FJsonObject>(*Visible);
+                Member->SetStringField(TEXT("model_instance_id"), Id);
+                Members->SetObjectField(Id, Member);
+                Visible->SetStringField(TEXT("owner_player_id"), bEnemy ? TEXT("player-b") : TEXT("player-a"));
+                Visible->SetArrayField(TEXT("model_instance_ids"), FValues{MakeShared<FJsonValueString>(Id)});
+                Units->SetObjectField(Unit, Visible);
+            }
+            View->SetObjectField(TEXT("unit_display_by_id"), Units);
+            View->SetObjectField(TEXT("model_display_by_id"), Members);
+        }
+        const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        for (const auto& Pair : Models->Values)
+        {
+            const auto Model = Pair.Value->AsObject();
+            if (Model->GetStringField(TEXT("unit_instance_id")) == TEXT("Unit-A"))
+            {
+                Model->GetObjectField(TEXT("state_context"))->SetStringField(TEXT("reserve_kind"), TEXT("strategic_reserves"));
+            }
+        }
+        FLiveCoreState State;
+        const int32 Index = bRangers ? 7 : 1;
+        if (!TestTrue(bRangers ? TEXT("Arriving Rangers retain their rifle") : TEXT("Arriving vehicle retains its cannon"),
+            Read(Root, State) && State.Shooting && !State.Shooting->UsesBearerRows() &&
+            State.Shooting->bRangerRifle == bRangers && State.Shooting->EligibleIndex == Index &&
+            State.Shooting->TargetModelId == TEXT("Model-B") &&
+            !LiveCoreProtocol::MakeShootingCommand(State, *State.Shooting, TEXT("arrival"), {Index}).IsEmpty()))
+        { return false; }
+    }
     for (const bool bCannon : {false, true})
     {
         const TArray<FString> Reasons = bCannon ? TArray<FString>{TEXT("")} :

@@ -102,6 +102,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5reserve494-client-executable.txt -Ra
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 $receiptPath = Read-Host 'Local receipt path from terminal 2'
 $modeArgs = @()
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_reserve494.py --offer $receiptPath @modeArgs

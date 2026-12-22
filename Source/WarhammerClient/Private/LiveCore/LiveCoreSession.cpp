@@ -4500,12 +4500,10 @@ bool SupportsBlockedSight(const FLiveCoreShootingOffer& Offer)
 // Match candidates to physical copies even when Core orders the two inventories differently.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
     FLiveCoreShootingOffer& Offer, const FString& Ruleset, const TSharedPtr<FJsonObject>& Projection,
-    const FLiveCoreState& State)
+    const FLiveCoreState& State, const TArray<TSharedPtr<FJsonValue>>& Candidates)
 {
-    const TArray<TSharedPtr<FJsonValue>> *Weapons = nullptr, *Candidates = nullptr;
-    if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
-        !Array(Proposal, TEXT("target_candidates"), Candidates) ||
-        !ReadShootingTargets(*Candidates, Offer)) { return false; }
+    const TArray<TSharedPtr<FJsonValue>>* Weapons = nullptr;
+    if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64) { return false; }
     FString SingleAttacker;
     if (Offer.UsesBearerRows())
     {
@@ -4534,7 +4532,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         if (Targets.Num() != 3) { return false; }
     }
     else { Targets.Add(Offer.TargetUnitId); }
-    if (Candidates->Num() != Weapons->Num() * Targets.Num()) { return false; }
+    if (Candidates.Num() != Weapons->Num() * Targets.Num()) { return false; }
     TArray<TArray<FString>> Remaining;
     Remaining.Init(Targets, Weapons->Num());
     TMap<FString, int32> Indices;
@@ -4564,7 +4562,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         Offer.Weapons.Add(MoveTemp(Shot));
     }
     TSet<FString> WitnessContexts;
-    for (const auto& Value : *Candidates)
+    for (const auto& Value : Candidates)
     {
         if (Value->Type != EJson::Object) { return false; }
         const auto Candidate = Value->AsObject();
@@ -4883,7 +4881,15 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         Offer.SquadGameId = GameId;
     }
     else if (!IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { return {}; }
-    else if (bCore494 && Offer.Round == 2 && !bViewerB && State.Models.ContainsByPredicate([&](const auto& Model)
+
+    // A placed unit can retain its reserve kind even against a lone target.
+    // Preserve the single-model and Ranger editors for that issued target.
+    const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
+    if (!Array(Proposal, TEXT("target_candidates"), Candidates) || !ReadShootingTargets(*Candidates, Offer)) { return {}; }
+    FString SingleEnemy;
+    if (bCore494 && Offer.Round == 2 && !bViewerB && !Offer.UsesBearerRows() && Models &&
+        !SinglePlacedModel(Models, Offer.TargetUnitId, TEXT("player-b"), SingleEnemy) &&
+        State.Models.ContainsByPredicate([&](const auto& Model)
         {
             return Exact(Model.PlacedUnitId, Offer.UnitId) &&
                 KnownReserveKind(Object(Object(Models, *Model.Id), TEXT("state_context")));
@@ -4919,7 +4925,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
                 Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
         }
     }
-    if (!ReadShots(Proposal, Models, Offer, Ruleset, Projection, State) ||
+    if (!ReadShots(Proposal, Models, Offer, Ruleset, Projection, State, *Candidates) ||
         (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
 }
