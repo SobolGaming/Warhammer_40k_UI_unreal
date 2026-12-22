@@ -1,0 +1,185 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e942720ce5a7acbc5f17149b6fdc46301eb271d4",
+  "criteria": "90377bfe27a7a653d3ac255a33b3551570573975",
+  "runtimeSource": "f47f18a612fc870fae20702495e1152c4064ccab",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007303687,
+    "executableSha256": "3d0c84486af97dee8d9fb567be238e9cdef8e1853a37c9724f3797e483b8c552",
+    "inventory": {
+      "privatePath": ".local/development/p5cleansestart494-outside-copy.json",
+      "sha256": "65e5035c808cdd89556de7bd2581af2a055240d1d8eb01b4dcb383ce495cf73c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5cleansestart494-package-result.json",
+      "sha256": "b55fc5f650f7e05710558f7aa3768f942ba9287c30606b4e46874535ec3a2476"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T061907Z-a45e8d7b/uat-stdout.log",
+      "sha256": "bc35dc5263315181c68f6b1b043cd732c71002362438684dce14cf082420296c"
+    },
+    "startedUtc": "2026-12-22T06:19:07.7152473Z",
+    "finishedUtc": "2026-12-22T06:22:00.0934290Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5cleansestart494-offline.json",
+    "sha256": "a31ae1b3b6769c3857f119171661c695b84e8ce1e222e2929a961b7f84956fc6"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T062329Z-24466c5b48bb476fbc420695fee8ad6f/result.json",
+        "sha256": "6be5225dcd4824f6d0e06733ff8b697983fe2f4b55b05c231be3b8f4f7402c73"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T062340Z-4e5b75e421964293b335678419c3ff8e/result.json",
+        "sha256": "81b816b1684ba499a04197074575c3fef9f201fd2aa0239d3c3bdaea75863947"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T062340Z-13f34782f7604ce692332f82b29f0a0b/receipt.json",
+        "sha256": "701ed2106dafcbcf884554211eca93f6d2a2111f8306e507a02160a4fc7dfd4a"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 330,
+      "report": {
+        "privatePath": ".local/development/p5cleansestart494-unit-20261222T062203Z/result.json",
+        "sha256": "8a455a655807ad715d92fea7e87e9a5d409c29798c0f1f2f593b61d1e8fc7baa"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T062422Z-2e146cb117df4586ad5aa73730765b82/result.json",
+        "sha256": "42bb0de1a0b95435aa5c18dc97fcd18a9218da4c682c85725b390a9d8f20ae29"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5cleansestart494-attach-result.json",
+        "sha256": "e1a69fce57cb8e5d81c6c83ed1996e52ee78dd73e75e3b976992a68f012dfd9b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T062411Z-2e50f4873e984791880c7c4d53adee9f/receipt.json",
+        "sha256": "446ce59b4354aebc32b56217430e3f425adc0db05db8e9126910f33d7fbc2c51"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T062443Z-f2f2300f0bf949a6ae2631ba67dbe9b8/result.json",
+        "sha256": "1abb557a0dcfb90fdb440d887c1ea704dc286e56a9b77c9bbfe039da42602333"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T062443Z-f5fba3dd36854dcb9bd36c1e1fa8784a/receipt.json",
+        "sha256": "993f49e68a9003906e9a3e5a40920460446a957be50edf7b108c8527647eeed5"
+      }
+    },
+    "CleanseStart494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5cleansestart494-ingress-20261222T062635Z/result.json",
+        "sha256": "992836e53dd38db2a3623f4fa679203fc16d4dc7466d3453e747eac43fb9f0cf"
+      },
+      "resultSummary": "PASS - both histories confirm one Cleanse start, unchanged models, 1 CP and 0 VP each, and only A's vehicle remaining to shoot. No turn-end scoring was tested.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5cleansestart494-real-recovery-check.json",
+        "sha256": "fa8b0cafc90939014c112658368e1a8097d4194b87bc8a8ea6acfd3656dfb6c7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T062520Z-7fd1c433fe4d4594953e2d1040e9f16f/receipt.json",
+        "sha256": "82a1db59258b8066a95040868a6c2fbd2d482ed299ca3122b733b37c809b9687"
+      }
+    },
+    "Cleanse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5cleansestart494-single-ingress-20261222T062805Z/result.json",
+        "sha256": "2991c4ad711b5e058529ee952f2186c58dbfd2ff659a4642ab271a40da3282e5"
+      },
+      "resultSummary": "PASS - both histories confirm A continued to shooting, no action started, positions unchanged, 1 CP and 0 VP each, and A's shooting unit unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5cleansestart494-single-real-recovery-check.json",
+        "sha256": "26198a40e3578f55c620566d13480b5ccd9179be46701f82f45d2ad5159ce1cf"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T062701Z-1e5b44211bd543a59ed0e6e1b88b86a6/receipt.json",
+        "sha256": "f29b2942adc2ff31b80d1c805c8c61c99688b6cd4d4aaf701af26008cdc1b0d3"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1157,
+    "report": {
+      "privatePath": ".local/development/p5cleansestart494-verifier.json",
+      "sha256": "8f6d18bb2062fd605e5a9b6f494c871806af03ce3befd565f5f80ece28a30a8d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1752,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5cleansestart494-code.md",
+      "sha256": "61631330135d3087fb27b5a9efd34ef520789a4f489728ce0ce59d992cf6dd22"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5cleansestart494-req.md",
+      "sha256": "debc35bc2f043decc8d62b032040ef9b5e87dc73014f0d323dd13431d2cb7742"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-cleanse-start-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, opt-in Core 49.4.0. A starts Fixed Cleanse with Scouts at Expansion Objective 1 and has a second unit available to shoot. No vehicle shot, scoring, Tactical mission or Linux check.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T062520Z-7fd1c433fe4d4594953e2d1040e9f16f/stderr.log",
+      "sha256": "550c8e076842c3540ca49d207b9dce3eb68a179cbbeb3c0a2da6db9f72503c2a"
+    }
+  },
+  "continuationCatalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T062701Z-1e5b44211bd543a59ed0e6e1b88b86a6/stderr.log",
+      "sha256": "036d870f7bcab7a4c944bb49f9f153b7bafef410f14f1d3f5b222934ff76b929"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 619, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 620, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,17 +16,29 @@ With only A’s Scouts deployed, the Core-only Start Cleanse check returned HTTP
 
 ### Implementation
 
-- [ ] Keep the original Scout-only route. Also recognize the Fixed Cleanse choice with both Scout squads deployed, A’s vehicle stationary on the board and three Deep Strike models off-board. Validate the actor, unit, objective and choices.
-- [ ] Select Start Cleanse once. Show the committed result and next shooter selection. Accept only Core’s issued eligible shooters. Verify that A’s vehicle is the sole offered shooter on this route.
-- [ ] Check one decision, one mission action started and one new request in each public history. Verify the unchanged model positions, missions, 1 CP and 0 VP each. Keep handoffs private and refresh read-only.
+- [x] Keep the original Scout-only route. Also recognize the Fixed Cleanse choice with both Scout squads deployed, A’s vehicle stationary on the board and three Deep Strike models off-board. Validate the actor, unit, objective and choices.
+- [x] Select Start Cleanse once. Show the committed result and next shooter selection. Accept only Core’s issued eligible shooters. Verify that A’s vehicle is the sole offered shooter on this route.
+- [x] Check one decision, one mission action started and one new request in each public history. Verify the unchanged model positions, missions, 1 CP and 0 VP each. Keep handoffs private and refresh read-only.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Cleanse game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Cleanse game.
 - [ ] **P5-ACT2-V1 — Inspect the opportunity.** Verify both labels, the unit, objective, eleven placed models, three off-board, 1 CP and 0 VP each. Refresh. Hand off and verify B waits. Return to A without a submission.
 - [ ] **P5-ACT2-V2 — Start the action.** Use Start Cleanse once. Check HTTP 200, accepted and committed. Confirm only the vehicle is offered, Cleanse started and both histories agree. Verify another handoff and refresh without selecting anything.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-cleanse-start-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. A starts Fixed Cleanse with Scouts at Expansion Objective 1 and has a second unit available to shoot. No vehicle shot, scoring, Tactical mission or Linux check.
+
+### Windows verification
+
+[PR #156](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/156) uses runtime `f47f18a612fc870fae20702495e1152c4064ccab` on Windows x64 with UE 5.8.3. Codex verified [all 1752 automated checks and both independent reviews](evidence/2026-12-22-p5cleansestart494-native.json) on 2026-12-22 UTC. PASS - both histories confirm one Cleanse start, unchanged models, 1 CP and 0 VP each, and only A's vehicle remaining to shoot. No turn-end scoring was tested. The [original Scout-only continuation](../development/p5-cleanse-494.md#automated-live-checks) passed again on a separate host with this build. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,007,303,687 bytes. The executable SHA-256 is `3d0c84486af97dee8d9fb567be238e9cdef8e1853a37c9724f3797e483b8c552`. After the [dedicated game setup](../development/p5-cleanse-start-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5cleansestart494\f47f18a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ACT1 — Show the Scout Cleanse choice and continue to Shooting
 
