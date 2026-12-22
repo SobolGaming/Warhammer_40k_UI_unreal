@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 641, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 642, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live split declaration with the closer Deep Strike formation.
-- [ ] **P5-MATRIX2-V1 — Change targets.** [Prepare an independent game](../development/p5-split-fire-494.md#dedicated-game). Inspect the exclusions, change a rifle’s target, remove it, review two rifles and cancel. Check Refresh, handoff and both unchanged histories.
-- [ ] **P5-MATRIX2-V2 — Declare split fire.** Review a rifle against each eligible enemy, confirm once and check the two targets offered for resolution. Check A’s waiting view and [verify both histories](../development/p5-split-fire-494.md#p5-matrix2-v2--declare-split-fire) before stopping the host.
+- [x] **P5-MATRIX2-V1 — Change targets.** [Prepare an independent game](../development/p5-split-fire-494.md#dedicated-game). Inspect the exclusions, change a rifle’s target, remove it, review two rifles and cancel. Check Refresh, handoff and both unchanged histories.
+- [x] **P5-MATRIX2-V2 — Declare split fire.** Review a rifle against each eligible enemy, confirm once and check the two targets offered for resolution. Check A’s waiting view and [verify both histories](../development/p5-split-fire-494.md#p5-matrix2-v2--declare-split-fire) before stopping the host.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-split-fire-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. B’s five Scout rifles in round two against Scouts and a Deep Strike squad, with an unavailable vehicle. Resolution order, subsequent dice, other weapons and Linux are outside this check.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,008,820,231 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5split494\2378351\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-MATRIX2-V1 and P5-MATRIX2-V2 passed](evidence/2026-12-22-p5split494-visible.json) using Computer Use from 09:01:24 to 09:04:42 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `2378351` at checkpoint `43e8c97` with a separate Core 49.4.0 host. B saw five rifles eligible against Deep Strike and only two against Scouts. The other Scouts entries showed one range and two visibility exclusions. All rifles were out of range of the vehicle. Show bearer identified (1, 17). Switching, clearing, cancelling Hold fire with a draft, cancelling the split review, Refresh and a handoff round trip preserved the original 43 decisions. Refresh and handoff cleared local choices. B picked (1, 15.2) for Deep Strike and then (1, 17) for Scouts. Review put both in issued rifle order. One confirmation returned HTTP 200, accepted and committed. The two target buttons appeared above the former Confirm location and still used unit IDs. All four curtains hid the game. A waited without B’s controls and B regained the unanswered order choice. Both histories agreed on 44 decisions, both assignments, 14 undamaged models, 4 CP and 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 45 screenshots. No owner retest is required.
 
 ## P7-WATCH3 — Let spectators read released secondary missions during setup
 

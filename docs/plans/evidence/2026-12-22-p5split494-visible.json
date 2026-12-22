@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cdf234fec1d7cf157424c68b2e82d44f7e15a045",
+  "criteria": "6e30b4f206bf8acb0a1877185147d3c95d9bbdb4",
+  "runtimeSource": "2378351a263f855bdc990e2e035ac8d3963a5cd2",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008820231,
+    "executableSha256": "98334c55ac63abc983d9aba630c14bcffd20d2b8109c1fb82de93fea21d33831",
+    "inventory": {
+      "privatePath": ".local/development/p5split494-outside-copy.json",
+      "sha256": "fefad89538c2f2fd8db347179d3c06ea668fb3e1ab786e07952261d55269e79e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5split494-package-result.json",
+      "sha256": "7ef55e4ea4d00f6824eabd8bef435a38101236b2afa68559f591a87027f44ae9"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "43e8c972217f5ccf882d498d9bf9d87fc0c0a44b",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5split494-visible-20261222T090124Z-bf980d11c7314af99d687a97a452a197/result.json",
+    "sha256": "7f95ae89ab36582da09eb88584ce450416796d3b02a998fc173e521d4df740ae"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T09:01:24.0929117Z",
+    "finishedUtc": "2026-12-22T09:04:42.5929812Z",
+    "gameLifetimeSeconds": 196.2154598,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 45,
+    "index": {
+      "privatePath": ".local/development/p5split494-visible-captures/index.json",
+      "sha256": "2e53163cfe58ff0ad8723dbe59628526fa344f6ea9e45f632450bfe2c904d444"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5split494-screen-verify.json",
+    "sha256": "9b2a671732ad1f3666a6a798a888c2eac7db55e113dc9c91411480fd81c9fe08"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5split494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T09:04:47.3049925Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5split494-visible-20261222T090124Z-bf980d11c7314af99d687a97a452a197/native.log",
+    "sha256": "cf336f91ef606763b46f0b254be3ee385bcea4c2f7351202fc2d450d80128b95"
+  },
+  "closeMarkers": 1,
+  "P5-MATRIX2-V1": "B saw five rifles eligible against Deep Strike and only two against Scouts. The other Scouts entries showed one range and two visibility exclusions. All rifles were out of range of the vehicle. Show bearer identified (1, 17). Switching, clearing, cancelling Hold fire with a draft, cancelling the split review, Refresh and a handoff round trip preserved the original 43 decisions. Refresh and handoff cleared local choices.",
+  "P5-MATRIX2-V2": "B picked (1, 15.2) for Deep Strike and then (1, 17) for Scouts. Review put both in issued rifle order. One confirmation returned HTTP 200, accepted and committed. The two target buttons appeared above the former Confirm location and still used unit IDs. All four curtains hid the game. A waited without B’s controls and B regained the unanswered order choice. Both histories agreed on 44 decisions, both assignments, 14 undamaged models, 4 CP and 0 VP each.",
+  "limits": "Windows x64 and opt-in Core 49.4.0. B’s five Scout rifles in round two against Scouts and a Deep Strike squad, with an unavailable vehicle. Resolution order, subsequent dice, other weapons and Linux are outside this check."
+}
