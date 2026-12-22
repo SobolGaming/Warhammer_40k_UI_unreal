@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 684, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 685, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RAPID2 — Confirm a single reserve vehicle for Rapid Ingress
+
+[PR #177](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/177) merged at 2026-12-22 15:02:34 UTC as `468450d874b295d39fe4d55b35689d9288b13ceb`. Branch `codex/p5-rapid-target-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep the default and 49.5.0 preview unchanged.
+
+### Implementation
+
+- [ ] Present A’s one issued reserve vehicle alongside the existing free response. Limit the paid path to the checked A reserve and current offer during B’s turn. Explain that the first confirmation spends 1 CP and a separate placement is mandatory.
+- [ ] Keep free and paid reviews distinct. Clear stale confirmations on delivery, Refresh, cancellation and handoff. Bind the exact proposal, issued targeting context and vehicle to one command. Preserve session recovery and prevent duplicate payment.
+- [ ] Verify the debit and next request using both public histories. Show the mandatory placement, leave the vehicle off-board and prevent placement and further responses at this endpoint.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions and a dedicated Unreal target confirmation.
+- [ ] **P5-RAPID2-V1 — Review the vehicle.** [Open the prepared game](../development/p5-rapid-target-494.md#dedicated-game) as A. Check both reviews and cancel each. Check Refresh and handoff clear the confirmation. Verify B waits with the public round, turn and actor visible. Check both players still have 4 CP and the offer remains open.
+- [ ] **P5-RAPID2-V2 — Confirm the vehicle.** [Confirm once](../development/p5-rapid-target-494.md#p5-rapid2-v2--confirm-the-vehicle). Verify HTTP 200, one 1 CP debit, the mandatory unanswered placement, B waiting and no unit arriving. Verify both histories.
+
+Both checks block merge. Codex runs them using [the Windows package](../development/p5-rapid-target-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible results, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One reserve vehicle for A during B’s second Movement phase. Confirmation spends 1 CP. Placement is still read-only. Use a disposable game. Other targets, additional reactions and Linux verification remain open.
 
 ## P5-BS1 — Review a free Insane Bravery decline before Battle-shock
 
