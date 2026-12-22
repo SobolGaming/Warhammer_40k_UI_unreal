@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 710, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 711, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, 49.4.0 and default regressions, plus [four dedicated Editor tests](../development/p4-first-a-deployment-495.md#dedicated-setup-tests).
-- [ ] **P4-A495-V1 — Select Scouts.** [Start Managed](../development/p4-first-a-deployment-495.md#p4-a495-v1--select-scouts). Verify A’s five Scouts and B’s existing five. Check review, handoff, both views and normal shutdown.
-- [ ] **P4-A495-V2 — Select Deep Strike.** [Start Attach](../development/p4-first-a-deployment-495.md#p4-a495-v2--select-deep-strike). Check the three ordinary setup placements, both groups and service survival until the owner stops it. In V2, also verify A’s HTTP 422 recovery after handback by changing only the last Y coordinate and checking all three restored rows.
+- [x] **P4-A495-V1 — Select Scouts.** [Start Managed](../development/p4-first-a-deployment-495.md#p4-a495-v1--select-scouts). Verify A’s five Scouts and B’s existing five. Check review, handoff, both views and normal shutdown.
+- [x] **P4-A495-V2 — Select Deep Strike.** [Start Attach](../development/p4-first-a-deployment-495.md#p4-a495-v2--select-deep-strike). Check the three ordinary setup placements, both groups and service survival until the owner stops it. In V2, also verify A’s HTTP 422 recovery after handback by changing only the last Y coordinate and checking all three restored rows.
 
 Codex runs both [packaged checks](../development/p4-first-a-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. The second unit, further setup, later play and Linux testing remain open.
 
@@ -45,6 +45,10 @@ The whole Windows x64 Development package has 50 files and 1,013,213,446 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4firsta495\b756070\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-A495-V1 and P4-A495-V2 passed](evidence/2026-12-22-p4firsta495-visible.json) using Computer Use from 18:32:17 to 18:50:31 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `b756070` at checkpoint `7bdd680` with Managed and Attach Core 49.5.0 hosts. Managed preserved the vehicle’s 300 points through refresh and privacy handoff. A chose Scouts after B placed five. The incomplete draft cleared on handoff, B saw no editor, and cancellation removed all five previews without submitting. Core accepted the new draft once. Both refreshed views showed ten placed and four unplaced, with no further actions. Attach followed the same setup and privacy checks with A’s three Deep Strike models. After cancellation, setting the third Y to 6.6 separated the preview. HTTP 422 proposal_invalid blocked refresh and handoff. One explicit reconciliation restored the same three rows and retained the diagnostic at revision 32, with no acceptance. Changing only that Y to 53.6 and confirming once produced HTTP 200 and one acceptance. Both refreshed boards showed eight placed and six unplaced with B’s Scouts intact, no further actions and no inherited receipt. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 227 screenshots. No owner retest is required.
 
 ## P4-DEP495 — Deploy B’s five Scouts and verify both players’ views on Core 49.5.0
 

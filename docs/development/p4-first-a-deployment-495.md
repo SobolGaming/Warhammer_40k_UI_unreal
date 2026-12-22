@@ -160,6 +160,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p4firsta495-native.json) and [P4-A495-V1 and V2](../plans/evidence/2026-12-22-p4firsta495-visible.json) passed. Reproduction is optional.
+
 ## P4-A495-V1 — Select Scouts
 
 Use a fresh terminal with no other server on port 19159.

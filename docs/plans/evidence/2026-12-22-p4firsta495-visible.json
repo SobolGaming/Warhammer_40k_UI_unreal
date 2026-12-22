@@ -1,0 +1,146 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d89b6a5c6b9737e5d9bf5ada80bee94082e31e0d",
+  "criteria": "1c2266317713ec2c7587c59ca882a928affdb7ae",
+  "runtimeSource": "b756070fed7c3d35e1eb26a510cf07e74da0fe4c",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013213446,
+    "executableSha256": "dd51625c4401499bc2149350c57aeff4bcd5ac70a2771e0eb503de670301a1ea",
+    "inventory": {
+      "privatePath": ".local/development/p4firsta495-outside-copy.json",
+      "sha256": "b334dd5efb4d9c0f260323a3d6e8af0ed2c4b76f1f269f9ff49347d8f0a8f772"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4firsta495-package-result.json",
+      "sha256": "05422c7f6d0e0abf7f3ecdae6b29f7e308c068df892d9294641519d53bfb8374"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7bdd680b40132208279f319d2714bec1da4195d5",
+  "captures": {
+    "count": 227,
+    "index": {
+      "privatePath": ".local/development/p4firsta495-visible-captures/index.json",
+      "sha256": "b1b04feb27935d264fa9e11f83ca1f107fe084609d99a27575cf9957809128e5"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "Managed": {
+    "launch": {
+      "privatePath": ".local/development/p4firsta495-visible-20261222T183217Z-7b53812838944c1abe0760f8f9f78d25/result.json",
+      "sha256": "edc2161a57c4c1031e1cd7953b3f995903fc1df953af8000fba272aede47ce62"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T183218Z-2be8a3de3ed74d008ee87c4ff9af460c/receipt.json",
+      "sha256": "7cefd4b6c4e979e80c70b43330867a72ad03a9266aaad0ad31ea40aa71cce484"
+    },
+    "log": {
+      "privatePath": ".local/development/p4firsta495-visible-20261222T183217Z-7b53812838944c1abe0760f8f9f78d25/native.log",
+      "sha256": "72adc23690426cd2d4e7d3baf6679fc06e9e2ca16c9bea4cb96da28c5ff44d5d"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T18:32:17.1449970Z",
+      "finishedUtc": "2026-12-22T18:41:23.2875994Z",
+      "gameLifetimeSeconds": 532.5521489,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T183218Z-2be8a3de3ed74d008ee87c4ff9af460c/stderr.log",
+        "sha256": "4edf521e181ba6fa3f06e488c69c6781319167f2cb98400290dd7fb7fd3d153e"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "Attach": {
+    "launch": {
+      "privatePath": ".local/development/p4firsta495-visible-20261222T184159Z-d3fe0f509c51439ab4c1b9be21b72820/result.json",
+      "sha256": "ff6e40f1614d1288c54a29b41d025dbbb1f087b3b29e0ff108a14cd5954502b8"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T184159Z-0bc213b51b674aa19f2413e6988eb6fe/receipt.json",
+      "sha256": "f0d9d5a2e59271c15edf602672fef82a7e321f076a7b803fbbbfbd0b2df7e836"
+    },
+    "log": {
+      "privatePath": ".local/development/p4firsta495-visible-20261222T184159Z-d3fe0f509c51439ab4c1b9be21b72820/native.log",
+      "sha256": "1cee47c4b49c5d293040a5cd21dc6a9b2792eb484af618bb60e863d3e40847ac"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T18:41:59.2260877Z",
+      "finishedUtc": "2026-12-22T18:50:31.9773556Z",
+      "gameLifetimeSeconds": 498.3608603,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T184159Z-0bc213b51b674aa19f2413e6988eb6fe/stderr.log",
+        "sha256": "b0d50643d344dcf22937e7e858594f168516650153f7458c58440c80d80e6965"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        422,
+        422,
+        200
+      ]
+    }
+  },
+  "P4-A495-V1": "Managed preserved the vehicle’s 300 points through refresh and privacy handoff. A chose Scouts after B placed five. The incomplete draft cleared on handoff, B saw no editor, and cancellation removed all five previews without submitting. Core accepted the new draft once. Both refreshed views showed ten placed and four unplaced, with no further actions.",
+  "P4-A495-V2": "Attach followed the same setup and privacy checks with A’s three Deep Strike models. After cancellation, setting the third Y to 6.6 separated the preview. HTTP 422 proposal_invalid blocked refresh and handoff. One explicit reconciliation restored the same three rows and retained the diagnostic at revision 32, with no acceptance. Changing only that Y to 53.6 and confirming once produced HTTP 200 and one acceptance. Both refreshed boards showed eight placed and six unplaced with B’s Scouts intact, no further actions and no inherited receipt.",
+  "limits": "Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. The second unit, further setup, later play and Linux testing remain open."
+}
