@@ -2,6 +2,22 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,213,446 bytes. The executable SHA-256 is `dd51625c4401499bc2149350c57aeff4bcd5ac70a2771e0eb503de670301a1ea`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start a dedicated 49.5.0 server as described below first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4firsta495\b756070\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4firsta495\b756070\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -181,8 +197,10 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p4firsta495-client-executable.tx
 ```
 
 1. Repeat steps 1–4 in a fresh game. Keep A’s vehicle in Strategic Reserves. When A sees both unit choices select Deep Strike for ordinary setup deployment. Check three rows.
-2. Repeat the handoff and review checks in steps 5–6 using the three Deep Strike poses. Confirm once and inspect both refreshed boards. Check eight placed, six unplaced and B’s five still in position. Leave A’s remaining unit unanswered.
-3. Close normally. Check the server is still healthy. Press Enter in terminal 1 to stop it.
+2. Begin editing, hand off to B and return to A as in step 5. Confirm the draft cleared. Use the three A Deep Strike poses in the table. Review and choose Cancel draft. Check the preview and rows clear without a submission.
+3. Re-enter those three poses, changing only model 3’s Y from 53.6 to 6.6 inches. Review the separated preview and confirm once. Expect HTTP 422 with `proposal_invalid`, no acceptance, and disabled refresh and handoff. Stop on any other response. For this specific error choose Reconcile once. Check that the HTTP 422 diagnostic remains after the successful read and all three rows return unchanged.
+4. Correct only model 3’s Y to 53.6, review and confirm once. Require one HTTP 200 acceptance, then refresh A. Check eight placed, six unplaced and B’s five still in position. Hand off and refresh B. Verify the same board, no inherited receipt and no remaining deployment controls. Leave A’s remaining unit unanswered.
+5. Close normally. Check the server is still healthy. Press Enter in terminal 1 to stop it.
 
 ```powershell
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
