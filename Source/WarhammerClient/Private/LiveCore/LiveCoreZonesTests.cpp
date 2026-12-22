@@ -37,12 +37,36 @@ FString Projection()
         .Replace(TEXT("$first"), First).Replace(TEXT("$second"), Second);
 }
 
-bool Read(FLiveCoreState& State, const FString& Wire, const TCHAR* Viewer = TEXT("player-a"))
+// Synthetic battlefield rows, already in Core's projected counterclockwise order.
+FString SteppedProjection(const TArray<FVector2D>& A, const TArray<FVector2D>& B, bool bViewerB = false)
+{
+    const auto Row = [](const TCHAR* Id, const TCHAR* Owner, const TArray<FVector2D>& Ring)
+    {
+        TArray<FString> Points;
+        for (const auto& P : Ring)
+        {
+            Points.Add(FString::Printf(TEXT(R"({"x_inches":%.15g,"y_inches":%.15g})"), P.X, P.Y));
+        }
+        return FString::Printf(TEXT(R"("%s":{"entity_kind":"deployment_zone","deployment_zone_id":"%s",
+            "owner_player_id":"%s","shape":{"circle_cutouts":[],"polygon_cutouts":[],"polygons":[[%s]]}})"),
+            Id, Id, Owner, *FString::Join(Points, TEXT(",")));
+    };
+    FString Wire = Projection().Replace(First, *Row(TEXT("one"), TEXT("player-b"), B))
+        .Replace(Second, *Row(TEXT("two"), TEXT("player-a"), A));
+    if (bViewerB)
+    {
+        Wire.ReplaceInline(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    }
+    return Wire;
+}
+
+bool Read(FLiveCoreState& State, const FString& Wire, const TCHAR* Viewer = TEXT("player-a"),
+    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core493)
 {
     State.bHasSession = true;
     State.SessionId = TEXT("session-Zone");
     FString Error;
-    return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error, Viewer, TEXT("Zone"));
+    return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error, Viewer, TEXT("Zone"), nullptr, nullptr, Profile);
 }
 
 bool Current(const FLiveCoreState& State)
@@ -216,6 +240,118 @@ bool FLiveCoreZonesGeometryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A token on the outline remains pickable"), PickModel(State, Above, FVector::DownVector), 0);
     const auto Hit = DeploymentGroundInches(State.BoardBoundsInches, Above, FVector::DownVector);
     TestTrue(TEXT("The fractional point stays unsnapped"), Hit.IsSet() && Hit.GetValue().Equals(Target, 1.e-6));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSteppedZonesTest,
+    "Warhammer.LiveCore.Unit.Zones.SteppedOutlines", LiveCoreZonesTest::Flags)
+bool FLiveCoreSteppedZonesTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreZonesTest;
+    using namespace Warhammer::LiveCore;
+    constexpr auto Profile = LiveCoreProtocol::ECoreProfile::Core494;
+    constexpr double W = 0.45 / 2.54;
+    // Check both opposite cube corners in world space. Include the Y reflection,
+    // the 44 x 60 board centre and the clearance above the independent grid.
+    const auto Has = [](const TArray<FTransform>& Strips, double X0, double Y0, double X1, double Y1)
+    {
+        const FVector Min((X0 - 22) * 2.54, (30 - Y1) * 2.54, 0.045);
+        const FVector Max((X1 - 22) * 2.54, (30 - Y0) * 2.54, 0.055);
+        return Strips.ContainsByPredicate([&](const auto& Strip)
+        {
+            return Strip.TransformPosition(FVector(-50, -50, -50)).Equals(Min, 1.e-6) &&
+                Strip.TransformPosition(FVector(50, 50, 50)).Equals(Max, 1.e-6);
+        });
+    };
+    FLiveCoreState State;
+    const TArray<FVector2D> North = {{0, 40}, {22, 40}, {22, 48}, {44, 48}, {44, 60}, {0, 60}};
+    const TArray<FVector2D> South = {{44, 20}, {22, 20}, {22, 12}, {0, 12}, {0, 0}, {44, 0}};
+    if (!TestTrue(TEXT("Layout B keeps both rings and their owners"),
+        Read(State, SteppedProjection(North, South), TEXT("player-a"), Profile) && Current(State) &&
+        State.DeploymentZones->A.PolygonInches == North && State.DeploymentZones->B.PolygonInches == South))
+    { return false; }
+    const auto A = DeploymentZoneTransforms(State, TEXT("player-a"));
+    const auto B = DeploymentZoneTransforms(State, TEXT("player-b"));
+    TestTrue(TEXT("North follows the step with no internal seam or outline across the missing corner"),
+        A.Num() == 6 && Has(A, 0, 40, 22, 40 + W) && Has(A, 22, 48, 44, 48 + W) && Has(A, 0, 60 - W, 44, 60) &&
+        Has(A, 0, 40 + W, W, 60 - W) && Has(A, 22 - W, 40 + W, 22, 48 + W) && Has(A, 44 - W, 48 + W, 44, 60 - W));
+    TestTrue(TEXT("South faces the other way on the same grid"),
+        B.Num() == 6 && Has(B, 0, 0, 44, W) && Has(B, 0, 12 - W, 22, 12) && Has(B, 22, 20 - W, 44, 20) &&
+        Has(B, 0, W, W, 12 - W) && Has(B, 22, 12 - W, 22 + W, 20 - W) && Has(B, 44 - W, W, 44, 20 - W) &&
+        BoardGridTransforms(State, 5).Num() == 19);
+    const FVector2D Target(21.9375, 44.125);
+    auto& Model = State.Models.AddDefaulted_GetRef();
+    Model.PositionInches = FVector(Target, 0);
+    Model.RadiusInches = 0.5;
+    const FVector Above = DisplayPoint(Model.PositionInches, State.BoardBoundsInches.GetCenter()) + FVector(0, 0, 10);
+    const auto Hit = DeploymentGroundInches(State.BoardBoundsInches, Above, FVector::DownVector);
+    TestTrue(TEXT("Picking at the step still hits the model and retains the unsnapped ground point"),
+        PickModel(State, Above, FVector::DownVector) == 0 && Hit && Hit->Equals(Target, 1.e-6));
+
+    FLiveCoreState Other;
+    const TArray<FVector2D> West = {{0, 0}, {8, 0}, {8, 30}, {14, 30}, {14, 60}, {0, 60}};
+    const TArray<FVector2D> East = {{44, 60}, {36, 60}, {36, 30}, {30, 30}, {30, 0}, {44, 0}};
+    if (!TestTrue(TEXT("Layout C as B preserves west and east ownership"),
+        Read(Other, SteppedProjection(West, East, true), TEXT("player-b"), Profile) && Current(Other) &&
+        Other.DeploymentZones->A.PolygonInches == West && Other.DeploymentZones->B.PolygonInches == East))
+    { return false; }
+    const auto Left = DeploymentZoneTransforms(Other, TEXT("player-a"));
+    const auto Right = DeploymentZoneTransforms(Other, TEXT("player-b"));
+    TestTrue(TEXT("Layout C steps on Y 30, with the correct side of each edge inset"),
+        Left.Num() == 6 && Has(Left, 8, 30, 14, 30 + W) && Has(Left, 8 - W, W, 8, 30 + W) &&
+        Right.Num() == 6 && Has(Right, 30, 30 - W, 36, 30) && Has(Right, 36, 30 - W, 36 + W, 60 - W));
+    Other.DeploymentZones = State.DeploymentZones;
+    TestTrue(TEXT("A's pair cannot be reused for B at the same revision and delivery"), Hidden(Other));
+    TestTrue(TEXT("Ownership follows the issued row even if the north and south owners switch"),
+        Read(Other, SteppedProjection(South, North, true), TEXT("player-b"), Profile) && Current(Other) &&
+        Other.DeploymentZones->A.PolygonInches == South && Other.DeploymentZones->B.PolygonInches == North);
+
+    // Start at other vertices and mirror the two concave joins.
+    const FString Mirrored = SteppedProjection({{44, 60}, {0, 60}, {0, 48.125}, {22.25, 48.125}, {22.25, 40}, {44, 40}},
+        {{0, 0}, {44, 0}, {44, 12.25}, {21.75, 12.25}, {21.75, 20}, {0, 20}});
+    TestTrue(TEXT("Fractional inward corners work on the opposite sides too"),
+        Read(State, Mirrored, TEXT("player-a"), Profile) && Current(State) &&
+        Has(DeploymentZoneTransforms(State, TEXT("player-a")), 22.25, 40 + W, 22.25 + W, 48.125 + W) &&
+        Has(DeploymentZoneTransforms(State, TEXT("player-b")), 21.75 - W, 12.25 - W, 21.75, 20 - W));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnsupportedStepsTest,
+    "Warhammer.LiveCore.Unit.Zones.UnsupportedSteps", LiveCoreZonesTest::Flags)
+bool FLiveCoreUnsupportedStepsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreZonesTest;
+    using namespace Warhammer::LiveCore;
+    const TArray<FVector2D> North = {{0, 40}, {22, 40}, {22, 48}, {44, 48}, {44, 60}, {0, 60}};
+    const TArray<FVector2D> South = {{44, 20}, {22, 20}, {22, 12}, {0, 12}, {0, 0}, {44, 0}};
+    FLiveCoreState State;
+    const FString Wire = SteppedProjection(North, South);
+    if (!TestTrue(TEXT("Start with a supported pair"), Read(State, Wire) && Current(State))) { return false; }
+    const auto Reject = [&](const TCHAR* Label, const FString& Changed)
+    {
+        auto Next = State;
+        TestTrue(Label, Read(Next, Changed) && Next.ProjectionVersion > State.ProjectionVersion &&
+            !Next.DeploymentZones && Hidden(Next) && CanInspect(Next) && BoardGridTransforms(Next, 5).Num() == 19);
+    };
+    Reject(TEXT("Clockwise"), SteppedProjection({{0, 60}, {44, 60}, {44, 48}, {22, 48}, {22, 40}, {0, 40}}, South));
+    Reject(TEXT("Crossing"), SteppedProjection({{0, 40}, {22, 40}, {22, 60}, {44, 60}, {44, 48}, {0, 48}}, South));
+    Reject(TEXT("Repeated vertex"), SteppedProjection({{0, 40}, {22, 40}, {22, 40}, {44, 40}, {44, 60}, {0, 60}}, South));
+    Reject(TEXT("Slanted"), SteppedProjection({{0, 40}, {22, 40}, {21, 48}, {44, 48}, {44, 60}, {0, 60}}, South));
+    Reject(TEXT("Thin arm"), SteppedProjection({{0, 40}, {22, 40}, {22, 59.75}, {44, 59.75}, {44, 60}, {0, 60}}, South));
+    Reject(TEXT("Off board"), SteppedProjection({{0, 40}, {22, 40}, {22, 48}, {45, 48}, {45, 60}, {0, 60}}, South));
+    Reject(TEXT("Overlapping bounds"), SteppedProjection({{0, 19}, {22, 19}, {22, 48}, {44, 48}, {44, 60}, {0, 60}}, South));
+    Reject(TEXT("Extra step"), SteppedProjection({{0, 40}, {11, 40}, {11, 44}, {22, 44}, {22, 48}, {44, 48}, {44, 60}, {0, 60}}, South));
+    Reject(TEXT("Cutout"), Wire.Replace(TEXT(R"("polygon_cutouts":[])"), TEXT(R"("polygon_cutouts":[{}])")));
+    Reject(TEXT("More than one ring"), Wire.Replace(TEXT(R"("polygons":[[)"), TEXT(R"("polygons":[[],[)")));
+    auto Refreshed = State;
+    TestTrue(TEXT("A stepped zone can share the board with a rectangular one"),
+        Read(Refreshed, SteppedProjection(North, {{0, 0}, {44, 0}, {44, 18}, {0, 18}})) && Current(Refreshed) &&
+        DeploymentZoneTransforms(Refreshed, TEXT("player-a")).Num() == 6 &&
+        DeploymentZoneTransforms(Refreshed, TEXT("player-b")).Num() == 4);
+    Refreshed.DeploymentZones = State.DeploymentZones;
+    TestTrue(TEXT("A refreshed delivery cannot reuse the previous pair"), Hidden(Refreshed));
+    State.DeploymentZones->A.PolygonInches.Reset();
+    TestTrue(TEXT("Never substitute the enclosing rectangle for a missing ring"), Hidden(State));
     return true;
 }
 #endif

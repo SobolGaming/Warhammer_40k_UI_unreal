@@ -128,7 +128,7 @@ To skip all attacks from a selected Normal shooter, choose **[Review holding fir
 
 **[Swift as the Wind](docs/development/p4-swift-as-the-wind.md)** spends one Battle Focus token to add 2 inches until phase end. Choose the grant for the Rangers, review five direct paths and confirm the Normal Move. In the example game, B gets Fire Overwatch next.
 
-Use **Session → Show zones** to check [deployment boundaries](docs/development/p3-deployment-zones.md). The player key matches A’s cyan outline and B’s orange outline. Toggle them separately from the grid. This aid requires one non-overlapping, axis-aligned rectangle per side with no cutouts. It clears on session updates. Core checks placement.
+Use **Session → Show zones** to check [deployment boundaries](docs/development/p3-deployment-zones.md). The player key matches A’s cyan outline and B’s orange outline. Toggle them separately from the grid. It supports rectangles and [L-shaped deployment zones](docs/development/p3-stepped-zones.md) with non-overlapping bounds and no cutouts. It clears on session updates. Core checks placement.
 
 Use **Session → Advisory grid** for a [one-inch or five-inch grid](docs/development/p3-board-grid.md). It starts off and clears on refresh, submission or handoff. Zoom in if the lines are too close to display. The grid never snaps model positions or paths.
 

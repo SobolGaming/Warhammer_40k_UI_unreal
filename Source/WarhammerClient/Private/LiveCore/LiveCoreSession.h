@@ -76,11 +76,12 @@ struct FLiveCoreTerrain
     double HeightInches = 0.0;
 };
 
-// A single public, axis-aligned rectangle without cutouts. No placement authority.
+// One public rectangle or L-shaped ring per player, without cutouts. Display only.
 struct FLiveCoreDeploymentZone
 {
     FString Id;
     FString OwnerPlayerId;
+    TArray<FVector2D> PolygonInches;
     FBox2D BoundsInches = FBox2D(ForceInit);
 };
 

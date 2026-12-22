@@ -229,9 +229,9 @@ bool RosterBearer(const TSharedPtr<FJsonObject>& O, const TCHAR* UnitField, FLiv
         Revision(O, TEXT("model_index"), Out.ModelIndex) && Out.ModelIndex > 0 && String(O, TEXT("source_id"), Out.SourceId);
 }
 
-// Core supplies absolute, counter-clockwise polygons. Only take the bounds
-// after proving the four issued edges describe exactly that rectangle.
-bool ReadZoneRectangle(const TSharedPtr<FJsonObject>& Shape, FBox2D& Bounds)
+// Keep the issued absolute ring. CanOutlineOn checks both shapes and their
+// separation together before exposing either outline to the current player.
+bool ReadZonePolygon(const TSharedPtr<FJsonObject>& Shape, FLiveCoreDeploymentZone& Zone)
 {
     const TArray<TSharedPtr<FJsonValue>>* Cutouts = nullptr;
     const TArray<TSharedPtr<FJsonValue>>* Polygons = nullptr;
@@ -241,24 +241,19 @@ bool ReadZoneRectangle(const TSharedPtr<FJsonObject>& Shape, FBox2D& Bounds)
         !Array(Shape, TEXT("polygon_cutouts"), Cutouts) || !Cutouts->IsEmpty() ||
         !Array(Shape, TEXT("polygons"), Polygons) || Polygons->Num() != 1 ||
         !(*Polygons)[0].IsValid() || (*Polygons)[0]->Type != EJson::Array ||
-        !(*Polygons)[0]->TryGetArray(Points) || Points->Num() != 4) { return false; }
+        !(*Polygons)[0]->TryGetArray(Points) || (Points->Num() != 4 && Points->Num() != 6)) { return false; }
 
-    FVector2D Corners[4];
-    for (int32 I = 0; I < 4; ++I)
+    Zone.PolygonInches.Reserve(Points->Num());
+    for (const auto& Value : *Points)
     {
-        const auto& Value = (*Points)[I];
         const auto Point = Value.IsValid() && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        FVector2D Corner;
         if (!Point || Point->Values.Num() != 2 ||
-            !Number(Point, TEXT("x_inches"), Corners[I].X) || !Number(Point, TEXT("y_inches"), Corners[I].Y))
+            !Number(Point, TEXT("x_inches"), Corner.X) || !Number(Point, TEXT("y_inches"), Corner.Y))
         { return false; }
+        Zone.PolygonInches.Add(Corner);
+        Zone.BoundsInches += Corner;
     }
-    for (int32 I = 0; I < 4; ++I)
-    {
-        const FVector2D Edge = Corners[(I + 1) % 4] - Corners[I];
-        const FVector2D Next = Corners[(I + 2) % 4] - Corners[(I + 1) % 4];
-        if ((Edge.X != 0 && Edge.Y != 0) || Edge.X * Next.Y - Edge.Y * Next.X <= 0) { return false; }
-    }
-    for (const auto& Corner : Corners) { Bounds += Corner; }
     return true;
 }
 
@@ -282,7 +277,7 @@ TOptional<FLiveCoreDeploymentZones> ReadDeploymentZones(const TSharedPtr<FJsonOb
         auto& Zone = Exact(Owner, TEXT("player-a")) ? Zones.A : Zones.B;
         if (!Zone.Id.IsEmpty() || !String(Row, TEXT("deployment_zone_id"), Zone.Id) ||
             !SafeId(Zone.Id) || !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Zone.Id, ESearchCase::CaseSensitive) ||
-            !ReadZoneRectangle(Object(Row, TEXT("shape")), Zone.BoundsInches)) { return {}; }
+            !ReadZonePolygon(Object(Row, TEXT("shape")), Zone)) { return {}; }
         Zone.OwnerPlayerId = MoveTemp(Owner);
     }
     if (!Zones.CanOutlineOn(Candidate.BoardBoundsInches)) { return {}; }
