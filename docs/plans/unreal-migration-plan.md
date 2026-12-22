@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 723, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 726, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-SESSION1 — Wrap long game IDs in the Session panel
+
+[PR #190](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/190) merged at 2026-12-22 20:57:09 UTC as `b8bb9c284f26c21e3c99efa95c670baf9d6d411d`. Branch `codex/p2-session-id-wrap` starts there. [PR #177](../development/p5-insane-bravery-494.md) exposed a clipped game ID in the compact Session panel.
+
+### Implementation
+
+- [x] Allow the Session status to wrap within an otherwise unbroken ID when needed. Preserve the full original string and selectable ID field.
+- [x] Preserve privacy on handoff, return and reopen. Leave the rest of the HUD and all Core contracts unchanged.
+- [x] Check narrow Slate layout and exact ID selection against a synthetic 53-character ID.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed and Attach, default and 49.5.0 regressions.
+- [x] **P2-SESSION1-V1 — Read a long ID.** [Open the game](../development/p2-session-id-wrap.md#dedicated-game). Check the whole ID against the private receipt at compact and wide sizes. Check the lines below it, scrolling and text selection.
+- [x] **P2-SESSION1-V2 — Reopen the same game.** [Check handoff and return](../development/p2-session-id-wrap.md#p2-session1-v2--reopen-the-same-game). Confirm the privacy curtain hides details. Reopen as A and verify the unchanged offer and both public histories.
+
+Codex runs [both checks](../development/p2-session-id-wrap.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package and Core versions, viewer results, shutdown and private evidence. No owner retest is required. Windows x64 in a disposable game on Core 49.4.0. The selection field stays single-line. No change to the stored ID, session lifetime or protocol. Linux remains untested.
+
+### Windows verification
+
+[PR #191](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/191) uses runtime `ffbd5c4f30b13125ec306301451dc3c40d2d2363` on Windows x64 with UE 5.8.3. Codex verified [all 2073 automated checks and both independent reviews](evidence/2026-12-22-p2idwrap-native.json) on 2026-12-22 UTC. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,743,366 bytes. The executable SHA-256 is `0d0c72a0a9d84ab6d742f2fda15fc972af40d5e24f36e7f0c6a4dbd8bfe18313`. After the [dedicated game setup](../development/p2-session-id-wrap.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2idwrap\ffbd5c4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P2-SESSION1-V1 and P2-SESSION1-V2 passed](evidence/2026-12-22-p2idwrap-visible.json) using Computer Use from 21:09:41 to 21:13:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ffbd5c4` at checkpoint `a9f6190` with a separate Core 49.4.0 host. The 53-character ID matched the receipt through the last 32 hex characters at 1202 × 723, maximized at 3840 × 2088 and back at compact width. Revision 350, Movement, viewer A, zero accepted actions and HTTP 200 each had a separate line. Ctrl+A selected the read-only field. The handoff hid both board and ID. B waited at revision 342 with the same full ID and viewer B. Return to start cleared the field. Reopening as A restored the same ID, revision 350, unanswered Rapid Ingress and 4 CP and 0 VP each. Both histories matched the original 38 decisions. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 26 screenshots. No owner retest is required.
 
 ## P4-PB495 — Keep Scouts in place and reach round one on Core 49.5.0
 
