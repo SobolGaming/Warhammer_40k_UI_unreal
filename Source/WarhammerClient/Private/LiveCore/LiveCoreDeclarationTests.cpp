@@ -1529,6 +1529,12 @@ bool FLiveCoreResolveTargetsScope494Test::RunTest(const FString&)
     Request->SetArrayField(TEXT("options"), Options);
     Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
     Context->SetArrayField(TEXT("target_unit_instance_ids"), {Targets[0]});
+    Block(TEXT("Paired truncation cannot leave a generic submit button"), Request, TEXT("options"), List({Options[0]}));
+    Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {Refs[0]});
+    Block(TEXT("One target is automatic even if all lists agree"), Request, TEXT("options"), List({Options[0]}));
+    Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Board->SetArrayField(TEXT("legal_candidate_refs"), Refs);
     Block(TEXT("Damaged option and list do not undo payload binding"), Options[1]->AsObject(), TEXT("option_id"), Invalid);
     Context->SetArrayField(TEXT("target_unit_instance_ids"), Targets);
     Block(TEXT("Wrong entity"), Limits, TEXT("entity_kinds"), List({Invalid}));
@@ -1563,6 +1569,17 @@ bool FLiveCoreResolveTargetsScope494Test::RunTest(const FString&)
         Block(TEXT("Changed rules unit"), Model, TEXT("rules_unit_instance_id"), Targets[1 - I]);
         Block(TEXT("Changed owner"), Model, TEXT("owner_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
         Block(TEXT("Missing placed member"), Model, TEXT("state"), MakeShared<FJsonValueString>(TEXT("removed")));
+        const FString MemberId = Unit->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+        const auto Display = View->GetObjectField(TEXT("model_display_by_id"));
+        const auto SavedModel = Models->TryGetField(MemberId);
+        const auto SavedDetail = Display->TryGetField(MemberId);
+        Models->RemoveField(MemberId);
+        Display->RemoveField(MemberId);
+        TestTrue(TEXT("Removing one member from both maps cannot expose a generic action"),
+            !Read() || (State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedResolveTargets &&
+                !State.ResolveTargets && State.Options.IsEmpty() && FocusMembers(State, I).IsEmpty()));
+        Models->SetField(MemberId, SavedModel);
+        Display->SetField(MemberId, SavedDetail);
     }
     TestTrue(TEXT("Restored delivery"), Read() && State.CurrentResolveTargets());
     return true;

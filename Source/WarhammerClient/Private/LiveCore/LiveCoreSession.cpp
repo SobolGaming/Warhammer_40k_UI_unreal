@@ -6354,6 +6354,20 @@ constexpr const TCHAR* Scouts = TEXT("army-alpha:scout-redeploy-unit");
 constexpr const TCHAR* Prefix = TEXT("resolve-target:");
 using FRow = TSharedPtr<FJsonObject>;
 
+// A member can be missing from both model maps at once. Unit cards give
+// an independent count. They can require validation, never authorize a click.
+bool ArrivalRoster(const FRow& View)
+{
+    const auto Units = Object(View, TEXT("unit_display_by_id"));
+    for (const auto& Unit : ScoutArrivalUnits)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
+        if (!Array(Object(Units, Unit.Id), TEXT("model_instance_ids"), Members) ||
+            Members->Num() != Unit.Count) { return false; }
+    }
+    return true;
+}
+
 // A damaged target list cannot make its still-issued buttons generic. Other
 // pairs, rounds, boards and Fight choices keep their ordinary finite controls.
 bool Mentions(const FRow& View, const FRow& Context, const FRow& Models,
@@ -6369,7 +6383,8 @@ bool Mentions(const FRow& View, const FRow& Context, const FRow& Models,
         (IsString(View, TEXT("current_battle_phase"), TEXT("fight")) &&
             IsString(Context, TEXT("phase"), TEXT("fight")))) { return false; }
     const auto Display = Object(View, TEXT("model_display_by_id"));
-    if (State.Models.Num() + State.UnplacedModelCount != 14 && (!Display || Display->Values.Num() != 14)) { return false; }
+    if (State.Models.Num() + State.UnplacedModelCount != 14 && (!Display || Display->Values.Num() != 14) &&
+        !ArrivalRoster(View)) { return false; }
     // A disclosed casualty or an unarrived vehicle is a different board. A
     // missing model or a damaged placement alone must still fail the join.
     if (Models && State.UnplacedModelCount)
@@ -6388,6 +6403,30 @@ bool Mentions(const FRow& View, const FRow& Context, const FRow& Models,
     if (String(Context, TEXT("attacking_unit_instance_id"), Other) && !Other.IsEmpty() && !Exact(Other, Shooter) &&
         State.Models.ContainsByPredicate([&](const auto& Model)
         { return Exact(Model.OwnerPlayerId, Actor) && Exact(Model.PlacedUnitId, Other); })) { return false; }
+    // A single remaining target is automatic. If the list and option rows
+    // were both truncated, never expose the survivor as a generic command.
+    if (Options.Num() < 2) { return true; }
+    const auto UI = Object(Object(View, TEXT("pending_decision")), TEXT("interaction"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Targets = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+    if (!Array(Context, TEXT("target_unit_instance_ids"), Targets) || Targets->Num() != Options.Num() ||
+        !Array(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), Candidates) ||
+        Candidates->Num() != Options.Num() || !Array(Board, TEXT("legal_candidate_refs"), Refs) ||
+        Refs->Num() != Options.Num()) { return true; }
+    if (Options.Num() == 2)
+    {
+        const auto ReferencesTarget = [&](const TCHAR* Unit)
+        {
+            const FString Id = FString(Prefix) + Unit;
+            return Candidates->ContainsByPredicate([&](const auto& Value)
+                { return Value->Type == EJson::String && Exact(Value->AsString(), Id); }) ||
+                Refs->ContainsByPredicate([&](const auto& Value)
+                { return Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("reference_id"), *Id); });
+        };
+        if (ReferencesTarget(ScoutDeepStrikeId) && ReferencesTarget(Scouts)) { return true; }
+    }
     if (ExactStrings(Context, TEXT("target_unit_instance_ids"), {ScoutDeepStrikeId, Scouts}) ||
         ExactStrings(Context, TEXT("target_unit_instance_ids"), {Scouts, ScoutDeepStrikeId})) { return true; }
     const auto Offered = [&](const TCHAR* Unit)
