@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 671, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 672, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,7 +21,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run launcher and history tests, verify the installed tree and reference, start a fresh 49.5.0 server, check the exact Managed identity and unowned Attach, then confirm normal shutdown.
-- [ ] **P10-R495-V1 — Verify default play.** Use the [packaged default regression](../development/p10-core495-runtime.md#p10-r495-v1--verify-default-play) on Windows x64 and default 49.3.0. Codex creates one disposable game, inspects the opening decision and roster, refreshes, closes and verifies cleanup. Record the source, exact previous package, host, tester, UTC, observations and private captures. This blocks merge. No owner retest is required.
+- [x] **P10-R495-V1 — Verify default play.** Use the [packaged default regression](../development/p10-core495-runtime.md#p10-r495-v1--verify-default-play) on Windows x64 and default 49.3.0. Codex creates one disposable game, inspects the opening decision and roster, refreshes, closes and verifies cleanup. Record the source, exact previous package, host, tester, UTC, observations and private captures. This blocks merge. No owner retest is required.
 
 ### Next compatibility milestones
 
@@ -43,6 +43,10 @@ The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P10-R495-V1 passed](evidence/2026-12-22-core495-visible.json) using Computer Use from 13:06:56 to 13:07:54 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `30fdd27` at script checkpoint `111da43` with Managed default Core 49.3.0. Creating one game offered Player A three Fixed pairs and Tactical at revision 9 with 14 unplaced models. The public roster showed A’s Scout, Strategic and Deep Strike selections and B’s Scout. Session reported HTTP 200. Refresh preserved the four options, player, revision and zero accepted actions. Both players retained zero CP and VP. The game and launcher exited normally. The launcher stopped its owned default host normally. The linked evidence indexes the private reports and 8 screenshots. No owner retest is required.
 
 ## P6-PREF2 — Save two local preferences and reload them when the game starts
 

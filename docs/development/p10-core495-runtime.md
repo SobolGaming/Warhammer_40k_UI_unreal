@@ -108,6 +108,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-core495-native.json) and [P10-R495-V1](../plans/evidence/2026-12-22-core495-visible.json) passed. Reproduction is optional.
+
 ## P10-R495-V1 — Verify default play
 
 Use the [complete build and copy procedure](../development/p6-saved-preferences.md#prepare-and-compile) on the unchanged Windows x64 game from PR #172. Use these new scripts and the copied nested executable in a fresh PowerShell 7 terminal. Leave the prepared 49.5.0 host stopped. Use free port 19159.
