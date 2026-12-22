@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 707, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 708, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, 49.5.0 Managed and Attach, 49.4.0 and default regressions and [two dedicated Editor tests](../development/p4-scout-deployment-495.md#dedicated-setup-tests).
-- [ ] **P4-DEP495-V1 — Deploy five Scouts.** [Start Managed](../development/p4-scout-deployment-495.md#p4-dep495-v1--deploy-five-scouts). Check both private handoffs, cancel, reject a misplaced Scout, reconcile and correct, then inspect both refreshed views.
-- [ ] **P4-DEP495-V2 — Check other formations.** [Start Attach](../development/p4-scout-deployment-495.md#p4-dep495-v2--check-other-formations). Complete without a declaration. Confirm both read-only deployment views and host survival after closing the game.
+- [x] **P4-DEP495-V1 — Deploy five Scouts.** [Start Managed](../development/p4-scout-deployment-495.md#p4-dep495-v1--deploy-five-scouts). Check both private handoffs, cancel, reject a misplaced Scout, reconcile and correct, then inspect both refreshed views.
+- [x] **P4-DEP495-V2 — Check other formations.** [Start Attach](../development/p4-scout-deployment-495.md#p4-dep495-v2--check-other-formations). Complete without a declaration. Confirm both read-only deployment views and host survival after closing the game.
 
 Codex runs both [packaged checks](../development/p4-scout-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64. The 49.5.0 route requires the standard game and A’s single Strategic Reserves declaration. Other deployment routes, later play and Linux testing remain open.
 
@@ -45,6 +45,10 @@ The whole Windows x64 Development package has 50 files and 1,013,108,998 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout495\ece3827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-DEP495-V1 and P4-DEP495-V2 passed](evidence/2026-12-22-p4scout495-visible.json) using Computer Use from 17:57:41 to 18:08:02 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ece3827` at checkpoint `88ff6df` with Managed and Attach Core 49.5.0 hosts. Managed verified A’s 300-point vehicle reserve across refresh and private handoff, B’s five Scout rows hidden from A and a local block on incomplete input. The missing-X warning persisted during typing until the next review. Cancel cleared the pink preview and fields. After re-entry, fifth Y 45 returned HTTP 422 with no detailed reason or receipt. Refresh and handoff locked. One reconciliation repeated 422 and restored every row at revision 19. Changing just that Y to 4.8, reviewing and confirming gave one HTTP 200 acceptance at B revision 23. Both refreshed boards showed five Scouts placed and nine unplaced. A had zero receipts and no command at revision 29. Attach verified A Fixed and B Tactical, B waiting after refresh and completion without reserves. Both views stopped with 14 unplaced models and no deployment controls. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 127 screenshots. No owner retest is required.
 
 ## P2-RES495 — Declare Player A’s reserves and verify both deployment views on Core 49.5.0
 

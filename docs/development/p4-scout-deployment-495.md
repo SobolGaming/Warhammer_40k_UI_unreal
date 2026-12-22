@@ -155,6 +155,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p4scout495-native.json) and [P4-DEP495-V1 and V2](../plans/evidence/2026-12-22-p4scout495-visible.json) passed. Reproduction is optional.
+
 ## P4-DEP495-V1 — Deploy five Scouts
 
 Use a fresh terminal with no other server on port 19159.
