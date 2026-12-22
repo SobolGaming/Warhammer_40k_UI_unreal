@@ -782,6 +782,24 @@ bool FLiveCoreMalformedOpening495Test::RunTest(const FString&)
                 nullptr, nullptr, ECoreProfile::Core495) &&
             !Error.IsEmpty() && State.ProjectionVersion == 11 && State.MissionSummary.IsEmpty() && NoActions(State));
     };
+    const FString WithRoster = Revealed.Replace(TEXT(R"("rules_catalog":)"), TEXT(R"(
+        "public_army_rosters":[{"army_id":"army-beta","player_id":"player-b",
+        "detachment_selection":{"faction_id":"demo","detachment_ids":["one"]},
+        "unit_selections":[],"warlord_selection":null,"enhancement_assignments":[],
+        "attachment_declarations":null,"dedicated_transport_manifests":null}],
+        "rules_catalog":)"), ESearchCase::CaseSensitive);
+    FLiveCoreState RosterView495;
+    RosterView495.bHasSession = true;
+    RosterView495.SessionId = Control.Id;
+    RosterView495.SessionRevision = 8;
+    FString RosterError;
+    TestTrue(TEXT("The opposing roster remains readable without private fields"),
+        LiveCoreProtocol::ReadProjection(WithRoster, Control.Id, RosterView495, RosterError, TEXT("player-a"), Control.Game,
+            nullptr, nullptr, ECoreProfile::Core495) && RosterView495.PublicArmyRosters.Num() == 1 && RosterView495.ReserveOffer);
+    Reject(TEXT("Premature attachment disclosure"), WithRoster, TEXT(R"("attachment_declarations":null)"),
+        TEXT(R"("attachment_declarations":[])"));
+    Reject(TEXT("Premature cargo disclosure"), WithRoster, TEXT(R"("dedicated_transport_manifests":null)"),
+        TEXT(R"("dedicated_transport_manifests":[])"));
     Reject(TEXT("Different projected catalog"), Acting, TEXT(R"("catalog_id":"phase9a-canonical")"), TEXT(R"("catalog_id":"other")"));
     Reject(TEXT("Different projected package"), Acting, TEXT("data-package:core-v2:phase9a-canonical:0.1.0"), TEXT("other-package"));
     Reject(TEXT("No projected catalog"), Acting, TEXT("rules_catalog"), TEXT("other_catalog"));
@@ -1122,14 +1140,15 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    enum class EOpeningRole { Start, A, B };
+    enum class EOpeningRole { Start, A, B, Declare };
     enum class EReply { Accepted, Recorded, Unrecorded, Reconciled };
-    for (const EOpeningRole Role : {EOpeningRole::Start, EOpeningRole::A, EOpeningRole::B})
+    for (const EOpeningRole Role : {EOpeningRole::Start, EOpeningRole::A, EOpeningRole::B, EOpeningRole::Declare})
     {
         const bool bAdmin = Role == EOpeningRole::Start;
         const bool bViewerB = Role == EOpeningRole::B;
+        const bool bReserve = Role == EOpeningRole::Declare;
         const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
-        const TCHAR* Option = bViewerB ? FixedId : TEXT("tactical");
+        const TCHAR* Option = bReserve ? DeclareId : bViewerB ? FixedId : TEXT("tactical");
         const int32 Before = bAdmin ? 0 : bViewerB ? 3 : 8;
         const int32 After = bAdmin ? 1 : bViewerB ? 13 : 11;
         for (const EReply Case : {EReply::Accepted, EReply::Recorded, EReply::Unrecorded, EReply::Reconciled})
@@ -1146,7 +1165,8 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
             else
             {
                 if (!TestTrue(TEXT("Read the current actor's offer"), ReadView(Client.Get(), Control, bViewerB,
-                    bViewerB ? 1 : 0, Before) && State.SecondaryOffer && Attempts.Num() == 2)) { return false; }
+                    bReserve ? 2 : bViewerB ? 1 : 0, Before) &&
+                    (bReserve ? State.ReserveOffer.IsValid() : State.SecondaryOffer.IsValid()) && Attempts.Num() == 2)) { return false; }
                 Attempts.Reset();
                 Client->SubmitOption(Option);
                 Client->SubmitOption(Option);
@@ -1165,7 +1185,7 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 Command.SessionId == Control.Id && Command.ExpectedSessionRevision == Before &&
                 (bAdmin ? Command.SubmissionKind == TEXT("start_session") && !Command.RequestId.IsSet() :
                     Command.SubmissionKind == TEXT("finite_option") && Command.RequestId.IsSet() &&
-                    Command.RequestId->Equals(bViewerB ? BRequest : ARequest, ESearchCase::CaseSensitive) &&
+                    Command.RequestId->Equals(bReserve ? FormationsRequest : bViewerB ? BRequest : ARequest, ESearchCase::CaseSensitive) &&
                     Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Option, ESearchCase::CaseSensitive))))
             { return false; }
             const auto& CommandId = Command.CommandId;
@@ -1227,6 +1247,41 @@ bool FLiveCoreOpeningReceipts495Test::RunTest(const FString&)
                 State.SessionRevision == (bAdmin ? -1 : After) && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 1 && !Attempts[0].bAdministrator && !Attempts[0].bMutation &&
                 Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
+            if (bReserve)
+            {
+                if (!TestTrue(TEXT("Only the next reserve request is actionable"), Access::Respond(Client.Get(), 200,
+                    Profile495Tests::Projection(Control, false, 2, After, ESetupView::AfterStrategic)) &&
+                    State.Error.IsEmpty() && State.AcceptedActionCount == 1 && State.ReserveOffer &&
+                    State.RequestId == NextRequest && !State.HasAvailableOption(DeclareId))) { return false; }
+                Client->SubmitOption(DeclareId);
+                if (!TestTrue(TEXT("Pass to B without replay or private actions"), Attempts.Num() == 1 &&
+                    Client->BeginPlayerHandoff() && ReadView(Client.Get(), Control, true, 2, 6, true) &&
+                    NoActions(State) && Client->BeginPlayerHandoff())) { return false; }
+                Attempts.Reset();
+                Client->ContinuePlayerHandoff();
+                // Both returns have the current board, rows and revision. Vary only the issued request alias.
+                const bool bReplay = Case == EReply::Reconciled;
+                FString Back = Profile495Tests::Projection(Control, false, 2, After, ESetupView::AfterStrategic);
+                if (bReplay) { Back.ReplaceInline(NextRequest, FormationsRequest, ESearchCase::CaseSensitive); }
+                if (!TestTrue(TEXT("Read A's handback"), Access::Respond(Client.Get(), 200, Identity(Control.Active)) &&
+                    Access::Respond(Client.Get(), 200, Back) && Attempts.Num() == 2)) { return false; }
+                Client->SubmitOption(ReserveId);
+                if (bReplay)
+                {
+                    TestTrue(TEXT("Reject an accepted reserve alias even after A to B to A"),
+                        State.Error.Contains(TEXT("previously accepted reserve request")) && NoActions(State) &&
+                        Attempts.Num() == 2 && Access::PendingBody(Client.Get()).IsEmpty());
+                }
+                else
+                {
+                    Wire::FCommandEnvelope Fresh;
+                    TestTrue(TEXT("A fresh reserve request after handback may be completed once"),
+                        Attempts.Num() == 3 && Attempts.Last().bMutation &&
+                        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Fresh, Error, Wire::EWireProfile::Contract49) &&
+                        Fresh.RequestId.IsSet() && Fresh.RequestId->Equals(NextRequest, ESearchCase::CaseSensitive));
+                }
+                continue;
+            }
             const int32 Next = bAdmin ? 0 : bViewerB ? 2 : 1;
             if (!TestTrue(TEXT("Only the new player projection can restore presentation"),
                 Access::Respond(Client.Get(), 200, Profile495Tests::Projection(Control, bViewerB, Next, bAdmin ? 0 : After)) &&

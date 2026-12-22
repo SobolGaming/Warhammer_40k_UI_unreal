@@ -14174,6 +14174,14 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     const TArray<TSharedPtr<FJsonValue>>& Choices, FLiveCoreState& State)
 {
     const bool bFormations = IsString(View, TEXT("current_setup_step"), Formations);
+    if (bFormations || IsString(View, TEXT("current_setup_step"), Type))
+    {
+        for (const auto& Army : State.PublicArmyRosters)
+        {
+            if (!Exact(Army.PlayerId, State.ViewerPlayerId) &&
+                (Army.bAttachmentsDisclosed || Army.bStartingCargoDisclosed)) { return false; }
+        }
+    }
     const bool bDeployment = IsString(View, TEXT("current_setup_step"), Deploy);
     const auto Request = Object(View, TEXT("pending_decision"));
     const auto Payload = Object(Request, TEXT("payload"));
@@ -16208,7 +16216,6 @@ bool FLiveCoreSession::BeginPlayerHandoff()
     if (!CanBeginPlayerHandoff()) { return false; }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     HandoffEndpoint = State.Endpoint; HandoffSessionId = State.SessionId;
-    AcceptedReserveRequests.Reset();
     // Each player's visible-event counter is a separate namespace. The next
     // viewer's metadata establishes its own minimum; never carry this counter.
     HandoffMinimumRevision = -1;
@@ -16914,6 +16921,12 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
     return Option.Label;
 }
 
+bool FLiveCoreSession::AlreadyAcceptedReserve(const FString& RequestId) const
+{
+    const auto* Retired = AcceptedReserveRequests.Find(ExpectedViewerPlayerId);
+    return Retired && Retired->Contains(RequestId);
+}
+
 void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 {
     check(IsInGameThread());
@@ -16922,7 +16935,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     {
         // Never route an unreviewed family through the generic finite encoder.
         if (ActiveRequest.IsValid() || State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
-            AcceptedReserveRequests.Contains(State.RequestId) ||
+            AlreadyAcceptedReserve(State.RequestId) ||
             !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId)) { return; }
         FPendingCommand Command;
         Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -17725,7 +17738,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             TEXT("Core recorded an invalid placement. Checking the replacement request.");
     }
     if (Outcome.bAccepted && !Retained.ReserveRequestId.IsEmpty())
-    { AcceptedReserveRequests.Add(Retained.ReserveRequestId); }
+    { AcceptedReserveRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
     if (bAdministrator) { State.SessionRevision = -1; }
@@ -17767,7 +17780,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get()))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
-    if (Candidate.ReserveOffer && AcceptedReserveRequests.Contains(Candidate.RequestId))
+    if (Candidate.ReserveOffer && AlreadyAcceptedReserve(Candidate.RequestId))
     {
         LiveCoreProtocol::InvalidateProjectionPresentation(State);
         Fail(TEXT("Core returned a previously accepted reserve request."));

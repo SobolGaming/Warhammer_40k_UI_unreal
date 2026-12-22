@@ -1511,8 +1511,10 @@ private:
     FString PlayerToken;
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
-    // Retire accepted aliases only within this authenticated view.
-    TSet<FString> AcceptedReserveRequests;
+    // Private to this session. A handoff hides the old viewer's state but
+    // must not allow their accepted request to be replayed on return.
+    TMap<FString, TSet<FString>> AcceptedReserveRequests;
+    bool AlreadyAcceptedReserve(const FString& RequestId) const;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;
