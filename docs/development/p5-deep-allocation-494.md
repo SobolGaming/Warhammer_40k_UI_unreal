@@ -110,6 +110,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5deepalloc494-client-executable.txt -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5deepalloc494-native.json) and [P5-ALLOC2-V1 and V2](../plans/evidence/2026-12-22-p5deepalloc494-visible.json) passed. Reproduction is optional.
+
 ## P5-ALLOC2-V1 — Check the three defenders
 
 1. Open as A. Verify B’s second Shooting phase, 14 placed models, 4 CP and 0 VP each. Check **Choose a Deep Strike model**, CORE Deep Strike Unit and three options with 2 wounds each. Compare their order with terminal 2. Check the board positions at X 1 and Y 32, 34 and 36 inches.

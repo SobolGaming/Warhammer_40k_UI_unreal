@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c27d9147afadefe171df62d75e823aadb5d0b7bb",
+  "criteria": "62d925ff14982cbcea4f79243a42dac0530efc45",
+  "runtimeSource": "361bdd1931a4739195ddf11611988c736f0fb859",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012353798,
+    "executableSha256": "723307238b7a682112a78814e3463bded00c101ea2fe2e84c7759fd7b619cbb7",
+    "inventory": {
+      "privatePath": ".local/development/p5deepalloc494-outside-copy.json",
+      "sha256": "1fa4fd70a2a848592db02a6899b108359bec5aa19f766c52f8ee2a2a38431966"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5deepalloc494-package-result.json",
+      "sha256": "8aa4a7b38f3b4e2d697b7ca0e2f3b981e56287d899fc316e665ebdc12c210416"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f6afe88ddb5951177b5d6ebabd6258ffcd4ed36a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5deepalloc494-visible-20261222T164606Z-2900eb563dc442e8a4ffca3d599717bf/result.json",
+    "sha256": "2df127ed4abd6ed6d8415177ac3dc24bfc1ed0faa893c29e85c3132536168b65"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T16:46:06.9528027Z",
+    "finishedUtc": "2026-12-22T16:48:06.4368688Z",
+    "gameLifetimeSeconds": 117.1126346,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p5deepalloc494-visible-captures/index.json",
+      "sha256": "406c4533a4522195fdf9b9918d0560b58ce17ff14282cc79305e4a7ddf81c16d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5deepalloc494-screen-verify.json",
+    "sha256": "a13f3b2302c70ebd92cbb44b7d2f2790affcb890978b77323da40d26b8360f9d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5deepalloc494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T16:48:10.8075415Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5deepalloc494-visible-20261222T164606Z-2900eb563dc442e8a4ffca3d599717bf/native.log",
+    "sha256": "978b9d11d545f1aceb210d7d085ffd1a23e94b9a2367e7f50e39f38aa4360c6e"
+  },
+  "closeMarkers": 1,
+  "P5-ALLOC2-V1": "At B’s round-two Shooting prompt only A could choose a Deep Strike model. The three buttons and board inspector matched the issued order at X 1, Y 32, 34 and 36 inches with 2 of 2 wounds each. Refresh and both privacy curtains preserved the choice with zero submissions. B saw only the waiting message. Both histories still had 49 decisions.",
+  "P5-ALLOC2-V2": "A selected (1, 32) once. Session showed one accepted and committed command with HTTP 200. The armour die of 5 saved. All three models retained 2 of 2 wounds at their original positions, with 14 models on the board. Both histories reached 50 decisions, 5 CP and 0 VP each. A’s round-three Movement prompt stayed unanswered.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T163844Z-0028210837e649fba309c25b555f817c/stderr.log",
+      "sha256": "f5e753ff5c155d1d878de26d396d5acb91ecb4f02be222c89e8270a1e2d0ccfe"
+    }
+  }
+}

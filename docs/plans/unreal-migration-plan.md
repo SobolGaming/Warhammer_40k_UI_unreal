@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 695, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 696, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Check a separate split attack in Unreal through round three. Record which dice and allocations actually occurred.
-- [ ] **P5-ALLOC2-V1 — Check the three defenders.** [Open the dedicated game](../development/p5-deep-allocation-494.md#dedicated-game) as A. Match the three ordered positions and wound counts to Core. Refresh and hand off to B. Check B waits. Return to A and verify the same offer without a command.
-- [ ] **P5-ALLOC2-V2 — Choose one defender.** [Choose the first issued defender](../development/p5-deep-allocation-494.md#p5-alloc2-v2--choose-one-defender) once. Check HTTP 200, both histories and the unanswered decision after A chooses one Deep Strike defender.
+- [x] **P5-ALLOC2-V1 — Check the three defenders.** [Open the dedicated game](../development/p5-deep-allocation-494.md#dedicated-game) as A. Match the three ordered positions and wound counts to Core. Refresh and hand off to B. Check B waits. Return to A and verify the same offer without a command.
+- [x] **P5-ALLOC2-V2 — Choose one defender.** [Choose the first issued defender](../development/p5-deep-allocation-494.md#p5-alloc2-v2--choose-one-defender) once. Check HTTP 200, both histories and the unanswered decision after A chooses one Deep Strike defender.
 
 Both checks block merge. Codex runs them in one [Windows game](../development/p5-deep-allocation-494.md) for up to ten minutes. If the attack yields no save and therefore no allocation, keep the attempt, verify that outcome and start another fresh disposable game before launching. Record UTC, tester, source, package and Core identities, observed outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,012,353,798 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5deepalloc494\361bdd1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ALLOC2-V1 and P5-ALLOC2-V2 passed](evidence/2026-12-22-p5deepalloc494-visible.json) using Computer Use from 16:46:06 to 16:48:06 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `361bdd1` at checkpoint `f6afe88` with a separate Core 49.4.0 host. At B’s round-two Shooting prompt only A could choose a Deep Strike model. The three buttons and board inspector matched the issued order at X 1, Y 32, 34 and 36 inches with 2 of 2 wounds each. Refresh and both privacy curtains preserved the choice with zero submissions. B saw only the waiting message. Both histories still had 49 decisions. A selected (1, 32) once. Session showed one accepted and committed command with HTTP 200. The armour die of 5 saved. All three models retained 2 of 2 wounds at their original positions, with 14 models on the board. Both histories reached 50 decisions, 5 CP and 0 VP each. A’s round-three Movement prompt stayed unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
 
 ## P5-DICE2 — Show the armour roll for a Deep Strike defender
 
