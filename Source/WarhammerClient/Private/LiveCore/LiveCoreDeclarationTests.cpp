@@ -1530,6 +1530,26 @@ bool FLiveCoreAssaultOrderUnitTest::RunTest(const FString&)
     return CheckInPhaseOrder(*this, true);
 }
 
+static void PlaceUnrelatedScoutVehicle(const TSharedPtr<FJsonObject>& View)
+{
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto FirstModel = [&](const TCHAR* Unit)
+    {
+        return Models->GetObjectField(Units->GetObjectField(Unit)->GetArrayField(TEXT("model_instance_ids"))[0]->AsString());
+    };
+    const auto Scout = FirstModel(TEXT("army-alpha:scout-redeploy-unit"));
+    const auto Vehicle = FirstModel(TEXT("army-alpha:strategic-reserve-unit"));
+    const auto Pose = MakeShared<FJsonObject>(*Scout->GetObjectField(TEXT("pose")));
+    const auto Position = MakeShared<FJsonObject>(*Pose->GetObjectField(TEXT("position")));
+    Position->SetNumberField(TEXT("x_inches"), 7);
+    Position->SetNumberField(TEXT("y_inches"), 57);
+    Pose->SetObjectField(TEXT("position"), Position);
+    Vehicle->SetObjectField(TEXT("pose"), Pose);
+    Vehicle->SetStringField(TEXT("state"), TEXT("placed"));
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondTurnOrderUnitTest,
     "Warhammer.LiveCore.Unit.Shooting.SecondTurnOrder494", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreSecondTurnOrderUnitTest::RunTest(const FString&)
@@ -1597,6 +1617,10 @@ bool FLiveCoreSecondTurnOrderUnitTest::RunTest(const FString&)
     Context->SetArrayField(TEXT("group_ids"), Ids);
     Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
     if (!Check()) { return false; }
+    PlaceUnrelatedScoutVehicle(View);
+    TestTrue(TEXT("A's deployed vehicle leaves B's groups available"), Read() && State.Models.Num() == 11 &&
+        State.UnplacedModelCount == 3 && State.WeaponGroups && State.Options.Num() == 2 &&
+        State.HasAvailableOption(Ids[0]->AsString()) && State.HasAvailableOption(Ids[1]->AsString()));
     InvalidateDecisionPresentation(State);
     return TestTrue(TEXT("Refresh retires both controls"), !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty());
 }
@@ -2363,6 +2387,11 @@ bool FLiveCoreSecondTurnHitTest::RunTest(const FString&)
     const auto Payload = Pending->GetObjectField(TEXT("payload"));
     const auto Spec = Payload->GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"))
         ->GetObjectField(TEXT("dice_roll_state"))->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    PlaceUnrelatedScoutVehicle(View);
+    TestTrue(TEXT("A's deployed vehicle leaves B's hit visible"), Parse(DeclarationWire(Root)) &&
+        State.Models.Num() == 11 && State.UnplacedModelCount == 3 && State.ScoutAttackRoll &&
+        State.ScoutAttackRoll->Die == 6 && State.FiniteOptionLabel(0) == TEXT("Keep die") &&
+        State.FiniteOptionLabel(1) == TEXT("Command Re-roll (1 CP)"));
     View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
     TestTrue(TEXT("B's hit with the wrong active player is blocked"), Blocked());
     View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
@@ -2372,6 +2401,39 @@ bool FLiveCoreSecondTurnHitTest::RunTest(const FString&)
     TestTrue(TEXT("The paid option still identifies B's hit"), Blocked());
     TestTrue(TEXT("B cannot use an impossible hit die"), Read(7) && !State.ScoutAttackRoll && State.Options.IsEmpty() &&
         State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutRollActorTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutRollActor494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutRollActorTest::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Presentation = ELiveCoreDecisionPresentation;
+    for (const int32 Scenario : {0, 1, 2})
+    {
+        const bool bSecondTurn = Scenario == 2;
+        const TCHAR* Other = bSecondTurn ? TEXT("player-a") : TEXT("player-b");
+        TSharedPtr<FJsonObject> Root;
+        if (!LoadScoutReroll(*this, Root, 3, 1, Scenario == 1, false, bSecondTurn)) { return false; }
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+        View->SetStringField(TEXT("viewer_player_id"), Other);
+        FLiveCoreState State;
+        State.SessionId = Root->GetStringField(TEXT("session_id"));
+        State.bHasSession = true;
+        FString Error;
+        const auto Read = [&]()
+        { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Other,
+            TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+        TestTrue(TEXT("The waiting player has no reroll"), Read() && State.Options.IsEmpty() &&
+            !State.ScoutAttackRoll && State.DecisionPresentation == Presentation::OtherActor);
+        Pending->SetStringField(TEXT("actor_id"), Other);
+        TestTrue(TEXT("Changing just the actor cannot expose the other squad's die"), Read() &&
+            State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll &&
+            !State.ScoutAttackRoll && State.Options.IsEmpty());
+    }
     return true;
 }
 

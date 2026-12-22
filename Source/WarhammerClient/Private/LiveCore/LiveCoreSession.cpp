@@ -5428,23 +5428,25 @@ bool PaidSnapEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
 // The other units may be on the battlefield or in reserve. Bind only
 // the two participating squads to their placed models and public cards.
 bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
-    const FLiveCoreState& State, const FString& TargetId, bool bResolvingVolley = false)
+    const FLiveCoreState& State, const FString& TargetId, bool bResolvingVolley = false, bool bSecondTurn = false)
 {
     const auto Cards = Object(Projection, TEXT("unit_display_by_id"));
     const auto Details = Object(Projection, TEXT("model_display_by_id"));
     constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
     constexpr const TCHAR* Sheet = TEXT("core-intercessor-like-infantry");
     if (!Models || !Exact(TargetId, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
-    int32 Shooters = 0, Targets = 0;
+    // The two Scout cards keep their owners when B fires. No other deployed
+    // unit contributes to either count.
+    int32 AlphaCount = 0, BetaCount = 0;
     for (const auto& Model : State.Models)
     {
-        const bool bShooter = Exact(Model.PlacedUnitId, Alpha);
-        if (!bShooter && !Exact(Model.PlacedUnitId, TargetId)) { continue; }
-        if (!Exact(Model.OwnerPlayerId, bShooter ? TEXT("player-a") : TEXT("player-b")) ||
+        const bool bAlpha = Exact(Model.PlacedUnitId, Alpha);
+        if (!bAlpha && !Exact(Model.PlacedUnitId, TargetId)) { continue; }
+        if (!Exact(Model.OwnerPlayerId, bAlpha ? TEXT("player-a") : TEXT("player-b")) ||
             !IsString(Object(Cards, *Model.PlacedUnitId), TEXT("datasheet_id"), Sheet) ||
             !IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Sheet)) { return false; }
-        if (bShooter) { ++Shooters; }
-        else { ++Targets; }
+        if (bAlpha) { ++AlphaCount; }
+        else { ++BetaCount; }
     }
     // The next rifle can fire after losses. ConsistentPlacedMembership already
     // joins the entire visible card to the board, including non-token rows.
@@ -5452,7 +5454,7 @@ bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TShar
     if (bResolvingVolley)
     {
         TArray<FString> Members;
-        if (Targets == 0 || !StringIds(Object(Cards, *TargetId), TEXT("model_instance_ids"), Members) ||
+        if (BetaCount == 0 || !StringIds(Object(Cards, *TargetId), TEXT("model_instance_ids"), Members) ||
             Members.Num() != 5) { return false; }
         for (const auto& Id : Members)
         {
@@ -5465,23 +5467,36 @@ bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TShar
             if (bDestroyed) { ++Destroyed; }
         }
     }
+    const int32 ExpectedCP = bSecondTurn ? 2 : 1;
     const auto& Points = State.PublicPoints;
     return Points && Points->Revision == State.ProjectionRevision && Points->ProjectionVersion == State.ProjectionVersion &&
         Exact(Points->SessionId, State.SessionId) && Exact(Points->ViewerPlayerId, State.ViewerPlayerId) &&
-        Points->CommandA == 1 && Points->CommandB == 1 && ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) &&
-        Shooters == 5 && Targets + Destroyed == 5;
+        Points->CommandA == ExpectedCP && Points->CommandB == ExpectedCP && ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) &&
+        AlphaCount == 5 && BetaCount + Destroyed == 5;
 }
 
 bool SecondTurnScoutState(const FLiveCoreState& State)
 {
+    int32 AlphaCount = 0, BetaCount = 0;
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, TEXT("army-alpha:scout-redeploy-unit")))
+        {
+            if (!Exact(Model.OwnerPlayerId, TEXT("player-a"))) { return false; }
+            ++AlphaCount;
+        }
+        else if (Exact(Model.PlacedUnitId, TEXT("army-beta:scout-redeploy-unit")))
+        {
+            if (!Exact(Model.OwnerPlayerId, TEXT("player-b"))) { return false; }
+            ++BetaCount;
+        }
+    }
     const auto& Points = State.PublicPoints;
-    return Exact(State.Phase, TEXT("battle / shooting")) && Exact(State.ViewerPlayerId, TEXT("player-b")) &&
+    return AlphaCount == 5 && BetaCount == 5 && Exact(State.Phase, TEXT("battle / shooting")) && Exact(State.ViewerPlayerId, TEXT("player-b")) &&
         State.Options.Num() == 2 && Points && Points->CommandA == 2 && Points->CommandB == 2 &&
         Points->VictoryA == 0 && Points->VictoryB == 0 && Points->Revision == State.ProjectionRevision &&
         Points->ProjectionVersion == State.ProjectionVersion && Exact(Points->SessionId, State.SessionId) &&
-        Exact(Points->ViewerPlayerId, State.ViewerPlayerId) && ScoutSquads(State, TEXT("army-beta:scout-redeploy-unit")) &&
-        !State.Models.ContainsByPredicate([](const FLiveCoreModel& M)
-        { return Exact(M.OwnerPlayerId, TEXT("player-a")) && !Exact(M.PlacedUnitId, TEXT("army-alpha:scout-redeploy-unit")); });
+        Exact(Points->ViewerPlayerId, State.ViewerPlayerId);
 }
 
 bool SecondTurnScoutOrder(const FLiveCoreState& State, const FLiveCoreWeaponGroups& Groups)
@@ -5494,9 +5509,8 @@ bool SecondTurnScoutOrder(const FLiveCoreState& State, const FLiveCoreWeaponGrou
 bool SecondTurnScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const FLiveCoreState& State)
 {
-    FString Squad;
-    return SecondTurnScoutGrants(Projection) && ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) &&
-        ScoutBoard(Projection, Models, State, Squad) && Exact(Squad, TEXT("army-beta:scout-redeploy-unit"));
+    return SecondTurnScoutGrants(Projection) &&
+        InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), false, true);
 }
 
 bool BindScoutGroups(bool bInPhase, const TSharedPtr<FJsonObject>& Projection,
@@ -5741,8 +5755,8 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     const auto Window = Object(Payload, TEXT("opportunity_window"));
     const auto Descriptor = Object(Object(Window, TEXT("timing_window")), TEXT("descriptor"));
     bool bShooting = IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting"));
-    const bool bShooterB = !bArmour && Exact(State.ViewerPlayerId, TEXT("player-b"));
-    const TCHAR* Unit = bArmour || bShooterB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
+    constexpr const TCHAR* Beta = TEXT("army-beta:scout-redeploy-unit");
     const auto IsAttack = [bArmour](const TSharedPtr<FJsonObject>& Part, const TCHAR* Key)
     {
         return bArmour ? IsString(Part, Key, ScoutArmourKind.RollType) :
@@ -5750,11 +5764,12 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     };
     bool bAttack = IsAttack(Descriptor, TEXT("source_step")) ||
         IsAttack(Object(Window, TEXT("metadata")), TEXT("roll_type"));
-    bool bScout = false;
+    bool bAlpha = false, bBeta = false;
     const auto InspectTarget = [&](const TSharedPtr<FJsonObject>& Target)
     {
         bAttack |= IsAttack(Target, TEXT("roll_type"));
-        bScout |= IsString(Target, TEXT("affected_unit_instance_id"), Unit);
+        bAlpha |= IsString(Target, TEXT("affected_unit_instance_id"), Alpha);
+        bBeta |= IsString(Target, TEXT("affected_unit_instance_id"), Beta);
     };
     // Recognize a rifle hit from any issued copy. The offer reader then
     // requires every copy to agree before enabling either action.
@@ -5777,7 +5792,7 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     InspectContext(Context);
     InspectTarget(Object(Descriptor, TEXT("metadata")));
     const TArray<TSharedPtr<FJsonValue>>* Actions = nullptr;
-    if (bShooterB && Array(Window, TEXT("legal_actions"), Actions))
+    if (Array(Window, TEXT("legal_actions"), Actions))
     {
         for (const auto& Value : *Actions)
         {
@@ -5793,9 +5808,15 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         InspectContext(Object(Choice, TEXT("context")));
         const auto Action = Object(Object(Choice, TEXT("opportunity_submission")), TEXT("action"));
         InspectTarget(Object(Action, TEXT("target_spec")));
-        if (bShooterB) { InspectRoll(Object(Object(Action, TEXT("payload")), TEXT("roll_state"))); }
+        InspectRoll(Object(Object(Action, TEXT("payload")), TEXT("roll_state")));
     }
-    if (!bShooting || !bAttack || !bScout || !Models || (bShooterB && !bInPhaseHit) ||
+    // The issued die identifies its squad independently of the viewer.
+    // Never dispatch contradictory copies as ordinary finite choices.
+    if (!bShooting || !bAttack || !Models) { return false; }
+    if (bAlpha && bBeta) { return true; }
+    const bool bShooterB = !bArmour && bBeta;
+    const TCHAR* Unit = bArmour || bShooterB ? Beta : Alpha;
+    if ((bArmour ? !bBeta : (!bAlpha && !bShooterB)) || (bShooterB && !bInPhaseHit) ||
         BeyondOpeningGroups(Projection, Context, Models, State, !bShooterB, bShooterB))
     { return false; }
     if (bArmour && IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")))
@@ -5819,7 +5840,7 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
             RerollChoices(ScoutArmourKind, Options, Context, Window, WindowId, Fingerprint, TEXT("player-b"), Other))
         { return false; }
     }
-    const TCHAR* Opponent = bArmour || bShooterB ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+    const TCHAR* Opponent = bArmour || bShooterB ? Alpha : Beta;
     for (const auto& Pair : Models->Values)
     {
         const auto Row = Pair.Value->AsObject();
