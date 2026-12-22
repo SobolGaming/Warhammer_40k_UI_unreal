@@ -1,0 +1,72 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c32b68f6e9f2d095016236c04c743bd2956e976b",
+  "criteria": "795766c5c9fac5b31c13a88259d3f219886ad2c6",
+  "runtimeSource": "457c39fd7e2d5d22ffa0ff247987d19fc9df0aa4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005955249,
+    "executableSha256": "af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd",
+    "inventory": {
+      "privatePath": ".local/development/p4match494-outside-copy.json",
+      "sha256": "5dcdb5a258e50274ab4f9e47d6bb2ef75f51454f061e6f0d256743518d436936"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4match494-package-result.json",
+      "sha256": "c93073f8aeeb0e460d193e2ea86ab235df87a642b34930e5afcfe08e8bc27001"
+    }
+  },
+  "gameCreated": false,
+  "host": {
+    "privatePath": ".local/development/core-host/20261221T200430Z-4194153200744711b013419087a7c6b9/receipt.json",
+    "sha256": "6e72ef93c56f7b9bcde739838aafa5895960f48a77d9773215bf185391c8ae17"
+  },
+  "tester": "Codex using Computer Use",
+  "launchCheckpoint": "146332050cee814e2fa2fc4228d8dc10c9eaba70",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4match494-visible-20261221T200443Z-8a66eecd2f9340f285f7a9cb25bae252/result.json",
+    "sha256": "76d568bfc00cf505e0742268c9876d6efd5c887fe105179bdbda616882fe5173"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4match494-blocked-host-stop.json",
+    "sha256": "d71d47723dc3330afb72a46d69f4bca18b93212de332f203e6517bcb4479d797"
+  },
+  "observation": {
+    "status": "FAILED_PRESERVE_PRIVATE_EVIDENCE",
+    "startedUtc": "2026-12-21T20:04:43.5119611Z",
+    "finishedUtc": "2026-12-21T20:14:46.4671644Z",
+    "gameLifetimeSeconds": 600.3336594,
+    "maximumVisibleSeconds": 600,
+    "gameExit": null,
+    "launcherExit": null,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": true,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 3,
+    "index": {
+      "privatePath": ".local/development/p4match494-visible-captures/index.json",
+      "sha256": "5dfc287445ba738123163fb0d502ea74757066989e6858c7512048a84f616880"
+    }
+  },
+  "graphics": "BLOCKED before game creation",
+  "reason": "A Windows Security public-network prompt covered the launched client. No public access granted by Codex. The visible time limit expired and the supervisor cleaned up the owned game. No game was created. No UI decision was submitted. The owned host stopped normally.",
+  "checks": {
+    "P4-FRESH4-V1": "BLOCKED",
+    "P4-FRESH4-V2": "NOT RUN",
+    "P4-FRESH4-V3": "NOT RUN",
+    "P4-FRESH4-V4": "NOT RUN",
+    "P4-FRESH4-V5": "NOT RUN",
+    "P4-FRESH4-V6": "NOT RUN"
+  }
+}

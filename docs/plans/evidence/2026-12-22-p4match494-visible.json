@@ -1,0 +1,258 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c32b68f6e9f2d095016236c04c743bd2956e976b",
+  "criteria": "795766c5c9fac5b31c13a88259d3f219886ad2c6",
+  "runtimeSource": "457c39fd7e2d5d22ffa0ff247987d19fc9df0aa4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005955249,
+    "executableSha256": "af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd",
+    "inventory": {
+      "privatePath": ".local/development/p4match494-outside-copy.json",
+      "sha256": "5dcdb5a258e50274ab4f9e47d6bb2ef75f51454f061e6f0d256743518d436936"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4match494-package-result.json",
+      "sha256": "c93073f8aeeb0e460d193e2ea86ab235df87a642b34930e5afcfe08e8bc27001"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c00b006a5f9cb8f5b524d9f4721161d8a2874b39",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4match494-visible-20261222T043558Z-1a59516224744bc5a41c196fb97007b5/result.json",
+    "sha256": "f6e56190cdb361a35ecebfdb0d98cfe47669b6b09fed5f8b5086207c9542d494"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T04:35:58.8910140Z",
+    "finishedUtc": "2026-12-22T04:36:32.8317320Z",
+    "gameLifetimeSeconds": 31.9292564,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 426,
+    "index": {
+      "privatePath": ".local/development/p4match494-cleared-captures/index.json",
+      "sha256": "599702efa997a739dde41b5019240b559a4dd2619a5b241679b243625404d3de"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4match494-screen-verify.json",
+    "sha256": "cdd7dae55659d2f9a0488d039065eefb2c0c1de310984bf16aa32c36f68b4498"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4match494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T04:36:36.6775678Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4match494-visible-20261222T043558Z-1a59516224744bc5a41c196fb97007b5/native.log",
+    "sha256": "dab3b7ab2d3c05f87fa4ab15c98f605c21239a942b3326a7438217d0625980e6"
+  },
+  "closeMarkers": 1,
+  "throughDeployments": {
+    "launch": {
+      "privatePath": ".local/development/p4match494-visible-20261222T034659Z-0579df62c8f445f8910878df9a20c23e/result.json",
+      "sha256": "54bfa8cb62d378cdf83e348b2f6db2735b77cacd072d8efa2f0380d7a9a9e6fe"
+    },
+    "log": {
+      "privatePath": ".local/development/p4match494-visible-20261222T034659Z-0579df62c8f445f8910878df9a20c23e/native.log",
+      "sha256": "4293e290bffe4bdbd477b083db0a9e02315cb98fbbe329f6db70f4e0302cdb94"
+    },
+    "observations": {
+      "startedUtc": "2026-12-22T03:46:59.9087286Z",
+      "finishedUtc": "2026-12-22T03:52:27.8418248Z",
+      "gameLifetimeSeconds": 325.4592675,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P4-FRESH4-V1": "Both opening views were recorded before Fixed missions. Private handoffs covered the board. Strategic Reserves added 300 points and Deep Strike added zero. Each deployment preview showed five pink markers in the displayed zone. Core accepted both placements and A saw ten placed and four unplaced at Redeploy.",
+  "intermediateLaunches": [
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T035245Z-8a16193540834a9c9c20c5156a10c2bf/result.json",
+        "sha256": "8a18b58c68b9968f2cc0fdc8dd7c517f14ee83631c505b5f2b1d5033cddad978"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T035245Z-8a16193540834a9c9c20c5156a10c2bf/native.log",
+        "sha256": "2c3e0433cb5340ec8145461fdb35df4697d06bdb60e10534f701f7d7d3b714b9"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T03:52:45.4735433Z",
+        "finishedUtc": "2026-12-22T03:58:33.5431738Z",
+        "gameLifetimeSeconds": 346.0967357,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T035845Z-ab2372e4e37b4d62a7adf8d0876e5e0b/result.json",
+        "sha256": "923ec875e4e3dfe9b347555523ddbb16b75d2697b7fb13db9800f62248389b9e"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T035845Z-ab2372e4e37b4d62a7adf8d0876e5e0b/native.log",
+        "sha256": "a8604118725e4b0e121bbd9c26008e08fa49a181c65010c0bbf170acdbac088c"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T03:58:45.5081576Z",
+        "finishedUtc": "2026-12-22T04:07:13.7252221Z",
+        "gameLifetimeSeconds": 506.1993363,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T040751Z-a44b7176fb734d9ea8d8f971f71ee45a/result.json",
+        "sha256": "e51253bd3f544d69d998f04c60bf87546c5ded1bd5e0d4bc79ba94079204876d"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T040751Z-a44b7176fb734d9ea8d8f971f71ee45a/native.log",
+        "sha256": "854734d6c1ac9667bcb20661a1dba32acfccf9a07c970ab5ef9400c0fac9c16e"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T04:07:51.8398767Z",
+        "finishedUtc": "2026-12-22T04:14:14.9562437Z",
+        "gameLifetimeSeconds": 381.1479376,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T041432Z-a4a780bbdd9e42518aa1423505c6f2b8/result.json",
+        "sha256": "d3f4ecc2d554b1427eff2ff8752c212dda6912cba6a8fb5eeb5160d1a0454006"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T041432Z-a4a780bbdd9e42518aa1423505c6f2b8/native.log",
+        "sha256": "0e48daeeb3c9bfacc8d6c5bb13fa33b323d1ae8cd4a6d2a4c9acb839fadc939c"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T04:14:32.0524014Z",
+        "finishedUtc": "2026-12-22T04:22:45.4149924Z",
+        "gameLifetimeSeconds": 491.2156381,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T042256Z-489bcae7aa2447138cc9c38c2d863528/result.json",
+        "sha256": "1a24d5177d2dc3b2aa077d36a6c24d8fe32939130f3cd2ebfdf05cde6923fc7b"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T042256Z-489bcae7aa2447138cc9c38c2d863528/native.log",
+        "sha256": "ac6bd2a39dcc089c90c7914ae7dc701bac27ff63c2314d6bf67797b42b83f2db"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T04:22:56.9226975Z",
+        "finishedUtc": "2026-12-22T04:30:43.0481198Z",
+        "gameLifetimeSeconds": 464.1924715,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    },
+    {
+      "launch": {
+        "privatePath": ".local/development/p4match494-visible-20261222T043047Z-2daae1fa81db45c5ba98e9fd963141df/result.json",
+        "sha256": "464747ac0bcf780051cafea17b1053ae6edf546dff09b7a6539df19542db007d"
+      },
+      "log": {
+        "privatePath": ".local/development/p4match494-visible-20261222T043047Z-2daae1fa81db45c5ba98e9fd963141df/native.log",
+        "sha256": "b8714f15767e1d06e4733c78ff5183b1ad5ee00e9abd4df3748df4c395a837f8"
+      },
+      "observations": {
+        "startedUtc": "2026-12-22T04:30:47.8699690Z",
+        "finishedUtc": "2026-12-22T04:35:55.0700258Z",
+        "gameLifetimeSeconds": 305.1012281,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      }
+    }
+  ],
+  "P4-FRESH4-V2": "Reopening restored A’s pending redeploy. Both players completed setup. A moved five Scouts four inches, kept both reserves off-board and ended Shooting. B stayed stationary and skipped one shooter too. Both free declines kept CP unchanged. Session showed HTTP 200 and commitment for the move and both skips. Both histories verified 21 then 25 choices, with three units available and 3 CP each at A’s second turn.",
+  "P4-FRESH4-V3": "Reopening on A restored round two. For both arrivals Edit removed the pink markers and retained every coordinate and facing. Confirming each once changed the visible counts to 11 placed / 3 unplaced and then 14 / 0. A skipped Deep Strike, Scouts and Vehicle in order. B skipped Scouts. Both free declines kept CP unchanged and every submission showed HTTP 200, accepted and committed. Both histories verified 35 then 39 decisions at 4 and 5 CP each.",
+  "P4-FRESH4-V4": "In rounds three and four A kept Scouts, Deep Strike and Vehicle stationary in that order, B kept Scouts stationary and neither side spent CP on Overwatch. The skip lists matched all offered shooters in order. Both histories confirmed 47, 51, 59 and 63 decisions with 6, 7, 8 and 9 CP each, all 14 models in place and 0 VP. Each submission showed one more accepted action and HTTP 200 with committed status.",
+  "P4-FRESH4-V5": "Both histories confirmed 71 decisions with 10 CP each and 74 before B’s final skip. Session showed a single committed HTTP 200 after that skip. B saw Game complete, Round 5, a 0–0 draw and 14 placed models without gameplay controls. Inspecting the vehicle showed (7, 57) at 0° with 12 of 12 wounds. Hand off hid the score, board and selection. A saw the same result, zero accepted actions and no old receipt. Refresh preserved A’s revision, result and board.",
+  "P4-FRESH4-V6": "Open as B and Refresh both preserved B’s final revision, the read-only draw, 14 models and zero accepted actions. Both histories confirmed all 75 decisions, both arrivals, 14 undamaged models, no attacks and 10 CP each.",
+  "scenarioContract": "49.4.0",
+  "limits": "Windows x64, opt-in Core 49.4.0. A local five-round Fixed game with both arrivals and no attacks. Combat, Tactical missions, persistence across a server restart, remote access and Linux require separate verification."
+}

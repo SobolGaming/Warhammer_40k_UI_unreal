@@ -1,0 +1,68 @@
+{
+  "source": "1a43ee48af58b0886e9fb8d8157db579b9f26cea",
+  "core": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "platform": "Windows x64 UE 5.8.3",
+  "status": "FAILED",
+  "observed": "After 74 player actions. Unexpected game, model state or stale arrival review.",
+  "timing": {
+    "measurement": "Intervals between HTTP 200 command responses logged by the local Core development server. One-second clock resolution. Includes projection refreshes, viewer switches and client actions. Excludes creation and the first command interval.",
+    "responses": 75,
+    "segments": [
+      {
+        "segment": "Setup and round 1",
+        "responses": 25,
+        "medianSeconds": 3.0,
+        "maxSeconds": 9
+      },
+      {
+        "segment": "Round 2",
+        "responses": 14,
+        "medianSeconds": 7.0,
+        "maxSeconds": 15
+      },
+      {
+        "segment": "Round 3",
+        "responses": 12,
+        "medianSeconds": 14.0,
+        "maxSeconds": 24
+      },
+      {
+        "segment": "Round 4",
+        "responses": 12,
+        "medianSeconds": 23.5,
+        "maxSeconds": 35
+      },
+      {
+        "segment": "Round 5",
+        "responses": 12,
+        "medianSeconds": 36.5,
+        "maxSeconds": 51
+      }
+    ]
+  },
+  "gameplayChoicesVerified": 74,
+  "diagnosis": "All 75 gameplay commands returned HTTP 200. The last player board failed the client check before receipt verification. Both Core views showed a round-five draw with 14 models and 4 units. The client card reader excluded the complete stage.",
+  "startupCatalogConnectionAborts": 2,
+  "commandResponseWriteAborts": 0,
+  "run": {
+    "privatePath": ".local/development/p4match494-ingress-20261221T191442Z/result.json",
+    "sha256": "da7d6ca7bc141a677ed72499d44136a5a420419ebd65f1bfdb8c053e7c68e3fb"
+  },
+  "report": {
+    "privatePath": ".local/development/p4match494-ingress-20261221T191442Z/report/index.json",
+    "sha256": "bdb8e2846d3e3ffcc4ce2264569ae511345cb499eeeb679149fba2c21e0b98d4"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4match494-initial-1a43ee4/p4match494-real-outer-stop.json",
+    "sha256": "cca6f91842bd9b334f2bb67cc067460290dd976f28f450cd261621b7817075fe"
+  },
+  "views": {
+    "privatePath": ".local/development/p4match494-initial-1a43ee4/p4match494-diagnostic-20261221T191429Z-b05ea2241da24c46951348f41f1da82d.json",
+    "sha256": "9addc900c14c2465148de3017d4f6a0cf6a28fa84e7b31bd2f594b661270a24d"
+  },
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261221T191429Z-b05ea2241da24c46951348f41f1da82d/stderr.log",
+    "sha256": "b34d991e71f657891dbb57b0eea34461abfe9870e54b87deee009d01a354fc44"
+  }
+}

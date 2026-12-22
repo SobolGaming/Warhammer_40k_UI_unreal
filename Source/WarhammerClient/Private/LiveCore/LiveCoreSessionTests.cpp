@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreHttpTimeouts.h"
 #include "LiveCore/LiveCoreStratagemReview.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -164,6 +165,29 @@ bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Ro
     Payload->GetObjectField(TEXT("handler_payload"))->SetObjectField(TEXT("proposal_request"), Proposal);
     return true;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHttpTimeoutTest, "Warhammer.LiveCore.Unit.HttpTimeouts", LiveSessionTestFlags)
+bool FLiveCoreHttpTimeoutTest::RunTest(const FString& Parameters)
+{
+    struct FTimeoutRecorder
+    {
+        float Total = -1.0f;
+        float Idle = -1.0f;
+        void SetTimeout(float Seconds) { Total = Seconds; }
+        void SetActivityTimeout(float Seconds) { Idle = Seconds; }
+    };
+    FTimeoutRecorder Mutation, Read, History;
+    LiveCoreProtocol::ConfigureTimeouts(Mutation, true, false);
+    LiveCoreProtocol::ConfigureTimeouts(Read, false, false);
+    LiveCoreProtocol::ConfigureTimeouts(History, false, true);
+    TestEqual(TEXT("Total mutation budget"), Mutation.Total, 120.0f);
+    TestEqual(TEXT("Silent work can use the full mutation budget"), Mutation.Idle, Mutation.Total);
+    TestEqual(TEXT("Regular read budget"), Read.Total, 30.0f);
+    TestEqual(TEXT("Optional history budget"), History.Total, 5.0f);
+    TestEqual(TEXT("Regular read keeps engine activity setting"), Read.Idle, -1.0f);
+    TestEqual(TEXT("History keeps engine activity setting"), History.Idle, -1.0f);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", LiveSessionTestFlags)
@@ -808,6 +832,60 @@ struct FFinalScoreControl
             LiveCoreProtocol::BindFinalResult(State, Completed.GetValue(), Parsed.FinalResult.GetValue(), Error);
     }
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFinalBoardTest,
+    "Warhammer.LiveCore.Unit.Core49.FinalBoard", LiveSessionTestFlags)
+bool FLiveCoreFinalBoardTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FString Text;
+    E01::FReadError Error;
+    TSharedPtr<FJsonObject> Root;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text) ||
+        !E01::ParseObject(Text, Root, Error)) { AddError(TEXT("Missing model fixture.")); return false; }
+    const auto Battle = Root->GetObjectField(TEXT("projection"));
+    const auto Models = Battle->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const FString Id(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Card = Battle->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Id);
+    const auto Unit = Battle->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Card->GetStringField(TEXT("unit_instance_id")));
+    Card->SetNumberField(TEXT("wounds_remaining"), 1);
+    for (const TCHAR* Viewer : {TEXT("player-a"), TEXT("player-b")})
+    {
+        FFinalScoreControl C;
+        if (!C.Initialize(*this, Viewer)) { return false; }
+        C.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->SetObjectField(TEXT("models_by_id"), Models);
+        for (const TCHAR* Key : {TEXT("model_display_by_id"), TEXT("unit_display_by_id")})
+        { C.View->SetObjectField(Key, Battle->GetObjectField(Key)); }
+        auto Inspect = [&]()
+        {
+            if (!C.ReadView()) { AddError(C.Error); return FString(); }
+            TestTrue(TEXT("A terminal projection alone exposes no inspector or units"),
+                !CanInspect(C.State) && PlacedUnitRows(C.State).IsEmpty());
+            if (!C.ReadMetadata() || !C.Bind()) { AddError(C.Error); return FString(); }
+            const int32 Index = C.State.Models.IndexOfByPredicate([&](const FLiveCoreModel& M)
+            { return M.Id.Equals(Id, ESearchCase::CaseSensitive); });
+            return ModelSummary(C.State, Index);
+        };
+        TestTrue(TEXT("Final viewer sees public wounds"), Inspect().Contains(TEXT("Wounds   1 of 2 remaining")));
+        TestTrue(TEXT("Both final squads can be inspected without offering an action"),
+            PlacedUnitRows(C.State).Num() == 2 && C.State.Options.IsEmpty() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete);
+        for (const auto& Row : {Unit, Card})
+        {
+            const auto Redaction = Row->GetObjectField(TEXT("redaction"));
+            Redaction->SetBoolField(TEXT("hidden"), true);
+            TestFalse(TEXT("Redacted final card discloses no wounds"), Inspect().Contains(TEXT("Wounds")));
+            TestTrue(TEXT("Incomplete final membership suppresses the roster"), PlacedUnitRows(C.State).IsEmpty());
+            Redaction->SetBoolField(TEXT("hidden"), false);
+        }
+        TestTrue(TEXT("A new verified result restores both rows"), !Inspect().IsEmpty() && PlacedUnitRows(C.State).Num() == 2);
+        C.State.bHandoffPending = true;
+        TestTrue(TEXT("Curtain conceals completed units"), !CanInspect(C.State) && PlacedUnitRows(C.State).IsEmpty());
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFinalScoresTest,
