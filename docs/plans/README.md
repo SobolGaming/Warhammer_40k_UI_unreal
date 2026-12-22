@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-DICE1** covers [Round-two shooting dice on Core 49.4](../development/p5-shooting-dice-494.md).
+**P5-DICE1** in [PR #166](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/166) covers [Round-two shooting dice on Core 49.4](../development/p5-shooting-dice-494.md). [1863 automated checks](evidence/2026-12-22-p5dice494-native.json) passed.
 
 **P5-MATRIX3** in [PR #165](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/165) covers [Target resolution order after split fire on Core 49.4](../development/p5-target-order-494.md). [1860 automated checks](evidence/2026-12-22-p5resolve494-native.json) and [both screen checks](evidence/2026-12-22-p5resolve494-visible.json) passed.
 
