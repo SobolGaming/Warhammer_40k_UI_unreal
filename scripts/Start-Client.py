@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--core-version", action="append", choices=tuple(CORE_PROFILES),
         help="Defaults to 49.3.0. Select 49.4.0 or 49.5.0 only with a matching player client and host. "
-             "49.5.0 supports standard setup through secondary mission selection only. "
+             "49.5.0 supports standard setup through reserve declarations only. "
              "Older profiles require their matching older preview executable.",
     )
     args = parser.parse_args(argv)

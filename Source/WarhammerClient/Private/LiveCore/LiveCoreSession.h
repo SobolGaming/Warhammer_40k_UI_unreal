@@ -992,7 +992,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     Shooting,
     Melee,
     Deployment,
-    SecondaryMissionsComplete
+    BattleFormationsComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1055,7 +1055,7 @@ struct FLiveCoreMovementOrder
     FString OverwatchId, IngressId;
 };
 struct FLiveCoreCleanse;
-struct FLiveCoreSecondaryOffer;
+struct FLiveCoreOpeningOffer;
 
 // Display only. The finite options and their submission route remain Core's.
 struct FLiveCoreShootingDie
@@ -1120,7 +1120,8 @@ struct FLiveCoreState
     TOptional<FLiveCorePublicPoints> PublicPoints;
     TSharedPtr<const FLiveCoreBattleTurn> BattleTurn;
     TSharedPtr<const FLiveCoreCleanse> Cleanse;
-    TSharedPtr<const FLiveCoreSecondaryOffer> SecondaryOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> SecondaryOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> ReserveOffer;
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1467,6 +1468,7 @@ private:
         bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
+        FString ReserveRequestId;
         bool bCoteriePledge = false;
         bool bPunishment = false;
         bool bCleanse = false;
@@ -1509,6 +1511,8 @@ private:
     FString PlayerToken;
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
+    // Retire accepted aliases only within this authenticated view.
+    TSet<FString> AcceptedReserveRequests;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;
