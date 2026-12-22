@@ -13830,7 +13830,7 @@ TSharedRef<FLiveCoreSession> FLiveCoreSession::Create()
 }
 FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
     : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine)),
-      bWarlordPresetEnabled(Profile == LiveCoreProtocol::ECoreProfile::Core494 && !FParse::Param(CommandLine, TEXT("DelayedSpectator")))
+      bPlayerMode(CommandLine && !FParse::Param(CommandLine, TEXT("DelayedSpectator")))
 {
     if (Profile == LiveCoreProtocol::ECoreProfile::Invalid)
     {
@@ -13896,6 +13896,7 @@ bool FLiveCoreWarlordReview::Begin(FLiveCoreSession& Session, const FString& End
     Session.InitializeEndpoint(Endpoint);
     if (!Session.CanCreateWarlords() || !Session.GetState().Error.IsEmpty()) { return false; }
     ReviewedEndpoint = Session.GetState().Endpoint;
+    ReviewedGeneration = Session.Generation;
     Reviewed = Session.AsShared();
     return true;
 }
@@ -13904,7 +13905,8 @@ void FLiveCoreWarlordReview::Confirm()
     const auto Session = Reviewed.Pin();
     const FString Endpoint = MoveTemp(ReviewedEndpoint);
     Cancel();
-    if (Session && Session->GetState().Endpoint.Equals(Endpoint, ESearchCase::CaseSensitive))
+    if (Session && Session->Generation == ReviewedGeneration &&
+        Session->GetState().Endpoint.Equals(Endpoint, ESearchCase::CaseSensitive))
     { Session->CreateWarlordsAndStart(Endpoint); }
 }
 bool FLiveCoreSession::CanCreateSession() const
@@ -13915,7 +13917,7 @@ bool FLiveCoreSession::CanCreateSession() const
 }
 bool FLiveCoreSession::CanCreateWarlords() const
 {
-    return bWarlordPresetEnabled && CanCreateSession();
+    return bPlayerMode && Profile == LiveCoreProtocol::ECoreProfile::Core494 && CanCreateSession();
 }
 void FLiveCoreSession::CreateWarlordsAndStart(const FString& Endpoint)
 {
@@ -13937,6 +13939,47 @@ void FLiveCoreSession::OpenExistingSession(const FString& Endpoint, const FStrin
     if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || !LiveCoreProtocol::ValidateSessionId(SessionId, Error))
     { Fail(Error); return; }
     OpenPlayerSession(Valid, SessionId, ViewerPlayerId);
+}
+TOptional<uint64> FLiveCoreSession::ReturnToStartBinding() const
+{
+    // Handoff already excludes outstanding HTTP, retained commands (including known
+    // refusals), uncertain outcomes, shutdown and unattached or unverified viewers.
+    if (!bPlayerMode || !CanBeginPlayerHandoff() || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        PendingFinalView || PendingFinalResult || !HandoffSessionId.IsEmpty() || !HandoffEndpoint.IsEmpty() ||
+        State.Endpoint.IsEmpty() || State.SessionId.IsEmpty() || VerifiedGameId.IsEmpty() ||
+        !Exact(ExpectedViewerPlayerId, State.ViewerPlayerId) || State.SessionRevision != State.ProjectionRevision ||
+        !State.BoardBoundsInches.bIsValid || State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable ||
+        bCompletedSession != State.FinalResult.IsSet() ||
+        bCompletedSession != (State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete))
+    { return {}; }
+    if (State.FinalResult)
+    {
+        const auto& Final = *State.FinalResult;
+        if (!Exact(Final.GameId, VerifiedGameId) || !Exact(Final.SessionId, State.SessionId) ||
+            !Exact(Final.ViewerPlayerId, ExpectedViewerPlayerId) || Final.Revision != State.ProjectionRevision ||
+            Final.ProjectionVersion != State.ProjectionVersion || !Final.HasPublicOutcome())
+        { return {}; }
+    }
+    // Every real request, viewer transition and return advances this counter.
+    return Generation;
+}
+bool FLiveCoreSession::ReturnToStart(uint64 Binding)
+{
+    check(IsInGameThread());
+    const auto Current = ReturnToStartBinding();
+    if (!Current || *Current != Binding) { return false; }
+    ++Generation;
+    FString Endpoint = MoveTemp(State.Endpoint);
+    State = FLiveCoreState();
+    State.Endpoint = MoveTemp(Endpoint);
+    State.ViewerPlayerId.Reset();
+    State.Status = TEXT("Ready to create a game or reopen a session on this server.");
+    AdministratorToken.Reset(); PlayerToken.Reset();
+    CreatingGameId.Reset(); VerifiedGameId.Reset(); ExpectedViewerPlayerId.Reset();
+    bCompletedSession = false;
+    HandoffMinimumRevision = -1;
+    Changed();
+    return true;
 }
 bool FLiveCoreSession::CanBeginPlayerHandoff() const
 {

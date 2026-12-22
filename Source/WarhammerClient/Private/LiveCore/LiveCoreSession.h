@@ -1218,6 +1218,7 @@ public:
 private:
     TWeakPtr<FLiveCoreSession> Reviewed;
     FString ReviewedEndpoint;
+    uint64 ReviewedGeneration = 0;
 };
 
 class FLiveCoreUnshakeableReview
@@ -1266,6 +1267,9 @@ public:
     // Existing callers open as A. The fixed A/B selection chooses a credential, never wire authority.
     void OpenExistingSession(const FString& Endpoint, const FString& SessionId,
         const FString& ViewerPlayerId = TEXT("player-a"));
+    // Local only. A control expires even when the same session and viewer are reopened.
+    TOptional<uint64> ReturnToStartBinding() const;
+    bool ReturnToStart(uint64 Binding);
     // No HTTP or state mutation in Core: first clear the old viewer's display,
     // then wait for an explicit Ready action before authenticated player reads.
     bool CanBeginPlayerHandoff() const;
@@ -1292,6 +1296,7 @@ public:
     FSimpleDelegate OnChanged;
 
 private:
+    friend class FLiveCoreWarlordReview;
     friend class FLiveCoreUnshakeableReview;
     bool SubmitUnshakeable(const FLiveCoreUnshakeable& Offer, int32 Index);
     friend class FLiveCorePledgeReview;
@@ -1345,7 +1350,7 @@ private:
     using FReadReply = TFunction<void(int32, const FString&)>;
     // Separate from the replaceable viewer snapshot, including during handoff and reconciliation.
     const LiveCoreProtocol::ECoreProfile Profile;
-    const bool bWarlordPresetEnabled;
+    const bool bPlayerMode;
     FLiveCoreState State;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     TOptional<FPendingCommand> PendingCommand;
@@ -1370,6 +1375,7 @@ private:
     // Only the target viewer's metadata/projection may establish this minimum.
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
+    friend class FLiveCoreReturnPanelTest;
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
     friend struct FLiveCoreChargeDeclineTestAccess;
