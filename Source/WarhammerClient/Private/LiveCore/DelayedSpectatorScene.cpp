@@ -88,6 +88,13 @@ public:
                             .Text(FText::FromString(TEXT("Close")))
                             .OnClicked(this, &SDelayedSpectatorPanel::Close)
                         ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 0, 0)
+                        [
+                            SNew(SButton).ContentPadding(FMargin(20, 8))
+                            .Text(FText::FromString(TEXT("Secondary missions")))
+                            .Visibility(this, &SDelayedSpectatorPanel::MissionVisibility)
+                            .OnClicked(this, &SDelayedSpectatorPanel::ReadMissions)
+                        ]
                     ]
                 ]
             ]
@@ -102,6 +109,7 @@ private:
 
     EVisibility EntryVisibility() const { return Session->CanOpen() ? EVisibility::Visible : EVisibility::Collapsed; }
     EVisibility RefreshVisibility() const { return Session->CanOpen() ? EVisibility::Collapsed : EVisibility::Visible; }
+    EVisibility MissionVisibility() const { return Session->CanReadMissions() ? EVisibility::Visible : EVisibility::Collapsed; }
     bool CanOpen() const { return Session->CanOpen() && Id.IsValid() && !Id->GetText().IsEmpty(); }
     bool CanRefresh() const { return Session->CanRefresh(); }
 
@@ -116,8 +124,16 @@ private:
         }
         if (!State.Details.IsSet()) { return FText::GetEmpty(); }
         const auto& Details = State.Details.GetValue();
-        return FText::FromString(FString::Printf(TEXT("Session    %s\nStage    %s\nSpectator revision    %lld"),
-            *Details.Lifecycle, *Details.Stage, static_cast<long long>(Details.Revision)));
+        FString Label = FString::Printf(TEXT("Session    %s\nStage    %s\nSpectator revision    %lld"),
+            *Details.Lifecycle, *Details.Stage, static_cast<long long>(Details.Revision));
+        if (Details.Missions.IsSet())
+        {
+            const auto& Missions = Details.Missions.GetValue();
+            Label += Missions.PlayerA.IsEmpty()
+                ? TEXT("\n\nSecondary missions have not been revealed in this delayed view.")
+                : FString::Printf(TEXT("\n\nSecondary missions\nPlayer A    %s\nPlayer B    %s"), *Missions.PlayerA, *Missions.PlayerB);
+        }
+        return FText::FromString(Label);
     }
 
     FReply Open()
@@ -133,6 +149,12 @@ private:
     FReply Refresh()
     {
         Session->Refresh();
+        return FReply::Handled();
+    }
+
+    FReply ReadMissions()
+    {
+        Session->ReadMissions();
         return FReply::Handled();
     }
 

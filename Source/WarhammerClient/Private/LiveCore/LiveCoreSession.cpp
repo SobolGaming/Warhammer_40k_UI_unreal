@@ -10217,7 +10217,8 @@ static bool ReadFinalResult(const TSharedPtr<FJsonObject>& Metadata, const FStri
 }
 
 bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSessionId,
-    int64 MinimumRevision, ECoreProfile Profile, FDelayedSpectatorDetails& Out)
+    int64 MinimumRevision, ECoreProfile Profile, FDelayedSpectatorDetails& Out,
+    FDelayedAnchor* OutAnchor)
 {
     FString Text, Error, GameId;
     TSharedPtr<FJsonObject> Root;
@@ -10238,7 +10239,7 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
         !Boolean(Policy, TEXT("omniscient"), bOmniscient) || bOmniscient) { return false; }
 
     // Core chooses the delayed snapshot. Just after start it can still be "created".
-    // Never retain a message, pending identity, result payload, hash or cursor.
+    // Never display a message, pending identity, result payload, hash or cursor.
     const auto Status = Object(Root, TEXT("lifecycle_status"));
     if (!String(Root, TEXT("session_state"), Candidate.Lifecycle) ||
         !String(Status, TEXT("stage"), Candidate.Stage)) { return false; }
@@ -10253,7 +10254,6 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     else if (Exact(Candidate.Lifecycle, TEXT("active")))
     {
         // A committed rejection can be the preceding delayed snapshot.
-        // The observer still sees only the session state, stage and revision.
         const bool bActiveStatus = bAdvanced || IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
             IsString(Status, TEXT("status_kind"), TEXT("invalid")) || IsString(Status, TEXT("status_kind"), TEXT("unsupported"));
         if ((!bSetup && !Exact(Candidate.Stage, TEXT("battle"))) || !bActiveStatus ||
@@ -10265,6 +10265,21 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
             !IsString(Object(Root, TEXT("terminal_reason")), TEXT("code"), TEXT("game_complete"))) { return false; }
     }
     else { return false; }
+    // Only the explicit 49.4 setup read joins this envelope to a projection.
+    // An opaque cursor and its hash exist only while that request is in flight.
+    if (OutAnchor)
+    {
+        FDelayedAnchor Anchor;
+        if (Profile != ECoreProfile::Core494 || !Exact(Candidate.Lifecycle, TEXT("active")) ||
+            !String(Root, TEXT("projection_state_hash"), Anchor.Hash) || Anchor.Hash.Len() != 64 ||
+            !String(Root, TEXT("event_cursor"), Anchor.Cursor) || Anchor.Cursor.Len() > 2048 ||
+            Anchor.Cursor.TrimStartAndEnd().IsEmpty()) { return false; }
+        for (const TCHAR C : Anchor.Hash)
+        {
+            if ((C < TEXT('0') || C > TEXT('9')) && (C < TEXT('a') || C > TEXT('f'))) { return false; }
+        }
+        *OutAnchor = MoveTemp(Anchor);
+    }
     Out = MoveTemp(Candidate);
     return true;
 }
@@ -10324,6 +10339,99 @@ static FString TacticalTitle(const FString& Id)
         if (Exact(Id, Key)) { return Title; }
     }
     return {};
+}
+
+// Core decides visibility at this delayed boundary. No decision, event,
+// setup step, elapsed time or revision count can substitute for both rows.
+static bool DelayedMissionLabels(const TSharedPtr<FJsonObject>& View, FDelayedSecondaryMissions& Out)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Choices = nullptr, *Cards = nullptr;
+    if ((!ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) &&
+         !ExactStrings(View, TEXT("player_ids"), {TEXT("player-b"), TEXT("player-a")})) ||
+        !Array(View, TEXT("public_secondary_mission_choices"), Choices) || Choices->Num() > 2 ||
+        !Array(View, TEXT("public_secondary_mission_card_states"), Cards) || Cards->Num() > 4) { return false; }
+
+    // Before reveal even the number and owner of hidden choices stay off the HUD.
+    const bool bHidden = Choices->Num() < 2;
+    int32 MatchedCards = 0;
+    for (const auto& Value : *Choices)
+    {
+        if (Value->Type != EJson::Object) { return false; }
+        const auto Choice = Value->AsObject();
+        FString Player;
+        bool bSelected, bMasked;
+        if (!String(Choice, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
+            !Boolean(Choice, TEXT("selected"), bSelected) || !bSelected ||
+            !Boolean(Choice, TEXT("hidden"), bMasked) || bMasked != bHidden ||
+            Choice->Values.Num() != (bHidden ? 3 : 5)) { return false; }
+        if (bHidden) { continue; }
+
+        FString& Label = Exact(Player, TEXT("player-a")) ? Out.PlayerA : Out.PlayerB;
+        TArray<FString> Fixed;
+        if (!Label.IsEmpty() || !StringIds(Choice, TEXT("fixed_mission_ids"), Fixed)) { return false; }
+        if (IsString(Choice, TEXT("mode"), TEXT("tactical")) && Fixed.IsEmpty())
+        {
+            Label = TEXT("Tactical");
+            continue;
+        }
+        if (!IsString(Choice, TEXT("mode"), TEXT("fixed")) || Fixed.Num() != 2) { return false; }
+        // Core's Fixed choices can use underscores where active card IDs
+        // use hyphens. Match each card once and emit known titles only.
+        TArray<FString> Titles;
+        for (const FString& Id : Fixed)
+        {
+            const FString CardId = Id.Replace(TEXT("_"), TEXT("-"));
+            const FString Title = TacticalTitle(CardId);
+            if (Title.IsEmpty() || Titles.Contains(Title)) { return false; }
+            int32 Matches = 0;
+            for (const auto& Item : *Cards)
+            {
+                if (Item->Type != EJson::Object) { return false; }
+                const auto Card = Item->AsObject();
+                if (!IsString(Card, TEXT("player_id"), *Player) ||
+                    !IsString(Card, TEXT("secondary_mission_id"), *CardId)) { continue; }
+                bool bCardHidden;
+                if (!Boolean(Card, TEXT("hidden"), bCardHidden) || bCardHidden ||
+                    !IsString(Card, TEXT("mode"), TEXT("fixed")) || !IsString(Card, TEXT("status"), TEXT("active")) ||
+                    !MatchesInteger(Card, TEXT("battle_round"), 1) || !Null(Card, TEXT("selection_payload")) ||
+                    !Null(Card, TEXT("scored_transaction_id")) || !Null(Card, TEXT("discarded_result_id")) ||
+                    !Null(Card, TEXT("source_result_id"))) { return false; }
+                ++Matches;
+            }
+            if (Matches != 1) { return false; }
+            Titles.Add(Title);
+            ++MatchedCards;
+        }
+        Label = TEXT("Fixed  /  ") + FString::Join(Titles, TEXT(", "));
+    }
+    return MatchedCards == Cards->Num();
+}
+
+bool ReadDelayedMissions(const TArray<uint8>& Body, const FString& SessionId,
+    const FDelayedAnchor& Anchor, FDelayedSpectatorDetails& Details)
+{
+    FString Text, Error, Game;
+    TSharedPtr<FJsonObject> Envelope;
+    int64 Retention, Revisions;
+    if (!Exact(Details.Lifecycle, TEXT("active")) || !Exact(Details.Stage, TEXT("setup")) ||
+        !DecodeUtf8(Body, Text) || !Parse(Text, Envelope, Error) || Envelope->Values.Num() != 10 ||
+        !IsString(Envelope, TEXT("schema_version"), TEXT("session-projection-v10-viewer-identities")) ||
+        !IsString(Envelope, TEXT("visibility_role"), TEXT("delayed_spectator")) ||
+        !IsString(Envelope, TEXT("session_id"), *SessionId) || !String(Envelope, TEXT("game_id"), Game) ||
+        !Exact(TEXT("session-") + Game, SessionId) || !MatchesInteger(Envelope, TEXT("session_revision"), Details.Revision) ||
+        !IsString(Envelope, TEXT("projection_state_hash"), *Anchor.Hash) ||
+        !IsString(Envelope, TEXT("event_cursor"), *Anchor.Cursor) ||
+        !Revision(Envelope, TEXT("retention_limit"), Retention) || Retention < 1 ||
+        !Revision(Envelope, TEXT("revision_retention_limit"), Revisions) || Revisions < 1) { return false; }
+
+    const auto View = Object(Envelope, TEXT("projection"));
+    FDelayedSecondaryMissions Labels;
+    if (!IsString(View, TEXT("projection_schema"), TEXT("game-view-v14-viewer-identities")) ||
+        !IsString(View, TEXT("viewer_role"), TEXT("delayed_spectator")) || !Null(View, TEXT("viewer_player_id")) ||
+        !IsString(View, TEXT("game_id"), *Game) || !IsString(View, TEXT("stage"), TEXT("setup")) ||
+        !IsString(View, TEXT("projection_state_hash"), *Anchor.Hash) || !DelayedMissionLabels(View, Labels)) { return false; }
+    Details.Missions = MoveTemp(Labels);
+    return true;
 }
 
 static bool RevealedTactical(const TSharedPtr<FJsonObject>& Projection, const FString& Viewer)
