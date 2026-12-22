@@ -121,6 +121,8 @@ function Confirm-ExactCopy([string]$File,[string]$ExpectedValue) {
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p6export-native.json) and [P6-PREF4-V1 and V2](../plans/evidence/2026-12-22-p6export-visible.json) passed. Reproduction is optional.
+
 ## P6-PREF4-V1 — Export a copy
 
 1. Open the printed game as A, check five placed and nine unplaced models, zero accepted moves and the deployment decision. Leave deployment unanswered.

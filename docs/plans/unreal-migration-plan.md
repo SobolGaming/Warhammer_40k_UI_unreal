@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 701, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 702, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both builds, Unit, Camera, Resources, Managed and Attach on 49.4.0, Managed on 49.5.0 and default.
-- [ ] **P6-PREF4-V1 — Export a copy.** [Use a disposable copy](../development/p6-export-arcade-copy.md#dedicated-game). Change both settings. Export once, check that a second click cannot overwrite the result and compare the source and output bytes.
-- [ ] **P6-PREF4-V2 — Reimport the copy.** [Open as A again](../development/p6-export-arcade-copy.md#p6-pref4-v2--reimport-the-copy). Verify the exported values in the header and on an overlap. Verify viewer handoff and unchanged histories.
+- [x] **P6-PREF4-V1 — Export a copy.** [Use a disposable copy](../development/p6-export-arcade-copy.md#dedicated-game). Change both settings. Export once, check that a second click cannot overwrite the result and compare the source and output bytes.
+- [x] **P6-PREF4-V2 — Reimport the copy.** [Open as A again](../development/p6-export-arcade-copy.md#p6-pref4-v2--reimport-the-copy). Verify the exported values in the header and on an overlap. Verify viewer handoff and unchanged histories.
 
 Codex runs both checks using the [Windows procedure](../development/p6-export-arcade-copy.md). Both block merge. Use two sequential windows of up to ten minutes each. Record UTC, tester, source, executable, Core identities, observed outcomes and private evidence. No owner retest is required. Windows x64 with default 49.3.0 for interactive play. The two display flags are the only settings the client edits. Other fields are copied as supplied. Full HUD conversion, YAML and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,012,701,446 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6export\4f4764b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P6-PREF4-V1 and P6-PREF4-V2 passed](evidence/2026-12-22-p6export-visible.json) using Computer Use from 17:10:26 to 17:13:03 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `4f4764b` at checkpoint `811da95` with a separate default Core 49.3.0 host. A reopened deployment at revision 26 with five placed, nine unplaced and zero accepted actions. Both switches started On. With both Off, Export Arcade copy confirmed a new file. Reset restored the defaults and a second export refused to replace the first. The original 3,791 bytes stayed intact. The 3,793-byte output changed only the two intended JSON booleans. A reopened with both switches On. Importing the export set both Off and hid the phase. In the 1201 × 721 window after three zoom steps the hover at (920, 168) counted two models without a cycling hint. All three clicks selected B’s Scout 005 at (4.8, 4.8). Both privacy curtains worked. B waited at revision 23 and A returned to the original three choices without a submission. No local save or pending file appeared. Arcade’s reader at `5088c1c` accepted the original and the export, preserving the nested switch and integer 9007199254740993. The seven inactive-setting warnings matched the built-in dense-debug profile. Both public histories passed verification. Both game windows and launchers exited normally. Each launch preserved both players’ histories. The exact file check passed after each close. The host survived the client and stopped normally. The linked evidence indexes the private reports and 32 screenshots. No owner retest is required.
 
 ## P6-PREF3 — Import Arcade phase and overlap preferences with an explicit local action
 
