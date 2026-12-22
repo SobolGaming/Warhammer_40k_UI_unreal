@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 687, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 688, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RAPID3 — Place a paid Rapid Ingress vehicle and correct a rejected point
+
+[PR #178](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/178) merged at 2026-12-22 15:28:48 UTC as `547a63ce96485f4487be89209dcd0681fb4d28a4`. Branch `codex/p5-rapid-placement-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep the default and 49.5.0 preview unchanged.
+
+### Implementation
+
+- [ ] Give A a separate position and facing editor after the paid vehicle choice. Tie the required placement to the vehicle, original payment, current board and exact request. Let A preview and edit without a submission. Clear the preview on Refresh and handoff.
+- [ ] Send one placement on confirmation. Show the actual HTTP outcome. Accept an explicit correction only when Core commits the invalid attempt and supplies a matching replacement request. Preserve uncertain commands for reconciliation. Do not repeat the payment.
+- [ ] Check the public board, the debit and B’s next action after arrival. Keep the original paid and free responses working. Leave B’s Shooting choice unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and 49.5.0 regressions. Verify a first-attempt arrival using a dedicated Unreal live game.
+- [ ] **P5-RAPID3-V1 — Review a point.** [Open the prepared game](../development/p5-rapid-placement-494.md#dedicated-game) as A. Check the previous 1 CP payment, preview and edit, Refresh, handoff and B waiting. Check the draft clears and the board stays unchanged.
+- [ ] **P5-RAPID3-V2 — Correct a point.** [Submit the invalid position](../development/p5-rapid-placement-494.md#p5-rapid3-v2--correct-a-point). Require a committed HTTP 422 and a fresh placement with no new payment. Confirm a valid point once, verify HTTP 200, both histories and the vehicle on both boards. Stop at B’s first unanswered Shooting unit choice after A’s arrival.
+
+Both checks block merge. Codex runs them using [the Windows package](../development/p5-rapid-placement-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible results, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One paid Strategic Reserves vehicle for A during B’s second Movement phase. Other groups, discounts, timing variants and Linux verification remain open.
 
 ## P5-RAPID2 — Confirm a single reserve vehicle for Rapid Ingress
 
