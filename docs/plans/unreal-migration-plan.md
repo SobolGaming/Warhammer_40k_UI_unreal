@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 663, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 664, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF1 — Control phase visibility and overlapping model selection
+
+[PR #170](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/170) merged at 2026-12-22 12:36:25 UTC as `3e2f0fd984f2c39fe38f90e599f79eff47ecd340`. Branch `codex/p6-display-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Bring two Arcade preferences, `hud.show_phase` and `selection.cycle_overlapping_bases`, into Session. Keep phase display and repeated-click cycling on by default. Allow either to be changed during play and provide a reset.
+- [ ] Hide only the phase caption. Retain the active viewer, turn, actor, pending decision and notices. Clear per-player interaction state on handoff while keeping the two local settings.
+- [ ] When cycling is off, pick the front model on each click. Show the overlap count without promising cycling. Reset the cycle when the setting changes. Keep selection local and preserve normal placement controls.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
+- [ ] **P6-PREF1-V1 — Compare repeated clicks.** [Prepare a live deployment](../development/p6-display-preferences.md#dedicated-game). Inspect the same pair with cycling enabled and disabled. Compare hover text, positions, the first model after re-enabling and the pending controls.
+- [ ] **P6-PREF1-V2 — Restore the defaults.** Check the phase setting in wide and compact views, refresh, hand off both ways, reset and [check both histories](../development/p6-display-preferences.md#p6-pref1-v2--restore-the-defaults).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p6-display-preferences.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical test. Both Core profiles in launch checks. These two preferences are local to the running client. File storage, imports and exports, broader HUD customization and Linux remain open.
 
 ## P3-ZONE2 — Show the L-shaped deployment boundaries in Two Warlords
 
