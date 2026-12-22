@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 607, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 608, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Recognize B’s eligible Normal Scout rifles after A moved, both opponents declined Fire Overwatch, A ended Shooting and B remained stationary. Preserve A’s own Shooting and the distinct Snap path.
-- [ ] Allow B to select and review two distinct eligible rifles against the opposing Scout squad. Clear the selection on refresh or handoff. A waits without firing controls.
-- [ ] Confirm the declaration once. Verify both histories show the same two physical rifles and B’s unanswered group decision. Check 2 CP and 0 VP each, ten Scouts placed and four models unplaced.
+- [x] Recognize B’s eligible Normal Scout rifles after A moved, both opponents declined Fire Overwatch, A ended Shooting and B remained stationary. Preserve A’s own Shooting and the distinct Snap path.
+- [x] Allow B to select and review two distinct eligible rifles against the opposing Scout squad. Clear the selection on refresh or handoff. A waits without firing controls.
+- [x] Confirm the declaration once. Verify both histories show the same two physical rifles and B’s unanswered group decision. Check 2 CP and 0 VP each, ten Scouts placed and four models unplaced.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated B Shooting game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated B Shooting game.
 - [ ] **P5-BSH1-V1 — Check B’s rifles.** Check both viewer headers, A waiting, B’s selection, review, cancellation, refresh and both handoffs with zero accepted actions.
 - [ ] **P5-BSH1-V2 — Confirm the declaration.** Verify one committed HTTP 200, both public histories, board, scores and B’s unanswered choice. Check A still waits.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-b-shooting-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Weapon group ordering, attacks and Linux remain open.
+
+### Windows verification
+
+[PR #152](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/152) uses runtime `92ab43e8da7935e08363a3d2922f0b0e69ee3b10` on Windows x64 with UE 5.8.3. Review of `1e6eea6` found that the helper could proceed without A’s Fire Overwatch offer. It now requires that offer in both views, submits the decline once and checks both histories. The regression test covers either or both views missing the offer. Codex verified [all 1688 automated checks and both independent reviews](evidence/2026-12-22-p5bshoot494-native.json) on 2026-12-22 UTC. PASS - both histories confirm B's two Normal rifles, 2 CP and 0 VP each, and no group selected. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,006,129,841 bytes. The executable SHA-256 is `358ed88bc2fe3ec59652b42befbb1173256644cf5292e1b3a94434d06e9813e0`. After the [dedicated game setup](../development/p5-b-shooting-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bshoot494\92ab43e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-FRESH4 — Play a five-round Fixed game from Create through the final score
 

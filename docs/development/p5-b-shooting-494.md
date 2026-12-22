@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,006,129,841 bytes. The executable SHA-256 is `358ed88bc2fe3ec59652b42befbb1173256644cf5292e1b3a94434d06e9813e0`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5bshoot494\92ab43e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -78,7 +86,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5bshoot494-client-executable.txt -Raw
 
 ## P5-BSH1-V1 — Check B’s rifles
 
-1. At 1201 × 721 open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without firing controls. Hand off through the privacy curtain and choose **Ready** for B.
+1. In windowed mode drag the lower right corner until the captured game window measures 1201 × 721 pixels. Check the width and height in the screenshot properties or the capture index. Open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without firing controls. Hand off through the privacy curtain and choose **Ready** for B.
 2. Check B’s Scouts have five physical rifles and four eligible. Inspect X 1, Y 17 and X 1, Y 15.2. Select both. Review and check the two positions and the same enemy squad. Cancel. Refresh and verify B has no selection.
 3. Select one rifle and hand back to A. Verify the curtain conceals B’s draft. A waits. Hand back to B. Check the cleared draft and zero accepted actions.
 
