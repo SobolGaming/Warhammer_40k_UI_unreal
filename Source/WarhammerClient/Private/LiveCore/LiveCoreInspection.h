@@ -32,6 +32,7 @@ inline FVector SupportSizeCm(double LengthInches, double WidthInches)
 bool CanInspect(const FLiveCoreState& State);
 FString FinalResultSummary(const FLiveCoreState& State);
 FString PublicPointsSummary(const FLiveCoreState& State);
+FString TurnEndAwardsSummary(const FLiveCoreState& State);
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
     const FString& RenderedViewer, uint64 RenderedVersion);
 // Return a local index into this projection only. The display token has no rules significance.

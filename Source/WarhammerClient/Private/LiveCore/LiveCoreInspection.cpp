@@ -35,9 +35,8 @@ FString FinalResultSummary(const FLiveCoreState& State)
     return FString::Printf(TEXT("%s    /    Final VP    A %d    B %d"), Outcome, Result.VictoryA, Result.VictoryB);
 }
 
-FString PublicPointsSummary(const FLiveCoreState& State)
+static const FLiveCorePublicPoints* CurrentPublicPoints(const FLiveCoreState& State)
 {
-    if (State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete) { return FinalResultSummary(State); }
     if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot || !State.PublicPoints.IsSet())
     { return {}; }
     const auto& Points = State.PublicPoints.GetValue();
@@ -45,8 +44,31 @@ FString PublicPointsSummary(const FLiveCoreState& State)
         !Points.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
         Points.Revision != State.ProjectionRevision || Points.ProjectionVersion != State.ProjectionVersion)
     { return {}; }
+    return &Points;
+}
+
+FString PublicPointsSummary(const FLiveCoreState& State)
+{
+    if (State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete) { return FinalResultSummary(State); }
+    const auto* Points = CurrentPublicPoints(State);
+    if (!Points) { return {}; }
     return FString::Printf(TEXT("A   %d CP   %d VP      B   %d CP   %d VP"),
-        Points.CommandA, Points.VictoryA, Points.CommandB, Points.VictoryB);
+        Points->CommandA, Points->VictoryA, Points->CommandB, Points->VictoryB);
+}
+
+FString TurnEndAwardsSummary(const FLiveCoreState& State)
+{
+    const auto* Points = CurrentPublicPoints(State);
+    if (!Points || Points->TurnEndAwards.IsEmpty() || !State.BattleTurn || State.FinalResult ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete) { return {}; }
+    FString Text = TEXT("Recent turn-end awards");
+    for (const auto& Award : Points->TurnEndAwards)
+    {
+        Text.Appendf(TEXT("\n%s   +%d VP   /   R%d   /   %s"), Award.bPlayerA ? TEXT("A") : TEXT("B"),
+            Award.Amount, Award.Round, Award.Mission == FLiveCoreTurnEndAward::EMission::Outmanoeuvre
+                ? TEXT("Outmanoeuvre") : TEXT("Bring It Down"));
+    }
+    return Text;
 }
 
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,

@@ -690,6 +690,171 @@ bool FLiveCorePublicPointsTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+// Synthetic transaction rows on the existing two-viewer reaction control.
+struct FTurnEndAwardsControl : FPlayerHeaderControl
+{
+    TSharedPtr<FJsonObject> Ledger, Primary, Secondary, Card, Choice, Assignment;
+
+    bool Initialize(FAutomationTestBase& Test)
+    {
+        if (!FPlayerHeaderControl::Initialize(Test)) { return false; }
+        View->SetNumberField(TEXT("battle_round"), 2);
+        const auto Payload = Pending->GetObjectField(TEXT("payload"));
+        Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"))->
+            SetNumberField(TEXT("battle_round"), 2);
+        Payload->GetObjectField(TEXT("proposal_request"))->GetObjectField(TEXT("context"))->
+            SetNumberField(TEXT("battle_round"), 2);
+
+        const auto Missions = View->GetObjectField(TEXT("mission_setup"))->GetArrayField(TEXT("primary_mission_assignments"));
+        auto Ledgers = View->GetArrayField(TEXT("public_victory_point_ledgers"));
+        if (!Test.TestTrue(TEXT("Expected two synthetic players"), Missions.Num() == 2 && Ledgers.Num() == 2))
+        { return false; }
+        Assignment = Missions[1]->AsObject();
+        Assignment->SetStringField(TEXT("force_disposition_id"), TEXT("disruption"));
+        Assignment->SetStringField(TEXT("primary_mission_id"), TEXT("primary-outmaneuver"));
+        Ledger = Ledgers[1]->AsObject();
+        Ledgers.Swap(0, 1);
+        View->SetArrayField(TEXT("public_victory_point_ledgers"), Ledgers);
+
+        E01::FReadError Error;
+        TSharedPtr<FJsonObject> Data;
+        if (!E01::ParseObject(TEXT(R"({
+            "choice":{"player_id":"player-b","selected":true,"hidden":false,"mode":"fixed",
+                "fixed_mission_ids":["bring_it_down","assassination"]},
+            "card":{"player_id":"player-b","hidden":false,"mode":"fixed","status":"active",
+                "secondary_mission_id":"bring-it-down","battle_round":1},
+            "primary":{"transaction_id":"tx-primary","player_id":"player-b","battle_round":1,"phase":"fight",
+                "amount":4,"source_kind":"primary","source_id":"primary-outmaneuver","scoring_timing":"turn_end",
+                "hidden":false,"metadata":{"marker":"do-not-render"}},
+            "secondary":{"transaction_id":"tx-secondary","player_id":"player-b","battle_round":1,"phase":"fight",
+                "amount":2,"source_kind":"fixed_secondary","source_id":"bring-it-down","scoring_timing":"turn_end",
+                "hidden":false,"metadata":null}
+        })"), Data, Error)) { Test.AddError(TEXT("Invalid synthetic turn-end award data.")); return false; }
+        Choice = Data->GetObjectField(TEXT("choice"));
+        Card = Data->GetObjectField(TEXT("card"));
+        Primary = Data->GetObjectField(TEXT("primary"));
+        Secondary = Data->GetObjectField(TEXT("secondary"));
+        View->SetArrayField(TEXT("public_secondary_mission_choices"), {MakeShared<FJsonValueObject>(Choice)});
+        View->SetArrayField(TEXT("public_secondary_mission_card_states"), {MakeShared<FJsonValueObject>(Card)});
+        Ledger->SetNumberField(TEXT("victory_points"), 6);
+        Ledger->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Secondary), MakeShared<FJsonValueObject>(Primary)});
+        return true;
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTurnEndAwardsTest,
+    "Warhammer.LiveCore.Unit.Inspection.TurnEndAwards", LiveSessionTestFlags)
+bool FLiveCoreTurnEndAwardsTest::RunTest(const FString&)
+{
+    using Warhammer::LiveCore::TurnEndAwardsSummary;
+    const FString PrimaryOnly = TEXT("Recent turn-end awards\nB   +4 VP   /   R1   /   Outmanoeuvre");
+    const FString Both = PrimaryOnly + TEXT("\nB   +2 VP   /   R1   /   Bring It Down");
+    for (auto Profile : {LiveCoreProtocol::ECoreProfile::Core493, LiveCoreProtocol::ECoreProfile::Core494})
+    {
+        FTurnEndAwardsControl C;
+        if (!C.Initialize(*this) || !TestTrue(TEXT("Waiting A sees B's disclosed awards, newest first"),
+            C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State) == Both &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && C.State.Options.IsEmpty()))
+        { return false; }
+        const auto Previous = C.State.PublicPoints;
+        C.Secondary->SetBoolField(TEXT("hidden"), true);
+        TestTrue(TEXT("Even a named hidden row is omitted on a same-revision refresh"),
+            C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State) == PrimaryOnly);
+        FLiveCoreState Stale = C.State;
+        Stale.PublicPoints = Previous;
+        TestTrue(TEXT("The previous delivery cannot republish a hidden award"), TurnEndAwardsSummary(Stale).IsEmpty());
+        const auto VisibleRows = C.Ledger->GetArrayField(TEXT("transactions"));
+        const auto Redacted = MakeShared<FJsonObject>();
+        for (const TCHAR* Name : {TEXT("player_id"), TEXT("transaction_id"), TEXT("battle_round"),
+                                  TEXT("phase"), TEXT("amount"), TEXT("hidden")})
+        { Redacted->SetField(Name, C.Secondary->TryGetField(Name)); }
+        C.Ledger->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Redacted), VisibleRows[1]});
+        TestTrue(TEXT("A source-free redacted row preserves the independently visible award"),
+            C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State) == PrimaryOnly);
+        C.Ledger->SetArrayField(TEXT("transactions"), VisibleRows);
+        C.Secondary->SetBoolField(TEXT("hidden"), false);
+        for (const auto& Row : {C.Card, C.Choice})
+        {
+            Row->SetBoolField(TEXT("hidden"), true);
+            TestTrue(TEXT("A secondary needs a disclosed card and choice"),
+                C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State) == PrimaryOnly);
+            Row->SetBoolField(TEXT("hidden"), false);
+        }
+        C.Secondary->SetNumberField(TEXT("amount"), 0);
+        C.Ledger->SetNumberField(TEXT("victory_points"), 4);
+        TestTrue(TEXT("Zero applied VP leaves only the primary award"),
+            C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State) == PrimaryOnly);
+        C.Assignment->SetStringField(TEXT("primary_mission_id"), TEXT("another-mission"));
+        TestTrue(TEXT("No title from conflicting assignments"),
+            C.Read(TEXT("player-a"), Profile) && TurnEndAwardsSummary(C.State).IsEmpty());
+        C.Assignment->SetStringField(TEXT("primary_mission_id"), TEXT("primary-outmaneuver"));
+        C.State.SessionRevision = -1;
+        TestTrue(TEXT("B sees a fresh copy in B's own projection"),
+            C.Read(TEXT("player-b"), Profile) && TurnEndAwardsSummary(C.State) == PrimaryOnly);
+        for (auto Flag : {&FLiveCoreState::bBusy, &FLiveCoreState::bUnknown, &FLiveCoreState::bCanReconcile,
+                          &FLiveCoreState::bHandoffPending, &FLiveCoreState::bDisplayDeclineSnapshot})
+        {
+            Stale = C.State;
+            Stale.*Flag = true;
+            TestTrue(TEXT("Sync, handoff and uncertainty hide awards"), TurnEndAwardsSummary(Stale).IsEmpty());
+        }
+        Stale = C.State;
+        Stale.ViewerPlayerId = TEXT("player-a");
+        TestTrue(TEXT("Viewer change hides awards"), TurnEndAwardsSummary(Stale).IsEmpty());
+        Stale = C.State;
+        Stale.SessionId = TEXT("another-session");
+        TestTrue(TEXT("A new game hides the previous awards"), TurnEndAwardsSummary(Stale).IsEmpty());
+        Stale = C.State;
+        ++Stale.SessionRevision;
+        TestTrue(TEXT("A command receipt alone cannot advance awards"), TurnEndAwardsSummary(Stale).IsEmpty());
+        Stale = C.State;
+        Stale.DecisionPresentation = ELiveCoreDecisionPresentation::GameComplete;
+        TestTrue(TEXT("A terminal result never mixes with running awards"), TurnEndAwardsSummary(Stale).IsEmpty());
+        LiveCoreProtocol::InvalidateProjectionPresentation(C.State);
+        TestTrue(TEXT("Projection invalidation drops awards"), !C.State.PublicPoints && TurnEndAwardsSummary(C.State).IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMalformedAwardsTest,
+    "Warhammer.LiveCore.Unit.Inspection.MalformedAwards", LiveSessionTestFlags)
+bool FLiveCoreMalformedAwardsTest::RunTest(const FString&)
+{
+    using namespace Warhammer::LiveCore;
+    FTurnEndAwardsControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("Initial visible awards"), C.Read() && !TurnEndAwardsSummary(C.State).IsEmpty()))
+    { return false; }
+    const FString Balances = PublicPointsSummary(C.State);
+    const auto Reject = [&](const TCHAR* FieldName, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = C.Primary->TryGetField(FieldName);
+        if (Bad) { C.Primary->SetField(FieldName, Bad); }
+        else { C.Primary->RemoveField(FieldName); }
+        TestTrue(TEXT("Inconsistent detail must not replace totals or affect the pending request"),
+            C.Read() && TurnEndAwardsSummary(C.State).IsEmpty() && PublicPointsSummary(C.State) == Balances &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && C.State.Options.IsEmpty());
+        C.Primary->SetField(FieldName, Saved);
+    };
+    Reject(TEXT("hidden"), nullptr);
+    Reject(TEXT("hidden"), MakeShared<FJsonValueString>(TEXT("false")));
+    Reject(TEXT("transaction_id"), MakeShared<FJsonValueString>(TEXT("tx-secondary")));
+    Reject(TEXT("player_id"), MakeShared<FJsonValueString>(TEXT("player-a")));
+    Reject(TEXT("battle_round"), MakeShared<FJsonValueNumber>(3));
+    Reject(TEXT("amount"), MakeShared<FJsonValueString>(TEXT("4")));
+    for (double Invalid : {-1.0, 1.25, 3.0, 2147483648.0})
+    { Reject(TEXT("amount"), MakeShared<FJsonValueNumber>(Invalid)); }
+    TestTrue(TEXT("A fresh valid ledger restores the display"), C.Read() && !TurnEndAwardsSummary(C.State).IsEmpty());
+    C.Primary->SetStringField(TEXT("source_id"), TEXT("unknown-source"));
+    TestTrue(TEXT("Titles come only from explicitly supported mission pairs"),
+        C.Read() && TurnEndAwardsSummary(C.State) == TEXT("Recent turn-end awards\nB   +2 VP   /   R1   /   Bring It Down"));
+    C.Secondary->SetStringField(TEXT("scoring_timing"), TEXT("another-window"));
+    TestTrue(TEXT("Unrelated timing is omitted"), C.Read() && TurnEndAwardsSummary(C.State).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicPointsLifetimeTest,
     "Warhammer.LiveCore.Unit.Inspection.PublicPointsLifetime", LiveSessionTestFlags)
 bool FLiveCorePublicPointsLifetimeTest::RunTest(const FString& Parameters)
