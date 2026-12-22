@@ -5172,25 +5172,80 @@ constexpr FDeclinePattern HeroicWindow{
     TEXT("charge"), TEXT("charge_phase_end_reactions"), TEXT("end_phase"), TEXT("heroic-intervention"),
     TEXT("core:heroic-intervention"), TEXT("heroic_intervention_unit"), TEXT("core-heroic-intervention-end-opponent-charge")};
 
+bool StratagemBoard(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreState& State)
+{
+    const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+    if (!IsString(Board, TEXT("request_id"), *State.RequestId) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
+        !Array(Board, TEXT("legal_candidate_refs"), Refs) || Board->Values.Num() != 5 ||
+        Refs->Num() != 1 || (*Refs)[0]->Type != EJson::Object) { return false; }
+    const auto Ref = (*Refs)[0]->AsObject();
+    if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
+        !IsString(Ref, TEXT("reference_id"), TEXT("submit_parameterized_payload")) || Ref->Values.Num() != 2)
+    { return false; }
+    return true;
+}
+
+bool StratagemInteraction(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    LiveCoreProtocol::ECoreProfile Profile, bool bOverwatch, bool& bComplete)
+{
+    const auto Interaction = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(Interaction, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object)
+    { return false; }
+    const auto Option = (*Options)[0]->AsObject();
+    const auto OptionPayload = Object(Option, TEXT("payload"));
+    const auto Variant = (*Variants)[0]->AsObject();
+    // The issued proposal and variant keep their binding IDs. Both schema refs describe the submission.
+    const bool bCore494 = Profile == LiveCoreProtocol::ECoreProfile::Core494;
+    if (bCore494 && (!ExactStrings(Interaction, TEXT("selected_entity_ids"), {}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) ||
+        !MatchesInteger(Constraints, TEXT("maximum_selections"), 1))) { return false; }
+    if (bCore494)
+    {
+        const auto Hints = Object(Interaction, TEXT("display_hints"));
+        bComplete = bComplete && Pending->Values.Num() == 8 && ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) &&
+            Interaction->Values.Num() == 9 && Variant->Values.Num() == 5 && Constraints->Values.Num() == 12 &&
+            IsString(Variant, TEXT("display_label"), TEXT("Confirm Selection")) &&
+            IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Selection")) &&
+            Null(Hints, TEXT("decline_label")) && Hints->Values.Num() == 2 &&
+            ExactStrings(Constraints, TEXT("placement_kinds"), {}) && Null(Constraints, TEXT("exact_model_count")) &&
+            Null(Constraints, TEXT("minimum_enemy_distance_in")) && Null(Constraints, TEXT("maximum_distance_in")) &&
+            Null(Constraints, TEXT("must_preserve_coherency")) && Null(Constraints, TEXT("may_enter_engagement_range"));
+        if (!bOverwatch && !bComplete) { return false; }
+    }
+    const TCHAR* Schema = bCore494
+        ? TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission")
+        : TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
+    return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) &&
+        Option->Values.Num() == 3 && IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
+        IsString(OptionPayload, TEXT("submission_kind"), TEXT("parameterized")) && OptionPayload->Values.Num() == 1 &&
+        IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
+        IsString(Interaction, TEXT("interaction_kind"), TEXT("entity_selection")) &&
+        IsString(Interaction, TEXT("submission_kind"), TEXT("parameterized")) &&
+        IsString(Interaction, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) &&
+        IsString(Variant, TEXT("variant_id"), TEXT("stratagem_target_binding")) &&
+        IsString(Variant, TEXT("interaction_kind"), TEXT("entity_selection")) &&
+        ExactStrings(Interaction, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
+        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
+        ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("target")}) &&
+        IsString(Variant, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Constraints, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
+        ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
+}
+
 bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
     const FLiveCoreState& State, const FDeclinePattern& Pattern, LiveCoreProtocol::ECoreProfile Profile, bool& bComplete)
 {
     const auto& [Phase, Step, TriggerKind, Stratagem, SourceRule, TargetPolicy, DescriptorId] = Pattern;
     const bool bIngress = &Pattern == &IngressWindow;
-    if (&Pattern == &HeroicWindow || bIngress)
-    {
-        const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
-        const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
-        if (!IsString(Board, TEXT("request_id"), *State.RequestId) ||
-            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
-            !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
-            !Array(Board, TEXT("legal_candidate_refs"), Refs) || Board->Values.Num() != 5 ||
-            Refs->Num() != 1 || (*Refs)[0]->Type != EJson::Object) { return false; }
-        const auto Ref = (*Refs)[0]->AsObject();
-        if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
-            !IsString(Ref, TEXT("reference_id"), TEXT("submit_parameterized_payload")) || Ref->Values.Num() != 2)
-        { return false; }
-    }
+    if ((&Pattern == &HeroicWindow || bIngress) && !StratagemBoard(Projection, State)) { return false; }
     const bool bOverwatch = &Pattern == &OverwatchWindow;
     const auto Payload = Object(Pending, TEXT("payload"));
     const auto Parent = Object(Payload, TEXT("parent"));
@@ -5264,56 +5319,10 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
         Reaction->Values.Num() == 3 && Timing->Values.Num() == 7 && Descriptor->Values.Num() == 6 &&
         Catalog->Values.Num() == 5 && CatalogTiming->Values.Num() == 3;
     if (!bOverwatch && !bComplete) { return false; }
-    const auto Interaction = Object(Pending, TEXT("interaction"));
-    const auto Constraints = Object(Interaction, TEXT("constraints"));
-    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
-    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
-    if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
-        !Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object)
-    { return false; }
-    const auto Option = (*Options)[0]->AsObject();
-    const auto OptionPayload = Object(Option, TEXT("payload"));
-    const auto Variant = (*Variants)[0]->AsObject();
-    // The issued proposal and variant keep their binding IDs. Both schema refs describe the submission.
-    const bool bCore494 = Profile == LiveCoreProtocol::ECoreProfile::Core494;
-    if (bCore494 && (!ExactStrings(Interaction, TEXT("selected_entity_ids"), {}) ||
-        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) ||
-        !MatchesInteger(Constraints, TEXT("maximum_selections"), 1))) { return false; }
-    if (bCore494)
-    {
-        const auto Hints = Object(Interaction, TEXT("display_hints"));
-        bComplete = bComplete && Pending->Values.Num() == 8 && ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) &&
-            Interaction->Values.Num() == 9 && Variant->Values.Num() == 5 && Constraints->Values.Num() == 12 &&
-            IsString(Variant, TEXT("display_label"), TEXT("Confirm Selection")) &&
-            IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Selection")) &&
-            Null(Hints, TEXT("decline_label")) && Hints->Values.Num() == 2 &&
-            ExactStrings(Constraints, TEXT("placement_kinds"), {}) && Null(Constraints, TEXT("exact_model_count")) &&
-            Null(Constraints, TEXT("minimum_enemy_distance_in")) && Null(Constraints, TEXT("maximum_distance_in")) &&
-            Null(Constraints, TEXT("must_preserve_coherency")) && Null(Constraints, TEXT("may_enter_engagement_range"));
-        if (!bOverwatch && !bComplete) { return false; }
-    }
-    const TCHAR* Schema = bCore494
-        ? TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission")
-        : TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
-    return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) &&
-        Option->Values.Num() == 3 && IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
-        IsString(OptionPayload, TEXT("submission_kind"), TEXT("parameterized")) && OptionPayload->Values.Num() == 1 &&
-        IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
-        IsString(Interaction, TEXT("interaction_kind"), TEXT("entity_selection")) &&
-        IsString(Interaction, TEXT("submission_kind"), TEXT("parameterized")) &&
-        IsString(Interaction, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) &&
-        IsString(Variant, TEXT("variant_id"), TEXT("stratagem_target_binding")) &&
-        IsString(Variant, TEXT("interaction_kind"), TEXT("entity_selection")) &&
-        ExactStrings(Interaction, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
-        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
-        ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("target")}) &&
-        IsString(Variant, TEXT("proposal_schema_ref"), Schema) &&
-        IsString(Constraints, TEXT("proposal_schema_ref"), Schema) &&
-        IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
-        ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
+    return StratagemInteraction(Projection, Pending, Profile, bOverwatch, bComplete);
 }
 
-bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy)
+bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy, bool bOncePerBattle = false)
 {
     const auto Flag = [&Policy](const TCHAR* Key, bool Expected)
     {
@@ -5322,7 +5331,7 @@ bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy)
     };
     return Policy && Policy->Values.Num() == 6 && Flag(TEXT("same_stratagem_per_phase"), true) &&
         Flag(TEXT("same_unit_target_per_phase"), true) && Flag(TEXT("once_per_turn"), false) &&
-        Flag(TEXT("once_per_battle"), false) && Flag(TEXT("once_per_target_per_phase"), false) &&
+        Flag(TEXT("once_per_battle"), bOncePerBattle) && Flag(TEXT("once_per_target_per_phase"), false) &&
         Flag(TEXT("allow_battle_shocked_targets"), false);
 }
 
@@ -5390,6 +5399,106 @@ TSharedPtr<const FLiveCoreFrayBinding> FrayBinding(const TSharedPtr<FJsonObject>
     if (!FrayBoard(Projection, Models, State, Result->Members, Hero)) { return {}; }
     Result->Proposal = FLiveCoreStratagemBinding{Context, Catalog, {Hero, Cost}};
     return Result;
+}
+
+// Command has no interrupted parent. Core offers an unbound proposal to the
+// active player. The one surviving friendly model is display context only.
+const FLiveCoreModel* BraveryLeader(const FLiveCoreState& State)
+{
+    const FLiveCoreModel* Leader = nullptr;
+    if (!Exact(State.ViewerPlayerId, TEXT("player-b")) || State.UnplacedModelCount) { return nullptr; }
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.OwnerPlayerId, State.ViewerPlayerId)) { continue; }
+        if (Leader || !SafeId(Model.Id) || !SafeId(Model.PlacedUnitId) || Exact(Model.Id, Model.PlacedUnitId) ||
+            Model.PlacedUnitName.IsEmpty() || !Model.Wounds || Model.Wounds->Starting != 5 ||
+            Model.Wounds->Remaining < 1 || Model.Wounds->Remaining >= Model.Wounds->Starting) { return nullptr; }
+        Leader = &Model;
+    }
+    return Leader;
+}
+
+bool InsaneBraveryCatalog(const TSharedPtr<FJsonObject>& Catalog, int64& Cost)
+{
+    const auto Rule = Object(Catalog, TEXT("definition"));
+    const auto Spec = Object(Rule, TEXT("target_spec"));
+    const auto Timing = Object(Rule, TEXT("timing"));
+    FString Record;
+    bool bDisabled = true, bEnumerable = true;
+    return String(Catalog, TEXT("record_id"), Record) && ScoringAlias(Record, TEXT("view-record-")) &&
+        Boolean(Catalog, TEXT("disabled"), bDisabled) && !bDisabled && Catalog->Values.Num() == 5 &&
+        IsString(Catalog, TEXT("availability_kind"), TEXT("core")) && Null(Catalog, TEXT("detachment_id")) &&
+        IsString(Rule, TEXT("stratagem_id"), TEXT("insane-bravery")) && Rule->Values.Num() == 15 &&
+        IsString(Rule, TEXT("name"), TEXT("Insane Bravery")) && IsString(Rule, TEXT("category"), TEXT("epic_deed")) &&
+        IsString(Rule, TEXT("handler_id"), TEXT("core:insane-bravery")) &&
+        IsString(Rule, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:insane-bravery")) &&
+        Revision(Rule, TEXT("command_point_cost"), Cost) && Cost == 1 &&
+        IsString(Rule, TEXT("when_descriptor"), TEXT("before a battle-shock test")) &&
+        IsString(Rule, TEXT("target_descriptor"), TEXT("one unit from the player's army about to take the test")) &&
+        IsString(Rule, TEXT("effect_descriptor"), TEXT("the battle-shock test is automatically passed")) &&
+        IsString(Rule, TEXT("restrictions_descriptor"),
+            TEXT("once per battle; No, as a unit's controlling player cannot target that unit with stratagems (01.07).")) &&
+        Null(Rule, TEXT("effect_payload")) && ExactStrings(Rule, TEXT("eligible_roll_types"), {}) &&
+        PaidStratagemPolicy(Object(Rule, TEXT("restriction_policy")), true) &&
+        IsString(Timing, TEXT("phase"), TEXT("command")) && IsString(Timing, TEXT("trigger_kind"), TEXT("start_phase")) &&
+        Null(Timing, TEXT("timing_window_id")) && Timing->Values.Num() == 3 &&
+        IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) && IsString(Spec, TEXT("target_policy_id"), TEXT("battle_shock_test_unit")) &&
+        Boolean(Spec, TEXT("enumerable"), bEnumerable) && !bEnumerable && Spec->Values.Num() == 8 &&
+        ExactStrings(Spec, TEXT("required_keywords"), {}) && ExactStrings(Spec, TEXT("required_keywords_any"), {}) &&
+        ExactStrings(Spec, TEXT("required_faction_keywords"), {}) && ExactStrings(Spec, TEXT("excluded_keywords"), {}) &&
+        ExactStrings(Spec, TEXT("excluded_faction_keywords"), {});
+}
+
+TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBraveryOffer(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Pending, const FString& SessionId, const FString& GameId, const FLiveCoreState& State)
+{
+    const auto* Leader = BraveryLeader(State);
+    if (!Leader || !SafeId(SessionId) || !Exact(SessionId, State.SessionId) || !SafeId(GameId) ||
+        !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
+        !IsString(View, TEXT("active_player_id"), *State.ViewerPlayerId) || !MatchesInteger(View, TEXT("battle_round"), 1) ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) || !StratagemBoard(View, State)) { return {}; }
+    const auto Unit = Object(Object(View, TEXT("unit_display_by_id")), *Leader->PlacedUnitId);
+    const auto Card = Object(Object(View, TEXT("model_display_by_id")), *Leader->Id);
+    if (!IsString(Unit, TEXT("datasheet_id"), TEXT("core-character-leader")) ||
+        !IsString(Card, TEXT("datasheet_id"), TEXT("core-character-leader")) ||
+        !IsString(Card, TEXT("model_profile_id"), TEXT("core-character-leader")) ||
+        !ExactStrings(Unit, TEXT("model_instance_ids"), {*Leader->Id})) { return {}; }
+
+    const auto Data = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Data, TEXT("proposal_request"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    FString Window;
+    int64 Cost = 0;
+    bool bDeclinable = false, bComplete = true;
+    if (!Boolean(Data, TEXT("declinable"), bDeclinable) || !bDeclinable || Data->Values.Num() != 2 ||
+        !IsString(Proposal, TEXT("request_id"), *State.RequestId) || Proposal->Values.Num() != 8 ||
+        !IsString(Proposal, TEXT("actor_id"), *State.ViewerPlayerId) ||
+        !IsString(Proposal, TEXT("decision_type"), *State.RequestType) ||
+        !IsString(Proposal, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) ||
+        !Null(Proposal, TEXT("target_binding")) || !Null(Proposal, TEXT("effect_selection")) ||
+        !IsString(Context, TEXT("game_id"), *GameId) || Context->Values.Num() != 7 ||
+        !IsString(Context, TEXT("active_player_id"), *State.ViewerPlayerId) ||
+        !IsString(Context, TEXT("player_id"), *State.ViewerPlayerId) || !MatchesInteger(Context, TEXT("battle_round"), 1) ||
+        !IsString(Context, TEXT("phase"), TEXT("command")) || !IsString(Context, TEXT("trigger_kind"), TEXT("start_phase")) ||
+        !String(Context, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) ||
+        !InsaneBraveryCatalog(Object(Proposal, TEXT("catalog_record")), Cost) ||
+        !Exact(OfferDigest(Proposal), OfferDigest(Object(View, TEXT("pending_proposal")))) ||
+        !StratagemInteraction(View, Pending, LiveCoreProtocol::ECoreProfile::Core494, false, bComplete)) { return {}; }
+
+    auto Offer = MakeShared<FLiveCoreInsaneBraveryOffer>();
+    Offer->SessionId = SessionId;
+    Offer->ViewerId = State.ViewerPlayerId;
+    Offer->RequestId = State.RequestId;
+    Offer->Revision = State.ProjectionRevision;
+    Offer->ProjectionVersion = State.ProjectionVersion;
+    Offer->bDiagnostic = false;
+    Offer->GameId = GameId;
+    Offer->BaseCost = static_cast<int32>(Cost);
+    Offer->UnitId = Leader->PlacedUnitId;
+    Offer->ModelId = Leader->Id;
+    Offer->UnitName = Leader->PlacedUnitName;
+    Offer->Wounds = *Leader->Wounds;
+    return Offer;
 }
 
 // A's free response needs no proposed target. Core determines whether to offer
@@ -11550,7 +11659,7 @@ bool CanReviewPledge(const FLiveCoreState& State)
     return Offer && State.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge &&
         State.bHasSession && !State.bBusy && !State.bUnknown && !State.bCanReconcile && !State.bHandoffPending &&
         !State.bDisplayDeclineSnapshot && !State.FinalResult && State.Options.IsEmpty() &&
-        !State.Deployment && !State.Melee && !State.Shooting && !State.RapidIngress && !State.HeroicIntervention && !State.Overwatch &&
+        !State.Deployment && !State.Melee && !State.Shooting && !State.RequiresDeclineReview() && !State.Overwatch &&
         !State.Counteroffensive && Exact(State.Phase, TEXT("battle / command")) &&
         Exact(State.ViewerPlayerId, TEXT("player-a")) && Exact(State.ViewerPlayerId, Offer->ViewerId) &&
         Exact(State.RequestType, Pledge::Type) && Exact(State.RequestId, Offer->RequestId) &&
@@ -13767,6 +13876,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AbilityModes.Reset();
     Candidate.Unshakeable.Reset();
     Candidate.OtherUnshakeable.Reset();
+    Candidate.InsaneBravery.Reset();
     Candidate.RapidIngress.Reset();
     Candidate.HeroicIntervention.Reset();
     Candidate.HeroicCharge.Reset();
@@ -14045,7 +14155,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bIngress = bDecline494 && IsString(Object(Rule, TEXT("definition")), TEXT("handler_id"), IngressWindow.SourceRule);
                 const auto& Pattern = bIngress ? IngressWindow : bCharge ? HeroicWindow : bFight ? CounterWindow : OverwatchWindow;
                 bool bComplete = false;
-                if ((bDecline494 || (bDiagnostic && !bCharge)) && Parameterized && !ExpectedGameId.IsEmpty() &&
+                if (bDecline494 && Parameterized && IsString(P, TEXT("current_battle_phase"), TEXT("command")))
+                {
+                    Candidate.InsaneBravery = InsaneBraveryOffer(P, Pending, SessionId, ExpectedGameId, Candidate);
+                    if (Candidate.InsaneBravery)
+                    { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::InsaneBravery; }
+                }
+                else if ((bDecline494 || (bDiagnostic && !bCharge)) && Parameterized && !ExpectedGameId.IsEmpty() &&
                     IsDeclineWindow(P, Pending, Candidate, Pattern, Profile, bComplete))
                 {
                     if (bIngress)
@@ -14533,6 +14649,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 else if (ShootingOptions)
                 { Candidate.ShootingDie = ReadShootingDie(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
             }
+            if (Candidate.InsaneBravery && !Candidate.BattleTurn)
+            {
+                Candidate.InsaneBravery.Reset();
+                Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
             if (Candidate.Shooting && Candidate.Shooting->bReserveShooter &&
                 !ReserveShootingSnapshot(Candidate, *Candidate.Shooting))
             {
@@ -14651,6 +14772,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.AbilityModes.Reset();
     State.Unshakeable.Reset();
     State.OtherUnshakeable.Reset();
+    State.InsaneBravery.Reset();
     State.RapidIngress.Reset();
     State.HeroicIntervention.Reset();
     State.HeroicCharge.Reset();
@@ -14949,6 +15071,25 @@ bool CanDeclineHeroic(const FLiveCoreState& State)
         State.Options.IsEmpty() && !State.Deployment && !State.Melee && !State.Shooting;
 }
 
+bool CanDeclineInsaneBravery(const FLiveCoreState& State)
+{
+    const auto& Offer = State.InsaneBravery;
+    const auto& Turn = State.BattleTurn;
+    if (!Offer || !Turn || !CurrentStratagem(State, *Offer) || Offer->bDiagnostic || Offer->Binding ||
+        Offer->BaseCost != 1 || !SafeId(Offer->GameId) || State.bDisplayDeclineSnapshot || State.FinalResult ||
+        State.Deployment || State.Melee || State.Shooting || !State.Options.IsEmpty() ||
+        !Exact(State.Phase, TEXT("battle / command")) || !Exact(Turn->Phase, State.Phase) || Turn->Round != 1 ||
+        !Exact(Turn->ViewerId, Offer->ViewerId) || !Exact(Turn->ActorId, Offer->ViewerId) ||
+        !Exact(Turn->TurnPlayerId, Offer->ViewerId) || !Exact(Turn->SessionId, Offer->SessionId) ||
+        !Exact(Turn->RequestId, Offer->RequestId) || !Exact(Turn->RequestType, State.RequestType) ||
+        Turn->Revision != Offer->Revision || Turn->ProjectionVersion != Offer->ProjectionVersion ||
+        Turn->Presentation != State.DecisionPresentation) { return false; }
+    const auto* Leader = BraveryLeader(State);
+    return Leader && Exact(Leader->PlacedUnitId, Offer->UnitId) && Exact(Leader->Id, Offer->ModelId) &&
+        Exact(Leader->PlacedUnitName, Offer->UnitName) && Leader->Wounds->Remaining == Offer->Wounds.Remaining &&
+        Leader->Wounds->Starting == Offer->Wounds.Starting;
+}
+
 bool CanDeclineRapidIngress(const FLiveCoreState& State)
 {
     const auto& Offer = State.RapidIngress;
@@ -14960,7 +15101,7 @@ bool CanDeclineRapidIngress(const FLiveCoreState& State)
 
 bool CanReviewDecline(const FLiveCoreState& State)
 {
-    return CanDeclineRapidIngress(State) || CanDeclineHeroic(State);
+    return CanDeclineInsaneBravery(State) || CanDeclineRapidIngress(State) || CanDeclineHeroic(State);
 }
 
 const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State)
@@ -14996,7 +15137,7 @@ static FString StratagemCommand(const FLiveCoreState& State, const FString& Comm
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
 {
     if (!SafeId(CommandId) || !CurrentStratagem(State, Offer) ||
-        ((State.HeroicIntervention || State.RapidIngress) && !CanReviewDecline(State))) { return {}; }
+        (State.RequiresDeclineReview() && !CanReviewDecline(State))) { return {}; }
     // Both versions use this one-key decline. The 49.3 HTTP schema rejects it.
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
@@ -16630,9 +16771,10 @@ bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 bool FLiveCoreSession::SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedDecline)
 {
     check(IsInGameThread());
-    if (bReviewedDecline != (State.HeroicIntervention.IsValid() || State.RapidIngress.IsValid()) ||
+    if (bReviewedDecline != State.RequiresDeclineReview() ||
         (bReviewedDecline && !LiveCoreProtocol::CanReviewDecline(State)) ||
         (State.HeroicIntervention && !Exact(VerifiedGameId, State.HeroicIntervention->GameId)) ||
+        (State.InsaneBravery && !Exact(VerifiedGameId, State.InsaneBravery->GameId)) ||
         (State.RapidIngress && !Exact(VerifiedGameId, State.RapidIngress->GameId))) { return false; }
     const bool bSupported = Offer.bDiagnostic
         ? Profile == LiveCoreProtocol::ECoreProfile::Core493
@@ -16644,6 +16786,7 @@ bool FLiveCoreSession::SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
     Command.bHeroicDecline = State.HeroicIntervention.IsValid();
+    Command.bInsaneBraveryDecline = State.InsaneBravery.IsValid();
     Command.bRapidIngressDecline = State.RapidIngress.IsValid();
     Command.bStratagemDecline = true;
     Command.Body = LiveCoreProtocol::MakeStratagemDecline(State, Offer, Command.Id);
@@ -16781,10 +16924,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if (bStratagem494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             (Outcome.bAccepted && (Outcome.Revision <= Retained.ExpectedRevision ||
-                ((Retained.bRapidIngressDecline || Retained.bHeroicDecline || Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
+                ((Retained.bInsaneBraveryDecline || Retained.bRapidIngressDecline || Retained.bHeroicDecline ||
+                    Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
             Retained.bIntoTheFray ? TEXT("Into the Fray receipt has a different game or lacks a committed visible advance.") :
+            Retained.bInsaneBraveryDecline ? TEXT("Insane Bravery decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bRapidIngressDecline ? TEXT("Rapid Ingress decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bHeroicDecline ? TEXT("Heroic Intervention decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchUse ? TEXT("Fire Overwatch receipt has a different game or no visible revision advance.") :
@@ -17147,7 +17292,7 @@ void FLiveCoreSession::Shutdown()
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     State.HeroicChargeRoll.Reset();
     if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes ||
-        State.Unshakeable || State.HeroicCharge || State.RapidIngress || State.MovementOrder || State.ResolveTargets || State.ShootingDie || State.ShootingAllocation)
+        State.Unshakeable || State.HeroicCharge || State.InsaneBravery || State.RapidIngress || State.MovementOrder || State.ResolveTargets || State.ShootingDie || State.ShootingAllocation)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;

@@ -439,6 +439,10 @@ The draft uses the same ground editor, picker and advisory markers as deployment
 
 The [live check](Source/WarhammerClient/Private/LiveCore/LiveCoreDeepStrikeIntegrationTests.cpp) uses a [test-only roster variant](tests/migration/prepare_p4_ingress.py) with B solely in reserve. This avoids the blocked Overwatch window without modifying game state outside the public API. Client creation still uses the canonical roster.
 
+### Insane Bravery before Battle-shock
+
+The [Insane Bravery control](docs/development/p5-insane-bravery-494.md) handles a Command phase offer to the active player on Core 49.4.0. The client matches the current proposal, catalog, timing and player view before showing B’s lone wounded Leader. A fresh review is required after Refresh or handoff. The free response carries just the decline. Core decides whether to request the test and resolves it. The [disposable game check](tests/migration/prepare_p5_bravery494.py) verifies the attack and both public histories independently. It records games without an offer separately.
+
 ### Rapid Ingress at the end of Movement
 
 On opt-in Core 49.4.0, A can review and decline a Rapid Ingress request at the end of B’s second Movement phase. When Core first asks for the order of Fire Overwatch and Rapid Ingress, the HUD names both choices from the current participants and keeps the existing finite submission route. The projection reader checks the issued reaction, the separate parent and source steps, the missing trigger payload, explicitly null metadata and the catalog. The review uses the same delivery binding and single-key decline as Heroic Intervention. The client sends no target or placement. Core decides which reaction or phase follows.
