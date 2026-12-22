@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "36374c8c04fd9bdb994f58ec15a842413883e195",
+  "criteria": "4dab9313323d4b8c29d7f638b285bab2f60b789a",
+  "runtimeSource": "7c91d1342cab4eb2d6b343bcb75548c9b9a6f8d4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006451377,
+    "executableSha256": "bdee80767232a594fcc82120cf53903f8c7f83589673c9b8af797b2eaa187adb",
+    "inventory": {
+      "privatePath": ".local/development/p5border494-outside-copy.json",
+      "sha256": "5d65cfe8045dcb1b484f8f262d8f2a699a5f99f0891e283e14eb1c809e5a7da3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5border494-package-result.json",
+      "sha256": "f19565fe891ddbca69421f230c4f149bf79321393f1e7d1b8942e7958a6db59c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d27598071a73ac35781da35a63a8b711b334802b",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5border494-visible-20261222T052835Z-77445d86798446e68da8bc439bebe677/result.json",
+    "sha256": "5154d140ec1771e3666c476dd984aa63b1882462ee750df71ccbed0fb4dceca9"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T05:28:35.1257249Z",
+    "finishedUtc": "2026-12-22T05:30:35.1431662Z",
+    "gameLifetimeSeconds": 117.5688199,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5border494-visible-captures/index.json",
+      "sha256": "c62a25ebe2aa7344ae03432375fdf5900f796369d0ef164c0824236f3a992a3c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5border494-screen-verify.json",
+    "sha256": "7365e5780e60661cff0694c3470229c75141d89693162f6066ec899737276525"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5border494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T05:30:37.3820257Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5border494-visible-20261222T052835Z-77445d86798446e68da8bc439bebe677/native.log",
+    "sha256": "7eb799979007b5c7408b0f1d33f20e1df1b2ade91acbc8c5107847c1cb72744b"
+  },
+  "closeMarkers": 1,
+  "P5-BSH2-V1": "At 1201 × 721, A waited for B in round one. The privacy curtain hid the board and choices on each handoff. B’s two rifle labels matched the two inspected models at (1, 17) and (1, 15.2). Inspection, refresh and a round trip through A preserved both groups with zero accepted actions.",
+  "P5-BSH2-V2": "One click on (1, 17) produced a single accepted and committed HTTP 200. B saw a first hit die of 1, matching the first of Core’s rolls of 1 and 4. Keep die and Command Re-roll (1 CP) stayed unanswered. A waited with ten models placed, four unplaced, 2 CP and 0 VP each.",
+  "limits": "Windows x64 on opt-in Core 49.4.0. B’s first round, one of two declared Scout rifle groups, up to the first hit reroll. No further rolls, Assault, larger volleys or Linux verification."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 611, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 612, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated ordering game.
-- [ ] **P5-BSH2-V1 — Inspect the groups.** Verify A waits, the curtain hides B’s controls, both positions match the board and refresh and handoffs preserve zero accepted actions.
-- [ ] **P5-BSH2-V2 — Fire one rifle first.** Verify one committed HTTP 200, B’s first hit roll, both public histories, unchanged points and B’s unanswered reroll. Check A still waits.
+- [x] **P5-BSH2-V1 — Inspect the groups.** Verify A waits, the curtain hides B’s controls, both positions match the board and refresh and handoffs preserve zero accepted actions.
+- [x] **P5-BSH2-V2 — Fire one rifle first.** Verify one committed HTTP 200, B’s first hit roll, both public histories, unchanged points and B’s unanswered reroll. Check A still waits.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-b-order-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further rolls and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,006,451,377 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5border494\7c91d13\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-BSH2-V1 and P5-BSH2-V2 passed](evidence/2026-12-22-p5border494-visible.json) using Computer Use from 05:28:35 to 05:30:35 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `7c91d13` at checkpoint `d275980` with a separate Core 49.4.0 host. At 1201 × 721, A waited for B in round one. The privacy curtain hid the board and choices on each handoff. B’s two rifle labels matched the two inspected models at (1, 17) and (1, 15.2). Inspection, refresh and a round trip through A preserved both groups with zero accepted actions. One click on (1, 17) produced a single accepted and committed HTTP 200. B saw a first hit die of 1, matching the first of Core’s rolls of 1 and 4. Keep die and Command Re-roll (1 CP) stayed unanswered. A waited with ten models placed, four unplaced, 2 CP and 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P5-BSH1 — Declare two Normal Scout rifles on B’s own turn
 

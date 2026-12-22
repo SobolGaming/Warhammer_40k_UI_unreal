@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5border494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5border494-native.json) and [P5-BSH2-V1 and V2](../plans/evidence/2026-12-22-p5border494-visible.json) passed. Reproduction is optional.
+
 ## P5-BSH2-V1 — Inspect the groups
 
 1. In windowed mode drag the lower right corner until the captured game window measures 1201 × 721 pixels. Check the width and height in the screenshot properties or the capture index. Open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without ordering controls. Hand off through the privacy curtain and choose **Ready** for B.

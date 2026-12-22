@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-BSH2** on `codex/p5-b-order-494` from PR #152 merge `36374c8`. Follow [B’s first Normal Scout weapon group on Core 49.4](docs/development/p5-b-order-494.md). Keep 49.3.0 as default. Preserve issued choices. Stop at B’s unanswered first hit reroll.
+Completed **[P5-BSH2 / PR #153](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/153)** on `codex/p5-b-order-494` from PR #152 merge `36374c8`. Follow [B’s first Normal Scout weapon group on Core 49.4](docs/development/p5-b-order-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at B’s unanswered first hit reroll. [1705 checks](docs/plans/evidence/2026-12-22-p5border494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-22-p5border494-visible.json) passed. No owner retest is required.
 
 Completed **[P5-BSH1 / PR #152](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/152)** on `codex/p5-b-shooting-494` from PR #151 merge `fab8997`. Follow [B’s Normal Scout shooting declaration on Core 49.4](docs/development/p5-b-shooting-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at B’s first unanswered weapon group choice. [1688 checks](docs/plans/evidence/2026-12-22-p5bshoot494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-22-p5bshoot494-visible.json) passed. No owner retest is required.
 
