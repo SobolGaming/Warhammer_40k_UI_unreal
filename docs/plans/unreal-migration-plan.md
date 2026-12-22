@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 640, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 641, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Accept A’s Hold fire when only two rifles have a shot. Show B the two legal enemy units in the second-round Scout declaration when both of A’s reserve units have arrived. Keep the vehicle and any excluded rifle and target pairs unavailable with their reasons. Use only current Core candidates.
-- [ ] Allow a different target per rifle. Let the player change or remove a target, inspect the bearer, review the assignments together, cancel or use explicit Hold fire. Prevent duplicate weapons, unavailable pairs and stale choices. Preserve the single-target path.
-- [ ] Submit exactly the reviewed assignments in issued weapon order. Check the two public histories and the two-target resolution offer. Do not choose the order automatically.
+- [x] Accept A’s Hold fire when only two rifles have a shot. Show B the two legal enemy units in the second-round Scout declaration when both of A’s reserve units have arrived. Keep the vehicle and any excluded rifle and target pairs unavailable with their reasons. Use only current Core candidates.
+- [x] Allow a different target per rifle. Let the player change or remove a target, inspect the bearer, review the assignments together, cancel or use explicit Hold fire. Prevent duplicate weapons, unavailable pairs and stale choices. Preserve the single-target path.
+- [x] Submit exactly the reviewed assignments in issued weapon order. Check the two public histories and the two-target resolution offer. Do not choose the order automatically.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live split declaration with the closer Deep Strike formation.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live split declaration with the closer Deep Strike formation.
 - [ ] **P5-MATRIX2-V1 — Change targets.** [Prepare an independent game](../development/p5-split-fire-494.md#dedicated-game). Inspect the exclusions, change a rifle’s target, remove it, review two rifles and cancel. Check Refresh, handoff and both unchanged histories.
 - [ ] **P5-MATRIX2-V2 — Declare split fire.** Review a rifle against each eligible enemy, confirm once and check the two targets offered for resolution. Check A’s waiting view and [verify both histories](../development/p5-split-fire-494.md#p5-matrix2-v2--declare-split-fire) before stopping the host.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-split-fire-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. B’s five Scout rifles in round two against Scouts and a Deep Strike squad, with an unavailable vehicle. Resolution order, subsequent dice, other weapons and Linux are outside this check.
+
+### Windows verification
+
+[PR #163](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/163) uses runtime `2378351a263f855bdc990e2e035ac8d3963a5cd2` on Windows x64 with UE 5.8.3. Codex verified [all 1842 automated checks and both independent reviews](evidence/2026-12-22-p5split494-native.json) on 2026-12-22 UTC. The native game reached 44 committed decisions. A held fire and B assigned one rifle to each eligible target. Core offered both targets for resolution. The dedicated server recorded one catalog disconnect before play. The three packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,008,820,231 bytes. The executable SHA-256 is `98334c55ac63abc983d9aba630c14bcffd20d2b8109c1fb82de93fea21d33831`. After the [dedicated game setup](../development/p5-split-fire-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5split494\2378351\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P7-WATCH3 — Let spectators read released secondary missions during setup
 
