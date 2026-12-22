@@ -154,7 +154,7 @@ def movement_offer(request, move, remaining, units):
              unit_location="strategic_reserves" if reserve else "battlefield"), "wrong Movement membership")
 
 
-def ingress(queue, move, unit, action, members, models):
+def ingress(queue, move, unit, action, members, models, points):
     kind = fresh.RESERVES[unit]
     selected = dict(movement_phase_action="ingress", unit_instance_id=unit, unit_location="strategic_reserves",
                     reserve_kind=kind, reserve_origin="declare_battle_formations")
@@ -188,7 +188,7 @@ def ingress(queue, move, unit, action, members, models):
 
     owner = dict(player_id=A, army_id=fresh.ARMY[A], unit_instance_id=unit)
     placed, transitions = [], []
-    for model, (x, y) in zip(ids, POINTS[unit], strict=True):
+    for model, (x, y) in zip(ids, points[unit], strict=True):
         pose = dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=0))
         projected = dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=0)
         require(fresh.matches(models[model]["pose"], projected), "wrong projected arrival pose")
@@ -222,7 +222,7 @@ def ingress(queue, move, unit, action, members, models):
             and fresh.matches(ordered(batch["placements"]), ordered(transitions)), "wrong arrival effects")
 
 
-def movement(queue, current, units, view):
+def movement(queue, current, units, view, *, points=POINTS):
     move = dict(current, phase="movement")
     actor = current["active_player_id"]
     # The script lands the two reserves first in round two. Later turns
@@ -244,7 +244,7 @@ def movement(queue, current, units, view):
         action = take(queue, "decision_requested")
         same(action["payload"], ctx, "wrong movement action context")
         if payload["unit_location"] == "strategic_reserves":
-            ingress(queue, move, unit, action, units[unit], view["battlefield_view"]["authoritative"]["models_by_id"])
+            ingress(queue, move, unit, action, units[unit], view["battlefield_view"]["authoritative"]["models_by_id"], points)
             continue
         hold = dict(unit_instance_id=unit, movement_phase_action=first.HOLD, movement_inches=0, model_movements=[], witness=None)
         result = opening.answer(queue, action, actor, first.ACTION, first.HOLD, hold)["result"]

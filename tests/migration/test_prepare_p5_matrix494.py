@@ -58,6 +58,9 @@ class Journal(hold.Journal):
         self.move(B, 2)
         self.reaction(B)
         self.declare()
+        self.resolve(rolls)
+
+    def resolve(self, rolls):
         self.shoot()
         Shot(self, rolls)
         context = dict(sequence_id=self.sequence, attacking_unit_instance_id=SHOOTER)

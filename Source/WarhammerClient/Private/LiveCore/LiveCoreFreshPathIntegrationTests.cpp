@@ -75,11 +75,16 @@ constexpr FStep Reply494[] = {
 constexpr int32 RoundActionCount = TurnActionCount + static_cast<int32>(UE_ARRAY_COUNT(Reply494));
 static_assert(TurnActionCount == 21 && RoundActionCount == 25);
 
-enum class EStop { NormalMove, OpeningTurn, OpeningRound, Match, HoldFire, Matrix };
+enum class EStop { NormalMove, OpeningTurn, OpeningRound, Match, HoldFire, Matrix, Split };
+
+bool IncludesReply(EStop Stop)
+{
+    return Stop == EStop::Matrix || Stop == EStop::Split;
+}
 
 bool IncludesHold(EStop Stop)
 {
-    return Stop == EStop::HoldFire || Stop == EStop::Matrix;
+    return Stop == EStop::HoldFire || IncludesReply(Stop);
 }
 
 constexpr const TCHAR* MovementAction = TEXT("select_movement_action");
@@ -88,12 +93,13 @@ constexpr const TCHAR* Ingress = TEXT("ingress");
 constexpr const TCHAR* Stationary = TEXT("remain_stationary");
 constexpr int32 MatchActionCount = 75;
 constexpr int32 HoldActionCount = 37;
-constexpr int32 MatrixActionCount = 44; // Through B's single-rifle declaration, before any die choices.
+constexpr int32 MatrixActionCount = 44; // Through B's declaration, before choosing a target or keeping dice.
 constexpr const TCHAR* Reroll = TEXT("use_stratagem");
 constexpr const TCHAR* Keep = TEXT("decline_stratagem_window");
 constexpr const TCHAR* Allocate = TEXT("select_damage_allocation_model");
 constexpr const TCHAR* ShootingType = TEXT("select_shooting_type");
 constexpr const TCHAR* Declaration = TEXT("submit_shooting_declaration");
+constexpr const TCHAR* ResolveTarget = TEXT("select_resolve_target_unit");
 
 struct FMatchStep
 {
@@ -150,6 +156,10 @@ TArray<FMatchStep> RemainingTurns(EStop Stop)
             Result.Add(FMatchStep{{B, ShootingChoice, ScoutsB}, Round, B});
             Result.Add(FMatchStep{{B, ShootingType, TEXT("normal")}, Round, B});
             Result.Add(FMatchStep{{B, Declaration, nullptr}, Round, B});
+            if (Stop == EStop::Split)
+            {
+                Result.Add(FMatchStep{{B, ResolveTarget, nullptr}, Round, B}); // Inspect only.
+            }
             return Result;
         }
         AddA(ShootingChoice, CompleteShooting);
@@ -214,7 +224,8 @@ public:
         {
             if ((Stop == EStop::Match && RoundActionCount + Later.Num() != MatchActionCount) ||
                 (Stop == EStop::HoldFire && RoundActionCount + Later.Num() != HoldActionCount + 1) ||
-                (Stop == EStop::Matrix && RoundActionCount + Later.Num() != MatrixActionCount))
+                (Stop == EStop::Matrix && RoundActionCount + Later.Num() != MatrixActionCount) ||
+                (Stop == EStop::Split && RoundActionCount + Later.Num() != MatrixActionCount + 1))
             { Test->AddError(TEXT("Unexpected match script length.")); return true; }
             Session = FLiveCoreSession::Create();
             Session->CreateAndStart(Endpoint);
@@ -224,7 +235,7 @@ public:
         // Bound all 75 choices and readbacks together. Keep the per-command budget separate.
         constexpr double FullMatchSeconds = 30.0 * 60.0;
         const double Budget = Stop == EStop::Match ? FullMatchSeconds :
-            Stop == EStop::Matrix ? 12.0 * 60.0 : (bCore494 ? 420.0 : 240.0);
+            IncludesReply(Stop) ? 12.0 * 60.0 : (bCore494 ? 420.0 : 240.0);
         if (FPlatformTime::Seconds() - Started > Budget)
         { return Finish(TEXT("Timed out. Discard the disposable game without retrying.")); }
         const auto& State = Session->GetState();
@@ -300,6 +311,7 @@ public:
             if (!TurnProjection(State, Current))
             { return Finish(TEXT("Unexpected turn, phase, points, model condition or controls.")); }
             if (Stop == EStop::HoldFire && Completed == HoldActionCount) { return FinishHold(State); }
+            if (Stop == EStop::Split && Completed == MatrixActionCount) { return FinishSplit(State); }
             if (bResolving && Current->Round == 3) { return FinishMatrix(State); }
             if (Completed == TurnActionCount && Stop == EStop::OpeningTurn) { return FinishTurn(State); }
             if (Completed == RoundActionCount && Stop == EStop::OpeningRound) { return FinishRound(State); }
@@ -339,7 +351,7 @@ public:
         {
             const bool bReply = Same(Viewer, B);
             if (!ReviewRifles(State, bReply))
-            { return Finish(TEXT("Expected four eligible rifles, A holding fire or B reviewing a single rifle.")); }
+            { return Finish(TEXT("Expected the current Scout rifles and a local review of A's hold or B's reply.")); }
             if (Readbacks == (bReply ? 1 : 0))
             {
                 bRefreshingRifles = true;
@@ -463,7 +475,7 @@ private:
         const bool bDeclaration = Current && Same(Current->Decision.Request, Declaration);
         const bool bShooting = Current ? bDeclaration || Same(Current->Decision.Request, ShootingChoice) ||
             Same(Current->Decision.Request, ShootingType) || Same(Current->Decision.Request, Reroll) ||
-            Same(Current->Decision.Request, Allocate) :
+            Same(Current->Decision.Request, Allocate) || Same(Current->Decision.Request, ResolveTarget) :
             Completed == TurnActionCount - 1 || Completed == RoundActionCount - 1;
         const bool bReaction = Current ? Same(Current->Decision.Request, Reaction) :
             Completed == TurnActionCount - 2 || Completed == RoundActionCount - 2;
@@ -562,6 +574,8 @@ private:
         const auto& Offer = State.Shooting;
         const TCHAR* Shooter = bReply ? ScoutsB : ScoutsA;
         const TCHAR* Target = bReply ? ScoutsA : ScoutsB;
+        const bool bSplit = bReply && Stop == EStop::Split;
+        const int32 ExpectedEligible = Stop == EStop::Split ? (bReply ? 5 : 2) : 4;
         if (!Offer || State.DecisionPresentation != Presentation::Shooting || !State.Options.IsEmpty() ||
             !Same(Offer->SessionId, Id) || !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer->SquadGameId) ||
             !Same(Offer->RequestId, State.RequestId) || Offer->Revision != State.ProjectionRevision ||
@@ -569,23 +583,19 @@ private:
             !Same(Offer->UnitId, Shooter) || !Same(Offer->TargetUnitId, Target) || ShooterRequest.IsEmpty() ||
             !Same(Offer->SourceRequestId, ShooterRequest) || Offer->SourceResultId.IsEmpty() || Offer->VisibilityKey.IsEmpty() ||
             Offer->InPhaseSquad != ELiveCoreInPhaseSquad::Normal || Offer->bOverwatchSnap || Offer->bRangerRifle ||
-            Offer->EligibleIndex != INDEX_NONE || Offer->EligibleCount != 4 || Offer->Weapons.Num() != 5 ||
+            Offer->EligibleIndex != INDEX_NONE || Offer->EligibleCount != ExpectedEligible || Offer->Weapons.Num() != 5 ||
+            Offer->UsesSplitFire() != bSplit || !Same(Offer->SecondTargetUnitId, bSplit ? DeepStrike : TEXT("")) ||
             (Held && (Offer == Held || !Same(Held->RequestId, Offer->RequestId) || Held->Revision != Offer->Revision ||
                 !Same(Held->SourceResultId, Offer->SourceResultId) || !Same(Held->VisibilityKey, Offer->VisibilityKey))))
         { return false; }
 
-        // ReadShots checks one candidate per copy and target. In the editor the
-        // two fully excluded targets are separate from the five Scout rows.
+        // Only enemies out of range for every rifle belong in the separate list.
         const auto& Excluded = Offer->OutOfRangeTargetIds;
-        if (Excluded.Num() != (bReply ? 2 : 0)) { return false; }
-        if (bReply)
-        {
-            for (const TCHAR* Unit : {DeepStrike, Strategic})
-            {
-                if (!Excluded.ContainsByPredicate([&](const FString& IdValue) { return Same(IdValue, Unit); }))
-                { return false; }
-            }
-        }
+        if (Excluded.Num() != (bSplit ? 1 : bReply ? 2 : 0) ||
+            (bReply && !Excluded.ContainsByPredicate([](const FString& Unit) { return Same(Unit, Strategic); })) ||
+            (bReply && !bSplit && !Excluded.ContainsByPredicate([](const FString& Unit) { return Same(Unit, DeepStrike); })))
+        { return false; }
+        int32 ScoutsRifle = INDEX_NONE, DeepRifle = INDEX_NONE;
         TArray<int32> Eligible, Single;
         TSet<int32> Bearers;
         TSet<FString> Copies;
@@ -603,14 +613,35 @@ private:
             Bearers.Add(Model);
             Copies.Add(Rifle.WeaponId);
             const auto& Position = State.Models[Model].PositionInches;
-            const bool bExcluded = Position.Equals(FVector(1, bReply ? 13.4 : 42.6, 0), 1.e-6);
+            // Check Core's diagnostics against the fixed fixture for each bearer.
+            const bool bOutOfRange = Position.Equals(FVector(1, bReply ? 13.4 : 42.6, 0), 1.e-6);
+            const bool bBlocked = Stop == EStop::Split && !bOutOfRange &&
+                FMath::IsNearlyEqual(Position.X, bReply ? 2.8 : 1.0, 1.e-6);
+            const TCHAR* Reason = bOutOfRange ? TEXT("out_of_range") : bBlocked ? TEXT("not_visible") : TEXT("");
+            if (!Same(Rifle.UnavailableReason, Reason) || !Rifle.SecondUnavailableReason.IsEmpty()) { return false; }
+            if (bSplit)
+            {
+                TArray<FLiveCoreRifleTarget> Draft;
+                const auto& Deep = Offer->SecondTargetUnitId;
+                if (Offer->ToggleSelection(Eligible, I) || Offer->ToggleTarget(Draft, I, Strategic) ||
+                    Offer->ToggleTarget(Draft, I, Offer->TargetUnitId) != Rifle.UnavailableReason.IsEmpty() ||
+                    !Offer->ToggleTarget(Draft, I, Deep) || Draft.Num() != 1 || !Draft[0].Matches(I, Deep) ||
+                    !Offer->ToggleTarget(Draft, I, Deep) || !Draft.IsEmpty()) { return false; }
+                if (Position.Equals(FVector(1, 17, 0), 1.e-6)) { ScoutsRifle = I; }
+                if (Position.Equals(FVector(1, 15.2, 0), 1.e-6)) { DeepRifle = I; }
+                continue;
+            }
             if (bReply && Position.Equals(FVector(1, 17, 0), 1.e-6) && !Offer->ToggleSelection(Single, I))
             { return false; }
-            if (Offer->ToggleSelection(Eligible, I) == bExcluded ||
-                (bExcluded ? !Same(Rifle.UnavailableReason, TEXT("out_of_range")) : !Rifle.UnavailableReason.IsEmpty()))
-            { return false; }
+            if (Offer->ToggleSelection(Eligible, I) != Rifle.UnavailableReason.IsEmpty()) { return false; }
         }
-        if (Eligible.Num() != 4) { return false; }
+        const auto KeepReview = [&]()
+        {
+            Held = Offer;
+            return !State.bBusy && Session->CanRefresh() && Session->CanBeginPlayerHandoff() && Requests.Posts == Completed;
+        };
+        if (bSplit) { return ReviewSplit(Offer, ScoutsRifle, DeepRifle) && KeepReview(); }
+        if (Eligible.Num() != ExpectedEligible) { return false; }
         if (!Held)
         {
             if (!RifleReview.Begin(Offer, Eligible) || RifleReview.Holding() || !RifleReview.Matches(Offer)) { return false; }
@@ -629,8 +660,7 @@ private:
             {
                 if (RifleReview.Includes(I) != (I == Single[0])) { return false; }
             }
-            Held = Offer;
-            return !State.bBusy && Session->CanRefresh() && Session->CanBeginPlayerHandoff() && Requests.Posts == Completed;
+            return KeepReview();
         }
 
         // An empty ordinary selection is never a request to hold fire.
@@ -649,8 +679,39 @@ private:
         {
             if (RifleReview.Includes(I)) { return false; }
         }
-        Held = Offer;
-        return !State.bBusy && Session->CanRefresh() && Session->CanBeginPlayerHandoff() && Requests.Posts == Completed;
+        return KeepReview();
+    }
+
+    bool ReviewSplit(const TSharedPtr<const FLiveCoreShootingOffer>& Offer, int32 ScoutsRifle, int32 DeepRifle)
+    {
+        if (ScoutsRifle == INDEX_NONE || DeepRifle == INDEX_NONE || ScoutsRifle == DeepRifle) { return false; }
+        const auto& Scouts = Offer->TargetUnitId;
+        const auto& Deep = Offer->SecondTargetUnitId;
+        TArray<FLiveCoreRifleTarget> Selected;
+        if (RifleReview.BeginTargets(Offer, Selected) || RifleReview.Begin(Offer, {ScoutsRifle}) ||
+            !RifleReview.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) || !RifleReview.Holding())
+        { return false; }
+        RifleReview.Cancel();
+
+        // Pick the second bearer first. Each physical rifle must retain its own enemy.
+        if (!Offer->ToggleTarget(Selected, DeepRifle, Deep) || !Offer->ToggleTarget(Selected, ScoutsRifle, Scouts) ||
+            Selected.Num() != 2) { return false; }
+        // Exercise cancellation on the first delivery and a superseded review
+        // after refresh and handoff, even though the same request is pending.
+        if (!RifleReview.BeginTargets(Held ? Held : Offer, Selected)) { return false; }
+        if (Held && (RifleReview.Matches(Offer) || RifleReview.Confirm(*Session))) { return false; }
+        RifleReview.Cancel();
+        if (RifleReview.Matches(Offer) || RifleReview.IncludesTarget(ScoutsRifle, Scouts) ||
+            RifleReview.IncludesTarget(DeepRifle, Deep) || RifleReview.Confirm(*Session) ||
+            !RifleReview.BeginTargets(Offer, Selected) || !RifleReview.Matches(Offer) || RifleReview.Holding())
+        { return false; }
+        for (int32 I = 0; I < Offer->Weapons.Num(); ++I)
+        {
+            if (RifleReview.IncludesTarget(I, Scouts) != (I == ScoutsRifle) ||
+                RifleReview.IncludesTarget(I, Deep) != (I == DeepRifle) ||
+                RifleReview.Includes(I) != (I == ScoutsRifle || I == DeepRifle)) { return false; }
+        }
+        return true;
     }
 
     bool FinishHold(const FLiveCoreState& State)
@@ -677,6 +738,43 @@ private:
         { return Finish(TEXT("Handoff changed A's remaining Shooting decision.")); }
         Test->AddInfo(TEXT("Created a 49.4 game and committed 37 choices. A's Scouts held fire in round two. ")
             TEXT("Both viewers saw 14 undamaged models, 3 CP and 0 VP each. A's two remaining shooters are unanswered."));
+        return Finish(nullptr);
+    }
+
+    bool FinishSplit(const FLiveCoreState& State)
+    {
+        if (!Same(State.RequestType, ResolveTarget) || AnsweredA.Num() + AnsweredB.Num() != MatrixActionCount ||
+            State.Models.Num() != 14 || State.UnplacedModelCount || Readbacks != 2 ||
+            !Session->CanRefresh() || !Session->CanBeginPlayerHandoff())
+        { return Finish(TEXT("Expected B's unanswered target choice after 44 committed commands.")); }
+        if (Same(Viewer, A))
+        {
+            if (Handoffs != 24 || State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty())
+            { return Finish(TEXT("A must wait without B's target choices.")); }
+            return HandOff(B);
+        }
+
+        // Only inspect the two issued finite options. Do not choose a target.
+        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+            AnsweredB.Contains(State.RequestId))
+        { return Finish(TEXT("Expected two new target options for B.")); }
+        for (int32 I = 0; I < State.Options.Num(); ++I)
+        {
+            const TCHAR* Unit = I == 0 ? DeepStrike : ScoutsA;
+            const auto& Option = State.Options[I];
+            if (!Option.bAvailable || !Same(Option.Id, FString(TEXT("resolve-target:")) + Unit) || !Same(Option.Label, Unit))
+            { return Finish(TEXT("Expected Deep Strike then Scouts in Core's target order.")); }
+        }
+        if (Handoffs == 23 && LocalCount == 1)
+        {
+            RemainingRequest = State.RequestId;
+            RemainingRevision = State.ProjectionRevision;
+            return HandOff(A);
+        }
+        if (Handoffs != 25 || !Same(State.RequestId, RemainingRequest) || State.ProjectionRevision != RemainingRevision)
+        { return Finish(TEXT("Handoff changed B's unanswered target choice.")); }
+        Test->AddInfo(TEXT("A held fire with two eligible rifles. B split two rifles between Scouts and Deep Strike. ")
+            TEXT("Both viewers saw 14 undamaged models, 4 CP and 0 VP each. B's target choice is unanswered."));
         return Finish(nullptr);
     }
 
@@ -1078,7 +1176,12 @@ private:
             Offer.Members.Num() != (bVehicle ? 1 : 3)) { return false; }
 
         const FVector2D Group[] = {{2, 56}, {2, 58}, {4, 58}};
-        const auto Target = [&](int32 Index) { return bVehicle ? FVector2D(7, 57) : Group[Index]; };
+        const FVector2D SplitGroup[] = {{1, 32}, {1, 34}, {1, 36}};
+        const auto Target = [&](int32 Index)
+        {
+            if (bVehicle) { return FVector2D(7, 57); }
+            return Stop == EStop::Split ? SplitGroup[Index] : Group[Index];
+        };
         TArray<FDeploymentRow> Rows;
         for (int32 I = 0; I < Offer.Members.Num(); ++I)
         {
@@ -1308,6 +1411,20 @@ bool FLiveCoreFreshMatrix494RealTest::RunTest(const FString&)
     { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
     ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
         this, Valid, LiveCoreFreshPathIntegration::EStop::Matrix));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFreshSplit494RealTest,
+    "Warhammer.LiveCore.Fresh.Split494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFreshSplit494RealTest::RunTest(const FString&)
+{
+    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
+    FString Valid, Error;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
+    { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
+        this, Valid, LiveCoreFreshPathIntegration::EStop::Split));
     return true;
 }
 #endif
