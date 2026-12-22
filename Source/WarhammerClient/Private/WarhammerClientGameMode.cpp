@@ -2103,6 +2103,10 @@ public:
         }
         if (!bReview)
         {
+            for (const FString& UnitId : Offer.OutOfRangeTargetIds)
+            {
+                Line(UnitId + TEXT("   /   All rifles out of range"), Muted);
+            }
             for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
             {
                 const auto& Other = Offer.Weapons[Index];
