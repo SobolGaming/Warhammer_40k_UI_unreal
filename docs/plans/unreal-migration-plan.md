@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 606, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 607, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BSH1 — Declare two Normal Scout rifles on B’s own turn
+
+[PR #151](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/151) merged at 2026-12-22 04:39:43 UTC as `fab8997f989fdc7afb6d3360d5e7d99ca232b7b0`. Branch `codex/p5-b-shooting-494` starts there. Test [B’s Shooting phase](../development/p5-b-shooting-494.md) with opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Recognize B’s eligible Normal Scout rifles after A moved, both opponents declined Fire Overwatch, A ended Shooting and B remained stationary. Preserve A’s own Shooting and the distinct Snap path.
+- [ ] Allow B to select and review two distinct eligible rifles against the opposing Scout squad. Clear the selection on refresh or handoff. A waits without firing controls.
+- [ ] Confirm the declaration once. Verify both histories show the same two physical rifles and B’s unanswered group decision. Check 2 CP and 0 VP each, ten Scouts placed and four models unplaced.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated B Shooting game.
+- [ ] **P5-BSH1-V1 — Check B’s rifles.** Check both viewer headers, A waiting, B’s selection, review, cancellation, refresh and both handoffs with zero accepted actions.
+- [ ] **P5-BSH1-V2 — Confirm the declaration.** Verify one committed HTTP 200, both public histories, board, scores and B’s unanswered choice. Check A still waits.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-b-shooting-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Weapon group ordering, attacks and Linux remain open.
 
 ## P4-FRESH4 — Play a five-round Fixed game from Create through the final score
 
