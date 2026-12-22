@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 679, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 680, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show A which reaction to resolve first when Core offers Fire Overwatch and Rapid Ingress at the end of B’s second Movement phase. Preserve issued IDs and ordering. Keep Overwatch available through its existing controls.
-- [ ] Allow A to review, cancel and confirm a free Rapid Ingress decline. Show the base cost and make the limits of this preview clear. Use the current player view, distinguish the interrupted step from the source of the reaction and preserve both players’ privacy.
-- [ ] Verify the response and both public histories. Keep the vehicle in Strategic Reserves. Do not spend CP, submit placement or advance B’s Shooting.
+- [x] Show A which reaction to resolve first when Core offers Fire Overwatch and Rapid Ingress at the end of B’s second Movement phase. Preserve issued IDs and ordering. Keep Overwatch available through its existing controls.
+- [x] Allow A to review, cancel and confirm a free Rapid Ingress decline. Show the base cost and make the limits of this preview clear. Use the current player view, distinguish the interrupted step from the source of the reaction and preserve both players’ privacy.
+- [x] Verify the response and both public histories. Keep the vehicle in Strategic Reserves. Do not spend CP, submit placement or advance B’s Shooting.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated Unreal decline.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated Unreal decline.
 - [ ] **P5-RAPID1-V1 — Choose a reaction.** [Open the prepared game](../development/p5-rapid-ingress-494.md#dedicated-game) as A. Check the two choices, B’s waiting state and the private handoff. Choose Fire Overwatch first and decline. Verify Rapid Ingress is offered to A.
 - [ ] **P5-RAPID1-V2 — Decline for free.** [Review and cancel](../development/p5-rapid-ingress-494.md#p5-rapid1-v2--decline-for-free). Verify that Refresh and handoff clear the review. Confirm once. Check HTTP 200, unchanged points, the vehicle still in reserve and both histories at B’s unanswered Shooting.
 
 Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-rapid-ingress-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.4.0. A has one vehicle in Strategic Reserves. This covers a free decline after Overwatch. Paid deployment, command point spending, other reactions and Linux verification remain open.
+
+### Windows verification
+
+[PR #176](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/176) uses runtime `510dae2466549cfc3166c75838f3224fe337954d` on Windows x64 with UE 5.8.3. Review of `03cba7a` passed both source checks. Live setup then failed because the verifier skipped Core’s public notice after the order request. A second disposable game confirmed the event sequence. The repaired verifier checks the notice and includes it in both players’ saved histories. Codex verified [all 1974 automated checks and both independent reviews](evidence/2026-12-22-p5rapid494-native.json) on 2026-12-22 UTC. A declined Rapid Ingress for free. Both public histories reached B’s unanswered Shooting choice after 39 decisions with A’s vehicle in reserve and both players at 4 CP and 0 VP. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,011,369,222 bytes. The executable SHA-256 is `c27fd1443e359d53b79730d942234cfbc835407bb0c412fa99b0996fc2d2e19b`. After the [dedicated game setup](../development/p5-rapid-ingress-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid494\510dae2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-RESERVE1 — Declare a carbine or heavy cannon attack after arriving from reserves
 
