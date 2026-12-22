@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f4434093a6562f5215d93b341858293cbfd7719a",
+  "criteria": "74697b387b5ccccfc6d8d407c9602bc5ee5cbb26",
+  "runtimeSource": "d2689851a05645aad8c48b5bfe71fbcc03811333",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1007866887,
+    "executableSha256": "0c7bcc467d270d62185679f0ca38246d2ddb5ee234a9334407983681acb23610",
+    "inventory": {
+      "privatePath": ".local/development/p3names494-outside-copy.json",
+      "sha256": "128e46e6834e92a1410c24418a677fb62090b597e320d786934f194f789cb5a5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3names494-package-result.json",
+      "sha256": "ba00cc4f4f8d7bc9875c44c7da43d20e3fe91aa0921e2456f046c8c9706cc36a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ab104b1f9b8362dc0cab26ff888fc9afd1644855",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3names494-visible-20261222T074404Z-fbdc032454a040fdbea623c54b3e2a1e/result.json",
+    "sha256": "806321eb18dc5c610aad5f1ccd4c40708da38f4dd74eb257abf6604a6593c226"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T07:44:04.7127139Z",
+    "finishedUtc": "2026-12-22T07:45:39.1621940Z",
+    "gameLifetimeSeconds": 92.1940745,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p3names494-visible-captures/index.json",
+      "sha256": "c9bc36c4eb3be1be167c1254226d227c5beb4bb806e5920fbe1c32f269fc4454"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3names494-screen-verify.json",
+    "sha256": "ae234f1fb01cfb9bb1cb3a729fd934d05bcfd4e761ce28b01eb0ac377a760712"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3names494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T07:45:43.0815172Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3names494-visible-20261222T074404Z-fbdc032454a040fdbea623c54b3e2a1e/native.log",
+    "sha256": "538bac60db8dc25b30b7e3b587e461324f1e1e848407f1d7cee2a46e135c0c1c"
+  },
+  "closeMarkers": 1,
+  "P3-SEL9-V1": "The 2101×1227 side panel and 1201×723 Roster showed Khârn and both Khorne Lords of Skulls. All three had distinct issued IDs and one model each. Selecting each same-named vehicle by roster and on the board highlighted only its own token and showed the correct model ID and owner. Neither gained action focus.",
+  "P3-SEL9-V2": "Khârn alone highlighted the Charge offer. His name appeared once in the inspector. Refresh cleared selection while retaining Fixed Assassination and Bring It Down. Each handoff hid the board. B saw all three public units and could inspect Khârn without gaining A’s controls. A returned with unchanged positions, offer and missions at 0 CP for A, 2 CP for B and 0 VP each. Both histories stayed unchanged after payment.",
+  "limits": "Windows x64, opt-in Core 49.4.0. Public placed units only. No original roster edits, new Charge commands, spectators or Linux verification."
+}

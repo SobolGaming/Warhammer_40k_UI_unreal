@@ -311,6 +311,8 @@ TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State)
             auto& NewRow = Rows.AddDefaulted_GetRef();
             NewRow.OwnerPlayerId = Model.OwnerPlayerId;
             NewRow.UnitId = Model.PlacedUnitId;
+            NewRow.Label = Model.PlacedUnitName.IsEmpty() ? NewRow.UnitId :
+                Model.PlacedUnitName + TEXT("\n") + NewRow.UnitId;
             NewRow.SessionId = State.SessionId;
             NewRow.ViewerPlayerId = State.ViewerPlayerId;
             NewRow.Revision = State.ProjectionRevision;
@@ -576,7 +578,7 @@ FString FBoardHover::Details(const FLiveCoreState& State) const
     return Text;
 }
 
-FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
+FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption)
 {
     if (ShowDeclineSnapshot(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion))
     { return TEXT("Last verified board. Model inspection is paused."); }
@@ -586,6 +588,14 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
     if (State.Models.IsValidIndex(SelectedIndex))
     {
         const auto& Model = State.Models[SelectedIndex];
+        if (!State.bCanReconcile && !State.bDisplayDeclineSnapshot && !Model.PlacedUnitId.IsEmpty())
+        {
+            const FString& Label = Model.PlacedUnitName.IsEmpty() ? Model.PlacedUnitId : Model.PlacedUnitName;
+            // The inspector already shows the focused option above this summary.
+            if (!State.Options.IsValidIndex(FocusedOption) ||
+                !State.Options[FocusedOption].Label.Equals(Label, ESearchCase::CaseSensitive))
+            { Text += TEXT("\nUnit   ") + Label; }
+        }
         Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nFacing   %.3f°"),
             *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
         if (Model.Rectangle.IsSet())

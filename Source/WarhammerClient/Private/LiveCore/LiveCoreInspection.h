@@ -63,6 +63,7 @@ struct FPlacedUnitRow
 {
     FString OwnerPlayerId;
     FString UnitId;
+    FString Label;
     FString SessionId;
     FString ViewerPlayerId;
     int64 Revision = -1;
@@ -130,5 +131,5 @@ private:
     FVector Position = FVector::ZeroVector;
 };
 
-FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex);
+FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption = INDEX_NONE);
 }

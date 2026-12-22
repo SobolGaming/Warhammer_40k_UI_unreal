@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P3-SEL9** in [PR #159](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/159) covers [Placed unit names on Core 49.4](../development/p3-placed-names-494.md). [1789 automated checks](evidence/2026-12-22-p3names494-native.json) and [both screen checks](evidence/2026-12-22-p3names494-visible.json) passed.
+
 **P2-RETURN1** in [PR #158](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/158) covers [Return to start and reopen a game on Core 49.4](../development/p2-return-start-494.md). [1785 automated checks](evidence/2026-12-22-p2return494-native.json) and [both screen checks](evidence/2026-12-22-p2return494-visible.json) passed.
 
 **P5-HOLD1** in [PR #157](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/157) covers [Normal shooting after both reserve arrivals on Core 49.4](../development/p5-late-hold-494.md). [1765 automated checks](evidence/2026-12-22-p5latehold494-native.json) and [all four screen checks](evidence/2026-12-22-p5latehold494-visible.json) passed.

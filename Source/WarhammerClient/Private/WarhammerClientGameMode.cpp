@@ -1633,7 +1633,7 @@ public:
                             const bool bSelected = Row.Members.Contains(Pinned->Scene->SelectedModel);
                             return FText::FromString(FString::Printf(TEXT("%s   /   %s   /   %d placed\n%s"),
                                 bSelected ? TEXT("Selected") : TEXT("Inspect"), *Player(Row.OwnerPlayerId),
-                                Row.Members.Num(), *Row.UnitId));
+                                Row.Members.Num(), *Row.Label));
                         })]];
             }
             if (!ReserveRows.IsEmpty())
@@ -1695,7 +1695,7 @@ public:
                 Row->ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"),
                 *Row->UnitId, *FString::Join(Row->ModelIds, TEXT("\n"))));
         }
-        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel));
+        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel, Scene->FocusedOption));
     }
 
     TSharedRef<SWidget> Inspector()
