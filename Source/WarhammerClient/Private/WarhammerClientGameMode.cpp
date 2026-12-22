@@ -10,6 +10,7 @@
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreDeploymentGround.h"
 #include "LiveCore/LiveCoreDisplayPreferences.h"
+#include "LiveCore/LiveCorePreferenceStore.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreZones.h"
@@ -162,6 +163,7 @@ struct FLiveCoreScene
     int32 PickToken(const FVector& Origin, const FVector& Ray, int32& HitCount) const;
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
     Warhammer::LiveCore::FDisplayPreferences DisplayPreferences;
+    Warhammer::LiveCore::FPreferenceStore PreferenceStore;
     void SetDisplayPreferences(const Warhammer::LiveCore::FDisplayPreferences& Updated);
     Warhammer::LiveCore::FModelPickCycle PickCycle;
     int32 PickForSelection(const FVector& Origin, const FVector& Ray)
@@ -1280,7 +1282,7 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset };
+    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset, Save };
 
     bool CanChangePreferences(uint64 Version) const
     {
@@ -1297,6 +1299,9 @@ public:
         case EPreferenceAction::Phase: Updated.bShowPhase = !Updated.bShowPhase; break;
         case EPreferenceAction::Overlap: Updated.bCycleOverlappingBases = !Updated.bCycleOverlappingBases; break;
         case EPreferenceAction::Reset: Updated = {}; break;
+        case EPreferenceAction::Save:
+            Scene->PreferenceStore.Save(Updated);
+            return FReply::Handled();
         default: return FReply::Handled();
         }
         Scene->SetDisplayPreferences(Updated);
@@ -1315,6 +1320,7 @@ public:
             return FText::FromString(Prefs.bCycleOverlappingBases
                 ? TEXT("Cycle overlapping models   /   On") : TEXT("Cycle overlapping models   /   Off"));
         case EPreferenceAction::Reset: return FText::FromString(TEXT("Reset both to defaults"));
+        case EPreferenceAction::Save: return FText::FromString(TEXT("Save preferences"));
         default: return FText::GetEmpty();
         }
     }
@@ -1325,15 +1331,19 @@ public:
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
         PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 8)
             [Label(TEXT("PREFERENCES"), 10, Brass, true)];
-        for (const auto Action : {EPreferenceAction::Phase, EPreferenceAction::Overlap, EPreferenceAction::Reset})
+        for (const auto Action : {EPreferenceAction::Phase, EPreferenceAction::Overlap,
+            EPreferenceAction::Reset, EPreferenceAction::Save})
         {
+            if (Action == EPreferenceAction::Save && Scene->PreferenceStore.Status() == EPreferenceFileStatus::Disabled)
+            { continue; }
             TSharedPtr<SButton> Control;
             PreferenceControls->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(Control, SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
-                .IsEnabled_Lambda([WeakPanel, Version = SessionControlVersion]()
+                .IsEnabled_Lambda([WeakPanel, Action, Version = SessionControlVersion]()
                 {
                     const auto Pinned = WeakPanel.Pin();
-                    return Pinned && Pinned->CanChangePreferences(Version);
+                    return Pinned && Pinned->CanChangePreferences(Version) &&
+                        (Action != EPreferenceAction::Save || Pinned->Scene->PreferenceStore.CanSave());
                 })
                 .OnClicked(this, &SLiveCorePanel::ChangePreference, Action, SessionControlVersion)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice).AutoWrapText(true)
@@ -1345,8 +1355,20 @@ public:
             ConsumeDoubleClicks(*Control);
         }
         PreferenceControls->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
-            [SNew(STextBlock).Font(Font(10)).AutoWrapText(true).ColorAndOpacity(Muted)
-                .Text(FText::FromString(TEXT("Shared by both players until this window closes.")))];
+            [SNew(STextBlock).Font(Font(10)).AutoWrapText(true)
+                .ColorAndOpacity_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    return FSlateColor(Pinned && Pinned->Scene && Pinned->Scene->PreferenceStore.HasError()
+                        ? LiveHud::Warning : LiveHud::Muted);
+                })
+                .Text_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    if (!Pinned || !Pinned->Scene) { return FText::GetEmpty(); }
+                    const auto& View = *Pinned->Scene;
+                    return FText::FromString(View.PreferenceStore.Notice(View.DisplayPreferences));
+                })];
     }
 
     void RefreshSessionControls()
@@ -3777,6 +3799,10 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     };
     Blocked(TEXT("The Action tab cannot change preferences"));
     Panel.Page = SLiveCorePanel::EPage::Session;
+    Panel.ChangePreference(EPreference::Save, Version);
+    TestTrue(TEXT("Synthetic panels have no preference file"),
+        Local.PreferenceStore.Status() == Warhammer::LiveCore::EPreferenceFileStatus::Disabled &&
+        !Local.PreferenceStore.CanSave() && Requests == 0);
     Local.RenderedViewer = TEXT("player-b");
     Blocked(TEXT("Do not change preferences for another viewer"));
     Local.RenderedViewer = View.ViewerPlayerId;
@@ -3884,6 +3910,8 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
 
 void FLiveCoreScene::Initialize()
 {
+    // The delayed spectator has a separate launch path. Synthetic panels never initialize a world.
+    if (World()->WorldType == EWorldType::Game) { DisplayPreferences = PreferenceStore.LoadForPlayer(); }
     Cube.Reset(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
     Cylinder.Reset(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
     Material.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")));

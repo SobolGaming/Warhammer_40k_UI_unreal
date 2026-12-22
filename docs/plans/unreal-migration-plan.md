@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 666, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 669, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF2 — Save two local preferences and reload them when the game starts
+
+[PR #171](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/171) merged at 2026-12-22 12:48:21 UTC as `027545132c270a394c4d87ccee25dcad929e6f35`. Branch `codex/p6-saved-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [x] Load the two display preferences for the local player on interactive startup. Use defaults when the file is absent. Do not read personal settings during automated runs or spectator play.
+- [x] Provide an explicit Save button with status feedback. Store only the phase and cycling switches under the project Saved directory. Keep changes and reset local until the user saves.
+- [x] Preserve invalid, newer or externally changed data. Test all four combinations, malformed records, blocked staging, concurrent clients and launch isolation. Document limitations of file replacement and conflict detection.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
+- [x] **P6-PREF2-V1 — Save changes.** [Use a fresh disposable copy](../development/p6-saved-preferences.md#dedicated-game). Save one setting, save both Off, reset without saving and close. Check the file contains only the two Off values.
+- [x] **P6-PREF2-V2 — Reload and restore.** [Reopen twice](../development/p6-saved-preferences.md#p6-pref2-v2--reload-and-restore). Check both Off, refresh and hand off. Reset, save and close. Verify both On after restarting, with no deployment or history change.
+
+Codex runs both blocking checks using the [Windows build and play procedure](../development/p6-saved-preferences.md). Use three sequential windows, each limited to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical tests and opt-in 49.4.0 in launch checks. These two preferences belong to a local client installation. Profile import, other settings, synchronized writes from unrelated applications and Linux verification remain open.
+
+### Windows verification
+
+[PR #172](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/172) uses runtime `30fdd270b4ceb65ea422354d42d44c7d8f5725eb` on Windows x64 with UE 5.8.3. Codex verified [all 1891 automated checks and both independent reviews](evidence/2026-12-22-p6save-native.json) on 2026-12-22 UTC. The three packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. The competing-client tests used two stores with interleaved saves and an occupied staging file. Simultaneous processes and Linux remain untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. The executable SHA-256 is `c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26`. This exact package is for normal play after the [dedicated game setup](../development/p6-saved-preferences.md#dedicated-game). It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P6-PREF2-V1 and P6-PREF2-V2 passed](evidence/2026-12-22-p6save-visible.json) using Computer Use from 12:57:14 to 13:00:48 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `30fdd27` at checkpoint `414a17a` with a separate default Core 49.3.0 host. Player A opened deployment at revision 26 with five models placed, nine unplaced, three choices and zero submissions. Both switches started On. Saving Phase Off, then Cycle Off, confirmed each change. Reset restored the phase and showed a reminder to save. Closing without saving left both switches Off on disk. The second launch loaded both Off. Refresh, handoff to B’s waiting view at revision 23 and return to A through both privacy curtains preserved those settings. Saving the reset restored the header and confirmed the change. Launch three loaded both On with Setup / Deploy Armies visible and the same three choices at revision 26. No decision was submitted. Both public histories passed verification. All three game windows and launchers exited normally. Each launch preserved both players’ histories. The exact file check passed after each close. The host survived the client and stopped normally. The linked evidence indexes the private reports and 31 screenshots. No owner retest is required.
 
 ## P6-PREF1 — Control phase visibility and overlapping model selection
 

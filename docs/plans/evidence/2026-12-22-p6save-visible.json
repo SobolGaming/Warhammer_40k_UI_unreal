@@ -1,0 +1,121 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "027545132c270a394c4d87ccee25dcad929e6f35",
+  "criteria": "9f12f49d91473a88f377298e4d8b62cc4b9b597b",
+  "runtimeSource": "30fdd270b4ceb65ea422354d42d44c7d8f5725eb",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010369798,
+    "executableSha256": "c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26",
+    "inventory": {
+      "privatePath": ".local/development/p6save-outside-copy.json",
+      "sha256": "7a4a5ca3fe9824d9b5a5311d5f46d87979bac35c047d92b0e43ae81256a7d6bd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6save-package-result.json",
+      "sha256": "0fab76ab2051371b84c41d15feb34d04c51421cd8464f1b39cdb10e40e730a6d"
+    }
+  },
+  "launches": [
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6save-visible-20261222T125714Z-4ae70b06399a4becb079af92f6f99da5/result.json",
+        "sha256": "2fb867187d7cc1b811bb4fc33bb6e2367680265523cc90a4961f17274e7ff116"
+      },
+      "log": {
+        "privatePath": ".local/development/p6save-visible-20261222T125714Z-4ae70b06399a4becb079af92f6f99da5/native.log",
+        "sha256": "df45ed8113c425290d122bd0c76aec478860cf9963f70124e8d96e5c9cd76845"
+      },
+      "startedUtc": "2026-12-22T12:57:14.7445888Z",
+      "finishedUtc": "2026-12-22T12:59:10.4927738Z",
+      "lifetime": 113.1575351
+    },
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6save-visible-20261222T125911Z-2c322a2c124e40d0ba7f3c11710b9ac4/result.json",
+        "sha256": "0408d6b17ea12951143feef5b855916f0d064f78e58c342c8fc74e3eef4047ce"
+      },
+      "log": {
+        "privatePath": ".local/development/p6save-visible-20261222T125911Z-2c322a2c124e40d0ba7f3c11710b9ac4/native.log",
+        "sha256": "9cd38f974f5ae63c58d07a47a21976f9b0d06caaa14aa0da5ad5f95d0e1bdd90"
+      },
+      "startedUtc": "2026-12-22T12:59:11.1484672Z",
+      "finishedUtc": "2026-12-22T13:00:14.4924967Z",
+      "lifetime": 60.9816433
+    },
+    {
+      "receipt": {
+        "privatePath": ".local/development/p6save-visible-20261222T130015Z-104e4e2bbf6f4c27a0d04aa94f593de4/result.json",
+        "sha256": "01625e4eea3b8747680e20d03f8adcd8a463f09fc1ac4f640ce58517fc0823c7"
+      },
+      "log": {
+        "privatePath": ".local/development/p6save-visible-20261222T130015Z-104e4e2bbf6f4c27a0d04aa94f593de4/native.log",
+        "sha256": "1e372fb5e23b74eabd1ee9735ab88225e219d4a14e2b0582a7a1a7c5d67bcafb"
+      },
+      "startedUtc": "2026-12-22T13:00:15.1375623Z",
+      "finishedUtc": "2026-12-22T13:00:48.6429606Z",
+      "lifetime": 30.9936888
+    }
+  ],
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "414a17a4590b84caf5997b39b6b9ac61831c3723",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6save-visible-20261222T130015Z-104e4e2bbf6f4c27a0d04aa94f593de4/result.json",
+    "sha256": "01625e4eea3b8747680e20d03f8adcd8a463f09fc1ac4f640ce58517fc0823c7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T13:00:15.1375623Z",
+    "finishedUtc": "2026-12-22T13:00:48.6429606Z",
+    "gameLifetimeSeconds": 30.9936888,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 31,
+    "index": {
+      "privatePath": ".local/development/p6save-visible-captures/index.json",
+      "sha256": "eb9f0c5b0f3ad1b5e4fe10f1b21858bb8f11da31fa6046891e8d0f71c0b6fe5a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6save-screen-verify.json",
+    "sha256": "d55be5355c9dcfb300c564cc2c0c4b6d698984af82c7282d6b0b27e835a5dd21"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6save-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "settingsPasses": 3,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T13:00:49.2697338Z"
+  },
+  "closeMarkers": 3,
+  "P6-PREF2-V1": "Player A opened deployment at revision 26 with five models placed, nine unplaced, three choices and zero submissions. Both switches started On. Saving Phase Off, then Cycle Off, confirmed each change. Reset restored the phase and showed a reminder to save. Closing without saving left both switches Off on disk.",
+  "P6-PREF2-V2": "The second launch loaded both Off. Refresh, handoff to B’s waiting view at revision 23 and return to A through both privacy curtains preserved those settings. Saving the reset restored the header and confirmed the change. Launch three loaded both On with Setup / Deploy Armies visible and the same three choices at revision 26. No decision was submitted.",
+  "limits": "Windows x64 with default Core 49.3.0 for the graphical tests and opt-in 49.4.0 in launch checks. These two preferences belong to a local client installation. Profile import, other settings, synchronized writes from unrelated applications and Linux verification remain open."
+}
