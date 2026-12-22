@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 668, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 669, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
-- [ ] **P6-PREF2-V1 — Save changes.** [Use a fresh disposable copy](../development/p6-saved-preferences.md#dedicated-game). Save one setting, save both Off, reset without saving and close. Check the file contains only the two Off values.
-- [ ] **P6-PREF2-V2 — Reload and restore.** [Reopen twice](../development/p6-saved-preferences.md#p6-pref2-v2--reload-and-restore). Check both Off, refresh and hand off. Reset, save and close. Verify both On after restarting, with no deployment or history change.
+- [x] **P6-PREF2-V1 — Save changes.** [Use a fresh disposable copy](../development/p6-saved-preferences.md#dedicated-game). Save one setting, save both Off, reset without saving and close. Check the file contains only the two Off values.
+- [x] **P6-PREF2-V2 — Reload and restore.** [Reopen twice](../development/p6-saved-preferences.md#p6-pref2-v2--reload-and-restore). Check both Off, refresh and hand off. Reset, save and close. Verify both On after restarting, with no deployment or history change.
 
 Codex runs both blocking checks using the [Windows build and play procedure](../development/p6-saved-preferences.md). Use three sequential windows, each limited to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical tests and opt-in 49.4.0 in launch checks. These two preferences belong to a local client installation. Profile import, other settings, synchronized writes from unrelated applications and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P6-PREF2-V1 and P6-PREF2-V2 passed](evidence/2026-12-22-p6save-visible.json) using Computer Use from 12:57:14 to 13:00:48 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `30fdd27` at checkpoint `414a17a` with a separate default Core 49.3.0 host. Player A opened deployment at revision 26 with five models placed, nine unplaced, three choices and zero submissions. Both switches started On. Saving Phase Off, then Cycle Off, confirmed each change. Reset restored the phase and showed a reminder to save. Closing without saving left both switches Off on disk. The second launch loaded both Off. Refresh, handoff to B’s waiting view at revision 23 and return to A through both privacy curtains preserved those settings. Saving the reset restored the header and confirmed the change. Launch three loaded both On with Setup / Deploy Armies visible and the same three choices at revision 26. No decision was submitted. Both public histories passed verification. All three game windows and launchers exited normally. Each launch preserved both players’ histories. The exact file check passed after each close. The host survived the client and stopped normally. The linked evidence indexes the private reports and 31 screenshots. No owner retest is required.
 
 ## P6-PREF1 — Control phase visibility and overlapping model selection
 

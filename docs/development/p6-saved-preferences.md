@@ -94,6 +94,8 @@ if (Test-Path -LiteralPath (Split-Path $prefs)) { throw 'Use a fresh package cop
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p6save-native.json) and [P6-PREF2-V1 and V2](../plans/evidence/2026-12-22-p6save-visible.json) passed. Reproduction is optional.
+
 ## P6-PREF2-V1 — Save changes
 
 1. Open the printed ID as A with **Open existing session**. Verify five placed models, nine unplaced, and A's deployment choice. Note the revision and zero accepted decisions. Do not choose a unit in any launch.
