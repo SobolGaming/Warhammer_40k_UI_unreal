@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P6-PREF3** covers [Import two display preferences from an Arcade JSON copy](../development/p6-arcade-preferences.md).
+
 **P5-ALLOC2** in [PR #181](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/181) covers [Deep Strike damage allocation on Core 49.4](../development/p5-deep-allocation-494.md). [2039 automated checks](evidence/2026-12-22-p5deepalloc494-native.json) and [both screen checks](evidence/2026-12-22-p5deepalloc494-visible.json) passed.
 
 **P5-DICE2** in [PR #180](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/180) covers [Deep Strike armour saves on Core 49.4](../development/p5-deep-save-494.md). [2023 automated checks](evidence/2026-12-22-p5deepsave494-native.json) and [both screen checks](evidence/2026-12-22-p5deepsave494-visible.json) passed.

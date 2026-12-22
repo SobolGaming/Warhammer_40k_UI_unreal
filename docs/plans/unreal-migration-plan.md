@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 696, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 697, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF3 — Import Arcade phase and overlap preferences with an explicit local action
+
+[PR #181](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/181) merged at 2026-12-22 16:49:03 UTC as `e95d2ddff357023a703b2732f80c12f10936c267`. Branch `codex/p6-arcade-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 and the 49.5.0 preview opt-in.
+
+### Implementation
+
+- [ ] Import the two display switches from a staged copy of an Arcade version-one JSON export on explicit request in Session. Preserve the JSON, every other setting, the current player’s draft and the normal save conflict checks. Do not read a profile at startup.
+- [ ] Require both switches and reject malformed or unsupported input without partially changing the settings. Provide feedback without exposing a profile name, contents or local path. Keep import separate from saving.
+- [ ] Check both player identities, changed and stale controls, overlap behavior, invalid input, explicit save and reload. Use only generated examples in an isolated package. Document the limits of the conversion.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed and Attach on 49.4.0, Managed on 49.5.0 and the default.
+- [ ] **P6-PREF3-V1 — Apply without saving.** [Stage the synthetic copy](../development/p6-arcade-preferences.md#dedicated-game). Import both Off, verify the local controls and selection behavior, refresh and hand off. Close without saving. Verify no settings file was written and the input is unchanged.
+- [ ] **P6-PREF3-V2 — Reject, save and reopen.** [Reopen as A](../development/p6-arcade-preferences.md#p6-pref3-v2--reject-save-and-reopen). Reject a malformed pair without changing either switch. Load mixed values, save explicitly and verify persistence on restart with a different staged file. Compare both histories.
+
+Codex runs both checks using the [Windows procedure](../development/p6-arcade-preferences.md). Both block merge. Use three sequential windows of up to ten minutes each. Record UTC, tester, source, executable, Core identities, observed behavior and private evidence. No owner retest is required. Windows x64 with default 49.3.0 in the visible game and 49.4.0 and 49.5.0 regression launches. Two flags only. Full profile or HUD conversion, YAML parsing, automatic discovery, export and native Linux verification remain open.
 
 ## P5-ALLOC2 — Identify Deep Strike defenders by position and wounds
 
