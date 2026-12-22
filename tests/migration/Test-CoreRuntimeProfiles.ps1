@@ -8,9 +8,9 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $repo 'scripts/CoreRuntimeProfile.ps1')
 function Assert-True([bool]$Condition, [string]$Message) { if (!$Condition) { throw $Message } }
 $current = Get-CoreRuntimeProfile
-$hostOnly = Get-CoreRuntimeProfile '49.5.0'
-Assert-True ($hostOnly.version -ceq '49.5.0' -and $hostOnly.commit -ceq '5429e04139c7378ed6e5e95ee0ec537a90f53a95' -and $hostOnly.resourceCount -eq 3549 -and
-    $hostOnly.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326') 'Standalone Core profile changed'
+$setup = Get-CoreRuntimeProfile '49.5.0'
+Assert-True ($setup.version -ceq '49.5.0' -and $setup.commit -ceq '5429e04139c7378ed6e5e95ee0ec537a90f53a95' -and $setup.resourceCount -eq 3549 -and
+    $setup.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326') 'Player setup profile changed'
 $candidate = Get-CoreRuntimeProfile '49.4.0'
 Assert-True ($candidate.version -ceq '49.4.0' -and $candidate.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $candidate.resourceCount -eq 3512 -and
     $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Opt-in Core profile changed'
@@ -24,11 +24,11 @@ Assert-True ($roster.version -ceq '46.0.0' -and $roster.commit -ceq 'fc52e9166ff
 Assert-True ($retained.commit -ceq '4f9bef0df2fb974d1285232a1009b8781926361d' -and $retained.resourceCount -eq 3130 -and
     $retained.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba' -and !$retained.legacyProvenance) 'Retained handoff profile changed'
 Assert-True ($previous.commit -ceq '5f509724da25a2f6ded0c2739a8e7c84bdf59c91' -and $previous.resourceCount -eq 3116 -and $previous.legacyProvenance) 'Retained preview profile changed'
-$profiles = @($hostOnly, $candidate, $current, $roster, $retained, $previous)
+$profiles = @($setup, $candidate, $current, $roster, $retained, $previous)
 foreach ($property in @('sourceRoot', 'runtimeRoot', 'build', 'commit')) {
     Assert-True (@($profiles | ForEach-Object { $_.$property } | Sort-Object -Unique).Count -eq $profiles.Count) ('Core profiles must not share ' + $property)
 }
-foreach ($profile in @($hostOnly, $candidate, $current, $roster, $retained)) {
+foreach ($profile in @($setup, $candidate, $current, $roster, $retained)) {
     Assert-True ($profile.sourceRoot -ieq (Join-Path $repo ('.local/core-source-' + $profile.version)) -and
         $profile.runtimeRoot -ieq (Join-Path $repo ('.local/core-' + $profile.version)) -and
         $profile.provenanceLeaf -ceq '.development-provenance.json' -and !$profile.legacyProvenance) 'Newer profiles must use separate local source/runtime/provenance'
@@ -45,8 +45,7 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     $allowed = @($validation.PositionalArguments | ForEach-Object { $_.SafeGetValue() })
     $expectedVersions = switch ($leaf) {
         'Prepare-CoreDevelopmentRuntime.ps1' { @('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0') }
-        'Start-CoreDevelopmentServer.ps1' { @('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
-        default { @('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
+        default { @('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
     }
     Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Unexpected Core version choices in ' + $leaf)
     if ($leaf -ceq 'Test-ClientPackage.ps1') {
@@ -62,7 +61,11 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
             foreach ($CoreVersion in $expectedVersions) {
                 $arguments = @(& $packageArguments)
                 $flags = @($arguments | Where-Object { $_ -like '-WarhammerCoreVersion*' })
-                $expectedFlag = if ($CoreVersion -ceq '49.4.0') { '-WarhammerCoreVersion=49.4.0' } else { '' }
+                $expectedFlag = switch ($CoreVersion) {
+                    '49.5.0' { '-WarhammerCoreVersion=49.5.0' }
+                    '49.4.0' { '-WarhammerCoreVersion=49.4.0' }
+                    default { '' }
+                }
                 Assert-True (($flags -join ',') -ceq $expectedFlag) ("Unexpected $Mode package profile for $CoreVersion")
                 Assert-True ($arguments -ccontains '-NullRHI' -and $arguments -ccontains '-RenderOffScreen' -and
                     $arguments -ccontains ('-ExecCmds=Automation RunTests ' + $selector)) 'Package automation arguments changed'
@@ -85,7 +88,7 @@ $guards = @($server.FindAll({ param($node)
 }, $true))
 Assert-True ($errors.Count -eq 0 -and $guards.Count -eq 3) 'Expected the Managed runtime provenance guards'
 $checkProvenance = [scriptblock]::Create(($guards.Extent.Text -join [Environment]::NewLine))
-foreach ($runtimeProfile in @($candidate, $hostOnly)) {
+foreach ($runtimeProfile in @($candidate, $setup)) {
     $CoreVersion = $runtimeProfile.version
     $expectedCommit = $runtimeProfile.commit
     $expectedBuild = $runtimeProfile.build
@@ -108,7 +111,7 @@ foreach ($runtimeProfile in @($candidate, $hostOnly)) {
             runtimeBuildId = @($expectedBuild); runtimeResourceCount = [string]$runtimeProfile.resourceCount
             runtimeRoot = @($runtime); referenceUnchanged = 'false'
         }
-        foreach ($other in @($current, $candidate, $hostOnly)) {
+        foreach ($other in @($current, $candidate, $setup)) {
             if ($other.version -ceq $CoreVersion) { continue }
             @{
                 contractVersion = $other.version; coreCommit = $other.commit; runtimeBuildId = $other.build

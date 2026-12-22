@@ -38,7 +38,7 @@ function Get-CoreRuntimeProfile {
             legacyProvenance = $false
         }
     }
-    # Only preparation and the standalone development server accept 49.5.0.
+    # Player setup is opt-in. Delayed observers stay on 49.3.0 or 49.4.0.
     if ($Version -eq '49.5.0') {
         return [pscustomobject]@{
             version = $Version

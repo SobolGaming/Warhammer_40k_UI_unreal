@@ -101,6 +101,11 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     Reject(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v46-contract"));
     Reject(TEXT("49.3.0"), TEXT("49.2.0"));
     TestFalse(TEXT("Invalid observer profile"), Read(Metadata, ECoreProfile::Invalid));
+    const FString PlayerPreview = Change(TEXT("49.3.0"), TEXT("49.5.0")).Replace(
+        TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
+        TEXT("e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326"));
+    TestFalse(TEXT("Even matching 49.5 setup metadata is outside the observer profile"),
+        Read(PlayerPreview, ECoreProfile::Core495));
     TestFalse(TEXT("49.3 rejects the 49.4 version alone"), Read(Change(TEXT("49.3.0"), TEXT("49.4.0"))));
     Reject(TEXT("c139c8bd"), TEXT("c139c8bD"));
     Reject(TEXT("session-synthetic-watch"), TEXT("session-Synthetic-watch"));
@@ -139,6 +144,7 @@ bool FDelayedSpectatorMetadataTest::RunTest(const FString&)
     using namespace DelayedSpectatorTests;
     using Access = FDelayedSpectatorTestAccess;
     for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion=46.0.0"), TEXT("-WarhammerCoreVersion="),
+        TEXT("-WarhammerCoreVersion=49.5.0"),
         TEXT("-WarhammerCoreVersion=49.4.1"), TEXT("--WarhammerCoreVersion=49.4.0"),
         TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.3.0"),
         TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.4.0")})

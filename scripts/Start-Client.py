@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CORE_PROFILES = {
+    "49.5.0": ("5429e04139c7378ed6e5e95ee0ec537a90f53a95", "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326", 3549),
     "49.4.0": ("743670faed17002c2dfbb846c682e4aa34f8c23e", "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512),
     "49.3.0": ("c343c5b43614dfe6b2c42a50818c38dbdf8d98d1", "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f", 3480),
     "46.0.0": ("fc52e9166ff6380b606269ce362f4f1cbc6a2835", "warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256),
@@ -124,7 +125,12 @@ def main(argv: list[str] | None = None) -> int:
     selection.add_argument("--client-executable", type=Path, help="Explicit packaged native client executable; ignores UE_ROOT and runs from its containing folder.")
     parser.add_argument("--endpoint", required=True, type=local_endpoint, help="Already running http://127.0.0.1:<port> origin; no credentials in URLs.")
     parser.add_argument("--core-root", type=Path, help="Optional pinned clean checkout to verify as the manual server's script reference.")
-    parser.add_argument("--core-version", action="append", choices=tuple(CORE_PROFILES), help="Defaults to 49.3.0. Select 49.4.0 only with a matching player client and host. Older profiles require their matching older preview executable.")
+    parser.add_argument(
+        "--core-version", action="append", choices=tuple(CORE_PROFILES),
+        help="Defaults to 49.3.0. Select 49.4.0 or 49.5.0 only with a matching player client and host. "
+             "49.5.0 supports standard setup through secondary mission selection only. "
+             "Older profiles require their matching older preview executable.",
+    )
     args = parser.parse_args(argv)
     if args.core_version and len(args.core_version) > 1:
         parser.error("--core-version may be specified only once")
@@ -150,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         environment = development_environment(args.endpoint)
         print(f"Opening Unreal client at {args.endpoint}. Core remains running when the client closes.")
         arguments.extend(["-windowed", "-CoreUrl=" + args.endpoint])
-        if version == "49.4.0":
+        if version in ("49.4.0", "49.5.0"):
             arguments.append("-WarhammerCoreVersion=" + version)
         result = subprocess.run(arguments, cwd=working_directory, env=environment, check=False)
         if result.returncode:

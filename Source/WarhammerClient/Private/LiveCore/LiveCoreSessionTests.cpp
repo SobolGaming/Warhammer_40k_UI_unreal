@@ -10011,7 +10011,7 @@ bool FLiveCoreFray494Test::RunTest(const FString& Parameters)
     };
     FLiveCoreStratagemReview Review;
     if (!TestTrue(TEXT("No 49.3 or unpinned use"), Read(ECoreProfile::Core493) && !Review.BeginIntoTheFray(State) &&
-        Read(ECoreProfile::Invalid) && !Review.BeginIntoTheFray(State))) { return false; }
+        !Read(ECoreProfile::Invalid) && !Review.BeginIntoTheFray(State))) { return false; }
     if (!TestTrue(TEXT("Only A's current rules unit and 1 + 1 CP proposal alongside the free response"),
         Read() && CanDeclineHeroic(State) && !ReviewableStratagem(State) && ReviewableIntoTheFray(State) &&
         ReviewableIntoTheFray(State)->UnitId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
@@ -10175,7 +10175,7 @@ bool FLiveCoreHeroicOffer494Test::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Only the free response is available"), Read() && CanDeclineHeroic(State) &&
         State.HeroicIntervention->BaseCost == 1 && !State.HeroicIntervention->Binding &&
         !State.Overwatch && !State.Counteroffensive && !ReviewableStratagem(State))) { return false; }
-    TestTrue(TEXT("No diagnostic or unpinned Heroic fallback"), Blocked(ECoreProfile::Core493) && Blocked(ECoreProfile::Invalid));
+    TestTrue(TEXT("No diagnostic or unpinned Heroic fallback"), Blocked(ECoreProfile::Core493) && !Read(ECoreProfile::Invalid) && !CanDeclineHeroic(State));
     const auto Wrong = MakeShared<FJsonValueString>(TEXT("other"));
     const auto No = MakeShared<FJsonValueBoolean>(false);
     const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row,

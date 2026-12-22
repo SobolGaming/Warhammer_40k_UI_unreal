@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
@@ -20,9 +21,15 @@ SPEC.loader.exec_module(launcher)
 
 class ManualClientTests(unittest.TestCase):
     def test_runtime_profiles_remain_distinct_exact_snapshots(self):
+        self.assertEqual(set(launcher.CORE_PROFILES), {"49.5.0", "49.4.0", "49.3.0", "46.0.0", "44.5.0", "44.3.33"})
         self.assertEqual(launcher.CORE_COMMIT, "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1")
         self.assertEqual(launcher.CORE_BUILD, "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f")
         self.assertEqual(launcher.CORE_RESOURCE_COUNT, 3480)
+        self.assertEqual(launcher.CORE_PROFILES["49.5.0"], (
+            "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+            "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326",
+            3549,
+        ))
         self.assertEqual(launcher.CORE_PROFILES["49.4.0"], (
             "743670faed17002c2dfbb846c682e4aa34f8c23e",
             "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021",
@@ -35,7 +42,7 @@ class ManualClientTests(unittest.TestCase):
         self.assertNotEqual(launcher.CORE_PROFILES["44.3.33"][1], launcher.CORE_BUILD)
 
     def test_unsupported_profile_is_rejected_before_runtime_checks(self):
-        for version in ("49.4.1", "49.5.0"):
+        for version in ("49.4.1", "49.5", "49.5.1"):
             with (
                 self.subTest(version=version),
                 patch.object(launcher, "packaged_path") as packaged,
@@ -54,9 +61,9 @@ class ManualClientTests(unittest.TestCase):
 
     def test_opt_in_matches_reference_runtime_and_native_player_profile(self):
         endpoint = "http://127.0.0.1:8765"
-        for selection in ("--client-executable", "--engine-root"):
+        for selection, version in product(("--client-executable", "--engine-root"), ("49.4.0", "49.5.0")):
             with (
-                self.subTest(selection=selection),
+                self.subTest(selection=selection, version=version),
                 patch.object(launcher, "packaged_path", return_value=Path("synthetic.exe")),
                 patch.object(launcher, "editor_path", return_value=Path("synthetic-editor")),
                 patch.object(launcher.Path, "is_file", return_value=True),
@@ -71,39 +78,41 @@ class ManualClientTests(unittest.TestCase):
             ):
                 result = launcher.main([
                     selection, "synthetic", "--endpoint", endpoint,
-                    "--core-root", "synthetic-core", "--core-version", "49.4.0",
+                    "--core-root", "synthetic-core", "--core-version", version,
                 ])
                 self.assertEqual(result, 0)
-                reference.assert_called_once_with(Path("synthetic-core").resolve(), "49.4.0")
-                installed.assert_called_once_with("49.4.0")
+                reference.assert_called_once_with(Path("synthetic-core").resolve(), version)
+                installed.assert_called_once_with(version)
                 self.assertNotIn("WH_CORE_SPECTATOR_TOKEN", run.call_args.kwargs["env"])
                 self.assertIn("WH_CORE_SPECTATOR_TOKEN", launcher.os.environ)
                 run.assert_called_once()
                 prefix = (["synthetic.exe"] if selection == "--client-executable" else
                           ["synthetic-editor", str(launcher.REPO_ROOT / "WarhammerClient.uproject"), "-game"])
                 self.assertEqual(run.call_args.args[0], prefix + [
-                    "-windowed", "-CoreUrl=" + endpoint, "-WarhammerCoreVersion=49.4.0",
+                    "-windowed", "-CoreUrl=" + endpoint, "-WarhammerCoreVersion=" + version,
                 ])
 
     def test_repeated_profile_is_rejected_before_startup(self):
-        for other in ("49.3.0", "49.4.0"):
+        for version, other in product(("49.4.0", "49.5.0"), ("49.3.0", "49.4.0", "49.5.0")):
             with (
-                self.subTest(other=other),
+                self.subTest(version=version, other=other),
                 patch.object(launcher, "packaged_path") as packaged,
                 patch.object(launcher, "verify_installed_core") as installed,
+                patch.object(launcher, "development_environment") as environment,
                 patch.object(launcher.subprocess, "run") as run,
                 contextlib.redirect_stderr(io.StringIO()) as errors,
-                self.assertRaises(SystemExit) as failure,
             ):
-                launcher.main([
-                    "--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:19159/",
-                    "--core-version", "49.4.0", "--core-version=" + other,
-                ])
-            self.assertEqual(failure.exception.code, 2)
-            self.assertIn("--core-version may be specified only once", errors.getvalue())
-            packaged.assert_not_called()
-            installed.assert_not_called()
-            run.assert_not_called()
+                with self.assertRaises(SystemExit) as failure:
+                    launcher.main([
+                        "--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:19159/",
+                        "--core-version", version, "--core-version=" + other,
+                    ])
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn("--core-version may be specified only once", errors.getvalue())
+                packaged.assert_not_called()
+                installed.assert_not_called()
+                environment.assert_not_called()
+                run.assert_not_called()
 
     def test_explicit_retained_profiles_keep_original_arguments(self):
         for version in ("49.3.0", "46.0.0", "44.5.0", "44.3.33"):
@@ -118,6 +127,7 @@ class ManualClientTests(unittest.TestCase):
         identity_module = types.ModuleType("warhammer40k_core.build_identity")
         for build, count, accepted in (
             (launcher.CORE_BUILD, 3480, True),
+            (launcher.CORE_PROFILES["49.5.0"][1], 3549, False),
             ("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512, False),
             (launcher.CORE_PROFILES["44.5.0"][1], 3130, False),
             (launcher.CORE_BUILD, 3479, False),
@@ -135,8 +145,7 @@ class ManualClientTests(unittest.TestCase):
         core = types.ModuleType("warhammer40k_core")
         core.__file__ = str(Path(sys.prefix) / "synthetic-core" / "__init__.py")
         identity_module = types.ModuleType("warhammer40k_core.build_identity")
-        _, build, count = launcher.CORE_PROFILES["49.4.0"]
-        identity = types.SimpleNamespace(build_id=build, resource_count=count)
+        identity = types.SimpleNamespace()
         identity_module.verified_engine_build_identity = lambda: identity
         with (
             patch.dict(sys.modules, {core.__name__: core, identity_module.__name__: identity_module}),
@@ -144,11 +153,34 @@ class ManualClientTests(unittest.TestCase):
             patch.object(launcher.sys, "flags", types.SimpleNamespace(isolated=1)),
             patch.object(launcher.sys, "dont_write_bytecode", True),
         ):
-            launcher.verify_installed_core("49.4.0")
-            for wrong_build, wrong_count in ((launcher.CORE_BUILD, count), (build, launcher.CORE_RESOURCE_COUNT)):
-                identity.build_id, identity.resource_count = wrong_build, wrong_count
-                with self.assertRaisesRegex(launcher.StartupError, "differs from selected contract 49.4.0"):
-                    launcher.verify_installed_core("49.4.0")
+            versions = ("49.3.0", "49.4.0", "49.5.0")
+            for version, build, count in product(("49.4.0", "49.5.0"), versions, versions):
+                with self.subTest(selected=version, build_source=build, count_source=count):
+                    identity.build_id = launcher.CORE_PROFILES[build][1]
+                    identity.resource_count = launcher.CORE_PROFILES[count][2]
+                    if version == build == count:
+                        launcher.verify_installed_core(version)
+                    else:
+                        with self.assertRaisesRegex(launcher.StartupError, f"differs from selected contract {version}"):
+                            launcher.verify_installed_core(version)
+
+    def test_opt_in_reference_requires_selected_clean_commit(self):
+        for version, reference in product(("49.4.0", "49.5.0"), ("49.3.0", "49.4.0", "49.5.0")):
+            for changes in ("", " M synthetic.py\n"):
+                completed = [
+                    subprocess.CompletedProcess([], 0, stdout=launcher.CORE_PROFILES[reference][0] + "\n"),
+                    subprocess.CompletedProcess([], 0, stdout=changes),
+                ]
+                with (
+                    self.subTest(selected=version, reference=reference, dirty=bool(changes)),
+                    patch.object(launcher.Path, "is_file", return_value=True),
+                    patch.object(launcher.subprocess, "run", side_effect=completed),
+                ):
+                    if version == reference and not changes:
+                        launcher.verify_core_reference(Path("synthetic-core"), version)
+                    else:
+                        with self.assertRaisesRegex(launcher.StartupError, "must be clean at the selected revision"):
+                            launcher.verify_core_reference(Path("synthetic-core"), version)
 
     def test_origin_validation_refuses_remote_and_embedded_values(self):
         self.assertEqual(launcher.local_endpoint("http://127.0.0.1:8765/"), "http://127.0.0.1:8765")
