@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 638, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 639, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, package checks for both profiles, spectator transport checks and the dedicated Unreal observer test.
-- [ ] **P7-WATCH3-V1 — Check withheld missions.** [Prepare both views](../development/p7-delayed-missions-494.md#dedicated-game). Open the first in the packaged observer. Check masking, delayed status, hidden missions, Refresh and repeat. Close normally.
-- [ ] **P7-WATCH3-V2 — Read disclosed missions.** Open the second game in a fresh observer. Check the delayed labels against Core. Verify Refresh clears the display until explicitly read again. Close and [verify both delayed views](../development/p7-delayed-missions-494.md#p7-watch3-v2--read-disclosed-missions).
+- [x] **P7-WATCH3-V1 — Check withheld missions.** [Prepare both views](../development/p7-delayed-missions-494.md#dedicated-game). Open the first in the packaged observer. Check masking, delayed status, hidden missions, Refresh and repeat. Close normally.
+- [x] **P7-WATCH3-V2 — Read disclosed missions.** Open the second game in a fresh observer. Check the delayed labels against Core. Verify Refresh clears the display until explicitly read again. Close and [verify both delayed views](../development/p7-delayed-missions-494.md#p7-watch3-v2--read-disclosed-missions).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p7-delayed-missions-494.md). Both block merge. Use two sequential packaged windows for up to ten minutes each. Record UTC, tester, source, package and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0 in local Attach mode only. Setup secondary mission status for known spectator sessions. No board, live player state, later tactical draw, scoring, remote access or Linux proof.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,008,445,959 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7missions494\ec82000\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P7-WATCH3-V1 and P7-WATCH3-V2 passed](evidence/2026-12-22-p7missions494-visible.json) using Computer Use from 08:42:01 to 08:43:19 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ec82000` at checkpoint `327d8ee` with a separate Core 49.4.0 host. The first observer masked the ID and opened active setup at delayed revision 8. Two explicit reads returned the unrevealed message without either player’s choices. Refresh cleared the message. The second observer masked the ID and opened at revision 10 with only setup status. Secondary missions showed Assassination and Bring It Down for A’s Fixed choice and Tactical for B. Refresh cleared both labels. A second read restored them at revision 10. Neither observer exposed a board, player actions or private card details. Both delayed views passed read-only verification. Both games and launchers exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P5-VP1 — Show how a visible turn-end award changed the score
 

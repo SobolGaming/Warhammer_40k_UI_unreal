@@ -86,6 +86,8 @@ $exe = (Get-Content -LiteralPath ./.local/p7missions494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p7missions494-native.json) and [P7-WATCH3-V1 and V2](../plans/evidence/2026-12-22-p7missions494-visible.json) passed. Reproduction is optional.
+
 ## P7-WATCH3-V1 — Check withheld missions
 
 1. In a compact window enter the first printed ID. Check masking and open. Verify the expected delayed revision and setup status. Check there are no player actions, board or private choices.
