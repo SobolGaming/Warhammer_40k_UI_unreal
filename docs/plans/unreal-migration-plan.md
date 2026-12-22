@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 651, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 652, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ALLOC1 — Identify the defending Scout by position and wounds
+
+[PR #166](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/166) merged at 2026-12-22 10:28:38 UTC as `77143ba27db28e51c1f012db5c7dbd368dc24584`. Branch `codex/p5-scout-allocation-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] When Core asks A to choose a defending Scout on B’s second turn, show the verified unit and each eligible model’s current position in inches and remaining wounds. Use only the public data available in A’s current view.
+- [ ] Preserve Core’s order and issued model identities. Keep raw options intact. Clear captions on handoff, refresh and submission, and withhold these details for unverified contexts. Preserve earlier dedicated controls and the default profile.
+- [ ] Keep a single confirmation path. Use the existing issued option and verify that both histories identify the chosen defender and any resulting damage through round three.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal game. Describe the actual dice and number of allocations.
+- [ ] **P5-ALLOC1-V1 — Identify the defenders.** [Prepare a fresh game](../development/p5-scout-allocation-494.md#dedicated-game). Fire B’s rifle at A’s Scouts. Check all five choices for A against the roster and verify that B waits without A’s controls. Confirm the same choices return on Refresh and handoff.
+- [ ] **P5-ALLOC1-V2 — Allocate one hit.** Select the first listed defender once. Check the response, damage and Movement, then [verify both histories](../development/p5-scout-allocation-494.md#p5-alloc1-v2--allocate-one-hit) against the chosen position.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-allocation-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes. A game without an allocation cannot pass these checks. Record such games separately. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. Cover A’s five intact Scouts when B fires a bolt rifle in round two. No new allocation rules, model picking, spending, other targets or Linux verification.
 
 ## P5-DICE1 — Show the die and its purpose before keeping a shooting roll
 
