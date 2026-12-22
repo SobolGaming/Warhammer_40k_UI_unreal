@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 628, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 629, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Display the current viewer’s public unit name in the placed roster, wide Intel and model inspector. Keep owner, count and exact issued identifiers. Avoid repeating the same focused name.
-- [ ] Require a consistent placement and membership before showing any name. Fall back to existing ID text for missing or malformed display names on valid units. Clear names when the placement expires. Keep the original army selection summary separate.
-- [ ] Preserve selection by exact identity, including units sharing the same name. Inspect a unit without issuing a command. Preserve the current offer, payment, missions, board and points.
+- [x] Display the current viewer’s public unit name in the placed roster, wide Intel and model inspector. Keep owner, count and exact issued identifiers. Avoid repeating the same focused name.
+- [x] Require a consistent placement and membership before showing any name. Fall back to existing ID text for missing or malformed display names on valid units. Clear names when the placement expires. Keep the original army selection summary separate.
+- [x] Preserve selection by exact identity, including units sharing the same name. Inspect a unit without issuing a command. Preserve the current offer, payment, missions, board and points.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and the existing interrupted Charge integration on a separate game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and the existing interrupted Charge integration on a separate game.
 - [ ] **P3-SEL9-V1 — Compare units.** Open A’s [prepared game](../development/p3-placed-names-494.md#dedicated-game). Check Khârn and both Khorne Lord of Skulls entries in wide Intel and the compact Roster. Select each vehicle. Distinguish the owners and IDs on the board and in the inspector.
 - [ ] **P3-SEL9-V2 — Verify focus and privacy.** Inspect Khârn. Only the eligible unit should focus the offer. Refresh, hand off privately, verify B waits, then return to A. Check both player histories with no selection submitted after payment.
 
 Codex runs both checks in one packaged window for up to ten minutes using the [build and test procedure](../development/p3-placed-names-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Windows x64, opt-in Core 49.4.0. Public placed units only. No original roster edits, new Charge commands, spectators or Linux verification.
+
+### Windows verification
+
+[PR #159](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/159) uses runtime `d2689851a05645aad8c48b5bfe71fbcc03811333` on Windows x64 with UE 5.8.3. Codex verified [all 1789 automated checks and both independent reviews](evidence/2026-12-22-p3names494-native.json) on 2026-12-22 UTC. PASS - both histories confirm one use of Into the Fray for 2 CP and one selection of Khârn. Core rolled 6 + 6 for a Charge budget of 6 inches. All three models are unchanged. A has 0 CP and B has 2 CP. B still owns Charge. Both have 0 VP. A's choice to target B's Khorne Lord of Skulls or decline is unanswered. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,007,866,887 bytes. The executable SHA-256 is `0c7bcc467d270d62185679f0ca38246d2ddb5ee234a9334407983681acb23610`. After the [dedicated game setup](../development/p3-placed-names-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3names494\d268985\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P2-RETURN1 — Return to the player menu and reopen either local game
 
