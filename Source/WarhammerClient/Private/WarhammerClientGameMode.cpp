@@ -53,6 +53,9 @@
 #include "Widgets/SLeafWidget.h"
 #include "Widgets/SViewport.h"
 #include "Widgets/Text/STextBlock.h"
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
 
 namespace
 {
@@ -136,6 +139,11 @@ struct FLiveCoreScene
     void Shutdown();
     bool UpdateCameraLayout(const FGeometry& Geometry);
     void UpdateCamera();
+    void ResetCameraPose()
+    {
+        const FVector Start(0, -220, 260);
+        if (Camera.IsValid()) { Camera->SetActorLocationAndRotation(Start, (-Start).Rotation()); }
+    }
     void FrameBoard();
 
     Warhammer::LiveCore::FDeploymentAim Aim;
@@ -1190,11 +1198,12 @@ public:
 
     TSharedPtr<SHorizontalBox> ZoneChoices;
     TSharedPtr<SHorizontalBox> GridChoices;
-    uint64 BoardAidVersion = 0;
+    TSharedPtr<SVerticalBox> ReturnControls;
+    uint64 SessionControlVersion = 0;
 
     FReply ChooseGrid(int32 Inches, uint64 Version)
     {
-        if (!Scene || Version != BoardAidVersion || Page != EPage::Session || !Scene->CanDrawGrid())
+        if (!Scene || Version != SessionControlVersion || Page != EPage::Session || !Scene->CanDrawGrid())
         { return FReply::Handled(); }
         Scene->ChooseGrid(Inches);
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
@@ -1202,27 +1211,71 @@ public:
 
     FReply ToggleZones(uint64 Version)
     {
-        if (!Scene || Version != BoardAidVersion || Page != EPage::Session || !Scene->CanDrawZones())
+        if (!Scene || Version != SessionControlVersion || Page != EPage::Session || !Scene->CanDrawZones())
         { return FReply::Handled(); }
         Scene->ToggleZones();
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
     }
 
-    void RefreshBoardAids()
+    bool CanReturnToStart(uint64 Version, uint64 Binding) const
+    {
+        if (!Scene || !Scene->Session || Version != SessionControlVersion || Page != EPage::Session ||
+            Scene->RenderedProjectionVersion != State().ProjectionVersion ||
+            !Scene->RenderedSession.Equals(State().SessionId, ESearchCase::CaseSensitive) ||
+            !Scene->RenderedViewer.Equals(State().ViewerPlayerId, ESearchCase::CaseSensitive))
+        { return false; }
+        const auto Current = Scene->Session->ReturnToStartBinding();
+        return Current && *Current == Binding && !HasLocalDraft();
+    }
+
+    FReply ReturnToStart(uint64 Version, uint64 Binding)
+    {
+        if (!CanReturnToStart(Version, Binding) || !Scene->Session->ReturnToStart(Binding))
+        { return FReply::Handled(); }
+        // The button is gone. Leave keyboard focus on the panel, away from Create.
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
+    void RefreshSessionControls()
     {
         using namespace LiveHud;
-        ++BoardAidVersion;
+        ++SessionControlVersion;
         GridChoices->ClearChildren();
         ZoneChoices->ClearChildren();
+        ReturnControls->ClearChildren();
         if (!CanInspect(State())) { return; }
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        if (const auto Binding = Scene->Session->ReturnToStartBinding())
+        {
+            TSharedPtr<SButton> ReturnButton;
+            ReturnControls->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(ReturnButton, SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center)
+                .Text(FText::FromString(TEXT("Return to start")))
+                .IsEnabled_Lambda([WeakPanel, Version = SessionControlVersion, Key = *Binding]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    return Pinned && Pinned->CanReturnToStart(Version, Key);
+                })
+                .OnClicked(this, &SLiveCorePanel::ReturnToStart, SessionControlVersion, uint64(*Binding))];
+            ConsumeDoubleClicks(*ReturnButton);
+            ReturnControls->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
+            [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted).AutoWrapText(true)
+                .Text_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    if (!Pinned || !Pinned->Scene) { return FText::GetEmpty(); }
+                    return FText::FromString(Pinned->HasLocalDraft()
+                        ? TEXT("An unfinished draft is open. Continue in Action or use Refresh to discard it.")
+                        : TEXT("Copy the session ID first to reopen this game. Returning leaves the game on the running server."));
+                })];
+        }
         ZoneChoices->AddSlot().FillWidth(1).Padding(3, 0)
         [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
-            .OnClicked(this, &SLiveCorePanel::ToggleZones, BoardAidVersion)
-            .IsEnabled_Lambda([WeakPanel, Version = BoardAidVersion]()
+            .OnClicked(this, &SLiveCorePanel::ToggleZones, SessionControlVersion)
+            .IsEnabled_Lambda([WeakPanel, Version = SessionControlVersion]()
             {
                 const auto Pinned = WeakPanel.Pin();
-                return Pinned && Pinned->Scene && Pinned->BoardAidVersion == Version && Pinned->Scene->CanDrawZones();
+                return Pinned && Pinned->Scene && Pinned->SessionControlVersion == Version && Pinned->Scene->CanDrawZones();
             })
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice)
                 .Text_Lambda([WeakPanel]()
@@ -1239,13 +1292,13 @@ public:
         {
             GridChoices->AddSlot().FillWidth(1).Padding(3, 0)
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, BoardAidVersion)
+                .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, SessionControlVersion)
                 [SNew(STextBlock).Font(Font(11, true))
                     .Text(FText::FromString(Inches ? FString::Printf(TEXT("%d in"), Inches) : FString(TEXT("Off"))))
-                    .ColorAndOpacity_Lambda([WeakPanel, Inches, Version = BoardAidVersion]()
+                    .ColorAndOpacity_Lambda([WeakPanel, Inches, Version = SessionControlVersion]()
                     {
                         const auto Pinned = WeakPanel.Pin();
-                        return FSlateColor(Pinned && Pinned->Scene && Pinned->BoardAidVersion == Version &&
+                        return FSlateColor(Pinned && Pinned->Scene && Pinned->SessionControlVersion == Version &&
                             Pinned->Scene->GridSpacing == Inches ? Mint : Ice);
                     })]];
         }
@@ -1296,7 +1349,7 @@ public:
     TSharedRef<SWidget> OpenSessionButton(const TCHAR* Caption, const FString& ViewerPlayerId)
     {
         using namespace LiveHud;
-        return SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center)
+        const auto Control = SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center)
             .Text(FText::FromString(Caption))
             .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
             .OnClicked_Lambda([this, ViewerPlayerId]()
@@ -1307,6 +1360,8 @@ public:
                 Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString(), ViewerPlayerId);
                 return FReply::Handled();
             });
+        ConsumeDoubleClicks(*Control);
+        return Control;
     }
 
     enum class EWarlordAction : uint8 { Preview, Cancel, Confirm };
@@ -1380,10 +1435,25 @@ public:
             [WarlordButton(TEXT("Confirm and create"), EWarlordAction::Confirm)];
     }
 
+    TSharedRef<SWidget> SessionIdField()
+    {
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        return SAssignNew(SessionIdBox, SEditableTextBox).Padding(FMargin(9,9))
+            .HintText(FText::FromString(TEXT("Paste an active or completed session ID")))
+            .IsReadOnly_Lambda([WeakPanel]()
+            {
+                const auto Pinned = WeakPanel.Pin();
+                if (!Pinned) { return true; }
+                const auto& View = Pinned->State();
+                return View.bBusy || View.bHasSession || View.bUnknown || View.bHandoffPending;
+            });
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
-        return SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!ReviewingWarlords.IsOpen()); })
+        TSharedPtr<SButton> CreateButton;
+        const auto Form = SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!ReviewingWarlords.IsOpen()); })
             + SVerticalBox::Slot().AutoHeight()[BoardAidControls()]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
@@ -1397,7 +1467,7 @@ public:
                 [SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(FText::FromString(Scene->Endpoint))
                     .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Create a game")))
+                [SAssignNew(CreateButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Create a game")))
                     .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
                     .OnClicked_Lambda([this]()
                     {
@@ -1409,9 +1479,8 @@ public:
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Session ID")))]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SAssignNew(SessionIdBox, SEditableTextBox).Padding(FMargin(9,9))
-                    .HintText(FText::FromString(TEXT("Paste an active or completed session ID")))
-                    .IsReadOnly_Lambda([this]() { return State().bBusy || State().bHasSession || State().bUnknown || State().bHandoffPending; })]
+                [SAssignNew(SessionIdSlot, SBox)[SessionIdField()]]
+                + SVerticalBox::Slot().AutoHeight()[SAssignNew(ReturnControls, SVerticalBox)]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [OpenSessionButton(TEXT("Open existing session"), TEXT("player-a"))]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
@@ -1454,6 +1523,9 @@ public:
             + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
                 .Text(FText::FromString(TEXT("Terrain and tokens are advisory. Pink marks a draft. Click the board to focus. Use F to frame after zooming.")))];
+        // The form can move under a second click when the Session tab disappears.
+        ConsumeDoubleClicks(*CreateButton);
+        return Form;
     }
 
     TSharedPtr<SVerticalBox> RosterUnits;
@@ -1796,7 +1868,7 @@ public:
                                 return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
                             })]]]]]];
         RefreshRosterUnits();
-        RefreshBoardAids();
+        RefreshSessionControls();
         RefreshOptions();
     }
 
@@ -2452,6 +2524,7 @@ public:
         { SessionIdBox->SetText(FText::FromString(State().SessionId)); }
         if (SessionIdBox.IsValid() && State().bHandoffPending)
         { SessionIdBox->SetText(FText::GetEmpty()); }
+        bShowingSessionId = State().bHasSession;
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
@@ -2586,6 +2659,19 @@ public:
     {
         ReviewingWarlords.Cancel();
         if (Scene) { Scene->ClearPreview(); }
+        if (bShowingSessionId && !State().bHasSession)
+        {
+            // Do not let Undo or the old selection carry a session ID into a new open.
+            SessionIdBox->SetText(FText::GetEmpty());
+            SessionIdSlot->SetContent(SessionIdField());
+            SessionScroll->ScrollToStart();
+            OrdersScroll->ScrollToStart();
+            if (!State().bHandoffPending)
+            {
+                Scene->Endpoint = State().Endpoint;
+                EndpointBox->SetText(FText::FromString(Scene->Endpoint));
+            }
+        }
         if (State().bHandoffPending || !State().bHasSession)
         {
             Page = EPage::Orders;
@@ -2604,7 +2690,7 @@ public:
         if (State().Shooting && State().Shooting->EligibleCount == 1 && !State().Shooting->UsesExplicitSelection())
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
         RefreshRosterUnits();
-        RefreshBoardAids();
+        RefreshSessionControls();
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }
@@ -2620,7 +2706,8 @@ public:
         // Slate can retain this widget after it leaves the viewport (for example, focus).
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
-        ++BoardAidVersion;
+        ++SessionControlVersion;
+        if (ReturnControls) { ReturnControls->ClearChildren(); }
         if (GridChoices) { GridChoices->ClearChildren(); }
         if (ZoneChoices) { ZoneChoices->ClearChildren(); }
         ++RosterVersion;
@@ -2633,6 +2720,9 @@ public:
     }
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FLiveCoreReturnPanelTest;
+#endif
     using FDeploymentDraft = Warhammer::LiveCore::FDeploymentDraft;
     FDeploymentDraft Draft;
     using FDeploymentRow = Warhammer::LiveCore::FDeploymentRow;
@@ -2649,12 +2739,35 @@ private:
     struct FRowFields
     {
         FString ModelId;
+        FString InitialFacing;
         FPointFields End;
         TArray<FPointFields> Waypoints;
     };
     TArray<FRowFields> DeploymentFields;
     uint64 EditorVersion = 0;
     uint64 EditorProjection = 0;
+
+    bool HasLocalDraft() const
+    {
+        const auto& View = State();
+        if (ReviewingWarlords.IsOpen() || ReviewingPledge.GetQuantity() >= 0 || bPledgeNotSent ||
+            (PledgeInput && !PledgeInput->GetText().IsEmpty()) || ReviewingUnshakeable.SelectedIndex() != INDEX_NONE ||
+            ReviewingStratagem.Matches(View) || ReviewingMelee.IsValid() || SelectedProfile != INDEX_NONE ||
+            ReviewingShot.Matches(View.Shooting) || Scene->AimingRow() != INDEX_NONE || !Scene->DeploymentPreview.IsEmpty() ||
+            Draft.Stage != FDeploymentDraft::EStage::Editing || Draft.Offer || !Draft.Rows.IsEmpty() ||
+            !Draft.Poses.IsEmpty() || !Draft.Error.IsEmpty() || Draft.PlacementChoice() != ELiveCorePlacementChoice::Offered)
+        { return true; }
+        // A single automatically selected weapon and untouched facing fields are defaults.
+        if (!SelectedShots.IsEmpty() && (!View.Shooting || View.Shooting->UsesExplicitSelection() ||
+            View.Shooting->EligibleCount != 1 || SelectedShots.Num() != 1 || SelectedShots[0] != View.Shooting->EligibleIndex))
+        { return true; }
+        return DeploymentFields.ContainsByPredicate([](const FRowFields& Row)
+        {
+            return !Row.End.X || !Row.End.Y || !Row.End.Facing || !Row.Waypoints.IsEmpty() ||
+                !Row.End.X->GetText().IsEmpty() || !Row.End.Y->GetText().IsEmpty() ||
+                !Row.End.Facing->GetText().ToString().Equals(Row.InitialFacing, ESearchCase::CaseSensitive);
+        });
+    }
 
     TArray<FDeploymentRow> ReadRows() const
     {
@@ -2762,7 +2875,7 @@ private:
                     Member.StartInches.X, Member.StartInches.Y, Member.StartFacingDegrees)))];
         }
         FRowFields* Fields = bReviewing ? nullptr : &DeploymentFields.AddDefaulted_GetRef();
-        if (Fields) { Fields->ModelId = Row.ModelId; }
+        if (Fields) { Fields->ModelId = Row.ModelId; Fields->InitialFacing = Row.Facing; }
         if (Offer.IsPathMove())
         {
             // Reserve the same space in review. A second click must not land on Confirm.
@@ -3094,6 +3207,8 @@ private:
     }
     FLiveCoreScene* Scene = nullptr;
     TSharedPtr<SEditableTextBox> EndpointBox;
+    bool bShowingSessionId = false;
+    TSharedPtr<SBox> SessionIdSlot;
     TSharedPtr<SEditableTextBox> SessionIdBox;
     TSharedPtr<SVerticalBox> Options;
 };
@@ -3350,6 +3465,85 @@ private:
 #endif
 };
 
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnPanelTest,
+    "Warhammer.LiveCore.Unit.ReturnToStart.Panel",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreReturnPanelTest::RunTest(const FString&)
+{
+    // Synthetic panel and camera state. No viewport, world, rendering or service.
+    int32 Requests = 0;
+    FLiveCoreScene Local(nullptr);
+    Local.Session = MakeShared<FLiveCoreSession>(TEXT(""));
+    Local.Session->RequestAttemptForTests = [&Requests](const FString&, const FString&, bool, bool) { ++Requests; };
+    Local.Session->VerifiedGameId = TEXT("synthetic-game");
+    auto& View = Local.Session->State;
+    View.Endpoint = TEXT("http://127.0.0.1:8765");
+    View.bHasSession = true; View.SessionId = TEXT("synthetic-session");
+    View.ProjectionVersion = 3; View.SessionRevision = View.ProjectionRevision = 12;
+    View.BoardBoundsInches = FBox2D(FVector2D(0, 0), FVector2D(44, 60));
+    View.DecisionPresentation = ELiveCoreDecisionPresentation::Deployment;
+    View.Deployment.Emplace();
+    View.Deployment->Members.AddDefaulted_GetRef().ModelId = TEXT("synthetic-model");
+    Local.RenderedSession = View.SessionId; Local.RenderedViewer = View.ViewerPlayerId;
+    Local.RenderedProjectionVersion = View.ProjectionVersion;
+    const TSharedRef<SWidget> EmptyBoard = SNew(SBox);
+    Local.Panel = SNew(SLiveCorePanel, &Local, EmptyBoard);
+    Local.Session->OnChanged.BindLambda([&Local]() { Local.Changed(); });
+    auto& Panel = *Local.Panel;
+    const auto Binding = Local.Session->ReturnToStartBinding();
+    if (!TestTrue(TEXT("Attached deployment editor"), Binding.IsSet() && Panel.DeploymentFields.Num() == 1))
+    { return false; }
+    const uint64 Version = Panel.SessionControlVersion;
+    const auto CanLeave = [&]() { return Panel.CanReturnToStart(Version, *Binding); };
+    TestFalse(TEXT("Only the Session tab can return"), CanLeave());
+    Panel.Page = SLiveCorePanel::EPage::Session;
+    TestTrue(TEXT("Untouched placement defaults are not edits"), CanLeave());
+    Panel.DeploymentFields[0].End.X->SetText(FText::FromString(TEXT("3.")));
+    Panel.ReturnToStart(Version, *Binding);
+    TestTrue(TEXT("Even partial input survives a blocked return"), View.bHasSession && !CanLeave());
+    Panel.CancelDraft(Panel.EditorVersion);
+    Panel.Draft.Stage = Warhammer::LiveCore::FDeploymentDraft::EStage::Review;
+    TestFalse(TEXT("Placement review"), CanLeave());
+    Panel.Draft.Stage = Warhammer::LiveCore::FDeploymentDraft::EStage::Submitted;
+    TestFalse(TEXT("Unresolved placement"), CanLeave());
+    Panel.Draft = Warhammer::LiveCore::FDeploymentDraft();
+    Panel.SelectedShots.Add(0);
+    TestFalse(TEXT("Unsubmitted shooting choices"), CanLeave());
+    Panel.SelectedShots.Reset();
+    Panel.PledgeInput = SNew(SEditableTextBox).Text(FText::FromString(TEXT("0")));
+    TestFalse(TEXT("Zero is a pledge draft"), CanLeave());
+    Panel.ClearPledgeInput();
+    Local.RenderedViewer = TEXT("player-b");
+    TestFalse(TEXT("A different rendered viewer blocks return"), CanLeave());
+    Local.RenderedViewer = View.ViewerPlayerId;
+    Panel.RefreshSessionControls();
+    Panel.ReturnToStart(Version, *Binding);
+    TestTrue(TEXT("Rebuilt controls expire at the same projection"), View.bHasSession && !CanLeave());
+    Warhammer::LiveCore::FCameraLayout Layout;
+    Layout.ViewportPixels = FVector2D(1280, 720);
+    Layout.SurfacePixels = FBox2D(FVector2D(410, 32), Layout.ViewportPixels);
+    Local.CameraNavigation.SetBounds(FBox(FVector(-56, -77, -2), FVector(56, 77, 12)));
+    Local.CameraNavigation.SetLayout(Layout);
+    const auto OldField = Panel.SessionIdBox;
+    TestTrue(TEXT("ID and camera present before return"), !OldField->GetText().IsEmpty() && Local.CameraNavigation.IsReady());
+    Local.GridSpacing = 5; Local.SelectedModel = 0; Local.ModelTokens.AddDefaulted();
+    const auto Reply = Panel.ReturnToStart(Panel.SessionControlVersion, *Binding);
+    TestTrue(TEXT("Focus returns to the panel"), Reply.ShouldSetUserFocus() &&
+        Reply.GetUserFocusRecepient().Get() == Local.Panel.Get());
+    TestTrue(TEXT("Start form drops the old ID, editor, selection and navigation without requests"),
+        !View.bHasSession && Requests == 0 && OldField->GetText().IsEmpty() && OldField != Panel.SessionIdBox &&
+        Panel.SessionIdBox->GetText().IsEmpty() && Panel.EndpointBox->GetText().ToString() == View.Endpoint &&
+        Panel.DeploymentFields.IsEmpty() && Panel.Page == SLiveCorePanel::EPage::Orders &&
+        !Local.CameraNavigation.IsReady() && Local.ModelTokens.IsEmpty() && Local.GridSpacing == 0 &&
+        Local.SelectedModel == INDEX_NONE && Local.RenderedSession.IsEmpty() && Local.RenderedViewer.IsEmpty() &&
+        Local.RenderedProjectionVersion == 0);
+    Local.Session->OnChanged.Unbind();
+    Panel.Detach();
+    return true;
+}
+#endif
+
 void FLiveCoreScene::Initialize()
 {
     Cube.Reset(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -3392,8 +3586,7 @@ void FLiveCoreScene::Initialize()
         Exposure.bOverride_AutoExposureMaxBrightness = true;
         Exposure.AutoExposureMaxBrightness = 1.0f;
         Component->PostProcessBlendWeight = 1.0f;
-        Camera->SetActorLocation(FVector(0, -220, 260));
-        Camera->SetActorRotation((FVector::ZeroVector - Camera->GetActorLocation()).Rotation());
+        ResetCameraPose();
     }
     else { SceneError = TEXT("Could not create the board camera."); }
     if (Light.IsValid())
@@ -3634,14 +3827,14 @@ void FLiveCoreScene::Changed()
     SetSelectedModel(INDEX_NONE);
     if (Panel.IsValid()) { Panel->SessionChanged(); }
     const auto& State = Session->GetState();
-    if (State.bHandoffPending)
+    if (State.bHandoffPending || (!State.bHasSession && RenderedProjectionVersion != 0))
     {
-        // Privacy is physical presentation teardown as well as an opaque curtain.
-        // No old viewer actor, navigation state or capture can survive a handoff.
+        // Returning to the start form and handing off both retire the entire board.
         if (CameraSurface.IsValid()) { CameraSurface->Cancel(); }
         ClearBoard();
         RenderedSession.Reset(); RenderedViewer.Reset(); RenderedProjectionVersion = 0;
         CameraNavigation = Warhammer::LiveCore::FTabletopCamera(); CameraError.Reset();
+        ResetCameraPose();
         return;
     }
     if (!Warhammer::LiveCore::CanInspect(State))

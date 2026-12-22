@@ -131,6 +131,42 @@ struct FLiveCoreSessionCreationTestAccess
     }
     static void SetUnsentActiveRequest(FLiveCoreSession& Client)
     { Client.ActiveRequest = FHttpModule::Get().CreateRequest(); }
+    static void SeedAttachedPlayer(FLiveCoreSession& Client)
+    {
+        SeedPrivateDisplay(Client);
+        Client.VerifiedGameId = Client.CreatingGameId = TEXT("synthetic-game");
+        Client.State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+        Client.State.TacticalCards.Add(TEXT("old-card"));
+        Client.State.PublicPoints.Emplace();
+    }
+    static void AwaitFinalMetadata(FLiveCoreSession& Client)
+    { Client.PendingFinalView = MakeUnique<FLiveCoreSession::FPendingFinalView>(); }
+    static void AwaitFinalProjection(FLiveCoreSession& Client)
+    { Client.PendingFinalResult.Emplace(); }
+    static void CompleteGame(FLiveCoreSession& Client)
+    {
+        auto& State = Client.State;
+        LiveCoreProtocol::InvalidateDecisionPresentation(State);
+        State.Phase = TEXT("complete");
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::GameComplete;
+        Client.bCompletedSession = true;
+        State.FinalResult.Emplace();
+        auto& Final = *State.FinalResult;
+        Final.SessionId = State.SessionId; Final.GameId = Client.VerifiedGameId;
+        Final.ViewerPlayerId = State.ViewerPlayerId;
+        Final.Revision = State.ProjectionRevision; Final.ProjectionVersion = State.ProjectionVersion;
+        Final.BattleRound = 5; Final.bDraw = true;
+        Final.VictoryA = Final.VictoryB = Final.RawVictoryA = Final.RawVictoryB = 0;
+        Final.WinnerPlayerIds = {TEXT("player-a"), TEXT("player-b")};
+    }
+    static bool Detached(const FLiveCoreSession& Client)
+    {
+        return CredentialsCleared(Client) && Client.ExpectedViewerPlayerId.IsEmpty() &&
+            Client.VerifiedGameId.IsEmpty() && Client.CreatingGameId.IsEmpty() &&
+            Client.HandoffEndpoint.IsEmpty() && Client.HandoffSessionId.IsEmpty() && Client.HandoffMinimumRevision == -1 &&
+            !Client.bCompletedSession && !Client.PendingFinalView && !Client.PendingFinalResult &&
+            !Client.PendingCommand && !Client.ActiveRequest && !Client.bStopped;
+    }
 };
 
 namespace
@@ -844,6 +880,144 @@ bool FLiveCoreOpenGuardTest::RunTest(const FString& Parameters)
         if (Case == 3 || Case == 4)
         { TestTrue(TEXT("Exact retained command is not discarded to open another session"), FLiveCoreSessionCreationTestAccess::HasExactRetainedCommand(Client.Get())); }
         Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnToStartGuardTest,
+    "Warhammer.LiveCore.Unit.ReturnToStart.Guards", CreationFlags)
+bool FLiveCoreReturnToStartGuardTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    const auto Block = [this](const TCHAR* Label, auto Change)
+    {
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
+        int32 Requests = 0;
+        Access::BlockRequests(Client.Get(), Requests);
+        Access::SeedAttachedPlayer(Client.Get());
+        auto& View = Access::MutableState(Client.Get());
+        const auto Binding = Client->ReturnToStartBinding();
+        if (!TestTrue(TEXT("Start with an attached idle player"), Binding.IsSet())) { return; }
+        Change(Client.Get(), View);
+        const uint64 Before = Access::CurrentGeneration(Client.Get());
+        const bool bRetained = Access::HasExactRetainedCommand(Client.Get());
+        TestTrue(Label, !Client->ReturnToStartBinding() && !Client->ReturnToStart(*Binding) &&
+            Access::CurrentGeneration(Client.Get()) == Before && Requests == 0 &&
+            View.MissionSummary == TEXT("old-private-missions") &&
+            (!bRetained || Access::HasExactRetainedCommand(Client.Get())));
+    };
+    Block(TEXT("Busy"), [](auto&, auto& V) { V.bBusy = true; });
+    Block(TEXT("Active request"), [](auto& C, auto&) { Access::SetUnsentActiveRequest(C); });
+    Block(TEXT("Unknown"), [](auto&, auto& V) { V.bUnknown = true; });
+    Block(TEXT("Reconciliation available"), [](auto&, auto& V) { V.bCanReconcile = true; });
+    Block(TEXT("Known refusal with retained bytes"), [](auto& C, auto&) { Access::RetainPending(C); });
+    Block(TEXT("Uncertain command retains its exact bytes"), [](auto& C, auto& V)
+        { Access::RetainPending(C); V.bUnknown = V.bCanReconcile = true; });
+    Block(TEXT("Decline snapshot"), [](auto&, auto& V) { V.bDisplayDeclineSnapshot = true; });
+    Block(TEXT("Private handoff"), [](auto&, auto& V) { V.bHandoffPending = true; });
+    Block(TEXT("Wrong viewer"), [](auto&, auto& V) { V.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Missing ID"), [](auto&, auto& V) { V.SessionId.Reset(); });
+    Block(TEXT("No delivery"), [](auto&, auto& V) { V.ProjectionVersion = 0; });
+    Block(TEXT("Stale projection"), [](auto&, auto& V) { ++V.SessionRevision; });
+    Block(TEXT("Failed refresh"), [](auto&, auto& V) { LiveCoreProtocol::InvalidateProjectionPresentation(V); });
+    Block(TEXT("Incomplete final view"), [](auto& C, auto&) { Access::AwaitFinalMetadata(C); });
+    Block(TEXT("Unpaired final metadata"), [](auto& C, auto&) { Access::AwaitFinalProjection(C); });
+    Block(TEXT("Shutdown"), [](auto& C, auto&) { C.Shutdown(); });
+    const auto Spectator = MakeShared<FLiveCoreSession>(TEXT("-DelayedSpectator -WarhammerCoreVersion=49.4.0"));
+    Access::SeedAttachedPlayer(Spectator.Get());
+    TestTrue(TEXT("Spectator has no player return or preset"), !Spectator->ReturnToStartBinding() &&
+        !Spectator->ReturnToStart(Access::CurrentGeneration(Spectator.Get())) && !Spectator->CanCreateWarlords());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnToStartPrivacyTest,
+    "Warhammer.LiveCore.Unit.ReturnToStart.PrivacyAndCreation", CreationFlags)
+bool FLiveCoreReturnToStartPrivacyTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    for (const bool bFinal : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Requests;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::HoldRequests(Client.Get(), Requests);
+        FLiveCoreWarlordReview OldReview;
+        const FString Endpoint = TEXT("http://127.0.0.1:8765");
+        TestTrue(TEXT("Local preview before attachment"), OldReview.Begin(Client.Get(), Endpoint));
+        Access::SeedAttachedPlayer(Client.Get());
+        auto& View = Access::MutableState(Client.Get());
+        if (bFinal)
+        {
+            Access::CompleteGame(Client.Get());
+            ++View.FinalResult->ProjectionVersion;
+            TestFalse(TEXT("A stale result is not a completed view"), Client->ReturnToStartBinding().IsSet());
+            --View.FinalResult->ProjectionVersion;
+        }
+        const auto Binding = Client->ReturnToStartBinding();
+        if (!TestTrue(TEXT("Active or completed player"), Binding.IsSet())) { return false; }
+        int32 Changes = 0;
+        Client->OnChanged.BindLambda([&]()
+        {
+            ++Changes;
+            TestTrue(TEXT("Observers see a clean start form immediately"), Access::Detached(Client.Get()) &&
+                View.Endpoint == Endpoint && !View.bHasSession && !View.bBusy && !View.bUnknown && !View.bCanReconcile &&
+                !View.bHandoffPending && View.HandoffTargetPlayerId.IsEmpty() && View.ViewerPlayerId.IsEmpty() &&
+                View.SessionId.IsEmpty() && View.Phase.IsEmpty() && View.RequestId.IsEmpty() && View.RequestType.IsEmpty() &&
+                View.ProjectionRevision == -1 && View.SessionRevision == -1 && View.ProjectionVersion == 0 &&
+                View.AcceptedActionCount == 0 && View.LastHttpStatus == 0 && !View.bLastCommandHasOutcome &&
+                View.LastOutcomeCode.IsEmpty() && View.Error.IsEmpty() && View.RecordedCommandError.IsEmpty() &&
+                View.TacticalCards.IsEmpty() && View.MissionSummary.IsEmpty() && !View.SaveOutcome &&
+                !View.FinalResult && !View.PublicPoints && !View.BoardBoundsInches.bIsValid && View.Models.IsEmpty() &&
+                View.Objectives.IsEmpty() && View.Terrain.IsEmpty() && View.Options.IsEmpty() &&
+                !View.bHasPublicArmyRosters && View.PublicArmyRosters.IsEmpty() && !Warhammer::LiveCore::CanInspect(View));
+        });
+        TestTrue(TEXT("One local transition"), Client->ReturnToStart(*Binding) && Changes == 1);
+        Client->OnChanged.Unbind();
+        OldReview.Confirm();
+        Client->Refresh(); Client->ReconcileUnknown(); Client->ContinuePlayerHandoff();
+        TestTrue(TEXT("Retire old requests, actions and previews without HTTP"), Requests.IsEmpty() &&
+            !Client->ReturnToStart(*Binding) && !Access::ReplyMatchesGeneration(Client.Get(), *Binding) &&
+            !Client->CanBeginPlayerHandoff() && Client->CanCreateWarlords());
+        Client->CreateAndStart(Endpoint);
+        TestTrue(TEXT("Explicit ordinary Create begins fresh as A"), Requests.Num() == 1 &&
+            Requests[0].Path == TEXT("/rules-catalog") && Requests[0].Verb == TEXT("GET") &&
+            Requests[0].bAdministrator && !Requests[0].bMutation && View.ViewerPlayerId == TEXT("player-a"));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnToStartReopenTest,
+    "Warhammer.LiveCore.Unit.ReturnToStart.ReopenBothPlayers", CreationFlags)
+bool FLiveCoreReturnToStartReopenTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    FDirectOpenViews Views;
+    if (!Views.Load(*this)) { return false; }
+    TArray<FOpenRequestAttempt> Requests;
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
+    Access::HoldRequests(Client.Get(), Requests);
+    TOptional<uint64> First;
+    for (const bool bAsB : {false, true, false})
+    {
+        Requests.Reset();
+        const auto& View = Client->GetState();
+        Client->OpenExistingSession(Views.Endpoint, Views.Id, bAsB ? TEXT("player-b") : TEXT("player-a"));
+        if (!TestTrue(TEXT("Only the requested player's two reads"),
+            Access::Respond(Client.Get(), 200, bAsB ? Views.MetadataB : Views.MetadataA) &&
+            !Client->ReturnToStartBinding() &&
+            Access::Respond(Client.Get(), 200, bAsB ? Views.ProjectionB : Views.ProjectionA) &&
+            Requests.Num() == 2 && Views.PlayerGet(Requests, 0, false) && Views.PlayerGet(Requests, 1, true) &&
+            (bAsB ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get())) &&
+            View.Deployment && View.SessionRevision == 29 && View.AcceptedActionCount == 0 && View.ProjectionVersion == 1))
+        { return false; }
+        const auto Binding = Client->ReturnToStartBinding();
+        if (!TestTrue(TEXT("An unanswered offer permits a local return"), Binding.IsSet())) { return false; }
+        if (First) { TestFalse(TEXT("An old button cannot leave a reopened game"), Client->ReturnToStart(*First)); }
+        else { First = Binding; }
+        TestTrue(TEXT("Drop the offer, keep the default profile and issue nothing"),
+            Client->ReturnToStart(*Binding) && Requests.Num() == 2 && !View.Deployment && !View.bHasSession &&
+            View.Endpoint == Views.Endpoint && Access::Detached(Client.Get()) && !Client->CanCreateWarlords());
     }
     return true;
 }
