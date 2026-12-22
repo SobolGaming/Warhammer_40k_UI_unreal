@@ -1272,17 +1272,27 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
 
 class FLiveCoreSession;
 
-// Local startup review. It owns no payload and consumes the reviewed endpoint before dispatch.
+// One local review, with no payload. Each new preview starts on the original Layout B.
 class FLiveCoreWarlordReview
 {
 public:
+    enum class ELayout : uint8 { B, C };
+    FLiveCoreWarlordReview() = default;
+    FLiveCoreWarlordReview(const FLiveCoreWarlordReview&) = delete;
+    FLiveCoreWarlordReview& operator=(const FLiveCoreWarlordReview&) = delete;
     bool Begin(FLiveCoreSession& Session, const FString& Endpoint);
     bool IsOpen() const { return Reviewed.IsValid(); }
     const FString& GetEndpoint() const { return ReviewedEndpoint; }
-    void Cancel() { Reviewed.Reset(); ReviewedEndpoint.Reset(); }
+    ELayout GetLayout() const { return Layout; }
+    bool SelectLayout(ELayout Choice);
+    void Cancel() { Reviewed.Reset(); ReviewedEndpoint.Reset(); Layout = ELayout::B; }
+    // True consumes the current review and begins creation. Acceptance still requires Core.
+    bool Confirm(FLiveCoreSession& Current);
     void Confirm();
 
 private:
+    bool Matches(const FLiveCoreSession& Current) const;
+    ELayout Layout = ELayout::B;
     TWeakPtr<FLiveCoreSession> Reviewed;
     FString ReviewedEndpoint;
     uint64 ReviewedGeneration = 0;
@@ -1445,6 +1455,7 @@ private:
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FLiveCoreReturnPanelTest;
+    friend class FLiveCoreWarlordPanelTest;
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
     friend struct FLiveCoreChargeDeclineTestAccess;
@@ -1465,7 +1476,7 @@ private:
     void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false, bool bDeclineSchemaError = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
         const FString& Body, bool bMutation, FReadReply&& OnReply, bool bOptionalHistory = false);
-    enum class ECreatePreset { Canonical, TwoWarlords };
+    enum class ECreatePreset { Canonical, TwoWarlordsB, TwoWarlordsC };
     bool CanCreateSession() const;
     void BeginCreation(const FString& Endpoint, ECreatePreset Preset);
     void PostCreation(ECreatePreset Preset);

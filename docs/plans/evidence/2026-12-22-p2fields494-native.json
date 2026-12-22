@@ -1,0 +1,195 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "bb7b11906835521988b2cfab4786046072e8e50b",
+  "criteria": "edc7b0dfed9804a70439624e4346dbe51d34d814",
+  "runtimeSource": "83c0a8139f7a883d71055490e045762ad372ff63",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009902342,
+    "executableSha256": "f3d0cf6d3918dab7cbe94ca9bd429ea670a5f33bbfce38b0f16e3fdce709dd31",
+    "inventory": {
+      "privatePath": ".local/development/p2fields494-outside-copy.json",
+      "sha256": "6d6f1ded3cbed026be42c37a9457cc49215e868021386ba4761da2060f21b9de"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2fields494-package-result.json",
+      "sha256": "e9e66f33ad7747c006e3eb2c24b5309562eea04ca41ee6d72cf08fa5ac38d6f2"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T120720Z-cb949f36/uat-stdout.log",
+      "sha256": "9ccc14f7ad161a6e582e1b2625ebfe529da8ba961dae386c33e9d981dd3bee80"
+    },
+    "startedUtc": "2026-12-22T12:07:20.6844209Z",
+    "finishedUtc": "2026-12-22T12:11:03.3897080Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2fields494-offline.json",
+    "sha256": "64fe080521f2eac16b08079ef7dfcef22149e009c73bcc34e030a7fd8052ed53"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T121249Z-14bd50568ad2408fa385ad0fdadc9780/result.json",
+        "sha256": "7050a2e50d62d5805448ebb30055315fb5527a9cd877962002de2e8725b8a23f"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T121300Z-29dfba87cea14223b0ed03056d68d696/result.json",
+        "sha256": "217fb6026ebdcab1fb65221ad011c505f10ddb9f6379117c02649bf7eff381be"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T121301Z-0f4351a4b88a450281ec37474a1ac1e6/receipt.json",
+        "sha256": "6a2289b2a56b92f316697e8c272856c5940ddb0a354916ee146d0001e139bb1c"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 360,
+      "report": {
+        "privatePath": ".local/development/p2fields494-unit-20261222T121109Z/result.json",
+        "sha256": "c1dfd5d7be9c22fe80ecf99aa91f4a0cf51210efe5466221141c44966c0eb2f4"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T121343Z-a0b3883cf07b4e6bb0336b983759d192/result.json",
+        "sha256": "0f0446b95f3c65f35ef9b7acac920f935cef1e7f8ca0a0ba639f1471f2a2df27"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2fields494-attach-result.json",
+        "sha256": "249367f48566dead48703048d4065e536b163b179d05b94a56077247afd37a4f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T121332Z-d22799f756924d9e963ffdbe99d044cd/receipt.json",
+        "sha256": "96a06f80e3c7bd2469a227e2f5be6b708dd1bda29d03633695a2c563fac6586f"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T121403Z-215fd1ce8b3e4bbebd3a820dcf64990b/result.json",
+        "sha256": "dabd61d593306f6a093bb1f7e80fe29fa188804981d64d4789c5ad6afc2477e0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T121404Z-19b91697d9bc4ffaae248f41a7560934/receipt.json",
+        "sha256": "de1d47dc314a7331f984d2a103879bae9c6b1d14dd6d4313aa21211151a9de81"
+      }
+    },
+    "Fields494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p2fields494-ingress-20261222T121453Z/result.json",
+        "sha256": "79b53d73afd2d4cebf755f823bbb248eccd40de7c4590185007c9921bc821e5b"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed four setup choices on Layout C and stopped at the unanswered deployment offer for B.",
+      "viewCheck": {
+        "privatePath": ".local/development/p2fields494-real-recovery-check.json",
+        "sha256": "6eef004ab9f87dbbd3cde1928b1a4be343e3ab11a278ffde9fa3b2ae8e7985a7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T121441Z-6fe944ab8a88479aa12e12209860a51f/receipt.json",
+        "sha256": "387eb19afd5aa7a6a9c12e727ef7f42f691ca72376ac13863f964e54d86582b9"
+      }
+    },
+    "Template": {
+      "passed": 10,
+      "report": {
+        "privatePath": ".local/development/p2fields494-template-tests.json",
+        "sha256": "b968e4e8d2fcedb779dedf46ba447d69ee7dc4c3298ce87285e2981618b0e9cd"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1260,
+    "report": {
+      "privatePath": ".local/development/p2fields494-verifier.json",
+      "sha256": "943a4983a2f3304e13c0e8219ba1c1f58cbae7a178116143710b2073778f3cc7"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1894,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2fields494-code.md",
+      "sha256": "e09e7dc3442b949c24943f157b084f81007be10f8f48287c18bdabebd0e5621f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2fields494-req.md",
+      "sha256": "0ce69b7ff551324a908e989f4c75f54657fccdbe5294975e8efb88eae1455c91"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-warlord-fields-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with opt-in Core 49.4.0. Two Warlords only. Stop before selecting or placing a unit. No custom armies, additional mission pairs, deployment changes or Linux verification.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T121301Z-0f4351a4b88a450281ec37474a1ac1e6/stderr.log",
+        "sha256": "4089c4539041001ee7fda01cb6edc105d15c634889b02b012a8566fe49887e82"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T121332Z-d22799f756924d9e963ffdbe99d044cd/stderr.log",
+        "sha256": "9eb7137eb62006a7b896e6c4259ed98135ec177275c6442f45fce13831697436"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T121404Z-19b91697d9bc4ffaae248f41a7560934/stderr.log",
+        "sha256": "c9fd3aeb800c65f9cb5262ad0780c96f653a63ad9102827006e6d32e7cff5152"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T121441Z-6fe944ab8a88479aa12e12209860a51f/stderr.log",
+      "sha256": "7de51b6f9b1fb0af2e07aaafeafd5be69dd21790701e09a7370499928439b9b7"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

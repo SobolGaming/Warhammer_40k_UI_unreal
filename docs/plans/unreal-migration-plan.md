@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 657, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 660, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-PRESET2 — Choose a second battlefield in Two Warlords
+
+[PR #168](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/168) merged at 2026-12-22 12:06:16 UTC as `bb7b11906835521988b2cfab4786046072e8e50b`. Branch `codex/p2-warlord-fields-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Keep Layout B as the default for Two Warlords. Offer Layout C from the same Core mission pack before confirmation. Show the chosen battlefield with the roster and endpoint. Keep the selection local and reset after cancellation.
+- [x] Build both strict setup templates from the pinned public Core configuration. Bind each to its own verified bytes. Keep per-game identity and seed out of the templates. Preserve ordinary Create, the original Layout B game and the default Core version.
+- [x] Confirm C once and use the battlefield supplied by Core. Prevent stale confirmation and carry both players through choosing secondary missions and reserves to B’s first deployment request.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Check both template files, offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and a separate live Layout C game.
+- [x] **P2-PRESET2-V1 — Choose a battlefield.** [Launch a fresh game](../development/p2-warlord-fields-494.md#dedicated-game). Check B, choose C and cancel without creating a game. Reopen on B, select C again and confirm once. Check both initial views before making the first choice.
+- [x] **P2-PRESET2-V2 — Reach deployment.** Use both players to choose Fixed and no reserves. Inspect Layout C and verify the curtains, the first unanswered deployment request for B and [both histories](../development/p2-warlord-fields-494.md#p2-preset2-v2--reach-deployment).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p2-warlord-fields-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Two Warlords only. Stop before selecting or placing a unit. No custom armies, additional mission pairs, deployment changes or Linux verification.
+
+### Windows verification
+
+[PR #169](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/169) uses runtime `83c0a8139f7a883d71055490e045762ad372ff63` on Windows x64 with UE 5.8.3. Codex verified [all 1894 automated checks and both independent reviews](evidence/2026-12-22-p2fields494-native.json) on 2026-12-22 UTC. PASS - Unreal created the local game, checked both views, completed four setup choices on Layout C and stopped at the unanswered deployment offer for B. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,902,342 bytes. The executable SHA-256 is `f3d0cf6d3918dab7cbe94ca9bd429ea670a5f33bbfce38b0f16e3fdce709dd31`. After the [dedicated game setup](../development/p2-warlord-fields-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2fields494\83c0a81\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P2-PRESET2-V1 and P2-PRESET2-V2 passed](evidence/2026-12-22-p2fields494-visible.json) using Computer Use from 12:16:26 to 12:18:33 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `83c0a81` at checkpoint `b60dd89` with a separate Core 49.4.0 host. At compact size the 49.4.0 preview showed Player A, the server, both 315-point Fulgrim rosters and their primary missions. Layout B showed A north and B south. Layout C showed A west and B east. Cancel returned to Create and Open with no session or POST. Reopening restored B. Confirming C once created one game. Both initial player views passed before A acted. Both players chose Fixed with Assassination and Bring It Down, then finished reserve declarations without assigning a unit. All four decisions returned HTTP 200. Five handoffs hid the private view. The central objective tooltip showed Layout 3 at (26.090, 32.690) inches. Both Warlords remained unplaced with 16 wounds each. Both players had 0 CP and 0 VP. A waited and B’s unanswered Fulgrim deployment choice survived the handoff. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 26 screenshots. No owner retest is required.
 
 ## P5-MATRIX4 — Follow split fire through both targets and the start of round three
 

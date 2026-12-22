@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "bb7b11906835521988b2cfab4786046072e8e50b",
+  "criteria": "edc7b0dfed9804a70439624e4346dbe51d34d814",
+  "runtimeSource": "83c0a8139f7a883d71055490e045762ad372ff63",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009902342,
+    "executableSha256": "f3d0cf6d3918dab7cbe94ca9bd429ea670a5f33bbfce38b0f16e3fdce709dd31",
+    "inventory": {
+      "privatePath": ".local/development/p2fields494-outside-copy.json",
+      "sha256": "6d6f1ded3cbed026be42c37a9457cc49215e868021386ba4761da2060f21b9de"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2fields494-package-result.json",
+      "sha256": "e9e66f33ad7747c006e3eb2c24b5309562eea04ca41ee6d72cf08fa5ac38d6f2"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b60dd8963c534bdfa3eaa0432c8a53bd69e4851d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2fields494-visible-20261222T121626Z-232e140641d14b718ee1f69274fe0ba0/result.json",
+    "sha256": "2e70ae37b17212c5e17909d13db350291237e125aceed11253bde07e7a8fc36c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T12:16:26.0858764Z",
+    "finishedUtc": "2026-12-22T12:18:33.5672104Z",
+    "gameLifetimeSeconds": 125.2673285,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 26,
+    "index": {
+      "privatePath": ".local/development/p2fields494-visible-captures/index.json",
+      "sha256": "730127f7d570eb16b504750df6a4f242e2b05f77cdb022fd57782ff056497694"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2fields494-screen-verify.json",
+    "sha256": "7b2f1a019889cee10c70bafadecd4cd46186769193ae279d66759af2a679c90b"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2fields494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T12:18:34.6381013Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p2fields494-visible-20261222T121626Z-232e140641d14b718ee1f69274fe0ba0/native.log",
+    "sha256": "8bb75c014dfb4aee8a1234676bad43637d7b64d2befb13e5b594d236fe4a68a3"
+  },
+  "closeMarkers": 1,
+  "cancelBeforeCreation": {
+    "privatePath": ".local/development/p2fields494-cancel.json",
+    "sha256": "f286232f691ffbc98980d377deea15167ec1e109ff987b1a06c9fb7d518e6d4e"
+  },
+  "verifiedBeforeCreation": "2026-12-22T12:16:48.570398+00:00",
+  "createPOSTs": 1,
+  "adminStartAndPlayerPOSTs": 5,
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261222T121614Z-68171c010b264633a71a38351b32e1c1/stderr.log",
+    "sha256": "cbeeaabe3d30b20a0e958d718cdf7508aca2447dc06a663ab6132fab0987d59e"
+  },
+  "P2-PRESET2-V1": "At compact size the 49.4.0 preview showed Player A, the server, both 315-point Fulgrim rosters and their primary missions. Layout B showed A north and B south. Layout C showed A west and B east. Cancel returned to Create and Open with no session or POST. Reopening restored B. Confirming C once created one game. Both initial player views passed before A acted.",
+  "P2-PRESET2-V2": "Both players chose Fixed with Assassination and Bring It Down, then finished reserve declarations without assigning a unit. All four decisions returned HTTP 200. Five handoffs hid the private view. The central objective tooltip showed Layout 3 at (26.090, 32.690) inches. Both Warlords remained unplaced with 16 wounds each. Both players had 0 CP and 0 VP. A waited and B’s unanswered Fulgrim deployment choice survived the handoff.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. Two Warlords only. Stop before selecting or placing a unit. No custom armies, additional mission pairs, deployment changes or Linux verification."
+}

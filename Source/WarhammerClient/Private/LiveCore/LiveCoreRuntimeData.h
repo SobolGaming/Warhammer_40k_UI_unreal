@@ -16,9 +16,11 @@ FString CanonicalSessionCreatePath();
 // always supplies CanonicalSessionCreatePath.
 bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
 
-// Opt-in Core 49.4.0 preset. The staged template contains neither per-game
-// field. This reader adds a fresh private seed under the same safeguards as
-// the canonical reader. The caller must check the profile and set game_id.
+// Opt-in Core 49.4.0 layouts B and C. The staged templates contain neither
+// per-game field. The filename selects one exact layout and checksum. This
+// reader adds a fresh private seed under the same safeguards as the canonical
+// reader. The caller must check the profile and set game_id.
 FString WarlordSessionCreatePath();
+FString WarlordCSessionCreatePath();
 bool ReadWarlordSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
 }

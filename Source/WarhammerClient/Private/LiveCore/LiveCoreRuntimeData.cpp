@@ -17,38 +17,44 @@ FString CanonicalSessionCreatePath()
         TEXT("RuntimeData/Core/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/session-create.json"));
 }
 
-FString WarlordSessionCreatePath()
-{
-    return FPaths::Combine(FPaths::ProjectContentDir(),
-        TEXT("RuntimeData/Core/743670faed17002c2dfbb846c682e4aa34f8c23e/warlord-template.json"));
-}
-
 namespace
 {
-enum class ECreateSource { Canonical, Warlord };
+constexpr TCHAR WarlordFolder[] = TEXT("RuntimeData/Core/743670faed17002c2dfbb846c682e4aa34f8c23e");
+constexpr TCHAR WarlordBFile[] = TEXT("warlord-template.json");
+constexpr TCHAR WarlordCFile[] = TEXT("warlord-c-template.json");
 
-bool ReadPinnedCreate(ECreateSource Source, const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
+struct FCreatePin
+{
+    int32 Bytes;
+    const TCHAR* Hash;
+    const TCHAR* WarlordLayout;
+};
+
+constexpr FCreatePin CanonicalPin{225070, TEXT("73385BBA0A5F3D6A201C59AAB03F741AC7C7D22B"), nullptr};
+constexpr FCreatePin WarlordBPin{989670, TEXT("24CD5F6C804CE819C3E53C0B81D40908B0D36582"),
+    TEXT("purge-the-foe-vs-disruption-layout-2")};
+constexpr FCreatePin WarlordCPin{998917, TEXT("6C2FC695C486C29668D1FD20D706E75BA4D2D33F"),
+    TEXT("purge-the-foe-vs-disruption-layout-3")};
+
+bool ReadPinnedCreate(const FCreatePin& Pin, const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
 {
     OutPayload.Reset();
-    const bool bWarlord = Source == ECreateSource::Warlord;
-    const int32 ExpectedBytes = bWarlord ? 989670 : 225070;
-    const TCHAR* ExpectedHash = bWarlord ? TEXT("24CD5F6C804CE819C3E53C0B81D40908B0D36582")
-                                         : TEXT("73385BBA0A5F3D6A201C59AAB03F741AC7C7D22B");
+    const bool bWarlord = Pin.WarlordLayout != nullptr;
     const TCHAR* ChecksumError = bWarlord ? TEXT("Warlord template checksum differs from the pinned Core 49.4.0 preset.")
         : TEXT("Canonical session-create fixture checksum differs from the selected Core fixture.");
     const TCHAR* InvalidPayload = bWarlord ? TEXT("Invalid Warlord template.") : TEXT("Invalid canonical session-create payload.");
     const int64 FileBytes = IFileManager::Get().FileSize(*Path);
     if (FileBytes < 0)
     { OutError = TEXT("Required runtime session-create data is missing or unreadable."); return false; }
-    if (FileBytes != ExpectedBytes)
+    if (FileBytes != Pin.Bytes)
     { OutError = ChecksumError; return false; }
     TArray<uint8> Bytes;
     if (!FFileHelper::LoadFileToArray(Bytes, *Path))
     { OutError = TEXT("Required runtime session-create data is missing or unreadable."); return false; }
     // The installed Windows SHA256 hook asserts. Keep the portable checksum
     // for consistency and verify the profile separately at session creation.
-    if (Bytes.Num() != ExpectedBytes || !FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num()).ToString().Equals(
-        ExpectedHash, ESearchCase::IgnoreCase))
+    if (Bytes.Num() != Pin.Bytes || !FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num()).ToString().Equals(
+        Pin.Hash, ESearchCase::IgnoreCase))
     { OutError = ChecksumError; return false; }
     const FUTF8ToTCHAR Decoded(reinterpret_cast<const ANSICHAR*>(Bytes.GetData()), Bytes.Num());
     const FString Text(Decoded.Length(), Decoded.Get());
@@ -65,8 +71,18 @@ bool ReadPinnedCreate(ECreateSource Source, const FString& Path, TSharedPtr<FJso
         !Schema.Equals(TEXT("session-create-v6-numerical-identity"), ESearchCase::CaseSensitive) ||
         !Candidate->TryGetObjectField(TEXT("config"), Config) || !Config || !Config->IsValid())
     { OutError = InvalidPayload; return false; }
-    if (bWarlord && ((*Config)->HasField(TEXT("private_rng_seed")) || (*Config)->HasField(TEXT("game_id"))))
-    { OutError = InvalidPayload; return false; }
+    if (bWarlord)
+    {
+        const TSharedPtr<FJsonObject>* Mission = nullptr;
+        FString Terrain, Battlefield;
+        if ((*Config)->HasField(TEXT("private_rng_seed")) || (*Config)->HasField(TEXT("game_id")) ||
+            !(*Config)->TryGetObjectField(TEXT("mission_setup"), Mission) || !Mission || !Mission->IsValid() ||
+            !(*Mission)->TryGetStringField(TEXT("terrain_layout_id"), Terrain) ||
+            !(*Mission)->TryGetStringField(TEXT("battlefield_layout_id"), Battlefield) ||
+            !Terrain.Equals(Pin.WarlordLayout, ESearchCase::CaseSensitive) ||
+            !Battlefield.Equals(Pin.WarlordLayout, ESearchCase::CaseSensitive))
+        { OutError = InvalidPayload; return false; }
+    }
     // Create independent cryptographic randomness for each privileged create
     // payload. Never derive it from game_id, display it, or retain it in state.
     auto Crypto = IPlatformCrypto::Get().CreateContext();
@@ -85,11 +101,28 @@ bool ReadPinnedCreate(ECreateSource Source, const FString& Path, TSharedPtr<FJso
 
 bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
 {
-    return ReadPinnedCreate(ECreateSource::Canonical, Path, OutPayload, OutError);
+    return ReadPinnedCreate(CanonicalPin, Path, OutPayload, OutError);
+}
+
+FString WarlordSessionCreatePath()
+{
+    return FPaths::Combine(FPaths::ProjectContentDir(), WarlordFolder, WarlordBFile);
+}
+
+FString WarlordCSessionCreatePath()
+{
+    return FPaths::Combine(FPaths::ProjectContentDir(), WarlordFolder, WarlordCFile);
 }
 
 bool ReadWarlordSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
 {
-    return ReadPinnedCreate(ECreateSource::Warlord, Path, OutPayload, OutError);
+    const FString Filename = FPaths::GetCleanFilename(Path);
+    if (Filename.Equals(WarlordBFile, ESearchCase::CaseSensitive))
+    { return ReadPinnedCreate(WarlordBPin, Path, OutPayload, OutError); }
+    if (Filename.Equals(WarlordCFile, ESearchCase::CaseSensitive))
+    { return ReadPinnedCreate(WarlordCPin, Path, OutPayload, OutError); }
+    OutPayload.Reset();
+    OutError = TEXT("Unknown Warlord template filename.");
+    return false;
 }
 }

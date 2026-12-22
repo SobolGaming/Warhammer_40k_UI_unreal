@@ -422,6 +422,7 @@ bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
         Access::BlockRequests(Client.Get(), Attempts);
         TestFalse(TEXT("Preset requires one explicit 49.4 player profile"), Client->CanCreateWarlords());
         TestFalse(TEXT("No review on a different profile"), Review.Begin(Client.Get(), Endpoint));
+        TestFalse(TEXT("Layout C needs a current player review"), Review.SelectLayout(FLiveCoreWarlordReview::ELayout::C));
         Client->CreateWarlordsAndStart(Endpoint);
         TestTrue(TEXT("No fallback to canonical creation"), Attempts == 0 && Access::CredentialsCleared(Client.Get()));
     }
@@ -448,6 +449,7 @@ bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
         const auto Guarded = MakeShared<FLiveCoreSession>(OptIn);
         Access::BlockRequests(Guarded.Get(), Attempts);
         TestTrue(TEXT("Open review before the state changes"), Review.Begin(Guarded.Get(), Endpoint));
+        TestTrue(TEXT("Choose C before the state changes"), Review.SelectLayout(FLiveCoreWarlordReview::ELayout::C));
         auto& State = Access::MutableState(Guarded.Get());
         if (Case == 0) { State.bBusy = true; }
         if (Case == 1) { State.bUnknown = true; }
@@ -461,6 +463,62 @@ bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
         TestTrue(TEXT("Unavailable preset rejects stale and direct starts"), !Guarded->CanCreateWarlords() &&
             !Review.IsOpen() && Attempts == 0 && Access::CredentialsCleared(Guarded.Get()));
         if (Case == 4) { TestTrue(TEXT("Pending command is untouched"), Access::HasExactRetainedCommand(Guarded.Get())); }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlordLayoutTest,
+    "Warhammer.LiveCore.Unit.Creation.WarlordLayout", CreationFlags)
+bool FLiveCoreWarlordLayoutTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    using ELayout = FLiveCoreWarlordReview::ELayout;
+    FScopedOpenCredentials Credentials;
+    AddInfo(TEXT("Real runtime data with synthetic catalog replies. No HTTP or request body inspection."));
+    const TCHAR* Endpoint = TEXT("http://127.0.0.1:8765");
+    const TCHAR* OptIn = TEXT("-WarhammerCoreVersion=49.4.0");
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto First = MakeShared<FLiveCoreSession>(OptIn);
+    const auto Second = MakeShared<FLiveCoreSession>(OptIn);
+    Access::HoldRequests(First.Get(), Attempts);
+    Access::HoldRequests(Second.Get(), Attempts);
+    Second->InitializeEndpoint(Endpoint);
+    FLiveCoreWarlordReview Review;
+    TestTrue(TEXT("Switching both ways and cancelling are local"), Review.Begin(First.Get(), Endpoint) &&
+        Review.GetLayout() == ELayout::B && Review.SelectLayout(ELayout::C) && Review.GetLayout() == ELayout::C &&
+        Review.SelectLayout(ELayout::B) && Review.GetLayout() == ELayout::B && Review.SelectLayout(ELayout::C));
+    Review.Cancel();
+    TestTrue(TEXT("Cancellation retires C and its confirmation"), !Review.Confirm(First.Get()) &&
+        Review.GetLayout() == ELayout::B && !Review.IsOpen() && Review.GetEndpoint().IsEmpty());
+    TestTrue(TEXT("Cannot confirm into another session at the same endpoint"),
+        Review.Begin(First.Get(), Endpoint) && Review.GetLayout() == ELayout::B && Review.SelectLayout(ELayout::C) &&
+        Second->CanCreateWarlords() && !Review.Confirm(Second.Get()) && !Review.Confirm(First.Get()));
+    TestTrue(TEXT("Unknown layouts never fall back to B"), Review.Begin(First.Get(), Endpoint) &&
+        !Review.SelectLayout(static_cast<ELayout>(255)) && !Review.Confirm(First.Get()));
+    FLiveCoreWarlordReview Newer;
+    TestTrue(TEXT("Only the latest review of this session can be confirmed"),
+        Review.Begin(First.Get(), Endpoint) && Review.SelectLayout(ELayout::C) &&
+        Newer.Begin(First.Get(), Endpoint) && !Review.Confirm(First.Get()) && Newer.GetLayout() == ELayout::B);
+    Newer.Cancel();
+    TestTrue(TEXT("No credentials or requests during local review"),
+        Access::CredentialsCleared(First.Get()) && Access::CredentialsCleared(Second.Get()) && Attempts.IsEmpty());
+
+    for (const bool bC : {true, false})
+    {
+        auto& Client = bC ? First.Get() : Second.Get();
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Only the reviewed choice dispatches one catalog read"),
+            Review.Begin(Client, Endpoint) && Review.GetLayout() == ELayout::B &&
+            (!bC || Review.SelectLayout(ELayout::C)) && Attempts.IsEmpty() && Review.Confirm(Client) &&
+            !Review.Confirm(Client) && !Review.IsOpen() && Review.GetLayout() == ELayout::B &&
+            Attempts.Num() == 1 && Attempts[0].Verb == TEXT("GET") && Attempts[0].Path == TEXT("/rules-catalog")))
+        { return false; }
+        TestTrue(TEXT("An in-flight layout cannot change before the privileged create"),
+            !Review.SelectLayout(ELayout::B) && !Review.Begin(Client, Endpoint) &&
+            Access::Respond(Client, 200, TEXT("{}")) && Attempts.Num() == 2 &&
+            Attempts[1].Verb == TEXT("POST") && Attempts[1].Path == TEXT("/sessions") &&
+            Attempts[1].bAdministrator && Attempts[1].bMutation &&
+            Client.GetState().Status.Contains(bC ? TEXT("Layout C") : TEXT("Layout B")));
     }
     return true;
 }

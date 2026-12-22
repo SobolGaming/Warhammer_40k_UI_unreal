@@ -68,7 +68,7 @@ def opening(view, status):
         check_missions(req, view["game_id"])
 
 
-def board(view, after):
+def board(view, *, placed, revealed):
     rows, cards = view["battlefield_view"]["authoritative"]["models_by_id"], view["model_display_by_id"]
     require(set(rows) == set(cards) == set(pledge.MODELS.values()), "wrong Warlord inventory")
     for player, model in pledge.MODELS.items():
@@ -76,15 +76,15 @@ def board(view, after):
         unit = pledge.UNITS[player]
         require(row["state_context"] == dict(reserve_kind=None, transport_unit_instance_id=None),
                 "unexpected reserve or transport")
-        if not after:
+        if not placed:
             require(row["model_instance_id"] == card["model_instance_id"] == model and row["entity_kind"] == "model"
                     and row["owner_player_id"] == player and row["unit_instance_id"] == card["unit_instance_id"] == unit
-                    and row["rules_unit_instance_id"] == (unit if player == view["viewer_player_id"] else None)
+                    and row["rules_unit_instance_id"] == (unit if revealed or player == view["viewer_player_id"] else None)
                     and row["state"] == "undeployed" and row["pose"] is None and card["datasheet_id"] == "000004077"
                     and card["visible_status"] == "visible"
                     and all(type(card[k]) is int and card[k] == 16 for k in ("starting_wounds", "wounds_remaining")),
-                    "wrong initial Fulgrim, wounds or placement")
-    if after:
+                    "wrong undeployed Fulgrim, wounds or placement")
+    if placed:
         pledge.check_board(view)
     else:
         vp = [dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS]
@@ -95,7 +95,7 @@ def board(view, after):
             "unexpected CP before the pledge")
 
 
-def snapshot(session, viewer, *, after):
+def projection(session, viewer, *, battle_round):
     meta = fresh.get(viewer, f"/sessions/{session}")
     ow.metadata(meta, session, viewer)
     scope = dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
@@ -111,22 +111,32 @@ def snapshot(session, viewer, *, after):
             and data["projection_state_hash"] == view["projection_state_hash"] == meta["projection_state_hash"]
             and view["projection_schema"] == "game-view-v14-viewer-identities" and view["viewer_role"] == "player"
             and view["viewer_player_id"] == viewer and view["player_ids"] == list(PLAYERS)
-            and type(view["battle_round"]) is int and view["battle_round"] == int(after)
+            and type(view["battle_round"]) is int and view["battle_round"] == battle_round
             and view["nested_interaction_requests"] == [], "stale projection, wrong viewer or round")
+    return meta, view
+
+
+def checkpoint(meta, view):
+    return dict(viewer=view["viewer_player_id"], revision=meta["session_revision"], cursor=meta["event_cursor"],
+                projection=view["projection_state_hash"], decision=digest(fresh.decision(view["pending_decision"])),
+                mission=digest(view["mission_setup"]))
+
+
+def snapshot(session, viewer, *, after):
+    meta, view = projection(session, viewer, battle_round=int(after))
     mission, req = view["mission_setup"], view["pending_decision"]
     fields(mission, dict(terrain_layout_id=pledge.LAYOUT, mission_pool_entry_id="mission-" + pledge.LAYOUT,
                          attacker_player_id=A, defender_player_id=B), "wrong mission")
     choices = [dict(choice, selected=True, hidden=False) for choice in REVEAL] if after else []
     require(digest(view["public_secondary_mission_choices"]) == digest(choices), "wrong visible secondaries")
-    board(view, after)
+    board(view, placed=after, revealed=after)
     if after:
         require(view["stage"] == "battle" and view["current_setup_step"] is None
                 and view["current_battle_phase"] == "command" and view["active_player_id"] == A, "wrong phase")
         pledge.check_quantity(SimpleNamespace(view=view, request=req, meta=meta))
     else:
         opening(view, meta["lifecycle_status"])
-    return dict(viewer=viewer, revision=revision, cursor=cursor, projection=view["projection_state_hash"],
-                decision=digest(fresh.decision(req)), mission=digest(mission)), view
+    return checkpoint(meta, view), view
 
 
 def take(queue, kind):
@@ -178,7 +188,7 @@ def deployment(queue, actor, selection, selected, record, view):
             and entry["source_step"] == DEPLOY and matches(entry["pose"], pose), "wrong model transition")
 
 
-def check_events(events, old, view):
+def check_events(events, old, view, *, until_deployment=False):
     # Automatic setup work can appear between these milestones. Both secret
     # decisions and their acknowledgements belong only to the owning viewer.
     tracked = {"decision_requested", "decision_recorded", "secondary_mission_choice_recorded",
@@ -238,6 +248,12 @@ def check_events(events, old, view):
     fields(take(queue, "reserve_declarations_completed"), dict(who, **source(reserve)), "wrong reserve completion")
     fields(take(queue, "battle_formations_revealed"), dict(game_id=game, player_ids=list(PLAYERS), setup_step=FORMATIONS,
            reserve_states=[], transport_cargo_states=[]), "wrong formations")
+    if until_deployment:
+        issued = take(queue, "decision_requested")
+        require(not queue and events[-1]["event_type"] == "decision_requested" and pledge.co.fight.distinct(keys)
+                and digest(issued) == digest(fresh.decision(view["pending_decision"])),
+                "expected B's first deployment request with no selection or placement")
+        return
     for actor in (B, A):
         selection = decision(actor, SELECT, "deploy:" + pledge.UNITS[actor])
         selected = take(queue, "deployment_unit_selected")
@@ -254,21 +270,21 @@ def check_events(events, old, view):
             "expected an unanswered pledge immediately after sequencing")
 
 
-def prepare():
-    session = os.environ.get(VARIABLE)
+def prepare(*, variable=VARIABLE, reader=snapshot):
+    session = os.environ.get(variable)
     if session is None:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             session = getpass.getpass("Disposable Unreal session ID (private): ")
     require(re.fullmatch(fresh.SESSION, session), "expected a disposable Unreal session")
-    baseline = {viewer: snapshot(session, viewer, after=False)[0] for viewer in PLAYERS}
+    baseline = {viewer: reader(session, viewer, after=False)[0] for viewer in PLAYERS}
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 
-def verify(saved):
+def verify(saved, *, variable=VARIABLE, reader=snapshot, until_deployment=False):
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(fresh.SESSION, session)
-            and os.environ.get(VARIABLE, session) == session and saved["version"] == ow.VERSION
+            and os.environ.get(variable, session) == session and saved["version"] == ow.VERSION
             and saved["build"] == ow.BUILD and set(baseline) == set(PLAYERS), "mismatched receipt")
     hashes = ("decision", "projection", "mission")
     for viewer, old in baseline.items():
@@ -277,43 +293,52 @@ def verify(saved):
                 and old["cursor"].strip() and len(old["cursor"]) <= 2048
                 and all(re.fullmatch(fresh.SHA, old[k]) for k in hashes), "invalid viewer receipt")
     for viewer, old in baseline.items():
-        current, view = snapshot(session, viewer, after=True)
+        current, view = reader(session, viewer, after=True)
         require(0 < current["revision"] - old["revision"] <= 500 and current["projection"] != old["projection"]
                 and current["mission"] == old["mission"], "stale projection or changed mission")
         # Only the original viewer cursor can prove this short interval. Reject
         # expiry, gaps and pagination instead of silently resetting the baseline.
         events = fresh.history(session, viewer, old, current, view)
-        check_events(events, old, view)
+        check_events(events, old, view, until_deployment=until_deployment)
 
 
-def main(argv=None):
-    parser = fresh.PrivateParser(description=__doc__, allow_abbrev=False)
+def main(argv=None, *, fields_reader=None):
+    # Keep the two read-only checks on separate receipt and session inputs.
+    if fields_reader:
+        prefix, variable, reader = "p2fields494", "WH_P2FIELDS494_DISPOSABLE_SESSION", fields_reader
+    else:
+        prefix, variable, reader = "p2warlord494", VARIABLE, snapshot
+    parser = fresh.PrivateParser(description=reader.__doc__ or __doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args(argv)
     path = args.prepare or args.verify
-    require(path.is_absolute() and re.fullmatch(r"p2warlord494-[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"-[0-9a-f]{32}\.json", path.name)
             and path.parent == LOCAL == LOCAL.resolve() and path.resolve() == path, "invalid private receipt path")
     for key in fresh.TOKENS.values():
         token = os.environ.get(key, "")
         require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid credentials")
     if args.prepare:
         require(not path.exists(), "receipt already exists")
-        saved = prepare()
+        saved = prepare(variable=variable, reader=reader)
         with path.open("x", encoding="utf-8") as stream:
             json.dump(saved, stream, allow_nan=False)
         print("Recorded both player views before A's first choice.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS - both histories confirm nine decisions, Fixed missions, no reserves, both Warlords "
-              "at 16 wounds, 0 CP and 0 VP each, and A's unanswered pledge.")
+        verify(json.loads(path.read_bytes()), variable=variable, reader=reader, until_deployment=bool(fields_reader))
+        if fields_reader:
+            print("PASS - Layout C, four decisions, Fixed missions and no reserves. Both histories end at "
+                  "B's unanswered deployment selection with two unplaced Warlords, 16 wounds, 0 CP and 0 VP each.")
+        else:
+            print("PASS - both histories confirm nine decisions, Fixed missions, no reserves, both Warlords "
+                  "at 16 wounds, 0 CP and 0 VP each, and A's unanswered pledge.")
 
 
-def run(argv=None):
+def run(argv=None, *, fields_reader=None):
     try:
-        main(argv)
+        main(argv, fields_reader=fields_reader)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, IndexError,
             EOFError, getpass.GetPassWarning, RuntimeError, OverflowError) as error:
         raise SystemExit(f"P2 Two Warlords failed - {type(error).__name__}") from None

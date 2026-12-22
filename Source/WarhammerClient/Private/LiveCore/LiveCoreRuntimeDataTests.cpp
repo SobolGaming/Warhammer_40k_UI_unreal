@@ -56,24 +56,37 @@ bool FLiveCoreRuntimeFixtureTest::RunTest(const FString&)
     TestTrue(TEXT("The known public example seed is never used for the private create"),
         Seed != Published->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed")));
 
-    const FString WarlordPath = LiveCoreRuntimeData::WarlordSessionCreatePath();
-    TestTrue(TEXT("Warlords use staged project content"), WarlordPath.StartsWith(FPaths::ProjectContentDir()));
-    if (!TestTrue(TEXT("Warlords load independently from UFS"),
-        LiveCoreRuntimeData::ReadWarlordSessionCreate(WarlordPath, Payload, Error)) ||
-        !TestTrue(TEXT("Warlords support a second create"),
-        LiveCoreRuntimeData::ReadWarlordSessionCreate(WarlordPath, Second, Error))) { return false; }
-    const auto Config = Payload->GetObjectField(TEXT("config"));
-    TestFalse(TEXT("Creation supplies the game ID separately"), Config->HasField(TEXT("game_id")));
-    const FString Fresh = Config->GetStringField(TEXT("private_rng_seed"));
-    bool bValid = Fresh.Len() == 64;
-    for (TCHAR C : Fresh) { bValid &= (C >= '0' && C <= '9') || (C >= 'a' && C <= 'f'); }
-    TestTrue(TEXT("Each Warlord game has a private 32-byte seed"), bValid && Fresh != Seed &&
-        Fresh != Second->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed")));
+    for (bool bLayoutC : {false, true})
+    {
+        const FString WarlordPath = bLayoutC ? LiveCoreRuntimeData::WarlordCSessionCreatePath()
+                                             : LiveCoreRuntimeData::WarlordSessionCreatePath();
+        TestTrue(TEXT("Warlords use staged project content"), WarlordPath.StartsWith(FPaths::ProjectContentDir()));
+        TestEqual(TEXT("Each Warlord layout has its own template"), FPaths::GetCleanFilename(WarlordPath),
+            FString(bLayoutC ? TEXT("warlord-c-template.json") : TEXT("warlord-template.json")));
+        if (!TestTrue(TEXT("Warlords load independently from UFS"),
+            LiveCoreRuntimeData::ReadWarlordSessionCreate(WarlordPath, Payload, Error)) ||
+            !TestTrue(TEXT("Warlords support a second create"),
+            LiveCoreRuntimeData::ReadWarlordSessionCreate(WarlordPath, Second, Error))) { return false; }
+        TestTrue(TEXT("Successful Warlord load clears diagnostic"), Error.IsEmpty());
+        const auto Config = Payload->GetObjectField(TEXT("config"));
+        const auto Mission = Config->GetObjectField(TEXT("mission_setup"));
+        const FString Layout = bLayoutC ? TEXT("purge-the-foe-vs-disruption-layout-3") : TEXT("purge-the-foe-vs-disruption-layout-2");
+        TestEqual(TEXT("Warlord terrain matches the chosen layout"), Mission->GetStringField(TEXT("terrain_layout_id")), Layout);
+        TestEqual(TEXT("Warlord battlefield matches the chosen layout"), Mission->GetStringField(TEXT("battlefield_layout_id")), Layout);
+        TestEqual(TEXT("Warlord mission matches the chosen layout"), Mission->GetStringField(TEXT("mission_pool_entry_id")), TEXT("mission-") + Layout);
+        TestFalse(TEXT("Creation supplies the game ID separately"), Config->HasField(TEXT("game_id")));
+        const FString Fresh = Config->GetStringField(TEXT("private_rng_seed"));
+        bool bValid = Fresh.Len() == 64;
+        for (TCHAR C : Fresh) { bValid &= (C >= '0' && C <= '9') || (C >= 'a' && C <= 'f'); }
+        TestTrue(TEXT("Each Warlord game has a private 32-byte seed"), bValid && Fresh != Seed &&
+            Fresh != Second->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed")));
+        TestFalse(TEXT("Warlord bytes cannot be loaded as canonical"),
+            LiveCoreRuntimeData::ReadCanonicalSessionCreate(WarlordPath, Second, Error));
+        TestFalse(TEXT("Canonical rejection clears output"), Second.IsValid());
+    }
     TestFalse(TEXT("Canonical bytes cannot be loaded as Warlords"),
         LiveCoreRuntimeData::ReadWarlordSessionCreate(Path, Payload, Error));
-    TestFalse(TEXT("Warlord bytes cannot be loaded as canonical"),
-        LiveCoreRuntimeData::ReadCanonicalSessionCreate(WarlordPath, Second, Error));
-    TestFalse(TEXT("Cross-profile failures clear outputs"), Payload.IsValid() || Second.IsValid());
+    TestFalse(TEXT("Warlord rejection clears output"), Payload.IsValid());
     return true;
 }
 
@@ -86,9 +99,14 @@ bool FLiveCoreMissingRuntimeFixtureTest::RunTest(const FString&)
     TestFalse(TEXT("Missing runtime data is a visible local failure"), LiveCoreRuntimeData::ReadCanonicalSessionCreate(Missing, Payload, Error));
     TestFalse(TEXT("No previous payload survives a missing-data failure"), Payload.IsValid());
     TestTrue(TEXT("Missing-data diagnostic identifies runtime data"), Error.Contains(TEXT("runtime session-create data is missing or unreadable")));
-    Payload = MakeShared<FJsonObject>();
-    TestFalse(TEXT("Missing Warlord data fails locally"), LiveCoreRuntimeData::ReadWarlordSessionCreate(Missing, Payload, Error));
-    TestTrue(TEXT("A missing Warlord template discards the payload"), !Payload.IsValid() && !Error.IsEmpty());
+    for (const TCHAR* Filename : {TEXT("warlord-template.json"), TEXT("warlord-c-template.json")})
+    {
+        Payload = MakeShared<FJsonObject>();
+        Error.Reset();
+        TestFalse(TEXT("Missing Warlord data fails locally"),
+            LiveCoreRuntimeData::ReadWarlordSessionCreate(FPaths::Combine(Missing, Filename), Payload, Error));
+        TestTrue(TEXT("A missing Warlord template discards the payload"), !Payload.IsValid() && Error.Contains(TEXT("missing or unreadable")));
+    }
     return true;
 }
 
@@ -98,10 +116,15 @@ bool FLiveCoreCorruptRuntimeFixtureTest::RunTest(const FString&)
     TArray<uint8> Bytes;
     if (!TestTrue(TEXT("Load the actual runtime file for the corruption control"),
         FFileHelper::LoadFileToArray(Bytes, *LiveCoreRuntimeData::CanonicalSessionCreatePath())) || Bytes.IsEmpty()) { return false; }
-    const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(),
-        TEXT("runtime-data-corrupt-") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".json"));
-    ON_SCOPE_EXIT { TestTrue(TEXT("Remove only this test's temporary file"), IFileManager::Get().Delete(*Path, false)); };
-    if (!TestTrue(TEXT("Runtime Saved directory is writable"), IFileManager::Get().MakeDirectory(*FPaths::ProjectSavedDir(), true))) { return false; }
+    const FString Folder = FPaths::Combine(FPaths::ProjectSavedDir(),
+        TEXT("runtime-data-corrupt-") + FGuid::NewGuid().ToString(EGuidFormats::Digits));
+    if (!TestTrue(TEXT("Runtime Saved directory is writable"), IFileManager::Get().MakeDirectory(*Folder, true))) { return false; }
+    const FString Path = FPaths::Combine(Folder, TEXT("session-create.json"));
+    ON_SCOPE_EXIT
+    {
+        TestTrue(TEXT("Remove only this test's temporary file"), IFileManager::Get().Delete(*Path, false));
+        TestTrue(TEXT("Remove the empty test directory"), IFileManager::Get().DeleteDirectory(*Folder, false, false));
+    };
     // Keep the length unchanged so the portable checksum, rather than size alone,
     // must reject the actual file read. The shipped Content file is never edited.
     Bytes[Bytes.Num() / 2] ^= 1;
@@ -116,13 +139,31 @@ bool FLiveCoreCorruptRuntimeFixtureTest::RunTest(const FString&)
     TestFalse(TEXT("Truncated data also fails closed"), LiveCoreRuntimeData::ReadCanonicalSessionCreate(Path, Payload, Error));
     TestFalse(TEXT("Truncation cannot publish a payload"), Payload.IsValid());
 
-    if (!TestTrue(TEXT("Read Warlord bytes for the same-size mutation"),
-        FFileHelper::LoadFileToArray(Bytes, *LiveCoreRuntimeData::WarlordSessionCreatePath())) || Bytes.IsEmpty()) { return false; }
-    Bytes[Bytes.Num() / 2] ^= 1;
-    if (!TestTrue(TEXT("Write only the mutated copy"), FFileHelper::SaveArrayToFile(Bytes, *Path))) { return false; }
-    Payload = MakeShared<FJsonObject>();
-    TestFalse(TEXT("Changed Warlord data fails locally"), LiveCoreRuntimeData::ReadWarlordSessionCreate(Path, Payload, Error));
-    TestTrue(TEXT("Warlord checksum failure discards the payload"), !Payload.IsValid() && Error.Contains(TEXT("checksum")));
+    for (bool bLayoutC : {false, true})
+    {
+        const FString Source = bLayoutC ? LiveCoreRuntimeData::WarlordCSessionCreatePath()
+                                        : LiveCoreRuntimeData::WarlordSessionCreatePath();
+        const FString Other = bLayoutC ? LiveCoreRuntimeData::WarlordSessionCreatePath()
+                                       : LiveCoreRuntimeData::WarlordCSessionCreatePath();
+        const FString Copy = FPaths::Combine(Folder, FPaths::GetCleanFilename(Source));
+        ON_SCOPE_EXIT { TestTrue(TEXT("Remove the isolated Warlord copy"), IFileManager::Get().Delete(*Copy, false)); };
+        auto RejectCopy = [&](const TCHAR* What)
+        {
+            if (!TestTrue(TEXT("Write only the isolated Warlord copy"), FFileHelper::SaveArrayToFile(Bytes, *Copy))) { return false; }
+            Payload = MakeShared<FJsonObject>();
+            Error.Reset();
+            TestFalse(What, LiveCoreRuntimeData::ReadWarlordSessionCreate(Copy, Payload, Error));
+            return TestTrue(TEXT("Warlord checksum failure discards the payload"), !Payload.IsValid() && Error.Contains(TEXT("checksum")));
+        };
+        if (!TestTrue(TEXT("Read the other staged Warlord template"), FFileHelper::LoadFileToArray(Bytes, *Other)) ||
+            !RejectCopy(TEXT("A valid template under the other layout's filename fails locally"))) { return false; }
+        if (!TestTrue(TEXT("Read Warlord bytes for the same-size mutation"),
+            FFileHelper::LoadFileToArray(Bytes, *Source)) || Bytes.IsEmpty()) { return false; }
+        Bytes[0] = '!';
+        if (!RejectCopy(TEXT("Malformed Warlord data fails locally"))) { return false; }
+        Bytes.Pop();
+        if (!RejectCopy(TEXT("Truncated Warlord data fails locally"))) { return false; }
+    }
     return true;
 }
 

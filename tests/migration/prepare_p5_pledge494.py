@@ -49,7 +49,7 @@ def require(ok, reason):
         raise SystemExit(f"P5 Coterie pledge 49.4 failed - {reason}")
 
 
-def configuration():
+def configuration(*, layout=LAYOUT):
     # December Court's strict Warlord-only fixture and the Coterie catalog
     # composition from Core's Mercurial/Coterie scenario, with December sources.
     from warhammer40k_core.build_identity import verified_engine_build_identity
@@ -91,8 +91,8 @@ def configuration():
         armies.append(army_muster_request_from_player_army_list(
             catalog=catalog, army_list=roster, army_id=ARMY[player], player_id=player, points_source_package=prices))
     mission = MissionSetup.from_mission_pack(
-        mission_pack=current_tournament_mission_pack(), mission_pool_entry_id="mission-" + LAYOUT,
-        terrain_layout_id=LAYOUT, attacker_player_id=A, defender_player_id=B,
+        mission_pack=current_tournament_mission_pack(), mission_pool_entry_id="mission-" + layout,
+        terrain_layout_id=layout, attacker_player_id=A, defender_player_id=B,
         attacker_force_disposition_id=armies[0].force_disposition_id,
         defender_force_disposition_id=armies[1].force_disposition_id)
     return GameConfig(
