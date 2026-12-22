@@ -155,6 +155,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p2formations495-native.json) and [P2-RES495-V1 and V2](../plans/evidence/2026-12-22-p2formations495-visible.json) passed. Reproduction is optional.
+
 ## P2-RES495-V1 — Declare Strategic Reserves
 
 Use a fresh terminal with no other server on port 19159.

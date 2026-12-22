@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P2-RES495** in [PR #184](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/184) covers [Reserve declarations on Core 49.5.0](../development/p2-formations-495.md). [2048 automated checks](evidence/2026-12-22-p2formations495-native.json) passed.
+**P2-RES495** in [PR #184](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/184) covers [Reserve declarations on Core 49.5.0](../development/p2-formations-495.md). [2048 automated checks](evidence/2026-12-22-p2formations495-native.json) and [both screen checks](evidence/2026-12-22-p2formations495-visible.json) passed.
 
 **P6-PREF4** in [PR #183](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/183) covers [Export a copy of a staged Arcade profile](../development/p6-export-arcade-copy.md). [2045 automated checks](evidence/2026-12-22-p6export-native.json) and [both screen checks](evidence/2026-12-22-p6export-visible.json) passed.
 

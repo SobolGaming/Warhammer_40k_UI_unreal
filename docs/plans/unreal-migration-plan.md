@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 704, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 705, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games, and the [dedicated setup test](../development/p2-formations-495.md#dedicated-setup-test).
-- [ ] **P2-RES495-V1 — Declare Strategic Reserves.** [Start Managed](../development/p2-formations-495.md#p2-res495-v1--declare-strategic-reserves). Confirm the change from 0 to 300 points, B’s hidden state, completion, both read-only deployment views and normal shutdown.
-- [ ] **P2-RES495-V2 — Finish without a declaration.** [Start Attach](../development/p2-formations-495.md#p2-res495-v2--finish-without-a-declaration). Complete the initial reserve choice. Confirm both deployment views and server survival until its owner stops it.
+- [x] **P2-RES495-V1 — Declare Strategic Reserves.** [Start Managed](../development/p2-formations-495.md#p2-res495-v1--declare-strategic-reserves). Confirm the change from 0 to 300 points, B’s hidden state, completion, both read-only deployment views and normal shutdown.
+- [x] **P2-RES495-V2 — Finish without a declaration.** [Start Attach](../development/p2-formations-495.md#p2-res495-v2--finish-without-a-declaration). Complete the initial reserve choice. Confirm both deployment views and server survival until its owner stops it.
 
 Codex runs both Windows x64 checks on the [packaged game](../development/p2-formations-495.md). Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup. Both checks block merge. No owner retest is required. Stop before either player selects a unit to deploy. Live Deep Strike declarations, other rosters, later phases, spectators on 49.5.0 and Linux testing remain open.
 
@@ -45,6 +45,10 @@ The whole Windows x64 Development package has 50 files and 1,012,861,702 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2formations495\974ae30\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2-RES495-V1 and P2-RES495-V2 passed](evidence/2026-12-22-p2formations495-visible.json) using Computer Use from 17:32:53 to 17:36:44 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `974ae30` at checkpoint `f4697f2` with Managed and Attach Core 49.5.0 hosts. In Managed, A chose Tactical and B chose Fixed Bring It Down and Cleanse. A saw 0 of 1,000 points, Deep Strike at +0 and the vehicle at +300. One Strategic Reserves declaration left 300 points declared and only completion and Deep Strike after refresh. B saw a waiting view without reserve controls. A returned through the privacy screen to the same two options, completed once and received HTTP 200. Both refreshed views showed both public rosters and 14 unplaced models at B’s unanswered deployment choice. In Attach, A chose Fixed Assassination and Bring It Down. B chose Tactical and refreshed to a waiting view. A completed directly at zero points with HTTP 200. Both viewers saw the read-only deployment prompt and 14 unplaced models. The host logs matched the expected four player submissions in Managed and three in Attach with no deployment commands. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 38 screenshots. No owner retest is required.
 
 ## P6-PREF4 — Write two current settings to a fresh Arcade JSON copy
 
