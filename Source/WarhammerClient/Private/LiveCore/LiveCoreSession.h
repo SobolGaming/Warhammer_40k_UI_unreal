@@ -712,6 +712,9 @@ struct FLiveCoreShootingOffer
     FString SnapGameId;
     FString SquadGameId;
     TArray<FLiveCoreShot> Weapons;
+    // Targets for which every issued rifle carries Core's out_of_range code.
+    // A partial exclusion stays on the individual rifle in Weapons.
+    TArray<FString> OutOfRangeTargetIds;
     // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
     int32 EligibleCount = 0;

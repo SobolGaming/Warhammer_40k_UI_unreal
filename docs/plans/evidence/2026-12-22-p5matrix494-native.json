@@ -1,0 +1,195 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "481abb4b58929e502915452914384480a12ba4d5",
+  "criteria": "6713c0add4eed2266a21e36ec9c183c89b8af612",
+  "runtimeSource": "0ab83708de791d98a7de72e7e4aa8900f4a7d758",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1008036871,
+    "executableSha256": "8229619147a78a35ac3540f2726a40d29fab8555d7ef79cab1ce71fca67fc61f",
+    "inventory": {
+      "privatePath": ".local/development/p5matrix494-outside-copy.json",
+      "sha256": "ea4462c4c34b53794289334301219efc814695ca80851b07117ae02b67ba1323"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5matrix494-package-result.json",
+      "sha256": "deaf69f23212f0b3d1c1b9efe65f05a6fc1e03e2d30446f91a3a51e65dc28d83"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T074932Z-797e83bb/uat-stdout.log",
+      "sha256": "976b4c72e07ab8b192e2183fbfb791011970470d85a1b3091ba8a03f530d9021"
+    },
+    "startedUtc": "2026-12-22T07:49:32.7132510Z",
+    "finishedUtc": "2026-12-22T07:52:19.8815378Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5matrix494-offline.json",
+    "sha256": "4b2d155c96dedad662f21f0a326c2a4034eb18ac51fdfab24925997cfeefe68a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T075359Z-95d55d7e5bb245f0b3affccdfb86445a/result.json",
+        "sha256": "000f38e51d91eab07244afe02db50c31e7ea24918201384732381ec8de526c8b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T075410Z-202d6fcfdaea4239ad1be9ece47d3ca8/result.json",
+        "sha256": "ad7a29f7a7cd7bc973925098a02efe28d7a5aa700a324d332b7e6d8a9f8d75dc"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T075411Z-45712698d32b48568b031623f090fdf3/receipt.json",
+        "sha256": "6ce3212172fdd629a3b96534c5f34fb745ae1470a0a19d60ded2625bfaf9da11"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 340,
+      "report": {
+        "privatePath": ".local/development/p5matrix494-unit-20261222T075223Z/result.json",
+        "sha256": "1741750ff0b42039d6c54edc3b09f80736273ba778113a4ce45845ffa83d45e6"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T075454Z-0fdd46162bd14136b2cd32bed777d2f2/result.json",
+        "sha256": "93becd0b4b037664cfe70c150473a6b919e8a5ad36dfed59d4dca552a75ce46a"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5matrix494-attach-result.json",
+        "sha256": "2349c9f877f81cb14e7f0ff87785e450c4aeed80e48e41c4f5bbd9d2e40bc25f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T075443Z-f42cb8c3cc13475cb20574769c86b18c/receipt.json",
+        "sha256": "09dcea7757d149a846cc353c6b6c8efbeba602e1cd48be52d3cf1c74e6703f18"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T075516Z-4e96ddd42459448fb4f77fc1b4dcd2d6/result.json",
+        "sha256": "c350ee453966149d30b2aa306a31f5b94cf918cb745e2fbeb4d493b6d0a6cf28"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T075516Z-72d4d7aa87104fb48621d6923a7a263a/receipt.json",
+        "sha256": "d0e686403a2a17c4ffbb06eb5129e6095ec5d490585f0094f4201fd3ffaff582"
+      }
+    },
+    "Matrix494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5matrix494-ingress-20261222T075606Z/result.json",
+        "sha256": "2c093209033362fd7c173f7f88d1ea170fbb127ed4c3b566d0d3c3390e727b87"
+      },
+      "resultSummary": "A held fire and skipped both arrivals. B fired one of four eligible rifles at A’s Scouts. The game reached 51 committed choices, including six kept rolls and one damage allocation. Both players had 5 CP and 0 VP. A’s round-three Movement choice remained unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5matrix494-real-recovery-check.json",
+        "sha256": "8ed8b0fc1893d233009c67ac3db6551a6512c888c59bfbf0fde39c3d416a07b0"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T075554Z-825b4436cfb548bdba699644c44e814b/receipt.json",
+        "sha256": "9b91804a6f0cc636ef63b672f40ae0afd405679474203ead2d923f469c607468"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5matrix494-ingress-20261222T075606Z/report/index.json",
+        "sha256": "89d0159447fa9c1d9bbb8ad96d5c43add663f4ddcc1664aed8e1e514612569ea"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1213,
+    "report": {
+      "privatePath": ".local/development/p5matrix494-verifier.json",
+      "sha256": "58d0e1853404db9f40683594fa0166523ab1c2211be479aa4480efe4ce686f21"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1817,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5matrix494-code.md",
+      "sha256": "4925dc19d205d0cfaf57503e180c5a8c208626f6837a6deb35bf4763af607513"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5matrix494-req.md",
+      "sha256": "4ea2bcfe1ce091177fdc926e4559dab7670770f5bd3823c1825a0ae01e9a8789"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-scout-reply-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, opt-in Core 49.4.0. Standard Fixed game with both arrivals, five Scout rifles, three enemy units and one legal target unit. No split fire, multiple eligible targets, profile switching, Tactical play, or Linux verification.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T075411Z-45712698d32b48568b031623f090fdf3/stderr.log",
+        "sha256": "c26fbe1c9eb34c10742f9592d40df0f15278ee05ade2efa55e38422714d35dab"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T075443Z-f42cb8c3cc13475cb20574769c86b18c/stderr.log",
+        "sha256": "6eeaa392cf700cb5c1cb7bbe233fa2816fef4e27429638afc45e74243616aa7b"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T075516Z-72d4d7aa87104fb48621d6923a7a263a/stderr.log",
+        "sha256": "4bc6e7e446a0927be8be8d69fcc7250c07906cd70416c26bf673c2af28d17f3f"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T075554Z-825b4436cfb548bdba699644c44e814b/stderr.log",
+      "sha256": "749659b20bd160ab216a36529411b30e6dc98023cfc4e61248c5d01cb8145e01"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}
