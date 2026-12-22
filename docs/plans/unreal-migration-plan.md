@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 720, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 721, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PB495 — Keep Scouts in place and reach round one on Core 49.5.0
+
+[PR #189](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/189) merged at 2026-12-22 20:28:24 UTC as `9fb3cd59bc19b7a777700c5a3bff33c979ee04a0`. Branch `codex/p4-pass-prebattle-495` starts there. Continue after the [two redeployment passes](../development/p4-pass-redeployment-495.md) on the [49.5.0 runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0.
+
+### Implementation
+
+- [ ] Let each player explicitly complete pre-battle actions without a Scout move. Use only the issued option from the active player’s current projection. Keep the other viewer waiting.
+- [ ] Verify each acceptance and the unchanged positions, reserve and points. Stop read-only at A’s first battle decision. Distinguish an opening Tactical draw in Command from a Fixed mission Movement choice.
+- [ ] Verify both histories to the initial Tactical draw, with no cards drawn or units moved. Cover A’s Fixed endpoint with synthetic tests.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-prebattle-495.md#dedicated-setup-tests).
+- [ ] **P4-PB495-V1 — Open round one after Scouts deploy first.** [Attach as A](../development/p4-pass-prebattle-495.md#p4-pb495-v1--open-round-one-after-scouts-deploy-first). Check both completions, privacy and unchanged units through A’s first Command choice, then check shutdown.
+- [ ] **P4-PB495-V2 — Open round one after Deep Strike deploys first.** [Start Attach](../development/p4-pass-prebattle-495.md#p4-pb495-v2--open-round-one-after-deep-strike-deploys-first). Verify both public histories, board, unanswered draw and command points. Check service survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-pass-prebattle-495.md#open-the-two-test-games) for each Attach check. Codex runs both [packaged checks](../development/p4-pass-prebattle-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record UTC, tester, source, package and host versions, decisions, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. A takes Tactical and reserves the vehicle in the live games. A’s Fixed endpoint has synthetic coverage. Scout movement, battle submissions and Linux verification remain open.
 
 ## P4-RD495 — Keep all deployed units in place and reach the Scout choice
 
