@@ -1,8 +1,16 @@
 # Export an Arcade JSON copy
 
-Keep the original profile. Stage its JSON copy as described in [Import display preferences](../development/p6-arcade-preferences.md). In Session choose **Export Arcade copy** to write both current settings into `arcade-export.json` in the same folder. This reads the staged file again, even if you previously imported another version. The export includes all other fields unchanged. It can contain private information. Store it accordingly. Keep the source intact, and move an existing export aside before exporting again. The client does not require a prior import or change its own saved settings.
+Keep the original profile. Stage its JSON copy as described in [Import display preferences](../development/p6-arcade-preferences.md). In Session choose **Export Arcade copy** to write both current settings into `arcade-export.json` in the same folder. This reads the staged file again, even if you previously imported another version. The export includes all other fields unchanged. It can contain private information. Store it accordingly. Keep the source intact, and move an existing export aside before exporting again. If the write still fails, close the client and check for a leftover `arcade-export.json.pending` file. Preserve it privately before moving it aside. The client does not require a prior import or change its own saved settings.
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [prepared 49.3 and 49.4 installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use only one local server at a time on free port 19159. This packaged graphical check uses the default **49.3.0**. The non-visible tests also cover **49.4.0** and [49.5.0](../development/p10-core495-runtime.md).
+
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,701,446 bytes. The executable SHA-256 is `71691b7ed756485d7426df71c805c1a3d782ca5b50ffb6b9ba15d4090e6e4276`. This exact package is for normal play after the dedicated game setup below. It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6export\4f4764b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## Prepare and compile
 
@@ -77,7 +85,7 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./.local/core-source-49.3.0/scripts/run_phase18m_reference_server.py --host 127.0.0.1 --port 19159
 ```
 
-Use a new whole-package copy with an unused Saved folder. Do not run this procedure against a personal installation. In terminal 2 verify the host and create a fresh disposable game. The P3c helper supplies the opening decisions and B's first deployment. If preparation fails, preserve the diagnostic and close the host. Never retry on the same session. Keep terminal 2 open for the read-only check after the game exits.
+Use a new whole-package copy with an unused Saved folder. The full example needs the existing Arcade virtual environment at commit `5088c1c`. It creates an in-memory copy of the built-in dense-debug export with a nested switch and an integer that would lose precision as a double. Do not run this procedure against a personal installation. In terminal 2 verify the host and create a fresh disposable game. The P3c helper supplies the opening decisions and B's first deployment. If preparation fails, preserve the diagnostic and close the host. Never retry on the same session. Keep terminal 2 open for the read-only check after the game exits.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -94,12 +102,21 @@ if (Test-Path -LiteralPath (Split-Path $prefs)) { throw 'Use a fresh package cop
 $dir = New-Item -ItemType Directory -Path (Split-Path $prefs)
 $inputCopy = Join-Path $dir.FullName 'arcade.json'
 $out = Join-Path $dir.FullName 'arcade-export.json'
-$original = '{"schema_version":"1","profile_name":"demo","hud":{"show_phase":true},"selection":{"cycle_overlapping_bases":true},"extensions":{"demo":{"show_phase":true,"count":9007199254740993}}}'
-$expected = $original.Replace('"hud":{"show_phase":true','"hud":{"show_phase":false').Replace('"cycle_overlapping_bases":true','"cycle_overlapping_bases":false')
+$arcade = 'C:\SWDev\warhammer\Warhammer_40k_UI_arcade'
+Push-Location -LiteralPath $arcade
+try {
+    if ((git rev-parse HEAD) -cne '5088c1c49dcaff29eb59fb64b3063d30214dde73') { throw 'Check the Arcade reference' }
+    $lines = & ./.venv/Scripts/python.exe -I -B -c "from warhammer40k_arcade_ui.preferences.export_profile import main; main(['--profile','dense-debug','--format','json'])"
+    if ($LASTEXITCODE) { throw 'Arcade example export failed' }
+} finally { Pop-Location }
+$reference = ($lines -join [Environment]::NewLine) + [Environment]::NewLine
+$original = $reference.Replace('"extensions": {}','"extensions": {"demo":{"show_phase":true,"count":9007199254740993}}')
+$expected = $original.Replace('"show_phase": true','"show_phase": false').Replace('"cycle_overlapping_bases": true','"cycle_overlapping_bases": false')
+if ($original -ceq $reference -or $expected.Length -ne ($original.Length + 2)) { throw 'Check the example format' }
 [IO.File]::WriteAllText($inputCopy,$original,[Text.UTF8Encoding]::new($false))
 function Confirm-ExactCopy([string]$File,[string]$ExpectedValue) {
     if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($File)) -cne [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($ExpectedValue))) { throw 'File content changed' }
-    if (Test-Path -LiteralPath $prefs) { throw 'Unexpected save' }
+    if ((Test-Path -LiteralPath $prefs) -or (Test-Path -LiteralPath ($prefs + '.pending')) -or (Test-Path -LiteralPath ($out + '.pending'))) { throw 'Unexpected save or pending file' }
 }
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
