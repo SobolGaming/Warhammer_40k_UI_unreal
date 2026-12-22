@@ -13456,7 +13456,8 @@ TSharedRef<FLiveCoreSession> FLiveCoreSession::Create()
     return MakeShared<FLiveCoreSession>(FCommandLine::Get());
 }
 FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
-    : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine))
+    : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine)),
+      bWarlordPresetEnabled(Profile == LiveCoreProtocol::ECoreProfile::Core494 && !FParse::Param(CommandLine, TEXT("DelayedSpectator")))
 {
     if (Profile == LiveCoreProtocol::ECoreProfile::Invalid)
     {
@@ -13515,13 +13516,41 @@ void FLiveCoreSession::InitializeEndpoint(const FString& Endpoint)
     if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error)) { Fail(Error); return; }
     State.Endpoint = Valid; State.Error.Reset(); Changed();
 }
-void FLiveCoreSession::CreateAndStart(const FString& Endpoint)
+bool FLiveCoreWarlordReview::Begin(FLiveCoreSession& Session, const FString& Endpoint)
+{
+    if (IsOpen() || !Session.CanCreateWarlords()) { return false; }
+    // Use the normal local validation and error display. Never preview arbitrary address text.
+    Session.InitializeEndpoint(Endpoint);
+    if (!Session.CanCreateWarlords() || !Session.GetState().Error.IsEmpty()) { return false; }
+    ReviewedEndpoint = Session.GetState().Endpoint;
+    Reviewed = Session.AsShared();
+    return true;
+}
+void FLiveCoreWarlordReview::Confirm()
+{
+    const auto Session = Reviewed.Pin();
+    const FString Endpoint = MoveTemp(ReviewedEndpoint);
+    Cancel();
+    if (Session && Session->GetState().Endpoint.Equals(Endpoint, ESearchCase::CaseSensitive))
+    { Session->CreateWarlordsAndStart(Endpoint); }
+}
+bool FLiveCoreSession::CanCreateSession() const
 {
     check(IsInGameThread());
-    if (bStopped || State.bBusy || State.bUnknown || State.bHasSession || State.bHandoffPending) { return; }
-    FString Valid, Error;
-    if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error)) { Fail(Error); return; }
-    InitializeEndpoint(Valid); NewSession();
+    return !bStopped && !State.bBusy && !State.bUnknown && !State.bHasSession && !State.bHandoffPending &&
+        !PendingCommand.IsSet() && !ActiveRequest.IsValid();
+}
+bool FLiveCoreSession::CanCreateWarlords() const
+{
+    return bWarlordPresetEnabled && CanCreateSession();
+}
+void FLiveCoreSession::CreateWarlordsAndStart(const FString& Endpoint)
+{
+    if (CanCreateWarlords()) { BeginCreation(Endpoint, ECreatePreset::TwoWarlords); }
+}
+void FLiveCoreSession::CreateAndStart(const FString& Endpoint)
+{
+    if (CanCreateSession()) { BeginCreation(Endpoint, ECreatePreset::Canonical); }
 }
 void FLiveCoreSession::OpenExistingSession(const FString& Endpoint, const FString& SessionId,
     const FString& ViewerPlayerId)
@@ -13653,8 +13682,14 @@ void FLiveCoreSession::NewSession()
     check(IsInGameThread()); if (bStopped) { return; }
     if (State.bBusy || State.bUnknown || State.bHandoffPending) { return; }
     if (State.bHasSession) { Fail(TEXT("This client already owns an attached session. It will not silently replace or recreate it.")); return; }
+    CreateAndStart(State.Endpoint);
+}
+void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Preset)
+{
     FString Valid, Error;
-    if (!LiveCoreProtocol::ValidateEndpoint(State.Endpoint, Valid, Error)) { Fail(Error); return; }
+    if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error)) { Fail(Error); return; }
+    // Publish the first change only once busy or stopped, so a callback cannot start a second create.
+    State.Endpoint = Valid;
     const FString Admin = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_ADMIN_TOKEN"));
     const FString Player = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN"));
     if (!CredentialValid(Admin) || !CredentialValid(Player))
@@ -13665,7 +13700,7 @@ void FLiveCoreSession::NewSession()
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
-        [Weak](int32 Status, const FString& Text)
+        [Weak, Preset](int32 Status, const FString& Text)
         {
             if (const auto Self = Weak.Pin())
             {
@@ -13680,7 +13715,7 @@ void FLiveCoreSession::NewSession()
                 }
                 TSharedPtr<FJsonObject> Catalog; FString Error;
                 if (!Parse(Text, Catalog, Error)) { Self->Fail(Error); return; }
-                Self->CreateCanonicalSession();
+                Self->PostCreation(Preset);
             }
         });
 }
@@ -13692,7 +13727,12 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     // second must not report the HTTP status from the first.
     if (State.bHandoffPending || PendingFinalResult.IsSet()) { State.LastHttpStatus = 0; }
 #if WITH_DEV_AUTOMATION_TESTS
-    if (RequestAttemptForTests) { RequestAttemptForTests(Verb, Path, bMutation, Credential == ECredential::Administrator); return; }
+    if (RequestAttemptForTests)
+    {
+        if (BlockedReplyForTests.IsSet()) { State.bBusy = true; BlockedReplyForTests.GetValue() = MoveTemp(OnReply); }
+        RequestAttemptForTests(Verb, Path, bMutation, Credential == ECredential::Administrator);
+        return;
+    }
 #endif
     const FString& Token = Credential == ECredential::Administrator ? AdministratorToken : PlayerToken;
     // An optional history read has a validated projection to publish even
@@ -13748,14 +13788,17 @@ bool FLiveCoreSession::IsCurrentReply(uint64 ExpectedGeneration, const TSharedPt
 {
     return !bStopped && Request.IsValid() && Generation == ExpectedGeneration && ActiveRequest == Request;
 }
-void FLiveCoreSession::CreateCanonicalSession()
+void FLiveCoreSession::PostCreation(ECreatePreset Preset)
 {
     TSharedPtr<FJsonObject> Payload; FString Error;
-    if (!LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error))
-    { Fail(Error); return; }
+    const bool bWarlords = Preset == ECreatePreset::TwoWarlords;
+    const bool bLoaded = bWarlords
+        ? LiveCoreRuntimeData::ReadWarlordSessionCreate(LiveCoreRuntimeData::WarlordSessionCreatePath(), Payload, Error)
+        : LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error);
+    if (!bLoaded) { Fail(Error); return; }
     CreatingGameId = TEXT("unreal-live-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Object(Payload, TEXT("config"))->SetStringField(TEXT("game_id"), CreatingGameId);
-    State.Status = TEXT("Creating one canonical development session…");
+    State.Status = bWarlords ? TEXT("Creating Two Warlords…") : TEXT("Creating one canonical development session…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("POST"), TEXT("/sessions"), ECredential::Administrator, Json(Payload.ToSharedRef()), true,
         [Weak](int32 Status, const FString& Response)

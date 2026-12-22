@@ -4,6 +4,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 The [battle header](docs/development/p2-battle-turn.md) distinguishes who is viewing the game from whose turn it is and who must act. For example, **PLAYER A / R1 / TURN B / ACT A** means A is looking at the board and has a decision during B’s turn in round one. When the current decision cannot be verified, use the Action panel and refresh.
 
+To [create a Two Warlords game](docs/development/p2-warlord-preset-494.md), launch the player client with `-CoreVersion 49.4.0`. Scroll below **Open as B** and choose **Two Warlords**. Check both detachments, the server and the points before choosing **Confirm and create**. Choose Fixed missions, skip reserves for both armies, deploy B then A and resolve the Coterie pledge first. The original **Create a game** still starts the Scout matchup.
+
 In the [Coterie pledge game](docs/development/p5-pledge-quantity-494.md), enter the number of enemy units you pledge to destroy this round. Zero is a valid pledge. Check the Warlord and amount before you confirm. Cancel returns to editing. Core issues the next decision.
 
 After that pledge, the [Punishment choice](docs/development/p5-punishment-494.md) names the enemy Warlord as the fallback target. Selecting it sends the choice immediately. Pass to B for the next decision.

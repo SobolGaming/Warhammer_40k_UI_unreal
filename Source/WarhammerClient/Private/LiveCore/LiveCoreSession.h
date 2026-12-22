@@ -1202,6 +1202,21 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
 
 class FLiveCoreSession;
 
+// Local startup review. It owns no payload and consumes the reviewed endpoint before dispatch.
+class FLiveCoreWarlordReview
+{
+public:
+    bool Begin(FLiveCoreSession& Session, const FString& Endpoint);
+    bool IsOpen() const { return Reviewed.IsValid(); }
+    const FString& GetEndpoint() const { return ReviewedEndpoint; }
+    void Cancel() { Reviewed.Reset(); ReviewedEndpoint.Reset(); }
+    void Confirm();
+
+private:
+    TWeakPtr<FLiveCoreSession> Reviewed;
+    FString ReviewedEndpoint;
+};
+
 class FLiveCoreUnshakeableReview
 {
 public:
@@ -1242,6 +1257,8 @@ public:
     void InitializeEndpoint(const FString& Endpoint);
     void NewSession();
     void CreateAndStart(const FString& Endpoint);
+    bool CanCreateWarlords() const;
+    void CreateWarlordsAndStart(const FString& Endpoint);
     // Attach a fresh client to a known active or completed session using player-scoped GETs only.
     // Existing callers open as A. The fixed A/B selection chooses a credential, never wire authority.
     void OpenExistingSession(const FString& Endpoint, const FString& SessionId,
@@ -1324,6 +1341,7 @@ private:
     using FReadReply = TFunction<void(int32, const FString&)>;
     // Separate from the replaceable viewer snapshot, including during handoff and reconciliation.
     const LiveCoreProtocol::ECoreProfile Profile;
+    const bool bWarlordPresetEnabled;
     FLiveCoreState State;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     TOptional<FPendingCommand> PendingCommand;
@@ -1357,6 +1375,8 @@ private:
     friend struct FLiveCoreSnap494TestAccess;
     // A focused test can count/block requests before HTTP or credentials are touched.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestAttemptForTests;
+    // Opt in to holding one synthetic in-flight request without exposing its body or credentials.
+    TOptional<FReadReply> BlockedReplyForTests;
     // Nonblocking real-integration observation: verb/path, mutation and admin flags only.
     // No credential/body or response content is exposed to the observer.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestObserverForTests;
@@ -1366,7 +1386,10 @@ private:
     void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false, bool bDeclineSchemaError = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
         const FString& Body, bool bMutation, FReadReply&& OnReply, bool bOptionalHistory = false);
-    void CreateCanonicalSession();
+    enum class ECreatePreset { Canonical, TwoWarlords };
+    bool CanCreateSession() const;
+    void BeginCreation(const FString& Endpoint, ECreatePreset Preset);
+    void PostCreation(ECreatePreset Preset);
     void HandleCreateReply(int32 Status, const FString& Response);
     void FetchPlayerMetadata(const FString& SessionId);
     void PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock = false, bool bMissingHeroicRoll = false);
