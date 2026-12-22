@@ -12,9 +12,10 @@ using LiveCoreSnap494Integration::PlayerB;
 using LiveCoreSnap494Integration::Presentation;
 using Warhammer::LiveCore::CanInspect;
 using Warhammer::LiveCore::PlacedUnitRows;
+using ELayout = FLiveCoreWarlordReview::ELayout;
 
-// Match prepare_p5_pledge494.py. This test starts at the client menu and leaves
-// the first quantity unanswered. No prepared session or admin projection is used.
+// Both tests create their own game. Layout B reaches the first pledge. Layout C
+// ends before selecting a unit, so no Layout B placement is used on that board.
 struct FWarlord
 {
     const TCHAR* Player;
@@ -131,11 +132,40 @@ bool SameObjectives(const FLiveCoreState& State, TArray<FLiveCoreObjective>& Bas
     return true;
 }
 
+bool MatchesLayout(const FLiveCoreState& State, ELayout Layout)
+{
+    // B and C have the same counts. Check the issued geometry and IDs too.
+    const FString Prefix = Layout == ELayout::C ? TEXT("purge-the-foe-vs-disruption-layout-3-") :
+        TEXT("purge-the-foe-vs-disruption-layout-2-");
+    const FString TerrainPrefix = Prefix + TEXT("terrain-area-");
+    if (State.Terrain.Num() != 30 || State.Objectives.Num() != 6) { return false; }
+    for (const auto& Feature : State.Terrain)
+    {
+        if (!Feature.Id.StartsWith(TerrainPrefix, ESearchCase::CaseSensitive)) { return false; }
+    }
+    const auto At = [&](const TCHAR* Suffix, double X, double Y)
+    {
+        return State.Objectives.ContainsByPredicate([&](const auto& Item)
+        {
+            return Exact(Item.Id, Prefix + Suffix) && Item.PositionInches.Equals(FVector(X, Y, 0), 1.e-6);
+        });
+    };
+    if (Layout == ELayout::B)
+    {
+        return At(TEXT("attacker-home-01"), 17.44, 49.02) && At(TEXT("defender-home-01"), 26.68, 11.3) &&
+            At(TEXT("central-01"), 21.97, 33.75) && At(TEXT("central-02"), 22.14, 26.21) &&
+            At(TEXT("expansion-01"), 34.99, 42.95) && At(TEXT("expansion-02"), 9.1, 17.03);
+    }
+    return At(TEXT("attacker-home-01"), 8.56, 50.1) && At(TEXT("defender-home-01"), 35.34, 9.9) &&
+        At(TEXT("central-01"), 26.09, 32.69) && At(TEXT("central-02"), 18.16, 27.29) &&
+        At(TEXT("expansion-01"), 25.19, 50.06) && At(TEXT("expansion-02"), 18.98, 10.13);
+}
+
 class FWarlordCheck final : public IAutomationLatentCommand
 {
 public:
-    FWarlordCheck(FAutomationTestBase* InTest, FString InEndpoint)
-        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()) {}
+    FWarlordCheck(FAutomationTestBase* InTest, FString InEndpoint, ELayout InLayout)
+        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Layout(InLayout), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -182,6 +212,9 @@ public:
         if (!CheckProjection(State))
         { return Finish(TEXT("Unexpected phase, mission visibility, public roster, points or Warlord placement.")); }
 
+        if (!MatchesLayout(State, Layout))
+        { return Finish(TEXT("The terrain or objective positions do not match the reviewed layout.")); }
+        if (Layout == ELayout::C && Completed >= 4) { return FirstDeployment(State); }
         if (Completed >= Count - 1) { return Command(State); }
         const auto& Next = Steps[Completed];
         if (!Exact(Viewer, Next.Actor->Player))
@@ -202,16 +235,21 @@ private:
         Session = FLiveCoreSession::Create();
         Session->OnChanged.BindLambda([this]() { Observe(); });
         FLiveCoreWarlordReview Review;
-        if (!Review.Begin(*Session, Endpoint) || !Review.IsOpen() || !Exact(Review.GetEndpoint(), Endpoint))
+        if (!Review.Begin(*Session, Endpoint) || !Review.IsOpen() || !Exact(Review.GetEndpoint(), Endpoint) ||
+            Review.GetLayout() != ELayout::B)
         { return Finish(TEXT("The opt-in Two Warlords review was unavailable.")); }
+        if (Layout == ELayout::C && (!Review.SelectLayout(ELayout::C) || Review.GetLayout() != ELayout::C))
+        { return Finish(TEXT("Could not preview Layout C.")); }
         Review.Cancel();
-        Review.Confirm();
-        if (Review.IsOpen() || !Review.GetEndpoint().IsEmpty() || Session->GetState().bBusy || StartupRequests ||
-            !Review.Begin(*Session, Endpoint))
-        { return Finish(TEXT("Cancel must leave the client ready to review without a request.")); }
-        Review.Confirm();
-        Review.Confirm();
-        if (Review.IsOpen() || !Session->GetState().bBusy || StartupRequests != 1 || Session->CanCreateWarlords())
+        if (Review.Confirm(*Session) || Review.IsOpen() || !Review.GetEndpoint().IsEmpty() ||
+            Session->GetState().bBusy || StartupRequests || !Review.Begin(*Session, Endpoint) ||
+            Review.GetLayout() != ELayout::B)
+        { return Finish(TEXT("Cancel must reopen on default Layout B without a request.")); }
+        if ((Layout == ELayout::C && !Review.SelectLayout(ELayout::C)) || Review.GetLayout() != Layout ||
+            !Review.IsOpen() || !Exact(Review.GetEndpoint(), Endpoint) || Session->GetState().bBusy || StartupRequests)
+        { return Finish(TEXT("The chosen layout must remain local until confirmation.")); }
+        if (!Review.Confirm(*Session) || Review.Confirm(*Session) || Review.IsOpen() ||
+            !Session->GetState().bBusy || StartupRequests != 1 || Session->CanCreateWarlords())
         { return Finish(TEXT("Expected one locked creation after confirmation.")); }
         return false;
     }
@@ -321,6 +359,36 @@ private:
         return false;
     }
 
+    bool FirstDeployment(const FLiveCoreState& State)
+    {
+        const FStep& First = Steps[4];
+        if (Completed != 4 || SeenA.Num() != 2 || SeenB.Num() != 2 || State.Deployment ||
+            !Exact(State.RequestType, First.Request) || State.RequestId.IsEmpty())
+        { return Finish(TEXT("Expected B's first unit selection after four commands and no placement.")); }
+        if (Exact(Viewer, PlayerA))
+        {
+            if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty() ||
+                !State.FiniteOptionLabel(0).IsEmpty() || State.ProjectionRevision <= LastA || SeenA.Contains(State.RequestId))
+            { return Finish(TEXT("A must wait without B's deployment controls.")); }
+            return Handoff(PlayerB);
+        }
+        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 1 ||
+            !Exact(State.Options[0].Id, First.Option) || !State.HasAvailableOption(First.Option) ||
+            State.FiniteOptionLabel(0).IsEmpty() || State.ProjectionRevision <= LastB || SeenB.Contains(State.RequestId))
+        { return Finish(TEXT("B must have exactly one issued Fulgrim deployment choice.")); }
+        if (WaitingB.IsEmpty())
+        {
+            WaitingB = State.RequestId;
+            RevisionB = State.ProjectionRevision;
+            return Handoff(PlayerA);
+        }
+        if (Handoffs != 5 || !Exact(WaitingB, State.RequestId) || RevisionB != State.ProjectionRevision)
+        { return Finish(TEXT("B's unanswered deployment request changed during the round trip.")); }
+        Test->AddInfo(TEXT("Two Warlords on Layout C. Four commands and five private handoffs. ")
+            TEXT("Both chose Fixed and no reserves. B's first unit selection remains unanswered."));
+        return Finish(nullptr);
+    }
+
     bool Command(const FLiveCoreState& State)
     {
         const bool bPledge = Completed == Count;
@@ -394,6 +462,7 @@ private:
 
     FAutomationTestBase* Test;
     FString Endpoint, Id, Previous, WaitingA, WaitingB;
+    ELayout Layout;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -401,22 +470,34 @@ private:
     TSet<FString> SeenA, SeenB;
     TArray<FLiveCoreObjective> ObjectivesA, ObjectivesB;
     int32 Completed = 0, Handoffs = 0, LocalCount = 0, StartupRequests = 0;
-    int64 Before = -1, LastA = -1, LastB = -1, RevisionA = -1;
+    int64 Before = -1, LastA = -1, LastB = -1, RevisionA = -1, RevisionB = -1;
     uint64 Delivery = 0;
     bool bAwaiting = false, bStale = false;
 };
+
+bool Run(FAutomationTestBase& Test, ELayout Layout)
+{
+    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
+    FString Valid, Error;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
+    { Test.AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FWarlordCheck(&Test, Valid, Layout));
+    return true;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlord494RealTest,
     "Warhammer.LiveCore.Setup.Warlord494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiveCoreWarlord494RealTest::RunTest(const FString&)
 {
-    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
-    FString Valid, Error;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
-        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
-    { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreWarlord494Integration::FWarlordCheck(this, Valid));
-    return true;
+    return LiveCoreWarlord494Integration::Run(*this, FLiveCoreWarlordReview::ELayout::B);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFields494RealTest,
+    "Warhammer.LiveCore.Setup.Fields494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFields494RealTest::RunTest(const FString&)
+{
+    return LiveCoreWarlord494Integration::Run(*this, FLiveCoreWarlordReview::ELayout::C);
 }
 #endif

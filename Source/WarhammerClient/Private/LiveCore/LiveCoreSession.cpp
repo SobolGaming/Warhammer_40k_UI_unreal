@@ -14753,6 +14753,8 @@ void FLiveCoreSession::InitializeEndpoint(const FString& Endpoint)
     if (State.bHasSession && !Exact(Endpoint, State.Endpoint))
     { Fail(TEXT("Finish or reconcile the current session before changing its endpoint.")); return; }
     if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error)) { Fail(Error); return; }
+    // Reinitializing the startup form retires any prior review, even at the same address.
+    if (CanCreateWarlords()) { ++Generation; }
     State.Endpoint = Valid; State.Error.Reset(); Changed();
 }
 bool FLiveCoreWarlordReview::Begin(FLiveCoreSession& Session, const FString& Endpoint)
@@ -14761,19 +14763,40 @@ bool FLiveCoreWarlordReview::Begin(FLiveCoreSession& Session, const FString& End
     // Use the normal local validation and error display. Never preview arbitrary address text.
     Session.InitializeEndpoint(Endpoint);
     if (!Session.CanCreateWarlords() || !Session.GetState().Error.IsEmpty()) { return false; }
+    Layout = ELayout::B;
     ReviewedEndpoint = Session.GetState().Endpoint;
     ReviewedGeneration = Session.Generation;
     Reviewed = Session.AsShared();
     return true;
 }
-void FLiveCoreWarlordReview::Confirm()
+bool FLiveCoreWarlordReview::Matches(const FLiveCoreSession& Current) const
+{
+    return Reviewed.Pin().Get() == &Current && Current.Generation == ReviewedGeneration &&
+        Current.CanCreateWarlords() && Current.GetState().Error.IsEmpty() &&
+        Exact(Current.GetState().Endpoint, ReviewedEndpoint);
+}
+bool FLiveCoreWarlordReview::SelectLayout(ELayout Choice)
 {
     const auto Session = Reviewed.Pin();
+    if (!Session || !Matches(*Session) || (Choice != ELayout::B && Choice != ELayout::C))
+    { Cancel(); return false; }
+    Layout = Choice;
+    return true;
+}
+bool FLiveCoreWarlordReview::Confirm(FLiveCoreSession& Current)
+{
+    if (!Matches(Current)) { Cancel(); return false; }
+    const auto Preset = Layout == ELayout::C ? FLiveCoreSession::ECreatePreset::TwoWarlordsC
+                                            : FLiveCoreSession::ECreatePreset::TwoWarlordsB;
     const FString Endpoint = MoveTemp(ReviewedEndpoint);
     Cancel();
-    if (Session && Session->Generation == ReviewedGeneration &&
-        Session->GetState().Endpoint.Equals(Endpoint, ESearchCase::CaseSensitive))
-    { Session->CreateWarlordsAndStart(Endpoint); }
+    Current.BeginCreation(Endpoint, Preset);
+    return true;
+}
+void FLiveCoreWarlordReview::Confirm()
+{
+    if (const auto Session = Reviewed.Pin()) { Confirm(*Session); }
+    else { Cancel(); }
 }
 bool FLiveCoreSession::CanCreateSession() const
 {
@@ -14787,7 +14810,7 @@ bool FLiveCoreSession::CanCreateWarlords() const
 }
 void FLiveCoreSession::CreateWarlordsAndStart(const FString& Endpoint)
 {
-    if (CanCreateWarlords()) { BeginCreation(Endpoint, ECreatePreset::TwoWarlords); }
+    if (CanCreateWarlords()) { BeginCreation(Endpoint, ECreatePreset::TwoWarlordsB); }
 }
 void FLiveCoreSession::CreateAndStart(const FString& Endpoint)
 {
@@ -15073,14 +15096,22 @@ bool FLiveCoreSession::IsCurrentReply(uint64 ExpectedGeneration, const TSharedPt
 void FLiveCoreSession::PostCreation(ECreatePreset Preset)
 {
     TSharedPtr<FJsonObject> Payload; FString Error;
-    const bool bWarlords = Preset == ECreatePreset::TwoWarlords;
-    const bool bLoaded = bWarlords
-        ? LiveCoreRuntimeData::ReadWarlordSessionCreate(LiveCoreRuntimeData::WarlordSessionCreatePath(), Payload, Error)
-        : LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error);
-    if (!bLoaded) { Fail(Error); return; }
+    if (Preset == ECreatePreset::Canonical)
+    {
+        if (!LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error))
+        { Fail(Error); return; }
+        State.Status = TEXT("Creating one canonical development session…");
+    }
+    else
+    {
+        const bool bLayoutC = Preset == ECreatePreset::TwoWarlordsC;
+        const FString Path = bLayoutC ? LiveCoreRuntimeData::WarlordCSessionCreatePath()
+                                      : LiveCoreRuntimeData::WarlordSessionCreatePath();
+        if (!LiveCoreRuntimeData::ReadWarlordSessionCreate(Path, Payload, Error)) { Fail(Error); return; }
+        State.Status = bLayoutC ? TEXT("Creating Two Warlords on Layout C…") : TEXT("Creating Two Warlords on Layout B…");
+    }
     CreatingGameId = TEXT("unreal-live-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Object(Payload, TEXT("config"))->SetStringField(TEXT("game_id"), CreatingGameId);
-    State.Status = bWarlords ? TEXT("Creating Two Warlords…") : TEXT("Creating one canonical development session…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("POST"), TEXT("/sessions"), ECredential::Administrator, Json(Payload.ToSharedRef()), true,
         [Weak](int32 Status, const FString& Response)

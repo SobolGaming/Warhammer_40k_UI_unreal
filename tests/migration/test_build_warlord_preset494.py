@@ -16,15 +16,36 @@ spec.loader.exec_module(preset)
 
 class WarlordTemplateTests(unittest.TestCase):
     def test_exact_utf8_bytes(self):
-        raw = preset.TEMPLATE.read_bytes()
-        self.assertEqual(len(raw), 989670)
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), preset.SHA256)
-        self.assertEqual(hashlib.sha1(raw, usedforsecurity=False).hexdigest(), "24cd5f6c804ce819c3e53c0b81d40908b0d36582")
-        self.assertTrue(raw.endswith(b"\n") and raw.count(b"\n") == 1 and b"\r" not in raw)
-        self.assertFalse(b"seed" in raw.lower() or b"game_id" in raw.lower())
-        parsed = json.loads(raw.decode("utf-8"))
-        self.assertEqual(set(parsed), {"schema_version", "config"})
-        self.assertEqual(parsed["schema_version"], "session-create-v6-numerical-identity")
+        for path, size, digest, portable in (
+            (preset.TEMPLATE, 989670, preset.SHA256, "24cd5f6c804ce819c3e53c0b81d40908b0d36582"),
+            (preset.TEMPLATE_C, 998917, preset.SHA256_C, "6c2fc695c486c29668d1fd20d706e75ba4d2d33f"),
+        ):
+            with self.subTest(path=path.name):
+                raw = path.read_bytes()
+                self.assertEqual(len(raw), size)
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
+                self.assertEqual(hashlib.sha1(raw, usedforsecurity=False).hexdigest(), portable)
+                self.assertTrue(raw.endswith(b"\n") and raw.count(b"\n") == 1 and b"\r" not in raw)
+                self.assertFalse(b"seed" in raw.lower() or b"game_id" in raw.lower())
+                parsed = json.loads(raw.decode("utf-8"))
+                self.assertEqual(set(parsed), {"schema_version", "config"})
+                self.assertEqual(parsed["schema_version"], "session-create-v6-numerical-identity")
+
+    def test_layout_c_changes_only_the_mission_setup(self):
+        b = json.loads(preset.TEMPLATE.read_bytes())["config"]
+        c = json.loads(preset.TEMPLATE_C.read_bytes())["config"]
+        b_mission, c_mission = b.pop("mission_setup"), c.pop("mission_setup")
+        self.assertTrue(b == c)
+        for mission, suffix, attacker, defender in ((b_mission, 2, "north", "south"), (c_mission, 3, "west", "east")):
+            layout = f"purge-the-foe-vs-disruption-layout-{suffix}"
+            self.assertEqual(mission["terrain_layout_id"], layout)
+            self.assertEqual(mission["battlefield_layout_id"], layout)
+            self.assertEqual(mission["mission_pool_entry_id"], "mission-" + layout)
+            self.assertEqual(mission["deployment_map_id"], layout + "-deployment")
+            self.assertEqual(mission["attacker_battlefield_edge"], attacker)
+            self.assertEqual(mission["defender_battlefield_edge"], defender)
+        for key in ("terrain_features", "deployment_zones", "objective_markers"):
+            self.assertTrue(b_mission[key] != c_mission[key], key)
 
     def test_reviewed_warlord_only_game(self):
         config = json.loads(preset.TEMPLATE.read_bytes())["config"]
@@ -67,31 +88,57 @@ class WarlordTemplateTests(unittest.TestCase):
                 preset.main(["--check"])
             write.assert_not_called()
 
+    def test_missing_malformed_or_swapped_layouts_do_not_fall_back(self):
+        b, c = preset.TEMPLATE.read_bytes(), preset.TEMPLATE_C.read_bytes()
+        expected = {preset.LAYOUT_B: b, preset.LAYOUT_C: c}
+        for path, replacement in (
+            (preset.TEMPLATE, c), (preset.TEMPLATE_C, b),
+            (preset.TEMPLATE_C, b"!" + c[1:]), (preset.TEMPLATE_C, None),
+        ):
+            files = {preset.TEMPLATE: b, preset.TEMPLATE_C: c, path: replacement}
+            with (
+                self.subTest(path=path.name, size=len(replacement or b"")),
+                patch.object(preset, "build", side_effect=expected.__getitem__),
+                patch.object(Path, "is_file", lambda p: files[p] is not None),
+                patch.object(Path, "read_bytes", lambda p: files[p]),
+                patch.object(Path, "write_bytes") as write,
+            ):
+                with self.assertRaisesRegex(SystemExit, "Missing or changed .*" + path.name):
+                    preset.main(["--check"])
+                write.assert_not_called()
+
+    def test_unknown_layout_fails_before_loading_core(self):
+        with self.assertRaisesRegex(SystemExit, "Unknown Warlord battlefield"):
+            preset.build("purge-the-foe-vs-disruption-layout-4")
+
 
 @unittest.skipUnless(importlib.util.find_spec("warhammer40k_core"), "Use the isolated Core 49.4.0 interpreter")
 class InstalledCoreTests(unittest.TestCase):
     def test_different_game_configs_reproduce_the_same_pinned_file(self):
-        raw = preset.TEMPLATE.read_bytes()
-        self.assertTrue(preset.build() == raw)
-        self.assertTrue(preset.build() == raw)
+        for layout, (path, _) in preset.TEMPLATES.items():
+            with self.subTest(path=path.name):
+                raw = path.read_bytes()
+                self.assertTrue(preset.build(layout) == raw)
+                self.assertTrue(preset.build(layout) == raw)
 
     def test_only_completed_create_matches_the_contract(self):
         from warhammer40k_core.adapters import external_contract as contract
         from warhammer40k_core.engine.game_state import GameConfig
 
-        payload = json.loads(preset.TEMPLATE.read_bytes())
-
-        def validate():
+        def validate(payload):
             contract.validate_external_request_payload(
                 schema_name=contract.SESSION_CREATE_SCHEMA_NAME, payload=payload, payload_name="Warlord create")
 
-        with self.assertRaises(contract.ExternalContractValidationError):
-            validate()
-        payload["config"].update(game_id=uuid4().hex, private_rng_seed=secrets.token_hex(32))
-        validate()
-        # Boolean comparisons avoid logging either ephemeral value on failure.
-        restored = GameConfig.from_payload(payload["config"])
-        self.assertTrue(restored.to_payload() == payload["config"])
+        for path in (preset.TEMPLATE, preset.TEMPLATE_C):
+            with self.subTest(path=path.name):
+                payload = json.loads(path.read_bytes())
+                with self.assertRaises(contract.ExternalContractValidationError):
+                    validate(payload)
+                payload["config"].update(game_id=uuid4().hex, private_rng_seed=secrets.token_hex(32))
+                validate(payload)
+                # Boolean comparisons avoid logging either ephemeral value on failure.
+                restored = GameConfig.from_payload(payload["config"])
+                self.assertTrue(restored.to_payload() == payload["config"])
 
 
 if __name__ == "__main__":

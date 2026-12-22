@@ -411,6 +411,8 @@ public:
     TSharedPtr<SScrollBox> IntelScroll;
     TSharedPtr<SScrollBox> SessionScroll;
     FLiveCoreWarlordReview ReviewingWarlords;
+    TSharedPtr<SVerticalBox> WarlordControls;
+    uint64 WarlordVersion = 0;
 
     virtual void Tick(const FGeometry& G, const double Time, const float Delta) override
     {
@@ -1387,23 +1389,40 @@ public:
         return Control;
     }
 
-    enum class EWarlordAction : uint8 { Preview, Cancel, Confirm };
+    enum class EWarlordAction : uint8 { Preview, LayoutB, LayoutC, Cancel, Confirm };
 
-    FReply WarlordAction(EWarlordAction Action)
+    void RefreshWarlordControls()
     {
+        // A click on the previous layout's confirmation must never create the new one.
+        ++WarlordVersion;
+        if (!WarlordControls) { return; }
+        WarlordControls->ClearChildren();
+        if (ReviewingWarlords.IsOpen()) { WarlordControls->AddSlot().AutoHeight()[WarlordPreview()]; }
+    }
+
+    FReply WarlordAction(EWarlordAction Action, uint64 Version)
+    {
+        using ELayout = FLiveCoreWarlordReview::ELayout;
         if (!Scene || !Scene->Session || !EndpointBox) { return FReply::Handled(); }
         if (Action == EWarlordAction::Preview)
         {
             if (!ReviewingWarlords.Begin(*Scene->Session, EndpointBox->GetText().ToString()))
             { return FReply::Handled(); }
         }
-        else if (!ReviewingWarlords.IsOpen()) { return FReply::Handled(); }
+        else if (!ReviewingWarlords.IsOpen() || Version != WarlordVersion) { return FReply::Handled(); }
         else if (Action == EWarlordAction::Cancel) { ReviewingWarlords.Cancel(); }
-        else
+        else if (Action == EWarlordAction::LayoutB || Action == EWarlordAction::LayoutC)
         {
-            Scene->Endpoint = ReviewingWarlords.GetEndpoint();
-            ReviewingWarlords.Confirm();
+            ReviewingWarlords.SelectLayout(Action == EWarlordAction::LayoutC ? ELayout::C : ELayout::B);
         }
+        else if (Action == EWarlordAction::Confirm)
+        {
+            const auto Current = Scene->Session;
+            const FString Endpoint = ReviewingWarlords.GetEndpoint();
+            if (ReviewingWarlords.Confirm(*Current) && Scene && Scene->Session == Current)
+            { Scene->Endpoint = Endpoint; }
+        }
+        RefreshWarlordControls();
         if (SessionScroll) { SessionScroll->ScrollToStart(); }
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
     }
@@ -1411,14 +1430,18 @@ public:
     TSharedRef<SWidget> WarlordButton(const TCHAR* Caption, EWarlordAction Action)
     {
         using namespace LiveHud;
-        const auto Control = SNew(SButton).ButtonStyle(Button(Action == EWarlordAction::Confirm))
+        const bool bLayoutC = ReviewingWarlords.GetLayout() == FLiveCoreWarlordReview::ELayout::C;
+        const bool bSelected = Action == (bLayoutC ? EWarlordAction::LayoutC : EWarlordAction::LayoutB);
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        const auto Control = SNew(SButton).ButtonStyle(Button(bSelected || Action == EWarlordAction::Confirm))
             .ContentPadding(FMargin(12, 10)).HAlign(HAlign_Center)
-            .Visibility_Lambda([this, Action]()
+            .Visibility_Lambda([WeakPanel, Action]()
             {
-                return Visible(Action != EWarlordAction::Preview ||
-                    (Scene && Scene->Session && Scene->Session->CanCreateWarlords()));
+                const auto Pinned = WeakPanel.Pin();
+                return Visible(Pinned && Pinned->Scene && Pinned->Scene->Session &&
+                    (Action != EWarlordAction::Preview || Pinned->Scene->Session->CanCreateWarlords()));
             })
-            .Text(FText::FromString(Caption)).OnClicked(this, &SLiveCorePanel::WarlordAction, Action);
+            .Text(FText::FromString(Caption)).OnClicked(this, &SLiveCorePanel::WarlordAction, Action, WarlordVersion);
         ConsumeDoubleClicks(*Control);
         return Control;
     }
@@ -1426,8 +1449,8 @@ public:
     TSharedRef<SWidget> WarlordPreview()
     {
         using namespace LiveHud;
-        // Replace the startup form so review and confirmation fit on the compact HUD.
-        return SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(ReviewingWarlords.IsOpen()); })
+        const bool bLayoutC = ReviewingWarlords.GetLayout() == FLiveCoreWarlordReview::ELayout::C;
+        return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)
             [Label(TEXT("CREATE AS PLAYER A   /   CORE 49.4.0"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight()
@@ -1439,21 +1462,30 @@ public:
             + SVerticalBox::Slot().AutoHeight()
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
                 .Text(FText::FromString(TEXT("Each player fields Fulgrim as their Warlord.")))]
-            + SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 4)
-            [Label(TEXT("PLAYER A"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 5)
+            [Label(TEXT("BATTLEFIELD"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 3, 0)
+                [WarlordButton(TEXT("Layout B"), EWarlordAction::LayoutB)]
+                + SHorizontalBox::Slot().FillWidth(1).Padding(3, 0, 0, 0)
+                [WarlordButton(TEXT("Layout C"), EWarlordAction::LayoutC)]]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 5, 0, 0)
+            [Label(bLayoutC ? TEXT("Layout C   /   A west, B east") : TEXT("Layout B   /   A north, B south"), 11, Mint, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 4)
+            [Label(TEXT("PLAYER A   /   Primary   /   Punishment"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight()
             [Label(TEXT("Coterie of the Conceited"), 11, Ice)]
-            + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 4)
-            [Label(TEXT("PLAYER B"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 4)
+            [Label(TEXT("PLAYER B   /   Primary   /   Delaying Action"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight()
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
                 .Text(FText::FromString(TEXT("Court of the Phoenician and Spectacle of Slaughter")))]
-            + SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 10)
-            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
-                .Text(FText::FromString(TEXT("After creation, choose a Fixed pair or Tactical missions in Action.")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 8)
+            [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("Choose Fixed or Tactical secondaries in Action after creation.")))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
-            [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted)
-                .Text_Lambda([this]() { return FText::FromString(ReviewingWarlords.GetEndpoint()); })]
+            [Label(ReviewingWarlords.GetEndpoint(), 10, Muted)]
             + SVerticalBox::Slot().AutoHeight()
             [WarlordButton(TEXT("Confirm and create"), EWarlordAction::Confirm)];
     }
@@ -1819,7 +1851,7 @@ public:
                 + SOverlay::Slot()
                 [SAssignNew(SessionScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                     .Visibility_Lambda([this]() { return Visible(!State().bHasSession || Page == EPage::Session); })
-                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[WarlordPreview()]
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[SAssignNew(WarlordControls, SVerticalBox)]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SessionForm()]]]]];
     }
 
@@ -2760,6 +2792,7 @@ public:
     void SessionChanged()
     {
         ReviewingWarlords.Cancel();
+        RefreshWarlordControls();
         if (Scene) { Scene->ClearPreview(); }
         if (bShowingSessionId && !State().bHasSession)
         {
@@ -2804,6 +2837,7 @@ public:
         SelectedShots.Reset();
         TargetedShots.Reset();
         ReviewingWarlords.Cancel();
+        RefreshWarlordControls();
         ReviewingPledge.Cancel();
         ReviewingUnshakeable.Cancel();
         ClearPledgeInput();
@@ -3572,6 +3606,45 @@ private:
 };
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlordPanelTest,
+    "Warhammer.LiveCore.Unit.Creation.WarlordLayoutPanel",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreWarlordPanelTest::RunTest(const FString&)
+{
+    using EAction = SLiveCorePanel::EWarlordAction;
+    using ELayout = FLiveCoreWarlordReview::ELayout;
+    int32 Requests = 0;
+    FLiveCoreScene Local(nullptr);
+    Local.Endpoint = TEXT("http://127.0.0.1:8765");
+    Local.Session = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+    Local.Session->RequestAttemptForTests = [&Requests](const FString&, const FString&, bool, bool) { ++Requests; };
+    const TSharedRef<SWidget> EmptyBoard = SNew(SBox);
+    Local.Panel = SNew(SLiveCorePanel, &Local, EmptyBoard);
+    Local.Session->OnChanged.BindLambda([&Local]() { Local.Panel->SessionChanged(); });
+    auto& Panel = *Local.Panel;
+    Panel.WarlordAction(EAction::Preview, 0);
+    const uint64 Original = Panel.WarlordVersion;
+    TestTrue(TEXT("Initial preview shows B locally"), Panel.ReviewingWarlords.IsOpen() &&
+        Panel.ReviewingWarlords.GetLayout() == ELayout::B && Requests == 0);
+    Panel.WarlordAction(EAction::LayoutC, Original);
+    const uint64 Revised = Panel.WarlordVersion;
+    Panel.WarlordAction(EAction::Confirm, Original);
+    TestTrue(TEXT("The old B confirmation cannot start C"), Revised != Original &&
+        Panel.ReviewingWarlords.IsOpen() && Panel.ReviewingWarlords.GetLayout() == ELayout::C && Requests == 0);
+    Panel.WarlordAction(EAction::Cancel, Revised);
+    Panel.WarlordAction(EAction::Preview, 0);
+    Panel.WarlordAction(EAction::LayoutC, Revised);
+    Panel.WarlordAction(EAction::Confirm, Revised);
+    TestTrue(TEXT("Reopening on B retires the last C controls"), Panel.ReviewingWarlords.IsOpen() &&
+        Panel.ReviewingWarlords.GetLayout() == ELayout::B && Requests == 0);
+    Local.Session->OnChanged.Unbind();
+    const uint64 BeforeDetach = Panel.WarlordVersion;
+    Panel.Detach();
+    Panel.WarlordAction(EAction::Confirm, BeforeDetach);
+    TestTrue(TEXT("Detached controls cannot dispatch"), !Panel.ReviewingWarlords.IsOpen() && Requests == 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnPanelTest,
     "Warhammer.LiveCore.Unit.ReturnToStart.Panel",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
