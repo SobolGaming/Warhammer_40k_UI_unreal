@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 703, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 704, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,37 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Require the projection and game metadata to name the same canonical rules catalog and source package. Exercise mismatches. In a standard game, present Core’s reserve options, points and explicit completion to the acting player. Preserve the other player's hidden view. Only A has eligible units in this fixture.
-- [ ] Bind the selected action to its original game, request, viewer, revision and delivery. Check stale, rejected and uncertain submissions and do not replay an accepted request.
-- [ ] Recognize the first deployment step after the reveal. Show both rosters and the unplaced board without enabling a deployment command. Preserve earlier profiles, presets and spectator limits.
+- [x] Require the projection and game metadata to name the same canonical rules catalog and source package. Exercise mismatches. In a standard game, present Core’s reserve options, points and explicit completion to the acting player. Preserve the other player's hidden view. Only A has eligible units in this fixture.
+- [x] Bind the selected action to its original game, request, viewer, revision and delivery. Check stale, rejected and uncertain submissions and do not replay an accepted request.
+- [x] Recognize the first deployment step after the reveal. Show both rosters and the unplaced board without enabling a deployment command. Preserve earlier profiles, presets and spectator limits.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games, and the [dedicated setup test](../development/p2-formations-495.md#dedicated-setup-test).
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games, and the [dedicated setup test](../development/p2-formations-495.md#dedicated-setup-test).
 - [ ] **P2-RES495-V1 — Declare Strategic Reserves.** [Start Managed](../development/p2-formations-495.md#p2-res495-v1--declare-strategic-reserves). Confirm the change from 0 to 300 points, B’s hidden state, completion, both read-only deployment views and normal shutdown.
 - [ ] **P2-RES495-V2 — Finish without a declaration.** [Start Attach](../development/p2-formations-495.md#p2-res495-v2--finish-without-a-declaration). Complete the initial reserve choice. Confirm both deployment views and server survival until its owner stops it.
 
 Codex runs both Windows x64 checks on the [packaged game](../development/p2-formations-495.md). Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup. Both checks block merge. No owner retest is required. Stop before either player selects a unit to deploy. Live Deep Strike declarations, other rosters, later phases, spectators on 49.5.0 and Linux testing remain open.
+
+### Windows verification
+
+[PR #184](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/184) uses runtime `974ae30d04067705e12aef7f41ff05ef42a7dc7b` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. Both players reached the read-only deployment prompt. Review of `86ed354` found that passing the game to B cleared A’s record of accepted reserve requests. The fix keeps that record private to each viewer until the session ends. Tests now distinguish a reused request from a fresh one after handback, cover recorded and unrecorded HTTP 422 responses to a reserve choice, and reject premature disclosure of opposing attachments and cargo. Codex verified [all 2048 automated checks and both independent reviews](evidence/2026-12-22-p2formations495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Before testing live Deep Strike declarations, check whether a rapid second click can select a different option that moves into the same position on a new request. The current tests cover reuse of the same request. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,861,702 bytes. The executable SHA-256 is `da234539fd4d350acf19413d46c11185f4647f9f5414dda1757655c3ade96856`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start [a dedicated 49.5.0 server](../development/p2-formations-495.md#separate-server) first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2formations495\974ae30\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2formations495\974ae30\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P6-PREF4 — Write two current settings to a fresh Arcade JSON copy
 
