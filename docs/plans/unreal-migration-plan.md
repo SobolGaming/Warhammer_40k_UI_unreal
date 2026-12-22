@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 652, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 653, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When Core asks A to choose a defending Scout on B’s second turn, show the verified unit and each eligible model’s current position in inches and remaining wounds. Use only the public data available in A’s current view.
-- [ ] Preserve Core’s order and issued model identities. Keep raw options intact. Clear captions on handoff, refresh and submission, and withhold these details for unverified contexts. Preserve earlier dedicated controls and the default profile.
-- [ ] Keep a single confirmation path. Use the existing issued option and verify that both histories identify the chosen defender and any resulting damage through round three.
+- [x] When Core asks A to choose a defending Scout on B’s second turn, show the verified unit and each eligible model’s current position in inches and remaining wounds. Use only the public data available in A’s current view.
+- [x] Preserve Core’s order and issued model identities. Keep raw options intact. Clear captions on handoff, refresh and submission, and withhold these details for unverified contexts. Preserve earlier dedicated controls and the default profile.
+- [x] Keep a single confirmation path. Use the existing issued option and verify that both histories identify the chosen defender and any resulting damage through round three.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal game. Describe the actual dice and number of allocations.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal game. Describe the actual dice and number of allocations.
 - [ ] **P5-ALLOC1-V1 — Identify the defenders.** [Prepare a fresh game](../development/p5-scout-allocation-494.md#dedicated-game). Fire B’s rifle at A’s Scouts. Check all five choices for A against the roster and verify that B waits without A’s controls. Confirm the same choices return on Refresh and handoff.
 - [ ] **P5-ALLOC1-V2 — Allocate one hit.** Select the first listed defender once. Check the response, damage and Movement, then [verify both histories](../development/p5-scout-allocation-494.md#p5-alloc1-v2--allocate-one-hit) against the chosen position.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-allocation-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes. A game without an allocation cannot pass these checks. Record such games separately. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. Cover A’s five intact Scouts when B fires a bolt rifle in round two. No new allocation rules, model picking, spending, other targets or Linux verification.
+
+### Windows verification
+
+[PR #167](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/167) uses runtime `3bf587d53527648a862cde715e691c3e93e101a2` on Windows x64 with UE 5.8.3. Codex verified [all 1866 automated checks and both independent reviews](evidence/2026-12-22-p5alloc494-native.json) on 2026-12-22 UTC. A held fire and skipped both arrivals. B fired one of four eligible rifles at A's Scouts. Kept 3 dice and made 0 allocations in 47 committed choices. Both players have 5 CP and 0 VP. A's round-three Movement is unanswered. Checked die details for hit (2), wound (1) and armour save (0) offers. The dedicated server recorded 1 catalog disconnect before play. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,646,087 bytes. The executable SHA-256 is `0ee2003d3a34308a443662298ede66a0e73c4d4d2f216cd367dfdde25499ab86`. After the [dedicated game setup](../development/p5-scout-allocation-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5alloc494\3bf587d\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-DICE1 — Show the die and its purpose before keeping a shooting roll
 

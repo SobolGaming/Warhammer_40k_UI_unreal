@@ -1,0 +1,291 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "77143ba27db28e51c1f012db5c7dbd368dc24584",
+  "criteria": "407cb3cb35e7adcdc8aa6e96ef7ed8be536e3256",
+  "runtimeSource": "3bf587d53527648a862cde715e691c3e93e101a2",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009646087,
+    "executableSha256": "0ee2003d3a34308a443662298ede66a0e73c4d4d2f216cd367dfdde25499ab86",
+    "inventory": {
+      "privatePath": ".local/development/p5alloc494-outside-copy.json",
+      "sha256": "6d4e6881f7c9106214242ac7a1f6a31e6935d6a3b348a096deac2fff7d402085"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5alloc494-package-result.json",
+      "sha256": "cc5903f9e942fe3a12829590e7e33a62737c465143508027cd6f8cd22e46e673"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T103011Z-2641b206/uat-stdout.log",
+      "sha256": "08b7b26f04bb7cc23decfb1ef907be7025479fc410e9324980c8a85d0dd18282"
+    },
+    "startedUtc": "2026-12-22T10:30:11.6045820Z",
+    "finishedUtc": "2026-12-22T10:33:10.2232054Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5alloc494-offline.json",
+    "sha256": "8599fdd6f8c68a262fa0f56d5e5af9092b702fa55f23ac6ae3341cae206fa02e"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T103449Z-a82dbb55a62b4e61b796a9f468a98955/result.json",
+        "sha256": "667396923ff27d786d27666e430675e62cd0ddafb43697654b376c083f644075"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T103502Z-35308d0429f941a7a9634f136f4b06e4/result.json",
+        "sha256": "452fedcdb7381b9a6d0fe1af54417cc1ad007e3687c196bf61748b59a3a40be4"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T103503Z-303fec1cb1934bffab3a39c4917f00df/receipt.json",
+        "sha256": "523d55068bd28f6e34e28114b4a27e2f162ea14e203a6bc02561b5bbf9e90f15"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 358,
+      "report": {
+        "privatePath": ".local/development/p5alloc494-unit-20261222T103314Z/result.json",
+        "sha256": "e0a1eaa5612ef8e3c510ca3aee9c924075e290c5a56d6c949dce161230688cf3"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T103545Z-36771f1d7b85463cb250d70a62381837/result.json",
+        "sha256": "61d60b0adda7145164af1cb623df526c41da9295190c2800c699f7082df87c1e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5alloc494-attach-result.json",
+        "sha256": "3c28ae76206aee5be8d44346b2161f4b71fb6d569fca5a54e098905472d97112"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T103534Z-40ad2623312e412eb71ef0c5765b7906/receipt.json",
+        "sha256": "c2f8c418a80263c93d2f6d7fa330e8ba0b9ded3002b7e0d9932e3f09a1057c50"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T103606Z-d9c96790c91c4bfe9efbb58f767f1ca4/result.json",
+        "sha256": "d7a63aaa352dabe4cfa91419a59b52aacf7c04258b8374c66a4d0d4e1b9b49ca"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T103606Z-898327e8941a416999aed6711cda2f20/receipt.json",
+        "sha256": "113887b9f5fe8010ffd9803b6c9f2f342b282298f6bde50086f3fee4b953baf9"
+      }
+    },
+    "Matrix494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5alloc494-ingress-20261222T103654Z/result.json",
+        "sha256": "0079dd0dfc7c1b381c3501ec9b23c581ca5cb7fbf365c782da05f8730dcf0c65"
+      },
+      "resultSummary": "A held fire and skipped both arrivals. B fired one of four eligible rifles at A's Scouts. Kept 3 dice and made 0 allocations in 47 committed choices. Both players have 5 CP and 0 VP. A's round-three Movement is unanswered. Checked die details for hit (2), wound (1) and armour save (0) offers.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5alloc494-real-recovery-check.json",
+        "sha256": "b23ecd56a5e9f992c7eed9e42002ee33def2e5cf607767408c3d1f7976bfef4c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T103642Z-d4b7f4d5db684405aea10dcd5122017b/receipt.json",
+        "sha256": "60970f64b60f2c37373ca9ab0009f32944cac3986f8057f0a37123f264c94ef9"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5alloc494-ingress-20261222T103654Z/report/index.json",
+        "sha256": "08a2ac1cf6ac616827eefd376b416be92d2a2ff390fc895fa3d069acacfe8ed0"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1244,
+    "report": {
+      "privatePath": ".local/development/p5alloc494-verifier.json",
+      "sha256": "d87f0e97aefe4f9085d0bf2b1687b5fb5e24bef55ca5869151a27c85ff68078d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1866,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5alloc494-code.md",
+      "sha256": "6da057fedc6564e60ce3b44c7975e754a8243a08f895610d58da06b0f4b0c710"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5alloc494-req.md",
+      "sha256": "934b34fed3a826b45862f129156b0755894ca69a17258cb9b14d6243a9373a8d"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-scout-allocation-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "supplementalCoordinates": {
+    "report": {
+      "privatePath": ".local/development/p5alloc494-coordinates.json",
+      "sha256": "c1eedcb73b896ae5d59ad6188861ee5c85053e261d48d64b43843514aac2b940"
+    },
+    "examples": [
+      {
+        "rolls": [
+          [
+            2,
+            1
+          ],
+          [],
+          []
+        ],
+        "positions": "none"
+      },
+      {
+        "rolls": [
+          [
+            1,
+            3
+          ],
+          [
+            1
+          ],
+          []
+        ],
+        "positions": "none"
+      },
+      {
+        "rolls": [
+          [
+            2,
+            4
+          ],
+          [
+            5
+          ],
+          [
+            3
+          ]
+        ],
+        "positions": "(1.00, 39.00)"
+      },
+      {
+        "rolls": [
+          [
+            3,
+            6
+          ],
+          [
+            6,
+            5
+          ],
+          [
+            6,
+            2
+          ]
+        ],
+        "positions": "(1.00, 39.00)"
+      },
+      {
+        "rolls": [
+          [
+            6,
+            4
+          ],
+          [
+            5,
+            6
+          ],
+          [
+            6,
+            4
+          ]
+        ],
+        "positions": "(1.00, 39.00), (1.00, 39.00)"
+      },
+      {
+        "rolls": [
+          [
+            4,
+            5
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            2,
+            2
+          ]
+        ],
+        "positions": "(1.00, 39.00)"
+      }
+    ],
+    "method": "Compare every reported coordinate with the issued selection in the pre-shot public board, including a casualty. Reused six synthetic cases, no increase to the automated total. The first comparison passed but the report writer could not read Git metadata after fixture teardown. Repeated after checking source before the fixture."
+  },
+  "limits": "Windows x64 and opt-in Core 49.4.0. Cover A’s five intact Scouts when B fires a bolt rifle in round two. No new allocation rules, model picking, spending, other targets or Linux verification.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T103503Z-303fec1cb1934bffab3a39c4917f00df/stderr.log",
+        "sha256": "9e0425afdb563da4b70c1c2c8c4be18e136c1a1476e388cafb7b8ed520a7f25e"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T103534Z-40ad2623312e412eb71ef0c5765b7906/stderr.log",
+        "sha256": "abb80571961df888e035968e1339c9c02c9872794332912705981f3b26bec19c"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T103606Z-898327e8941a416999aed6711cda2f20/stderr.log",
+        "sha256": "14205b442fcf60a2a2fd376f9963f25c70429e2eac0eafe6a99045e2a89d2e31"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T103642Z-d4b7f4d5db684405aea10dcd5122017b/stderr.log",
+      "sha256": "e42a8663fbef3c96466a62b7e2047bc040c86274f517b332fc8baded9cbe5d41"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}
