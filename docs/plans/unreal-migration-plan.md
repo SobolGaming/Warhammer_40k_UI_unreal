@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 696, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 699, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF3 — Import Arcade phase and overlap preferences with an explicit local action
+
+[PR #181](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/181) merged at 2026-12-22 16:49:03 UTC as `e95d2ddff357023a703b2732f80c12f10936c267`. Branch `codex/p6-arcade-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 and the 49.5.0 preview opt-in.
+
+### Implementation
+
+- [x] Import the two display switches from a staged copy of an Arcade version-one JSON export on explicit request in Session. Preserve the JSON, every other setting, the current player’s draft and the normal save conflict checks. Do not read a profile at startup.
+- [x] Require both switches and reject malformed or unsupported input without partially changing the settings. Provide feedback without exposing a profile name, contents or local path. Keep import separate from saving.
+- [x] Check both player identities, changed and stale controls, overlap behavior, invalid input, explicit save and reload. Use only generated examples in an isolated package. Document the limits of the conversion.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed and Attach on 49.4.0, Managed on 49.5.0 and the default.
+- [x] **P6-PREF3-V1 — Apply without saving.** [Stage the synthetic copy](../development/p6-arcade-preferences.md#dedicated-game). Import both Off, verify the local controls and selection behavior, refresh and hand off. Close without saving. Verify no settings file was written and the input is unchanged.
+- [x] **P6-PREF3-V2 — Reject, save and reopen.** [Reopen as A](../development/p6-arcade-preferences.md#p6-pref3-v2--reject-save-and-reopen). Reject a malformed pair without changing either switch. Load mixed values, save explicitly and verify persistence on restart with a different staged file. Compare both histories.
+
+Codex runs both checks using the [Windows procedure](../development/p6-arcade-preferences.md). Both block merge. Use three sequential windows of up to ten minutes each. Record UTC, tester, source, executable, Core identities, observed behavior and private evidence. No owner retest is required. Windows x64 with default 49.3.0 in the visible game and 49.4.0 and 49.5.0 regression launches. Two flags only. Full profile or HUD conversion, YAML parsing, automatic discovery, export and native Linux verification remain open.
+
+### Windows verification
+
+[PR #182](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/182) uses runtime `5d8d1bc5073eae6d9bbbfbb04bb3158c55849e3e` on Windows x64 with UE 5.8.3. Codex verified [all 2041 automated checks and both independent reviews](evidence/2026-12-22-p6import-native.json) on 2026-12-22 UTC. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,012,544,774 bytes. The executable SHA-256 is `c149a061fa371769bcd78946c0b29fad074bba223c518559a784aacebe261387`. This exact package is for normal play after the [dedicated game setup](../development/p6-arcade-preferences.md#dedicated-game). It can retain settings from previous launches. For the initial-file check use the fresh copy procedure in the guide.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6import\5d8d1bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P6-PREF3-V1 and P6-PREF3-V2 passed](evidence/2026-12-22-p6import-visible.json) using Computer Use from 16:58:17 to 17:01:58 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `5d8d1bc` at checkpoint `c2bcf8f` with a separate default Core 49.3.0 host. At 1919 × 1125 A opened revision 26 with three deployment choices, five placed models, nine unplaced and zero submissions. Initially the two switches were On. Three clicks at (1456, 220) cycled B’s Scouts 005, 004, 005. Import set both switches Off and reported that no file was written. The phase label and cycling hint disappeared. Hover still counted two models and three clicks selected 005 at (4.8, 4.8) each time. Refresh and both privacy curtains retained the switches. B waited at revision 23 and A returned to the same unanswered decision. Closing without saving left no settings file. On restart the client showed both defaults. A string in place of a boolean produced a corrective message with no profile data and left both switches On. A fresh import set phase Off and cycling On. Save confirmed the change. The third launch loaded that exact pair despite a different staged profile. All staged inputs stayed byte-identical and no pending file remained. Both public histories passed verification. All three game windows and launchers exited normally. Each launch preserved both players’ histories. The exact file check passed after each close. The host survived the client and stopped normally. The linked evidence indexes the private reports and 44 screenshots. No owner retest is required.
 
 ## P5-ALLOC2 — Identify Deep Strike defenders by position and wounds
 

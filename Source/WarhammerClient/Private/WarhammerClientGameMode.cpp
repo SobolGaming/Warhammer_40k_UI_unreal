@@ -5,6 +5,7 @@
 #include "LiveCore/LiveCoreShootingReview.h"
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreStratagemReview.h"
+#include "LiveCore/LiveCoreArcadePreferences.h"
 #include "LiveCore/LiveCoreCamera.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -502,7 +503,13 @@ public:
     {
         using namespace LiveHud;
         return SNew(SButton).ButtonStyle(Button()).ContentPadding(0)
-            .OnClicked_Lambda([this, Target]() { Page = Target; if (Scene) { Scene->CancelAim(); } return FReply::Handled(); })
+            .OnClicked_Lambda([this, Target]()
+            {
+                if (Page != Target) { ArcadeImport.Reset(); }
+                Page = Target;
+                if (Scene) { Scene->CancelAim(); }
+                return FReply::Handled();
+            })
             [SNew(SBorder).BorderImage(White()).Padding(8, 11).HAlign(HAlign_Center)
                 .BorderBackgroundColor_Lambda([this, Target]() { return Page == Target ? LiveHud::Layer : LiveHud::Ink; })
                 [SNew(STextBlock).Text(FText::FromString(Name)).Font(Font(10, true))
@@ -1344,7 +1351,14 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset, Save };
+    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset, ImportArcade, Save };
+    TFunction<bool(Warhammer::LiveCore::FDisplayPreferences&, FString&)> ReadArcade;
+    struct FArcadeImportResult
+    {
+        bool bApplied;
+        FString Message;
+    };
+    TOptional<FArcadeImportResult> ArcadeImport;
 
     bool CanChangePreferences(uint64 Version) const
     {
@@ -1354,13 +1368,26 @@ public:
 
     FReply ChangePreference(EPreferenceAction Action, uint64 Version)
     {
-        if (!CanChangePreferences(Version)) { return FReply::Handled(); }
+        if (!CanChangePreferences(Version) || (Action == EPreferenceAction::ImportArcade && !ReadArcade))
+        { return FReply::Handled(); }
+        ArcadeImport.Reset();
         auto Updated = Scene->DisplayPreferences;
         switch (Action)
         {
         case EPreferenceAction::Phase: Updated.bShowPhase = !Updated.bShowPhase; break;
         case EPreferenceAction::Overlap: Updated.bCycleOverlappingBases = !Updated.bCycleOverlappingBases; break;
         case EPreferenceAction::Reset: Updated = {}; break;
+        case EPreferenceAction::ImportArcade:
+        {
+            FString Error;
+            if (!ReadArcade(Updated, Error))
+            {
+                ArcadeImport = FArcadeImportResult{false, TEXT("Settings unchanged. ") + Error};
+                return FReply::Handled();
+            }
+            ArcadeImport = FArcadeImportResult{true, TEXT("Applied both settings for both players in this window. No file written.")};
+            break;
+        }
         case EPreferenceAction::Save:
             Scene->PreferenceStore.Save(Updated);
             return FReply::Handled();
@@ -1382,9 +1409,22 @@ public:
             return FText::FromString(Prefs.bCycleOverlappingBases
                 ? TEXT("Cycle overlapping models   /   On") : TEXT("Cycle overlapping models   /   Off"));
         case EPreferenceAction::Reset: return FText::FromString(TEXT("Reset both to defaults"));
+        case EPreferenceAction::ImportArcade: return FText::FromString(TEXT("Import from Arcade"));
         case EPreferenceAction::Save: return FText::FromString(TEXT("Save preferences"));
         default: return FText::GetEmpty();
         }
+    }
+
+    FString PreferenceNotice() const
+    {
+        if (!Scene) { return {}; }
+        const auto& Store = Scene->PreferenceStore;
+        if (!ArcadeImport) { return Store.Notice(Scene->DisplayPreferences); }
+        // Keep save conflicts visible, but don't report an earlier Save as the outcome of this import.
+        if (Store.HasError()) { return ArcadeImport->Message + TEXT("\n") + Store.Notice(Scene->DisplayPreferences); }
+        if (ArcadeImport->bApplied && Store.CanSave())
+        { return ArcadeImport->Message + TEXT(" Choose Save preferences to keep changes."); }
+        return ArcadeImport->Message;
     }
 
     void AddPreferenceControls()
@@ -1394,8 +1434,17 @@ public:
         PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 8)
             [Label(TEXT("PREFERENCES"), 10, Brass, true)];
         for (const auto Action : {EPreferenceAction::Phase, EPreferenceAction::Overlap,
-            EPreferenceAction::Reset, EPreferenceAction::Save})
+            EPreferenceAction::Reset, EPreferenceAction::ImportArcade, EPreferenceAction::Save})
         {
+            if (Action == EPreferenceAction::ImportArcade)
+            {
+                if (!ReadArcade) { continue; }
+                PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
+                [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Muted).AutoWrapText(true)
+                    .Text(FText::FromString(TEXT("Copy an Arcade JSON export to Saved/Preferences/arcade.json. ")
+                        TEXT("Import changes only the phase label in the header and cycling through overlapping models. ")
+                        TEXT("Other settings and HUD layouts stay unchanged.")))];
+            }
             if (Action == EPreferenceAction::Save && Scene->PreferenceStore.Status() == EPreferenceFileStatus::Disabled)
             { continue; }
             TSharedPtr<SButton> Control;
@@ -1421,15 +1470,13 @@ public:
                 .ColorAndOpacity_Lambda([WeakPanel]()
                 {
                     const auto Pinned = WeakPanel.Pin();
-                    return FSlateColor(Pinned && Pinned->Scene && Pinned->Scene->PreferenceStore.HasError()
-                        ? LiveHud::Warning : LiveHud::Muted);
+                    return FSlateColor(Pinned && Pinned->Scene && (Pinned->Scene->PreferenceStore.HasError() ||
+                        (Pinned->ArcadeImport && !Pinned->ArcadeImport->bApplied)) ? LiveHud::Warning : LiveHud::Muted);
                 })
                 .Text_Lambda([WeakPanel]()
                 {
                     const auto Pinned = WeakPanel.Pin();
-                    if (!Pinned || !Pinned->Scene) { return FText::GetEmpty(); }
-                    const auto& View = *Pinned->Scene;
-                    return FText::FromString(View.PreferenceStore.Notice(View.DisplayPreferences));
+                    return Pinned ? FText::FromString(Pinned->PreferenceNotice()) : FText::GetEmpty();
                 })];
     }
 
@@ -1437,6 +1484,7 @@ public:
     {
         using namespace LiveHud;
         ++SessionControlVersion;
+        ArcadeImport.Reset();
         GridChoices->ClearChildren();
         ZoneChoices->ClearChildren();
         PreferenceControls->ClearChildren();
@@ -2057,6 +2105,9 @@ public:
     {
         using namespace LiveHud;
         Scene = InScene;
+        // Only interactive player windows have file access. Read on a guarded click, never on startup.
+        if (Scene->PreferenceStore.Status() != EPreferenceFileStatus::Disabled)
+        { ReadArcade = &Warhammer::LiveCore::ReadArcadePreferences; }
         ChildSlot
         [SNew(SDPIScaler).DPIScale_Lambda([this]() { return HudSize.Scale; })
         [SNew(SOverlay)
@@ -3038,6 +3089,8 @@ public:
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
         ++SessionControlVersion;
+        ArcadeImport.Reset();
+        ReadArcade = nullptr;
         if (ReturnControls) { ReturnControls->ClearChildren(); }
         if (PreferenceControls) { PreferenceControls->ClearChildren(); }
         if (GridChoices) { GridChoices->ClearChildren(); }
@@ -3871,10 +3924,24 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     TestFalse(TEXT("Only the Session tab can return"), CanLeave());
     using EPreference = SLiveCorePanel::EPreferenceAction;
     const auto& Prefs = Local.DisplayPreferences;
+    TestTrue(TEXT("Synthetic panels start without a file reader"), !Panel.ReadArcade);
+    int32 Reads = 0;
+    bool bReject = false;
+    Warhammer::LiveCore::FDisplayPreferences Staged{true, false};
+    Panel.ReadArcade = [&](Warhammer::LiveCore::FDisplayPreferences& Out, FString& Error)
+    {
+        ++Reads;
+        Out.bShowPhase = Staged.bShowPhase;
+        if (bReject) { Error = TEXT("Synthetic error."); return false; }
+        Out.bCycleOverlappingBases = Staged.bCycleOverlappingBases;
+        return true;
+    };
     const auto Blocked = [&](const TCHAR* Reason)
     {
+        const int32 Before = Reads;
         Panel.ChangePreference(EPreference::Phase, Version);
-        TestTrue(Reason, Prefs.bShowPhase && !Panel.CanChangePreferences(Version));
+        Panel.ChangePreference(EPreference::ImportArcade, Version);
+        TestTrue(Reason, Prefs.bShowPhase && !Panel.CanChangePreferences(Version) && Reads == Before);
     };
     Blocked(TEXT("The Action tab cannot change preferences"));
     Panel.Page = SLiveCorePanel::EPage::Session;
@@ -3903,6 +3970,9 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     View.bCanReconcile = true;
     Blocked(TEXT("Reconciliation blocks callbacks"));
     View.bCanReconcile = false;
+    View.bDisplayDeclineSnapshot = true;
+    Blocked(TEXT("Decline snapshot blocks callbacks"));
+    View.bDisplayDeclineSnapshot = false;
     View.Phase = TEXT("deployment");
     const FString Player = View.PlayerHeader();
     TestTrue(TEXT("Both preferences start enabled"), Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
@@ -3924,7 +3994,26 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     TestEqual(TEXT("Off then on restarts even without a click in between"), Pick(), 1);
     TestEqual(TEXT("Re-enabled scene cycles"), Pick(), 0);
     Local.SelectedModel = 0;
+    TestEqual(TEXT("Cycle back to the front before importing"), Pick(), 1);
+    Panel.ChangePreference(EPreference::ImportArcade, Version);
+    TestTrue(TEXT("One click applies both settings in memory"), Reads == 1 && Panel.ArcadeImport &&
+        Panel.ArcadeImport->bApplied && Panel.PreferenceNotice().Contains(TEXT("No file written")) &&
+        Prefs.bShowPhase && !Prefs.bCycleOverlappingBases &&
+        Local.PreferenceStore.Status() == Warhammer::LiveCore::EPreferenceFileStatus::Disabled && Requests == 0);
+    Staged = {false, true};
+    Panel.ChangePreference(EPreference::ImportArcade, Version);
+    TestTrue(TEXT("A second click reads the new pair"), Reads == 2 && !Prefs.bShowPhase && Prefs.bCycleOverlappingBases);
+    TestEqual(TEXT("Import restarts cycling even without an intervening pick"), Pick(), 1);
+    bReject = true;
+    Staged = {true, false};
+    Panel.ChangePreference(EPreference::ImportArcade, Version);
+    TestTrue(TEXT("Failed read replaces success and discards partial values"), Reads == 3 && Panel.ArcadeImport &&
+        !Panel.ArcadeImport->bApplied && Panel.PreferenceNotice().Contains(TEXT("Synthetic error.")) &&
+        !Prefs.bShowPhase && Prefs.bCycleOverlappingBases && Requests == 0);
+    TestEqual(TEXT("Failed import leaves the pick sequence alone"), Pick(), 0);
     Panel.ChangePreference(EPreference::Overlap, Version);
+    TestTrue(TEXT("Editing clears import feedback"), !Panel.ArcadeImport &&
+        Panel.PreferenceNotice() == Local.PreferenceStore.Notice(Prefs));
     TestEqual(TEXT("Disabled scene selects the nearest"), Pick(), 1);
     TestEqual(TEXT("Repeated disabled scene pick"), Pick(), 1);
     TestTrue(TEXT("Overlap switch preserves the unfinished draft"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases &&
@@ -3952,7 +4041,10 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Local.RenderedViewer = TEXT("player-b");
     TestFalse(TEXT("A different rendered viewer blocks return"), CanLeave());
     Local.RenderedViewer = View.ViewerPlayerId;
+    Panel.ChangePreference(EPreference::ImportArcade, Version);
     Panel.RefreshSessionControls();
+    Panel.ChangePreference(EPreference::ImportArcade, Version);
+    TestTrue(TEXT("Rebuild retires import feedback and old callbacks without reading"), Reads == 4 && !Panel.ArcadeImport);
     Panel.ChangePreference(EPreference::Reset, Version);
     TestTrue(TEXT("Rebuild retains both settings and expires the old reset"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases);
     Panel.ChangePreference(EPreference::Reset, Panel.SessionControlVersion);
