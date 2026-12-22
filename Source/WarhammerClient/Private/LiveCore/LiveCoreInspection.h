@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 
+struct FLiveCoreModel;
 struct FLiveCoreState;
 struct FLiveCoreShootingOffer;
 
@@ -28,6 +29,24 @@ inline FVector SupportSizeCm(double LengthInches, double WidthInches)
 {
     return FVector(LengthInches * CmPerInch, WidthInches * CmPerInch, TokenHeightCm);
 }
+
+// The same fixed player colours identify deployment zones and placed models.
+inline const FLinearColor PlayerAColour(0.12f, 0.88f, 1.00f);
+inline const FLinearColor PlayerBColour(1.00f, 0.36f, 0.10f);
+
+struct FModelOwnerCue
+{
+    const TCHAR* Label = TEXT("Unavailable");
+    FLinearColor Colour = FLinearColor(0.52f, 0.52f, 0.52f);
+    int32 StripeCount = 0;
+
+    FLinearColor Tint(bool bSelected) const
+    {
+        return bSelected ? FLinearColor(0.16f, 1.0f, 0.28f) : Colour;
+    }
+    void AppendStripes(const FLiveCoreModel& Model, const FVector& TokenCentreCm, TArray<FTransform>& Out) const;
+};
+FModelOwnerCue ModelOwnerCue(const FLiveCoreState& State, int32 Index);
 
 bool CanInspect(const FLiveCoreState& State);
 FString FinalResultSummary(const FLiveCoreState& State);
@@ -132,5 +151,6 @@ private:
     FVector Position = FVector::ZeroVector;
 };
 
-FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption = INDEX_NONE);
+FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex, int32 FocusedOption = INDEX_NONE,
+    bool bOwnerStripesVisible = false);
 }

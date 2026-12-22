@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P3-OWN1** in [PR #164](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/164) covers [Player markings on placed models](../development/p3-owner-markings.md). [1844 automated checks](evidence/2026-12-22-p3owners-native.json) and [both screen checks](evidence/2026-12-22-p3owners-visible.json) passed.
+
 **P5-MATRIX2** in [PR #163](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/163) covers [Split fire between two enemies on Core 49.4](../development/p5-split-fire-494.md). [1842 automated checks](evidence/2026-12-22-p5split494-native.json) and [both screen checks](evidence/2026-12-22-p5split494-visible.json) passed.
 
 **P7-WATCH3** in [PR #162](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/162) covers [Delayed secondary missions on Core 49.4](../development/p7-delayed-missions-494.md). [1830 automated checks](evidence/2026-12-22-p7missions494-native.json) and [both screen checks](evidence/2026-12-22-p7missions494-visible.json) passed.

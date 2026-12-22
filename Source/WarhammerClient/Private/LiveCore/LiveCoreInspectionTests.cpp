@@ -28,6 +28,104 @@ FLiveCoreState InspectionState()
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedOwnerTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlacedOwner", InspectionFlags)
+bool FLiveCorePlacedOwnerTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    auto Friend = State.Models[0];
+    Friend.Id = TEXT("second");
+    Friend.OwnerPlayerId = TEXT("player-a");
+    State.Models.Add(Friend);
+    for (const TCHAR* Viewer : {TEXT("player-a"), TEXT("player-b")})
+    {
+        State.ViewerPlayerId = Viewer;
+        const auto B = ModelOwnerCue(State, 0);
+        const auto A = ModelOwnerCue(State, 1);
+        TestTrue(TEXT("Owner follows each placed model, independent of viewer, overlap and delivery order"),
+            A.StripeCount == 1 && A.Tint(false) == PlayerAColour &&
+            B.StripeCount == 2 && B.Tint(false) == PlayerBColour && A.Colour != B.Colour);
+        TestTrue(TEXT("Selection is green and clearing it restores each owner's colour"),
+            A.Tint(true) == FLinearColor(0.16f, 1.0f, 0.28f) && A.Tint(true) == B.Tint(true) &&
+            A.Tint(false) == PlayerAColour && B.Tint(false) == PlayerBColour);
+        FBoardHover Hover;
+        TestTrue(TEXT("Owner labels retain exact IDs and the legend requires a displayed batch"),
+            Hover.Update(State, 0) && Hover.Details(State).Contains(TEXT("Player B (player-b)")) &&
+            ModelSummary(State, 1).Contains(TEXT("Player A (player-a)")) &&
+            ModelSummary(State, INDEX_NONE, INDEX_NONE, true).Contains(TEXT("Player A   1 stripe     Player B   2 stripes")) &&
+            !ModelSummary(State, INDEX_NONE).Contains(TEXT("stripe")));
+    }
+    for (const TCHAR* Bad : {TEXT(""), TEXT("PLAYER-B"), TEXT("private-unknown")})
+    {
+        State.Models[0].OwnerPlayerId = Bad;
+        const auto Unknown = ModelOwnerCue(State, 0);
+        TestTrue(TEXT("Do not infer or echo an absent or unrecognized owner"),
+            Unknown.StripeCount == 0 && Unknown.Colour != PlayerAColour && Unknown.Colour != PlayerBColour &&
+            ModelSummary(State, 0).Contains(TEXT("Owner   Unavailable")) &&
+            !ModelSummary(State, 0).Contains(TEXT("private-unknown")));
+    }
+    State.ViewerPlayerId = TEXT("PLAYER-A");
+    TestTrue(TEXT("Unsupported viewer receives no cue"), !ModelOwnerCue(State, 1).StripeCount);
+    State.ViewerPlayerId = TEXT("player-a");
+    ++State.SessionRevision;
+    TestTrue(TEXT("An expired delivery loses its cue"), !ModelOwnerCue(State, 1).StripeCount);
+    --State.SessionRevision;
+    State.bHandoffPending = true;
+    TestTrue(TEXT("No cues during handoff, including a retained DTO and a stale selection"),
+        !ModelOwnerCue(State, 1).StripeCount && !ModelOwnerCue(State, INDEX_NONE).StripeCount &&
+        !ModelSummary(State, INDEX_NONE, INDEX_NONE, true).Contains(TEXT("stripe")) &&
+        !ModelSummary(State, 1).Contains(TEXT("player-a")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOwnerStripeTest,
+    "Warhammer.LiveCore.Unit.Inspection.OwnerStripes", InspectionFlags)
+bool FLiveCoreOwnerStripeTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    auto& Model = State.Models[0];
+    const auto Base = DisplayPoint(Model.PositionInches, State.BoardBoundsInches.GetCenter());
+    const auto Centre = Base + FVector(0, 0, TokenHeightCm * 0.5);
+    const auto Check = [&](double SpanInches, int32 Count)
+    {
+        TArray<FTransform> Stripes;
+        ModelOwnerCue(State, 0).AppendStripes(Model, Centre, Stripes);
+        TestEqual(TEXT("Distinct stripe count"), Stripes.Num(), Count);
+        for (const auto& Strip : Stripes)
+        {
+            const auto Offset = Strip.GetLocation() - Base;
+            const auto Half = Strip.GetScale3D() * 50.0;
+            TestTrue(TEXT("Entire stripe within the narrowest diameter above the raised cap, below a pink destination"),
+                (Offset.GetAbs() + Half).Size2D() < SpanInches * CmPerInch * 0.5 &&
+                FMath::IsNearlyEqual(Offset.Z - Half.Z, TokenHeightCm) && Offset.Z + Half.Z < 1.8);
+        }
+        if (Stripes.Num() == 2)
+        {
+            TestTrue(TEXT("A gap separates B's two stripes"),
+                Stripes[1].GetLocation().X - Stripes[0].GetLocation().X > Stripes[0].GetScale3D().X * 100.0);
+        }
+        TestEqual(TEXT("The raised paint is outside the pick volume"),
+            PickModel(State, Base + FVector(-30, 0, TokenHeightCm + 0.02), FVector::ForwardVector), INDEX_NONE);
+        TestEqual(TEXT("The original cap still picks the model"),
+            PickModel(State, Centre + FVector(0, 0, 10), -FVector::UpVector), 0);
+    };
+    Check(1.5, 2);
+    Model.RadiusInches = 0;
+    Model.Rectangle = FLiveCoreRectangle{2, 5, 45};
+    Model.OwnerPlayerId = TEXT("player-a");
+    Check(2, 1);
+    Model.Rectangle.Reset();
+    Model.Ellipse = FLiveCoreEllipse{6, 3, 80};
+    Model.OwnerPlayerId = TEXT("player-b");
+    Check(3, 2);
+    Model.OwnerPlayerId.Reset();
+    Check(3, 0);
+    TestEqual(TEXT("Inspection does not accept actions"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverlapCycleTest,
     "Warhammer.LiveCore.Unit.Inspection.OverlapCycle", InspectionFlags)
 bool FLiveCoreOverlapCycleTest::RunTest(const FString& Parameters)

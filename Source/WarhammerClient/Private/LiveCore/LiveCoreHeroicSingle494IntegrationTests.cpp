@@ -78,7 +78,7 @@ public:
         { return Finish(TEXT("Expected the three original models, wounds, positions, facings and objectives.")); }
         const int32 ReadsBeforeFocus = Requests.RequestsSeen;
         if (!CheckFocus(State, bA && !bAfter) || Requests.RequestsSeen != ReadsBeforeFocus || State.bBusy)
-        { return Finish(TEXT("Only A's issued Khârn choice should focus a model from the roster or battlefield.")); }
+        { return Finish(TEXT("Expected the same three owner cues and only A's issued Khârn choice to focus a model.")); }
         if (!bA)
         {
             if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty() ||
@@ -154,6 +154,10 @@ private:
         {
             const int32 Index = InspectPlacedUnit(State, Row, INDEX_NONE);
             const bool bHero = bOffered && Exact(Row.UnitId, Hero);
+            const bool bEnemy = Exact(Row.UnitId, Enemy);
+            const auto Cue = ModelOwnerCue(State, Index);
+            if (Cue.StripeCount != (bEnemy ? 2 : 1) || Cue.Colour != (bEnemy ? PlayerBColour : PlayerAColour) ||
+                !ModelSummary(State, Index).Contains(bEnemy ? PlayerB : PlayerA, ESearchCase::CaseSensitive)) { return false; }
             if (!State.Models.IsValidIndex(Index) || Row.Members.Num() != 1 || Row.Members[0] != Index ||
                 FocusForModel(State, Index) != (bHero ? 0 : INDEX_NONE)) { return false; }
             if (bHero)
@@ -249,7 +253,8 @@ private:
 
     static bool Cleared(const FLiveCoreState& State)
     {
-        return ClearedOffer(State) && !State.HeroicCharge && !State.CurrentHeroicCharge() &&
+        return ClearedOffer(State) && Warhammer::LiveCore::ModelOwnerCue(State, 0).StripeCount == 0 &&
+            !State.HeroicCharge && !State.CurrentHeroicCharge() &&
             !State.HeroicChargeRoll && !State.HeroicIntervention &&
             !State.BattleTurn && !State.Blessings && !State.ChargeRoll && !State.ChargeTarget && !State.ChargeOutcome &&
             !State.Deployment && !Warhammer::LiveCore::CanInspect(State) && Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty();
