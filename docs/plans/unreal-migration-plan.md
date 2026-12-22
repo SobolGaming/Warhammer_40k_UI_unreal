@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 636, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 637, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P7-WATCH3 — Let spectators read released secondary missions during setup
+
+[PR #161](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/161) merged at 2026-12-22 08:31:46 UTC as `73fb2365a21ca6d3a7b0a974dbf6ed6487e03d1e`. Branch `codex/p7-delayed-missions-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Retain metadata-only Open and Refresh. Enable a separate read of delayed secondary missions for active setup on Core 49.4.0. Use the spectator credential only. Bind the result to the same delayed session, profile, revision and stage. Clear stale information.
+- [ ] Keep both players’ choices hidden before release. After release show only supported mission names and modes from this public view. Never fetch a player or administrator projection in the observer.
+- [ ] Exercise both disclosure states on separate disposable games. Confirm unchanged delayed views with read-only checks.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, package checks for both profiles, spectator transport checks and the dedicated Unreal observer test.
+- [ ] **P7-WATCH3-V1 — Check withheld missions.** [Prepare both views](../development/p7-delayed-missions-494.md#dedicated-game). Open the first in the packaged observer. Check masking, delayed status, hidden missions, Refresh and repeat. Close normally.
+- [ ] **P7-WATCH3-V2 — Read disclosed missions.** Open the second game in a fresh observer. Check the delayed labels against Core. Verify Refresh clears the display until explicitly read again. Close and [verify both delayed views](../development/p7-delayed-missions-494.md#p7-watch3-v2--read-disclosed-missions).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p7-delayed-missions-494.md). Both block merge. Use two sequential packaged windows for up to ten minutes each. Record UTC, tester, source, package and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0 in local Attach mode only. Setup secondary mission status for known spectator sessions. No board, live player state, later tactical draw, scoring, remote access or Linux proof.
 
 ## P5-VP1 — Show how a visible turn-end award changed the score
 
