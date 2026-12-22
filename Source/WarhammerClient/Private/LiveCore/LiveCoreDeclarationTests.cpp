@@ -3202,13 +3202,13 @@ bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-// These 49.4 Scout opportunities target A's own squad. A hit or wound uses
-// Shooting throughout. A Snap armour save belongs to B's paid reaction in Movement.
+// A hit or wound belongs to the shooter, an armour save to the other player.
+// A Snap armour save belongs to B's paid reaction in Movement.
 static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false, bool bDefence = false,
     bool bSecondTurn = false)
 {
     const bool bInPhase = Attack != 0;
-    const TCHAR* Actor = bDefence || bSecondTurn ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* Actor = bDefence != bSecondTurn ? TEXT("player-b") : TEXT("player-a");
     if (!(bSecondTurn ? LoadSecondTurnOrder(Test, Root) : bInPhase ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
@@ -3291,7 +3291,8 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
     Json.ReplaceInline(TEXT("$active"), bSecondTurn ? TEXT("player-b") : TEXT("player-a"));
     const FString Reason = bInPhase && !bDefence
         ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
-        : FString::Printf(TEXT("armour save for $member from $sequence:pool-002:attack-%03d"), bDefence ? Attack : 1);
+        : FString::Printf(TEXT("armour save for $member from $sequence:pool-%03d:attack-%03d"),
+            bSecondTurn ? 1 : 2, bDefence ? Attack : 1);
     Json.ReplaceInline(TEXT("$reason"), *Reason);
     Json.ReplaceInline(TEXT("$kind"), bInPhase && !bDefence ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
     Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
@@ -3335,6 +3336,258 @@ bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int
 {
     return Attack > 0 && LoadScoutReroll(Test, Root, Face, Attack);
 }
+}
+
+namespace LiveCoreDeclarationTest
+{
+using EReplyStep = FLiveCoreShootingDie::EStep;
+
+// Reuse the rifle opportunity and the round-two board. No prior editor state.
+static bool LoadReplyDie(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, EReplyStep Step,
+    int32 Face, int32 Attack)
+{
+    TSharedPtr<FJsonObject> Board;
+    if (!LoadScoutReroll(Test, Root, Face, Attack, Step == EReplyStep::Wound, Step == EReplyStep::Armour, true) ||
+        !LoadInPhaseSquad(Test, Board, TEXT("game-Test"), false, true) || !PlaceScoutReserves(Board)) { return false; }
+    AddScoutReplyTargets(Board);
+    const auto Arrived = Board->GetObjectField(TEXT("projection"));
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetField(TEXT("public_command_point_ledgers"), Arrived->TryGetField(TEXT("public_command_point_ledgers")));
+    View->GetObjectField(TEXT("battlefield_view"))->SetObjectField(TEXT("authoritative"),
+        Arrived->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative")));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Request->GetObjectField(TEXT("payload"));
+    const auto Use = Request->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+    for (const auto& Part : {View, Payload->GetObjectField(TEXT("stratagem_context")), Use->GetObjectField(TEXT("context")),
+        Payload->GetObjectField(TEXT("opportunity_window"))->GetObjectField(TEXT("timing_window"))})
+    { Part->SetNumberField(TEXT("battle_round"), 2); }
+    return true;
+}
+
+static bool ReadReplyDie(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const TCHAR* Viewer,
+    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+{
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    return LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer,
+        TEXT("game-Test"), nullptr, nullptr, Profile);
+}
+
+static bool ReplyChoices(const FLiveCoreState& State, const TSharedPtr<FJsonObject>& Request)
+{
+    const auto& Options = Request->GetArrayField(TEXT("options"));
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.Num() != 2 ||
+        Options.Num() != 2 || !State.RequestId.Equals(Request->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) ||
+        State.ScoutAttackRoll || State.ScoutArmour || State.OverwatchArmour || State.AttackCount) { return false; }
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const auto Row = Options[I]->AsObject();
+        const auto Id = Row->GetStringField(TEXT("option_id"));
+        const auto Label = Row->GetStringField(TEXT("label"));
+        if (!State.HasAvailableOption(Id) || !State.Options[I].Id.Equals(Id, ESearchCase::CaseSensitive) ||
+            !State.Options[I].Label.Equals(Label, ESearchCase::CaseSensitive) ||
+            !State.FiniteOptionLabel(I).Equals(Label, ESearchCase::CaseSensitive)) { return false; }
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingDie494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingDie494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingDie494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    for (const auto Step : {EReplyStep::Hit, EReplyStep::Wound, EReplyStep::Armour})
+    {
+        const bool bSave = Step == EReplyStep::Armour;
+        const TCHAR* Actor = bSave ? TEXT("player-a") : TEXT("player-b");
+        const TCHAR* Waiting = bSave ? TEXT("player-b") : TEXT("player-a");
+        const TCHAR* Title = bSave ? TEXT("Armour save") :
+            Step == EReplyStep::Hit ? TEXT("Bolt rifle hit roll") : TEXT("Bolt rifle wound roll");
+        const TCHAR* Name = bSave ? TEXT("Armour") : Step == EReplyStep::Hit ? TEXT("Hit") : TEXT("Wound");
+        for (const int32 Attack : {1, 2})
+        {
+            const int32 Face = Attack == 1 ? 6 : 1;
+            TSharedPtr<FJsonObject> Root;
+            if (!LoadReplyDie(*this, Root, Step, Face, Attack)) { return false; }
+            const auto View = Root->GetObjectField(TEXT("projection"));
+            const auto Request = View->GetObjectField(TEXT("pending_decision"));
+            const auto Options = Request->GetArrayField(TEXT("options"));
+            const auto Trigger = Request->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+                ->GetObjectField(TEXT("trigger_payload"));
+            if (Attack == 2)
+            {
+                const auto Limits = Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+                const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+                Request->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+                Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+            }
+            FLiveCoreState State;
+            if (!TestTrue(TEXT("Both choices retain their issued order, availability and labels"),
+                ReadReplyDie(Root, State, Actor) && ReplyChoices(State, Request) && State.CurrentShootingDie() &&
+                State.Models.Num() == 14 && State.UnplacedModelCount == 0 && State.AcceptedActionCount == 0)) { return false; }
+            const auto* Detail = State.CurrentShootingDie();
+            TestTrue(TEXT("B keeps the turn when A saves"), State.PlayerHeader() == (bSave ?
+                TEXT("PLAYER A   /   R2   /   TURN B   /   ACT A") : TEXT("PLAYER B   /   R2   /   TURN B   /   ACT B")));
+            TestTrue(TEXT("Read the original die and price from this opportunity"), Detail->Step == Step &&
+                Detail->Attack == Attack && Detail->Die == Face && Detail->Cost == 1 && Detail->Turn == State.BattleTurn &&
+                Detail->GameId == TEXT("game-Test") && Detail->DeclineIndex == Attack - 1 &&
+                Detail->RollId.Equals(Trigger->GetStringField(TEXT("roll_id")), ESearchCase::CaseSensitive) &&
+                Detail->DeclineId.Equals(Options[0]->AsObject()->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive) &&
+                Detail->RerollId.Equals(Options[1]->AsObject()->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive));
+            TestEqualSensitive(TEXT("Roll title"), Detail->Title, FString(Title));
+            TestEqualSensitive(TEXT("Face and choices"), Detail->Summary, FString::Printf(
+                TEXT("Attack %d   /   %s die   /   %d\n\nDecline to keep this die for free. Command Re-roll costs 1 CP."),
+                Attack, Name, Face));
+            for (const auto& Option : State.Options)
+            {
+                Boundary::FCommandEnvelope Envelope;
+                Boundary::FReadError Error;
+                const FString Wire = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, TEXT("choose"),
+                    State.SessionRevision, State.RequestId, Option.Id);
+                TestTrue(TEXT("The ordinary envelope sends only the selected ID"),
+                    Boundary::ReadCommandEnvelope(Wire, Envelope, Error, Boundary::EWireProfile::Contract49) &&
+                    Envelope.ExpectedSessionRevision == State.SessionRevision && Envelope.RequestId &&
+                    Envelope.RequestId->Equals(State.RequestId, ESearchCase::CaseSensitive) &&
+                    Envelope.SubmissionKind == TEXT("finite_option") &&
+                    Envelope.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
+                    Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(
+                        Option.Id, ESearchCase::CaseSensitive));
+            }
+            View->SetStringField(TEXT("viewer_player_id"), Waiting);
+            FLiveCoreState Other;
+            TestTrue(TEXT("The other player cannot see the die or either choice"), ReadReplyDie(Root, Other, Waiting) &&
+                Other.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+                Other.Options.IsEmpty() && !Other.ShootingDie && !Other.CurrentShootingDie());
+        }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingDieScope494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingDieScope494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingDieScope494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadReplyDie(*this, Root, EReplyStep::Wound, 4, 1)) { return false; }
+    FLiveCoreState State;
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Request = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Request->GetObjectField(TEXT("payload"));
+    const auto Trigger = Payload->GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"));
+    const auto Roll = Trigger->GetObjectField(TEXT("dice_roll_state"));
+    const auto Spec = Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
+    const auto Reroll = Request->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-b")); };
+    const auto Generic = [&]() { return !State.ShootingDie && !State.CurrentShootingDie() && ReplyChoices(State, Request); };
+    if (!TestTrue(TEXT("A verified wound starts with detail"), Read() && State.CurrentShootingDie())) { return false; }
+    TestTrue(TEXT("49.3 keeps its generic controls"), ReadReplyDie(Root, State, TEXT("player-b"),
+        LiveCoreProtocol::ECoreProfile::Core493) && Generic());
+    const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Read() && Generic());
+        Row->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* Text) { return MakeShared<FJsonValueString>(Text); };
+    const auto Num = [](double Number) { return MakeShared<FJsonValueNumber>(Number); };
+    Withhold(TEXT("Wrong active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Withhold(TEXT("Inconsistent round"), Window->GetObjectField(TEXT("timing_window")), TEXT("battle_round"), Num(1));
+    Withhold(TEXT("Unknown roll"), Trigger, TEXT("roll_type"), Str(TEXT("attack_sequence.damage")));
+    Withhold(TEXT("Wrong roll actor"), Spec, TEXT("actor_id"), Str(TEXT("player-a")));
+    Withhold(TEXT("Wrong current total"), Roll, TEXT("current_total"), Num(5));
+    Withhold(TEXT("Non-integer total"), Roll, TEXT("current_total"), Num(4.5));
+    Withhold(TEXT("Modified expression"), Spec->GetObjectField(TEXT("expression")), TEXT("modifier"), Num(1));
+    Withhold(TEXT("Conflicting target"), Reroll->GetObjectField(TEXT("target_binding")),
+        TEXT("target_player_id"), Str(TEXT("player-a")));
+    Withhold(TEXT("Changed fingerprint"), Reroll->GetObjectField(TEXT("opportunity_submission")),
+        TEXT("legal_action_fingerprint"), Str(TEXT("other")));
+    Withhold(TEXT("Legal action price differs"), Window->GetArrayField(TEXT("legal_actions"))[1]->AsObject()
+        ->GetArrayField(TEXT("cost"))[0]->AsObject(), TEXT("amount"), Num(0));
+    Withhold(TEXT("Missing grants"), View->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject(),
+        TEXT("transactions"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Withhold(TEXT("Scored already"), View->GetArrayField(TEXT("public_victory_point_ledgers"))[1]->AsObject(),
+        TEXT("victory_points"), Num(1));
+    Withhold(TEXT("Prior stratagem use"), View, TEXT("public_stratagem_use_records"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
+    TestTrue(TEXT("Restored offer shows the wound"), Read() && State.CurrentShootingDie());
+    for (const int32 Face : {0, 7})
+    {
+        if (!LoadReplyDie(*this, Root, EReplyStep::Hit, Face, 1)) { return false; }
+        const auto Hit = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+        TestTrue(TEXT("Matching copies cannot turn an invalid D6 into an annotation"), Read() &&
+            !State.ShootingDie && ReplyChoices(State, Hit));
+    }
+    if (!LoadReplyDie(*this, Root, EReplyStep::Armour, 5, 1)) { return false; }
+    const auto Save = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto NoSaveDetail = [&](const FString& Wire)
+    {
+        FLiveCoreState Defender;
+        Defender.bHasSession = true;
+        Defender.SessionId = Root->GetStringField(TEXT("session_id"));
+        FString Error;
+        return LiveCoreProtocol::ReadProjection(Wire, Defender.SessionId, Defender, Error, TEXT("player-a"),
+            TEXT("game-Test"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494) &&
+            !Defender.ShootingDie && ReplyChoices(Defender, Save);
+    };
+    const FString Original = DeclarationWire(Root);
+    TestTrue(TEXT("An invulnerable save keeps ordinary choices"), NoSaveDetail(Original
+        .Replace(TEXT("attack_sequence.save.armour"), TEXT("attack_sequence.save.invulnerable"))
+        .Replace(TEXT("armour save for "), TEXT("invulnerable save for "))));
+    TestTrue(TEXT("A save needs a representative from A's squad"),
+        NoSaveDetail(Original.Replace(TEXT("armour save for "), TEXT("armour save for missing-"))));
+    if (!LoadScoutReroll(*this, Root, 3, 1, false, false, true)) { return false; }
+    return TestTrue(TEXT("Round one retains the existing Scout reader"), Read() && State.ScoutAttackRoll &&
+        State.ScoutAttackRoll->Die == 3 && !State.ShootingDie && State.FiniteOptionLabel(0) == TEXT("Keep die") &&
+        State.FiniteOptionLabel(1) == TEXT("Command Re-roll (1 CP)"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingDieRefresh494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ShootingDieRefresh494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShootingDieRefresh494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadReplyDie(*this, Root, EReplyStep::Armour, 2, 2)) { return false; }
+    FLiveCoreState State;
+    const auto Read = [&]() { return ReadReplyDie(Root, State, TEXT("player-a")); };
+    if (!TestTrue(TEXT("A can inspect the current save"), Read() && State.CurrentShootingDie())) { return false; }
+    const auto Previous = State.ShootingDie;
+    const auto Revision = State.SessionRevision;
+    if (!TestTrue(TEXT("A same-revision refresh replaces the delivery"), Read() && State.CurrentShootingDie() &&
+        State.SessionRevision == Revision && State.ShootingDie != Previous)) { return false; }
+    const auto Hide = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestNull(Label, Changed.CurrentShootingDie());
+    };
+    Hide(TEXT("Old save on a fresh turn snapshot"), [&](auto& S) { S.ShootingDie = Previous; });
+    Hide(TEXT("Wrong session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Hide(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Hide(TEXT("Wrong request"), [](auto& S) { S.RequestId += TEXT("-other"); });
+    Hide(TEXT("New revision"), [](auto& S) { ++S.SessionRevision; });
+    Hide(TEXT("New projection"), [](auto& S) { ++S.ProjectionVersion; });
+    Hide(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Hide(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Hide(TEXT("Uncertain command"), [](auto& S) { S.bUnknown = true; });
+    Hide(TEXT("Pending reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Hide(TEXT("Unavailable choice"), [](auto& S) { S.Options[0].bAvailable = false; });
+    Hide(TEXT("Wrong paid option"), [](auto& S) { S.Options[1].Id += TEXT("-other"); });
+    Hide(TEXT("Incomplete board"), [](auto& S) { S.Models.RemoveAt(0); });
+    Hide(TEXT("Same count, different board"), [](auto& S) { S.Models[0].PositionInches.X += 1; });
+    Hide(TEXT("No current points"), [](auto& S) { S.PublicPoints.Reset(); });
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch clears choices and detail"), !State.ShootingDie && State.Options.IsEmpty());
+    if (!Read() || !State.CurrentShootingDie()) { return false; }
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    return TestTrue(TEXT("Refresh clears choices, detail and turn"), !State.ShootingDie && State.Options.IsEmpty() &&
+        !State.BattleTurn && !State.CurrentShootingDie());
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondTurnHitTest,

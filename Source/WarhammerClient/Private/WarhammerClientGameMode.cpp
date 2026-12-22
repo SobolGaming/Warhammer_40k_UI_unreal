@@ -615,6 +615,7 @@ public:
                     if (V.CurrentAbilityModes()) { return FText::FromString(TEXT("Choose an ability mode")); }
                     if (V.CurrentUnshakeable()) { return FText::FromString(TEXT("Unshakeable Opponents")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
+                    if (const auto* Die = V.CurrentShootingDie()) { return FText::FromString(Die->Title); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
                     if (V.OverwatchArmour.IsSet() || V.ScoutArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
@@ -1113,6 +1114,7 @@ public:
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));
                             }
+                            if (const auto* Die = Value.CurrentShootingDie()) { return FText::FromString(Die->Summary); }
                             if (Value.ScoutAttackRoll.IsSet())
                             {
                                 const auto& Die = Value.ScoutAttackRoll.GetValue();
@@ -2702,7 +2704,8 @@ public:
             // Also protect the plain finite fallback after Command, pledge or Heroic Intervention.
             if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
-                State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) || State().CurrentBlessings())
+                State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) ||
+                State().CurrentBlessings() || State().CurrentShootingDie())
             { ConsumeDoubleClicks(*OptionButton); }
         }
     }

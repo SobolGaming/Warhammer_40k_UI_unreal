@@ -1024,6 +1024,19 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
 struct FLiveCoreBattleTurn;
 struct FLiveCoreCleanse;
 
+// Display only. The finite options and their submission route remain Core's.
+struct FLiveCoreShootingDie
+{
+    enum class EStep { Hit, Wound, Armour };
+    EStep Step = EStep::Hit;
+    int32 Die = 0, Attack = 0, Cost = 0;
+    int32 DeclineIndex = INDEX_NONE;
+    FString GameId, RollId, DeclineId, RerollId;
+    FString Title, Summary;
+    TSharedPtr<const FLiveCoreBattleTurn> Turn;
+    TArray<FLiveCoreShootingOffer::FPlacedMember> Board;
+};
+
 struct FLiveCoreActionPrompt
 {
     const TCHAR* Title;
@@ -1116,6 +1129,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreScoutRoll> OverwatchArmour;
     TOptional<FLiveCoreScoutRoll> ScoutArmour;
     TOptional<FLiveCoreScoutRoll> ScoutAttackRoll;
+    TSharedPtr<const FLiveCoreShootingDie> ShootingDie;
+    const FLiveCoreShootingDie* CurrentShootingDie() const;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;
