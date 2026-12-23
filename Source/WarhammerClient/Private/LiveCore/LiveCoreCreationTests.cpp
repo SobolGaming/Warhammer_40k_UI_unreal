@@ -18,7 +18,12 @@
 #include "Serialization/JsonSerializer.h"
 
 // Shared synthetic 49.3 offer from LiveCoreDeploymentProtocolTests.cpp.
-namespace LiveCoreDeploymentTest { FString Projection(int32 Count); FString NormalProjection(int32 Count); }
+namespace LiveCoreDeploymentTest
+{
+    FString Projection(int32 Count);
+    FString NormalProjection(int32 Count);
+    FString ReserveProjection(int32 Count, const TCHAR* Kind);
+}
 
 struct FOpenRequestAttempt
 {
@@ -972,7 +977,7 @@ static FString SetupReceipt(const FControl& Control, const FString& Command, boo
     Status->SetStringField(TEXT("pending_request_id"), Request);
     if (FString(Decision) == TEXT("select_shooting_unit") ||
         FString(Decision) == TEXT("select_movement_unit") || FString(Decision) == TEXT("select_movement_action") ||
-        FString(Decision) == TEXT("submit_movement_proposal") ||
+        FString(Decision) == TEXT("submit_movement_proposal") || FString(Decision) == TEXT("submit_placement_proposal") ||
         FString(Decision) == TEXT("draw_tactical_secondary_missions") || FString(Decision) == TEXT("submit_stratagem_target_proposal"))
     { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
     FString Text;
@@ -7312,7 +7317,7 @@ struct FPairStage
         if (RoundTwo())
         {
             return Shape == EHold::FirstUnit ? MoveScouts : Shape == EHold::Pair ? MoveDeep :
-                Shape == EHold::VehicleOnly ? MoveVehicle : HoldScouts;
+                Shape == EHold::VehicleOnly ? MoveVehicle : Shape == EHold::VehicleAction ? TEXT("ingress") : HoldScouts;
         }
         return Shape == EHold::Shooting ? EndShooting : Shape == EHold::ScoutAction ? HoldScouts : BetaScouts;
     }
@@ -7439,11 +7444,6 @@ static bool PairRoundBoard(const FLiveCoreSession& Client, const FPairStage& Ste
     if (Step.RoundTwo())
     {
         if (!Prompt || State.Overwatch || State.FixedShootingOffer) { return false; }
-        if (Step.Shape == EHold::VehicleAction)
-        {
-            return NoActions(State) && State.DecisionPresentation == EView::OpeningVehicleAction &&
-                FString(Prompt->Title) == TEXT("Vehicle in reserve") && FString(Prompt->Detail).Contains(TEXT("remains unanswered"));
-        }
         if (bViewerB)
         {
             return NoActions(State) && State.DecisionPresentation == EView::OtherActor &&
@@ -7452,7 +7452,8 @@ static bool PairRoundBoard(const FLiveCoreSession& Client, const FPairStage& Ste
         const auto* Title = Step.Shape == EHold::FirstUnit ? TEXT("Select the Scouts") :
             Step.Shape == EHold::ScoutAction ? TEXT("Keep the Scouts in place") :
             Step.Shape == EHold::Pair ? TEXT("Select Deep Strike") :
-            Step.Shape == EHold::DeepAction ? TEXT("Keep Deep Strike in place") : TEXT("Select the vehicle");
+            Step.Shape == EHold::DeepAction ? TEXT("Keep Deep Strike in place") :
+            Step.Shape == EHold::VehicleAction ? TEXT("Bring in the vehicle") : TEXT("Select the vehicle");
         return State.FixedMovementOffer && State.DecisionPresentation == EView::FiniteOptions &&
             State.RequestId == Step.Request(false) && State.RequestType == HoldDecision(Step.Shape) &&
             State.Options.Num() == 1 && State.HasAvailableOption(Step.Option()) &&
@@ -7922,9 +7923,9 @@ bool FLiveCoreFixedPairSecondMovement495Test::RunTest(const FString&)
             for (const auto* Id : {MoveScouts, MoveDeep, MoveVehicle, HoldScouts, TEXT("normal_move"),
                 TEXT("advance"), TEXT("ingress"), EndShooting, TEXT("draw")})
             {
-                if (bStop || FString(Id) != Step.Option()) { Client->SubmitOption(Id); }
+                if (FString(Id) != Step.Option()) { Client->SubmitOption(Id); }
             }
-            if (!TestTrue(TEXT("No alternate order, movement or vehicle response can dispatch"),
+            if (!TestTrue(TEXT("No alternate Movement answer can dispatch"),
                 Attempts.IsEmpty())) { return false; }
             if (bStop) { break; }
 
@@ -8022,14 +8023,354 @@ bool FLiveCoreFixedPairSecondMovement495Test::RunTest(const FString&)
         Access::HoldRequests(Client.Get(), Attempts);
         const auto& State = Client->GetState();
         Client->OpenExistingSession(Endpoint, Control.Id, bViewerB ? TEXT("player-b") : TEXT("player-a"));
-        if (!TestTrue(TEXT("Do not present an unsupported vehicle method as the verified stop"),
+        if (!TestTrue(TEXT("Reject an unsupported vehicle method before offering Ingress"),
             Access::Respond(Client.Get(), 200, PairStatus(Control, Step, Version, bViewerB)) &&
             Access::Respond(Client.Get(), 200, Unsupported) && NoActions(State) && !State.Error.IsEmpty() &&
             !State.BattleTurn && !Client->CanBeginPlayerHandoff())) { return false; }
         Client->Refresh();
-        if (!TestTrue(TEXT("An Ingress-only action is also a read-only stop"),
+        if (!TestTrue(TEXT("Only A can answer a compulsory Ingress"),
             Access::Respond(Client.Get(), 200, Required) && PairRoundBoard(Client.Get(), Step, bViewerB) &&
-            Access::MovementCount(Client.Get()) == 0)) { return false; }
+            Access::MovementCount(Client.Get()) == (bViewerB ? 0 : 1))) { return false; }
+        Client->Shutdown();
+    }
+    return true;
+}
+
+namespace Profile495Tests
+{
+constexpr TCHAR ArrivalType[] = TEXT("submit_placement_proposal");
+constexpr TCHAR ArrivalVehicleId[] = TEXT("army-alpha:strategic-reserve-unit:1");
+constexpr FPairStage VehicleReaction{EHold::Overwatch, false, BattleRequest, ActionRequest, 3};
+
+static FString ArrivalStatus(const FControl& Control, int32 Revision, bool bViewerB, const FString& Command = {})
+{
+    const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-arrival")) : Command,
+        false, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"), TEXT("player-a"), ArrivalType,
+        bViewerB ? PrebattleRequest : RedeployBRequest);
+    if (!Command.IsEmpty()) { return Receipt; }
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Receipt, Root, Error)) { return {}; }
+    return DrawJson(Root->GetObjectField(TEXT("session")));
+}
+
+static FString ArrivalView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB, bool bMoved)
+{
+    TSharedPtr<FJsonObject> Root, Source;
+    Wire::FReadError Error;
+    const auto& Selected = SecondMovement[5];
+    const auto* Id = bViewerB ? PrebattleRequest : RedeployBRequest;
+    const auto Shape = LiveCoreDeploymentTest::ReserveProjection(1, TEXT("strategic_reserves"))
+        .Replace(TEXT("arrival-1"), Id).Replace(TEXT("unit-1"), MoveVehicle).Replace(TEXT("game-1"), *Control.Game)
+        .Replace(TEXT("model-1"), ArrivalVehicleId).Replace(TEXT("source-1"), Selected.Request(bViewerB))
+        .Replace(TEXT("result-1"), bViewerB ?
+            TEXT("view-result-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd") : ActionResult);
+    if (!Wire::ParseObject(PairRoundView(Test, Control, Selected, Revision, bViewerB, bMoved), Root, Error) ||
+        !Wire::ParseObject(Shape, Source, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Template = Source->GetObjectField(TEXT("projection"));
+    const auto Request = Template->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Template->GetObjectField(TEXT("pending_proposal"));
+    Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("reserve_state"))->
+        SetNumberField(TEXT("points_contribution"), 300);
+    Request->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("proposal_request"), Proposal);
+    View->SetObjectField(TEXT("pending_decision"), Request);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetStringField(TEXT("request_id"), Id);
+    return DrawJson(Root);
+}
+
+static FString ArrivedView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB,
+    bool bMoved, double Facing = 0)
+{
+    TSharedPtr<FJsonObject> Root, Pose;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(PairRoundView(Test, Control, VehicleReaction, Revision, bViewerB, bMoved), Root, Error) ||
+        !Wire::ParseObject(TEXT(R"({"position":{"x_inches":7,"y_inches":57,"z_inches":0}})"), Pose, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Payload = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    Payload->RemoveField(TEXT("battle_round"));
+    Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"))->
+        SetNumberField(TEXT("battle_round"), 2);
+    for (const auto& Proposal : {View->GetObjectField(TEXT("pending_proposal")), Payload->GetObjectField(TEXT("proposal_request")),
+        Payload->GetObjectField(TEXT("handler_payload"))->GetObjectField(TEXT("proposal_request"))})
+    {
+        Proposal->GetObjectField(TEXT("context"))->SetNumberField(TEXT("battle_round"), 2);
+    }
+    const auto Model = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->
+        GetObjectField(TEXT("models_by_id"))->GetObjectField(ArrivalVehicleId);
+    Pose->SetNumberField(TEXT("facing_degrees"), Facing);
+    Model->SetStringField(TEXT("state"), TEXT("placed"));
+    Model->SetObjectField(TEXT("pose"), Pose);
+    return DrawJson(Root);
+}
+
+// A failed reinforcement consumes the move and clears the selection.
+// The invalid lifecycle describes only the old request in this viewer's scope.
+static FString RejectedArrival(const FControl& Control, int32 Revision, bool bViewerB, const FString& Command = {})
+{
+    const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-rejection")) : Command,
+        true, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"), TEXT("player-a"),
+        HoldDecision(EHold::VehicleOnly), SecondMovement[4].Request(bViewerB));
+    TSharedPtr<FJsonObject> Root, Status;
+    Wire::FReadError Error;
+    const auto Body = FString::Printf(TEXT(R"({
+        "status_kind":"invalid","stage":"battle","actor_id":null,"decision_type":null,"pending_request_id":null,
+        "message":"Reinforcement placement is invalid.","payload":{
+            "game_id":"%s","battle_round":2,"phase":"movement","step":"move_units","active_player_id":"player-a",
+            "unit_instance_id":"%s","placement_kind":"strategic_reserves","request_id":"%s",
+            "result_id":"view-result-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "phase_body_status":"reinforcement_placement_invalid","violations":[{
+                "violation_code":"strategic_reserves_edge_distance","model_instance_id":"%s",
+                "blocker_id":null,"battlefield_edge":null,
+                "message":"Strategic Reserves model is not wholly within 6 inches of an edge."}],
+            "coherency_result":{"status":"coherent","unit_instance_id":"%s","ruleset_descriptor_hash":"%s",
+                "coherency_policy":{},"model_instance_ids":["%s"],"offending_model_instance_ids":[],"violations":[]}}})"),
+        *Control.Game, MoveVehicle, bViewerB ? PrebattleRequest : RedeployBRequest, ArrivalVehicleId, MoveVehicle, Rules, ArrivalVehicleId);
+    if (!Wire::ParseObject(Receipt, Root, Error) || !Wire::ParseObject(Body, Status, Error)) { return {}; }
+    Root->SetBoolField(TEXT("accepted"), false);
+    Root->SetStringField(TEXT("outcome_code"), TEXT("proposal_invalid"));
+    const auto Session = Root->GetObjectField(TEXT("session"));
+    Session->SetObjectField(TEXT("lifecycle_status"), Status);
+    return Command.IsEmpty() ? DrawJson(Session) : DrawJson(Root);
+}
+
+static bool Arrived(const FLiveCoreState& State, bool bViewerB)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    const auto* Model = State.Models.FindByPredicate([](const auto& Row) { return Row.Id == ArrivalVehicleId; });
+    return State.Error.IsEmpty() && State.bOpeningDeployment && State.OpeningChoices && State.BattleTurn &&
+        State.PlayerHeader() == FString::Printf(TEXT("PLAYER %s   /   R2   /   TURN A   /   ACT B"), bViewerB ? TEXT("B") : TEXT("A")) &&
+        State.MissionSummary == TEXT("fixed: assassination, bring_it_down") && State.TacticalCards.IsEmpty() &&
+        State.Models.Num() == 14 && State.UnplacedModelCount == 0 && Model && Model->PositionInches == FVector(7, 57, 0) &&
+        Model->FacingDegrees == 0 && State.PublicPoints && State.PublicPoints->CommandA == 3 && State.PublicPoints->CommandB == 3 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 && NoActions(State) && !State.CurrentDecline() &&
+        !State.Overwatch && !State.RapidIngress && State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete &&
+        Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") && FString(Prompt->Detail).Contains(TEXT("remains unanswered"));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedPairArrival495Test,
+    "Warhammer.LiveCore.Unit.Profile.FixedPairArrival495", CreationFlags)
+bool FLiveCoreFixedPairArrival495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    const auto& Selected = SecondMovement[5];
+    const TArray<FLiveCoreDeploymentPose> Poses = {{ArrivalVehicleId, FVector2D(7, 57), 0}};
+    for (bool bMoved : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        Client->OpenExistingSession(Endpoint, Control.Id);
+        if (!TestTrue(TEXT("Opening at A's vehicle action offers only the issued Ingress"),
+            Access::Respond(Client.Get(), 200, PairStatus(Control, Selected, 137, false)) &&
+            Access::Respond(Client.Get(), 200, PairRoundView(*this, Control, Selected, 137, false, bMoved)) &&
+            PairRoundBoard(Client.Get(), Selected, false) && State.FiniteOptionLabel(0) == TEXT("Ingress")))
+        { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(HoldScouts);
+        Client->SubmitOption(Selected.Option());
+        Client->SubmitOption(Selected.Option());
+        Wire::FReadError Error;
+        Wire::FCommandEnvelope Action, Placed;
+        const auto Command = Access::PendingBody(Client.Get());
+        if (!TestTrue(TEXT("Only one finite request uses A's exact action ID"),
+            Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client.Get()) &&
+            Wire::ReadCommandEnvelope(Command, Action, Error, Wire::EWireProfile::Contract49) &&
+            Command.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Action.CommandId, 137, LastPlace, TEXT("ingress")),
+                ESearchCase::CaseSensitive) &&
+            Access::Respond(Client.Get(), 200, ArrivalStatus(Control, 142, false, Action.CommandId)) &&
+            State.bLastCommandAccepted && NoActions(State))) { return false; }
+        const auto Issued = ArrivalView(*this, Control, 142, false, bMoved);
+        for (const auto& Bad : {Issued.Replace(LastPlace, APlace), Issued.Replace(ActionResult, LastPlace),
+            Issued.Replace(TEXT("strategic_reserves_placement"), TEXT("deep_strike_placement")),
+            Issued.Replace(TEXT("Submit Placement"), TEXT("Submit Paths")),
+            Issued.Replace(ArrivalVehicleId, TEXT("new-vehicle")), ArrivalView(*this, Control, 142, false, !bMoved)})
+        {
+            if (!TestTrue(TEXT("Source, reserve method, inventory and board must survive Ingress"),
+                Bad != Issued && Access::Respond(Client.Get(), 200, Bad) && NoActions(State) && !State.Error.IsEmpty() &&
+                !Client->CanBeginPlayerHandoff())) { return false; }
+            Client->Refresh();
+        }
+        if (!TestTrue(TEXT("Only A receives the one-model placement on the original board"),
+            Access::Respond(Client.Get(), 200, Issued) && State.Error.IsEmpty() && State.Deployment &&
+            State.Deployment->IsStrategicReserves() && State.Deployment->Members.Num() == 1 &&
+            State.Deployment->Members[0].ModelId == ArrivalVehicleId && State.RequestId == RedeployBRequest &&
+            State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.AcceptedActionCount == 1))
+        { return false; }
+        const auto Old = State.Deployment.GetValue();
+        Client->Refresh();
+        if (!TestTrue(TEXT("Even a valid alternate result is not a same-revision refresh"),
+            Access::Respond(Client.Get(), 200, Issued.Replace(ActionResult,
+                TEXT("view-result-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))) &&
+            NoActions(State) && !State.Error.IsEmpty())) { return false; }
+        Client->Refresh();
+        if (!Access::Respond(Client.Get(), 200, Issued) || !State.Deployment) { return false; }
+        if (bMoved)
+        {
+            if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("B waits with a separate projection and cannot submit A's draft"),
+                Access::Respond(Client.Get(), 200, ArrivalStatus(Control, 91, true)) &&
+                Access::Respond(Client.Get(), 200, ArrivalView(*this, Control, 91, true, true)) &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && NoActions(State) &&
+                !Client->SubmitDeployment(Old, Poses) && Client->BeginPlayerHandoff())) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A can return to the same placement"),
+                Access::Respond(Client.Get(), 200, ArrivalStatus(Control, 142, false)) &&
+                Access::Respond(Client.Get(), 200, Issued) && State.Deployment)) { return false; }
+        }
+        Attempts.Reset();
+        const auto Current = State.Deployment.GetValue();
+        if (!TestTrue(TEXT("Only the exact refreshed offer can be submitted once"),
+            !Client->SubmitDeployment(Old, Poses) && Client->SubmitDeployment(Current, Poses) &&
+            !Client->SubmitDeployment(Current, Poses) && Attempts.Num() == 1 && Attempts[0].bMutation &&
+            Access::UsesPlayerACredential(Client.Get()) && NoActions(State))) { return false; }
+        const auto Body = Access::PendingBody(Client.Get());
+        if (!Wire::ReadCommandEnvelope(Body, Placed, Error, Wire::EWireProfile::Contract49) ||
+            !Body.Equals(LiveCoreProtocol::MakeDeploymentCommand(Current, Placed.CommandId, Poses), ESearchCase::CaseSensitive))
+        { return false; }
+        const auto Done = SetupReceipt(Control, Placed.CommandId, true, 151, TEXT("player-a"), TEXT("player-b"),
+            HoldDecision(EHold::Overwatch), VehicleReaction.RequestA);
+        for (const auto& Wrong : {FString(), Done.Replace(VehicleReaction.RequestA, RedeployBRequest)})
+        {
+            Attempts.Reset();
+            if (!TestTrue(TEXT("Missing or reused placement receipt cannot reopen an editor"),
+                Access::Respond(Client.Get(), Wrong.IsEmpty() ? 0 : 200, Wrong) && State.bUnknown && State.bCanReconcile &&
+                NoActions(State) && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff())) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Replay requires the original command and poses"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive))) { return false; }
+        }
+        if (!Access::Respond(Client.Get(), 200, Done) || !NoActions(State)) { return false; }
+        const auto ArrivedA = ArrivedView(*this, Control, 151, false, bMoved);
+        for (const auto& Bad : {ArrivedView(*this, Control, 151, false, bMoved, 90),
+            ArrivedView(*this, Control, 151, false, !bMoved),
+            ArrivedA.Replace(TEXT("core:fire-overwatch"), TEXT("core:rapid-ingress")),
+            ArrivedA.Replace(TEXT("strategic_reserves"), TEXT("deep_strike"))})
+        {
+            if (!TestTrue(TEXT("Verify the submitted pose, previous board and exact reaction before publishing"),
+                Bad != ArrivedA && Access::Respond(Client.Get(), 200, Bad) && NoActions(State) && !State.Error.IsEmpty()))
+            { return false; }
+            Client->Refresh();
+        }
+        if (!TestTrue(TEXT("Arrival ends at B's unanswered public reaction"),
+            Access::Respond(Client.Get(), 200, ArrivedA) && Arrived(State, false) && Client->BeginPlayerHandoff()))
+        { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("Neither a decline nor a placement is available to B"),
+            Access::Respond(Client.Get(), 200, PairStatus(Control, VehicleReaction, 109, true)) &&
+            Access::Respond(Client.Get(), 200, ArrivedView(*this, Control, 109, true, bMoved)) && Arrived(State, true)))
+        { return false; }
+        Client->Shutdown();
+    }
+    const TArray<FLiveCoreDeploymentPose> OffEdge = {{ArrivalVehicleId, FVector2D(7, 55), 0}};
+    for (const bool bHandoff : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        Client->OpenExistingSession(Endpoint, Control.Id);
+        if (!TestTrue(TEXT("A can open directly at the one-vehicle placement"),
+            Access::Respond(Client.Get(), 200, ArrivalStatus(Control, 142, false)) &&
+            Access::Respond(Client.Get(), 200, ArrivalView(*this, Control, 142, false, bHandoff)) && State.Deployment))
+        { return false; }
+        const auto Old = State.Deployment.GetValue();
+        if (!Client->SubmitDeployment(Old, OffEdge)) { return false; }
+        const auto Body = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Failed, SelectionCommand, IngressCommand;
+        Wire::FReadError Error;
+        if (!Wire::ReadCommandEnvelope(Body, Failed, Error, Wire::EWireProfile::Contract49)) { return false; }
+        const auto Rejected = RejectedArrival(Control, 151, false, Failed.CommandId);
+        const FString Bare = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+            "error":{"code":"proposal_invalid","message":"Submitted proposal was invalid."}})");
+        for (const auto& Bad : {Bare, Bare, Rejected.Replace(RedeployBRequest, LastPlace), Rejected.Replace(ArrivalVehicleId, TEXT("other")),
+            Rejected.Replace(TEXT("strategic_reserves"), TEXT("deep_strike")),
+            Rejected.Replace(TEXT("reinforcement_placement_invalid"), TEXT("movement_proposal_invalid"))})
+        {
+            Attempts.Reset();
+            if (!TestTrue(TEXT("A mismatched failure never restores the proposal or infers a new selection"),
+                Access::Respond(Client.Get(), 422, Bad) && State.bUnknown && State.bCanReconcile &&
+                NoActions(State) && Attempts.IsEmpty() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh()))
+            { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Reconciliation uses exactly the reviewed command"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive))) { return false; }
+        }
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Core recorded the failure. Read the projection exactly once."),
+            Access::Respond(Client.Get(), 422, Rejected) && !State.bUnknown && !State.bCanReconcile &&
+            State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.RecordedCommandError.Contains(TEXT("422")) &&
+            State.RecordedCommandError.Contains(TEXT("strategic_reserves_edge_distance")) &&
+            Attempts.Num() == 1 && !Attempts[0].bMutation && NoActions(State))) { return false; }
+        const auto& VehicleOnly = SecondMovement[4];
+        const auto List = PairRoundView(*this, Control, VehicleOnly, 151, false, bHandoff);
+        for (const auto& Bad : {List.Replace(APlace, RedeployBRequest), List.Replace(APlace, LastPlace),
+            ArrivalView(*this, Control, 151, false, bHandoff), PairRoundView(*this, Control, VehicleOnly, 151, false, !bHandoff)})
+        {
+            if (!TestTrue(TEXT("Require a fresh unit selection on the unmodified board"),
+                Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() && NoActions(State) &&
+                !Client->CanBeginPlayerHandoff())) { return false; }
+            Client->Refresh();
+        }
+        if (!TestTrue(TEXT("Show Core's diagnostic and only a fresh vehicle selection"),
+            Access::Respond(Client.Get(), 200, List) && State.FixedMovementOffer && !State.Deployment &&
+            State.RequestId == APlace && State.Options.Num() == 1 && State.HasAvailableOption(MoveVehicle) &&
+            State.Models.Num() == 13 && State.UnplacedModelCount == 1 && !Client->SubmitDeployment(Old, Poses) &&
+            State.Error.Contains(TEXT("strategic_reserves_edge_distance")) && State.Status.Contains(TEXT("Ingress again"))))
+        { return false; }
+        if (bHandoff)
+        {
+            for (const bool bViewerB : {true, false})
+            {
+                const int32 Revision = bViewerB ? 109 : 151;
+                if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+                Client->ContinuePlayerHandoff();
+                if (!TestTrue(TEXT("The replacement comes from each player's own view. Diagnostics remain private."),
+                    Access::Respond(Client.Get(), 200, RejectedArrival(Control, Revision, bViewerB)) &&
+                    Access::Respond(Client.Get(), 200, PairRoundView(*this, Control, VehicleOnly, Revision, bViewerB, true)) &&
+                    PairRoundBoard(Client.Get(), VehicleOnly, bViewerB) && State.RecordedCommandError.IsEmpty()))
+                { return false; }
+            }
+        }
+        Attempts.Reset();
+        Client->SubmitOption(TEXT("ingress"));
+        Client->SubmitOption(MoveVehicle);
+        if (!TestTrue(TEXT("Only a deliberate re-selection of the vehicle dispatches"),
+            Attempts.Num() == 1 && Attempts[0].bMutation &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), SelectionCommand, Error, Wire::EWireProfile::Contract49)))
+        { return false; }
+        const auto Reused = PairStatus(Control, Selected, 155, false, SelectionCommand.CommandId);
+        if (!TestTrue(TEXT("The action consumed by the rejected placement cannot be reused"),
+            Access::Respond(Client.Get(), 200, Reused) && State.bUnknown && NoActions(State))) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestTrue(TEXT("The new action must be chosen explicitly"),
+            Access::Respond(Client.Get(), 200, Reused.Replace(LastPlace, NextRequest)) &&
+            Access::Respond(Client.Get(), 200, PairRoundView(*this, Control, Selected, 155, false, bHandoff)
+                .Replace(LastPlace, NextRequest)) && State.HasAvailableOption(TEXT("ingress")) && !State.Deployment))
+        { return false; }
+        Client->SubmitOption(TEXT("ingress"));
+        const auto OldResult = ArrivalView(*this, Control, 159, false, bHandoff)
+            .Replace(LastPlace, NextRequest).Replace(RedeployBRequest, DeployRequest);
+        const auto Replacement = OldResult.Replace(ActionResult,
+            TEXT("view-result-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"));
+        if (!TestTrue(TEXT("Fresh request IDs cannot revive a consumed Ingress result"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), IngressCommand, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Client.Get(), 200, ArrivalStatus(Control, 159, false, IngressCommand.CommandId)
+                .Replace(RedeployBRequest, DeployRequest)) && Access::Respond(Client.Get(), 200, OldResult) &&
+            !State.Error.IsEmpty() && NoActions(State))) { return false; }
+        Client->Refresh();
+        if (!TestTrue(TEXT("Only the new Ingress result and placement can be reviewed"),
+            Access::Respond(Client.Get(), 200, Replacement) && State.Deployment && State.RequestId == DeployRequest &&
+            State.Error.IsEmpty() && !Client->SubmitDeployment(Old, Poses)))
+        { return false; }
         Client->Shutdown();
     }
     return true;
