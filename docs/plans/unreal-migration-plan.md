@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 758, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 759, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,7 +21,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, packaged checks, offline, Unit and Camera suites. [Start two sequential hosts](../development/p10-managed-catalog-budget.md#dedicated-startup-checks) with the tracked script, check authenticated readiness and Attach survival, then confirm clean owner shutdown.
-- [ ] **P10-CAT495-V1 — Start and close the packaged client.** [Run Managed 49.5.0](../development/p10-managed-catalog-budget.md#p10-cat495-v1--start-and-close-the-packaged-client). Create one standard game. Verify that A sees the starting mission options. Leave them pending and close the game. Check normal process exits, unchanged configuration and owned server shutdown.
+- [x] **P10-CAT495-V1 — Start and close the packaged client.** [Run Managed 49.5.0](../development/p10-managed-catalog-budget.md#p10-cat495-v1--start-and-close-the-packaged-client). Create one standard game. Verify that A sees the starting mission options. Leave them pending and close the game. Check normal process exits, unchanged configuration and owned server shutdown.
 
 Codex runs one visible game for up to ten minutes and records source, build, UTC and private evidence. No owner retest is required. Windows x64 development only. No Linux host is available.
 
@@ -36,6 +36,10 @@ The whole Windows x64 Development package has 50 files and 1,015,506,694 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p10cat495\688557b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P10-CAT495-V1 passed](evidence/2026-12-23-p10cat495-visible.json) using Computer Use from 2026-12-23 09:28:25 to 2026-12-23 09:29:25 UTC. Codex launched the Windows x64 copy built from `688557b` at checkpoint `9902341` with the tracked Managed launcher for 49.5.0. V1 passed. One window opened. A single click created a Standard game. Player A saw HTTP 200, three Fixed pairs and Tactical. The public roster showed A’s three units and B’s one. Refresh kept the same four options, zero accepted answers, 14 unplaced models and no placements. I closed the client with Alt+F4 without choosing a mission. The server logged 0 catalog disconnects before game creation and none during play. The game and launcher exited normally. Both owned processes stopped normally. The linked evidence indexes the private reports and 7 screenshots. No owner retest is required.
 
 ## P4-PAIR495 — Keep both Fixed mission pairs through A’s three stationary actions
 

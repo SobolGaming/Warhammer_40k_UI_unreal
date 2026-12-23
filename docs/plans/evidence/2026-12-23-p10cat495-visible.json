@@ -1,0 +1,81 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2ff194927242fb64084ce05071cf9ab92e230682",
+  "criteria": "8316f8d8f7fdd5231f6f02608526e760fdcb5841",
+  "runtimeSource": "688557bfd414567225194e4943547d8035e996a4",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1015506694,
+    "executableSha256": "aba000681ba35df6dde7135aaef320ab67ca536b5670750248420eee5bf6e102",
+    "inventory": {
+      "privatePath": ".local/development/p10cat495-outside-copy.json",
+      "sha256": "403574a0f54cea3509c86cec2421fc71b2904a7abbac124b0a2711929e730c44"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p10cat495-package-result.json",
+      "sha256": "f5b87a81f0eecb5ba855b8ad24ec1df4b2c91f4a9192e2ae94327489ce05d9e3"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "990234189a4a114a27297428117af55d5d0c4ff9",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/p10cat495-visible-20261223T092825Z-177c97cc871147fd9c875611d59bba8c/result.json",
+    "sha256": "c096a5133f8a01ec4d10248339c8b19f02872ba0f119c3cbc38f35d273d9054b"
+  },
+  "observation": {
+    "startedUtc": "2026-12-23T09:28:25.9427153Z",
+    "finishedUtc": "2026-12-23T09:29:25.9315543Z",
+    "gameLifetimeSeconds": 46.5623455,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 7,
+    "index": {
+      "privatePath": ".local/development/p10cat495-visible-captures/index.json",
+      "sha256": "402986034de075dcc08dde57d326cf027935891af5868ac02d025a1623092997"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "owner": {
+    "privatePath": ".local/development/core-host/20261223T092826Z-92a718c742c14e10a8be8622e36a1aa9/receipt.json",
+    "sha256": "9fd123f232ac935256ffe5cc91c1c2ac2bf0efd149c1071ea34e9f6006c002f0"
+  },
+  "server": {
+    "privatePath": ".local/development/core-host/20261223T092826Z-92a718c742c14e10a8be8622e36a1aa9/stderr.log",
+    "sha256": "c4ca2c72ce022df27dcb85c99181a5b2c009c2d000130834b6d857aac52944fd"
+  },
+  "game": {
+    "privatePath": ".local/development/p10cat495-visible-20261223T092825Z-177c97cc871147fd9c875611d59bba8c/native.log",
+    "sha256": "b036bc60d4ce00d629a79c7be663e057f4072f0dbb84d8bef3d01ddf7b00e5e8"
+  },
+  "posts": [
+    "201",
+    "200"
+  ],
+  "disconnects": [],
+  "P10-CAT495-V1": "V1 passed. One window opened. A single click created a Standard game. Player A saw HTTP 200, three Fixed pairs and Tactical. The public roster showed A’s three units and B’s one. Refresh kept the same four options, zero accepted answers, 14 unplaced models and no placements. I closed the client with Alt+F4 without choosing a mission.",
+  "limits": "Windows x64 development only. Startup checks authenticated JSON response headers. Full catalog delivery, gameplay latency and Linux remain unverified."
+}

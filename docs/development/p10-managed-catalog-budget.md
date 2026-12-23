@@ -140,6 +140,8 @@ foreach ($iteration in 1,2) {
 
 Read the private server logs for both attempts. Check that the authenticated rules catalog request reached HTTP 200 and note any disconnects. The readiness check finishes on JSON response headers. It does not read the entire catalog. The synthetic timing controls in `Test-CoreStartupControls.ps1` cover a 6.5-second initial response, a 15-second timeout with a bounded retry, the last milliseconds of a short budget and a response at the deadline.
 
+[Automated checks](../plans/evidence/2026-12-23-p10cat495-native.json) and [P10-CAT495-V1](../plans/evidence/2026-12-23-p10cat495-visible.json) passed. Reproduction is optional.
+
 ## P10-CAT495-V1 — Start and close the packaged client
 
 After both dedicated servers exit, start the Windows package in a fresh terminal.
