@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 739, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 740, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let only B submit the issued two-card draw in round one after A ends Shooting. Keep the separate opening Tactical draw for A read-only.
-- [ ] Show the current projected missions. Preserve owner-only prompts, actor changes and automatic replacements without guessing any private fields. Stay read-only at the next decision. Refresh, handoff and uncertain completion must preserve the correct viewer and command binding.
-- [ ] Check each public history using its own cursor. Cover hidden and public successors synthetically. Record the actual outcomes in live play with 13 models placed, one in reserve, 2 CP and 0 VP each.
+- [x] Let only B submit the issued two-card draw in round one after A ends Shooting. Keep the separate opening Tactical draw for A read-only.
+- [x] Show the current projected missions. Preserve owner-only prompts, actor changes and automatic replacements without guessing any private fields. Stay read-only at the next decision. Refresh, handoff and uncertain completion must preserve the correct viewer and command binding.
+- [x] Check each public history using its own cursor. Cover hidden and public successors synthetically. Record the actual outcomes in live play with 13 models placed, one in reserve, 2 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-tactical-draw-b-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-tactical-draw-b-495.md#dedicated-setup-tests).
 - [ ] **P5-DRAW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-b-495.md#p5-draw495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. After B declines Fire Overwatch, end Shooting as A, draw two cards once as B and inspect both views. Verify normal shutdown.
 - [ ] **P5-DRAW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-b-495.md#p5-draw495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Compare both players before B draws. Verify the resulting public histories and the next unanswered decision. Check service survival and cleanup.
 
 Setup through A’s End Shooting may run through public player commands with the listed history checks. For both graphical checks open as A at B’s unanswered draw, check both views across refresh and handoff, submit the draw in the package and inspect both views again. Leave the successor unanswered. Use [a fresh Editor deployment](../development/p5-tactical-draw-b-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-tactical-draw-b-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Assassination and Bring It Down. B uses Tactical. Only the observed draws receive live coverage. A’s opening draw, responses after drawing and Linux verification remain open.
+
+### Windows verification
+
+[PR #196](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/196) uses runtime `54cd54eae08507013872cebe5f1a55deae5febb9` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both deployment orders for each assignment of Fixed and Tactical missions. Each started from creation, checked the placement rejection and replay, corrected deployment and verified private handoffs. Two games reached A’s unanswered Tactical draw. The last two games covered both deployment orders and both orders of A’s remaining units after holding the Scouts on Fixed missions. In both games B declined Fire Overwatch. A explicitly ended Shooting without firing. B drew two Tactical missions in Command with 2 CP and 0 VP each. With Deep Strike deployed first, Core presented New Orders to B. With Scouts deployed first, Core issued a private follow-up to B. A received a masked decision. Both cases remained unanswered through refresh and handoff. All 13 poses and the reserve stayed unchanged. Review of `26620e7` found that an older view could restore a completed action after a handoff. This revision binds both viewers to the public cards and retains each viewer’s own checkpoint even when Core hides the next decision. The first live Deep Strike run on `718d9cb` failed at step 127 despite HTTP 200. Core sorts response options by ID while the decision payload retains its own order. The original test did not record the exact follow-up. A separate API game also exposed a mismatch on a private choice. This revision checks the two orders independently and tests Discard, Guard and New Orders. A separate post-repair game with A Grievous Blow and Secure No Man’s Land passed both player history checks. The three diagnostic games are recorded separately from the acceptance count. Codex verified [all 2137 automated checks and both independent reviews](evidence/2026-12-23-p5draw495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,014,667,014 bytes. The executable SHA-256 is `24b9f86b075209328f14d5e6083c65140000f30628cfda5f4251f0daee300643`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-tactical-draw-b-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5draw495\54cd54e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SKIP495 — End Shooting and reach B’s Tactical draw on Core 49.5.0
 
