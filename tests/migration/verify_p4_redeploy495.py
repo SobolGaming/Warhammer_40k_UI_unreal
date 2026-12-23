@@ -53,7 +53,11 @@ To continue, select each remaining unit and choose Remain Stationary for
 each. At B's unanswered Fire Overwatch, reuse the original --prepare-pair
 receipt with --verify-pair-normal-holds-scout-first for vehicle then Deep
 Strike after the corrected move, or --verify-pair-normal-holds-deep-first
-for Deep Strike then vehicle after the direct move.
+for Deep Strike then vehicle after the direct move. To reach round two
+after either move, decline both reactions, hold B's Scouts and skip both
+Shooting phases in the same order as the stationary route. Before A selects
+another unit, use --verify-pair-normal-round-scout-first or
+--verify-pair-normal-round-deep-first with that same receipt.
 These modes never answer a request.
 """
 
@@ -128,6 +132,10 @@ PAIR_NORMAL_HOLDS_STOPS = {
     "--verify-pair-normal-holds-deep-first": (
         DEEP, [SCOUT[A], DEEP, VEHICLE], "one direct move, Deep Strike then vehicle"),
 }
+PAIR_NORMAL_ROUND_STOPS = {
+    "--verify-pair-normal-round-scout-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-scout-first"],
+    "--verify-pair-normal-round-deep-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-deep-first"],
+}
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
@@ -170,6 +178,10 @@ def board(view, *, moved=False):
     # This fixture has one profile per unit. Check positions in issued model order.
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     groups = {}
+    # Every viewer of this Standard layout must still see a 44 × 60 inch board.
+    require(matches(view["battlefield_view"].get("bounds"), dict(
+        min_x_inches=0, min_y_inches=0, min_z_inches=0, max_x_inches=44, max_y_inches=60)),
+        "wrong battlefield bounds")
     for owner, unit, profile, count in (
         (A, SCOUT[A], "core-intercessor-like", 5), (B, SCOUT[B], "core-intercessor-like", 5),
         (A, DEEP, "core-deep-strike-model", 3), (A, VEHICLE, "core-vehicle-monster", 1),
@@ -375,7 +387,7 @@ def shooting_offer(request, game, *, owner=A):
 
 def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False, normal=False):
     if pair:
-        require(index in ((6, 10) if normal else (0, 10, 16)) and not draw and not keep, "wrong Fixed pair checkpoint")
+        require(index in ((6, 10, 16) if normal else (0, 10, 16)) and not draw and not keep, "wrong Fixed pair checkpoint")
         fixed = True
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
@@ -948,7 +960,37 @@ def empty_fight_step(take, turn, event, step):
                         completed_unit_ids=[])), "unexpected Fight movement")
 
 
-def turn_start_evidence(take, unique, turn, current, groups):
+def stationary_rows(memberships, groups):
+    # Verify the public position fields against the Standard layout without
+    # inferring proximity. Only A's Scouts may change those two fields.
+    terrain = {f"{LAYOUT}-terrain-area-{n:02d}" for n in (1, 2, 3, 4, 6, 8, 9, 11, 13, 14, 15, 16)}
+    terrain.update(f"{LAYOUT}-logical-terrain-contact-icon-{n:02d}" for n in (1, 3))
+    unchanged = []
+    for row in memberships:
+        unit = row["rules_unit_instance_id"]
+        models = [] if unit == VEHICLE else groups[unit]
+        components = row["component_memberships"]
+        require(isinstance(components, list) and len(components) == 1, "wrong turn-start component count")
+        areas = components[0]["logical_terrain_area_ids"]
+        witnesses = components[0]["objective_marker_witnesses"]
+        require(areas == sorted(set(areas)) and set(areas) <= terrain and isinstance(witnesses, list)
+                and (unit != VEHICLE or not areas and not witnesses), "wrong turn-start position evidence")
+        markers = [w["objective_marker_id"] for w in witnesses]
+        require(markers == sorted(set(markers)) and set(markers) <= set(GUARD_OBJECTIVES),
+                "wrong turn-start objective markers")
+        for witness in witnesses:
+            ids = witness["model_instance_ids"]
+            require(set(witness) == {"objective_marker_id", "model_instance_ids"} and ids and ids == sorted(set(ids))
+                    and set(ids) <= set(models), "wrong turn-start objective witnesses")
+        require(matches(row, dict(rules_unit_instance_id=unit, component_memberships=[
+                dict(unit_instance_id=unit, evaluated_model_instance_ids=models,
+                     logical_terrain_area_ids=areas, objective_marker_witnesses=witnesses)])),
+                "wrong turn-start component evidence")
+        unchanged.append(unit if unit == SCOUT[A] else row)
+    return unchanged
+
+
+def turn_start_evidence(take, unique, turn, current, groups, *, scout_moved=False):
     evidence = take("primary_turn_start_evidence_recorded")
     turns = current["turn"]
     snapshot = turns[turn_index(turn)]
@@ -963,9 +1005,17 @@ def turn_start_evidence(take, unique, turn, current, groups):
             and snapshot["snapshot_id"].strip() and len({row["snapshot_id"] for row in turns}) == len(turns),
             "wrong turn-start evidence")
     memberships = snapshot["rules_unit_memberships"]
-    require(matches(memberships, turns[0]["rules_unit_memberships"])
-            and sorted(row["rules_unit_instance_id"] for row in memberships) == sorted(groups),
+    # The second player holds still. Round two must match the start of B's
+    # turn even when A moved in round one.
+    previous = turns[max(0, turn_index(turn) - 1)]["rules_unit_memberships"]
+    require(isinstance(memberships, list) and sorted(row["rules_unit_instance_id"] for row in memberships) == sorted(groups),
             "changed turn-start units")
+    if scout_moved:
+        require(turn_index(turn) == 1, "unexpected Scout move")
+        require(matches(stationary_rows(memberships, groups), stationary_rows(previous, groups)),
+                "changed stationary units")
+        return
+    require(matches(memberships, previous), "changed turn-start units")
     for row in memberships:
         unit = row["rules_unit_instance_id"]
         components = row["component_memberships"]
@@ -974,7 +1024,7 @@ def turn_start_evidence(take, unique, turn, current, groups):
                 "changed turn-start models")
 
 
-def after_shooting(take, unique, game, viewer, request, current, groups, *, owner):
+def after_shooting(take, unique, game, viewer, request, current, groups, *, owner, scout_moved=False):
     choice = shooting_offer(request, game, owner=owner)
     finite_answer(take, unique, request, required=choice["option_id"])
     done = dict(choice["payload"])
@@ -999,7 +1049,7 @@ def after_shooting(take, unique, game, viewer, request, current, groups, *, owne
             require(digest(take("timing_window_resolved")) == digest(opened), "wrong turn resolution")
             if owner == B:
                 round_window(take, unique, game, 1, "end_battle_round")
-            turn_start_evidence(take, unique, following, current, groups)
+            turn_start_evidence(take, unique, following, current, groups, scout_moved=scout_moved)
             turn = following
         transition = dict(turn, completed_phase=phase, next_phase=next_phase,
                           phase_body_status=phase + "_phase_complete")
@@ -1290,7 +1340,7 @@ def history(session, old, current, pending, groups, count, *, fixed=False, norma
             take, unique, game, groups, following, min(count, 10) - 4, decline=count >= 11,
             normal_first_group=current["first_group"] if normal else None)
         if count >= 12:
-            turn = after_shooting(take, unique, game, viewer, following, current, groups, owner=A)
+            turn = after_shooting(take, unique, game, viewer, following, current, groups, owner=A, scout_moved=normal)
             if full_round:
                 command_end(take, unique, turn, viewer, full_round=True)
                 shooting, _, _ = movement_history(take, unique, game, groups, take("decision_requested"), 2,
@@ -1378,15 +1428,15 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     require(type(count) is int, "invalid receipt")
     if pair:
         pair_stops = {6: PAIR_NORMAL_STOPS, 10: PAIR_STOPS | PAIR_NORMAL_HOLDS_STOPS,
-                      16: PAIR_ROUND_STOPS}.get(count, {})
+                      16: PAIR_ROUND_STOPS | PAIR_NORMAL_ROUND_STOPS}.get(count, {})
         require(pair_stop in pair_stops, "wrong Fixed pair checkpoint")
         fixed = True
     else:
         stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
         require(count in stops, "invalid receipt")
-    normal = pair_stop in PAIR_NORMAL_STOPS or pair_stop in PAIR_NORMAL_HOLDS_STOPS
+    normal = pair_stop in (*PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS)
     session, baseline = validate_receipt(saved, fixed=fixed, draw=False, pair=pair)
-    orders = {}
+    orders, memberships = {}, {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         if checkpoints is not None:
@@ -1398,7 +1448,12 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
         orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=normal)
-    # Only the public unit IDs may be joined across viewers. Their aliases and revisions stay separate.
+        if normal and count == 16:
+            memberships[viewer] = [turn["rules_unit_memberships"] for turn in row["turn"]]
+    # Compare only the public unit order and complete membership rows. Keep
+    # each viewer's snapshot, event and decision aliases and revisions separate.
+    if memberships:
+        require(matches(memberships[A], memberships[B]), "players disagree on turn-start positions")
     require(orders[A] == orders[B], "players disagree on the Movement order")
     if pair:
         require(orders[A] == pair_stops[pair_stop][1], "wrong Fixed pair Movement order")
@@ -1652,7 +1707,7 @@ def run(argv):
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
-                 *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS)
+                 *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -1683,6 +1738,15 @@ def run(argv):
                 print("PASS - both histories confirm A's Scout Normal Move and two holds "
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
+                return
+            if argv[0] in PAIR_NORMAL_ROUND_STOPS:
+                saved = json.loads(path.read_bytes())
+                verify(saved, 16, pair_stop=argv[0], checkpoints=collect_overwatch(saved))
+                print("PASS - both histories confirm A's Scout Normal Move and two holds "
+                      f"({PAIR_NORMAL_ROUND_STOPS[argv[0]][2]}), B's Scout hold, two free Fire Overwatch declines, "
+                      "both skipped Shooting phases, five verified Scout paths, eight unchanged poses, "
+                      "the reserved vehicle, four Fixed cards, 3 CP and 0 VP each and A's unanswered "
+                      "round-two Movement choice.")
                 return
             if argv[0] in PAIR_ROUND_STOPS:
                 saved = json.loads(path.read_bytes())
