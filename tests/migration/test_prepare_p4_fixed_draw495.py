@@ -43,7 +43,7 @@ def orders(alias, active):
     record = dict(record_id=alias("record", 2), availability_kind="core", detachment_id=None, disabled=False,
                   definition=definition)
     options = []
-    for key in sorted(active):
+    for key in active:
         binding = dict(target_kind="tactical_secondary_card", target_player_id=B, target_unit_instance_id=None,
                        target_secondary_mission_id=key)
         payload = dict(submission_kind=ORDERS, effect_selection=None, context=deepcopy(context),
@@ -51,7 +51,7 @@ def orders(alias, active):
         options.append(dict(option_id="use-stratagem:new-orders:target:" + key, label="New Orders", payload=payload))
     options.append(dict(option_id="decline_stratagem_window", label="Decline Stratagem Window",
                         payload=dict(submission_kind="decline_stratagem_window")))
-    return dict(finite=True, stratagem_context=context), options
+    return dict(finite=True, stratagem_context=context), sorted(options, key=lambda row: row["option_id"])
 
 
 def mission(kind, key):
@@ -73,6 +73,9 @@ def mission(kind, key):
         choices = [(f"keep:{key}", f"Keep {key}", dict(action="keep")),
                    (f"{action}:{key}", f"{action.title()} {key}", dict(action=action))]
     payload["legal_option_ids"] = [row[0] for row in choices]
+    # The issued rows put Guard before Skip and Discard before Keep. The payload keeps the declaration order.
+    if kind == GUARD or (kind == WHEN and key in ("bring-it-down", "a-grievous-blow")):
+        choices.reverse()
     return payload, [dict(option_id=k, label=name, payload=dict(deepcopy(payload), **extra)) for k, name, extra in choices]
 
 
@@ -179,6 +182,42 @@ class FixedDraw495(unittest.TestCase):
                         sizes = [len(self.responses[p][2]["events"]) for p in (A, B)]
                         self.assertEqual(sizes, [3 if kind in (TEMPT, ORDERS) else 2, 3 + int(shuffle)])
                         self.verify()
+
+    def test_reject_reordered_followup_even_when_history_and_candidates_agree(self):
+        for kind, key in ((ORDERS, "no-prisoners"), (GUARD, "burden-of-trust"), (TEMPT, "a-tempting-target"),
+                          (WHEN, "a-grievous-blow"), (WHEN, "bring-it-down"), (WHEN, "forward-position")):
+            cases = ["history", "candidates", "pending", "all"]
+            if kind == ORDERS:
+                cases.append("targets")
+            for viewer in ((A, B) if kind in (ORDERS, TEMPT) else (B,)):
+                for case in cases:
+                    self.stage(kind, key)
+                    _, data, delta = self.responses[viewer]
+                    pending = data["projection"]["pending_decision"]
+                    asked = delta["events"][-1]["payload"]
+                    candidates = pending["interaction"]["constraints"]["candidate_option_ids"]
+                    for name, rows in (("pending", pending["options"]), ("history", asked["options"]),
+                                       ("candidates", candidates)):
+                        if case == "targets":
+                            rows[1], rows[2] = rows[2], rows[1]
+                        elif case in (name, "all"):
+                            rows.append(rows.pop(0))
+                    with self.subTest(kind=kind, key=key, viewer=viewer, case=case), self.assertRaises(SystemExit):
+                        self.verify()
+
+    def test_reject_reordered_payload_ids_even_with_correct_issued_rows(self):
+        for kind, key in ((GUARD, "burden-of-trust"), (WHEN, "bring-it-down"), (WHEN, "behind-enemy-lines")):
+            for case in ("request", "option", "both"):
+                self.stage(kind, key)
+                _, data, delta = self.responses[B]
+                for row in (data["projection"]["pending_decision"], delta["events"][-1]["payload"]):
+                    if case != "option":
+                        row["payload"]["legal_option_ids"].reverse()
+                    if case != "request":
+                        for option in row["options"]:
+                            option["payload"]["legal_option_ids"].reverse()
+                with self.subTest(key=key, case=case), self.assertRaises(SystemExit):
+                    self.verify()
 
     def test_mandatory_shuffle_can_wait_for_an_earlier_optional_choice(self):
         self.stage(WHEN, "behind-enemy-lines", "defend-stronghold")
@@ -382,7 +421,7 @@ class FixedDraw495(unittest.TestCase):
 
     def test_reject_even_consistently_rewritten_public_followups(self):
         for viewer in (A, B):
-            for case in range(10):
+            for case in range(12):
                 if case < 4:
                     self.stage(TEMPT, "a-tempting-target")
                 else:
@@ -391,7 +430,7 @@ class FixedDraw495(unittest.TestCase):
                 pending = data["projection"]["pending_decision"]
                 asked = delta["events"][-1]["payload"]
                 for row in (pending, asked):
-                    option = row["options"][0]
+                    option = row["options"][0 if case < 4 else 1]
                     payload = option["payload"]
                     if case == 0:
                         row["actor_id"] = meta["lifecycle_status"]["actor_id"] = B
@@ -410,7 +449,12 @@ class FixedDraw495(unittest.TestCase):
                     elif case == 7:
                         payload["context"]["active_player_id"] = A
                     elif case == 8:
-                        row["options"][-1]["payload"]["payment"] = 1
+                        row["options"][0]["payload"]["payment"] = 1
+                    elif case == 9:
+                        row["options"][2]["payload"]["catalog_record"]["record_id"] = "view-record-" + "c" * 64
+                    elif case == 10:
+                        for target in row["options"][1:]:
+                            target["payload"]["catalog_record"]["record_id"] = delta["events"][0]["payload"]["record_id"]
                     else:
                         alias = delta["events"][0]["payload"]["request"]["request_id"]
                         row["request_id"] = meta["lifecycle_status"]["pending_request_id"] = alias

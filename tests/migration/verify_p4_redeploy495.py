@@ -48,6 +48,7 @@ SHUFFLE = "tactical_secondary_when_drawn_shuffled"
 WHEN_DRAWN, BEACON, GUARD = ("resolve_tactical_secondary_when_drawn", "select_beacon_unit",
                              "select_burden_of_trust_guard")
 TEMPT, ORDERS, HIDDEN = "select_tempting_target_objective", "use_stratagem", "hidden_decision"
+DECLINE = "decline_stratagem_window"
 TACTICAL = {
     "a-grievous-blow", "a-tempting-target", "assassination", "beacon", "behind-enemy-lines", "bring-it-down",
     "burden-of-trust", "centre-ground", "cleanse", "defend-stronghold", "display-of-might", "engage-on-all-fronts",
@@ -429,10 +430,18 @@ def active_cards(cards, viewer):
     return active
 
 
+def new_orders_catalog(request):
+    # The decline sorts before both targets. Only the targets carry the catalog.
+    options = request["options"]
+    require(len(options) == 3 and options[0]["option_id"] == DECLINE
+            and options[1]["payload"]["submission_kind"] == ORDERS, "wrong New Orders options")
+    return options[1]["payload"]["catalog_record"]
+
+
 def new_orders_offer(request, turn, active):
     context = request["payload"]["stratagem_context"]
     window = context["timing_window_id"]
-    catalog = request["options"][0]["payload"]["catalog_record"]
+    catalog = new_orders_catalog(request)
     record = catalog["record_id"]
     require(re.fullmatch("view-window-" + fresh.SHA, window) and re.fullmatch("view-record-" + fresh.SHA, record)
             and digest(context) == digest(dict(turn, active_player_id=B, trigger_kind="start_phase",
@@ -452,15 +461,13 @@ def new_orders_offer(request, turn, active):
         restriction_policy=policy, effect_payload=None, eligible_roll_types=[])
     require(digest(catalog) == digest(dict(definition=definition, record_id=record, availability_kind="core",
                                            detachment_id=None, disabled=False)), "invalid Command catalog")
-    options = []
+    options = [dict(option_id=DECLINE, label="Decline Stratagem Window", payload=dict(submission_kind=DECLINE))]
     for card in active:
         binding = dict(target_kind="tactical_secondary_card", target_player_id=B,
                        target_unit_instance_id=None, target_secondary_mission_id=card)
         payload = dict(submission_kind=ORDERS, context=context, catalog_record=catalog, target_binding=binding,
                        effect_selection=None)
         options.append(dict(option_id="use-stratagem:new-orders:target:" + card, label="New Orders", payload=payload))
-    decline = "decline_stratagem_window"
-    options.append(dict(option_id=decline, label="Decline Stratagem Window", payload=dict(submission_kind=decline)))
     return dict(stratagem_context=context, finite=True), options
 
 
@@ -491,6 +498,9 @@ def mission_offer(request, turn, active):
         rows = [(f"{action}:{card}", f"{action.title()} {card}", dict(action=action))
                 for action in ("keep", "discard" if discard else "shuffle")]
     payload["legal_option_ids"] = [key for key, _, _ in rows]
+    # DecisionRequest sorts options by ID after the mission declares its payload.
+    # Interaction candidates follow that same sorted order. Never reorder the received data.
+    rows.sort(key=lambda row: row[0])
     return payload, [dict(option_id=key, label=label, payload=dict(payload, **extra)) for key, label, extra in rows]
 
 
@@ -1050,7 +1060,7 @@ def draw_history(session, old, row, pending):
     if kind != HIDDEN:
         unique(pending["request_id"], "request")
         if kind == ORDERS:
-            unique(pending["options"][0]["payload"]["catalog_record"]["record_id"], "record")
+            unique(new_orders_catalog(pending)["record_id"], "record")
         require(digest(take("decision_requested")) == digest(pending), "wrong next request")
     require(next(stream, None) is None, "unexpected event after draw")
     # If another optional choice comes first, Core has not yet shuffled Defend Stronghold.

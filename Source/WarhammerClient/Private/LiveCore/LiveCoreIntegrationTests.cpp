@@ -1287,6 +1287,14 @@ public:
             if (!Locked(View, true)) { return Finish(TEXT("Expected one unbound proposal_invalid and a locked placement.")); }
             Diagnostic = View.Error;
         }
+        else if (Step.View == EView::AfterDrawB && !View.Error.IsEmpty())
+        {
+            if (View.Error.Contains(TEXT("Unsupported Core 49.5.0 opening")))
+            { return Finish(TEXT("Core returned an unsupported post-draw projection.")); }
+            if (View.Error.Contains(TEXT("verified opening checkpoint")))
+            { return Finish(TEXT("The post-draw projection did not match the command checkpoint.")); }
+            return Finish(TEXT("The post-draw view failed validation before board checks."));
+        }
         else if (!Warhammer::LiveCore::CanInspect(View) || View.bCanReconcile || View.LastHttpStatus != 200 ||
             !(Step.View == EView::Recovered ? Same(View.Error, Diagnostic) : View.Error.IsEmpty()) ||
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() ||

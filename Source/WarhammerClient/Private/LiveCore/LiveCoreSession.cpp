@@ -15021,13 +15021,16 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
         if (!Data) { return false; }
         const auto Choice = MakeShared<FJsonObject>(*Data);
         const auto& Row = State.Options[Index];
-        if (!Exact(Row.Id, Legal[Index])) { return false; }
+        // Core sorts DecisionRequest.options by ID. The payload retains the
+        // original legal list, with Keep or Skip first even when its row moved.
+        const int32 Declared = Legal.IndexOfByPredicate([&](const FString& Id) { return Exact(Id, Row.Id); });
+        if (Declared == INDEX_NONE) { return false; }
         if (bWhen)
         {
             FString Action;
             if (!String(Choice, TEXT("action"), Action) || !Exact(Row.Id, Action + TEXT(":") + Mission) ||
-                (Index == 0 ? !Exact(Action, TEXT("keep")) : (!Exact(Action, TEXT("discard")) && !Exact(Action, TEXT("shuffle")))) ||
-                !Exact(Row.Label, (Index == 0 ? FString(TEXT("Keep ")) :
+                (Declared == 0 ? !Exact(Action, TEXT("keep")) : (!Exact(Action, TEXT("discard")) && !Exact(Action, TEXT("shuffle")))) ||
+                !Exact(Row.Label, (Declared == 0 ? FString(TEXT("Keep ")) :
                     Exact(Action, TEXT("discard")) ? FString(TEXT("Discard ")) : FString(TEXT("Shuffle "))) + Mission))
             { return false; }
             Choice->RemoveField(TEXT("action"));
@@ -15039,7 +15042,7 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
                 !Exact(Row.Id, TEXT("tempting:") + Target) || !Exact(Row.Label, TEXT("Select ") + Target)) { return false; }
             Choice->RemoveField(TEXT("objective_id"));
         }
-        else if (bGuard && Index == 0)
+        else if (bGuard && Declared == 0)
         {
             bool Skip;
             if (!Boolean(Choice, TEXT("skip"), Skip) || !Skip || !Exact(Row.Id, TEXT("skip:") + Objective) ||
@@ -15096,13 +15099,14 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
         const auto Option = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
         FLiveCoreOption Row;
         if (!String(Option, TEXT("option_id"), Row.Id) || !String(Option, TEXT("label"), Row.Label) ||
-            !Object(Option, TEXT("payload")) || Option->Values.Num() != 3) { return false; }
+            !Object(Option, TEXT("payload")) || Option->Values.Num() != 3 ||
+            (!State.Options.IsEmpty() && State.Options.Last().Id.Compare(Row.Id, ESearchCase::CaseSensitive) >= 0)) { return false; }
         State.Options.Add(MoveTemp(Row));
     }
     if (Exact(State.RequestType, NewOrders))
     {
         if (!CommandInteraction(Request, State, true) || !Orders::Read(View, Request, Options, Game, State, Actor) ||
-            !Exact(State.Options.Last().Id, Orders::Decline) || State.Options.ContainsByPredicate([](const auto& Row)
+            !Exact(State.Options[0].Id, Orders::Decline) || State.Options.ContainsByPredicate([](const auto& Row)
             {
                 return !Exact(Row.Label, Exact(Row.Id, Orders::Decline) ? TEXT("Decline Stratagem Window") : TEXT("New Orders"));
             })) { return false; }

@@ -4277,7 +4277,7 @@ namespace Profile495Tests
 {
 // Synthetic round-one continuations. No draw order or recovery alias is
 // inferred from a live game. A and B deliberately use unrelated revisions.
-enum class EDrawStop { When, Beacon, Guard, Target, Orders };
+enum class EDrawStop { When, Discard, Beacon, Guard, Target, Orders };
 
 static bool DrawMasked(EDrawStop Stop, bool bViewerB)
 {
@@ -4289,6 +4289,7 @@ static const TCHAR* FollowType(EDrawStop Stop, bool bViewerB)
     if (DrawMasked(Stop, bViewerB)) { return TEXT("hidden_decision"); }
     switch (Stop)
     {
+    case EDrawStop::Discard:
     case EDrawStop::When: return TEXT("resolve_tactical_secondary_when_drawn");
     case EDrawStop::Beacon: return TEXT("select_beacon_unit");
     case EDrawStop::Guard: return TEXT("select_burden_of_trust_guard");
@@ -4352,7 +4353,8 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
     const bool bGuard = Stop == EDrawStop::Guard;
     const TCHAR* Alias = bMasked ? TEXT("hidden-request") : bViewerB ? BRequest : ARequest;
     const TCHAR* Mission = bTarget ? TEXT("a-tempting-target") : bBeacon ? TEXT("beacon") :
-        bGuard ? TEXT("burden-of-trust") : Stop == EDrawStop::Orders ? TEXT("cleanse") : TEXT("behind-enemy-lines");
+        bGuard ? TEXT("burden-of-trust") : Stop == EDrawStop::Orders ? TEXT("cleanse") :
+        Stop == EDrawStop::Discard ? TEXT("a-grievous-blow") : TEXT("behind-enemy-lines");
     auto Cards = View->GetArrayField(TEXT("public_secondary_mission_card_states"));
     for (int32 Index = 0; Index < 2; ++Index)
     {
@@ -4385,11 +4387,7 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
             .Replace(TEXT("behind-enemy-lines"), Mission).Replace(TEXT("beacon"), TEXT("no-prisoners"));
         if (!Wire::ParseObject(Body, Changed, Error)) { return {}; }
         Changed->SetStringField(TEXT("request_id"), Alias);
-        const auto Rows = Changed->GetArrayField(TEXT("options"));
-        const auto Limits = Changed->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
-        const auto Candidates = Limits->GetArrayField(TEXT("candidate_option_ids"));
-        Changed->SetArrayField(TEXT("options"), {Rows[1], Rows[2], Rows[0]});
-        Limits->SetArrayField(TEXT("candidate_option_ids"), {Candidates[1], Candidates[2], Candidates[0]});
+        // The shared fixture already has Decline before both New Orders targets.
         View->SetObjectField(TEXT("pending_decision"), Changed);
         return DrawJson(Root);
     }
@@ -4449,6 +4447,12 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Guard->SetBoolField(TEXT("skip"), false);
         Guard->SetStringField(TEXT("unit_instance_id"), Scouts);
     }
+    else if (Stop == EDrawStop::Discard)
+    {
+        Payload->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        Add(TEXT("keep:a-grievous-blow"), TEXT("Keep a-grievous-blow"))->SetStringField(TEXT("action"), TEXT("keep"));
+        Add(TEXT("discard:a-grievous-blow"), TEXT("Discard a-grievous-blow"))->SetStringField(TEXT("action"), TEXT("discard"));
+    }
     else
     {
         Payload->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
@@ -4458,6 +4462,12 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
     Payload->SetArrayField(TEXT("legal_option_ids"), Ids);
     for (const auto& Option : Options)
     { Option->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("legal_option_ids"), Ids); }
+    // The request and UI use ID order, independently of the legal list above.
+    if (bGuard || Stop == EDrawStop::Discard)
+    {
+        Options.Swap(0, 1);
+        Ids.Swap(0, 1);
+    }
     Request->SetArrayField(TEXT("options"), Options);
     const auto UI = Request->GetObjectField(TEXT("interaction"));
     const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
@@ -4485,7 +4495,8 @@ static bool AfterDrawBoundary(const FLiveCoreState& State, EDrawStop Stop, bool 
     const auto Prompt = State.SetupPrompt(true, false);
     const TCHAR* Title = Stop == EDrawStop::Orders ? TEXT("Cleanse") : Stop == EDrawStop::Target ?
         TEXT("A Tempting Target") : Stop == EDrawStop::Guard ? TEXT("Burden of Trust") :
-        Stop == EDrawStop::Beacon ? TEXT("Beacon") : TEXT("Behind Enemy Lines");
+        Stop == EDrawStop::Beacon ? TEXT("Beacon") :
+        Stop == EDrawStop::Discard ? TEXT("A Grievous Blow") : TEXT("Behind Enemy Lines");
     return NoActions(State) && !State.NewOrders && !State.MissionReplacement && State.Error.IsEmpty() &&
         State.DecisionPresentation == Presentation && State.bOpeningDeployment && State.Models.Num() == 13 &&
         State.UnplacedModelCount == 1 && State.PublicPoints && State.PublicPoints->CommandA == 2 &&
@@ -4550,7 +4561,7 @@ bool FLiveCoreOpeningDraw495Test::RunTest(const FString&)
         Client->Shutdown();
     }
     const auto First = DrawBoard(*this, Control, 98, true);
-    for (const auto Stop : {EDrawStop::When, EDrawStop::Beacon, EDrawStop::Guard, EDrawStop::Target, EDrawStop::Orders})
+    for (const auto Stop : {EDrawStop::When, EDrawStop::Discard, EDrawStop::Beacon, EDrawStop::Guard, EDrawStop::Target, EDrawStop::Orders})
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -4622,6 +4633,24 @@ bool FLiveCoreOpeningDraw495Test::RunTest(const FString&)
             NoActions(State) && State.TacticalCards.IsEmpty() && Attempts.Num() == 1 && !Attempts[0].bMutation &&
             !Attempts[0].bAdministrator && Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
         const auto Next = DrawView(*this, Control, Stop, true);
+        if (Stop == EDrawStop::Discard || Stop == EDrawStop::Guard || Stop == EDrawStop::Orders)
+        {
+            TSharedPtr<FJsonObject> Unsorted;
+            if (!Wire::ParseObject(Next, Unsorted, Error)) { return false; }
+            const auto Pending = Unsorted->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+            const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+            auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+            auto Rows = Pending->GetArrayField(TEXT("options"));
+            Ids.Swap(0, 1);
+            Rows.Swap(0, 1);
+            Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+            Pending->SetArrayField(TEXT("options"), Rows);
+            if (!TestTrue(TEXT("Unsorted rows remain invalid even with matching interaction IDs"),
+                Access::Respond(Client.Get(), 200, DrawJson(Unsorted)) && !State.Error.IsEmpty() &&
+                State.bLastCommandAccepted && NoActions(State) && State.TacticalCards.IsEmpty() &&
+                !Client->CanBeginPlayerHandoff())) { return false; }
+            Client->Refresh();
+        }
         if (Stop == EDrawStop::When)
         {
             TSharedPtr<FJsonObject> Drift;
