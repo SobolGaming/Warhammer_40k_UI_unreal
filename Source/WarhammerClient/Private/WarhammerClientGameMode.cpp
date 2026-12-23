@@ -749,8 +749,8 @@ public:
                     {
                         if (Value.OpeningScoutHit)
                         {
-                            return FText::FromString(FString::Printf(TEXT("First hit die   /   %d\n\n%s"),
-                                Value.OpeningScoutHit.GetValue(), Prompt->Detail));
+                            return FText::FromString(FString::Printf(TEXT("Attack %d   /   Hit die   /   %d\n\n%s"),
+                                Value.OpeningScoutAttack, Value.OpeningScoutHit.GetValue(), Prompt->Detail));
                         }
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
@@ -2389,7 +2389,7 @@ public:
         Buttons->AddSlot().FillWidth(1)
         [SAssignNew(Submit, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
             .IsEnabled(Option.bAvailable && !State().bBusy && !State().bUnknown)
-            .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
+            .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, TWeakPtr<const FLiveCoreOpeningOffer>())
             [Label(TEXT("Submit now"), 10, Ink, true)]];
         // A fast Command or Heroic Intervention receipt can put this choice under the second press on Confirm.
         if (State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
@@ -3120,10 +3120,11 @@ public:
                 continue;
             }
             TSharedPtr<SButton> OptionButton;
+            const TWeakPtr<const FLiveCoreOpeningOffer> HitOffer = State().OpeningScoutHit ? State().FixedShootingOffer : nullptr;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
-                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
+                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, HitOffer)
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
@@ -3173,13 +3174,13 @@ public:
         return FReply::Handled();
     }
 
-    FReply SubmitOption(int32 Index, uint64 Version)
+    FReply SubmitOption(int32 Index, uint64 Version, TWeakPtr<const FLiveCoreOpeningOffer> HitOffer)
     {
         if (Scene && Scene->Session.IsValid() && Version == EditorVersion && State().Options.IsValidIndex(Index))
         {
             // Dispatch can synchronously invalidate the option list.
             const FString Id = State().Options[Index].Id;
-            Scene->Session->SelectOfferedOption(Id);
+            Scene->Session->SelectOfferedOption(Id, HitOffer.Pin());
         }
         return FReply::Handled();
     }
