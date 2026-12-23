@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 741, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 742, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ADRAW495 — Draw two Tactical missions for A on Core 49.5.0
+
+[PR #196](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/196) merged at 2026-12-23 06:04:39 UTC as `cac7b814c7f2b34469f8cea1c31dd4da73b6f33c`. Branch `codex/p5-tactical-draw-a-495` starts there. Continue from the [pre-battle passes](../development/p4-pass-prebattle-495.md) and [B’s draw](../development/p5-tactical-draw-b-495.md) on the opt-in [49.5.0 runtime](../development/p10-core495-runtime.md). Keep 49.3.0 as default and 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Let A draw two Tactical missions when B chose Fixed Bring It Down and Cleanse. Require the exact pending Command option at the start of round one with A’s vehicle reserved. Keep B waiting and preserve B’s later draw on the opposite route.
+- [ ] Submit the issued option once on A’s explicit choice. Verify the receipt and current revealed cards, including any automatic replacement. Keep private follow-up requests hidden from B.
+- [ ] Verify both viewers’ histories and stop before answering the first follow-up. Preserve all 13 placements, one reserve, 1 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and the [dedicated Editor games](../development/p5-tactical-draw-a-495.md#dedicated-setup-tests).
+- [ ] **P5-ADRAW495-V1 — Draw after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v1--draw-after-scouts-deploy-first). Verify the exclusive draw control and unchanged offer through refresh and handoff. Draw once, compare visible cards and leave the follow-up pending.
+- [ ] **P5-ADRAW495-V2 — Draw after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v2--draw-after-deep-strike-deploys-first). Verify both histories and control visibility. Check points, board, pending decision and host survival through normal shutdown.
+
+Use [a fresh Editor deployment](../development/p5-tactical-draw-a-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed follow-ups, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Tactical and B uses Fixed Bring It Down and Cleanse. Only the observed draws receive live coverage. Other pairings, responses after drawing and Linux verification remain open.
 
 ## P5-DRAW495 — Draw two Tactical missions for B on Core 49.5.0
 
