@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 732, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 733, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-OW495 — Decline Fire Overwatch and open Shooting on Core 49.5.0
+
+[PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) merged at 2026-12-23 00:14:05 UTC as `54ff957769059bd885ba27cc14982f008a5702b5`. Branch `codex/p5-overwatch-decline-495` starts there. Build on the [stationary Movement actions](../development/p4-fixed-holds-495.md) and the [49.5.0 preview](../development/p10-core495-runtime.md). Keep the default 49.3.0 contract, opt-in 49.4.0 and A’s 49.5.0 Tactical stop intact.
+
+### Implementation
+
+- [ ] After the three stationary actions, show the Fire Overwatch decline only for B. Explain that it costs nothing. A is still the active player. Keep paid responses and targets unavailable.
+- [ ] Preserve current delivery binding, exact-command reconciliation, refresh and private handoff. Submit one parameterized decline for B’s current request using only `submission_kind` set to `decline_stratagem_window`. Do not submit any Shooting choice.
+- [ ] Check both public histories and the resulting Shooting request. Verify the same 13 positions, one model still in reserve, 1 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-overwatch-decline-495.md#dedicated-setup-tests).
+- [ ] **P5-OW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Decline Fire Overwatch as B and inspect both views. Verify normal shutdown.
+- [ ] **P5-OW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the unchanged offer before declining as B. Verify both histories through Shooting. Check service survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p5-overwatch-decline-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-overwatch-decline-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. Movement beyond holding, a paid response, Shooting actions and Linux verification remain open.
 
 ## P4-FM2-495 — Finish A’s stationary Movement actions on Core 49.5.0
 
