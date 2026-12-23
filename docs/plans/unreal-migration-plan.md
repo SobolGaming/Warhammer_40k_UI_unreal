@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 762, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 763, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-NORMAL495 — Review and submit a Normal Move for A’s Scouts
+
+[PR #203](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/203) merged at 2026-12-23 10:26:41 UTC as `a767f831eadb91d054d27c84f81d301eb32ea4ea`. Branch `codex/p4-scout-normal-495` starts there. Extend [the two Fixed players’ first Movement phase](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [stationary round](../development/p5-fixed-round-495.md), mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [ ] Offer Normal Move alongside Remain Stationary for A’s first five Scouts on the paired Fixed route. Bind the editor to Core’s proposal, ordered models, starts, viewer and current board. Only A can review and explicitly confirm the paths.
+- [ ] On a recorded distance rejection, show HTTP 422 and Core’s reason. Verify the fresh request, retire the rejected one and require a new review. Do not count a rejection as a successful move. Preserve exact-command reconciliation on uncertainty.
+- [ ] Confirm both histories and all five reviewed endpoints. Keep eight other models fixed, the vehicle reserved, both mission pairs intact and 1 CP and 0 VP each. Leave A’s next unit choice unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-495.md#dedicated-setup-tests).
+- [ ] **P4-NORMAL495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-495.md#p4-normal495-v1--correct-a-long-path) with Scouts deployed first. Verify a recorded rejection, review the correction and confirm exactly one successful move.
+- [ ] **P4-NORMAL495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-495.md#p4-normal495-v2--move-after-deep-strike-deploys-first). Check private handoff, review and acceptance of direct paths, both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-scout-normal-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Only the first Normal Move for A’s five deployed Scouts is covered. Advance, other units, play after the move and Linux verification remain open.
 
 ## P5-PAIR-ROUND495 — Finish round one without firing with two Fixed players
 
