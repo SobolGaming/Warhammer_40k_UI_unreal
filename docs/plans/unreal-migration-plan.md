@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 733, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 734, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After the three stationary actions, show the Fire Overwatch decline only for B. Explain that it costs nothing. A is still the active player. Keep paid responses and targets unavailable.
-- [ ] Preserve current delivery binding, exact-command reconciliation, refresh and private handoff. Submit one parameterized decline for B’s current request using only `submission_kind` set to `decline_stratagem_window`. Do not submit any Shooting choice.
-- [ ] Check both public histories and the resulting Shooting request. Verify the same 13 positions, one model still in reserve, 1 CP and 0 VP each.
+- [x] After the three stationary actions, show the Fire Overwatch decline only for B. Explain that it costs nothing. A is still the active player. Keep paid responses and targets unavailable.
+- [x] Preserve current delivery binding, exact-command reconciliation, refresh and private handoff. Submit one parameterized decline for B’s current request using only `submission_kind` set to `decline_stratagem_window`. Do not submit any Shooting choice.
+- [x] Check both public histories and the resulting Shooting request. Verify the same 13 positions, one model still in reserve, 1 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-overwatch-decline-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-overwatch-decline-495.md#dedicated-setup-tests).
 - [ ] **P5-OW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Decline Fire Overwatch as B and inspect both views. Verify normal shutdown.
 - [ ] **P5-OW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the unchanged offer before declining as B. Verify both histories through Shooting. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p5-overwatch-decline-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-overwatch-decline-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. Movement beyond holding, a paid response, Shooting actions and Linux verification remain open.
+
+### Windows verification
+
+[PR #194](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/194) uses runtime `8f1b49e5851678f9b38df344815cd3477d74e911` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. In two more games A then deployed either the five Scouts or the three Deep Strike models, checked both groups as both players and stopped before choosing A’s remaining unit. Two games covered both deployment orders up to A’s first redeployment choice. Two games exercised both redeployment passes and checked the unchanged boards through A’s unanswered pre-battle action. Two further games checked both players passing pre-battle actions and reaching round one with A’s Tactical draw unanswered. The last two games covered both deployment orders and both orders of A’s remaining units after holding the Scouts on Fixed missions. In both games B declined Fire Overwatch. A’s first Shooting choice remained unanswered. All 13 poses and the reserve stayed unchanged. Codex verified [all 2115 automated checks and both independent reviews](evidence/2026-12-23-p5ow495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,014,301,958 bytes. The executable SHA-256 is `b5d4486726521519caba42312e8f69f2a395bad1c58330e7acfca1a780292e69`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-overwatch-decline-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5ow495\8f1b49e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-FM2-495 — Finish A’s stationary Movement actions on Core 49.5.0
 

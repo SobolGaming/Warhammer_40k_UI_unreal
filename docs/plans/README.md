@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-OW495** covers [Decline Fire Overwatch as B on Core 49.5.0](../development/p5-overwatch-decline-495.md).
+**P5-OW495** in [PR #194](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/194) covers [Decline Fire Overwatch as B on Core 49.5.0](../development/p5-overwatch-decline-495.md). [2115 automated checks](evidence/2026-12-23-p5ow495-native.json) passed.
 
 **P4-FM2-495** in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) covers [Hold the Deep Strike unit and reserve vehicle on Core 49.5.0](../development/p4-fixed-holds-495.md). [2105 automated checks](evidence/2026-12-22-p4holds495-native.json) and [both screen checks](evidence/2026-12-23-p4holds495-visible.json) passed.
 
