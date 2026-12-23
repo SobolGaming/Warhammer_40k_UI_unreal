@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 778, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 779, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,39 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After the vehicle arrives, let the opposing player decline Fire Overwatch and the active player skip all issued shooters. In later turns allow separate unit selection and Remain Stationary for each eligible unit. Require a new issued offer for every action. Keep the vehicle on the board and reject changed poses, cards, actor, inventory or unsupported decisions. Preserve exact-command reconciliation, refresh, handoff and reopening.
-- [ ] Confirm both players see the final score and outcome from Core, with no unanswered decision or residual controls. Verify a handoff and reopen the completed game. Retain the 14 placements, four Fixed cards and the verified public ledgers.
-- [ ] Verify both histories at each Fire Overwatch, before the last End Shooting and at game completion. Keep each viewer’s private events in memory. Require an uninterrupted sequence of exact choices and Core’s terminal state. A disposable public API probe previously completed a stationary opening through the 0–0 draw in 75 decisions. The moved-board client runs below have separate acceptance checks.
+- [x] After the vehicle arrives, let the opposing player decline Fire Overwatch and the active player skip all issued shooters. In later turns allow separate unit selection and Remain Stationary for each eligible unit. Require a new issued offer for every action. Keep the vehicle on the board and reject changed poses, cards, actor, inventory or unsupported decisions. Preserve exact-command reconciliation, refresh, handoff and reopening.
+- [x] Confirm both players see the final score and outcome from Core, with no unanswered decision or residual controls. Verify a handoff and reopen the completed game. Retain the 14 placements, four Fixed cards and the verified public ledgers.
+- [x] Verify both histories at each Fire Overwatch, before the last End Shooting and at game completion. Keep each viewer’s private events in memory. Require an uninterrupted sequence of exact choices and Core’s terminal state. A disposable public API probe previously completed a stationary opening through the 0–0 draw in 75 decisions. The moved-board client runs below have separate acceptance checks.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-result-495.md#dedicated-setup-tests). Play both deployment orders to completion in the Editor and retain the two mixed controls.
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-result-495.md#dedicated-setup-tests). Play both deployment orders to completion in the Editor and retain the two mixed controls.
 - [ ] **P5-PAIR-END495-V1 — Play the turns after arrival.** [Open the Scouts-first game](../development/p5-fixed-result-495.md#p5-pair-end495-v1--play-the-turns-after-arrival). Decline B’s reaction, skip A’s three shooters, play B’s turn and hold A’s three units in round three. Check both views through B’s next Fire Overwatch.
 - [ ] **P5-PAIR-END495-V2 — Inspect the completed game.** [Open the Deep Strike first game](../development/p5-fixed-result-495.md#p5-pair-end495-v2--inspect-the-completed-game). Play B’s last turn. Verify the terminal response and draw in both views, refresh and reopen. Check the final histories and owner shutdown.
 
 Codex performs both bounded visible checks. Retain the package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. This route uses stationary actions after arrival, free declines and End Shooting. Attacks, paid reactions, other mission combinations, different scoring outcomes and Linux verification remain open.
+
+### Windows verification
+
+[PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) uses runtime `04fde85043b9fd8c54bb7331ea1cc103cfdb1551` on Windows x64 with UE 5.8.3. Both deployment orders reached a 0–0 draw in round five. Both players saw the same result with no active controls. The Editor reopened each game as both players. Two other Editor games checked mixed Fixed and Tactical missions, one with each player on Tactical.
+
+- Every game started at creation and checked a rejected placement, replay and correction. With both players on Fixed missions, A moved the Scouts four inches toward higher X after Core rejected a detour in the Scouts-first game. In the Deep Strike first game A moved them one inch toward lower X directly.
+- After A held the remaining units, both players declined Fire Overwatch and skipped Shooting. B kept the Scouts stationary. Round two opened at 3 CP and 0 VP each. A held the Scouts and Deep Strike, then brought on the vehicle. The Deep Strike first game also checked a rejected placement and a fresh vehicle and Ingress selection.
+- Each game with two Fixed players checked 42 more decisions after arrival, with 14 models placed and no shots fired. Both players finished with 10 CP.
+
+Both reviewers of `90e3972` recommended checking the battlefield dimensions at game completion. That build stopped after the launcher checks. The revised client and native tests check the dimensions on both the final command and player handoff. Both reviewers passed `04fde85` and suggested checking command point grant IDs across successive live views. The client checks grant ownership, order, reasons and unique IDs within each view. The history verifier also checks that prior IDs stay unchanged. Comparing those IDs across live views remains a follow-up for the route without CP spending.
+
+Codex verified [all 2252 automated checks and both independent reviews](evidence/2026-12-23-p5end495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,227,590 bytes. The executable SHA-256 is `f1f132c8a9b2e69543eec6e78454996719cc9f922c27d66b32065ff44daefeb3`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-fixed-result-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For full manual reproduction attach as A after deployment. The bounded V1 sample opens as A after vehicle arrival. The V2 sample opens as B at the start of the last turn.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5end495\04fde85\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-PAIR-ARRIVAL495 — Place A’s vehicle from Strategic Reserves in round two
 
