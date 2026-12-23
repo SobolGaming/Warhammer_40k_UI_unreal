@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 795, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 796, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-WOUNDS495 — Keep the wound rolls for one Scout rifle group
+
+[PR #214](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/214) merged at 2026-12-23 19:49:39 UTC as `12d2b5ecd38a7128dde38416017ca1da253ac20d`. Branch `codex/p5-scout-keep-wounds-495` starts there. Continue [the two hit rolls](../development/p5-scout-keep-hits-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier stops, the no-target path, mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [ ] After A keeps both hit rolls, show A the wound rolls that Core offers for the selected rifle. Let A decline each re-roll separately at no cost. Check the original attack number, including a wound for attack two alone. Keep B’s view private. A fresh open that lacks the selection history stays read-only.
+- [ ] Preserve the current offer across refresh and private handoff. Reject a stale response even when die faces match. Reconcile an uncertain response using the same command. Keep A’s turn when B receives the save offer. Stop before that reaction or the next rifle group.
+- [ ] Verify both histories, the 13 placements, one reserve, four Fixed cards, 1 CP and 0 VP each. Exercise zero, one and two wound choices and both stops with synthetic fixtures. Record actual counts in live games. A game with zero wounds checks only that branch. Verify a wound action in the package at least once across the games.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-wounds-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-WOUNDS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v1--first-rifle-group). Select the first rifle. Keep the two hit rolls and each wound roll offered. Verify privacy through handoff, the points and the unanswered stop.
+- [ ] **P5-SCOUT-WOUNDS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v2--last-rifle-group). Choose the last rifle after a handoff. Check every wound offer across refresh and handoff. Decline each re-roll once. Verify both histories, the unanswered stop and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-keep-wounds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, answering a save offer, another weapon group, other targets and Linux verification remain open.
 
 ## P5-SCOUT-HITS495 — Decline both hit re-rolls for the first Scout rifle group
 
