@@ -1024,6 +1024,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutDeclarationPending,
     ScoutDeclarationLimited,
     ScoutGroupsPending,
+    ScoutHitPending,
     DeepShooterPending,
     OpeningNewOrders,
     OpeningTemptingTarget,
@@ -1261,6 +1262,8 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
+    // Only A's currently pending D6. No action or window aliases.
+    TOptional<int32> OpeningScoutHit;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;

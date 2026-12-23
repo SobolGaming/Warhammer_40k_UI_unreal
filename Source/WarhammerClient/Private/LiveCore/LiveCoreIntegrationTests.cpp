@@ -975,6 +975,7 @@ enum class EStop
     PairScoutTypeDeepFirst, PairScoutTypeScoutFirst,
     PairScoutRangeDeepFirst, PairScoutRangeScoutFirst,
     PairScoutDeclareDeepFirst, PairScoutDeclareScoutFirst,
+    PairScoutGroupDeepFirst, PairScoutGroupScoutFirst,
     PairRoundTwoDeepFirst, PairRoundTwoScoutFirst,
     PairNormalRoundTwoDeepFirst, PairNormalRoundTwoScoutFirst,
     PairSecondDeepFirst, PairSecondScoutFirst,
@@ -988,7 +989,7 @@ enum class EView
     RemainingAUnit, SecondPlacement, WaitingForSecond, RedeployA, RedeployB, PrebattleA, PrebattleB,
     TacticalDrawA, AfterDrawA,
     MovementUnit, MovementAction, SecondUnit, SecondAction, LastUnit, LastAction, FireOverwatch, Shooting,
-    ScoutType, DeepShooter, ScoutDeclaration, ScoutGroups,
+    ScoutType, DeepShooter, ScoutDeclaration, ScoutGroups, ScoutHit,
     NormalPath, NormalCorrection,
     TacticalDrawB, AfterDrawB,
     MovementUnitB, MovementActionB, FireOverwatchA, ShootingB,
@@ -1056,7 +1057,7 @@ bool ShootingStage(EView Stage)
 {
     return Stage == EView::Shooting || Stage == EView::ShootingB ||
         Stage == EView::ScoutType || Stage == EView::DeepShooter ||
-        Stage == EView::ScoutDeclaration || Stage == EView::ScoutGroups;
+        Stage == EView::ScoutDeclaration || Stage == EView::ScoutGroups || Stage == EView::ScoutHit;
 }
 
 int32 ScoutShootingAnswers(EView Stage)
@@ -1068,6 +1069,7 @@ int32 ScoutShootingAnswers(EView Stage)
     case EView::DeepShooter:
     case EView::ScoutDeclaration: return 2;
     case EView::ScoutGroups: return 3;
+    case EView::ScoutHit: return 4;
     default: return INDEX_NONE;
     }
 }
@@ -1266,19 +1268,20 @@ void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst, bool bHoldRemainin
     else { AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Stop); }
 }
 
-void AppendScoutType(TArray<FStep>& Route, bool bDeclare)
+void AppendScoutType(TArray<FStep>& Route, EView Last)
 {
     AppendHandoff(Route, EView::Shooting, B);
     AppendCheckedChoice(Route, EView::Shooting, A, EAction::Submit, MoveScouts);
     AppendCheckedChoice(Route, EView::ScoutType, A, EAction::Submit, ShootNormal);
-    if (!bDeclare)
+    if (Last == EView::DeepShooter)
     {
         // With the armies apart Core completes Normal Shooting without a declaration.
         AppendCheckedChoice(Route, EView::DeepShooter, A, EAction::Stop);
         return;
     }
     AppendCheckedChoice(Route, EView::ScoutDeclaration, A, EAction::Submit);
-    AppendCheckedChoice(Route, EView::ScoutGroups, A, EAction::Stop);
+    AppendCheckedChoice(Route, EView::ScoutGroups, A, Last == EView::ScoutGroups ? EAction::Stop : EAction::Submit);
+    if (Last == EView::ScoutHit) { AppendCheckedChoice(Route, EView::ScoutHit, A, EAction::Stop); }
 }
 
 void AppendTurnB(TArray<FStep>& Route)
@@ -1490,6 +1493,7 @@ bool NoReactionControls(const FLiveCoreState& View)
 bool Retired(const FLiveCoreState& View)
 {
     return NoChoice(View) && NoReactionControls(View) && View.DecisionPresentation == Presentation::Unavailable &&
+        !View.WeaponGroups && !View.OpeningScoutHit &&
         !View.bOpeningDeployment && !View.bHasPublicArmyRosters && View.PublicArmyRosters.IsEmpty() && !View.DeploymentZones &&
         !View.PublicPoints && !View.BattleTurn && !View.OpeningChoices && !View.FinalResult &&
         View.TacticalCards.IsEmpty() && View.OpeningTacticalOwner.IsEmpty() &&
@@ -1806,6 +1810,8 @@ struct FAfterDeploymentView
     TSharedPtr<const FLiveCoreOpeningOffer> Offer;
     TArray<FLiveCoreModel> StartingBoard;
     TSet<FString> MovementRequests, CommandRequests;
+    TOptional<FLiveCoreWeaponGroups> FirstGroups;
+    TOptional<int32> FirstHit;
     int32 CommandStep = -1;
     bool bWasHidden = false;
     FString FinalHash;
@@ -1833,6 +1839,63 @@ struct FAfterDeploymentView
         FinalHash = Result->ProjectionHash;
         Stage = EView::GameComplete;
         return true;
+    }
+
+    bool MatchesScoutGroups(const FLiveCoreState& View)
+    {
+        const auto& Current = View.WeaponGroups;
+        if (!Offer || !Current || !Same(View.ViewerPlayerId, A) || View.DecisionPresentation != Presentation::FiniteOptions ||
+            !Same(View.RequestType, TEXT("select_attack_weapon_group")) || MovementRequests.Contains(Request) ||
+            !Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) || View.Options.Num() != 5 ||
+            Current->InPhaseSquad != ELiveCoreInPhaseSquad::Normal || Current->bOverwatchSnap ||
+            !Same(Current->RequestId, Request) || !Same(Current->ViewerId, A) || !Same(Current->SessionId, View.SessionId) ||
+            !Same(TEXT("session-") + Current->SquadGameId, View.SessionId) || Current->Revision != Revision ||
+            Current->ProjectionVersion != View.ProjectionVersion || !Same(Current->ShooterId, MoveScouts) ||
+            !Same(Current->TargetId, MoveScoutsB) || Current->OptionIds.Num() != 5 || Current->OptionLabels.Num() != 5)
+        { return false; }
+        // Check this board's five positions independently of display order.
+        // Keep each issued ID with its label across Refresh and both handoffs.
+        const TCHAR* Expected[] = {
+            TEXT("X 1.00   Y 37.20\n2 attacks   /   5 visible   /   5 in range"),
+            TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"),
+            TEXT("X 1.00   Y 40.80\n2 attacks   /   5 visible   /   2 in range"),
+            TEXT("X 2.80   Y 39.00\n2 attacks   /   3 visible   /   4 in range"),
+            TEXT("X 2.80   Y 40.80\n2 attacks   /   3 visible   /   2 in range")
+        };
+        TSet<FString> Ids;
+        for (const TCHAR* Label : Expected)
+        {
+            const int32 I = View.Options.IndexOfByPredicate([Label](const FLiveCoreOption& Row) { return Same(Row.Label, Label); });
+            if (I == INDEX_NONE) { return false; }
+            const auto& Row = View.Options[I];
+            if (!Row.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) || Ids.Contains(Row.Id) ||
+                !Row.bRequiresScoutGroup || !View.HasAvailableOption(Row.Id) || !Same(View.FiniteOptionLabel(I), Label) ||
+                !Same(Current->OptionIds[I], Row.Id) || !Same(Current->OptionLabels[I], Label) ||
+                Row.OfferedUnit || Row.bShowShootingUnitId || !Row.SkippedShootingUnitIds.IsEmpty() ||
+                (FirstGroups && (!Same(FirstGroups->OptionIds[I], Row.Id) || !Same(FirstGroups->OptionLabels[I], Label))))
+            { return false; }
+            Ids.Add(Row.Id);
+        }
+        if (!FirstGroups) { FirstGroups = Current; }
+        return true;
+    }
+
+    bool MatchesScoutHit(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt)
+    {
+        const bool bA = Same(View.ViewerPlayerId, A);
+        if (!NoChoice(View) || View.DecisionPresentation != Presentation::ScoutHitPending ||
+            !Same(Prompt.Title, TEXT("Scout hit rolls")) || View.OpeningScoutHit.IsSet() != bA) { return false; }
+        if (!bA)
+        {
+            return Same(Prompt.Detail, TEXT("Player A's first hit die is awaiting a decision. This preview stops here."));
+        }
+        // The pending window contains only the first D6. Both public
+        // event histories independently check the two rolls and their order.
+        const int32 Die = *View.OpeningScoutHit;
+        if (!FirstGroups || Die < 1 || Die > 6 || (FirstHit && *FirstHit != Die)) { return false; }
+        FirstHit = Die;
+        return Same(Prompt.Detail,
+            TEXT("Your first die awaits a choice. Keep it for free or use Command Re-roll for 1 CP. This preview stops here."));
     }
 
     bool MatchesBattle(const FLiveCoreState& View, const TOptional<FLiveCoreActionPrompt>& Setup,
@@ -1864,7 +1927,9 @@ struct FAfterDeploymentView
                 bA ? TEXT("A") : TEXT("B"), Round, bTurnB ? TEXT("B") : TEXT("A"), bActorB ? TEXT("B") : TEXT("A"));
         const TCHAR* Phase = bCommand ? TEXT("battle / command") : bShooting ? TEXT("battle / shooting") : TEXT("battle / movement");
         if (!Same(View.Phase, Phase) ||
-            !Same(View.PlayerHeader(), Header) || View.Cleanse || View.ResolveTargets || View.WeaponGroups ||
+            !Same(View.PlayerHeader(), Header) || View.Cleanse || View.ResolveTargets ||
+            View.WeaponGroups.IsSet() != (Stage == EView::ScoutGroups && bActing) ||
+            View.OpeningScoutHit.IsSet() != (Stage == EView::ScoutHit && bActing) ||
             View.ShootingDie || View.ShootingAllocation || View.AttackDice || View.AttackOutcome || View.ChargeTarget ||
             View.ChargeRoll || View.FightStart || View.FightStratagem || View.bEndTurnScoring ||
             View.RapidPlacement || View.RequiresDeclineReview() || View.bDisplayDeclineSnapshot ||
@@ -1920,9 +1985,10 @@ struct FAfterDeploymentView
                 Current->Revision == Revision && Current->ProjectionVersion == View.ProjectionVersion;
         }
         if (!NoReactionControls(View)) { return false; }
-        if (Stage == EView::ScoutDeclaration || Stage == EView::ScoutGroups)
+        if (Stage == EView::ScoutDeclaration || Stage == EView::ScoutGroups || Stage == EView::ScoutHit)
         {
-            if (!Groups.bInRange || !Groups.bBothFixed || Groups.PathSubmissions != 1 || bLater || Offer ||
+            if (!Groups.bInRange || !Groups.bBothFixed || Groups.PathSubmissions != 1 || bLater ||
+                Offer.IsValid() != (Stage == EView::ScoutGroups && bActing) ||
                 View.ScoutAllocation || View.ScoutAttackRoll || View.ScoutArmour || View.OverwatchArmour ||
                 View.AttackCount || View.HitRoll || View.WoundRoll || View.SaveRoll ||
                 View.HitOutcome || View.WoundOutcome || View.SaveOutcome ||
@@ -1934,15 +2000,21 @@ struct FAfterDeploymentView
                     Same(View.RequestType, TEXT("submit_shooting_declaration")) && View.Shooting &&
                     Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) && !MovementRequests.Contains(Request);
             }
-            if (!Setup || !NoChoice(View) || !Same(Setup->Title, TEXT("Scout shooting"))) { return false; }
+            if (!Setup) { return false; }
+            if (Stage == EView::ScoutHit) { return MatchesScoutHit(View, *Setup); }
+            if (Stage == EView::ScoutGroups && bActing)
+            {
+                return MatchesScoutGroups(View) && Same(Setup->Title, TEXT("Choose a Scout rifle")) &&
+                    Same(Setup->Detail, TEXT("Choose one of five Scouts by position in inches. Submit now fires that rifle at Player B's Scouts."));
+            }
+            if (!NoChoice(View) || !Same(Setup->Title, TEXT("Scout shooting"))) { return false; }
             if (Stage == EView::ScoutDeclaration)
             {
                 return View.DecisionPresentation == Presentation::ScoutDeclarationPending &&
                     Same(Setup->Detail, TEXT("Hand off to Player A to declare all five Scout rifles."));
             }
-            // Core selected the sole target. Leave select_attack_weapon_group unanswered for both viewers.
             return View.DecisionPresentation == Presentation::ScoutGroupsPending &&
-                Same(Setup->Detail, TEXT("Player A has five rifle groups. The preview stops before choosing one or rolling dice."));
+                Same(Setup->Detail, TEXT("Hand off to Player A to choose one of the five Scout rifles."));
         }
         if (!Setup) { return false; }
         const auto& Prompt = *Setup;
@@ -2262,7 +2334,7 @@ public:
             AppendHandoff(Route, EView::MovementUnit, B);
             if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst(), HoldsAfterNormal(), Reaction, DeclaresScouts()); }
             else { AppendStationaryRoute(Route, DeepFirst(), Reaction); }
-            if (ChoosesScoutType()) { AppendScoutType(Route, DeclaresScouts()); }
+            if (ChoosesScoutType()) { AppendScoutType(Route, ScoutStop()); }
             else if (DeclinesOverwatch())
             { AppendAfterDecline(Route, BothFixed(), PlaysSecondMovement(), PlacesVehicle(), DeepFirst(), CompletesGame()); }
         }
@@ -2499,7 +2571,7 @@ public:
         if (ChoosesScoutType() && ShootingStage(Step.View) &&
             (Step.Action == EAction::Submit || Step.Action == EAction::Stop))
         {
-            const bool bStop = Step.View == (DeclaresScouts() ? EView::ScoutGroups : EView::DeepShooter);
+            const bool bStop = Step.View == ScoutStop();
             const int32 Answers = ScoutShootingAnswers(Step.View);
             if (!Same(Step.Player, A) || !NoReceipt(View) || AfterDeploymentB.Stage != Step.View ||
                 (Step.Action == EAction::Stop) != bStop || !PostMovementCounts(Step) ||
@@ -2664,6 +2736,12 @@ public:
             if (Step.View == EView::Missions) { Expected = MissionFor(Step.Player).Choice; }
             if (Step.View == EView::AUnit) { Expected = DeepFirst() ? ADeepChoice : AScoutChoice; }
             if (Step.View == EView::RemainingAUnit) { Expected = DeepFirst() ? AScoutChoice : ADeepChoice; }
+            if (Step.View == EView::ScoutGroups)
+            {
+                if (!ChoosesScoutGroup() || !Same(Step.Player, A) || Step.Action != EAction::Submit ||
+                    View.Options.Num() != 5) { return Finish(TEXT("Expected A's five issued rifle groups.")); }
+                Expected = *View.Options[DeepFirst() ? 4 : 0].Id;
+            }
             const auto* Row = View.Options.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Expected); });
             if (!Row || !View.HasAvailableOption(Row->Id)) { return Finish(TEXT("Missing issued choice.")); }
             const FString Offered = Row->Id;
@@ -2996,9 +3074,20 @@ private:
 
     bool MixedMove() const { return MixedFixed() || MixedTactical(); }
 
+    bool ChoosesScoutGroup() const
+    {
+        return Stop == EStop::PairScoutGroupDeepFirst || Stop == EStop::PairScoutGroupScoutFirst;
+    }
+
     bool DeclaresScouts() const
     {
-        return Stop == EStop::PairScoutDeclareDeepFirst || Stop == EStop::PairScoutDeclareScoutFirst;
+        return Stop == EStop::PairScoutDeclareDeepFirst || Stop == EStop::PairScoutDeclareScoutFirst || ChoosesScoutGroup();
+    }
+
+    EView ScoutStop() const
+    {
+        if (ChoosesScoutGroup()) { return EView::ScoutHit; }
+        return DeclaresScouts() ? EView::ScoutGroups : EView::DeepShooter;
     }
 
     bool RangeBoard() const
@@ -3041,6 +3130,7 @@ private:
         case EView::ScoutType:
         case EView::ScoutDeclaration:
         case EView::ScoutGroups:
+        case EView::ScoutHit:
         case EView::DeepShooter:
         case EView::MovementUnitB:
         case EView::MovementActionB:
@@ -3200,7 +3290,9 @@ private:
         case EView::ScoutType: return Step.Action == EAction::Submit && Counts(22, 44, 123);
         case EView::DeepShooter: return Step.Action == EAction::Stop && Counts(23, 46, 129);
         case EView::ScoutDeclaration: return Step.Action == EAction::Submit && Counts(23, 46, 129);
-        case EView::ScoutGroups: return Step.Action == EAction::Stop && Counts(24, 48, 135);
+        case EView::ScoutGroups:
+            return Step.Action == (ChoosesScoutGroup() ? EAction::Submit : EAction::Stop) && Counts(24, 48, 135);
+        case EView::ScoutHit: return Step.Action == EAction::Stop && Counts(25, 50, 141);
         case EView::MovementUnitB: return Counts(22, 45, 125);
         case EView::MovementActionB: return Counts(23, 47, 131);
         case EView::FireOverwatchA: return Counts(24, 50, 139);
@@ -3230,7 +3322,7 @@ private:
             Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairMovementDeepFirst ||
             Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalHoldsDeepFirst ||
             Stop == EStop::PairScoutTypeDeepFirst || Stop == EStop::PairScoutRangeDeepFirst ||
-            Stop == EStop::PairScoutDeclareDeepFirst ||
+            Stop == EStop::PairScoutDeclareDeepFirst || Stop == EStop::PairScoutGroupDeepFirst ||
             Stop == EStop::PairNormalRoundTwoDeepFirst || Stop == EStop::PairRoundTwoDeepFirst ||
             Stop == EStop::PairSecondDeepFirst || Stop == EStop::PairArrivalDeepFirst ||
             Stop == EStop::PairCompleteDeepFirst || Stop == EStop::TacticalDrawADeepFirst;
@@ -3239,6 +3331,9 @@ private:
     bool BoardMatches(const FLiveCoreState& View, const FStep& Step) const
     {
         const bool bComplete = AfterDeployment(Step.View);
+        if (bComplete && ChoosesScoutGroup() && (!View.BoardBoundsInches.bIsValid ||
+            View.BoardBoundsInches.Min != FVector2D(0, 0) || View.BoardBoundsInches.Max != FVector2D(44, 60)))
+        { return false; }
         const bool bAfterA = Step.View == EView::APlaced || Step.View == EView::RemainingAUnit ||
             Step.View == EView::SecondPlacement || Step.View == EView::WaitingForSecond || bComplete;
         if (Step.View != EView::BPlaced && Step.View != EView::AUnit && Step.View != EView::WaitingForA &&
@@ -3577,7 +3672,14 @@ private:
         {
             const bool bDeep = Same(FirstAUnit, MoveDeep);
             const TCHAR* Order = bDeep ? TEXT("deep-first") : TEXT("scout-first");
-            if (DeclaresScouts())
+            if (ChoosesScoutGroup())
+            {
+                Test->AddInfo(FString::Printf(TEXT("P5-SCOUT-GROUP495 order=%s moved=5 holds=%s declines=1 ")
+                    TEXT("scouts=normal target=B-scouts rifles=5 declarations=1 groups=5 selected=%s attacks=2 ")
+                    TEXT("accepted=26 first-hit-reroll=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
+                    Order, bDeep ? TEXT("deep,vehicle") : TEXT("vehicle,deep"), bDeep ? TEXT("last") : TEXT("first")));
+            }
+            else if (DeclaresScouts())
             {
                 Test->AddInfo(FString::Printf(TEXT("P5-SCOUT-DECLARE495 order=%s moved=5 holds=%s declines=1 ")
                     TEXT("scouts=normal target=B-scouts rifles=5 declarations=1 accepted=25 groups=unanswered ")
@@ -3962,6 +4064,22 @@ bool FLiveCorePairScoutDeclareDeepFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairScoutDeclareDeepFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairScoutGroupScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairScoutGroupScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairScoutGroupScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairScoutGroupScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairScoutGroupDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairScoutGroupDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairScoutGroupDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairScoutGroupDeepFirst);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairRoundTwoDeepFirst495RealTest,

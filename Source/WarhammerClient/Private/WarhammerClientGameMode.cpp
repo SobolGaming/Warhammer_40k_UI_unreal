@@ -747,6 +747,11 @@ public:
                     const auto& Value = State();
                     if (const auto Prompt = SetupPrompt())
                     {
+                        if (Value.OpeningScoutHit)
+                        {
+                            return FText::FromString(FString::Printf(TEXT("First hit die   /   %d\n\n%s"),
+                                Value.OpeningScoutHit.GetValue(), Prompt->Detail));
+                        }
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
                             return FText::FromString(Value.OpeningTacticalSummary() + TEXT("\n\n") + Prompt->Detail);
