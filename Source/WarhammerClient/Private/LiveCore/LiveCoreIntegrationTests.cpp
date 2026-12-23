@@ -105,10 +105,29 @@ struct FLiveCoreSessionIntegrationTestAccess
         return true;
     }
 
+    static bool DeclineWire(const FString& Body, const FString& CommandId, const FLiveCoreDeclineOffer& Offer)
+    {
+        namespace Wire = Warhammer::Migration::E01;
+        // Inspect the wire body independently of the decline encoder.
+        Wire::FCommandEnvelope Sent;
+        Wire::FReadError Error;
+        if (!Wire::ReadCommandEnvelope(Body, Sent, Error, Wire::EWireProfile::Contract49) ||
+            !Sent.CommandId.Equals(CommandId, ESearchCase::CaseSensitive) ||
+            !Sent.SessionId.Equals(Offer.SessionId, ESearchCase::CaseSensitive) ||
+            Sent.ExpectedSessionRevision != Offer.Revision || !Sent.RequestId || !Sent.ResultId ||
+            !Sent.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) ||
+            !Sent.ResultId->Equals(CommandId + TEXT("-result"), ESearchCase::CaseSensitive) ||
+            !Sent.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive)) { return false; }
+        const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        FString Kind;
+        if (Payload->Values.Num() != 1 || !Payload->TryGetStringField(TEXT("submission_kind"), Kind) ||
+            !Kind.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive)) { return false; }
+        return true;
+    }
+
     static bool PendingOverwatchDecline(const FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer,
         TSet<FString>& Commands)
     {
-        namespace Wire = Warhammer::Migration::E01;
         const auto& Pending = Client.PendingCommand;
         if (!Pending || !Pending->Scout || !Pending->bStratagemDecline || Pending->bOverwatchUse || Pending->bCounterUse ||
             Pending->bRapidIngressDecline || Pending->bHeroicDecline || Pending->bInsaneBraveryDecline ||
@@ -117,20 +136,7 @@ struct FLiveCoreSessionIntegrationTestAccess
             !Pending->ViewerPlayerId.Equals(Offer.ViewerId, ESearchCase::CaseSensitive) ||
             !Pending->Operation.Equals(TEXT("submit_parameterized_decision"), ESearchCase::CaseSensitive)) { return false; }
 
-        // Inspect the retained wire body independently of the decline encoder.
-        Wire::FCommandEnvelope Sent;
-        Wire::FReadError Error;
-        if (!Wire::ReadCommandEnvelope(Pending->Body, Sent, Error, Wire::EWireProfile::Contract49) ||
-            !Sent.CommandId.Equals(Pending->Id, ESearchCase::CaseSensitive) ||
-            !Sent.SessionId.Equals(Offer.SessionId, ESearchCase::CaseSensitive) ||
-            Sent.ExpectedSessionRevision != Offer.Revision || !Sent.RequestId || !Sent.ResultId ||
-            !Sent.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) ||
-            !Sent.ResultId->Equals(Pending->Id + TEXT("-result"), ESearchCase::CaseSensitive) ||
-            !Sent.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive)) { return false; }
-        const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
-        FString Kind;
-        if (Payload->Values.Num() != 1 || !Payload->TryGetStringField(TEXT("submission_kind"), Kind) ||
-            !Kind.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive)) { return false; }
+        if (!DeclineWire(Pending->Body, Pending->Id, Offer)) { return false; }
         Commands.Add(Pending->Id);
         return true;
     }
@@ -835,6 +841,7 @@ enum class EStop
     FixedMovementDeepFirst, FixedMovementScoutFirst,
     PairMovementDeepFirst, PairMovementScoutFirst,
     PairNormalDeepFirst, PairNormalScoutFirst,
+    PairNormalHoldsDeepFirst, PairNormalHoldsScoutFirst,
     PairRoundTwoDeepFirst, PairRoundTwoScoutFirst
 };
 enum class EView
@@ -844,7 +851,7 @@ enum class EView
     RemainingAUnit, SecondPlacement, WaitingForSecond, RedeployA, RedeployB, PrebattleA, PrebattleB,
     TacticalDrawA, AfterDrawA,
     MovementUnit, MovementAction, SecondUnit, SecondAction, LastUnit, LastAction, FireOverwatch, Shooting,
-    NormalPath, NormalCorrection, NormalComplete,
+    NormalPath, NormalCorrection,
     TacticalDrawB, AfterDrawB,
     MovementUnitB, MovementActionB, FireOverwatchA, ShootingB, RoundTwo
 };
@@ -862,7 +869,7 @@ bool NormalEditor(EView Stage)
 bool Movement(EView Stage)
 {
     return Stage == EView::MovementUnit || Stage == EView::MovementAction ||
-        NormalEditor(Stage) || Stage == EView::NormalComplete ||
+        NormalEditor(Stage) ||
         Stage == EView::SecondUnit || Stage == EView::SecondAction ||
         Stage == EView::LastUnit || Stage == EView::LastAction ||
         Stage == EView::MovementUnitB || Stage == EView::MovementActionB;
@@ -1033,10 +1040,8 @@ void AppendDrawRoute(TArray<FStep>& Route, EView Stage, bool bSubmit)
     AppendCheckedChoice(Route, Result, Actor, EAction::Stop);
 }
 
-void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
+void AppendRemainingHolds(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
 {
-    AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, MoveScouts);
-    AppendCheckedChoice(Route, EView::MovementAction, A, EAction::Submit, Stay);
     AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Submit, bDeepFirst ? MoveDeep : MoveVehicle);
     AppendCheckedChoice(Route, EView::SecondAction, A, EAction::Submit, Stay);
     AppendCheckedChoice(Route, EView::LastUnit, A, EAction::Submit, bDeepFirst ? MoveVehicle : MoveDeep);
@@ -1047,7 +1052,14 @@ void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reacti
     AppendCheckedChoice(Route, EView::FireOverwatch, B, Reaction);
 }
 
-void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst)
+void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
+{
+    AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, MoveScouts);
+    AppendCheckedChoice(Route, EView::MovementAction, A, EAction::Submit, Stay);
+    AppendRemainingHolds(Route, bDeepFirst, Reaction);
+}
+
+void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst, bool bHoldRemaining)
 {
     AppendHandoff(Route, EView::MovementUnit, B);
     AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, MoveScouts);
@@ -1056,7 +1068,8 @@ void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst)
     // of Core's replacement can send the five direct paths.
     AppendCheckedChoice(Route, EView::NormalPath, A, bDeepFirst ? EAction::Confirm : EAction::Detour);
     if (!bDeepFirst) { AppendCheckedChoice(Route, EView::NormalCorrection, A, EAction::Confirm); }
-    AppendCheckedChoice(Route, EView::NormalComplete, A, EAction::Stop);
+    if (bHoldRemaining) { AppendRemainingHolds(Route, bDeepFirst, EAction::Stop); }
+    else { AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Stop); }
 }
 
 void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst, bool bDeclinesOverwatch, bool bBothFixed)
@@ -1188,6 +1201,7 @@ struct FMovementGroups
     bool bDeepFirst;
     bool bCanDecline;
     bool bBothFixed;
+    int32 PathSubmissions;
 
     bool MatchesNormalEditor(const FLiveCoreState& View) const
     {
@@ -1497,7 +1511,7 @@ struct FAfterDeploymentView
         {
             const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Start.Id); });
             if (!Model || Model->FacingDegrees != Start.FacingDegrees) { return false; }
-            if (Stage == EView::NormalComplete &&
+            if (Groups.PathSubmissions > 0 &&
                 Groups.Scouts.ContainsByPredicate([&](const auto& Member) { return Same(Member.ModelId, Start.Id); }))
             {
                 if (!Model->PositionInches.Equals(Start.PositionInches + FVector(ScoutDeltaX(Groups.bDeepFirst), 0, 0), 1.e-9)) { return false; }
@@ -1505,10 +1519,12 @@ struct FAfterDeploymentView
             }
             else if (Model->PositionInches != Start.PositionInches) { return false; }
         }
+        if (Moved != (Groups.PathSubmissions > 0 ? 5 : 0)) { return false; }
         if (NormalEditor(Stage) && bA) { return !Setup && NoReactionControls(View) && Groups.MatchesNormalEditor(View); }
         const bool bMovedB = Stage == EView::FireOverwatchA || Stage == EView::ShootingB || bRoundTwo;
+        if (Stage == EView::SecondUnit && MovementRequests.Num() != (bA ? 3 + Groups.PathSubmissions : 0)) { return false; }
         if ((bReaction || bShooting || bCommandB || bRoundTwo) &&
-            MovementRequests.Num() != (bA ? 6 : bMovedB ? 2 : 0)) { return false; }
+            MovementRequests.Num() != (bA ? 6 + Groups.PathSubmissions : bMovedB ? 2 : 0)) { return false; }
         if ((DrawPending(Stage) || AfterDraw(Stage)) && !bCommandB && !MovementRequests.IsEmpty()) { return false; }
         if (bReaction && bActing && Groups.bCanDecline)
         {
@@ -1524,14 +1540,6 @@ struct FAfterDeploymentView
         }
         if (!Setup || !NoReactionControls(View)) { return false; }
         const auto& Prompt = *Setup;
-        if (Stage == EView::NormalComplete)
-        {
-            return Groups.bBothFixed && Moved == 5 && NoChoice(View) &&
-                MovementRequests.Num() == (bA ? (Groups.bDeepFirst ? 3 : 4) : 0) &&
-                View.DecisionPresentation == Presentation::OpeningNormalComplete &&
-                Same(Prompt.Title, TEXT("Scouts moved")) &&
-                Same(Prompt.Detail, TEXT("Player A's next choice between Deep Strike and the reserve vehicle remains unanswered."));
-        }
         if (bRoundTwo)
         {
             // The reader verifies all three issued units. Neither view may publish a row.
@@ -1755,7 +1763,7 @@ public:
         : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop)
     {
         Route.Append(SetupRoute, UE_ARRAY_COUNT(SetupRoute));
-        if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst()); }
+        if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst(), HoldsAfterNormal()); }
         else if (UsesFixedOpening()) { AppendFixedRoute(Route, DeepFirst(), DeclinesOverwatch(), BothFixed()); }
         else { AppendDrawRoute(Route, EView::TacticalDrawA, DrawsA()); }
     }
@@ -1877,24 +1885,21 @@ public:
             if (!NoReceipt(View) || !MovementCounts(Step.View == EView::NormalPath ? 2 : 3))
             { return Finish(TEXT("Expected the current five-Scout offer after Refresh and handback, without extra commands.")); }
         }
-        if (Step.View == EView::NormalComplete && Step.Action == EAction::Stop)
+        if (Step.View == EView::SecondUnit && (Step.Action == EAction::Submit || Step.Action == EAction::Stop))
         {
-            const int32 Answers = DeepFirst() ? 3 : 4;
-            if (!MovesScouts() || !Same(Step.Player, A) || !NoReceipt(View) || !MovementCounts(Answers) ||
-                AfterDeploymentB.Stage != EView::NormalComplete || JournalA.Accepted.Num() != 8 + Answers ||
-                JournalB.Accepted.Num() != 4 || Index + 1 != Route.Num())
-            { return Finish(TEXT("Expected only the five Scouts to move and the next unit choice to remain unanswered.")); }
-            return Finish(nullptr);
-        }
-        if (Step.View == EView::SecondUnit && Step.Action == EAction::Submit)
-        {
-            if (!MovementCounts(2))
-            { return Finish(TEXT("Expected one Remain Stationary and no answer to the next unit choice.")); }
+            const bool bStop = MovesScouts() && !HoldsAfterNormal();
+            if (!Same(Step.Player, A) || !NoReceipt(View) || !MovementCounts(2) ||
+                AfterDeploymentB.Stage != EView::SecondUnit || (Step.Action == EAction::Stop) != bStop ||
+                (bStop && Index + 1 != Route.Num()))
+            { return Finish(TEXT("Expected A's refreshed, unanswered choice between Deep Strike and the vehicle.")); }
+            if (MovesScouts() && (JournalA.Accepted.Num() != 10 + PathSubmissions(Step.View) || JournalB.Accepted.Num() != 4))
+            { return Finish(TEXT("Expected only A's Scout selection, Normal Move and reviewed paths.")); }
+            if (bStop) { return Finish(nullptr); }
         }
         if (Step.View == EView::SecondAction && Step.Action == EAction::Submit)
         {
             if (!MovementCounts(3))
-            { return Finish(TEXT("Expected only A's second selection before the second Remain Stationary.")); }
+            { return Finish(TEXT("Expected only A's second selection before holding that unit.")); }
         }
         if (Step.View == EView::LastUnit && Step.Action == EAction::Submit)
         {
@@ -1904,7 +1909,7 @@ public:
         if (Step.View == EView::LastAction && Step.Action == EAction::Submit)
         {
             if (!MovementCounts(5))
-            { return Finish(TEXT("Expected only A's last selection before the third Remain Stationary.")); }
+            { return Finish(TEXT("Expected only A's last selection before holding that unit.")); }
         }
         if (OverwatchStage(Step.View) && UsesFixedOpening() && Same(Step.Player, TurnB(Step.View) ? A : B))
         {
@@ -1932,8 +1937,19 @@ public:
             if (Step.Action == EAction::Submit) { return Finish(TEXT("This opening must leave Fire Overwatch unanswered.")); }
             if (Step.Action == EAction::Stop)
             {
-                if (!Same(Step.Player, B) || !NoReceipt(View) || !MovementCounts(6))
-                { return Finish(TEXT("Expected six Movement answers and B's refreshed, unanswered Fire Overwatch.")); }
+                if (!Same(Step.Player, B) || !NoReceipt(View) || !MovementCounts(6) ||
+                    AfterDeploymentA.Stage != EView::FireOverwatch || Index + 1 != Route.Num())
+                { return Finish(TEXT("Expected both refreshed views and B's unanswered Fire Overwatch.")); }
+                if (HoldsAfterNormal())
+                {
+                    if (JournalA.Accepted.Num() != 14 + PathSubmissions(Step.View) || JournalB.Accepted.Num() != 4)
+                    { return Finish(TEXT("Expected only A's two selections and two holds after moving the Scouts.")); }
+                    // Check the current free decline locally. Never dispatch it.
+                    const FString Unsent = TEXT("unsubmitted-decline");
+                    if (!View.Overwatch || !Access::DeclineWire(
+                        LiveCoreProtocol::MakeStratagemDecline(View, *View.Overwatch, Unsent), Unsent, *View.Overwatch))
+                    { return Finish(TEXT("Expected a free decline with no target or payment.")); }
+                }
                 return Finish(nullptr);
             }
         }
@@ -2248,9 +2264,30 @@ private:
         return Stop == EStop::PairRoundTwoDeepFirst || Stop == EStop::PairRoundTwoScoutFirst;
     }
 
+    bool HoldsAfterNormal() const
+    {
+        return Stop == EStop::PairNormalHoldsDeepFirst || Stop == EStop::PairNormalHoldsScoutFirst;
+    }
+
     bool MovesScouts() const
     {
-        return Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalScoutFirst;
+        return Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalScoutFirst || HoldsAfterNormal();
+    }
+
+    // The Scouts keep the confirmed X offset through both holds (+4 with Scouts first, -1 with Deep Strike first).
+    // The rejected detour consumes a separate request before the direct paths.
+    int32 PathSubmissions(EView Stage) const
+    {
+        if (!MovesScouts()) { return 0; }
+        switch (Stage)
+        {
+        case EView::SecondUnit:
+        case EView::SecondAction:
+        case EView::LastUnit:
+        case EView::LastAction:
+        case EView::FireOverwatch: return DeepFirst() ? 1 : 2;
+        default: return 0;
+        }
     }
 
     bool DeclinesOverwatch() const
@@ -2292,7 +2329,8 @@ private:
         // All openings reach their first battle choice at 15 unique commands,
         // plus one exact replay. Each answer adds two handoffs and six reads
         // of the projection. At the reaction B receives one more handoff.
-        const int32 Answers = Completed + (DrawsA() ? 1 + Command.Submitted : 0);
+        // Count the path submissions separately once we reach the second unit.
+        const int32 Answers = Completed + PathSubmissions(Route[Index].View) + (DrawsA() ? 1 + Command.Submitted : 0);
         const int32 FinalHandoff = Completed == 6 ? 1 : 0;
         const int32 Extra = FinalHandoff + (DrawsA() ? Command.ExtraHandoffs : 0);
         if (Commands.Num() != 15 + Answers || Posts != 16 + Answers ||
@@ -2358,7 +2396,8 @@ private:
             Stop == EStop::RedeployDeepFirst || Stop == EStop::PrebattleDeepFirst ||
             Stop == EStop::FixedDeploymentDeepFirst || Stop == EStop::FixedMovementDeepFirst ||
             Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairMovementDeepFirst ||
-            Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairRoundTwoDeepFirst || Stop == EStop::TacticalDrawADeepFirst;
+            Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalHoldsDeepFirst ||
+            Stop == EStop::PairRoundTwoDeepFirst || Stop == EStop::TacticalDrawADeepFirst;
     }
 
     bool BoardMatches(const FLiveCoreState& View, const FStep& Step) const
@@ -2384,7 +2423,7 @@ private:
                 const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Pose.ModelId); });
                 const bool bA = Same(Owner, A);
                 const FVector2D Input((bA ? 2.0 : 3.0) + 1.8 * (Row / 3), StartY + 1.8 * (Row % 3));
-                const bool bMoved = bA && Size == 5 && Step.View == EView::NormalComplete;
+                const bool bMoved = bA && Size == 5 && PathSubmissions(Step.View) > 0;
                 if (!Pose.PositionInches.Equals(Input, 1.e-9) || Pose.FacingDegrees != (bA ? 0.0 : 180.0) ||
                     !Model || Checked.Contains(Model->Id) || !Same(Model->OwnerPlayerId, Owner) ||
                     !Same(Pose.ModelId, Members[Row].ModelId) || Model->Rectangle || Model->Ellipse ||
@@ -2538,7 +2577,8 @@ private:
                 const auto& Scouts = DeepFirst() ? Offer.Members : FirstAMembers;
                 const auto& DeepStrike = DeepFirst() ? FirstAMembers : Offer.Members;
                 return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
-                    FMovementGroups{Scouts, DeepStrike, BMembers, DeepFirst(), UsesFixedOpening(), BothFixed()}, Command.Submitted) &&
+                    FMovementGroups{Scouts, DeepStrike, BMembers, DeepFirst(), UsesFixedOpening(), BothFixed(),
+                        PathSubmissions(Step.View)}, Command.Submitted) &&
                     (!bHasCards || (Prompt && Command.Matches(View, *Prompt, DrawsA())));
             }
             if (!Prompt || !Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
@@ -2631,6 +2671,13 @@ private:
                 TEXT("placed=13 reserve=1 cp-each=3 vp-each=0"),
                 DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"),
                 DeepFirst() ? TEXT("scouts,deep,vehicle") : TEXT("scouts,vehicle,deep")));
+        }
+        else if (HoldsAfterNormal())
+        {
+            Test->AddInfo(FString::Printf(TEXT("P4-NORMAL-HOLDS495 order=%s rejected=%d moved=5 holds=%s ")
+                TEXT("overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
+                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), DeepFirst() ? 0 : 1,
+                DeepFirst() ? TEXT("deep,vehicle") : TEXT("vehicle,deep")));
         }
         else if (MovesScouts())
         {
@@ -2887,6 +2934,22 @@ bool FLiveCorePairNormalDeepFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairNormalDeepFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairNormalHoldsScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairNormalHoldsScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairNormalHoldsScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairNormalHoldsScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairNormalHoldsDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairNormalHoldsDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairNormalHoldsDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairNormalHoldsDeepFirst);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairRoundTwoDeepFirst495RealTest,
