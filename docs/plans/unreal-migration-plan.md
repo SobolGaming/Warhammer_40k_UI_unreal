@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 783, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 784, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-TYPE495 — Select the Scouts and choose Normal Shooting on A’s first turn
+
+[PR #210](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/210) merged at 2026-12-23 17:17:11 UTC as `481b1461dc4c6a64371a284544a163a51d00182a`. Branch `codex/p5-scout-shooting-type-495` starts there. Continue [the two Fixed players’ first round](../development/p5-scout-normal-round-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the skip route, mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [ ] On A’s first turn with two Fixed players, allow choosing the Scouts as the shooter or ending Shooting with both units skipped. Bind the five members and the issued Normal Shooting option. Submit only from the current actor’s verified offer.
+- [ ] Let Core decide whether there are targets. If it completes the Scouts without attacks, show the remaining Deep Strike choice without submitting it. Leave any declaration read-only. Do not invent targets, attacks or completion. Guard stale, rejected and ambiguous commands, viewer changes and refresh.
+- [ ] Verify both histories through the selection and type. Check the free Fire Overwatch decline, no attacks, the unchanged battlefield after movement, one reserve, four Fixed missions, 1 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-shooting-type-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-TYPE495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline as B. Choose A’s Scouts and Normal Shooting and check the remaining unit.
+- [ ] **P5-SCOUT-TYPE495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Decline as B and repeat the shooting choices. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p5-scout-shooting-type-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players take Fixed Assassination and Bring It Down. These games cover Scout selection and Normal Shooting without attacks. A declaration and follow-up shots, the remaining unit and Linux verification are outside this check.
 
 ## P4-MIXED-NORMAL495 — Move A’s Scouts and hold the other two units with mixed missions
 

@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SCOUT-TYPE495** covers [Choose Normal Shooting for A’s Scouts on Core 49.5.0](../development/p5-scout-shooting-type-495.md).
+
 **P4-MIXED-NORMAL495** in [PR #210](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/210) covers [Move A’s Scouts with one Tactical and one Fixed player](../development/p4-mixed-movement-495.md). [2264 automated checks](evidence/2026-12-23-p4mixed495-native.json) and [both screen checks](evidence/2026-12-23-p4mixed495-visible.json) passed.
 
 **P5-PAIR-END495** in [PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) covers [Complete a game with two Fixed players on Core 49.5.0](../development/p5-fixed-result-495.md). [2252 automated checks](evidence/2026-12-23-p5end495-native.json) and [both screen checks](evidence/2026-12-23-p5end495-visible.json) passed.
