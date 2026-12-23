@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 750, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 751, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-KEY1 — Keep Session controls visible while navigating by keyboard
+
+[PR #199](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/199) merged at 2026-12-23 08:09:55 UTC as `b75ffa27c1d25572551e4ff371a9e9f59343aecf`. Branch `codex/p6-session-keyboard-focus` starts there. Extend [Session details](../development/p2-session-id-wrap.md) and [local preferences](../development/p6-display-preferences.md) with keyboard navigation that keeps the focused control in view.
+
+### Implementation
+
+- [ ] Show keyboard focus on Session preference buttons. Reveal the current destination when navigating through the Session panel in either direction.
+- [ ] Leave direct focus, mouse and wheel behavior, the startup form, camera bindings, settings formats and Core commands unchanged. Disable stale callbacks after handoff or rebuild.
+- [ ] Cover clipped controls, visible controls, changed focus and obsolete targets in synthetic Slate tests. Traversal alone must leave settings and Core state untouched.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach and contract regressions.
+- [ ] **P6-KEY1-V1 — Navigate compact preferences.** [Open the game](../development/p6-session-keyboard-focus.md#dedicated-game). Check Tab and Shift+Tab, scrolling and visible focus. Toggle the phase by keyboard and reset it.
+- [ ] **P6-KEY1-V2 — Resize and hand off.** [Check the wide view](../development/p6-session-keyboard-focus.md#p6-key1-v2--resize-and-hand-off). Check focus during resize, selection and pointer input. Hand off both ways and verify no submission or preference file change.
+
+Codex runs [both checks](../development/p6-session-keyboard-focus.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package, Core version, results, private evidence and host cleanup before merge. No owner retest is required. Windows x64 in one disposable deployment on the default 49.3.0 host. Broader keyboard navigation, high contrast and Linux verification remain open.
 
 ## P4-TACTICAL-HOLDS495 — Hold A’s three units after keeping the first Tactical hand
 
