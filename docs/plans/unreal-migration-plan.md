@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 742, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 743, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A draw two Tactical missions when B chose Fixed Bring It Down and Cleanse. Require the exact pending Command option at the start of round one with A’s vehicle reserved. Keep B waiting and preserve B’s later draw on the opposite route.
-- [ ] Submit the issued option once on A’s explicit choice. Verify the receipt and current revealed cards, including any automatic replacement. Keep private follow-up requests hidden from B.
-- [ ] Verify both viewers’ histories and stop before answering the first follow-up. Preserve all 13 placements, one reserve, 1 CP and 0 VP each.
+- [x] Let A draw two Tactical missions when B chose Fixed Bring It Down and Cleanse. Require the exact pending Command option at the start of round one with A’s vehicle reserved. Keep B waiting and preserve B’s later draw on the opposite route.
+- [x] Submit the issued option once on A’s explicit choice. Verify the receipt and current revealed cards, including any automatic replacement. Keep private follow-up requests hidden from B.
+- [x] Verify both viewers’ histories and stop before answering the first follow-up. Preserve all 13 placements, one reserve, 1 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and the [dedicated Editor games](../development/p5-tactical-draw-a-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and the [dedicated Editor games](../development/p5-tactical-draw-a-495.md#dedicated-setup-tests).
 - [ ] **P5-ADRAW495-V1 — Draw after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v1--draw-after-scouts-deploy-first). Verify the exclusive draw control and unchanged offer through refresh and handoff. Draw once, compare visible cards and leave the follow-up pending.
 - [ ] **P5-ADRAW495-V2 — Draw after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v2--draw-after-deep-strike-deploys-first). Verify both histories and control visibility. Check points, board, pending decision and host survival through normal shutdown.
 
 Use [a fresh Editor deployment](../development/p5-tactical-draw-a-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed follow-ups, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Tactical and B uses Fixed Bring It Down and Cleanse. Only the observed draws receive live coverage. Other pairings, responses after drawing and Linux verification remain open.
+
+### Windows verification
+
+[PR #197](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/197) uses runtime `8aa566a2182c0ca1b0352d0c2d22695170ccb001` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both deployment orders for each assignment of Fixed and Tactical missions. Each started from creation, checked the placement rejection and replay, corrected deployment and verified private handoffs. In the two games with A on Fixed missions, A held the Scouts first and reversed the order of the two other units between runs. B declined Fire Overwatch. A explicitly ended Shooting without firing. B drew two Tactical missions in Command with 2 CP and 0 VP each. The last two games covered A drawing two Tactical missions against B’s Fixed pair before any movement. Both players retained 1 CP and 0 VP. Both A draws produced private follow-ups for A. B’s Deep Strike-first game led to a private choice for B, while the Scouts-first game gave A the public objective choice for A Tempting Target on B’s turn. Each game preserved the viewer boundary and left that choice unanswered. All 13 poses and the reserve stayed unchanged. Codex verified [all 2152 automated checks and both independent reviews](evidence/2026-12-23-p5drawa495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,014,814,982 bytes. The executable SHA-256 is `cc6c9c3b3c3fe2e521b3d4f1eb666db045be679480b6a2675783048c7d220d46`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-tactical-draw-a-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5drawa495\8aa566a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-DRAW495 — Draw two Tactical missions for B on Core 49.5.0
 
