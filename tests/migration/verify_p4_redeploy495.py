@@ -1487,7 +1487,7 @@ def run(argv):
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
             if argv[0] in PAIR_ROUND_STOPS:
                 verify(json.loads(path.read_bytes()), 16, pair_stop=argv[0])
-                print(f"PASS - {PAIR} both histories confirm A's holds ({PAIR_ROUND_STOPS[argv[0]][2]}), "
+                print(f"PASS - P5-PAIR-ROUND495 both histories confirm A's holds ({PAIR_ROUND_STOPS[argv[0]][2]}), "
                       "B's Scout hold, two free Fire Overwatch declines, both skipped Shooting phases, "
                       "empty Charge and Fight phases, four Fixed cards, no draw, 13 unchanged poses, "
                       "the reserved vehicle, 3 CP and 0 VP each and A's unanswered round-two Movement choice.")

@@ -6548,6 +6548,17 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
                     Access::Respond(Client.Get(), 200, HoldMetadata(Control, 162, First, false)) &&
                     Access::Respond(Client.Get(), 200, PairView(*this, Control, 162, First, false)) &&
                     PairBoard(State, false, false) && State.HasAvailableOption(MoveScouts))) { return false; }
+                Attempts.Reset();
+                Client->SubmitOption(MoveScouts);
+                Client->SubmitOption(MoveScouts);
+                Wire::FCommandEnvelope Command;
+                const auto Body = Access::PendingBody(Client.Get());
+                if (!TestTrue(TEXT("Only A's corrected delivery can submit the Scouts once"),
+                    Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                    Access::UsesPlayerACredential(Client.Get()) &&
+                    Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+                    Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, 162,
+                        HoldAlias(First), MoveScouts), ESearchCase::CaseSensitive) && NoActions(State))) { return false; }
             }
             Client->Shutdown();
         }

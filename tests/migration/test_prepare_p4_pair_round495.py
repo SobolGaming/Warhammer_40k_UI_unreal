@@ -485,6 +485,7 @@ class PairRound495(unittest.TestCase):
                 probe.run([pair.DEEP_FIRST if deep else pair.SCOUT_FIRST, str(path)])
             self.assertEqual(path.read_bytes(), original)
         result = output.getvalue()
+        self.assertEqual(result.count("PASS - P5-PAIR-ROUND495 both histories confirm"), 2)
         self.assertEqual(result.count("A's unanswered round-two Movement choice"), 2)
         for private in (first.SESSION, "synthetic", "view-", first.DEEP, SCOUT, str(root)):
             self.assertNotIn(private, result)
