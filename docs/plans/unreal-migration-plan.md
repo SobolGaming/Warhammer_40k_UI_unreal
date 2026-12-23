@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 744, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 745, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-KEEP495 — Keep the opening Tactical hand and reach Movement for either player
+
+[PR #197](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/197) merged at 2026-12-23 06:29:36 UTC as `df277a5ba5b1f38f743db64ba1ea74f333978e34`. Branch `codex/p5-keep-tactical-495` starts there. Extend [A’s](../development/p5-tactical-draw-a-495.md) and [B’s](../development/p5-tactical-draw-b-495.md) two-card draws on [49.5.0](../development/p10-core495-runtime.md). Keep the 49.3.0 default and 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Let the Tactical player keep missions when asked and answer the issued Beacon and Burden of Trust choices. The opponent alone chooses an objective for A Tempting Target. Test all four issued Standard objectives in order, reject both home markers and prevent reuse of a retired request after handoff. Keep private details confined to their owner. Accept mandatory replacements only as reported by Core.
+- [ ] Bind each answer to the current actor and offer. Decline New Orders and replacement separately at no cost. Leave paid options and discards unavailable. Verify each response before allowing the next decision.
+- [ ] Check both projected histories through the first unanswered Movement choice for the Tactical player. Preserve 13 placements, one reserve, 0 VP each and 1 CP each on A’s turn or 2 CP each on B’s turn.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p5-keep-tactical-495.md#dedicated-setup-tests).
+- [ ] **P5-KEEP495-V1 — Keep B’s hand.** [Attach as A with Fixed missions](../development/p5-keep-tactical-495.md#p5-keep495-v1--keep-bs-hand). Reach B’s draw after A’s turn. Answer the issued choices, check both players through handoffs and stop before B moves.
+- [ ] **P5-KEEP495-V2 — Keep A’s hand.** [Attach as A with Tactical missions](../development/p5-keep-tactical-495.md#p5-keep495-v2--keep-as-hand). Verify the first draw and both free declines, privacy, unchanged board, points, server survival and normal shutdown.
+
+Use [a fresh Editor deployment](../development/p5-keep-tactical-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. The Fixed player uses Assassination and Bring It Down as A or Bring It Down and Cleanse as B. Live coverage applies only to observed cards. Paid options, voluntary discards, other mission pairings and Linux verification remain open.
 
 ## P5-ADRAW495 — Draw two Tactical missions for A on Core 49.5.0
 

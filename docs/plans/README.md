@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-KEEP495** covers [Keep both Tactical missions on Core 49.5.0](../development/p5-keep-tactical-495.md).
+
 **P5-ADRAW495** in [PR #197](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/197) covers [Draw A’s first Tactical missions on Core 49.5.0](../development/p5-tactical-draw-a-495.md). [2152 automated checks](evidence/2026-12-23-p5drawa495-native.json) and [both screen checks](evidence/2026-12-23-p5drawa495-visible.json) passed.
 
 **P5-DRAW495** in [PR #196](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/196) covers [Draw B’s first Tactical missions on Core 49.5.0](../development/p5-tactical-draw-b-495.md). [2137 automated checks](evidence/2026-12-23-p5draw495-native.json) and [both screen checks](evidence/2026-12-23-p5draw495-visible.json) passed.
