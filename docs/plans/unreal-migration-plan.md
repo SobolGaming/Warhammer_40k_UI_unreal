@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 731, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 732, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-holds-495.md#dedicated-setup-tests).
-- [ ] **P4-FM2-495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-holds-495.md#p4-fm2-495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Check handoff and the unchanged board. Verify normal shutdown.
-- [ ] **P4-FM2-495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-holds-495.md#p4-fm2-495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through B’s response window. Check service survival and cleanup.
+- [x] **P4-FM2-495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-holds-495.md#p4-fm2-495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Check handoff and the unchanged board. Verify normal shutdown.
+- [x] **P4-FM2-495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-holds-495.md#p4-fm2-495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through B’s response window. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-fixed-holds-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-holds-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. A keeps the vehicle in reserve. Movement beyond holding, responding to Fire Overwatch and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,014,169,862 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4holds495\99e7eb4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-FM2-495-V1 and P4-FM2-495-V2 passed](evidence/2026-12-23-p4holds495-visible.json) using Computer Use from 2026-12-22 23:57:54 to 2026-12-23 00:12:53 UTC. Codex launched the Windows x64 copy built from `99e7eb4` at checkpoint `adff0e3` on two separate Core 49.5.0 hosts. One preparation failed the startup log check before the second game. That host stopped normally without creating a session or launching a window. For the second game, the original host logged two aborted catalog connections while preparing the rules. The replacement used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` from the tested commit. To reproduce the startup adjustment, pin both `$PSScriptRoot` references in that copy to the original absolute scripts directory and change only the per-request catalog cap in `Test-Catalog` from 3 to 15 seconds. The overall budget stayed at 60 seconds. The tracked launcher, Core runtime, Attach health checks, visible client and pass criteria were unchanged. Each successful Editor setup stopped before A’s first redeployment. Both player histories passed verification. In V1, A chose Scouts, the reserve vehicle and then Deep Strike. Only the acting player could give orders. Refresh and private handoff preserved the selected unit. In V2, A chose Scouts, Deep Strike and then the reserve vehicle. In each game the Editor reproduced the rejected placement and its exact HTTP 422 replay. All ten packaged submissions returned HTTP 200. Both public histories independently matched the assigned order. All 13 placements stayed unchanged, the vehicle remained in reserve and each player kept 1 CP and 0 VP. Both refreshed views showed B’s unanswered Fire Overwatch on A’s turn without a response button. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 125 screenshots. No owner retest is required.
 
 ## P4-FM495 — Take A’s first Fixed mission Movement action on Core 49.5.0
 
