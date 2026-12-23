@@ -1,0 +1,161 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "52a4bd7e9547495db66d892b2b217d67cdb09385",
+  "criteria": "27ee686e7c868f5ea2ba8e4942809a8c78e34ba5",
+  "runtimeSource": "ce595fdac41abd65832cad0d99d3c8f9a4af9ca2",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1016354566,
+    "executableSha256": "02a91dab31349fb4992eebec4b7245a39a9eeca3ba7d13801a444d9233626abb",
+    "inventory": {
+      "privatePath": ".local/development/p4mixed495-outside-copy.json",
+      "sha256": "1735cbe995cdd08a9ecfb8b57714c8d42757cba73792a864bd325b3329b2be9e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4mixed495-package-result.json",
+      "sha256": "9239939786541f6f07a7c923d3aaddc053a6b11879301a02f445af3eac5d0433"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "1774e85077816bdcc1cc68cd531a1d0ed9a0b3f0",
+  "captures": {
+    "count": 175,
+    "index": {
+      "privatePath": ".local/development/p4mixed495-visible-captures/index.json",
+      "sha256": "d1a538187ab02f59fb46d55b74f6c16dda8681971ed31fcaa6e65ff0b8640e64"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p4mixed495-separate-one/probe-mixed-prep.json",
+      "sha256": "ead8c2023d26abef877b706f5c3a9f5e65506233f6a9c6903cb99ae645b7dbbd"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.SecondADeepDeployment495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T165800Z-fa3a0c56423142bcb4ef5c1827c76880/report/index.json",
+      "sha256": "516246468bac65bf4bf64cac659a8196d0826900f413f1d7bc42d7acd061c5e1"
+    },
+    "successCommands": 27,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p4mixed495-separate-one/verify.json",
+      "sha256": "8c23ee06cea3470f055c9cafb7ef891ee8a803a57fd73213c95a8eb077fed873"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4mixed495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T165800Z-fa3a0c56423142bcb4ef5c1827c76880/stderr.log",
+      "sha256": "ccf8992b4a33d756016186fb1f319e86f9a95e06615e54759889b7e1fd2979d4"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4mixed495-visible-20261223T170004Z-96c0b2d14efd4609a975037187fa54b8/result.json",
+      "sha256": "e0817f98443e58a73c0ba6886df72c8ce447cafec66a97942852125c1dcbdda8"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T165800Z-fa3a0c56423142bcb4ef5c1827c76880/receipt.json",
+      "sha256": "72bdf469d8a6bddb5b04f6382b45ecc68f55a5c6b7cd505c626da6e99f4cef7e"
+    },
+    "log": {
+      "privatePath": ".local/development/p4mixed495-visible-20261223T170004Z-96c0b2d14efd4609a975037187fa54b8/native.log",
+      "sha256": "7b790af26d96478db1859372330fd8e4cd7c0d5cc8cb30c469ab5a183a5bf442"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T17:00:04.2465740Z",
+      "finishedUtc": "2026-12-23T17:06:51.1230725Z",
+      "gameLifetimeSeconds": 404.6543427,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p4mixed495-separate-two/probe-mixed-prep.json",
+      "sha256": "312c8b90b473cd2ee1892b7b4dfee1d06c81f8cbc7a335652da7ea119f026eaa"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.FixedDeploymentDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T170710Z-9b00754f7d10465f99a1ed7e1f5f3a32/report/index.json",
+      "sha256": "3d82677b91907317cf64e08c65aa208f64cd2c6b496b3925a8423bb19f928591"
+    },
+    "successCommands": 22,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4mixed495-separate-two/verify.json",
+      "sha256": "8a0a0fa9fb4b65d876cce1302ffd67bc4408235af52e1b540c43089f1d1afde7"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4mixed495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T170710Z-9b00754f7d10465f99a1ed7e1f5f3a32/stderr.log",
+      "sha256": "96d9dab83d474c815d430de86d9a5de1febe9f68c2b4fb7210061b43f18402f9"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4mixed495-visible-20261223T170918Z-4b21b1bca61c4f5296f0497af6226515/result.json",
+      "sha256": "d612d88bc4d5cd71310510cba327f04e38cfd84b0693febc6aaa1620ea7b745b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T170710Z-9b00754f7d10465f99a1ed7e1f5f3a32/receipt.json",
+      "sha256": "40c752e3a69d8bf2c6324b953a7f927a477ce97af1ed77d1cc22b6dc6959f883"
+    },
+    "log": {
+      "privatePath": ".local/development/p4mixed495-visible-20261223T170918Z-4b21b1bca61c4f5296f0497af6226515/native.log",
+      "sha256": "bca21d3745397bc460e4c8a5348420fc0ccf5b5f094678177b4cb7cfb38b6760"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T17:09:18.5361502Z",
+      "finishedUtc": "2026-12-23T17:16:20.0546985Z",
+      "gameLifetimeSeconds": 419.3032817,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/mixed-move-prep/prepare.py",
+    "sha256": "ad957f2bad198698c8784493a81d9167ce66e781d2b8cb0f8d2b6bd63fe2f168"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P4-MIXED-NORMAL495-V1": "V1 passed. A kept A Tempting Target and Behind Enemy Lines. B could see the revealed pair and had no movement or path controls. Model 1’s detour through (12, 50) showed HTTP 422 and `movement_distance_exceeded` without changing the board or accepted count. The footer showed HTTP 200 for the subsequent refresh. A entered and reviewed all five paths again. The direct four-inch move and the vehicle and Deep Strike holds each returned HTTP 200. Both views showed 13 placed, one reserve, 1 CP and 0 VP each and B’s unanswered Fire Overwatch.",
+  "P4-MIXED-NORMAL495-V2": "V2 passed. Fixed A on Assassination and Bring It Down moved all five Scouts directly one inch toward lower X before Tactical B drew. B could neither move nor edit A’s paths. Core accepted the move and both holds, Deep Strike then vehicle, with HTTP 200. After refresh and handoff, both views showed 13 placed, one reserve, 1 CP and 0 VP each. Only B had a decline control. Fire Overwatch stayed unanswered.",
+  "limits": "Windows x64 on Core 49.5.0. Tactical A keeps both cards against Fixed B on Bring It Down and Cleanse. Fixed A on Assassination and Bring It Down moves before Tactical B draws. Other pairings, attacks, later Tactical decisions and Linux verification remain open."
+}

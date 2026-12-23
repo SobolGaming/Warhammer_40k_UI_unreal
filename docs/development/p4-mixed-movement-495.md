@@ -181,6 +181,8 @@ Codex prepares each disposable game through deployment with the same build’s h
 
 For optional reproduction from the beginning, follow the steps below with the [separate server](#separate-server). Use one fresh host per game. Keep IDs out of published reports and screenshots.
 
+[Automated checks](../plans/evidence/2026-12-23-p4mixed495-native.json) and [P4-MIXED-NORMAL495-V1 and V2](../plans/evidence/2026-12-23-p4mixed495-visible.json) passed. Reproduction is optional.
+
 ## P4-MIXED-NORMAL495-V1 — Move after A keeps both cards
 
 For this optional walkthrough, start a fresh Core 49.5.0 server in terminal 1 and leave it running. In PowerShell 7 terminal 2, launch the packaged client.
