@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-PAIR-SECOND495** in [PR #207](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/207) covers [Hold the Scouts and Deep Strike in round two on Core 49.5.0](../development/p4-fixed-second-495.md). [2236 automated checks](evidence/2026-12-23-p4second495-native.json) passed.
+**P4-PAIR-SECOND495** in [PR #207](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/207) covers [Hold the Scouts and Deep Strike in round two on Core 49.5.0](../development/p4-fixed-second-495.md). [2236 automated checks](evidence/2026-12-23-p4second495-native.json) and [both screen checks](evidence/2026-12-23-p4second495-visible.json) passed.
 
 **P5-NORMAL-ROUND495** in [PR #206](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/206) covers [Finish the first round after the Scouts move on Core 49.5.0](../development/p5-scout-normal-round-495.md). [2229 automated checks](evidence/2026-12-23-p5normalround495-native.json) and [both screen checks](evidence/2026-12-23-p5normalround495-visible.json) passed.
 
