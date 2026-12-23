@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 767, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 768, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-holds-495.md#dedicated-setup-tests).
-- [ ] **P4-NORMAL-HOLDS495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Check the moved Scouts and B’s reaction.
-- [ ] **P4-NORMAL-HOLDS495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Check both histories, host survival and owner cleanup.
+- [x] **P4-NORMAL-HOLDS495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Check the moved Scouts and B’s reaction.
+- [x] **P4-NORMAL-HOLDS495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Check both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p4-scout-normal-holds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players taking Fixed Assassination and Bring It Down. Only the two stationary actions after the Scouts’ Normal Move are new. Reactions on this moved board, other movements and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,015,870,214 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4normalholds495\d48505c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-NORMAL-HOLDS495-V1 and P4-NORMAL-HOLDS495-V2 passed](evidence/2026-12-23-p4normalholds495-visible.json) using Computer Use from 2026-12-23 11:56:09 to 2026-12-23 12:03:28 UTC. Codex launched the Windows x64 copy built from `d48505c` at checkpoint `cdbdb47` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s Scout move, including the recorded detour rejection and correction in V1. The package opened as A with Deep Strike and the reserve vehicle still to select. Both player histories passed verification. V1 passed. After correcting the rejected move A selected and held the vehicle, refreshed, then selected and held Deep Strike. B waited during A’s choices. All four actions returned HTTP 200. V2 passed. After a direct one-inch move A selected and held Deep Strike, refreshed, then selected and held the vehicle. All four actions returned HTTP 200. In each game the privacy screen hid the outgoing view. A then waited and B retained the unanswered Fire Overwatch offer on refresh, with 13 placed, one in reserve and 1 CP and 0 VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 38 screenshots. No owner retest is required.
 
 ## P4-NORMAL495 — Review and submit a Normal Move for A’s Scouts
 
