@@ -736,6 +736,9 @@ struct FLiveCoreShootingOffer
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
     bool bReserveShooter = false;
+    // Only the paired Fixed opening on 49.5.0 uses this five-rifle review.
+    bool bOpeningScoutDeclaration = false;
+    TSharedPtr<const FLiveCoreScoutDelivery> Opening;
     using EInPhaseSquad = ELiveCoreInPhaseSquad;
     EInPhaseSquad InPhaseSquad = EInPhaseSquad::None;
     FString SnapGameId;
@@ -1019,6 +1022,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     FixedShootingComplete,
     ScoutTypePending,
     ScoutDeclarationPending,
+    ScoutDeclarationLimited,
+    ScoutGroupsPending,
     DeepShooterPending,
     OpeningNewOrders,
     OpeningTemptingTarget,
