@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 799, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 800, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Keep A active while B responds to each armour Command Re-roll for the first rifle group. B can keep each die for free. Check the issued roll and attack separately, including two equal dice or a single save for the second attack. Require the confirmed sequence. A fresh open without that sequence stays read-only.
-- [ ] Verify privacy on handoff, refresh and reuse of the same command after an uncertain response. Reject a stale offer. Leave B’s allocation decision unanswered with all five defenders intact. A game without successful wounds stops at A’s next four rifle groups.
-- [ ] Check both histories, 13 placed models, one reserve, four Fixed cards and 1 CP and 0 VP each. Cover zero, one and two save choices in synthetic fixtures. Record each live outcome. Require at least one actual save offered and kept in the package. If neither game reaches a save, retain both results and repeat V1 on fresh games until a save is observed.
+- [x] Keep A active while B responds to each armour Command Re-roll for the first rifle group. B can keep each die for free. Check the issued roll and attack separately, including two equal dice or a single save for the second attack. Require the confirmed sequence. A fresh open without that sequence stays read-only.
+- [x] Verify privacy on handoff, refresh and reuse of the same command after an uncertain response. Reject a stale offer. Leave B’s allocation decision unanswered with all five defenders intact. A game without successful wounds stops at A’s next four rifle groups.
+- [x] Check both histories, 13 placed models, one reserve, four Fixed cards and 1 CP and 0 VP each. Cover zero, one and two save choices in synthetic fixtures. Record each live outcome. Require at least one actual save offered and kept in the package. If neither game reaches a save, retain both results and repeat V1 on fresh games until a save is observed.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-saves-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-saves-495.md#dedicated-setup-tests).
 - [ ] **P5-SCOUT-SAVES495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v1--first-rifle-group). Choose the first group. Keep both hits and any wounds. As B keep each armour die once. Check both views at the unanswered allocation or remaining rifles.
 - [ ] **P5-SCOUT-SAVES495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v2--last-rifle-group). Choose the last group. Check every issued die across refresh and handoff. Verify both histories and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-keep-saves-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, allocating damage, resolving saves, playing another rifle group, other targets and Linux verification remain open.
+
+### Windows verification
+
+[PR #216](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/216) uses runtime `565c0b0a9596193d4ec0399ccb3f26862b1d68f5` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Scouts first, A kept one wound roll and B kept one armour roll. The game stopped before B chose a defender after 30 accepted commands. Deep Strike first, A kept one wound roll, no armour die followed and four rifle groups remained after 29 accepted commands. Both preserved 13 placements and 1 CP and 0 VP each. The code review suggested checking the first save against B’s earlier revision when available. Current checks preserve each viewer’s own revision and verify both histories. A’s private revision cannot supply a lower bound for B. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected the first issued group in V1 and the last in V2. A declined both hit re-rolls separately and kept each wound die Core offered. B kept each armour die offered. The two games stopped at the next offers from Core with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2343 automated checks and both independent reviews](evidence/2026-12-23-p5scoutsaves495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp, Boundary in LiveCoreSession.cpp, Hit in LiveCoreSession.cpp, Index in LiveCoreSession.cpp, Pool in LiveCoreSession.cpp, Value in LiveCoreSession.cpp, Wound in LiveCoreSession.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,017,550,598 bytes. The executable SHA-256 is `57e560dfe5ae3464e543b0962e5994c2f130ef01af7fa983d09f89c475a5782e`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-keep-saves-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutsaves495\565c0b0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-WOUNDS495 — Keep the wound rolls for one Scout rifle group
 
