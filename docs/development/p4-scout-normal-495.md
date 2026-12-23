@@ -185,6 +185,8 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 Keep both first-round Movement decisions under player control. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
 
+[Automated checks](../plans/evidence/2026-12-23-p4normal495-native.json) and [P4-NORMAL495-V1 and V2](../plans/evidence/2026-12-23-p4normal495-visible.json) passed. Reproduction is optional.
+
 ## P4-NORMAL495-V1 — Correct a long path
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
