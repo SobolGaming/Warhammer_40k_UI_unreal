@@ -41,6 +41,14 @@ while B's Fire Overwatch is unanswered. Leave it running. Decline as B,
 end Shooting as A, select and hold B's Scouts. Press Enter while A's Fire
 Overwatch is unanswered. Decline as A and end Shooting as B. Press Enter
 again at A's unanswered round-two Movement choice.
+
+For a Normal Move, start with --prepare-pair and the same four passes.
+As A select the Scouts, choose Normal Move and keep facing 0. For Scouts
+deployed first, move all five 4 inches along +X. Initially route the model
+at (2, 50) via (12, 50). After Core records the rejection, submit five direct
+paths on the new request. For Deep Strike deployed first, move all five
+1 inch along -X on the first attempt. Before selecting another unit, reuse the receipt with
+--verify-pair-normal-scout-first or --verify-pair-normal-deep-first.
 These modes never answer a request.
 """
 
@@ -105,6 +113,10 @@ PAIR_ROUND_STOPS = {
     "--verify-pair-round-scout-first": PAIR_STOPS["--verify-pair-scout-first"],
     "--verify-pair-round-deep-first": PAIR_STOPS["--verify-pair-deep-first"],
 }
+PAIR_NORMAL_STOPS = {
+    "--verify-pair-normal-scout-first": (SCOUT[A], [SCOUT[A]], "one rejected detour and a corrected move"),
+    "--verify-pair-normal-deep-first": (DEEP, [SCOUT[A]], "one direct move"),
+}
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
@@ -143,7 +155,7 @@ def fields(data, expected):
     return matches({key: data[key] for key in expected}, expected)
 
 
-def board(view):
+def board(view, *, moved=False):
     # This fixture has one profile per unit. Check positions in issued model order.
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     groups = {}
@@ -165,10 +177,20 @@ def board(view):
     scout_y = rows[groups[SCOUT[A]][0]]["pose"]["position"]["y_inches"]
     require(scout_y in (44, 50), "unexpected A Scout start")
     deep_y = 44 if scout_y == 50 else 50
-    for unit, x, y, angle in ((SCOUT[B], 3, 3, 180), (SCOUT[A], 2, scout_y, 0), (DEEP, 2, deep_y, 0)):
+    dx = (-1 if scout_y == 44 else 4) if moved else 0
+    for unit, x, y, angle in ((SCOUT[B], 3, 3, 180), (SCOUT[A], 2 + dx, scout_y, 0), (DEEP, 2, deep_y, 0)):
         for i, key in enumerate(groups[unit]):
             position = dict(x_inches=x + 1.8 * (i // 3), y_inches=y + 1.8 * (i % 3), z_inches=0)
             require(matches(rows[key]["pose"], dict(position=position, facing_degrees=angle)), "wrong ground pose")
+    if moved:
+        # Compare every other field against the original receipt, including
+        # the five movers' supports. Keep the actual projection untouched.
+        rows = rows.copy()
+        for key in groups[SCOUT[A]]:
+            pose = rows[key]["pose"]
+            point = pose["position"]
+            start = dict(point, x_inches=point["x_inches"] - dx)
+            rows[key] = dict(rows[key], pose=dict(pose, position=start))
     # The first deployment slot is at Y=50 in both Standard fixtures.
     return digest(rows), groups, SCOUT[A] if scout_y == 50 else DEEP
 
@@ -342,7 +364,7 @@ def shooting_offer(request, game, *, owner=A):
 
 def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False):
     if pair:
-        require(index in (0, 10, 16) and not draw and not keep, "wrong Fixed pair checkpoint")
+        require(index in (0, 6, 10, 16) and not draw and not keep, "wrong Fixed pair checkpoint")
         fixed = True
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
@@ -413,7 +435,7 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
         require([row["player_id"] for row in ledgers] == list(PLAYERS)
                 and all(type(row[key]) is int and row[key] == points and isinstance(row["transactions"], list)
                         and len(row["transactions"]) == points for row in ledgers), "unexpected points or transactions")
-    poses, groups, first_group = board(view)
+    poses, groups, first_group = board(view, moved=pair and index == 6)
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=projection, board=poses,
@@ -1092,12 +1114,120 @@ def movement_history(take, unique, game, groups, request, answers, *, owner=A, d
     return request, selections, catalog_id
 
 
-def history(session, old, current, pending, groups, count, *, fixed=False):
+def scout_paths(members, first_group, rejected):
+    paths = []
+    for i, model in enumerate(members):
+        poses = [fresh.pose(A, i), fresh.pose(A, i, moved=True)]
+        if first_group == DEEP:
+            for pose in poses:
+                pose["position"]["y"] -= 6
+            poses[1]["position"]["x"] = poses[0]["position"]["x"] - 1
+        if rejected and i == 0:
+            poses.insert(1, dict(position=dict(x=12, y=50, z=0), facing=dict(degrees=0)))
+        paths.append(dict(model_id=model, poses=poses))
+    return paths
+
+
+def scout_effect(take, phase, action, result, paths, rejected):
+    # Rejection identifies the proposal answer. Completion identifies the
+    # original finite action and carries the successful proposal separately.
+    event = take("movement_proposal_invalid" if rejected else "movement_activation_completed")
+    source = result if rejected else action
+    expected = dict(phase, request_id=source["request_id"], result_id=source["result_id"],
+                    proposal_request_id=result["request_id"], movement_mode="normal",
+                    component_unit_instance_ids=[SCOUT[A]])
+    require(fields(event, expected), "wrong Scout movement source or phase")
+    by_model = {path["model_id"]: path for path in paths}
+
+    def check_rows(rows, *, displacements=False):
+        require(sorted(row["model_instance_id"] for row in rows) == sorted(by_model), "wrong Scout movement members")
+        for row in rows:
+            path = by_model[row["model_instance_id"]]
+            poses = path["poses"]
+            require(matches([row["start_pose"], row["end_pose"]], [poses[0], poses[-1]]), "wrong Scout displacement")
+            if displacements:
+                shift = dict(displacement_kind=fresh.NORMAL, source_phase="movement", source_step="move_units",
+                             path_witness=dict(model_paths=[path]))
+                require(fields(row, shift), "wrong individual path")
+            else:
+                invalid = rejected and path == paths[0]
+                check = row["path_validation_result"]
+                require(row["movement_mode"] == "normal" and check["is_valid"] is (not invalid)
+                        and isinstance(check["violations"], list) and len(check["violations"]) == int(invalid),
+                        "wrong Scout path validation")
+                if invalid:
+                    require(fields(check["violations"][0], dict(violation_code="movement_distance_exceeded",
+                                   model_id=path["model_id"])), "wrong rejected Scout path")
+
+    check_rows(event["model_movements"])
+    checks = [row["path_validation_result"] for row in event["model_movements"]]
+    require(matches(event["path_validation_results"], checks), "inconsistent Scout path validations")
+    if rejected:
+        error = dict(violation_code="movement_distance_exceeded", field="witness",
+                     message="Normal Move path is invalid.")
+        validation = dict(proposal_request_id=result["request_id"], proposal_kind=fresh.NORMAL,
+                          is_valid=False, status="invalid", violations=[error])
+        require(fields(event, dict(phase_body_status="movement_action_invalid", violation_code=error["violation_code"],
+                                   proposal_validation=validation)) and "transition_batch" not in event,
+                "expected a recorded over-distance rejection without movement")
+        return
+    batch = event["transition_batch"]
+    require(fields(event, dict(phase_body_status="activation_complete", displacement_kind=fresh.NORMAL,
+                               witness=dict(model_paths=paths))) and batch["placements"] == batch["removals"] == [],
+            "wrong Scout completion or unexpected placements")
+    check_rows(batch["displacements"], displacements=True)
+
+
+def scout_normal(take, unique, game, groups, request, first_group):
+    movement_offer(request, game, groups, 5, [SCOUT[A]])
+    action = finite_answer(take, unique, request, required=fresh.NORMAL)
+    phase = dict(game_id=game, active_player_id=A, battle_round=1, phase="movement",
+                 unit_instance_id=SCOUT[A], movement_phase_action=fresh.NORMAL)
+    context = dict(movement_mode="normal", source_selected_option_id=fresh.NORMAL,
+                   selected_movement_action_grants=[], selected_movement_action_grant_hook_ids=[])
+    option = dict(option_id=fresh.SUBMIT, label="Submit Parameterized Payload",
+                  payload=dict(submission_kind="parameterized"))
+    retry = {}
+    for rejected in ((True, False) if first_group == SCOUT[A] else (False,)):
+        request = take("decision_requested")
+        key = request["request_id"]
+        unique(key, "request")
+        spatial = request["payload"]["proposal_request"]["spatial_context_hash"]
+        source = dict(source_decision_request_id=action["request_id"], source_decision_result_id=action["result_id"],
+                      proposal_kind=fresh.NORMAL, request_id=key)
+        proposal = dict(source, game_id=game, battle_round=1, phase="movement", actor_id=A, decision_type=fresh.MOVE,
+                        unit_instance_id=SCOUT[A], movement_phase_action=fresh.NORMAL, context=context,
+                        placement_kinds=[], spatial_context_hash=spatial)
+        issued = dict(actor_id=A, decision_type=fresh.MOVE, request_id=key, options=[option],
+                      payload=dict(proposal_request=proposal))
+        notice = dict(phase, **source, **retry, phase_body_status="movement_proposal_required")
+        require(re.fullmatch(fresh.SHA, spatial) and digest(request) == digest(issued)
+                and digest(take("movement_proposal_requested")) == digest(notice), "wrong Scout proposal or retry")
+        record = take("decision_recorded")
+        result = record["result"]
+        unique(record["record_id"], "record")
+        unique(result["result_id"], "result")
+        paths = scout_paths(groups[SCOUT[A]], first_group, rejected)
+        payload = dict(action["payload"], proposal_kind=fresh.NORMAL, proposal_request_id=key,
+                       witness=dict(model_paths=paths))
+        answer = dict(request_id=key, result_id=result["result_id"], actor_id=A, decision_type=fresh.MOVE,
+                      selected_option_id=fresh.SUBMIT, payload=payload)
+        require(matches(record, dict(record_id=record["record_id"], request=request, result=answer)),
+                "wrong Scout movement record or paths")
+        scout_effect(take, phase, action, result, paths, rejected)
+        retry = dict(previous_proposal_request_id=key, rejected_result_id=result["result_id"])
+    return take("decision_requested")
+
+
+def history(session, old, current, pending, groups, count, *, fixed=False, normal=False):
     game = session.removeprefix("session-")
     viewer = old["viewer"]
     full_round = count == 16
     # Each viewer sees only their own primary scoring checkpoints.
     length = 42 + int(viewer == A) + 3 * (min(count, 10) - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
+    if normal:
+        # A proposal adds a request, notice and answer before activation.
+        length += 3 + (4 if current["first_group"] == SCOUT[A] else 0)
     if count >= 10:
         length += 4  # Move Units, objective control, end-phase timing and the reaction opening
     if count >= 11:
@@ -1142,7 +1272,9 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
     selections = []
     if fixed:
         following, selections, catalog = movement_history(
-            take, unique, game, groups, following, min(count, 10) - 4, decline=count >= 11)
+            take, unique, game, groups, following, 1 if normal else min(count, 10) - 4, decline=count >= 11)
+        if normal:
+            following = scout_normal(take, unique, game, groups, following, current["first_group"])
         if count >= 12:
             turn = after_shooting(take, unique, game, viewer, following, current, groups, owner=A)
             if full_round:
@@ -1231,8 +1363,8 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     pair = pair_stop is not None
     require(type(count) is int, "invalid receipt")
     if pair:
-        pair_stops = PAIR_ROUND_STOPS if count == 16 else PAIR_STOPS
-        require(count in (10, 16) and pair_stop in pair_stops, "wrong Fixed pair checkpoint")
+        pair_stops = {6: PAIR_NORMAL_STOPS, 10: PAIR_STOPS, 16: PAIR_ROUND_STOPS}.get(count, {})
+        require(pair_stop in pair_stops, "wrong Fixed pair checkpoint")
         fixed = True
     else:
         stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
@@ -1249,7 +1381,7 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
-        orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed)
+        orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=pair and count == 6)
     # Only the public unit IDs may be joined across viewers. Their aliases and revisions stay separate.
     require(orders[A] == orders[B], "players disagree on the Movement order")
     if pair:
@@ -1503,7 +1635,8 @@ def run(argv):
         prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw", "--prepare-pair")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
-        modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS)
+        modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
+                 *PAIR_NORMAL_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -1522,6 +1655,13 @@ def run(argv):
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+            if argv[0] in PAIR_NORMAL_STOPS:
+                verify(json.loads(path.read_bytes()), 6, pair_stop=argv[0])
+                motion = "1 inch along -X" if PAIR_NORMAL_STOPS[argv[0]][0] == DEEP else "4 inches along +X"
+                print(f"PASS - both histories confirm A's Scout Normal Move ({PAIR_NORMAL_STOPS[argv[0]][2]}), "
+                      f"five Scouts moved {motion}, eight unchanged poses, the reserved vehicle, four Fixed cards, "
+                      "1 CP and 0 VP each and A's unanswered choice between Deep Strike and the vehicle.")
+                return
             if argv[0] in PAIR_ROUND_STOPS:
                 saved = json.loads(path.read_bytes())
                 verify(saved, 16, pair_stop=argv[0], checkpoints=collect_overwatch(saved))

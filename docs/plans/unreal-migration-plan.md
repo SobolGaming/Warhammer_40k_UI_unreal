@@ -1,12 +1,50 @@
 # Unreal client migration and development plan
 
-**Revision 762, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 765, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-NORMAL495 — Review and submit a Normal Move for A’s Scouts
+
+[PR #203](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/203) merged at 2026-12-23 10:26:41 UTC as `a767f831eadb91d054d27c84f81d301eb32ea4ea`. Branch `codex/p4-scout-normal-495` starts there. Extend [the two Fixed players’ first Movement phase](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [stationary round](../development/p5-fixed-round-495.md), mixed assignments and earlier Core versions.
+
+**Earlier Editor failure.** On 2026-12-23, `e2b0683` received HTTP 422 at step 85 in the Deep Strike first game. No graphical launch ran on that revision. The proposed endpoints for Scouts 2 and 3 overlapped the two arms of the area 01 wall. Core’s terrain validator reproduced the overlap offline with a 32 mm base and a synthetic two-inch height. In a separate fresh game the public player API accepted a one-inch move toward lower X with HTTP 200. V2 now uses that move. V1 retains its detour, recorded distance rejection and four-inch correction. Neither the client nor Core’s rules changed.
+
+### Implementation
+
+- [x] Offer Normal Move alongside Remain Stationary for A’s first five Scouts on the paired Fixed route. Bind the editor to Core’s proposal, ordered models, starts, viewer and current board. Only A can review and explicitly confirm the paths.
+- [x] On a recorded distance rejection, show HTTP 422 and Core’s reason. Verify the fresh request, retire the rejected one and require a new review. Do not count a rejection as a successful move. Preserve exact-command reconciliation on uncertainty.
+- [x] Confirm both histories and all five reviewed endpoints. Keep eight other models fixed, the vehicle reserved, both mission pairs intact and 1 CP and 0 VP each. Leave A’s next unit choice unanswered.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-495.md#dedicated-setup-tests).
+- [x] **P4-NORMAL495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-495.md#p4-normal495-v1--correct-a-long-path) with Scouts deployed first. Verify a recorded rejection, review the correction and confirm exactly one successful move.
+- [x] **P4-NORMAL495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-495.md#p4-normal495-v2--move-after-deep-strike-deploys-first). Check private handoff, review and acceptance of direct paths, both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-scout-normal-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Only the first Normal Move for A’s five deployed Scouts is covered. Advance, other units, play after the move and Linux verification remain open.
+
+### Windows verification
+
+[PR #204](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/204) uses runtime `931b09b1d4af8a6fe32cdd60c1d3e774764d53df` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. With Scouts deployed first, Core returned HTTP 422 for the detour and issued a fresh proposal. A reviewed direct paths and moved four inches toward higher X. With Deep Strike deployed first, A moved one inch toward lower X on the first attempt. Both games ended before A chose another unit, with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Both reviews flagged a V1 distance in the V2 success message. The verifier and output tests at `bdec0ee` now distinguish both routes. Independent reviewers checked that revision against the original criteria. Codex reran all 1472 verifier tests and confirmed the runtime and launcher inputs were identical to `931b09b`. Codex verified [all 2216 automated checks and both independent reviews](evidence/2026-12-23-p4normal495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,834,886 bytes. The executable SHA-256 is `1971a8a5bd032edcf3912801ea97fc1145fcb31ebe1128e59b5d7ce87d6ef622`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-scout-normal-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4normal495\931b09b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-NORMAL495-V1 and P4-NORMAL495-V2 passed](evidence/2026-12-23-p4normal495-visible.json) using Computer Use from 2026-12-23 11:03:22 to 2026-12-23 11:14:17 UTC. Codex launched the Windows x64 copy built from `931b09b` at checkpoint `77cbe9c` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both redeployments and both pre-battle passes. The package opened as A before Scout selection and the Normal Move. Both player histories passed verification. V1 passed. B could neither choose an action nor edit A’s five paths. A reviewed the waypoint at (12, 50). The action panel showed HTTP 422 and movement_distance_exceeded. The subsequent refresh showed HTTP 200 in the footer. The accepted count stayed at zero and the Scouts stayed at their starts. A reviewed fresh direct paths and confirmed once. HTTP 200 raised the count to one. Both views showed Scouts moved after refresh and handoff. The histories confirmed five four-inch moves toward higher X, eight unchanged placements, one reserve vehicle, four Fixed cards, 1 CP and 0 VP each and no further action. V2 passed. With Deep Strike deployed first, A reviewed five one-inch moves toward lower X and confirmed once. The preview became the accepted placement with HTTP 200. B had no editable paths. Both views and their histories agreed on the unchanged bystanders, reserve, missions and scores and on the unanswered next selection between Deep Strike and the vehicle. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 134 screenshots. No owner retest is required.
 
 ## P5-PAIR-ROUND495 — Finish round one without firing with two Fixed players
 
