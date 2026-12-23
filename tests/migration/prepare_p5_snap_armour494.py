@@ -76,7 +76,7 @@ def choose(saved):
     ow.command(session, B, revision, body, old["request"], prefix=PREFIX)
 
 
-def check_interaction(request):
+def check_interaction(request, *, actor=A):
     ids = [option["option_id"] for option in request["options"]]
     inputs = ["selected_option"]
     hints = dict(confirm_label="Resolve Opportunity", decline_label="Decline")
@@ -89,12 +89,12 @@ def check_interaction(request):
     expected = dict(schema_version="interaction-descriptor-v2-variants", interaction_kind="opportunity_window",
                     submission_kind="finite", proposal_kind=None, selected_entity_ids=[], required_inputs=inputs,
                     constraints=limits, submission_variants=[variant], display_hints=hints)
-    require(request["actor_id"] == A and request["decision_type"] == order.REROLL
+    require(request["actor_id"] == actor and request["decision_type"] == order.REROLL
             and request["is_parameterized"] is False and len(ids) == len(set(ids)) == 2 and DECLINE in ids
             and digest(request["interaction"]) == digest(expected), "wrong armour controls")
 
 
-def check_actions(options, window, fingerprint, context, target, state, *, unit=snap.TARGET):
+def check_actions(options, window, fingerprint, context, target, state, *, unit=snap.TARGET, actor=A):
     # Pair by the issued identities. Options and legal actions have different orders.
     by_id = {o["option_id"]: o for o in options}
     use_id, = (key for key in by_id if key != DECLINE)
@@ -103,7 +103,7 @@ def check_actions(options, window, fingerprint, context, target, state, *, unit=
             "unrelated opportunity actions")
     skip = dict(action_id=DECLINE, label="Decline Command Re-roll", action_kind="pass", controller_id=None,
                 source_id="core:pass", batching_mode="none", target_ids=[], target_spec=None, cost=[], payload={"pass": True})
-    use = dict(action_id=use_id, label="Command Re-roll", action_kind="reroll", controller_id=A, source_id=RULE,
+    use = dict(action_id=use_id, label="Command Re-roll", action_kind="reroll", controller_id=actor, source_id=RULE,
                batching_mode="one_of", target_ids=[unit], target_spec=target, cost=[dict(resource="cp", amount=1)],
                payload=dict(stratagem_id="command-reroll", option_id=use_id, roll_state=state))
     require(digest(actions) == digest({DECLINE: skip, use_id: use}), "wrong save action, die, target or price")
@@ -117,7 +117,7 @@ def check_actions(options, window, fingerprint, context, target, state, *, unit=
     definition = catalog["definition"]
     spec = definition["target_spec"]
     eligible = definition["eligible_roll_types"]
-    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=unit)
+    binding = dict(target_kind="friendly_unit", target_player_id=actor, target_unit_instance_id=unit)
     expected = dict(submission_kind=order.REROLL, opportunity_submission=dict(submission, action=use),
                     target_binding=binding, context=context, catalog_record=catalog, effect_selection=None)
     require(digest(value) == digest(expected) and by_id[use_id]["label"] == definition["name"] == "Command Re-roll"

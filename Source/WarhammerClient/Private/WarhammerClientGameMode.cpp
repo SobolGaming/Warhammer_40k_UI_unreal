@@ -747,10 +747,12 @@ public:
                     const auto& Value = State();
                     if (const auto Prompt = SetupPrompt())
                     {
-                        if (Value.OpeningScoutHit)
+                        if (Value.OpeningScoutHit || Value.OpeningScoutWound)
                         {
-                            return FText::FromString(FString::Printf(TEXT("Attack %d   /   Hit die   /   %d\n\n%s"),
-                                Value.OpeningScoutAttack, Value.OpeningScoutHit.GetValue(), Prompt->Detail));
+                            const auto& Die = Value.OpeningScoutWound ? Value.OpeningScoutWound : Value.OpeningScoutHit;
+                            return FText::FromString(FString::Printf(TEXT("Attack %d   /   %s die   /   %d\n\n%s"),
+                                Value.OpeningScoutAttack, Value.OpeningScoutWound ? TEXT("Wound") : TEXT("Hit"),
+                                Die.GetValue(), Prompt->Detail));
                         }
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
@@ -3120,11 +3122,12 @@ public:
                 continue;
             }
             TSharedPtr<SButton> OptionButton;
-            const TWeakPtr<const FLiveCoreOpeningOffer> HitOffer = State().OpeningScoutHit ? State().FixedShootingOffer : nullptr;
+            const TWeakPtr<const FLiveCoreOpeningOffer> DieOffer =
+                State().OpeningScoutHit || State().OpeningScoutWound ? State().FixedShootingOffer : nullptr;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
-                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, HitOffer)
+                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, DieOffer)
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
@@ -3174,13 +3177,13 @@ public:
         return FReply::Handled();
     }
 
-    FReply SubmitOption(int32 Index, uint64 Version, TWeakPtr<const FLiveCoreOpeningOffer> HitOffer)
+    FReply SubmitOption(int32 Index, uint64 Version, TWeakPtr<const FLiveCoreOpeningOffer> DieOffer)
     {
         if (Scene && Scene->Session.IsValid() && Version == EditorVersion && State().Options.IsValidIndex(Index))
         {
             // Dispatch can synchronously invalidate the option list.
             const FString Id = State().Options[Index].Id;
-            Scene->Session->SelectOfferedOption(Id, HitOffer.Pin());
+            Scene->Session->SelectOfferedOption(Id, DieOffer.Pin());
         }
         return FReply::Handled();
     }

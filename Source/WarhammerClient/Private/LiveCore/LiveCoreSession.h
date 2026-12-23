@@ -623,7 +623,7 @@ struct FLiveCoreScoutAllocation
     bool bInPhase = false;
 };
 
-// Scout hit and armour offers are bound to a specific current roll.
+// Scout hit, wound and armour offers are bound to a specific current roll.
 struct FLiveCoreScoutRoll
 {
     int32 Die = 0;
@@ -1027,6 +1027,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutGroupsPending,
     ScoutHitPending,
     ScoutWoundPending,
+    ScoutArmourPending,
     ScoutGroupsRemaining,
     DeepShooterPending,
     OpeningNewOrders,
@@ -1265,8 +1266,9 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
-    // Only A's currently pending hit die. Neither field carries a window alias.
+    // Only A's pending die. A wound keeps the attack number issued by Core.
     TOptional<int32> OpeningScoutHit;
+    TOptional<int32> OpeningScoutWound;
     int32 OpeningScoutAttack = 0;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
@@ -1333,6 +1335,7 @@ struct FOutcome
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
     bool bOpeningRemainingGroups = false;
+    bool bOpeningArmour = false;
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
@@ -1486,11 +1489,11 @@ public:
     bool CanBeginPlayerHandoff() const;
     bool BeginPlayerHandoff();
     void ContinuePlayerHandoff();
-    // The same decline ID recurs on consecutive hit rolls. Require the
+    // The same decline ID recurs on hit and wound rolls. Require the
     // immutable offer from the button that the player actually clicked.
-    void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> HitOffer = {});
-    void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> HitOffer = {})
-    { SelectOfferedOption(OptionId, MoveTemp(HitOffer)); }
+    void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {});
+    void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {})
+    { SelectOfferedOption(OptionId, MoveTemp(DieOffer)); }
     bool SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer);
     bool SubmitResolveTarget(const FLiveCoreResolveTargets& Offer, int32 OptionIndex);
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
