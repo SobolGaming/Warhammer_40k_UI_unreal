@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 755, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 756, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-pair-495.md#dedicated-setup-tests).
-- [ ] **P4-PAIR495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Inspect both views at B’s unanswered Fire Overwatch. Verify normal shutdown.
-- [ ] **P4-PAIR495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through the same unanswered reaction. Check service survival and cleanup.
+- [x] **P4-PAIR495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Inspect both views at B’s unanswered Fire Overwatch. Verify normal shutdown.
+- [x] **P4-PAIR495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through the same unanswered reaction. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-fixed-pair-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-pair-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 with the 49.5.0 preview. Each player takes Assassination and Bring It Down. Declining Fire Overwatch on this route, other Fixed combinations and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,015,490,310 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4pair495\25b88bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-PAIR495-V1 and P4-PAIR495-V2 passed](evidence/2026-12-23-p4pair495-visible.json) using Computer Use from 2026-12-23 09:05:12 to 2026-12-23 09:15:54 UTC. Codex launched the Windows x64 copy built from `25b88bc` at checkpoint `6138eb4` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. V1 passed. After Scouts deployed first, each side completed redeployment and pre-battle actions. A held Scouts, then the vehicle in reserve, then Deep Strike. The privacy screen hid the board on handoff and B had no order controls during A’s choices. V2 passed. With Deep Strike deployed first, both players again completed setup. A held Scouts, then Deep Strike and finally the vehicle. Each game returned HTTP 200 for all ten UI decisions. On refresh and handoff, both players retained Assassination and Bring It Down, 1 CP and 0 VP each, 13 unchanged placements and one reserve. Fire Overwatch stayed unanswered for B on A’s turn, with no submission control in either view. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 106 screenshots. No owner retest is required.
 
 ## P6-KEY1 — Keep Session controls visible while navigating by keyboard
 
