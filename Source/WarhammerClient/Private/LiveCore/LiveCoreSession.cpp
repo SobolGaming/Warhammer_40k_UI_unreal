@@ -16550,10 +16550,14 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         {
             Candidate.EventRange = LiveCoreAttackOutcome::ReadRange(Parsed.Json, ExpectedRevision, bHitDecline);
         }
-        // A refusal can retain the previous lifecycle status, but it still belongs to B's verified ruleset.
-        if (Scout && Scout->bOverwatchDecline && !Candidate.bAccepted &&
+        // A refusal can retain the previous lifecycle status, but must match the acting player's ruleset.
+        if (Scout && (Scout->bOverwatchDecline || Scout->bCompleteShooting) && !Candidate.bAccepted &&
             !IsString(Metadata, TEXT("ruleset_descriptor_hash"), *Scout->RulesetHash))
-        { OutError = TEXT("Fire Overwatch decline receipt has a different ruleset."); return false; }
+        {
+            OutError = Scout->bCompleteShooting ? TEXT("End Shooting receipt has a different ruleset.")
+                : TEXT("Fire Overwatch decline receipt has a different ruleset.");
+            return false;
+        }
         // Only inspect supplied diagnostics after all receipt identity/scope gates.
         // This is returned lifecycle status; an uncommitted result can retain older status.
         const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
@@ -18953,10 +18957,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             TEXT("Opening receipt differs from the verified game or lacks the player's visible advance.")), false);
         return;
     }
-    if (Outcome.bAccepted && Retained.Scout && (Retained.Scout->IsMovement() || Retained.Scout->bOverwatchDecline) &&
+    if (Outcome.bAccepted && Retained.Scout &&
+        (Retained.Scout->IsMovement() || Retained.Scout->bOverwatchDecline || Retained.Scout->bCompleteShooting) &&
         AlreadyAcceptedSetup(Outcome.PlacementRequest))
     {
-        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Retained.Scout->bOverwatchDecline
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.Scout->bCompleteShooting ? TEXT("End Shooting receipt reused a previously accepted request for this player.") :
+            Retained.Scout->bOverwatchDecline
             ? TEXT("Fire Overwatch decline receipt reused a previously accepted request for this player.")
             : TEXT("Movement receipt reused a previously accepted request for this player.")), false);
         return;

@@ -3969,8 +3969,12 @@ bool FLiveCoreFixedShooting495Test::RunTest(const FString&)
         Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
         Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, 112,
             HoldAlias(Shooting), EndShooting), ESearchCase::CaseSensitive))) { return false; }
+    // Only A's own retired aliases can invalidate the next request in A's receipt.
+    Access::RetireSetupRequest(Client.Get(), TEXT("player-a"), HoldAlias(EHold::DeepAction));
+    Access::RetireSetupRequest(Client.Get(), TEXT("player-b"), HoldAlias(Draw));
     const auto Receipt = HoldReceipt(Control, Command.CommandId, 149, Draw);
-    for (const auto& Bad : {FString(), Receipt.Replace(*Command.CommandId, TEXT("other-command")),
+    const auto Reused = Receipt.Replace(HoldAlias(Draw), HoldAlias(EHold::DeepAction));
+    for (const auto& Bad : {Reused, FString(), Receipt.Replace(*Command.CommandId, TEXT("other-command")),
         Receipt.Replace(*Control.Game, TEXT("foreign-game")), Receipt.Replace(Rules, Hash), OtherCatalog(Receipt),
         WrongPlayerVisibility(*this, Receipt, TEXT("delay_revisions")),
         WrongPlayerVisibility(*this, Receipt, TEXT("omniscient")),
@@ -3982,7 +3986,9 @@ bool FLiveCoreFixedShooting495Test::RunTest(const FString&)
         Attempts.Reset();
         if (!TestTrue(TEXT("Loss or a mismatched receipt never restores completion or advances the turn"),
             Bad != Receipt && Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) &&
+            (Bad != Reused || State.Error.Contains(TEXT("previously accepted request"))) &&
             State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive) &&
             NoActions(State) && !Client->CanRefresh() && !Client->BeginPlayerHandoff() && Attempts.IsEmpty()))
         { return false; }
         Client->ReconcileUnknown();
@@ -4112,7 +4118,27 @@ bool FLiveCoreFixedShootingGuards495Test::RunTest(const FString&)
             Wire::FCommandEnvelope Command;
             if (!Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49))
             { return false; }
-            const auto Rejection = Identity(Control.Receipt(Command.CommandId, false, Viewer, 112, false, false));
+            const auto Original = Access::PendingBody(Client.Get());
+            TSharedPtr<FJsonObject> Outcome;
+            if (!Wire::ParseObject(Identity(Control.Receipt(Command.CommandId, false, Viewer, 112, false, false)), Outcome, Error))
+            { return false; }
+            const auto Session = Outcome->GetObjectField(TEXT("session"));
+            FString WrongRules, Rejection;
+            Session->SetStringField(TEXT("ruleset_descriptor_hash"), Hash);
+            FJsonSerializer::Serialize(Outcome.ToSharedRef(), TJsonWriterFactory<>::Create(&WrongRules));
+            Session->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
+            FJsonSerializer::Serialize(Outcome.ToSharedRef(), TJsonWriterFactory<>::Create(&Rejection));
+            Attempts.Reset();
+            if (!TestTrue(TEXT("A refusal with the wrong ruleset leaves End Shooting unresolved"),
+                Access::Respond(Client.Get(), 422, WrongRules) && State.LastHttpStatus == 422 && State.bUnknown &&
+                State.bCanReconcile && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+                State.SessionRevision == 112 && State.Error.Contains(TEXT("different ruleset")) && NoActions(State) &&
+                !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && Attempts.IsEmpty() &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Reconcile End Shooting with A's original command only"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
             if (!TestTrue(TEXT("A bound refusal remains HTTP 422 with no accepted action"),
                 Access::Respond(Client.Get(), 422, Rejection) && State.LastHttpStatus == 422 && State.bLastCommandHasOutcome &&
                 !State.bLastCommandAccepted && !State.bLastCommandCommitted && State.AcceptedActionCount == 0 &&
