@@ -4509,6 +4509,46 @@ bool FLiveCoreOpeningDraw495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        const auto Stop = EDrawStop::When;
+        const auto Masked = DrawStatus(Control, Stop, false);
+        const auto Hidden = DrawView(*this, Control, Stop, false);
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-a"));
+        if (!TestTrue(TEXT("Open directly on A's redacted checkpoint without any earlier receipt"),
+            Access::Respond(Client.Get(), 200, Masked) && Access::Respond(Client.Get(), 200, Hidden) &&
+            AfterDrawBoundary(State, Stop, false) && Client->BeginPlayerHandoff())) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B's first handoff cannot restore a draw already visible to A"),
+            Access::Respond(Client.Get(), 200, HoldMetadata(Control, 98, EHold::DrawB, true)) &&
+            Access::Respond(Client.Get(), 200, DrawBoard(*this, Control, 98, true)) &&
+            DisplayClearedForHandoff(State) && State.Error.Contains(TEXT("revealed Tactical missions")) && NoActions(State)))
+        { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B has a separate revision and the same public hand"),
+            Access::Respond(Client.Get(), 200, DrawStatus(Control, Stop, true)) &&
+            Access::Respond(Client.Get(), 200, DrawView(*this, Control, Stop, true)) &&
+            AfterDrawBoundary(State, Stop, true) && Client->BeginPlayerHandoff())) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("Handback rejects older metadata for the masked player before fetching a board"),
+            Access::Respond(Client.Get(), 200, HoldMetadata(Control, 98, EHold::Shooting, false)) &&
+            DisplayClearedForHandoff(State) && State.Error.Contains(TEXT("current request")) && NoActions(State)))
+        { return false; }
+        Client->ContinuePlayerHandoff();
+        const auto Drift = Hidden.Replace(TEXT("view-result-ffff"), TEXT("view-result-eeee"));
+        if (!TestTrue(TEXT("Unchanged revision and hash cannot cover drift in A's own result aliases"),
+            Drift != Hidden && Access::Respond(Client.Get(), 200, Masked) && Access::Respond(Client.Get(), 200, Drift) &&
+            DisplayClearedForHandoff(State) && State.Error.Contains(TEXT("same player checkpoint")) && NoActions(State)))
+        { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("An identical hidden handback remains read-only"),
+            Access::Respond(Client.Get(), 200, Masked) && Access::Respond(Client.Get(), 200, Hidden) &&
+            AfterDrawBoundary(State, Stop, false) && State.ProjectionRevision == 176)) { return false; }
+        Client->Shutdown();
+    }
     const auto First = DrawBoard(*this, Control, 98, true);
     for (const auto Stop : {EDrawStop::When, EDrawStop::Beacon, EDrawStop::Guard, EDrawStop::Target, EDrawStop::Orders})
     {

@@ -137,6 +137,7 @@ struct FLiveCoreScoutCheckpoint
     int32 ReopenedUnitCount = 0;
     bool bOverwatch = false;
     TOptional<EOpeningFixedPair> PublicPair = {};
+    TArray<FString> PublicDraw = {};
     FString AfterDrawDecision = {};
 };
 
@@ -15941,10 +15942,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Scout->PublicPair && *Scout->PublicPair != Pair)
             { OutError = TEXT("The revealed Fixed missions changed during the opening turn."); return false; }
             const FString Digest = OfferDigest(P);
+            if (!Scout->PublicDraw.IsEmpty() && Scout->PublicDraw != Candidate.TacticalCards)
+            { OutError = TEXT("The revealed Tactical missions changed during handoff."); return false; }
             if (!Scout->MovementDigest.IsEmpty() && !Exact(Scout->MovementDigest, Digest))
             { OutError = TEXT("The round-one projection changed within the same player checkpoint."); return false; }
             Scout->MovementDigest = Digest;
             Scout->PublicPair = Pair;
+            Scout->PublicDraw = Candidate.TacticalCards;
         }
         if (OutCompletedView) { OutCompletedView->Reset(); }
         Candidate.Error = Candidate.RecordedCommandError;
@@ -17743,14 +17747,16 @@ bool FLiveCoreSession::BeginPlayerHandoff()
     if (!CanBeginPlayerHandoff()) { return false; }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     HandoffEndpoint = State.Endpoint; HandoffSessionId = State.SessionId;
-    // Only the revealed pair can cross a handoff, including the waiting view of a private decision.
-    const auto PublicPair = AcceptedScout ? AcceptedScout->PublicPair : TOptional<EOpeningFixedPair>();
-    AcceptedScout.Reset();
-    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && PublicPair)
+    // Both players can see the revealed missions. A first visit by the other
+    // player must not roll back a draw, even when its follow-up is private.
+    TSharedPtr<FLiveCoreScoutCheckpoint> Revealed;
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && AcceptedScout && AcceptedScout->PublicPair)
     {
-        AcceptedScout = MakeShared<FLiveCoreScoutCheckpoint>();
-        AcceptedScout->PublicPair = PublicPair;
+        Revealed = MakeShared<FLiveCoreScoutCheckpoint>();
+        Revealed->PublicPair = AcceptedScout->PublicPair;
+        Revealed->PublicDraw = AcceptedScout->PublicDraw;
     }
+    AcceptedScout = MoveTemp(Revealed);
     // Each player's visible-event counter is a separate namespace. The next
     // viewer's metadata establishes its own minimum; never carry this counter.
     HandoffMinimumRevision = -1;
@@ -17836,6 +17842,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             if (!Metadata.FirstBattle) { Fail(TEXT("Handoff no longer identifies the opening turn.")); return; }
             Metadata.FirstBattle->PublicPair = AcceptedScout->PublicPair;
+            Metadata.FirstBattle->PublicDraw = AcceptedScout->PublicDraw;
         }
         if (const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId))
         {
@@ -19589,7 +19596,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             TEXT("Core returned a previously accepted deployment request."));
         return;
     }
-    if (AcceptedScout && Candidate.BattleTurn && !AcceptedScout->MovementDigest.IsEmpty())
+    // A masked follow-up has a verified digest but no turn, actor or request alias.
+    // Keep its revision and digest in the same viewer's history too.
+    if (AcceptedScout && !AcceptedScout->MovementDigest.IsEmpty())
     {
         const auto& Checkpoint = *AcceptedScout;
         // Only a local unit selection establishes a count. A refresh after
