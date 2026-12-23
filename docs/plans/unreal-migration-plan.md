@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 791, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 792, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-weapon-group-495.md#dedicated-setup-tests).
-- [ ] **P5-SCOUT-GROUP495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-weapon-group-495.md#p5-scout-group495-v1--first-rifle-group). Review all five rifles and choose the first group. Verify the selected bearer and A’s pending first hit die.
-- [ ] **P5-SCOUT-GROUP495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-weapon-group-495.md#p5-scout-group495-v2--last-rifle-group). Hand off before selecting the last group. Confirm B cannot act. Inspect both histories, refresh and shutdown.
+- [x] **P5-SCOUT-GROUP495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-weapon-group-495.md#p5-scout-group495-v1--first-rifle-group). Review all five rifles and choose the first group. Verify the selected bearer and A’s pending first hit die.
+- [x] **P5-SCOUT-GROUP495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-weapon-group-495.md#p5-scout-group495-v2--last-rifle-group). Hand off before selecting the last group. Confirm B cannot act. Inspect both histories, refresh and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-weapon-group-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players use Fixed Assassination and Bring It Down. No re-roll response, wound roll, other targets or Linux verification.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,016,915,206 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutgroup495\538cbf5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-GROUP495-V1 and P5-SCOUT-GROUP495-V2 passed](evidence/2026-12-23-p5scoutgroup495-visible.json) using Computer Use from 2026-12-23 18:54:12 to 2026-12-23 19:06:59 UTC. Codex launched the Windows x64 copy built from `538cbf5` at checkpoint `8b88ff6` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s direct Scout move into rifle range. The package opened as A with Deep Strike and the reserve vehicle still to select. Both player histories passed verification. V1 passed. A held the vehicle first. Review stayed disabled at four rifles. Cancel preserved all five reverse-order selections without firing. A confirmed once and chose the first of five two-attack groups at (1.00, 37.20). A saw 3 before and after refresh and handoff. B saw neither rifle controls nor the die. Both histories confirmed two hit rolls with the first re-roll offer unanswered. Both players kept 1 CP and 0 VP, 13 models remained placed and the vehicle stayed in reserve. V2 passed. A held Deep Strike first. Handing off during review hid the draft from B. A returned to zero selections without firing. A rebuilt the five-rifle review, confirmed once and chose the last two-attack group at (1.00, 40.80). Only A saw the first hit die, 6, unchanged by refresh and handoff. Both histories confirmed the rolls and unanswered offer. All 13 placements, one reserve, 1 CP and 0 VP each were unchanged. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 123 screenshots. No owner retest is required.
 
 ## P5-SCOUT-DECLARE495 — Review and confirm all five Scout rifles against one target
 
