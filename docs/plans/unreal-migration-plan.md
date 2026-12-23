@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 753, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 754, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PAIR495 — Keep both Fixed mission pairs through A’s three stationary actions
+
+[PR #200](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/200) merged at 2026-12-23 08:23:56 UTC as `8c351de7cbee5b0ea6744bac6d9221b5838e53eb`. Branch `codex/p4-fixed-pair-495` starts there. Extend the [49.5.0 preview](../development/p10-core495-runtime.md) and [stationary orders](../development/p4-fixed-holds-495.md) to a game with two Fixed players. Preserve both mixed mission routes, opt-in 49.4.0 and default 49.3.0.
+
+### Implementation
+
+- [ ] Preserve the exact revealed Fixed missions for each player across redeployment, pre-battle actions and Movement. Reject changed mission choices, card order or player attribution. Never ask either Fixed player to draw Tactical cards. For the existing mixed route, test two consecutive handoffs where a private card’s alias changes and the original public draw must stay stable.
+- [ ] As A, select and hold the Scouts and then the remaining two units in either order. Require a fresh Core offer for each choice and preserve exact-command reconciliation and private handoff. Never place the reserve vehicle. Keep B’s Fire Overwatch read-only for this pairing.
+- [ ] Verify both public histories against their initial states and the assigned order. Check 13 unchanged placements, one reserve and 1 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-pair-495.md#dedicated-setup-tests).
+- [ ] **P4-PAIR495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Inspect both views at B’s unanswered Fire Overwatch. Verify normal shutdown.
+- [ ] **P4-PAIR495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through the same unanswered reaction. Check service survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-fixed-pair-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-pair-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 with the 49.5.0 preview. Each player takes Assassination and Bring It Down. Declining Fire Overwatch on this route, other Fixed combinations and Linux verification remain open.
 
 ## P6-KEY1 — Keep Session controls visible while navigating by keyboard
 
