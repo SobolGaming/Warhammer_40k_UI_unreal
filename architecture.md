@@ -463,13 +463,13 @@ Each command carries the current viewer’s alias, option and revision. A lost r
 
 Both viewers see round one, A’s turn, 1 CP and 0 VP each, 13 unchanged poses and one vehicle still in reserve. B waits during A’s decisions. Once all three units have remained stationary, the reader checks the public end-of-Movement reaction, B’s catalog entry and the matching proposal copies. The header shows B acting on A’s turn.
 
-### Declining Fire Overwatch on 49.5.0
+### Declining Fire Overwatch with Tactical B on 49.5.0
 
 A hands off to B when A chose Fixed Assassination and Bring It Down or Fixed Bring It Down and Cleanse and B chose Tactical. Only B receives **Decline Fire Overwatch**. The session binds the free response to B’s authenticated request, turn, board and visible revision. The button sends one parameterized payload containing only `submission_kind` set to `decline_stratagem_window`. The command has no target or payment. Other Fixed pairs retain the read-only stop.
 
 On uncertain completion the session retains the original command for explicit reconciliation. A committed success must identify A’s first Shooting request and match B’s next projection, including its revision, hash and request alias. The reader checks the unchanged board, balances, empty public Stratagem history and the issued Deep Strike, Scouts and completion rows. B waits. Handoff discards B’s receipt and verifies A’s own metadata and projection independently.
 
-### Ending Shooting on 49.5.0
+### Ending Shooting with Tactical B on 49.5.0
 
 The [opening reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) checks both unit options, the completion payload and its ordered list of skipped units against the current decision and battlefield. Only A on Fixed Assassination and Bring It Down receives **End Shooting**. With Bring It Down and Cleanse the client preserves the read-only Shooting stop. It describes the known HTTP 409 on completion without sending a command or substituting missions. The button lists both issued unit IDs. It submits the single finite completion option on A’s current request and revision. Neither unit has a selection or focus control here.
 

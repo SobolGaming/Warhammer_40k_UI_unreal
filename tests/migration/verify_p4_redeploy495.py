@@ -35,11 +35,12 @@ passes and both prebattle choices. Select and hold each unit separately,
 starting with A's Scouts. At B's unanswered Fire Overwatch use the same
 receipt with --verify-pair-scout-first for Scouts deployed at Y=50 and
 vehicle held second, or --verify-pair-deep-first for Deep Strike deployed
-at Y=50 and held second. To check the next round, decline Fire Overwatch
-as B, end Shooting as A, select and hold B's Scouts, decline as A and end
-Shooting as B. At A's unanswered round-two Movement choice reuse that
-receipt with --verify-pair-round-scout-first or --verify-pair-round-deep-first
-for the matching order above.
+at Y=50 and held second. To check the next round, start the matching
+--verify-pair-round-scout-first or --verify-pair-round-deep-first command
+while B's Fire Overwatch is unanswered. Leave it running. Decline as B,
+end Shooting as A, select and hold B's Scouts. Press Enter while A's Fire
+Overwatch is unanswered. Decline as A and end Shooting as B. Press Enter
+again at A's unanswered round-two Movement choice.
 These modes never answer a request.
 """
 
@@ -984,12 +985,15 @@ def after_shooting(take, unique, game, viewer, request, current, groups, *, owne
     return following
 
 
-def viewer_stream(session, old, current, lengths):
+def viewer_delta(session, old, current=None):
     game = session.removeprefix("session-")
     viewer = old["viewer"]
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = fresh.get(viewer, f"/sessions/{session}/events?{query}")
     events = delta["events"]
+    if current is None:
+        current = dict(revision=delta["to_revision"], projection=delta["projection_state_hash"],
+                       cursor=delta["next_cursor"])
     expected = dict(schema_version="event-delta-v6-viewer-identities", session_id=session, game_id=game,
                     visibility_role="player", from_revision=old["revision"], to_revision=current["revision"],
                     projection_state_hash=current["projection"], supplied_cursor=old["cursor"],
@@ -999,8 +1003,37 @@ def viewer_stream(session, old, current, lengths):
     require(set(delta) == {*expected, "events", *limits}
             and all(type(delta[key]) is int and delta[key] > 0 for key in limits)
             and fields(delta, expected) and type(delta["from_revision"]) is type(delta["to_revision"]) is int
-            and isinstance(events, list) and len(events) == current["revision"] - old["revision"]
-            and len(events) in lengths, "incomplete or stale history")
+            and re.fullmatch(CURSOR, current["cursor"]) and current["cursor"] != old["cursor"]
+            and re.fullmatch(fresh.SHA, current["projection"])
+            and isinstance(events, list) and 0 < len(events) == current["revision"] - old["revision"]
+            and len(events) <= min(delta[key] for key in limits), "incomplete or stale history")
+    return events, dict(viewer=viewer, cursor=current["cursor"], revision=current["revision"])
+
+
+def collect_overwatch(saved):
+    # Core expires old cursors before the end of the round. Read each player's
+    # deltas while play is paused. Keep private events only in this process.
+    session, baseline = validate_receipt(saved, fixed=True, draw=False, pair=True)
+    parts = {player: ([], baseline[player]) for player in PLAYERS}
+    for actor, prompt in ((B, "A's unanswered Fire Overwatch in round one"),
+                          (A, "the final verification stop")):
+        for viewer in PLAYERS:
+            prior, start = parts[viewer]
+            events, anchor = viewer_delta(session, start)
+            offer = events[-1]
+            require(offer["event_type"] == "decision_requested" and fields(offer["payload"],
+                    dict(actor_id=actor, decision_type=REACTION)), "expected unanswered Fire Overwatch")
+            parts[viewer] = (prior + events, anchor)
+        input(f"Both views captured. Continue play, then press Enter at {prompt}. ")
+    return parts
+
+
+def viewer_stream(session, old, current, lengths):
+    prior, start = old.get("prior_events", ([], old))
+    tail, _ = viewer_delta(session, start, current)
+    events = prior + tail
+    require(len(events) in lengths and len(events) == current["revision"] - old["revision"],
+            "incomplete or stale history")
     seen = set()
 
     def unique(key, family):
@@ -1192,7 +1225,7 @@ def validate_receipt(saved, *, fixed, draw, pair=False):
     return session, baseline
 
 
-def verify(saved, count, *, fixed=False, pair_stop=None):
+def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     pair = pair_stop is not None
     require(type(count) is int, "invalid receipt")
     if pair:
@@ -1206,6 +1239,8 @@ def verify(saved, count, *, fixed=False, pair_stop=None):
     orders = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
+        if checkpoints is not None:
+            old = dict(old, prior_events=checkpoints[viewer])
         row, pending, groups = snapshot(session, viewer, count, fixed=fixed, pair=pair)
         if pair:
             require(row["first_group"] == pair_stops[pair_stop][0], "wrong Fixed pair deployment layout")
@@ -1486,7 +1521,8 @@ def run(argv):
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
             if argv[0] in PAIR_ROUND_STOPS:
-                verify(json.loads(path.read_bytes()), 16, pair_stop=argv[0])
+                saved = json.loads(path.read_bytes())
+                verify(saved, 16, pair_stop=argv[0], checkpoints=collect_overwatch(saved))
                 print(f"PASS - P5-PAIR-ROUND495 both histories confirm A's holds ({PAIR_ROUND_STOPS[argv[0]][2]}), "
                       "B's Scout hold, two free Fire Overwatch declines, both skipped Shooting phases, "
                       "empty Charge and Fight phases, four Fixed cards, no draw, 13 unchanged poses, "

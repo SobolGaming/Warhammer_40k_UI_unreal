@@ -199,11 +199,11 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5pairround495-client-executable
 13. Choose Remain Stationary once. Verify HTTP 200, 13 unchanged placements and the reserve intact. Check A’s two remaining units and B’s waiting view. Return to A.
 14. Select the vehicle in Strategic Reserves. Check that it has no position and only Remain Stationary is available. Hand off and verify B waits. Return to A, refresh and choose Remain Stationary once. Require HTTP 200 and a single remaining unit, Deep Strike.
 15. Select Deep Strike explicitly. Check that only Remain Stationary is available. Use it once. Require HTTP 200, 1 CP and 0 VP each, 13 placed and one still in reserve. Verify A’s turn continues and B has an unanswered Fire Overwatch decision. Refresh and hand off to check both views. Only B can decline. Continue below.
-16. After a fresh handoff to B, refresh and decline Fire Overwatch once. Check HTTP 200. Keep all four public Fixed cards, 1 CP and 0 VP each. Hand off to A and verify End Shooting covers both eligible units. Do not fire.
+16. Before B answers Fire Overwatch, start the matching [history command](#checkpoints-for-both-runs) in terminal 3. Wait for the first prompt. Leave the verifier running. After a fresh handoff to B, refresh and decline Fire Overwatch once. Check HTTP 200. Keep all four public Fixed cards, 1 CP and 0 VP each. Hand off to A and verify End Shooting covers both eligible units. Do not fire.
 17. Use End Shooting once as A. Check HTTP 200. Expect B’s turn in round one, 2 CP and 0 VP each and A waiting. Hand off to B. Refresh and verify B can select only the Scouts.
-18. Select B’s Scouts. Check HTTP 200. Hand off to A and back, then refresh. Use Remain Stationary as B. Check HTTP 200, 13 unchanged poses, one reserve and A’s Fire Overwatch offer.
+18. Select B’s Scouts. Check HTTP 200. Hand off to A and back, then refresh. Use Remain Stationary as B. Check HTTP 200, 13 unchanged poses, one reserve and A’s Fire Overwatch offer. Before A answers Fire Overwatch, press Enter once in terminal 3. Wait for the second prompt.
 19. Hand off to A. Check that only A can decline. Decline once, verify HTTP 200, then hand off to B. Only B may end Shooting. Verify a single eligible unit would be skipped, then use End Shooting once. Check HTTP 200.
-20. Verify round two in both views through refresh and a return handoff. Expect A active, 3 CP and 0 VP each, unchanged board and missions. Leave Movement unanswered. No action or draw button should be available. Finish with the V2 history and cleanup instructions.
+20. Verify round two in both views through refresh and a return handoff. Expect A active, 3 CP and 0 VP each, unchanged board and missions. Leave Movement unanswered. No action or draw button should be available. Finish with V2 step 5.
 
 ## P5-PAIR-ROUND495-V2 — Play after Deep Strike deploys first
 
@@ -229,7 +229,11 @@ if ($LASTEXITCODE) { throw 'Check deployment before passing.' }
 
 3. Repeat steps 8–13. Select Deep Strike second. Refresh as A, hand off to B and back, then verify that only Remain Stationary is offered. Use it once and check HTTP 200. Verify that only the reserve vehicle remains to select.
 4. Select the vehicle. Check that no position or Ingress option appears. Use Remain Stationary once. Require the same end state and handoffs as step 15. Both players must still have their original Fixed cards. Complete steps 16–20 exactly as in V1.
-5. For either run, close the client. Keep the server running. Verify the player histories in terminal 3 with the single matching command. For V1 use the first command below. For V2 use the second. Then check the service and press Enter in terminal 1 to stop the host.
+5. At the final stop, leave the decision unanswered and close the client. Press Enter a second time in terminal 3. Require a PASS for both histories. Check the service, then press Enter in terminal 1 to stop the host.
+
+### Checkpoints for both runs
+
+Use one matching command below, starting **before B declines Fire Overwatch in round one**. Core discards old cursors. The verifier keeps each player’s events in memory, reading them separately at B’s offer, at A’s offer and at the final stop. Wait for each prompt before continuing. If it exits early, discard the game and restart on a fresh host.
 
 **V1 only**
 

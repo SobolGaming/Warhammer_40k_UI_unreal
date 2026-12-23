@@ -469,6 +469,54 @@ class PairRound495(unittest.TestCase):
                 self.verify()
             self.stage()
 
+    def watch(self):
+        # Model the real service's 128-event cursor lifetime. Every read must
+        # start at this player's last cursor, including the final segment.
+        pages = {}
+        for player, (_, _, delta) in self.responses.items():
+            events = delta["events"]
+            cuts = [k + 1 for k, item in enumerate(events) if item["event_type"] == "decision_requested"
+                    and item["payload"]["decision_type"] == probe.REACTION]
+            self.assertEqual(len(cuts), 2)
+            cursor, lo = delta["supplied_cursor"], 0
+            for index, hi in enumerate([*cuts, len(events)]):
+                revision = delta["from_revision"] + hi
+                page = dict(delta, events=events[lo:hi], from_revision=delta["from_revision"] + lo,
+                            to_revision=revision, supplied_cursor=cursor, revision_retention_limit=128)
+                if hi != len(events):
+                    page.update(next_cursor=f"{revision:064d}", projection_state_hash=f"{revision:064x}")
+                self.assertLessEqual(hi - lo, 128)
+                pages[player, index] = page
+                lo, cursor = hi, page["next_cursor"]
+
+        def get(player, path):
+            if "/events?" not in path:
+                return self.get(player, path)
+            page = pages[player, enter.call_count]
+            self.assertEqual(path, f"/sessions/{first.SESSION}/events?cursor={page['supplied_cursor']}&limit=500")
+            return page
+
+        enter = self.enterContext(patch("builtins.input", return_value=""))
+        self.enterContext(patch.object(probe.fresh, "get", side_effect=get))
+        return pages, enter
+
+    def test_each_pause_requires_both_chained_cursors_and_unanswered_reactions(self):
+        pages, enter = self.watch()
+        for player in (A, B):
+            for index, change in ((0, dict(resync_required=True)), (0, dict(revision_retention_limit=10)),
+                                  (1, dict(from_revision=0)), (1, dict(has_more=True)), (2, dict(next_cursor=""))):
+                enter.reset_mock()
+                with self.subTest(player=player, index=index, change=change), patch.dict(pages[player, index], change):
+                    with self.assertRaises(SystemExit):
+                        probe.verify(self.saved, 16, pair_stop=SCOUT_FIRST, checkpoints=probe.collect_overwatch(self.saved))
+            enter.reset_mock()
+            with patch.dict(pages[player, 1]["events"][-1]["payload"], actor_id=B), self.assertRaises(SystemExit):
+                probe.collect_overwatch(self.saved)
+            enter.reset_mock()
+            duplicate = pages[player, 0]["events"][0]["event_id"]
+            with patch.dict(pages[player, 2]["events"][0], event_id=duplicate), self.assertRaises(SystemExit):
+                probe.verify(self.saved, 16, pair_stop=SCOUT_FIRST, checkpoints=probe.collect_overwatch(self.saved))
+
     def test_cli_preserves_pair_receipt_and_keeps_identifiers_private(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.dict(probe.run.__globals__, LOCAL=root))
@@ -480,7 +528,10 @@ class PairRound495(unittest.TestCase):
             probe.run(["--prepare-pair", str(path)])
             original = path.read_bytes()
             self.stage(deep)
+            _, enter = self.watch()
             probe.run([mode, str(path)])
+            self.assertEqual(enter.call_count, 2)
+            enter.reset_mock()
             with self.assertRaises(SystemExit):
                 probe.run([pair.DEEP_FIRST if deep else pair.SCOUT_FIRST, str(path)])
             self.assertEqual(path.read_bytes(), original)
