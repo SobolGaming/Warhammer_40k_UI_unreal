@@ -37,6 +37,7 @@
 #include "Framework/Application/SlateUser.h"
 #include "HAL/PlatformMisc.h"
 #include "InputCoreTypes.h"
+#include "Layout/WidgetPath.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
@@ -398,6 +399,58 @@ FString Player(const FString& Id)
 }
 }
 
+// A focus cue inside the existing padding leaves every hit target in place.
+class SLiveSessionButton final : public SButton
+{
+public:
+    void Construct(const FArguments& InArgs)
+    {
+        SButton::Construct(InArgs);
+        SetCanTick(false);
+    }
+
+    virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Cull,
+        FSlateWindowElementList& Elements, int32 LayerId, const FWidgetStyle& PaintStyle, bool bParentEnabled) const override
+    {
+        const int32 Last = SButton::OnPaint(Args, Geometry, Cull, Elements, LayerId, PaintStyle, bParentEnabled);
+        if (!ShouldBeEnabled(bParentEnabled) || HasAnyUserFocus().Get(EFocusCause::SetDirectly) != EFocusCause::Navigation)
+        { return Last; }
+
+        const FVector2f Inset(2.f, 2.f);
+        const FVector2f Size = Geometry.GetLocalSize();
+        if (Size.X <= 4.f || Size.Y <= 4.f) { return Last; }
+        FSlateDrawElement::MakeGeometryOutline(Elements, Last + 1,
+            Geometry.ToPaintGeometry(Size - 2.f * Inset, FSlateLayoutTransform(Inset)),
+            LiveHud::Brass, ESlateDrawEffect::None, false, 2.f);
+        return Last + 1;
+    }
+};
+
+template <>
+struct TWidgetTypeTraits<SLiveSessionButton> : TWidgetTypeTraits<SButton> {};
+
+class SLiveSessionScrollBox final : public SScrollBox
+{
+public:
+    void RevealNavigation(const FWidgetPath& Path)
+    {
+        const auto Box = Path.FindArrangedWidget(AsShared());
+        if (!Box) { return; }
+        const auto Target = Path.GetLastWidget();
+        if (!Target->IsEnabled() || !Target->SupportsKeyboardFocus()) { return; }
+
+        // Only use the current subtree. A refresh can replace the buttons at the same revision.
+        auto Parent = Target->GetParentWidget();
+        while (Parent && Parent.Get() != this) { Parent = Parent->GetParentWidget(); }
+        if (!Parent) { return; }
+        // Use the arranged geometry now. Never queue an old button for the next viewer.
+        InternalScrollDescendantIntoView(Box->Geometry, Target, false, EDescendantScrollDestination::IntoView, 4.f);
+    }
+};
+
+template <>
+struct TWidgetTypeTraits<SLiveSessionScrollBox> : TWidgetTypeTraits<SScrollBox> {};
+
 class SLiveCorePanel : public SCompoundWidget
 {
 public:
@@ -419,7 +472,7 @@ public:
     TSharedPtr<SScrollBox> OrdersScroll;
     TSharedPtr<SScrollBox> RosterScroll;
     TSharedPtr<SScrollBox> IntelScroll;
-    TSharedPtr<SScrollBox> SessionScroll;
+    TSharedPtr<SLiveSessionScrollBox> SessionScroll;
     FLiveCoreWarlordReview ReviewingWarlords;
     TSharedPtr<SVerticalBox> WarlordControls;
     uint64 WarlordVersion = 0;
@@ -1395,6 +1448,14 @@ public:
             !State().bCanReconcile && !State().bDisplayDeclineSnapshot;
     }
 
+    virtual void OnFocusChanging(const FWeakWidgetPath& Previous, const FWidgetPath& Next, const FFocusEvent& Event) override
+    {
+        SCompoundWidget::OnFocusChanging(Previous, Next, Event);
+        // Slate routes Tab and Shift+Tab. Mouse clicks and direct focus transfers must not move the form.
+        if (Event.GetCause() == EFocusCause::Navigation && SessionScroll && CanChangePreferences(SessionControlVersion))
+        { SessionScroll->RevealNavigation(Next); }
+    }
+
     FReply ChangePreference(EPreferenceAction Action, uint64 Version)
     {
         if (!CanChangePreferences(Version) ||
@@ -1499,7 +1560,7 @@ public:
             { continue; }
             TSharedPtr<SButton> Control;
             PreferenceControls->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SAssignNew(Control, SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+            [SAssignNew(Control, SLiveSessionButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
                 .IsEnabled_Lambda([WeakPanel, Action, Version = SessionControlVersion]()
                 {
                     const auto Pinned = WeakPanel.Pin();
@@ -1568,7 +1629,7 @@ public:
                 })];
         }
         ZoneChoices->AddSlot().FillWidth(1).Padding(3, 0)
-        [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+        [SNew(SLiveSessionButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
             .OnClicked(this, &SLiveCorePanel::ToggleZones, SessionControlVersion)
             .IsEnabled_Lambda([WeakPanel, Version = SessionControlVersion]()
             {
@@ -1589,7 +1650,7 @@ public:
         for (int32 Inches : {0, 1, 5})
         {
             GridChoices->AddSlot().FillWidth(1).Padding(3, 0)
-            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+            [SNew(SLiveSessionButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
                 .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, SessionControlVersion)
                 [SNew(STextBlock).Font(Font(11, true))
                     .Text(FText::FromString(Inches ? FString::Printf(TEXT("%d in"), Inches) : FString(TEXT("Off"))))
@@ -2135,7 +2196,7 @@ public:
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SAssignNew(RosterUnits, SVerticalBox)]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[RosterText()]]
                 + SOverlay::Slot()
-                [SAssignNew(SessionScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                [SAssignNew(SessionScroll, SLiveSessionScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                     .Visibility_Lambda([this]() { return Visible(!State().bHasSession || Page == EPage::Session); })
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SAssignNew(WarlordControls, SVerticalBox)]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[SessionForm()]]]]];
@@ -4172,6 +4233,89 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Panel.ChangePreference(EPreference::ExportArcade, Version);
     TestTrue(TEXT("Rebuild retires import feedback and both old callbacks without file access"),
         Reads == 4 && Exports == 3 && !Panel.ArcadeResult);
+    // Exercise the actual nested Session form without opening a window or taking system focus.
+    // The fake Arcade callbacks add Import and Export. Automated runs have no local Save button.
+    {
+        const auto Scroll = Panel.SessionScroll;
+        const auto Area = FGeometry::MakeRoot(FVector2f(308.f, 104.f), FSlateLayoutTransform(1.25f));
+        const auto LayoutForm = [&]()
+        {
+            Scroll->SlatePrepass(Area.GetAccumulatedLayoutTransform().GetScale());
+            Scroll->Tick(Area, 0.0, 1.f / 60.f);
+            Scroll->SlatePrepass(Area.GetAccumulatedLayoutTransform().GetScale());
+        };
+        LayoutForm();
+        TArray<TSharedRef<SWidget>> Buttons;
+        FChildren* Rows = Panel.PreferenceControls->GetChildren();
+        for (int32 Index = 0; Index < Rows->Num(); ++Index)
+        {
+            const auto Row = Rows->GetChildAt(Index);
+            if (Row->SupportsKeyboardFocus()) { Buttons.Add(Row); }
+        }
+        if (!TestEqual(TEXT("Five keyboard targets, no Save in automation"), Buttons.Num(), 5)) { return false; }
+        const auto PathTo = [&](const TSharedRef<SWidget>& Target)
+        {
+            FWidgetPath Path;
+            Path.Widgets.AddWidget(FArrangedWidget(Scroll.ToSharedRef(), Area));
+            if (!Path.ExtendPathTo(FWidgetMatcher(Target))) { AddError(TEXT("Missing Session control")); }
+            return Path;
+        };
+        const auto Navigate = [&](const FWidgetPath& Path, EFocusCause Cause)
+        {
+            Panel.OnFocusChanging(FWeakWidgetPath(), Path, FFocusEvent(Cause, 0));
+            LayoutForm();
+        };
+        const auto InView = [&](const TSharedRef<SWidget>& Button)
+        {
+            const auto Path = PathTo(Button);
+            const auto& Bounds = Path.Widgets.Last().Geometry;
+            const float Y = Area.AbsoluteToLocal(Bounds.GetAbsolutePosition()).Y;
+            return Path.GetLastWidget() == Button && Y >= 0.f && Y + Bounds.GetLocalSize().Y <= Area.GetLocalSize().Y;
+        };
+        const auto ExportPath = PathTo(Buttons.Last());
+        TestFalse(TEXT("Export begins below the fold"), InView(Buttons.Last()));
+        Navigate(ExportPath, EFocusCause::Mouse);
+        Navigate(ExportPath, EFocusCause::SetDirectly);
+        View.bHandoffPending = true;
+        Navigate(ExportPath, EFocusCause::Navigation);
+        View.bHandoffPending = false;
+        LayoutForm();
+        TestEqual(TEXT("Pointer, direct focus and handoff never scroll"), Scroll->GetScrollOffset(), 0.f);
+
+        for (const EUINavigation Direction : {EUINavigation::Next, EUINavigation::Previous})
+        {
+            const int32 Step = Direction == EUINavigation::Next ? 1 : -1;
+            int32 Index = Step > 0 ? 0 : Buttons.Num() - 1;
+            Navigate(PathTo(Buttons[Index]), EFocusCause::Navigation);
+            TestTrue(TEXT("Initial control is fully visible"), InView(Buttons[Index]));
+            for (; Buttons.IsValidIndex(Index + Step); Index += Step)
+            {
+                auto Path = PathTo(Buttons[Index]);
+                if (!TestTrue(TEXT("Slate reaches the next enabled preference"),
+                    Path.Widgets.Num() >= 2 && Path.MoveFocus(Path.Widgets.Num() - 2, Direction) &&
+                    Path.GetLastWidget() == Buttons[Index + Step])) { return false; }
+                Navigate(Path, EFocusCause::Navigation);
+                TestTrue(TEXT("Entire button is visible after traversal"), InView(Buttons[Index + Step]));
+            }
+        }
+        const float Before = Scroll->GetScrollOffset();
+        Navigate(PathTo(Buttons[0]), EFocusCause::Navigation);
+        TestEqual(TEXT("An already visible button stays still"), Scroll->GetScrollOffset(), Before);
+        Buttons[1]->SetEnabled(false);
+        LayoutForm();
+        auto FromPhase = PathTo(Buttons[0]);
+        TestTrue(TEXT("Slate skips the disabled overlap switch"),
+            FromPhase.Widgets.Num() >= 2 && FromPhase.MoveFocus(FromPhase.Widgets.Num() - 2, EUINavigation::Next) &&
+            FromPhase.GetLastWidget() == Buttons[2]);
+        Panel.RefreshSessionControls();
+        Scroll->ScrollToStart();
+        LayoutForm();
+        Navigate(ExportPath, EFocusCause::Navigation);
+        TestEqual(TEXT("A retired focus path cannot scroll its replacement"), Scroll->GetScrollOffset(), 0.f);
+        TestTrue(TEXT("Traversal never activates a control or sends a request"),
+            Reads == 4 && Exports == 3 && Requests == 0 && !Panel.ArcadeResult && !Prefs.bShowPhase &&
+            !Prefs.bCycleOverlappingBases && Local.PreferenceStore.Status() == Warhammer::LiveCore::EPreferenceFileStatus::Disabled);
+    }
     Panel.ChangePreference(EPreference::Reset, Version);
     TestTrue(TEXT("Rebuild retains both settings and expires the old reset"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases);
     Panel.ChangePreference(EPreference::ExportArcade, Panel.SessionControlVersion);
