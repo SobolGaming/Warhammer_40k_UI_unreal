@@ -29,6 +29,16 @@ Select and hold Deep Strike and the reserved vehicle separately in either order.
 Use --verify-tactical-holds with A's original --prepare-draw receipt before B
 answers Fire Overwatch.
 
+For a mixed game with a Normal Move, use A's original --prepare-fixed receipt
+from before the four passes or --prepare-draw from before A's draw and keeps.
+Complete the same Command choices above. Move A's Scouts as described below
+and hold both other units separately. For Scouts deployed first, correct the
+recorded detour, hold vehicle then Deep Strike and use
+--verify-fixed-normal-holds-scout-first or --verify-tactical-normal-holds-scout-first.
+For Deep Strike deployed first, move directly, hold Deep Strike then vehicle
+and use --verify-fixed-normal-holds-deep-first or --verify-tactical-normal-holds-deep-first.
+Choose the mode matching A's missions. Leave B's first Fire Overwatch unanswered.
+
 For P4-PAIR495 choose Fixed (Assassination and Bring It Down) for both
 players. Use --prepare-pair before A passes redeployment. Complete both
 passes and both prebattle choices. Select and hold each unit separately,
@@ -152,6 +162,11 @@ PAIR_NORMAL_HOLDS_STOPS = {
         SCOUT[A], [SCOUT[A], VEHICLE, DEEP], "one rejected detour, corrected move, vehicle then Deep Strike"),
     "--verify-pair-normal-holds-deep-first": (
         DEEP, [SCOUT[A], DEEP, VEHICLE], "one direct move, Deep Strike then vehicle"),
+}
+MIXED_MOVE_STOPS = {
+    f"--verify-{profile}-normal-holds-{layout}-first": (
+        profile == "fixed", *PAIR_NORMAL_HOLDS_STOPS[f"--verify-pair-normal-holds-{layout}-first"])
+    for profile in ("fixed", "tactical") for layout in ("scout", "deep")
 }
 PAIR_NORMAL_ROUND_STOPS = {
     "--verify-pair-normal-round-scout-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-scout-first"],
@@ -531,8 +546,13 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     row.update(board=poses, decision=digest(request))
-    if pair and battle:
+    if (pair or normal) and battle:
         row["first_group"] = first_group
+    if normal and not pair:
+        limits = {key: data[key] for key in ("retention_limit", "revision_retention_limit")}
+        require(index == 10 and fixed != draw and draw == keep and meta["last_activity_at"] is None
+                and all(type(limit) is int and limit > 0 for limit in limits.values()), "wrong mixed Movement stop")
+        row["limits"] = limits
     if battle:
         row["cp"] = view["public_command_point_ledgers"]
         row["turn"] = view["primary_rules_unit_turn_start_snapshots"]
@@ -603,9 +623,10 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
     board_interaction = dict(request_id=request["request_id"], selected_or_acting_entity_ids=selected,
                              legal_candidate_refs=refs)
-    if tactical_holds or pair:
+    strict_board = tactical_holds or pair or normal
+    if strict_board:
         board_interaction.update(measurement_overlays=[], path_overlays=[])
-    compare_board = matches if tactical_holds or pair else fields
+    compare_board = matches if strict_board else fields
     require(matches(meta["lifecycle_status"], status)
             and matches(pending, dict(request, schema_version="decision-request-view-v6-viewer-identities",
                         is_parameterized=reaction, interaction=interaction))
@@ -2090,14 +2111,8 @@ def free_declines(take, unique, turn, active):
             "wrong replacement decline")
 
 
-def keep_history(session, old, row, pending, owner, groups, *, holds=False):
-    # Twenty common events, up to seven three-event mission decisions,
-    # one mandatory shuffle and A's private Command scoring checkpoint.
-    # Each Movement answer adds a record, effect and new request. The final
-    # hold also completes Move Units and opens the end-phase reaction.
-    extra = 6 * 3 + 4 if holds else 0
-    stream, take, unique, turn, initial, change = draw_start(session, old, row, owner, range(20 + extra, 44 + extra))
-    viewer, active = old["viewer"], row["active"]
+def kept_command(take, unique, turn, initial, change, row):
+    viewer, active, owner = row["viewer"], row["active"], turn["player_id"]
     projected, objective = kept_choices(take, unique, turn, active, initial, change, viewer)
     require(digest(row["hand"]) == digest(projected), "changed hand or leaked mission selection")
     free_declines(take, unique, turn, active)
@@ -2114,14 +2129,69 @@ def keep_history(session, old, row, pending, owner, groups, *, holds=False):
     require(digest(take("battle_phase_completed")) == digest(transition), "wrong Command completion")
     start_window(take, unique, scope, "movement")
     require(digest(take("movement_phase_entered")) == digest(dict(scope, phase="movement")), "wrong Movement entry")
-    following = take("decision_requested")
+    return take("decision_requested"), objective
+
+
+def keep_history(session, old, row, pending, owner, groups, *, holds=False):
+    # Twenty common events, up to seven three-event mission decisions,
+    # one mandatory shuffle and A's private Command scoring checkpoint.
+    # Each Movement answer adds a record, effect and new request. The final
+    # hold also completes Move Units and opens the end-phase reaction.
+    extra = 6 * 3 + 4 if holds else 0
+    stream, take, unique, turn, initial, change = draw_start(session, old, row, owner, range(20 + extra, 44 + extra))
+    following, objective = kept_command(take, unique, turn, initial, change, row)
     selections = []
     if holds:
-        following, selections, _ = movement_history(take, unique, game, groups, following, 6)
+        following, selections, _ = movement_history(take, unique, turn["game_id"], groups, following, 6)
     unique(pending["request_id"], "request")
     require(digest(following) == digest(pending) and next(stream, None) is None,
             "wrong or answered Movement request")
-    return tuple(initial), tuple(active), objective, tuple(selections)
+    return tuple(initial), tuple(row["active"]), objective, tuple(selections)
+
+
+def mixed_move_history(session, old, row, pending, groups, *, fixed, order):
+    # Each opening and the six Movement choices fit in a single retained
+    # page. Keep one alias set for this viewer across the Command boundary.
+    game = session.removeprefix("session-")
+    lengths = range(1, min(128, *row["limits"].values()) + 1)
+    if fixed:
+        stream, take, unique = viewer_stream(session, old, row, lengths)
+        request = setup_history(take, unique, game, old, row, groups, 4, fixed=True, full_round=True)
+        public_draw = ()
+    else:
+        stream, take, unique, turn, initial, change = draw_start(session, old, row, A, lengths)
+        request, objective = kept_command(take, unique, turn, initial, change, row)
+        public_draw = (tuple(initial), tuple(row["active"]), objective)
+    following, selected, _ = movement_history(take, unique, game, groups, request, 2 * len(order),
+                                              normal_first_group=row["first_group"])
+    require(selected == order, "wrong mixed Movement order")
+    unique(pending["request_id"], "request")
+    require(digest(following) == digest(pending) and next(stream, None) is None, "wrong or answered Fire Overwatch")
+    return public_draw
+
+
+def verify_mixed_move(saved, mode):
+    require(mode in MIXED_MOVE_STOPS, "wrong mixed Movement mode")
+    fixed, first, order, _ = MIXED_MOVE_STOPS[mode]
+    session, baseline = validate_receipt(saved, fixed=fixed, draw=not fixed)
+    turn = dict(game_id=session.removeprefix("session-"), active_player_id=A, battle_round=1)
+    observed = {}
+    for viewer in PLAYERS:
+        old = baseline[viewer]
+        row, pending, groups = snapshot(session, viewer, 10, fixed=fixed, draw=not fixed, keep=not fixed, normal=True)
+        require(row["first_group"] == first, "wrong mixed deployment layout")
+        require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
+                and row["projection"] != old["projection"] and (fixed or row["unchanged"] == old["unchanged"])
+                and all(row[k] == old[k] for k in ("board", "rules", "source")), "stale or changed mixed game")
+        pair_turns(old, row, turn)
+        draw = mixed_move_history(session, old, row, pending, groups, fixed=fixed, order=order)
+        memberships = row["turn"][0]["rules_unit_memberships"]
+        require(isinstance(memberships, list)
+                and sorted(unit["rules_unit_instance_id"] for unit in memberships) == sorted(groups),
+                "wrong mixed turn-start units")
+        # Viewer aliases, private card choices and cursors stay local to this history.
+        observed[viewer] = dict(draw=draw, memberships=stationary_rows(memberships, groups, changed=None), cp=row["cp"])
+    require(matches(observed[A], observed[B]), "players disagree on public draw, turn or points")
 
 
 def verify_draw(saved, *, fixed=True, keep=False, holds=False):
@@ -2151,7 +2221,7 @@ def run(argv):
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
-                 *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS)
+                 *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -2170,6 +2240,15 @@ def run(argv):
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+            if argv[0] in MIXED_MOVE_STOPS:
+                verify_mixed_move(json.loads(path.read_bytes()), argv[0])
+                fixed, _, _, route = MIXED_MOVE_STOPS[argv[0]]
+                opening = ("A Fixed, B Tactical and four passes" if fixed else
+                           "A Tactical, B Fixed, two retained cards and both free declines")
+                print(f"PASS - both histories confirm {opening}, A's Scout Normal Move and two holds ({route}), "
+                      "five verified Scout paths, eight unchanged poses, the reserved vehicle, two Fixed cards, "
+                      "1 CP and 0 VP each and B's unanswered Fire Overwatch.")
+                return
             if argv[0] in PAIR_NORMAL_STOPS:
                 verify(json.loads(path.read_bytes()), 6, pair_stop=argv[0])
                 motion = "1 inch along -X" if PAIR_NORMAL_STOPS[argv[0]][0] == DEEP else "4 inches along +X"

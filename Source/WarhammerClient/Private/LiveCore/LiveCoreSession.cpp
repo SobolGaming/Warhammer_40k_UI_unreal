@@ -14919,9 +14919,13 @@ static bool MovementActions(const FObject& View, const FObject& Request, const F
 
 static bool SupportsNormal(const FLiveCoreScoutDelivery& Delivery)
 {
+    // Both viewers can inspect a pending move. The actor's retained Tactical
+    // hand is required for submission, never copied to the waiting player.
     return Delivery.Turn && Delivery.Turn->Round == 1 &&
-        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
-        Exact(Delivery.Actor, TEXT("player-a")) && Exact(Delivery.Unit, Squad) && !Delivery.MovementHand;
+        (Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth ||
+            Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForA ||
+            Delivery.FixedPair == EOpeningFixedPair::BringItDownCleanseForB) &&
+        Exact(Delivery.Actor, TEXT("player-a")) && Exact(Delivery.Unit, Squad);
 }
 
 // Keep every public board field except the five Scout poses. Their starts
@@ -15635,19 +15639,21 @@ static FString CardsDigest(const FObject& View)
 }
 
 // During local handoff the current public Movement request is the same
-// for both players. Bind public units and poses, never viewer-scoped request
+// for both players. Bind public bounds, units and poses, never viewer-scoped request
 // aliases, result IDs, proposal handles or private Command choices.
 static FString TacticalStep(const FObject& View, const FObject& Models)
 {
     if (IsString(View, TEXT("current_battle_phase"), TEXT("command"))) { return TEXT("command"); }
     const auto Request = Object(View, TEXT("pending_decision"));
-    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Battlefield = Object(View, TEXT("battlefield_view"));
+    const auto Board = Object(Battlefield, TEXT("interaction"));
     auto Step = MakeShared<FJsonObject>();
+    Step->SetObjectField(TEXT("bounds"), Object(Battlefield, TEXT("bounds")));
     Step->SetField(TEXT("decision_type"), Field(Request, TEXT("decision_type")));
     Step->SetField(TEXT("actor_id"), Field(Request, TEXT("actor_id")));
     if (IsString(Request, TEXT("decision_type"), Movement))
     { Step->SetField(TEXT("units"), Field(Board, TEXT("legal_candidate_refs"))); }
-    else if (IsString(Request, TEXT("decision_type"), MovementAction))
+    else if (IsString(Request, TEXT("decision_type"), MovementAction) || IsString(Request, TEXT("decision_type"), MovementPath))
     { Step->SetField(TEXT("selected"), Field(Board, TEXT("selected_or_acting_entity_ids"))); }
     Step->SetObjectField(TEXT("models"), Models);
     return OfferDigest(Step);
@@ -15715,11 +15721,13 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
     {
         const bool bPlayerB = Exact(Owner, TEXT("player-b"));
         if (!CompletedHand(Hand, State)) { return false; }
-        if (bParameterized) { return !bPlayerB && OpeningReaction(View, Request, State, Delivery); }
+        const bool bPath = bParameterized && IsString(Request, TEXT("decision_type"), MovementPath);
+        if (bParameterized && !bPath) { return !bPlayerB && OpeningReaction(View, Request, State, Delivery); }
+        if (!IsString(Request, TEXT("actor_id"), *Owner)) { return false; }
         const auto Payload = Object(Request, TEXT("payload"));
-        if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("actor_id"), *Owner) ||
+        if (!bPath && (!Null(View, TEXT("pending_proposal")) ||
             !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("phase"), TEXT("movement")) ||
-            !MatchesInteger(Payload, TEXT("battle_round"), 1)) { return false; }
+            !MatchesInteger(Payload, TEXT("battle_round"), 1))) { return false; }
         if (!bPlayerB)
         {
             if (Exact(State.ViewerPlayerId, Owner))
@@ -15731,9 +15739,10 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
                 if (Held->CardsDigest.IsEmpty()) { return false; }
                 Delivery->MovementHand = Held;
             }
+            if (bPath) { return OpeningNormal(View, Request, Models, Board, State, Delivery); }
             return OpeningMovement(View, Models, Request, Board, Options, Game, State, Delivery);
         }
-        return MovementStop(View, Request, Board, Models, Options, State, *Delivery, Owner);
+        return !bPath && MovementStop(View, Request, Board, Models, Options, State, *Delivery, Owner);
     }
     if (bParameterized || !Null(View, TEXT("pending_proposal")) ||
         !IsString(View, TEXT("current_battle_phase"), TEXT("command")) ||
@@ -15851,6 +15860,8 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     }
     const bool bDrawB = !bDrawA && IsString(Request, TEXT("decision_type"), Draw);
     const bool bDraw = bDrawA || bDrawB;
+    const bool bFixedA = !bTurnB && Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDownForA;
+    if (bFixedA && !OpeningCards(View, State, Delivery->FixedPair, 1)) { return false; }
     const bool bRoundTwo = bPair && MatchesInteger(View, TEXT("battle_round"), 2);
     const bool bArrival = bRoundTwo && bParameterized && IsString(Request, TEXT("decision_type"), ReservePlacement);
     if (bPair && (bDraw || (bRoundTwo && (bTurnB ||
@@ -15868,7 +15879,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     if (bParameterized)
     {
         if (bArrival) { return OpeningArrival(View, Request, Models, Board, State, Delivery); }
-        if (bPair && !bTurnB && IsString(Request, TEXT("decision_type"), MovementPath))
+        if ((bPair || bFixedA) && !bTurnB && IsString(Request, TEXT("decision_type"), MovementPath))
         { return OpeningNormal(View, Request, Models, Board, State, Delivery); }
         return !bDraw && (bPair || RevealedTactical(View, TEXT("player-b"))) &&
             OpeningReaction(View, Request, State, Delivery);
@@ -16196,7 +16207,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     return true;
 }
 
-// During the both-Fixed route these fields are public for either viewer.
+// While Fixed A is playing these fields are public for either viewer.
 // Compare the visible step, bounds and models, never request aliases, reactions'
 // proposal identities, projection hashes or revisions across players.
 static FString FixedStep(const FObject& View, const FObject& Models)
@@ -16399,6 +16410,17 @@ static bool CurrentShooting(const FLiveCoreState& State, const FLiveCoreScoutDel
         (Delivery.PlacedRound || MatchesShooters(Row.SkippedShootingUnitIds, Exact(Delivery.Actor, TEXT("player-b"))));
 }
 
+static bool CurrentMovementHand(const FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery)
+{
+    if (Delivery.FixedPair == EOpeningFixedPair::BringItDownCleanseForB)
+    {
+        return Delivery.MovementHand && SupportsDraw(Delivery.FixedPair, Delivery.Actor) &&
+            Exact(State.OpeningTacticalOwner, Delivery.Actor) && Exact(State.MissionSummary, TEXT("tactical")) &&
+            DisplayedHandMatches(State, *Delivery.MovementHand);
+    }
+    return !Delivery.MovementHand && State.OpeningTacticalOwner.IsEmpty() && State.TacticalCards.IsEmpty();
+}
+
 static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery, const FLiveCoreOption& Row)
 {
     using ELocation = ELiveCoreUnitLocation;
@@ -16410,14 +16432,7 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
     const bool bVehicle = Exact(Delivery.Unit, Vehicle);
     if (State.NewOrders || State.MissionReplacement || State.Overwatch ||
         State.MovementOrder || State.RapidPlacement || State.FinalResult) { return false; }
-    if (Delivery.MovementHand)
-    {
-        if (!SupportsDraw(Delivery.FixedPair, Delivery.Actor) || !Exact(State.OpeningTacticalOwner, Delivery.Actor) ||
-            !Exact(State.MissionSummary, TEXT("tactical")) ||
-            !DisplayedHandMatches(State, *Delivery.MovementHand)) { return false; }
-    }
-    else if (Delivery.FixedPair == EOpeningFixedPair::BringItDownCleanseForB ||
-        !State.OpeningTacticalOwner.IsEmpty() || !State.TacticalCards.IsEmpty()) { return false; }
+    if (!CurrentMovementHand(State, Delivery)) { return false; }
     if (!Delivery.IsMovement() || (!bScouts && !bVehicle && !Exact(Delivery.Unit, Deep)) ||
         (bPlayerB && (!bScouts || Delivery.MovementUnitCount != 1 || State.Options.Num() != 1)) ||
         !CurrentTurn(State, Delivery) || !Exact(Delivery.RequestId, State.RequestId) ||
@@ -16430,9 +16445,9 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
     { return bIngress && bRoundTwo && bVehicle && Delivery.MovementUnitCount == 1 && !Row.OfferedUnit; }
     if (!bUnit)
     {
-        const bool bPair = SupportsNormal(Delivery);
-        return !Row.OfferedUnit && (bNormal ? bPair : Delivery.Movement == EMovement::RemainStationary) &&
-            State.Options.Num() == (bPair ? 2 : 1) && (!bPair || Delivery.MovementUnitCount == 3);
+        const bool bCanMove = SupportsNormal(Delivery);
+        return !Row.OfferedUnit && (bNormal ? bCanMove : Delivery.Movement == EMovement::RemainStationary) &&
+            State.Options.Num() == (bCanMove ? 2 : 1) && (!bCanMove || Delivery.MovementUnitCount == 3);
     }
     const int32 Count = bVehicle ? 1 : bScouts ? 5 : 3;
     const int32 Inventory = !Delivery.PlacedRound && bScouts && !bPlayerB ? 3 : bRoundTwo && !bVehicle ? 2 : State.Options.Num();
@@ -16533,7 +16548,7 @@ static bool CurrentPlacement(const FLiveCoreState& State, const FLiveCoreDeploym
                 !Offer.ArrivalMethods && !Offer.RapidPlacement && Offer.Members.Num() == 1 :
                 SupportsNormal(*Delivery) && Offer.Action == ELiveCoreGroundAction::NormalMove && Offer.Members.Num() == 5) &&
             Exact(State.Phase, TEXT("battle / movement")) && Exact(State.RequestType, bArrival ? ReservePlacement : MovementPath) &&
-            State.OpeningTacticalOwner.IsEmpty() && State.TacticalCards.IsEmpty() && !State.TacticalDraw &&
+            CurrentMovementHand(State, *Delivery) && !State.TacticalDraw &&
             !State.MovementOrder && !State.Overwatch && !State.NewOrders && !State.MissionReplacement &&
             !State.RapidPlacement && !State.FinalResult && State.BoardBoundsInches.bIsValid && State.DeploymentZones;
     }
@@ -16662,7 +16677,9 @@ static bool MatchesNormal(const FLiveCoreScoutCheckpoint& Expected, const FObjec
 {
     const auto& Sent = *Expected.Sent;
     const bool bPath = Sent.Movement == EMovement::NormalPath;
-    if (!SupportsNormal(Sent) || !State.BattleTurn || State.BattleTurn->Round != 1 ||
+    if (!SupportsNormal(Sent) || !CurrentMovementHand(State, Sent) ||
+        (Sent.MovementHand && !Exact(Sent.MovementHand->CardsDigest, CardsDigest(View))) ||
+        !State.BattleTurn || State.BattleTurn->Round != 1 ||
         !Exact(State.BattleTurn->ActorId, Sent.Actor) || !Exact(State.BattleTurn->TurnPlayerId, Sent.Actor) ||
         !Exact(State.MissionSummary, Sent.FixedMissions) || !OpeningPoints(State) ||
         !Exact(State.RequestId, Expected.NextRequestId) || Expected.Poses.Num() != (bPath ? 5 : 0)) { return false; }
@@ -17189,7 +17206,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("The revealed Tactical missions changed during handoff."); return false; }
             if (!Scout->MovementDigest.IsEmpty() && !Exact(Scout->MovementDigest, Digest))
             { OutError = TEXT("The battle projection changed within the same player checkpoint."); return false; }
-            if (Pair == EOpeningFixedPair::AssassinationBringItDownForBoth)
+            if (Pair == EOpeningFixedPair::AssassinationBringItDownForBoth ||
+                (Pair == EOpeningFixedPair::AssassinationBringItDownForA &&
+                    (IsString(P, TEXT("active_player_id"), TEXT("player-a")) || !Scout->PublicFixedStep.IsEmpty())))
             {
                 const FString PublicStep = Opening495::FixedStep(P, Models);
                 if (PublicStep.IsEmpty() || (!Scout->PublicFixedStep.IsEmpty() && !Exact(PublicStep, Scout->PublicFixedStep)))
@@ -18176,6 +18195,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
         const auto LifecycleMessage = Field(Lifecycle, TEXT("message"));
         const bool bTactical = Scout && (Scout->bDrawTwo || Scout->Keep);
+        const bool bNormalPath = Scout && Scout->Movement == FLiveCoreScoutDelivery::EMovement::NormalPath;
         if (bTactical || (Scout && Scout->MovementHand))
         {
             // A Tempting Target uses the opponent's command on the drawing player's turn.
@@ -18184,10 +18204,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 !Exact(Scout->Actor, Scout->Turn->ActorId) ||
                 ((Scout->bDrawTwo || Scout->MovementHand) && !Exact(Scout->Actor, Scout->Turn->TurnPlayerId)) ||
                 (Scout->MovementHand && (!Scout->IsMovement() || !Exact(Scout->Actor, TEXT("player-a")))) ||
-                !Exact(Scout->Actor, ExpectedViewerPlayerId) || !Exact(Operation, TEXT("submit_finite_decision")))
+                !Exact(Scout->Actor, ExpectedViewerPlayerId) ||
+                !Exact(Operation, bNormalPath ? TEXT("submit_parameterized_decision") : TEXT("submit_finite_decision")))
             { OutError = TEXT("The Tactical receipt does not match the acting player's scope."); return false; }
         }
-        const bool bNormalPath = Scout && Scout->Movement == FLiveCoreScoutDelivery::EMovement::NormalPath;
         if (Scout && Scout->Movement == FLiveCoreScoutDelivery::EMovement::VehiclePlacement &&
             Candidate.bCommitted && !Candidate.bAccepted)
         {

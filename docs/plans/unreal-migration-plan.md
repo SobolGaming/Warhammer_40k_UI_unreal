@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 780, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 783, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MIXED-NORMAL495 — Move A’s Scouts and hold the other two units with mixed missions
+
+[PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) merged at 2026-12-23 16:21:34 UTC as `52a4bd7e9547495db66d892b2b217d67cdb09385`. Branch `codex/p4-mixed-movement-495` starts there. Extend [A’s Normal Move](../development/p4-scout-normal-495.md) to the two mixed assignments below on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [two Fixed players’ game](../development/p5-fixed-result-495.md) and the earlier opt-in and default versions.
+
+### Implementation
+
+- [x] Allow A to move the five Scouts after keeping both Tactical cards against Fixed B on Bring It Down and Cleanse. Also allow the move when A takes Fixed Assassination and Bring It Down against Tactical B. Retain stationary choices and the existing restriction on A taking Bring It Down and Cleanse.
+- [x] Bind the five starts, path review and resulting positions to the current player, missions and proposal. Keep Tactical choices private. After a recorded path rejection, show HTTP 422 and the reason, require a fresh proposal and review, and preserve exact-command recovery.
+- [x] Allow A to hold the other two units in either order. Verify the remaining eight models, reserve, mission state, 1 CP and 0 VP each through both player histories. Stop the checks before B answers Fire Overwatch.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [four Editor games](../development/p4-mixed-movement-495.md#dedicated-setup-tests).
+- [x] **P4-MIXED-NORMAL495-V1 — Move after A keeps both cards.** [Open the first game](../development/p4-mixed-movement-495.md#p4-mixed-normal495-v1--move-after-a-keeps-both-cards) with Scouts deployed first. Correct a recorded distance rejection. Hold the vehicle and then Deep Strike. Check ownership and both histories.
+- [x] **P4-MIXED-NORMAL495-V2 — Move before B draws.** [Open the second game](../development/p4-mixed-movement-495.md#p4-mixed-normal495-v2--move-before-b-draws) with Deep Strike deployed first. Review and submit the direct move. Hold Deep Strike and then the vehicle. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-mixed-movement-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. Both checks block the PR. No owner retest is required. Windows x64 on Core 49.5.0. Tactical A keeps both cards against Fixed B on Bring It Down and Cleanse. Fixed A on Assassination and Bring It Down moves before Tactical B draws. Other pairings, attacks, later Tactical decisions and Linux verification remain open.
+
+### Windows verification
+
+[PR #210](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/210) uses runtime `ce595fdac41abd65832cad0d99d3c8f9a4af9ca2` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both mixed assignments with each deployment order. Each started at creation and checked the rejected placement, replay and correction. With Scouts deployed first, each assignment covered a recorded HTTP 422 on a detour, then a four-inch move toward higher X. With Deep Strike first, the Scouts moved directly one inch toward lower X. Tactical A kept both cards. With Fixed A, B had yet to draw. Both reviewers of `02178b0` recommended checking the battlefield size on Tactical A’s first handoff. That build passed 2,264 automated checks. The revised build rejects a changed size on the first handoff in both assignments. Both player views showed five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. The four games ended with B’s Fire Overwatch unanswered. Codex verified [all 2264 automated checks and both independent reviews](evidence/2026-12-23-p4mixed495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,354,566 bytes. The executable SHA-256 is `02a91dab31349fb4992eebec4b7245a39a9eeca3ba7d13801a444d9233626abb`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-mixed-movement-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh game for each check. The screen tests opened after the setup passes. V1 also completed the two-card draw and free declines before opening the window. To reproduce the setup by hand, attach at deployment as described below.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4mixed495\ce595fd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-MIXED-NORMAL495-V1 and P4-MIXED-NORMAL495-V2 passed](evidence/2026-12-23-p4mixed495-visible.json) using Computer Use from 2026-12-23 17:00:04 to 2026-12-23 17:16:20 UTC. Codex launched the Windows x64 copy built from `ce595fd` at checkpoint `1774e85` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both redeployments and both pre-battle passes. The first game also used the player API to draw and keep A’s Tactical cards and decline both exchanges. The package opened as A before Scout selection and the Normal Move. Both player histories passed verification. V1 passed. A kept A Tempting Target and Behind Enemy Lines. B could see the revealed pair and had no movement or path controls. Model 1’s detour through (12, 50) showed HTTP 422 and `movement_distance_exceeded` without changing the board or accepted count. The footer showed HTTP 200 for the subsequent refresh. A entered and reviewed all five paths again. The direct four-inch move and the vehicle and Deep Strike holds each returned HTTP 200. Both views showed 13 placed, one reserve, 1 CP and 0 VP each and B’s unanswered Fire Overwatch. V2 passed. Fixed A on Assassination and Bring It Down moved all five Scouts directly one inch toward lower X before Tactical B drew. B could neither move nor edit A’s paths. Core accepted the move and both holds, Deep Strike then vehicle, with HTTP 200. After refresh and handoff, both views showed 13 placed, one reserve, 1 CP and 0 VP each. Only B had a decline control. Fire Overwatch stayed unanswered. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 175 screenshots. No owner retest is required.
 
 ## P5-PAIR-END495 — Play the remaining turns without firing and verify the final result
 
