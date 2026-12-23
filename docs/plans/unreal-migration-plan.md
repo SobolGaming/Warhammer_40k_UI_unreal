@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 761, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 762, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,7 +10,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-PAIR-ROUND495 — Finish round one without firing with two Fixed players
 
-**First graphical attempt failed history verification.** V1 at `ffe020a` reached round two in the Windows package on 2026-12-23. Both player views showed 3 CP and 0 VP each after six HTTP 200 responses. The history check stopped with “unexpected Fight movement”. Core 49.5.0 sorts the completed player IDs for pile-in and consolidation on either turn. The verifier expected B then A on B’s turn. The client, launcher and owned host exited normally. V2 did not run on this attempt. The repaired verifier checks the sorted list and the next player independently. Both visible checks require fresh games.
+**Earlier verifier failure, resolved in the reruns below.** V1 at `ffe020a` reached round two in the Windows package on 2026-12-23. Both player views showed 3 CP and 0 VP each after six HTTP 200 responses. The history check stopped with “unexpected Fight movement”. Core 49.5.0 sorts the completed player IDs for pile-in and consolidation on either turn. The verifier expected B then A on B’s turn. The client, launcher and owned host exited normally. V2 did not run on this attempt. The repaired verifier checks the sorted list and the next player independently. Both checks were repeated on fresh games.
 
 [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202) merged at 2026-12-23 09:30:07 UTC as `6516dd4e450b5502d2263314707ec25b0aa657cf`. Branch `codex/p5-fixed-round-495` starts there. Extend [the first three stationary actions](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md) with the [tracked Managed launcher](../development/p10-managed-catalog-budget.md). Keep 49.3.0 as default.
 
@@ -23,8 +23,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-round-495.md#dedicated-setup-tests).
-- [ ] **P5-PAIR-ROUND495-V1 — Play after Scouts deploy first.** [Open the first game](../development/p5-fixed-round-495.md#p5-pair-round495-v1--play-after-scouts-deploy-first). Hold the reserve vehicle second. Check the first decline and skip, B’s turn and A’s waiting view. Verify both views in round two and clean shutdown.
-- [ ] **P5-PAIR-ROUND495-V2 — Play after Deep Strike deploys first.** [Open the second game](../development/p5-fixed-round-495.md#p5-pair-round495-v2--play-after-deep-strike-deploys-first). Hold Deep Strike second. Verify both histories, round-two handoff, Attach survival and owner cleanup.
+- [x] **P5-PAIR-ROUND495-V1 — Play after Scouts deploy first.** [Open the first game](../development/p5-fixed-round-495.md#p5-pair-round495-v1--play-after-scouts-deploy-first). Hold the reserve vehicle second. Check the first decline and skip, B’s turn and A’s waiting view. Verify both views in round two and clean shutdown.
+- [x] **P5-PAIR-ROUND495-V2 — Play after Deep Strike deploys first.** [Open the second game](../development/p5-fixed-round-495.md#p5-pair-round495-v2--play-after-deep-strike-deploys-first). Hold Deep Strike second. Verify both histories, round-two handoff, Attach survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p5-fixed-round-495.md) one at a time on two fresh hosts for up to ten minutes per game. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. This route skips Shooting and declines both Fire Overwatch windows. Attacks, other Fixed pairings, play beyond this checkpoint and Linux verification remain open.
 
@@ -41,6 +41,10 @@ The whole Windows x64 Development package has 50 files and 1,015,665,926 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5pairround495\2bce0de\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-PAIR-ROUND495-V1 and P5-PAIR-ROUND495-V2 passed](evidence/2026-12-23-p5pairround495-visible.json) using Computer Use from 2026-12-23 10:16:29 to 2026-12-23 10:25:51 UTC. Codex launched the Windows x64 copy built from `2bce0de` at checkpoint `ec6e37b` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper issued ten public player commands from redeployment through A’s third stationary action. The package opened as A before B’s first decline. Independent code and requirements reviews passed the verifier repair at `ec6e37b`. All 1467 verifier tests passed again. These replace the corresponding checks in the automated total. The Windows package and launcher inputs were unchanged. Both player histories passed verification on fresh games across the two separate Overwatch pauses and the round-two checkpoint. V1 passed. With Scouts deployed first and the vehicle held second, all six actions returned HTTP 200. The two Shooting prompts listed A’s two shooters and B’s one. B alone could select and hold the Scouts. Neither decline cost CP. V2 passed. With Deep Strike deployed first and held second, all six actions again returned HTTP 200. In both games the privacy screen hid the previous view. Both players retained their Fixed cards. Refresh and return handoff showed 13 unchanged models, one reserve, 3 CP and 0 VP each and no button to answer A’s first round-two choice. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 70 screenshots. No owner retest is required.
 
 ## P10-CAT495 — Allow a slow first catalog response during Managed startup
 

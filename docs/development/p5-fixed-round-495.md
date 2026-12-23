@@ -185,6 +185,8 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 For a bounded graphical test the same public player commands may prepare the game through step 15. Check both histories and the order of A’s actions before opening this game as A in the package. Verify 13 placed models, one reserve, 1 CP and 0 VP each and the waiting view of Fire Overwatch. Complete steps 16–20 and the final history checks in both games. Count only actions taken in the window as graphical evidence.
 
+[Automated checks](../plans/evidence/2026-12-23-p5pairround495-native.json) and [P5-PAIR-ROUND495-V1 and V2](../plans/evidence/2026-12-23-p5pairround495-visible.json) passed. Reproduction is optional.
+
 ## P5-PAIR-ROUND495-V1 — Play after Scouts deploy first
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
