@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 786, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 787, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-DECLARE495 — Review and confirm all five Scout rifles against one target
+
+[PR #211](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/211) merged at 2026-12-23 17:49:22 UTC as `2dcfca7968211cb3dee44e44a2353adc78ae8cb0`. Branch `codex/p5-scout-rifle-declaration-495` starts there. Continue [the Scouts’ first shooting choice](../development/p5-scout-shooting-type-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve both the no-target and skip routes, mixed assignments and earlier Core versions. Exercise HTTP 422 on both preceding choices, including mismatched receipts and blocked replay.
+
+### Implementation
+
+- [ ] When A’s five Scouts can each fire one rifle at B’s Scouts, let A select the rifles individually and review all five against that one target. Leave partial, stale or unsupported declarations unavailable. Send only on explicit confirmation.
+- [ ] Bind the reviewed weapons, targets and visibility evidence to the current viewer’s issued proposal. Hide private selections on handoff. Verify both players’ public views through refresh, exact-command recovery and handoff without comparing their private identifiers.
+- [ ] Check both histories for one accepted declaration, one automatic target, five weapon groups of two attacks and no dice. Keep 13 placed, one reserve, both Fixed pairs, 1 CP and 0 VP each. Leave the group choice unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-rifle-declaration-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-DECLARE495-V1 — Review five rifles.** [Deploy the Scouts first](../development/p5-scout-rifle-declaration-495.md#p5-scout-declare495-v1--review-five-rifles). Select in reverse order, cancel the review, review again and confirm once. Inspect both views before any dice.
+- [ ] **P5-SCOUT-DECLARE495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-rifle-declaration-495.md#p5-scout-declare495-v2--hand-off-during-review). Hand off to B before confirming and check that B cannot act. Return to A, rebuild the review and confirm once. Verify both histories and host cleanup.
+
+Codex runs the [packaged checks](../development/p5-scout-rifle-declaration-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players take Fixed Assassination and Bring It Down. This route covers one target and all five rifles. Partial volleys, choosing weapon groups, dice, damage and Linux verification remain open.
 
 ## P5-SCOUT-TYPE495 — Select the Scouts and choose Normal Shooting on A’s first turn
 
