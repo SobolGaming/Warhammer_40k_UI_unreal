@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--core-version", action="append", choices=tuple(CORE_PROFILES),
         help="Defaults to 49.3.0. Select 49.4.0 or 49.5.0 only with a matching player client and host. "
-             "49.5.0 supports standard reserve declarations, B’s Scouts, both A deployments, redeployment and pre-battle passes when A reserves only the vehicle. On Fixed against Tactical, A can keep Scouts stationary, then hold Deep Strike and the reserve vehicle in either order. Against Bring It Down and Cleanse, B can decline Fire Overwatch. "
+             "49.5.0 supports standard reserve declarations, B’s Scouts, both A deployments, redeployment and pre-battle passes when A reserves only the vehicle. On Fixed against Tactical, A can keep Scouts stationary, then hold Deep Strike and the reserve vehicle in either order. Against Bring It Down and Cleanse, B can decline Fire Overwatch and A can then skip both shooters. "
              "Older profiles require their matching older preview executable.",
     )
     args = parser.parse_args(argv)

@@ -11,6 +11,7 @@ at A's first redeployment. Reuse that receipt for --after-fixed-prebattle,
 use --after-second-selection, --after-second-hold, --after-last-selection
 and --verify-fixed-holds at B's unanswered Fire Overwatch offer. After B
 declines once, use --verify-fixed-ow at A's unanswered Shooting selection.
+After A ends Shooting once, use --verify-fixed-skip before B draws any cards.
 """
 
 import getpass
@@ -61,6 +62,9 @@ FIXED_STOPS = {
     "--verify-fixed-ow": (11, "PASS - both histories confirm all three holds, B's single free Fire Overwatch decline, "
                            "13 unchanged poses, the reserved vehicle, 1 CP and 0 VP each and A's unanswered "
                            "Shooting choice."),
+    "--verify-fixed-skip": (12, "PASS - both histories confirm A ended Shooting once, skipping Deep Strike and Scouts, "
+                             "automatic Charge and Fight completion, 13 unchanged poses, the reserved vehicle, "
+                             "2 CP and 0 VP each and B's unanswered two-card Tactical draw in round-one Command."),
 }
 STOPS = {
     "--after-a": (1, "Both histories confirm A completed redeployment. B has yet to choose."),
@@ -141,14 +145,14 @@ def offer(request, game, rules, groups, index):
     return done
 
 
-def draw_offer(request, game, interaction):
+def draw_offer(request, game, interaction, actor):
     key = request["request_id"]
     payload = dict(battle_round=1, draw_count=2)
     option = dict(option_id="draw", label="Draw tactical secondary missions", payload=payload)
-    expected = dict(request_id=key, decision_type=DRAW, actor_id=A, options=[option],
+    expected = dict(request_id=key, decision_type=DRAW, actor_id=actor, options=[option],
                     payload=dict(payload, game_id=game, phase="command"))
     require(re.fullmatch("view-request-" + fresh.SHA, key) and digest(request) == digest(expected),
-            "expected A's first two-card Tactical draw")
+            "expected the active player's first two-card Tactical draw")
     variant = dict(variant_id="finite_option", interaction_kind="confirmation", required_inputs=["selected_option"],
                    proposal_schema_ref=None, display_label="Confirm")
     limits = interaction["constraints"]
@@ -192,11 +196,11 @@ def movement_offer(request, game, groups, index, selections):
     return {option["option_id"]: option["payload"] for option in options}
 
 
-def fixed_interaction(interaction, selected, ids, reaction):
-    action = bool(selected)
-    kind = "finite_option_list" if action else "entity_selection"
+def fixed_interaction(interaction, selected, ids, reaction, *, draw=False):
+    action = bool(selected) or draw
+    kind = "confirmation" if draw else "finite_option_list" if action else "entity_selection"
     inputs = ["selected_option" if action else "selected_entities"]
-    label = "Confirm Option" if action else "Confirm Selection"
+    label = "Confirm" if draw else "Confirm Option" if action else "Confirm Selection"
     proposal = "proposal-payload.schema.json#/$defs/stratagem_target_submission" if reaction else None
     submission = "parameterized" if reaction else "finite"
     entities = ["target"] if reaction else [] if action else ["unit"]
@@ -265,6 +269,7 @@ def shooting_offer(request, game):
     expected = dict(actor_id=A, decision_type="select_shooting_unit", request_id=request["request_id"],
                     payload=phase, options=options)
     require(digest(request) == digest(expected), "wrong Shooting actor, phase or unit options")
+    return options[-1]
 
 
 def snapshot(session, viewer, index, *, fixed=False):
@@ -282,8 +287,10 @@ def snapshot(session, viewer, index, *, fixed=False):
     view = data["projection"]
     projection = view["projection_state_hash"]
     battle = index >= 4
+    second_turn = fixed and index == 12
+    active = B if second_turn else A if battle else None
     shooting = fixed and index == 11
-    moving = battle and fixed and not shooting
+    moving = fixed and 4 <= index <= 10
     reaction = moving and index == 10
     phase = "shooting" if shooting else "movement" if moving else "command" if battle else None
     scout = index in (2, 3)
@@ -298,7 +305,7 @@ def snapshot(session, viewer, index, *, fixed=False):
             and fields(view, dict(projection_schema="game-view-v14-viewer-identities", viewer_player_id=viewer,
             viewer_role="player", game_id=game, player_ids=list(PLAYERS), stage=stage, battle_round=int(battle),
             current_setup_step=step, current_battle_phase=phase,
-            active_player_id=A if battle else None,
+            active_player_id=active,
             nested_interaction_requests=[], public_stratagem_use_records=[]))
             and (reaction or view["pending_proposal"] is None),
             "wrong stage, player or stale projection")
@@ -320,7 +327,7 @@ def snapshot(session, viewer, index, *, fixed=False):
     for name in ("command", "victory"):
         key = name + "_points"
         ledgers = view[f"public_{name}_point_ledgers"]
-        points = int(battle and name == "command")
+        points = (2 if second_turn else 1) if battle and name == "command" else 0
         require([row["player_id"] for row in ledgers] == list(PLAYERS)
                 and all(type(row[key]) is int and row[key] == points and isinstance(row["transactions"], list)
                         and len(row["transactions"]) == points for row in ledgers), "unexpected points or transactions")
@@ -337,7 +344,7 @@ def snapshot(session, viewer, index, *, fixed=False):
     elif shooting:
         shooting_offer(request, game)
     elif battle and not moving:
-        draw_offer(request, game, pending["interaction"])
+        draw_offer(request, game, pending["interaction"], active)
     elif not battle:
         offer(request, game, rules, groups, index)
     status = dict(actor_id=request["actor_id"], decision_type=request["decision_type"], stage=stage,
@@ -345,10 +352,10 @@ def snapshot(session, viewer, index, *, fixed=False):
     ids = [o["option_id"] for o in request["options"]]
     interaction = pending["interaction"]
     selected = [request["payload"]["unit_instance_id"]] if index in ACTION_STOPS else []
-    if moving or shooting:
+    if fixed and battle:
         # History binds the pending offer to the exact selections in this viewer's stream.
-        fixed_interaction(interaction, selected, ids, reaction)
-    kind = ("finite_option_list" if scout or selected else "confirmation" if battle and not fixed
+        fixed_interaction(interaction, selected, ids, reaction, draw=second_turn)
+    kind = ("finite_option_list" if scout or selected else "confirmation" if phase == "command"
             else "entity_selection")
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
     require(matches(meta["lifecycle_status"], status)
@@ -366,15 +373,16 @@ def snapshot(session, viewer, index, *, fixed=False):
         # Only the original setup receipt goes to disk.
         row["cp"] = view["public_command_point_ledgers"]
         row["turn"] = view["primary_rules_unit_turn_start_snapshots"]
+        require(isinstance(row["turn"], list) and len(row["turn"]) == (2 if second_turn else 1),
+                "unexpected turn-start snapshot count")
     return row, request, groups
 
 
 def battle_start(take, unique, game, current):
     turn = dict(game_id=game, active_player_id=A, battle_round=1)
-    phase = dict(turn, phase="command")
     evidence = take("primary_turn_start_evidence_recorded")
     require(fields(evidence, turn) and fields(evidence["primary_rules_unit_turn_start_snapshot"], turn)
-            and matches(current["turn"], [evidence["primary_rules_unit_turn_start_snapshot"]]),
+            and matches(current["turn"][0], evidence["primary_rules_unit_turn_start_snapshot"]),
             "wrong first turn evidence")
     gate = take("setup_completion_gate_passed")
     start = take("battle_started")
@@ -396,22 +404,42 @@ def battle_start(take, unique, game, current):
         require(fields(window, dict(turn, phase="command" if trigger == "start_phase" else None))
                 and window["descriptor"]["trigger_kind"] == trigger and opened["resolution_order"] == []
                 and matches(take("timing_window_resolved"), opened), "wrong opening timing window")
+    command_start(take, turn, current["cp"])
+
+
+def command_start(take, turn, ledgers):
+    phase = dict(turn, phase="command")
+    active = turn["active_player_id"]
+    index = PLAYERS.index(active)
     for kind in ("command_phase_start_synchronous_hooks_completed", "command_phase_start_effect_pass_completed",
                  "command_phase_start_boundary_completed"):
         require(fields(take(kind), phase), "wrong Command start")
     gains = [take("command_points_gained") for _ in PLAYERS]
-    for player, ledger, gain in zip(PLAYERS, current["cp"], gains, strict=True):
-        tx = ledger["transactions"][0]
+    for player, ledger, gain in zip(PLAYERS, ledgers, gains, strict=True):
+        tx = ledger["transactions"][index]
         source = dict(player_id=player, battle_round=1, source_kind="command_phase_start",
-                      source_id="gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a")
+                      source_id=f"gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-{active}")
         expected = dict(source, transaction_id=tx["transaction_id"], amount=1, cap_exempt=True)
         require(tx["transaction_id"].strip() and digest(tx) == digest(expected)
                 and digest(gain) == digest(dict(source, requested_amount=1, applied_amount=1, status="applied",
-                                          transaction=tx, capped_reason=None)), "wrong first CP gain")
-    require(len({gain["transaction"]["transaction_id"] for gain in gains}) == 2
+                                          transaction=tx, capped_reason=None)), "wrong Command CP gain")
+    ids = [tx["transaction_id"] for ledger in ledgers for tx in ledger["transactions"][:index + 1]]
+    require(len(set(ids)) == len(ids)
             and matches(take("command_step_started"), dict(phase, command_point_gains=gains))
             and matches(take("command_phase_scoring_hooks_resolved"),
                         dict(phase, timing="command_step_after_cp_before_battle_shock")), "wrong Command step")
+
+
+def scoring_checkpoint(take, phase, record):
+    scoring = take("primary_scoring_commit_checkpoint_recorded")
+    checkpoint = scoring["checkpoint"]
+    private = {"active_secondary_mission_card_jsons", "completed_mission_action_state_jsons",
+               "primary_unit_destruction_state_jsons", "starting_strength_record_jsons"}
+    require(matches(scoring, dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
+                    objective_control_record_id=record)) and private.isdisjoint(checkpoint)
+            and fields(checkpoint, dict(phase, schema_version="primary-mission-boundary-checkpoint-v1", player_id=A,
+                       boundary_kind="primary_scoring_commit", active_secondary_mission_ids=FIXED_CARDS,
+                       active_primary_marker_jsons=[])), "wrong player or private scoring checkpoint")
 
 
 def command_end(take, unique, game, viewer):
@@ -453,19 +481,12 @@ def command_end(take, unique, game, viewer):
             record_ids=[record], source_rule_id=CONTROL)), "wrong objective control")
     window("end_phase", "command")
     if viewer == A:
-        scoring = take("primary_scoring_commit_checkpoint_recorded")
-        checkpoint = scoring["checkpoint"]
-        private = {"active_secondary_mission_card_jsons", "completed_mission_action_state_jsons",
-                   "primary_unit_destruction_state_jsons", "starting_strength_record_jsons"}
-        require(matches(scoring, dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
-                        objective_control_record_id=record)) and private.isdisjoint(checkpoint)
-                and fields(checkpoint, dict(phase, schema_version="primary-mission-boundary-checkpoint-v1", player_id=A,
-                           boundary_kind="primary_scoring_commit", active_secondary_mission_ids=FIXED_CARDS,
-                           active_primary_marker_jsons=[])), "wrong player or private scoring checkpoint")
+        scoring_checkpoint(take, phase, record)
     require(matches(take("battle_phase_completed"), dict(turn, completed_phase="command", next_phase="movement",
                     phase_body_status="command_phase_complete")), "wrong phase transition")
     window("start_phase", "movement")
     require(matches(take("movement_phase_entered"), dict(turn, phase="movement")), "wrong Movement entry")
+    return record
 
 
 def movement_effect(take, game, index, result, selected):
@@ -480,24 +501,42 @@ def movement_effect(take, game, index, result, selected):
         require(digest(take("movement_unit_selected")) == digest(expected), "wrong Movement unit selection")
 
 
-def movement_end(take, unique, game, *, decline):
-    phase = dict(game_id=game, battle_round=1, active_player_id=A, phase="movement")
-    require(matches(take("move_units_completed"), dict(phase, step="move_units", phase_body_status="move_units_complete",
-                    unarrived_reserve_count=1)), "wrong Movement completion")
+def end_control(take, unique, game, phase):
     control = take("end_boundary_objective_control_determined")
     ids = control["record_ids"]
     require(isinstance(ids, list) and len(ids) == 1 and matches(control, dict(game_id=game, battle_round=1,
-            phase="movement", record_ids=ids, source_rule_id=CONTROL)), "wrong Movement control boundary")
+            phase=phase, record_ids=ids, source_rule_id=CONTROL)), "wrong objective control boundary")
     unique(ids[0], "record")
+    return ids[0]
+
+
+def open_window(take, unique, turn, trigger, phase=None):
     opened = take("timing_window_opened")
     window = opened["timing_window"]["window_id"]
     unique(window, "window")
-    descriptor = dict(descriptor_id=f"timing-window:{game}:round-01:turn:{A}:phase:movement:end:descriptor",
-                      phase="movement", trigger_kind="end_phase", source_rule_id="core-rules-lifecycle-timing",
-                      source_step="movement", metadata=None)
-    timing = dict(phase, descriptor=descriptor, window_id=window, trigger_event_id=None)
-    require(matches(opened, dict(timing_window=timing, resolution_order=["non_mission_rules", "mission_rules"])),
-            "wrong end of Movement timing")
+    edge = trigger.split("_")[0]
+    prefix = f"timing-window:{turn['game_id']}:round-01:turn:{turn['active_player_id']}"
+    if phase:
+        prefix += ":phase:" + phase
+    descriptor = dict(descriptor_id=f"{prefix}:{edge}:descriptor", phase=phase, trigger_kind=trigger,
+                      source_rule_id="core-rules-lifecycle-timing", source_step=phase or "player_turn", metadata=None)
+    timing = dict(turn, phase=phase, descriptor=descriptor, window_id=window, trigger_event_id=None)
+    order = ["non_mission_rules", "mission_rules"] if edge == "end" else []
+    require(digest(opened) == digest(dict(timing_window=timing, resolution_order=order)), "wrong boundary timing")
+    return opened
+
+
+def start_window(take, unique, turn, phase=None):
+    opened = open_window(take, unique, turn, "start_phase" if phase else "start_turn", phase)
+    require(digest(take("timing_window_resolved")) == digest(opened), "wrong start window resolution")
+
+
+def movement_end(take, unique, game, *, decline):
+    turn = dict(game_id=game, battle_round=1, active_player_id=A)
+    require(matches(take("move_units_completed"), dict(turn, phase="movement", step="move_units",
+                    phase_body_status="move_units_complete", unarrived_reserve_count=1)), "wrong Movement completion")
+    end_control(take, unique, game, "movement")
+    opened = open_window(take, unique, turn, "end_phase", "movement")
     opening = take("reaction_window_opened")
     request = take("decision_requested")
     overwatch_offer(request, game, request["payload"]["proposal_request"])
@@ -533,15 +572,105 @@ def after_overwatch(take, unique, game, request, movement_window):
             and digest(take("timing_window_resolved")) == digest(movement_window), "wrong Overwatch resumption")
     transition = dict(turn, completed_phase="movement", next_phase="shooting", phase_body_status="move_units_complete")
     require(digest(take("battle_phase_completed")) == digest(transition), "wrong Movement to Shooting transition")
-    opened = take("timing_window_opened")
-    window = opened["timing_window"]["window_id"]
-    unique(window, "window")
-    descriptor = dict(descriptor_id=f"timing-window:{game}:round-01:turn:{A}:phase:shooting:start:descriptor",
-                      phase="shooting", trigger_kind="start_phase", source_rule_id="core-rules-lifecycle-timing",
-                      source_step="shooting", metadata=None)
-    timing = dict(turn, phase="shooting", window_id=window, descriptor=descriptor, trigger_event_id=None)
-    require(digest(opened) == digest(dict(timing_window=timing, resolution_order=[]))
-            and digest(take("timing_window_resolved")) == digest(opened), "wrong Shooting timing")
+    start_window(take, unique, turn, "shooting")
+    return take("decision_requested")
+
+
+def empty_fight_step(take, turn, event, step):
+    row = take(event)
+    state = row["fight_phase_state"]
+    complete = event == "fight_phase_completed"
+    status = "fight_phase_complete" if complete else event
+    steps = ("start", "pile_in", "fight", "consolidate", "end")
+    index = steps.index(step)
+    states = [dict(step=name, status="complete" if complete or i < index else "active" if i == index else "pending")
+              for i, name in enumerate(steps)]
+    continuations = {"pending_completed_attack_sequence", "forced_activation_context", "suspended_state"}
+    empty = dict(engaged_at_fight_step_start_unit_ids=[], activation_selections=[], selected_to_fight_unit_ids=[],
+                 passed_player_ids=[], eligible_passes=[], resolved_interrupts=[])
+    require(matches(row, dict(turn, phase="fight", phase_body_status=status, fight_phase_state=state))
+            and fields(state, dict(active_player_id=A, battle_round=1, current_step=step, phase_complete=complete,
+                       step_states=states, active_activation=None, attack_sequence=None,
+                       allocated_model_ids_this_phase=[], overrun_pile_in_completed_activation_result_ids=[]))
+            and continuations.isdisjoint(state) and fields(state["fight_order_state"], empty),
+            "unexpected Fight step, activation or attack")
+    for move in ("pile_in", "consolidate"):
+        players = list(PLAYERS) if steps.index(move) < index else []
+        require(matches(state[move + "_state"], dict(step=move, next_player_id=A, completed_player_ids=players,
+                        completed_unit_ids=[])), "unexpected Fight movement")
+
+
+def second_turn_start(take, unique, turn, current, groups):
+    evidence = take("primary_turn_start_evidence_recorded")
+    first, second = current["turn"]
+    objective = evidence["primary_objective_turn_start_state"]
+    control = objective["source_objective_control_record"]
+    unique(control["record_id"], "record")
+    require(matches(evidence, dict(turn, primary_objective_turn_start_state=objective,
+                    primary_rules_unit_turn_start_snapshot=second))
+            and fields(objective, dict(turn, player_id=B)) and fields(control, dict(turn, phase="command",
+                       timing="turn_start")) and fields(second, turn)
+            and second["snapshot_id"].strip() and second["snapshot_id"] != first["snapshot_id"],
+            "wrong second turn evidence")
+    memberships = second["rules_unit_memberships"]
+    require(matches(memberships, first["rules_unit_memberships"])
+            and sorted(row["rules_unit_instance_id"] for row in memberships) == sorted(groups),
+            "changed turn-start units")
+    for row in memberships:
+        unit = row["rules_unit_instance_id"]
+        components = row["component_memberships"]
+        require(len(components) == 1 and fields(components[0], dict(unit_instance_id=unit,
+                       evaluated_model_instance_ids=[] if unit == VEHICLE else groups[unit])),
+                "changed turn-start models")
+
+
+def after_shooting(take, unique, game, viewer, request, current, groups):
+    choice = shooting_offer(request, game)
+    record = take("decision_recorded")
+    unique(request["request_id"], "request")
+    unique(record["record_id"], "record")
+    result_id = record["result"]["result_id"]
+    unique(result_id, "result")
+    result = dict(request_id=request["request_id"], result_id=result_id, actor_id=A, payload=choice["payload"],
+                  decision_type=request["decision_type"], selected_option_id=choice["option_id"])
+    expected = dict(record_id=record["record_id"], request=request, result=result)
+    require(digest(record) == digest(expected), "expected A's single issued Shooting completion")
+    done = dict(choice["payload"])
+    del done["submission_kind"]
+    require(digest(take("shooting_phase_completion_declared")) == digest(done)
+            and digest(take("shooting_phase_completed")) == digest(dict(done, phase_body_status="complete")),
+            "wrong skipped Shooting units")
+    turn = dict(game_id=game, battle_round=1, active_player_id=A)
+    following = dict(turn, active_player_id=B)
+    for phase, next_phase in (("shooting", "charge"), ("charge", "fight"), ("fight", "command")):
+        end_control(take, unique, game, phase)
+        opened = open_window(take, unique, turn, "end_phase", phase)
+        if phase == "fight":
+            empty_fight_step(take, turn, "fight_phase_completed", "end")
+        require(digest(take("timing_window_resolved")) == digest(opened), "wrong phase resolution")
+        if phase == "fight":
+            # A's turn-end control is distinct from Fight-end control. Only A sees this commit.
+            control = end_control(take, unique, game, "fight")
+            opened = open_window(take, unique, turn, "end_turn")
+            if viewer == A:
+                scoring_checkpoint(take, dict(turn, phase="fight"), control)
+            require(digest(take("timing_window_resolved")) == digest(opened), "wrong turn resolution")
+            second_turn_start(take, unique, following, current, groups)
+            turn = following
+        transition = dict(turn, completed_phase=phase, next_phase=next_phase,
+                          phase_body_status=phase + "_phase_complete")
+        require(digest(take("battle_phase_completed")) == digest(transition), "wrong automatic phase transition")
+        if next_phase == "command":
+            start_window(take, unique, turn)
+        start_window(take, unique, turn, next_phase)
+        if next_phase == "charge":
+            require(matches(take("charge_phase_completed"), dict(turn, phase="charge", skipped_unit_ids=[],
+                            phase_body_status="charge_phase_complete")), "unexpected Charge")
+        elif next_phase == "fight":
+            for event, step in (("fight_phase_started", "pile_in"), ("pile_in_step_completed", "fight"),
+                                ("fight_step_completed", "consolidate"), ("consolidate_step_completed", "end")):
+                empty_fight_step(take, turn, event, step)
+    command_start(take, following, current["cp"])
     return take("decision_requested")
 
 
@@ -557,12 +686,14 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
                     next_cursor=current["cursor"], has_more=False, resync_required=False, resync_reason=None,
                     command_id=None)
     limits = ("retention_limit", "revision_retention_limit")
-    # A alone sees the primary scoring checkpoint. The two histories need not have equal lengths.
+    # Only A sees A's primary scoring checkpoints, one at Command end and one at turn end.
     length = 42 + int(viewer == A) + 3 * (min(count, 10) - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
     if count >= 10:
         length += 4  # Move Units, objective control, end-phase timing and the reaction opening
-    if count == 11:
+    if count >= 11:
         length += 9  # Overwatch decline through the first unanswered Shooting request
+    if count == 12:
+        length += 41 + int(viewer == A)  # Shooting completion through B's unanswered draw
     require(set(delta) == {*expected, "events", *limits}
             and all(type(delta[key]) is int and delta[key] > 0 for key in limits)
             and fields(delta, expected) and type(delta["from_revision"]) is type(delta["to_revision"]) is int
@@ -623,9 +754,14 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
         elif index == 3:
             battle_start(take, unique, game, current)
             if fixed:
-                command_end(take, unique, game, viewer)
+                control = command_end(take, unique, game, viewer)
+                if count == 12:
+                    unique(control, "record")
         if index == 9:
-            issued = digest(movement_end(take, unique, game, decline=count == 11))
+            following = movement_end(take, unique, game, decline=count >= 11)
+            if count == 12:
+                following = after_shooting(take, unique, game, viewer, following, current, groups)
+            issued = digest(following)
         else:
             issued = digest(take("decision_requested"))
     unique(pending["request_id"], "request")
