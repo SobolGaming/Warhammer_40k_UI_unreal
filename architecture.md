@@ -457,7 +457,13 @@ When A chose Fixed and B chose Tactical, the [opening reader](Source/WarhammerCl
 
 Each command carries the current viewer’s alias, option and revision. A lost response retains the original command for explicit reconciliation. Refresh checks the full projection at the verified checkpoint. A local selection binds the chosen unit and the number of issued units to the following hold. When A returns to the same verified action after handoff, the client restores the count from A’s own checkpoint. If the client opened the action without observing the selection, Core’s receipt identifies the next decision. The client requires the matching single remaining unit or B’s Fire Overwatch request.
 
-Both viewers see round one, A’s turn, 1 CP and 0 VP each, 13 unchanged poses and one vehicle still in reserve. B waits during A’s decisions. Once all three units have remained stationary, the reader checks the public end-of-Movement reaction, B’s catalog entry and the matching proposal copies. The header shows B acting on A’s turn. Both views leave Fire Overwatch unanswered and expose no reaction controls.
+Both viewers see round one, A’s turn, 1 CP and 0 VP each, 13 unchanged poses and one vehicle still in reserve. B waits during A’s decisions. Once all three units have remained stationary, the reader checks the public end-of-Movement reaction, B’s catalog entry and the matching proposal copies. The header shows B acting on A’s turn.
+
+### Declining Fire Overwatch on 49.5.0
+
+With A on Bring It Down and Cleanse and B on Tactical, A hands off to B. Only B receives **Decline Fire Overwatch**. The session binds the free response to B’s authenticated request, turn, board and visible revision. The button sends one parameterized payload containing only `submission_kind` set to `decline_stratagem_window`. The command has no target or payment. Other Fixed pairs retain the read-only stop.
+
+On uncertain completion the session retains the original command for explicit reconciliation. A committed success must identify A’s first Shooting request and match B’s next projection, including its revision, hash and request alias. The reader checks the unchanged board, balances, empty public Stratagem history and the issued Deep Strike, Scouts and completion rows. Neither player can answer that choice. Handoff discards B’s receipt and verifies A’s own metadata and projection independently.
 
 ### Insane Bravery before Battle-shock
 

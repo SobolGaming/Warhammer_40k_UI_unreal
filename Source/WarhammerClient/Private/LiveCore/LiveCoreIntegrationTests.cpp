@@ -8,6 +8,8 @@
 #include "Misc/AutomationTest.h"
 #if WITH_EDITOR
 #include "LiveCore/LiveCoreDeploymentDraft.h"
+#include "Migration/CoreBoundaryEvidence.h"
+#include "Dom/JsonObject.h"
 #include "Misc/CommandLine.h"
 #endif
 
@@ -38,6 +40,36 @@ struct FLiveCoreSessionIntegrationTestAccess
             !Pending->Operation.Equals(TEXT("submit_finite_decision"), ESearchCase::CaseSensitive) ||
             !Pending->Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Id, Pending->Id, Revision, Request, Option),
                 ESearchCase::CaseSensitive)) { return false; }
+        Commands.Add(Pending->Id);
+        return true;
+    }
+
+    static bool PendingOverwatchDecline(const FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer,
+        TSet<FString>& Commands)
+    {
+        namespace Wire = Warhammer::Migration::E01;
+        const auto& Pending = Client.PendingCommand;
+        if (!Pending || !Pending->Scout || !Pending->bStratagemDecline || Pending->bOverwatchUse || Pending->bCounterUse ||
+            Pending->bRapidIngressDecline || Pending->bHeroicDecline || Pending->bInsaneBraveryDecline ||
+            Pending->Deployment || !Pending->ScoutPoses.IsEmpty() || Pending->Id.IsEmpty() || Commands.Contains(Pending->Id) ||
+            Pending->Credential != FLiveCoreSession::ECredential::Player || Pending->ExpectedRevision != Offer.Revision ||
+            !Pending->ViewerPlayerId.Equals(Offer.ViewerId, ESearchCase::CaseSensitive) ||
+            !Pending->Operation.Equals(TEXT("submit_parameterized_decision"), ESearchCase::CaseSensitive)) { return false; }
+
+        // Inspect the retained wire body independently of the decline encoder.
+        Wire::FCommandEnvelope Sent;
+        Wire::FReadError Error;
+        if (!Wire::ReadCommandEnvelope(Pending->Body, Sent, Error, Wire::EWireProfile::Contract49) ||
+            !Sent.CommandId.Equals(Pending->Id, ESearchCase::CaseSensitive) ||
+            !Sent.SessionId.Equals(Offer.SessionId, ESearchCase::CaseSensitive) ||
+            Sent.ExpectedSessionRevision != Offer.Revision || !Sent.RequestId || !Sent.ResultId ||
+            !Sent.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) ||
+            !Sent.ResultId->Equals(Pending->Id + TEXT("-result"), ESearchCase::CaseSensitive) ||
+            !Sent.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive)) { return false; }
+        const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        FString Kind;
+        if (Payload->Values.Num() != 1 || !Payload->TryGetStringField(TEXT("submission_kind"), Kind) ||
+            !Kind.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive)) { return false; }
         Commands.Add(Pending->Id);
         return true;
     }
@@ -723,7 +755,7 @@ enum class EView
     Missions, SecretMission, SecretReserves, InitialReserves, RemainingReserves,
     WaitingForB, ScoutUnit, Placement, Locked, Recovered, BPlaced, AUnit, WaitingForA, APlaced,
     RemainingAUnit, SecondPlacement, WaitingForSecond, RedeployA, RedeployB, PrebattleA, PrebattleB, TacticalDraw,
-    MovementUnit, MovementAction, SecondUnit, SecondAction, LastUnit, LastAction, FireOverwatch
+    MovementUnit, MovementAction, SecondUnit, SecondAction, LastUnit, LastAction, FireOverwatch, Shooting
 };
 
 bool Prebattle(EView Stage)
@@ -735,13 +767,18 @@ bool Movement(EView Stage)
 {
     return Stage == EView::MovementUnit || Stage == EView::MovementAction ||
         Stage == EView::SecondUnit || Stage == EView::SecondAction ||
-        Stage == EView::LastUnit || Stage == EView::LastAction || Stage == EView::FireOverwatch;
+        Stage == EView::LastUnit || Stage == EView::LastAction;
+}
+
+bool FixedTurn(EView Stage)
+{
+    return Movement(Stage) || Stage == EView::FireOverwatch || Stage == EView::Shooting;
 }
 
 bool AfterDeployment(EView Stage)
 {
     return Stage == EView::RedeployA || Stage == EView::RedeployB || Prebattle(Stage) ||
-        Stage == EView::TacticalDraw || Movement(Stage);
+        Stage == EView::TacticalDraw || FixedTurn(Stage);
 }
 
 enum class EAction { Submit, HandOff, Refresh, SubmitInvalid, Reconcile, Confirm, Stop };
@@ -835,7 +872,7 @@ constexpr FStep TacticalRoute[] = {
 };
 
 // B completed pre-battle. Return each unanswered choice to A after B has
-// refreshed the waiting view. Inspect the final reaction from both seats.
+// refreshed the waiting view. B alone can decline the final reaction.
 void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
 {
     Route.Add(FStep{B, EView::MovementUnit, EAction::Refresh});
@@ -847,7 +884,7 @@ void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
         Route.Add(FStep{B, Stage, EAction::Refresh});
         Route.Add(FStep{B, Stage, EAction::HandOff});
         Route.Add(FStep{A, Stage, EAction::Refresh});
-        Route.Add(FStep{A, Stage, Choice ? EAction::Submit : EAction::Stop, Choice});
+        Route.Add(FStep{A, Stage, EAction::Submit, Choice});
     };
     CheckBoth(EView::MovementUnit, MoveScouts);
     CheckBoth(EView::MovementAction, Stay);
@@ -855,7 +892,20 @@ void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
     CheckBoth(EView::SecondAction, Stay);
     CheckBoth(EView::LastUnit, bDeepFirst ? MoveVehicle : MoveDeep);
     CheckBoth(EView::LastAction, Stay);
-    CheckBoth(EView::FireOverwatch, nullptr);
+
+    // Return to B and refresh again, so even the delivery number repeats.
+    Route.Add(FStep{A, EView::FireOverwatch, EAction::Refresh});
+    Route.Add(FStep{A, EView::FireOverwatch, EAction::HandOff});
+    Route.Add(FStep{B, EView::FireOverwatch, EAction::Refresh});
+    Route.Add(FStep{B, EView::FireOverwatch, EAction::HandOff});
+    Route.Add(FStep{A, EView::FireOverwatch, EAction::Refresh});
+    Route.Add(FStep{A, EView::FireOverwatch, EAction::HandOff});
+    Route.Add(FStep{B, EView::FireOverwatch, EAction::Refresh});
+    Route.Add(FStep{B, EView::FireOverwatch, EAction::Submit});
+    Route.Add(FStep{B, EView::Shooting, EAction::Refresh});
+    Route.Add(FStep{B, EView::Shooting, EAction::HandOff});
+    Route.Add(FStep{A, EView::Shooting, EAction::Refresh});
+    Route.Add(FStep{A, EView::Shooting, EAction::Stop});
 }
 
 bool NoReceipt(const FLiveCoreState& View)
@@ -866,8 +916,8 @@ bool NoReceipt(const FLiveCoreState& View)
 
 bool NoReactionControls(const FLiveCoreState& View)
 {
-    return !View.Overwatch && !View.RapidIngress && !View.RapidPlacement && !View.CurrentDecline() &&
-        !View.bDisplayDeclineSnapshot;
+    return !View.Overwatch && !View.Counteroffensive && !View.RequiresDeclineReview() &&
+        !View.RapidPlacement && !View.CurrentDecline() && !View.bDisplayDeclineSnapshot;
 }
 
 bool Retired(const FLiveCoreState& View)
@@ -927,15 +977,18 @@ struct FAfterDeploymentView
     TArray<FLiveCoreModel> StartingBoard;
     TSet<FString> MovementRequests;
 
-    bool MatchesMovement(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt,
+    bool MatchesFixedTurn(const FLiveCoreState& View, const TOptional<FLiveCoreActionPrompt>& Setup,
         const FMovementGroups& Groups)
     {
         const bool bA = Same(View.ViewerPlayerId, A);
-        const bool bEnd = Stage == EView::FireOverwatch;
+        const bool bReaction = Stage == EView::FireOverwatch;
+        const bool bShooting = Stage == EView::Shooting;
         const FString Header = FString::Printf(TEXT("PLAYER %s   /   R1   /   TURN A   /   ACT %s"),
-            bA ? TEXT("A") : TEXT("B"), bEnd ? TEXT("B") : TEXT("A"));
-        if (!Same(View.Phase, TEXT("battle / movement")) || !Same(View.PlayerHeader(), Header) ||
-            !NoReactionControls(View) ||
+            bA ? TEXT("A") : TEXT("B"), bReaction ? TEXT("B") : TEXT("A"));
+        if (!Same(View.Phase, bShooting ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
+            !Same(View.PlayerHeader(), Header) || View.Cleanse || View.ResolveTargets || View.WeaponGroups ||
+            View.RapidPlacement || View.RequiresDeclineReview() || View.bDisplayDeclineSnapshot ||
+            LiveCoreProtocol::ReviewableStratagem(View) || LiveCoreProtocol::CanReviewDecline(View) ||
             View.HasAvailableOption(TEXT("normal_move")) || View.HasAvailableOption(TEXT("advance")) ||
             View.HasAvailableOption(TEXT("ingress"))) { return false; }
 
@@ -949,12 +1002,32 @@ struct FAfterDeploymentView
             if (!Model || Model->PositionInches != Start.PositionInches || Model->FacingDegrees != Start.FacingDegrees)
             { return false; }
         }
-        if (bEnd)
+        if ((bReaction || bShooting) && MovementRequests.Num() != (bA ? 6 : 0)) { return false; }
+        if (bReaction && !bA)
         {
-            return NoChoice(View) && MovementRequests.Num() == (bA ? 6 : 0) &&
-                View.DecisionPresentation == Presentation::FixedMovementComplete &&
+            // B's only control is the immediate decline, outside the setup prompt.
+            const auto& Current = View.Overwatch;
+            return !Setup && NoReceipt(View) && View.Options.IsEmpty() && !Offer &&
+                View.DecisionPresentation == Presentation::Overwatch && Current && View.CurrentDecline() == Current &&
+                Current->Opening && !Current->bDiagnostic && !Current->Binding && Same(Current->SessionId, View.SessionId) &&
+                Same(Current->ViewerId, B) && Same(Current->RequestId, Request) &&
+                Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
+                Same(View.RequestType, TEXT("submit_stratagem_target_proposal")) &&
+                Current->Revision == Revision && Current->ProjectionVersion == View.ProjectionVersion;
+        }
+        if (!Setup || !NoReactionControls(View)) { return false; }
+        const auto& Prompt = *Setup;
+        if (bShooting)
+        {
+            return NoChoice(View) && View.DecisionPresentation == Presentation::FixedShooting &&
+                Same(Prompt.Title, TEXT("Shooting")) &&
+                Same(Prompt.Detail, TEXT("The Core 49.5.0 preview ends here. Player A's first Shooting choice remains unanswered."));
+        }
+        if (bReaction)
+        {
+            return NoChoice(View) && View.DecisionPresentation == Presentation::FixedMovementComplete &&
                 Same(Prompt.Title, TEXT("Fire Overwatch")) &&
-                Same(Prompt.Detail, TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered."));
+                Same(Prompt.Detail, TEXT("Hand off to Player B for Fire Overwatch."));
         }
         if (!bA)
         {
@@ -1001,11 +1074,11 @@ struct FAfterDeploymentView
             Groups.MatchesUnit(Row, Groups.bDeepFirst ? MoveVehicle : MoveDeep);
     }
 
-    bool Matches(const FLiveCoreState& View, EView Current, const FLiveCoreActionPrompt& Prompt,
+    bool Matches(const FLiveCoreState& View, EView Current, const TOptional<FLiveCoreActionPrompt>& Setup,
         const FMovementGroups& Groups)
     {
         const auto& Points = View.PublicPoints;
-        const int32 CommandPoints = Current == EView::TacticalDraw || Movement(Current) ? 1 : 0;
+        const int32 CommandPoints = Current == EView::TacticalDraw || FixedTurn(Current) ? 1 : 0;
         if (!Points || !Same(Points->SessionId, View.SessionId) || !Same(Points->ViewerPlayerId, View.ViewerPlayerId) ||
             Points->Revision != View.ProjectionRevision || Points->ProjectionVersion != View.ProjectionVersion ||
             Points->CommandA != CommandPoints || Points->CommandB != CommandPoints ||
@@ -1035,7 +1108,9 @@ struct FAfterDeploymentView
         Request = View.RequestId;
         Offer = CurrentOffer;
 
-        if (Movement(Stage)) { return MatchesMovement(View, Prompt, Groups); }
+        if (FixedTurn(Stage)) { return MatchesFixedTurn(View, Setup, Groups); }
+        if (!Setup) { return false; }
+        const auto& Prompt = *Setup;
         if (Stage == EView::TacticalDraw)
         {
             return Same(View.Phase, TEXT("battle / command")) && NoChoice(View) &&
@@ -1123,7 +1198,7 @@ public:
         }
         else if (!Warhammer::LiveCore::CanInspect(View) || View.bCanReconcile || View.LastHttpStatus != 200 ||
             !(Step.View == EView::Recovered ? Same(View.Error, Diagnostic) : View.Error.IsEmpty()) ||
-            !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || View.BattleTurn.IsValid() != Movement(Step.View) ||
+            !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || View.BattleTurn.IsValid() != FixedTurn(Step.View) ||
             !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2 ||
             View.Deployment.IsSet() != (Step.View == EView::Placement || Step.View == EView::SecondPlacement ||
                 Step.View == EView::Recovered) ||
@@ -1203,12 +1278,32 @@ public:
             if (Commands.Num() != 20 || Posts != 21 || Metadata != 36 || Projections != 101)
             { return Finish(TEXT("Expected only A's last selection before the third Remain Stationary.")); }
         }
+        if (Step.View == EView::FireOverwatch && Same(Step.Player, B))
+        {
+            // Check stale offers locally. Only submit once, against B's fresh delivery.
+            const auto Stale = [&](const TSharedPtr<const FLiveCoreDeclineOffer>& Old)
+            {
+                return Old && Old != View.Overwatch && Old->Opening != View.Overwatch->Opening &&
+                    Old->Revision == View.ProjectionRevision && Same(Old->RequestId, View.RequestId) &&
+                    LiveCoreProtocol::MakeStratagemDecline(View, *Old, TEXT("stale-decline")).IsEmpty();
+            };
+            if (LastDecline && !Stale(LastDecline))
+            { return Finish(TEXT("A refreshed Fire Overwatch decision must retire the previous offer.")); }
+            if (Step.Action == EAction::HandOff) { BeforeHandOff = View.Overwatch; }
+            if (Step.Action == EAction::Submit)
+            {
+                if (!Stale(BeforeHandOff) || BeforeHandOff->ProjectionVersion != View.ProjectionVersion ||
+                    Commands.Num() != 21 || Posts != 22 || Metadata != 39 || Projections != 109)
+                { return Finish(TEXT("Expected three holds and a fresh offer for B after Refresh and handback.")); }
+            }
+            LastDecline = View.Overwatch;
+        }
         if (Step.Action == EAction::Stop)
         {
             if (PlaysMovement())
             {
-                if (Step.View != EView::FireOverwatch || Commands.Num() != 21 || Posts != 22 || Metadata != 38 || Projections != 107)
-                { return Finish(TEXT("Expected three explicit holds and no answer to Player B's Fire Overwatch.")); }
+                if (Step.View != EView::Shooting || Commands.Num() != 22 || Posts != 23 || Metadata != 40 || Projections != 113)
+                { return Finish(TEXT("Expected one free Fire Overwatch decline and no answer to A's Shooting choice.")); }
             }
             else if (Commands.Num() != 15 || Posts != 16 || Metadata != 24 || Projections != 67)
             { return Finish(TEXT("Expected one pre-battle completion per player and no answer to A's Tactical draw.")); }
@@ -1240,6 +1335,12 @@ public:
         {
             if (!SubmitPlacement(*View.Deployment, Step.View))
             { return Finish(TEXT("Expected a fresh review of the current player's complete issued group.")); }
+        }
+        else if (Step.View == EView::FireOverwatch)
+        {
+            if (!LastDecline || LastDecline != View.Overwatch || !Session->DeclineStratagem(*LastDecline) ||
+                !Access::PendingOverwatchDecline(*Session, *LastDecline, Commands))
+            { return Finish(TEXT("Expected B's exact retained one-key decline without a target.")); }
         }
         else
         {
@@ -1540,16 +1641,15 @@ private:
             if (View.SecondaryOffer || View.ReserveOffer || View.Shooting || View.Melee || !View.DeploymentZones)
             { return false; }
             const auto Prompt = View.SetupPrompt(true, true);
-            if (!Prompt) { return false; }
             const bool bA = Same(Step.Player, A);
             if (AfterDeployment(Step.View))
             {
                 const auto& Scouts = DeepFirst() ? Offer.Members : FirstAMembers;
                 const auto& DeepStrike = DeepFirst() ? FirstAMembers : Offer.Members;
-                return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, *Prompt,
+                return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
                     FMovementGroups{Scouts, DeepStrike, DeepFirst()});
             }
-            if (!Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
+            if (!Prompt || !Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
             if (Step.View == EView::WaitingForB || Step.View == EView::WaitingForA || Step.View == EView::WaitingForSecond)
             {
                 return NoChoice(View) && View.DecisionPresentation == Presentation::OtherActor &&
@@ -1635,8 +1735,8 @@ private:
         else if (PlaysMovement())
         {
             Test->AddInfo(DeepFirst()
-                ? TEXT("FixedMovementDeepFirst495: Scouts, Deep Strike and vehicle remained stationary. Both players refreshed. B's Fire Overwatch unanswered.")
-                : TEXT("FixedMovementScoutFirst495: Scouts, vehicle and Deep Strike remained stationary. Both players refreshed. B's Fire Overwatch unanswered."));
+                ? TEXT("FixedMovementDeepFirst495: Scouts, Deep Strike and vehicle remained stationary. B declined Fire Overwatch once. Both players refreshed. A's Shooting choice unanswered.")
+                : TEXT("FixedMovementScoutFirst495: Scouts, vehicle and Deep Strike remained stationary. B declined Fire Overwatch once. Both players refreshed. A's Shooting choice unanswered."));
         }
         return true;
     }
@@ -1655,6 +1755,7 @@ private:
     int64 LastARevision = -1;
     TSharedPtr<const FLiveCoreOpeningOffer> LastAOffer;
     FAfterDeploymentView AfterDeploymentA, AfterDeploymentB;
+    TSharedPtr<const FLiveCoreDeclineOffer> LastDecline, BeforeHandOff;
     FString InvalidId, InvalidBody, Diagnostic;
     TSharedPtr<FLiveCoreSession> Session;
     TSet<FString> Commands;
