@@ -213,7 +213,11 @@ class PairNormal495(unittest.TestCase):
             probe.run(["--prepare-pair", str(path)])
             saved = path.read_bytes()
             self.responses = {p: replies(p, deep) for p in (A, B)}
+            offset = output.tell()
             probe.run([mode, str(path)])
+            summary = output.getvalue()[offset:]
+            self.assertIn("five Scouts moved 1 inch along -X" if deep else "five Scouts moved 4 inches along +X", summary)
+            self.assertNotIn("along +X" if deep else "along -X", summary)
             self.assertEqual(saved, path.read_bytes())
         self.assertEqual(output.getvalue().count("PASS - both histories confirm A's Scout Normal Move"), 2)
         for private in ("synthetic", first.SESSION, "view-", first.SCOUT, str(root)):

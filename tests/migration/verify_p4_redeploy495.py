@@ -1657,8 +1657,9 @@ def run(argv):
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
             if argv[0] in PAIR_NORMAL_STOPS:
                 verify(json.loads(path.read_bytes()), 6, pair_stop=argv[0])
+                motion = "1 inch along -X" if PAIR_NORMAL_STOPS[argv[0]][0] == DEEP else "4 inches along +X"
                 print(f"PASS - both histories confirm A's Scout Normal Move ({PAIR_NORMAL_STOPS[argv[0]][2]}), "
-                      "five 4-inch paths along +X, eight unchanged poses, the reserved vehicle, four Fixed cards, "
+                      f"five Scouts moved {motion}, eight unchanged poses, the reserved vehicle, four Fixed cards, "
                       "1 CP and 0 VP each and A's unanswered choice between Deep Strike and the vehicle.")
                 return
             if argv[0] in PAIR_ROUND_STOPS:
