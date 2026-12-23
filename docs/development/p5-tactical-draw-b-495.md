@@ -183,6 +183,8 @@ For the bounded graphical runs, setup may use the same public player commands th
 
 To reproduce without Editor preparation, start the [separate server](#separate-server) instead and use the full steps below to create the game in the package. In either route check both handoffs. After closing each client, confirm the host is healthy and press Enter in terminal 1 to stop it. Managed startup is covered separately by automation.
 
+[Automated checks](../plans/evidence/2026-12-23-p5draw495-native.json) and [P5-DRAW495-V1 and V2](../plans/evidence/2026-12-23-p5draw495-visible.json) passed. Reproduction is optional.
+
 ## P5-DRAW495-V1 — Hold after Scouts deploy first
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
