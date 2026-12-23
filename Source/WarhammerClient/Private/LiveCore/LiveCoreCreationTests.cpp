@@ -6467,6 +6467,17 @@ constexpr TCHAR PathType[] = TEXT("submit_movement_proposal");
 constexpr TCHAR NormalId[] = TEXT("normal_move");
 constexpr TCHAR ActionResult[] = TEXT("view-result-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
+static FString WiderBoard495(const FString& Original)
+{
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Original, Root, Error)) { return {}; }
+    const auto Board = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"));
+    const auto Bounds = Board->GetObjectField(TEXT("bounds"));
+    Bounds->SetNumberField(TEXT("max_x_inches"), Bounds->GetNumberField(TEXT("max_x_inches")) + 1);
+    return DrawJson(Root);
+}
+
 static FString PathView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bViewerB, bool bRetry)
 {
     TSharedPtr<FJsonObject> Root, Source;
@@ -6708,12 +6719,9 @@ bool FLiveCoreNormalMove495Test::RunTest(const FString&)
             TEXT("view-result-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))) &&
         NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
     Client->Refresh();
-    TSharedPtr<FJsonObject> Wider;
-    if (!Wire::ParseObject(Retry, Wider, Error)) { return false; }
-    const auto Bounds = Wider->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("bounds"));
-    Bounds->SetNumberField(TEXT("max_x_inches"), Bounds->GetNumberField(TEXT("max_x_inches")) + 1);
+    const auto Wider = WiderBoard495(Retry);
     if (!TestTrue(TEXT("Reject a replacement on a resized battlefield despite identical model starts"),
-        Access::Respond(Client.Get(), 200, DrawJson(Wider)) && NoActions(State) && !State.Error.IsEmpty() &&
+        !Wider.IsEmpty() && Access::Respond(Client.Get(), 200, Wider) && NoActions(State) && !State.Error.IsEmpty() &&
         !Client->CanBeginPlayerHandoff() && !Client->SubmitDeployment(Offer, Original))) { return false; }
     Client->Refresh();
     if (!TestTrue(TEXT("Core supplies a different proposal on the unchanged board"),
@@ -6785,17 +6793,18 @@ bool FLiveCoreNormalMoveViews495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    for (int32 Case = 0; Case < 3; ++Case)
+    for (int32 Case = 0; Case < 4; ++Case)
     {
         const bool bViewerB = Case == 0;
+        const bool bRetry = Case == 3;
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Selection);
         Access::HoldRequests(Client.Get(), Attempts);
         const auto& State = Client->GetState();
         Client->OpenExistingSession(Endpoint, Control.Id, bViewerB ? TEXT("player-b") : TEXT("player-a"));
-        if (!Access::Respond(Client.Get(), 200, PathStatus(Control, 64, bViewerB, false))) { return false; }
-        const auto Good = PathView(*this, Control, 64, bViewerB, false);
-        const auto* Current = bViewerB ? RedeployRequest : APlace;
+        if (!Access::Respond(Client.Get(), 200, PathStatus(Control, 64, bViewerB, bRetry))) { return false; }
+        const auto Good = PathView(*this, Control, 64, bViewerB, bRetry);
+        const auto* Current = bViewerB ? RedeployRequest : (bRetry ? LastPlace : APlace);
         Wire::FReadError Error;
         TSharedPtr<FJsonObject> Root;
         if (!Wire::ParseObject(Good, Root, Error)) { return false; }
@@ -6826,7 +6835,7 @@ bool FLiveCoreNormalMoveViews495Test::RunTest(const FString&)
         }
         FDeploymentDraft Draft;
         if (!TestTrue(TEXT("The acting viewer can open the issued path directly"),
-            State.Deployment && Draft.Review(*State.Deployment, PathRows(*State.Deployment, false)) &&
+            State.Deployment && State.RequestId == Current && Draft.Review(*State.Deployment, PathRows(*State.Deployment, false)) &&
             Client->SubmitDeployment(*Draft.Offer, Draft.Poses))) { return false; }
         const auto Body = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Sent;
@@ -6849,8 +6858,11 @@ bool FLiveCoreNormalMoveViews495Test::RunTest(const FString&)
         }
         const auto Receipt = SetupReceipt(Control, Sent.CommandId, true, 72, TEXT("player-a"), TEXT("player-a"),
             HoldDecision(EHold::Pair), HoldAlias(EHold::Pair));
-        for (const auto& Bad : {FString(), Receipt.Replace(TEXT("submit_parameterized_decision"), TEXT("submit_finite_decision")),
-            Receipt.Replace(HoldAlias(EHold::Pair), Current), Receipt.Replace(HoldDecision(EHold::Pair), PathType)})
+        TArray<FString> BadReceipts{FString(), Receipt.Replace(TEXT("submit_parameterized_decision"), TEXT("submit_finite_decision")),
+            Receipt.Replace(HoldAlias(EHold::Pair), Current), Receipt.Replace(HoldDecision(EHold::Pair), PathType)};
+        // On a fresh open at LastPlace, only the metadata identifies APlace as rejected.
+        if (bRetry) { BadReceipts.Insert(Receipt.Replace(HoldAlias(EHold::Pair), APlace), 0); }
+        for (const auto& Bad : BadReceipts)
         {
             Attempts.Reset();
             if (!TestTrue(TEXT("Missing or inconsistent success stays locked on the exact command"),
@@ -6965,6 +6977,12 @@ bool FLiveCoreNormalHolds495Test::RunTest(const FString&)
             {
                 if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
                 const auto Metadata = HoldMetadata(Control, 17, Step, true).Replace(HoldAlias(Step), PrebattleBRequest);
+                const auto Resized = WiderBoard495(MovedView(*this, Control, 17, true, Step, 0).Replace(HoldAlias(Step), PrebattleBRequest));
+                Client->ContinuePlayerHandoff();
+                if (!TestTrue(TEXT("B cannot receive A's first hold on a resized battlefield"),
+                    !Resized.IsEmpty() && Access::Respond(Client.Get(), 200, Metadata) &&
+                    Access::Respond(Client.Get(), 200, Resized) && !State.Error.IsEmpty() && DisplayClearedForHandoff(State)))
+                { return false; }
                 Client->ContinuePlayerHandoff();
                 if (!TestTrue(TEXT("A first visit by B cannot roll back the moved Scouts"),
                     Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200,
@@ -7027,6 +7045,15 @@ bool FLiveCoreNormalHolds495Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, Receipt) && State.bLastCommandAccepted && NoActions(State) &&
                 State.AcceptedActionCount == Count + 1 && Attempts.Num() == 1 && !Attempts[0].bMutation)) { return false; }
             const auto Successor = MovedView(*this, Control, After, false, Next, 0);
+            if (bVehicleFirst && Index == 0)
+            {
+                const auto Resized = WiderBoard495(Successor);
+                if (!TestTrue(TEXT("A cannot hold the selected unit on a resized battlefield"),
+                    !Resized.IsEmpty() && Access::Respond(Client.Get(), 200, Resized) &&
+                    !State.Error.IsEmpty() && NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
+                Attempts.Reset();
+                Client->Refresh();
+            }
             if (bVehicleFirst)
             {
                 const auto Bad = Index == 0 ? PairView(*this, Control, After, Next, false) :
