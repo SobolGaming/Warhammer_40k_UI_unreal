@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 793, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 794, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After A chooses one of five issued rifle groups, let A keep each hit die by declining Command Re-roll once. Bind each response to its attack, group, window and actor. Give B no control or private die. Keep a fresh open without the original selection read-only.
-- [ ] Check refresh, handoff and recovery of an uncertain submission. Reject mismatched and stale offers, including when both dice show the same number. Stop at the wound reaction or the four remaining groups, whichever Core issues. Do not infer a hit, spend CP or roll dice locally.
-- [ ] Check both public histories from the selected group to the final unanswered offer. Keep 13 placements, one reserve, four Fixed cards, 1 CP and 0 VP each. Test both possible outcomes with synthetic fixtures. Report the actual result of each live game without requiring specific dice.
+- [x] After A chooses one of five issued rifle groups, let A keep each hit die by declining Command Re-roll once. Bind each response to its attack, group, window and actor. Give B no control or private die. Keep a fresh open without the original selection read-only.
+- [x] Check refresh, handoff and recovery of an uncertain submission. Reject mismatched and stale offers, including when both dice show the same number. Stop at the wound reaction or the four remaining groups, whichever Core issues. Do not infer a hit, spend CP or roll dice locally.
+- [x] Check both public histories from the selected group to the final unanswered offer. Keep 13 placements, one reserve, four Fixed cards, 1 CP and 0 VP each. Test both possible outcomes with synthetic fixtures. Report the actual result of each live game without requiring specific dice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-hits-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-hits-495.md#dedicated-setup-tests).
 - [ ] **P5-SCOUT-HITS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-hits-495.md#p5-scout-hits495-v1--first-rifle-group). Select the first rifle. Verify A can keep each die separately and B cannot act. Check points and the unanswered stop.
 - [ ] **P5-SCOUT-HITS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-hits-495.md#p5-scout-hits495-v2--last-rifle-group). Choose the last rifle after a handoff. Check the second die across refresh and handoff. Keep it. Verify both histories, the unanswered stop and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-keep-hits-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, answering a wound offer, another weapon group, other targets and Linux verification remain open.
+
+### Windows verification
+
+[PR #214](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/214) uses runtime `a8fb489435877eea84866e9327f182f2505cbdf5` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. The Scouts moved into rifle range in both layouts. With Scouts deployed first A held the vehicle then Deep Strike. With Deep Strike first A reversed the order. A selected the first group in the first layout and the last group in the second. Both games kept two hits for free and reached the first unanswered wound offer at 28 accepted commands, with 13 placed and 1 CP each. The two-miss outcome was covered offline. Unit checks included a changed first die on refresh at the same revision. A read-only explanation for an unverified reopened first die is a follow-up. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected the first issued group in V1 and the last in V2. A declined both hit re-rolls separately. The two games stopped at the next offers from Core with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2317 automated checks and both independent reviews](evidence/2026-12-23-p5scouthits495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp, Boundary in LiveCoreSession.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,017,151,238 bytes. The executable SHA-256 is `bb7116b6fa3a99fde63fc83a788c3f25568bf977a4f41dccd0f522bba6f30785`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-keep-hits-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scouthits495\a8fb489\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-GROUP495 — Choose one of five rifle groups and inspect the first hit roll
 
