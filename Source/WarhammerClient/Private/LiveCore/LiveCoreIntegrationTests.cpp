@@ -742,9 +742,14 @@ namespace LiveCoreFormations495Integration
 using Access = FLiveCoreSessionIntegrationTestAccess;
 constexpr TCHAR A[] = TEXT("player-a");
 constexpr TCHAR B[] = TEXT("player-b");
-constexpr TCHAR Tactical[] = TEXT("tactical");
-constexpr TCHAR Fixed[] = TEXT("fixed:bring_it_down:cleanse");
-constexpr TCHAR FixedOpening[] = TEXT("fixed:assassination:bring_it_down");
+struct FMission
+{
+    const TCHAR* Choice;
+    const TCHAR* Summary;
+};
+constexpr FMission Tactical{TEXT("tactical"), TEXT("tactical")};
+constexpr FMission Fixed{TEXT("fixed:bring_it_down:cleanse"), TEXT("fixed: bring_it_down, cleanse")};
+constexpr FMission FixedOpening{TEXT("fixed:assassination:bring_it_down"), TEXT("fixed: assassination, bring_it_down")};
 
 constexpr TCHAR ScoutChoice[] = TEXT("deploy:army-beta:scout-redeploy-unit");
 constexpr TCHAR ADeepChoice[] = TEXT("deploy:army-alpha:deep-strike-unit");
@@ -766,9 +771,11 @@ enum class EStop
 {
     Formations, ScoutDeployment, FirstADeep, FirstAScouts, SecondADeep, SecondAScouts,
     FixedDeploymentDeepFirst, FixedDeploymentScoutFirst,
+    PairDeploymentDeepFirst, PairDeploymentScoutFirst,
     RedeployDeepFirst, RedeployScoutFirst, PrebattleDeepFirst, PrebattleScoutFirst,
     TacticalDrawADeepFirst, TacticalDrawAScoutFirst,
-    FixedMovementDeepFirst, FixedMovementScoutFirst
+    FixedMovementDeepFirst, FixedMovementScoutFirst,
+    PairMovementDeepFirst, PairMovementScoutFirst
 };
 enum class EView
 {
@@ -830,9 +837,9 @@ struct FStep
 // Inspect B's unchanged private view between A's declaration and explicit completion.
 // This roster gives B no reserve choice. Formations495 stops before B selects.
 constexpr FStep SetupRoute[] = {
-    {A, EView::Missions, EAction::Submit, Tactical},
+    {A, EView::Missions, EAction::Submit},
     {A, EView::SecretMission, EAction::HandOff},
-    {B, EView::Missions, EAction::Submit, Fixed},
+    {B, EView::Missions, EAction::Submit},
     {B, EView::SecretReserves, EAction::HandOff},
     {A, EView::InitialReserves, EAction::Submit, Strategic},
     {A, EView::RemainingReserves, EAction::Refresh},
@@ -870,7 +877,7 @@ constexpr FStep SetupRoute[] = {
     {A, EView::RedeployA, EAction::Refresh},
     {A, EView::RedeployA, EAction::HandOff},
     {B, EView::RedeployA, EAction::Refresh},
-    // SecondA and FixedDeployment stop here, while B waits for A's decision.
+    // SecondA, FixedDeployment and PairDeployment stop here, while B waits for A's decision.
     {B, EView::RedeployA, EAction::HandOff},
     {A, EView::RedeployA, EAction::Refresh},
     {A, EView::RedeployA, EAction::Submit, CompleteRedeploys},
@@ -971,12 +978,13 @@ void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reacti
     Route.Add(FStep{B, EView::FireOverwatch, Reaction});
 }
 
-// Only A's Fixed opening allows B to decline Overwatch and continue to Shooting.
-void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
+// Only Tactical B can decline Overwatch and continue to Shooting.
+void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst, bool bDeclinesOverwatch)
 {
     Route.Add(FStep{B, EView::MovementUnit, EAction::Refresh});
     Route.Add(FStep{B, EView::MovementUnit, EAction::HandOff});
-    AppendStationaryRoute(Route, bDeepFirst, EAction::Submit);
+    AppendStationaryRoute(Route, bDeepFirst, bDeclinesOverwatch ? EAction::Submit : EAction::Stop);
+    if (!bDeclinesOverwatch) { return; }
     Route.Add(FStep{B, EView::Shooting, EAction::Refresh});
     Route.Add(FStep{B, EView::Shooting, EAction::HandOff});
     AppendCheckedChoice(Route, EView::Shooting, EndShooting);
@@ -1018,7 +1026,7 @@ struct FMovementGroups
     const TArray<FLiveCoreDeploymentMember>& Scouts;
     const TArray<FLiveCoreDeploymentMember>& DeepStrike;
     bool bDeepFirst;
-    bool bTacticalA;
+    bool bDeclinesOverwatch;
 
     bool MatchesUnit(const FLiveCoreOption& Row, const TCHAR* Expected) const
     {
@@ -1300,7 +1308,7 @@ struct FAfterDeploymentView
         }
         if ((bReaction || bShooting || bCommandB) && MovementRequests.Num() != (bA ? 6 : 0)) { return false; }
         if ((DrawPending(Stage) || AfterDraw(Stage)) && !bCommandB && !MovementRequests.IsEmpty()) { return false; }
-        if (bReaction && !bA && !Groups.bTacticalA)
+        if (bReaction && !bA && Groups.bDeclinesOverwatch)
         {
             // B's only control is the immediate decline, outside the setup prompt.
             const auto& Current = View.Overwatch;
@@ -1364,9 +1372,9 @@ struct FAfterDeploymentView
         {
             return NoChoice(View) && View.DecisionPresentation == Presentation::FixedMovementComplete &&
                 Same(Prompt.Title, TEXT("Fire Overwatch")) &&
-                Same(Prompt.Detail, Groups.bTacticalA
-                    ? TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered.")
-                    : TEXT("Hand off to Player B for Fire Overwatch."));
+                Same(Prompt.Detail, Groups.bDeclinesOverwatch
+                    ? TEXT("Hand off to Player B for Fire Overwatch.")
+                    : TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered."));
         }
         if (!bA)
         {
@@ -1513,14 +1521,7 @@ public:
         : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop)
     {
         Route.Append(SetupRoute, UE_ARRAY_COUNT(SetupRoute));
-        if (UsesFixedOpening())
-        {
-            for (auto& Step : Route)
-            {
-                if (Step.View == EView::Missions) { Step.Choice = Same(Step.Player, A) ? FixedOpening : Tactical; }
-            }
-            AppendFixedRoute(Route, DeepFirst());
-        }
+        if (UsesFixedOpening()) { AppendFixedRoute(Route, DeepFirst(), DeclinesOverwatch()); }
         else { AppendDrawRoute(Route, EView::TacticalDrawA, DrawsA()); }
     }
 
@@ -1648,9 +1649,9 @@ public:
             if (!MovementCounts(5))
             { return Finish(TEXT("Expected only A's last selection before the third Remain Stationary.")); }
         }
-        if (Step.View == EView::FireOverwatch && DrawsA())
+        if (Step.View == EView::FireOverwatch && !DeclinesOverwatch())
         {
-            if (Step.Action == EAction::Submit) { return Finish(TEXT("Tactical A must leave Fire Overwatch unanswered.")); }
+            if (Step.Action == EAction::Submit) { return Finish(TEXT("This opening must leave Fire Overwatch unanswered.")); }
             if (Step.Action == EAction::Stop)
             {
                 if (!Same(Step.Player, B) || !NoReceipt(View) || !MovementCounts(6))
@@ -1774,6 +1775,7 @@ public:
         else
         {
             const TCHAR* Expected = AfterDraw(Step.View) ? *Command.Choice : Step.Choice;
+            if (Step.View == EView::Missions) { Expected = MissionFor(Step.Player).Choice; }
             if (Step.View == EView::AUnit) { Expected = DeepFirst() ? ADeepChoice : AScoutChoice; }
             if (Step.View == EView::RemainingAUnit) { Expected = DeepFirst() ? AScoutChoice : ADeepChoice; }
             const auto* Row = View.Options.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Expected); });
@@ -1913,19 +1915,33 @@ private:
             Draft.Stage == FDeploymentDraft::EStage::Submitted && CheckPlacementCommand(EAction::Reconcile);
     }
 
-    bool PlaysMovement() const
+    bool DeclinesOverwatch() const
     {
         return Stop == EStop::FixedMovementDeepFirst || Stop == EStop::FixedMovementScoutFirst;
     }
 
     bool StopsAfterFixedDeployment() const
     {
-        return Stop == EStop::FixedDeploymentDeepFirst || Stop == EStop::FixedDeploymentScoutFirst;
+        return Stop == EStop::FixedDeploymentDeepFirst || Stop == EStop::FixedDeploymentScoutFirst ||
+            Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairDeploymentScoutFirst;
+    }
+
+    bool BothFixed() const
+    {
+        return Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairDeploymentScoutFirst ||
+            Stop == EStop::PairMovementDeepFirst || Stop == EStop::PairMovementScoutFirst;
     }
 
     bool UsesFixedOpening() const
     {
-        return StopsAfterFixedDeployment() || PlaysMovement();
+        return StopsAfterFixedDeployment() || DeclinesOverwatch() || BothFixed();
+    }
+
+    FMission MissionFor(const TCHAR* Player) const
+    {
+        if (Same(Player, A)) { return UsesFixedOpening() ? FixedOpening : Tactical; }
+        if (BothFixed()) { return FixedOpening; }
+        return UsesFixedOpening() ? Tactical : Fixed;
     }
 
     bool DrawsA() const
@@ -1935,7 +1951,7 @@ private:
 
     bool MovementCounts(int32 Completed) const
     {
-        // Both openings reach their first battle choice at 15 unique commands,
+        // All openings reach their first battle choice at 15 unique commands,
         // plus one exact replay. Each answer adds two handoffs and six reads
         // of the projection. At the reaction B receives one more handoff.
         const int32 Answers = Completed + (DrawsA() ? 1 + Command.Submitted : 0);
@@ -1959,6 +1975,7 @@ private:
         return Stop == EStop::FirstADeep || Stop == EStop::SecondAScouts ||
             Stop == EStop::RedeployDeepFirst || Stop == EStop::PrebattleDeepFirst ||
             Stop == EStop::FixedDeploymentDeepFirst || Stop == EStop::FixedMovementDeepFirst ||
+            Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairMovementDeepFirst ||
             Stop == EStop::TacticalDrawADeepFirst;
     }
 
@@ -2106,10 +2123,7 @@ private:
                 View.MissionSummary.IsEmpty() && Same(View.Phase, TEXT("setup / select_secondary_missions")) &&
                 Same(View.RequestType, TEXT("select_secondary_missions")) && !View.RequestId.IsEmpty() && View.Options.Num() == 4;
         }
-        const bool bFixedViewer = Same(Step.Player, A) == UsesFixedOpening();
-        const TCHAR* ExpectedFixed = UsesFixedOpening() ? TEXT("fixed: assassination, bring_it_down") : TEXT("fixed: bring_it_down, cleanse");
-        if (!Same(View.MissionSummary, bFixedViewer ? ExpectedFixed : TEXT("tactical")))
-        { return false; }
+        if (!Same(View.MissionSummary, MissionFor(Step.Player).Summary)) { return false; }
         if (Step.View == EView::SecretMission) { return Waiting(View, false); }
         if (Step.View == EView::SecretReserves)
         {
@@ -2127,7 +2141,7 @@ private:
                 const auto& Scouts = DeepFirst() ? Offer.Members : FirstAMembers;
                 const auto& DeepStrike = DeepFirst() ? FirstAMembers : Offer.Members;
                 return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
-                    FMovementGroups{Scouts, DeepStrike, DeepFirst(), bTacticalMovement}, Command.Submitted) &&
+                    FMovementGroups{Scouts, DeepStrike, DeepFirst(), DeclinesOverwatch()}, Command.Submitted) &&
                     (!bHasCards || (Prompt && Command.Matches(View, *Prompt, DrawsA())));
             }
             if (!Prompt || !Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
@@ -2213,7 +2227,14 @@ private:
         { Test->AddError(FString::Printf(TEXT("49.5 setup step %d (HTTP %d). %s"), Index, View.LastHttpStatus, Error)); }
         else if (bUnexpected || Seen != Before || !Retired(View) || !View.MissionSummary.IsEmpty())
         { Test->AddError(TEXT("Shutdown must clear the setup view without making another request.")); }
-        else if (DrawsA() || PlaysMovement())
+        else if (BothFixed() && !StopsAfterFixedDeployment())
+        {
+            Test->AddInfo(FString::Printf(TEXT("P4-PAIR495 player=A order=%s holds=%s ")
+                TEXT("overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
+                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"),
+                DeepFirst() ? TEXT("scouts,deep,vehicle") : TEXT("scouts,vehicle,deep")));
+        }
+        else if (DrawsA() || DeclinesOverwatch())
         {
             const bool bA = DrawsA();
             const TCHAR* Branch = Command.First == Presentation::OpeningNewOrders ?
@@ -2403,6 +2424,38 @@ bool FLiveCoreFixedMovementScoutFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::FixedMovementScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairDeploymentDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairDeploymentDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairDeploymentDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairDeploymentDeepFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairDeploymentScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairDeploymentScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairDeploymentScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairDeploymentScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairMovementDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairMovementDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairMovementDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairMovementDeepFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairMovementScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairMovementScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairMovementScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairMovementScoutFirst);
 }
 #endif // WITH_EDITOR
 
