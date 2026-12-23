@@ -10,6 +10,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-PAIR-ROUND495 — Finish round one without firing with two Fixed players
 
+**First graphical attempt failed history verification.** V1 at `ffe020a` reached round two in the Windows package on 2026-12-23. Both player views showed 3 CP and 0 VP each after six HTTP 200 responses. The history check stopped with “unexpected Fight movement”. Core 49.5.0 sorts the completed player IDs for pile-in and consolidation on either turn. The verifier expected B then A on B’s turn. The client, launcher and owned host exited normally. V2 did not run on this attempt. The repaired verifier checks the sorted list and the next player independently. Both visible checks require fresh games.
+
 [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202) merged at 2026-12-23 09:30:07 UTC as `6516dd4e450b5502d2263314707ec25b0aa657cf`. Branch `codex/p5-fixed-round-495` starts there. Extend [the first three stationary actions](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md) with the [tracked Managed launcher](../development/p10-managed-catalog-budget.md). Keep 49.3.0 as default.
 
 ### Implementation

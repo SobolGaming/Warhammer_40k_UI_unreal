@@ -906,7 +906,9 @@ def empty_fight_step(take, turn, event, step):
                        allocated_model_ids_this_phase=[], overrun_pile_in_completed_activation_result_ids=[]))
             and continuations.isdisjoint(state) and fields(state["fight_order_state"], empty),
             "unexpected Fight step, activation or attack")
-    order = [A, B] if owner == A else [B, A]
+    # FightMovementStepState sorts completed player IDs even on B's turn.
+    # The next player, in contrast, still follows the active turn.
+    order = sorted(PLAYERS)
     for move in ("pile_in", "consolidate"):
         players = order if steps.index(move) < index else []
         require(matches(state[move + "_state"], dict(step=move, next_player_id=owner, completed_player_ids=players,

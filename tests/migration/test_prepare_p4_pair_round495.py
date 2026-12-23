@@ -210,8 +210,7 @@ def replies(viewer, *, deep=False, vehicle_second=True):
         state["active_player_id"] = B
         for key in ("pile_in_state", "consolidate_state"):
             state[key]["next_player_id"] = B
-            if state[key]["completed_player_ids"]:
-                state[key]["completed_player_ids"] = [B, A]
+            # Keep the canonical [A, B] list from A's completed steps.
         add(name, row)
 
     for name in ("fight_phase_started", "pile_in_step_completed", "fight_step_completed", "consolidate_step_completed"):
@@ -342,7 +341,10 @@ class PairRound495(unittest.TestCase):
                 (payloads(events, "movement_activation_completed")[-1], dict(movement_inches=1)),
                 (payloads(events, "move_units_completed")[1], dict(unarrived_reserve_count=1)),
                 (payloads(events, "charge_phase_completed")[1], dict(skipped_unit_ids=[SCOUT])),
-                (fight["pile_in_state"], dict(completed_player_ids=[A, B])),
+                (fight["pile_in_state"], dict(completed_player_ids=[B, A])),
+                (fight["consolidate_state"], dict(completed_player_ids=[B, A])),
+                (fight["pile_in_state"], dict(next_player_id=A)),
+                (fight["consolidate_state"], dict(next_player_id=A)),
                 (fight["consolidate_state"], dict(next_player_id=A)),
                 (fight["fight_order_state"], dict(selected_to_fight_unit_ids=[SCOUT])),
                 (fight, dict(attack_sequence={})),
