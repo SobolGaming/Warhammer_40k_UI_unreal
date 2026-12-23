@@ -101,7 +101,7 @@ struct FLiveCoreOpeningChoices
     EOpeningFixedPair Pair;
 };
 
-// Setup and the opening round-one actions share a same-viewer
+// Setup and the supported battle actions share a same-viewer
 // checkpoint. The board's interaction changes on selection, its models do not.
 struct FLiveCoreScoutDelivery
 {
@@ -14771,20 +14771,22 @@ static bool MovementUnits(const FObject& Request, const FObject& Board, const FO
 
 static bool MovementActions(const FObject& View, const FObject& Request, const FObject& Board,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FString& Actor,
-    FLiveCoreState& State, FString& Selected)
+    FLiveCoreState& State, FString& Selected, int32 Round)
 {
     if (!String(Object(Request, TEXT("payload")), TEXT("unit_instance_id"), Selected)) { return false; }
     const bool bVehicle = Exact(Selected, Vehicle);
     const bool bPlayerB = Exact(Actor, TEXT("player-b"));
     if ((bPlayerB ? !Exact(Selected, Scouts) : (!bVehicle && !Exact(Selected, Squad) && !Exact(Selected, Deep))) ||
-        Options.Num() != (bVehicle ? 2 : 3) ||
+        // A required arrival can omit the hold. Only the read-only round-two
+        // vehicle action accepts that shape, with Ingress still mandatory.
+        (bVehicle ? (Options.Num() != 2 && !(Round == 2 && Options.Num() == 1)) : Options.Num() != 3) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Selected}) ||
         !ExactStrings(Board, TEXT("legal_candidate_refs"), {})) { return false; }
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto Row = Options[Index]->Type == EJson::Object ? Options[Index]->AsObject() : nullptr;
         const auto Data = Object(Row, TEXT("payload"));
-        const bool bHold = Index == Options.Num() - 1;
+        const bool bHold = Index == (bVehicle ? 1 : 2);
         const TCHAR* Id = bHold ? Stationary : bVehicle ? TEXT("ingress") :
             Index == 0 ? TEXT("advance") : TEXT("normal_move");
         const TCHAR* Label = bHold ? TEXT("Remain Stationary") : bVehicle ? TEXT("Ingress") :
@@ -14802,7 +14804,10 @@ static bool MovementActions(const FObject& View, const FObject& Request, const F
         }
         else if (bVehicle)
         {
-            if (Data->Values.Num() != 5 || !IsString(Data, TEXT("reserve_kind"), TEXT("strategic_reserves")) ||
+            const bool bMethod = Round == 2 && Field(Data, TEXT("ingress_placement_kind")).IsValid();
+            if (Data->Values.Num() != (bMethod ? 6 : 5) ||
+                (bMethod && !IsString(Data, TEXT("ingress_placement_kind"), TEXT("strategic_reserves"))) ||
+                !IsString(Data, TEXT("reserve_kind"), TEXT("strategic_reserves")) ||
                 !IsString(Data, TEXT("reserve_origin"), TEXT("declare_battle_formations"))) { return false; }
         }
         else if (Data->Values.Num() != 3 ||
@@ -14810,12 +14815,13 @@ static bool MovementActions(const FObject& View, const FObject& Request, const F
         State.Options.Add(MoveTemp(Issued));
     }
     FString Unit;
-    return MovementActionContext(View, Request, Game, State, Actor, 1, Unit) && Exact(Unit, Selected);
+    return MovementActionContext(View, Request, Game, State, Actor, Round, Unit) && Exact(Unit, Selected);
 }
 
 static bool SupportsNormal(const FLiveCoreScoutDelivery& Delivery)
 {
-    return Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
+    return Delivery.Turn && Delivery.Turn->Round == 1 &&
+        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
         Exact(Delivery.Actor, TEXT("player-a")) && Exact(Delivery.Unit, Squad) && !Delivery.MovementHand;
 }
 
@@ -14853,7 +14859,7 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
     const auto UI = Object(Request, TEXT("interaction"));
     const auto Variant = LiveCoreAttackOutcome::OnlyObject(UI, TEXT("submission_variants"));
     if (!String(Request, TEXT("actor_id"), Delivery->Actor) ||
-        !String(Proposal, TEXT("unit_instance_id"), Delivery->Unit) || !SupportsNormal(*Delivery) ||
+        !String(Proposal, TEXT("unit_instance_id"), Delivery->Unit) ||
         !IsString(Proposal, TEXT("proposal_kind"), Normal) ||
         !String(Proposal, TEXT("source_decision_request_id"), Delivery->SelectionId) ||
         !ScoringAlias(Delivery->SelectionId, TEXT("view-request-")) ||
@@ -14871,6 +14877,8 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
     const bool bActing = Exact(State.ViewerPlayerId, Delivery->Actor);
     State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::Deployment : ELiveCoreDecisionPresentation::OtherActor;
     State.BattleTurn = ReadBattleTurn(View, State, Delivery->Actor, true, ECoreProfile::Core495, Delivery->FixedPair);
+    Delivery->Turn = State.BattleTurn;
+    if (!SupportsNormal(*Delivery)) { return false; }
     auto Offer = DeploymentOffer(View, Request, Models, State.SessionId, State, Delivery->Actor, false);
     if (!State.BattleTurn || !Offer || Offer->Action != ELiveCoreGroundAction::NormalMove || Offer->Members.Num() != 5)
     { return false; }
@@ -14882,7 +14890,6 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
     }
     Delivery->Movement = EMovement::NormalPath;
     Delivery->MovementUnitCount = 3;
-    Delivery->Turn = State.BattleTurn;
     Delivery->FixedMissions = State.MissionSummary;
     Delivery->Members = Offer->Members;
     Delivery->ProposalDigest = Offer->ProposalDigest;
@@ -14901,23 +14908,29 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
 {
     FString Actor;
     const bool bPlayerB = IsString(View, TEXT("active_player_id"), TEXT("player-b"));
-    if ((bPlayerB && Delivery->FixedPair != EOpeningFixedPair::AssassinationBringItDownForBoth) ||
+    const bool bRoundTwo = MatchesInteger(View, TEXT("battle_round"), 2);
+    if ((bRoundTwo && bPlayerB) ||
+        ((bPlayerB || bRoundTwo) && Delivery->FixedPair != EOpeningFixedPair::AssassinationBringItDownForBoth) ||
         !String(Request, TEXT("actor_id"), Actor) || !Exact(Actor, bPlayerB ? TEXT("player-b") : TEXT("player-a")) ||
-        !String(Request, TEXT("decision_type"), State.RequestType) || !OpeningPoints(State, bPlayerB ? 2 : 1) ||
+        !String(Request, TEXT("decision_type"), State.RequestType) || !OpeningPoints(State, bRoundTwo ? 3 : bPlayerB ? 2 : 1) ||
         Board->Values.Num() != 5) { return false; }
     State.RequestId = Delivery->RequestId;
     const bool bAction = Exact(State.RequestType, MovementAction);
     const bool bActing = Exact(State.ViewerPlayerId, Actor);
     if (bAction)
     {
-        if (!MovementActions(View, Request, Board, Options, Game, Actor, State, Delivery->Unit)) { return false; }
+        if (!MovementActions(View, Request, Board, Options, Game, Actor, State, Delivery->Unit, bRoundTwo ? 2 : 1))
+        { return false; }
     }
-    else if (!Exact(State.RequestType, Movement) || !MovementUnits(Request, Board, Models, Options, State, bPlayerB))
+    else if (!Exact(State.RequestType, Movement) || !MovementUnits(Request, Board, Models, Options, State, bPlayerB) ||
+        (bRoundTwo && Options.Num() == 1 && !Exact(State.Options[0].Id, Vehicle)))
     { return false; }
-    State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::FiniteOptions : ELiveCoreDecisionPresentation::OtherActor;
+    const bool bVehicleStop = bRoundTwo && bAction && Exact(Delivery->Unit, Vehicle);
+    State.DecisionPresentation = bVehicleStop ? ELiveCoreDecisionPresentation::OpeningVehicleAction :
+        bActing ? ELiveCoreDecisionPresentation::FiniteOptions : ELiveCoreDecisionPresentation::OtherActor;
     State.BattleTurn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core495, Delivery->FixedPair);
     if (!State.BattleTurn) { return false; }
-    if (!bActing)
+    if (!bActing || bVehicleStop)
     {
         State.RequestId.Reset();
         State.RequestType.Reset();
@@ -14945,6 +14958,12 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
             auto ScoutsOnBoard = MoveTemp(State.Options[1]);
             State.Options.Reset();
             State.Options.Add(MoveTemp(ScoutsOnBoard));
+        }
+        else if (bRoundTwo && Options.Num() == 2)
+        {
+            // Keep the complete issued count for the next receipt. This
+            // preview exposes Deep Strike first and leaves the vehicle last.
+            State.Options.SetNum(1);
         }
     }
     auto Offer = BindFinite(State, Game);
@@ -15492,7 +15511,7 @@ static bool RetainHand(const FObject& View, const FLiveCoreState& State, const F
 }
 
 // Verify the complete opening inventory, then publish only the turn header.
-// Neither a B Tactical hand nor A's second round enables unit selection here.
+// Tactical B cannot select a unit here.
 static bool MovementStop(const FObject& View, const FObject& Request, const FObject& Board, const FObject& Models,
     const TArray<TSharedPtr<FJsonValue>>& Options, FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery,
     const FString& Owner)
@@ -15663,7 +15682,8 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     const bool bDrawB = !bDrawA && IsString(Request, TEXT("decision_type"), Draw);
     const bool bDraw = bDrawA || bDrawB;
     const bool bRoundTwo = bPair && MatchesInteger(View, TEXT("battle_round"), 2);
-    if (bPair && (bDraw || (bRoundTwo && (bParameterized || bTurnB || !IsString(Request, TEXT("decision_type"), Movement))) ||
+    if (bPair && (bDraw || (bRoundTwo && (bParameterized || bTurnB ||
+            (!IsString(Request, TEXT("decision_type"), Movement) && !IsString(Request, TEXT("decision_type"), MovementAction)))) ||
         !OpeningCards(View, State, Delivery->FixedPair, bRoundTwo ? 3 : bTurnB ? 2 : 1))) { return false; }
     const TCHAR* TurnPlayer = bDrawB || (bPair && bTurnB) ? TEXT("player-b") : TEXT("player-a");
     const bool bShooting = !bDraw && !bParameterized && IsString(Request, TEXT("decision_type"), FirstShooting);
@@ -15683,7 +15703,6 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("actor_id"), TurnPlayer) ||
         !IsString(Payload, TEXT("game_id"), *Game) || !MatchesInteger(Payload, TEXT("battle_round"), bRoundTwo ? 2 : 1) ||
         !IsString(Payload, TEXT("phase"), Phase)) { return false; }
-    if (bRoundTwo) { return MovementStop(View, Request, Board, Models, Options, State, *Delivery, TurnPlayer); }
     if (bDraw)
     {
         if (!IsString(Request, TEXT("decision_type"), Draw) || !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
@@ -16023,9 +16042,13 @@ static bool CurrentTurn(const FLiveCoreState& State, const FLiveCoreScoutDeliver
     const auto& Turn = State.BattleTurn;
     const bool bActor = Exact(Delivery.Actor, TEXT("player-a")) ||
         (Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth && Exact(Delivery.Actor, TEXT("player-b")));
+    const bool bSecondMovement = !bDraw && Turn && Turn->Round == 2 &&
+        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
+        Exact(Delivery.Actor, TEXT("player-a")) && !Delivery.MovementHand &&
+        (Delivery.Movement == EMovement::SelectUnit || Delivery.Movement == EMovement::RemainStationary);
     return (bDraw ? SupportsDraw(Delivery.FixedPair, Delivery.Actor) : bActor) &&
-        Exact(Delivery.FixedMissions, State.MissionSummary) &&
-        OpeningPoints(State, RoundOnePoints(Delivery.Actor)) && Turn && Delivery.Turn == Turn && Turn->Round == 1 &&
+        Exact(Delivery.FixedMissions, State.MissionSummary) && Turn && Delivery.Turn == Turn &&
+        (bSecondMovement ? OpeningPoints(State, 3) : Turn->Round == 1 && OpeningPoints(State, RoundOnePoints(Delivery.Actor))) &&
         Turn->FixedPair == Delivery.FixedPair &&
         Turn->Presentation == State.DecisionPresentation && Exact(Turn->Phase, State.Phase) &&
         Exact(Turn->SessionId, State.SessionId) && Exact(Turn->RequestId, State.RequestId) &&
@@ -16124,6 +16147,8 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
         Delivery.ProjectionVersion != State.ProjectionVersion || Delivery.AcceptedActionCount != State.AcceptedActionCount ||
         !Exact(State.RequestType, bUnit ? Movement : MovementAction) || !Exact(Row.Id, bUnit ? *Delivery.Unit : bNormal ? Normal : Stationary) ||
         !Row.SkippedShootingUnitIds.IsEmpty() || Row.bShowShootingUnitId || Row.ReserveMovement || Row.ReserveFigures) { return false; }
+    const bool bRoundTwo = Delivery.Turn->Round == 2;
+    if (bRoundTwo && (State.Options.Num() != 1 || (!bUnit && bVehicle))) { return false; }
     if (!bUnit)
     {
         const bool bPair = SupportsNormal(Delivery);
@@ -16131,10 +16156,11 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
             State.Options.Num() == (bPair ? 2 : 1) && (!bPair || Delivery.MovementUnitCount == 3);
     }
     const int32 Count = bVehicle ? 1 : bScouts ? 5 : 3;
+    const int32 Inventory = bScouts && !bPlayerB ? 3 : bRoundTwo && !bVehicle ? 2 : State.Options.Num();
     if (!Row.OfferedUnit || Row.OfferedUnit->bRemainingCombat ||
         Row.OfferedUnit->Location != (bVehicle ? ELocation::Reserve : ELocation::Battlefield) ||
         Row.OfferedUnit->ModelIds.Num() != Count || Delivery.MovementMembers.Num() != Count ||
-        Delivery.MovementUnitCount != (bScouts && !bPlayerB ? 3 : State.Options.Num())) { return false; }
+        Delivery.MovementUnitCount != Inventory) { return false; }
     for (int32 Index = 0; Index < Count; ++Index)
     {
         if (!Exact(Row.OfferedUnit->ModelIds[Index], Delivery.MovementMembers[Index])) { return false; }
@@ -16323,6 +16349,8 @@ static FNextAction AfterAction(const FLiveCoreScoutDelivery& Sent, bool bOverwat
         return {Other, bPair ? Movement : Draw, Other, bActorB ? 2 : 1, bActorB ? 3 : 2};
     }
     if (Sent.bOverwatchDecline) { return {Other, FirstShooting, Other, 1, bActorB ? 1 : 2}; }
+    if (Sent.IsMovement() && Sent.Turn && Sent.Turn->Round == 2)
+    { return {Actor, Sent.Movement == EMovement::SelectUnit ? MovementAction : Movement, Actor, 2, 3}; }
     if (bOverwatch) { return {Other, Overwatch, Actor, 1, bActorB ? 2 : 1}; }
     if (Sent.Movement == EMovement::NormalMove) { return {Actor, MovementPath, Actor, 1, 1}; }
     return {Actor, Sent.Movement == EMovement::SelectUnit ? MovementAction : Movement, Actor, 1, bActorB ? 2 : 1};
@@ -16437,8 +16465,11 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
         { return false; }
         if (Sent.bCompleteShooting)
         {
-            const auto Presentation = Next.Round == 2 ? ELiveCoreDecisionPresentation::OpeningCommandComplete :
-                Sent.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth ?
+            // A later two-unit board is valid on reopen, never immediately
+            // after B ends Shooting. Check the full issued list in B's view.
+            const TArray<TSharedPtr<FJsonValue>>* Units = nullptr;
+            if (Next.Round == 2 && (!Array(Request, TEXT("options"), Units) || Units->Num() != 3)) { return false; }
+            const auto Presentation = Sent.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth ?
                     ELiveCoreDecisionPresentation::OtherActor : ELiveCoreDecisionPresentation::FixedShootingComplete;
             return State.DecisionPresentation == Presentation && !Expected.bOverwatch && !State.Overwatch &&
                 !State.FixedMovementOffer && !State.FixedShootingOffer && !State.TacticalDraw && State.Options.IsEmpty() &&
@@ -16456,6 +16487,13 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete &&
                 !State.FixedMovementOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty();
         }
+        if (Next.Round == 2 && Sent.Movement == EMovement::SelectUnit && Exact(Sent.Unit, Vehicle))
+        {
+            return Sent.MovementUnitCount == 1 &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningVehicleAction &&
+                IsString(Object(Request, TEXT("payload")), TEXT("unit_instance_id"), Vehicle) &&
+                !State.FixedMovementOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
+        }
         if (!State.FixedMovementOffer || !Exact(State.RequestId, Expected.NextRequestId)) { return false; }
         if (Sent.Movement == EMovement::SelectUnit)
         {
@@ -16464,6 +16502,15 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 Exact(State.FixedMovementOffer->Options[0].Scout->Unit, Sent.Unit);
         }
         if (!Exact(State.RequestType, Movement)) { return false; }
+        if (Next.Round == 2)
+        {
+            const bool bScout = Exact(Sent.Unit, Squad);
+            const auto& Following = State.FixedMovementOffer->Options[0].Scout;
+            return Sent.Movement == EMovement::RemainStationary && (bScout || Exact(Sent.Unit, Deep)) &&
+                (Sent.MovementUnitCount == (bScout ? 3 : 2) || (!bScout && !Sent.MovementUnitCount)) &&
+                State.Options.Num() == 1 && State.HasAvailableOption(bScout ? Deep : Vehicle) &&
+                Following && Following->MovementUnitCount == (bScout ? 2 : 1);
+        }
         if (Exact(Sent.Unit, Squad))
         {
             return State.Options.Num() == 2 && State.HasAvailableOption(Deep) && State.HasAvailableOption(Vehicle);
@@ -17780,6 +17827,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             // distinguish A's remaining unit from B's Overwatch proposal.
             using EMovement = FLiveCoreScoutDelivery::EMovement;
             Candidate.bOpeningOverwatch = Scout->Movement == EMovement::RemainStationary &&
+                Scout->Turn && Scout->Turn->Round == 1 &&
                 (Scout->MovementUnitCount == 1 || (Scout->MovementUnitCount == 0 &&
                     IsString(Lifecycle, TEXT("decision_type"), Opening495::Overwatch)));
             const bool bNextB = bPass && Exact(Scout->Actor, TEXT("player-a"));
@@ -19039,13 +19087,13 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         return FLiveCoreActionPrompt{TEXT("Tactical missions"), TEXT("Hand off to Player B to draw Tactical missions.")};
     }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::OpeningVehicleAction)
+    {
+        return FLiveCoreActionPrompt{TEXT("Vehicle in reserve"),
+            TEXT("The Core 49.5.0 preview ends here. Player A's vehicle action remains unanswered.")};
+    }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::OpeningCommandComplete)
     {
-        if (BattleTurn && BattleTurn->Round == 2)
-        {
-            return FLiveCoreActionPrompt{TEXT("Round two"),
-                TEXT("The Core 49.5.0 preview ends here. Player A's first Movement choice of round two remains unanswered.")};
-        }
         return FLiveCoreActionPrompt{TEXT("Command complete"),
             TEXT("The Core 49.5.0 preview ends here. The first Movement choice remains unanswered.")};
     }
@@ -19129,6 +19177,19 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
         const auto& First = FixedMovementOffer->Options[0].Scout;
         if (Exact(RequestType, TEXT("select_movement_unit")))
         {
+            if (BattleTurn && BattleTurn->Round == 2)
+            {
+                if (Exact(First->Unit, LiveCoreProtocol::Opening495::Deep))
+                {
+                    return FLiveCoreActionPrompt{TEXT("Select Deep Strike"),
+                        TEXT("Submit now selects Deep Strike before the vehicle. Only Remain Stationary is available in this preview.")};
+                }
+                if (Exact(First->Unit, LiveCoreProtocol::Opening495::Vehicle))
+                {
+                    return FLiveCoreActionPrompt{TEXT("Select the vehicle"),
+                        TEXT("Submit now selects the vehicle in Strategic Reserves. The next action is read-only.")};
+                }
+            }
             if (!Exact(First->Unit, LiveCoreProtocol::Opening495::Squad) &&
                 !Exact(First->Unit, LiveCoreProtocol::Opening495::Scouts))
             {

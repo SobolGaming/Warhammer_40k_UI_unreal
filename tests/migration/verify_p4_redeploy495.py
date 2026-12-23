@@ -61,6 +61,10 @@ and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
 decline as A and end Shooting as B. Press Enter at the requested stop.
 For A's unanswered Movement choice use --verify-pair-normal-round-scout-first or
 --verify-pair-normal-round-deep-first with that same receipt.
+For the reserve vehicle checkpoint, start --verify-pair-second-scout-first
+or --verify-pair-second-deep-first instead at the same round-one offer. In
+round two select and hold the Scouts, select and hold Deep Strike, then
+select the vehicle. Press Enter before answering its round-two action.
 These modes never answer a request.
 """
 
@@ -139,6 +143,11 @@ PAIR_NORMAL_ROUND_STOPS = {
     "--verify-pair-normal-round-scout-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-scout-first"],
     "--verify-pair-normal-round-deep-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-deep-first"],
 }
+PAIR_SECOND_STOPS = {
+    "--verify-pair-second-scout-first": PAIR_NORMAL_ROUND_STOPS["--verify-pair-normal-round-scout-first"],
+    "--verify-pair-second-deep-first": PAIR_NORMAL_ROUND_STOPS["--verify-pair-normal-round-deep-first"],
+}
+SECOND_UNITS = (SCOUT[A], DEEP, VEHICLE)
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
@@ -390,7 +399,8 @@ def shooting_offer(request, game, *, owner=A):
 
 def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False, normal=False):
     if pair:
-        require(index in ((6, 10, 16) if normal else (0, 10, 16)) and not draw and not keep, "wrong Fixed pair checkpoint")
+        require(index in ((6, 10, 16, 21) if normal else (0, 10, 16)) and not draw and not keep,
+                "wrong Fixed pair checkpoint")
         fixed = True
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
@@ -409,7 +419,9 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
     tactical_holds = draw and keep and not fixed and index == 10
     after_draw = tactical_holds or (draw and index == (13 if fixed else 5))
     second_turn = fixed and index in (12, 13)
-    round_two = pair and index == 16
+    round_two = pair and index in (16, 21)
+    # Both rounds begin at the same unit-selection step in the Movement reader.
+    movement_index = 4 + (index - 16) if round_two else index
     turns = 3 if round_two else 2 if second_turn else int(battle)
     active = B if second_turn else A if battle else None
     shooting = fixed and index == 11
@@ -510,14 +522,14 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
                     "wrong first Movement offer or waiting view")
             return row, request, groups
     if moving:
-        decision = REACTION if reaction else ACTION if index in ACTION_STOPS else UNIT
+        decision = REACTION if reaction else ACTION if movement_index in ACTION_STOPS else UNIT
         require(request["decision_type"] == decision and request["actor_id"] == (B if reaction else A)
                 and (not reaction or isinstance(view["pending_proposal"], dict)),
                 "wrong Movement decision or actor")
     if reaction:
         overwatch_offer(request, game, view["pending_proposal"])
     elif round_two:
-        movement_offer(request, game, groups, 4, [], battle_round=2)
+        movement_offer(request, game, groups, movement_index, SECOND_UNITS if index == 21 else (), battle_round=2)
     elif shooting:
         shooting_offer(request, game)
     elif battle and not moving:
@@ -528,7 +540,7 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
                   status_kind="waiting_for_decision", pending_request_id=request["request_id"], message=None, payload=None)
     ids = [o["option_id"] for o in request["options"]]
     interaction = pending["interaction"]
-    selected = [request["payload"]["unit_instance_id"]] if index in ACTION_STOPS else []
+    selected = [request["payload"]["unit_instance_id"]] if movement_index in ACTION_STOPS else []
     if (fixed and battle) or draw:
         # History binds the pending offer to the exact selections in this viewer's stream.
         fixed_interaction(interaction, selected, ids, reaction, draw=phase == "command")
@@ -823,9 +835,9 @@ def command_end(take, unique, turn, viewer, *, full_round, check_record=True):
     require(matches(take("movement_phase_entered"), dict(turn, phase="movement")), "wrong Movement entry")
 
 
-def movement_effect(take, game, index, result):
+def movement_effect(take, game, index, result, *, battle_round):
     selected = result["payload"]
-    effect = dict(game_id=game, active_player_id=result["actor_id"], phase="movement", battle_round=1,
+    effect = dict(game_id=game, active_player_id=result["actor_id"], phase="movement", battle_round=battle_round,
                   request_id=result["request_id"], result_id=result["result_id"])
     if index in ACTION_STOPS:
         expected = dict(effect, **selected, phase_body_status="activation_complete")
@@ -1160,7 +1172,7 @@ def finite_answer(take, unique, request, *, required=None):
 
 
 def movement_history(take, unique, game, groups, request, answers, *, owner=A, decline=False, catalog_id=None,
-                     normal_first_group=None):
+                     normal_first_group=None, battle_round=1):
     # Count finite selections and actions. Scout proposals use the same viewer stream and alias set.
     selections = []
     last = 9 if owner == A else 5
@@ -1168,13 +1180,13 @@ def movement_history(take, unique, game, groups, request, answers, *, owner=A, d
         if owner == A and index == 5 and normal_first_group is not None:
             request = scout_normal(take, unique, game, groups, request, normal_first_group)
             continue
-        movement_offer(request, game, groups, index, selections, owner=owner)
+        movement_offer(request, game, groups, index, selections, owner=owner, battle_round=battle_round)
         action = index in ACTION_STOPS
         required = HOLD if action else SCOUT[owner] if index == 4 else None
         result = finite_answer(take, unique, request, required=required)
         if not action:
             selections.append(result["selected_option_id"])
-        movement_effect(take, game, index, result)
+        movement_effect(take, game, index, result, battle_round=battle_round)
         if index == last:
             request, catalog_id = movement_end(take, unique, game, owner, decline=decline, catalog_id=catalog_id)
         else:
@@ -1290,7 +1302,7 @@ def scout_normal(take, unique, game, groups, request, first_group):
 def history(session, old, current, pending, groups, count, *, fixed=False, normal=False):
     game = session.removeprefix("session-")
     viewer = old["viewer"]
-    full_round = count == 16
+    full_round = count in (16, 21)
     # Each viewer sees only their own primary scoring checkpoints.
     length = 42 + int(viewer == A) + 3 * (min(count, 10) - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
     if normal:
@@ -1306,6 +1318,8 @@ def history(session, old, current, pending, groups, count, *, fixed=False, norma
         length += 11 + 6 + 4 + 9  # B's Command end, selection, hold, reaction and A's decline
         length += 41 + int(viewer == B) + 4  # B ends Shooting, both round windows
         length += 11 + int(viewer == A)  # A's round-two Command end through Movement
+    if count == 21:
+        length += 5 * 3  # Five answers, each followed by its effect and a fresh offer.
     stream, take, unique = viewer_stream(session, old, current, (length,))
     issued = old["decision"]
     for index in range(min(count, 4)):
@@ -1351,6 +1365,10 @@ def history(session, old, current, pending, groups, count, *, fixed=False, norma
                 turn = after_shooting(take, unique, game, viewer, shooting, current, groups, owner=B)
                 command_end(take, unique, turn, viewer, full_round=True)
             following = take("decision_requested")
+            if count == 21:
+                # Start a fresh unit inventory, retaining this viewer's alias set across rounds.
+                following, second, _ = movement_history(take, unique, game, groups, following, 5, battle_round=2)
+                require(tuple(second) == SECOND_UNITS, "wrong round-two Movement order")
     unique(pending["request_id"], "request")
     require(digest(following) == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
     if fixed and count < 10:
@@ -1431,13 +1449,13 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     require(type(count) is int, "invalid receipt")
     if pair:
         pair_stops = {6: PAIR_NORMAL_STOPS, 10: PAIR_STOPS | PAIR_NORMAL_HOLDS_STOPS,
-                      16: PAIR_ROUND_STOPS | PAIR_NORMAL_ROUND_STOPS}.get(count, {})
+                      16: PAIR_ROUND_STOPS | PAIR_NORMAL_ROUND_STOPS, 21: PAIR_SECOND_STOPS}.get(count, {})
         require(pair_stop in pair_stops, "wrong Fixed pair checkpoint")
         fixed = True
     else:
         stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
         require(count in stops, "invalid receipt")
-    normal = pair_stop in (*PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS)
+    normal = pair_stop in (*PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS)
     session, baseline = validate_receipt(saved, fixed=fixed, draw=False, pair=pair)
     orders, memberships = {}, {}
     for viewer in PLAYERS:
@@ -1451,7 +1469,7 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
         orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=normal)
-        if normal and count == 16:
+        if normal and count in (16, 21):
             memberships[viewer] = [turn["rules_unit_memberships"] for turn in row["turn"]]
     # Compare only the public unit order and complete membership rows. Keep
     # each viewer's snapshot, event and decision aliases and revisions separate.
@@ -1710,7 +1728,7 @@ def run(argv):
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
-                 *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS)
+                 *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -1750,6 +1768,14 @@ def run(argv):
                       "both skipped Shooting phases, five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 3 CP and 0 VP each and A's unanswered "
                       "round-two Movement choice.")
+                return
+            if argv[0] in PAIR_SECOND_STOPS:
+                saved = json.loads(path.read_bytes())
+                verify(saved, 21, pair_stop=argv[0], checkpoints=collect_overwatch(saved))
+                print("PASS - both histories confirm A's Scout Normal Move and two holds "
+                      f"({PAIR_SECOND_STOPS[argv[0]][2]}), B's Scout hold, two free declines, both skipped Shooting "
+                      "phases, then A's round-two Scout and Deep Strike holds. Five Scouts remain moved, eight other "
+                      "poses unchanged, four Fixed cards, 3 CP and 0 VP each. A's reserve vehicle action is unanswered.")
                 return
             if argv[0] in PAIR_ROUND_STOPS:
                 saved = json.loads(path.read_bytes())
