@@ -5651,6 +5651,7 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
                 const auto PublicProjection = PublicView->GetObjectField(TEXT("projection"));
                 const auto AdvancedHash = FString::ChrN(64, TEXT('3'));
                 PublicStatus->SetStringField(TEXT("projection_state_hash"), AdvancedHash);
+                PublicView->SetStringField(TEXT("projection_state_hash"), AdvancedHash);
                 PublicProjection->SetStringField(TEXT("projection_state_hash"), AdvancedHash);
                 const auto Metadata = DrawJson(PublicStatus);
                 const auto Pair = PublicProjection->GetArrayField(TEXT("public_secondary_mission_card_states"));
@@ -5661,7 +5662,9 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
                 const auto Changed = Valid.Replace(TEXT("view-result-ffff"), TEXT("view-result-cccc"));
                 if (!TestTrue(TEXT("A later request cannot reuse the draw or change the retained source"),
                     Shared != Valid && Changed != Valid && HandBack(Metadata, Shared) && Attempts.Num() == 2 && Cleared() &&
-                    HandBack(Metadata, Changed) && Attempts.Num() == 2 && Cleared()) ||
+                    State.Error.Contains(TEXT("draw sources changed")) &&
+                    HandBack(Metadata, Changed) && Attempts.Num() == 2 && Cleared() &&
+                    State.Error.Contains(TEXT("beyond the mandatory replacement"))) ||
                     !TestTrue(TEXT("The replacement can have this viewer's own distinct alias at a later revision"),
                     HandBack(Metadata, Valid) && State.Error.IsEmpty() && State.ProjectionRevision == Advanced &&
                     State.ViewerPlayerId == Waiting && HasTemptingChoices(State))) { return false; }
