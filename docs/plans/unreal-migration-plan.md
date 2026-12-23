@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 745, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 746, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,42 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let the Tactical player keep missions when asked and answer the issued Beacon and Burden of Trust choices. The opponent alone chooses an objective for A Tempting Target. Test all four issued Standard objectives in order, reject both home markers and prevent reuse of a retired request after handoff. Keep private details confined to their owner. Accept mandatory replacements only as reported by Core.
-- [ ] Bind each answer to the current actor and offer. Decline New Orders and replacement separately at no cost. Leave paid options and discards unavailable. Verify each response before allowing the next decision.
-- [ ] Check both projected histories through the first unanswered Movement choice for the Tactical player. Preserve 13 placements, one reserve, 0 VP each and 1 CP each on A’s turn or 2 CP each on B’s turn.
+- [x] Let the Tactical player keep missions when asked and answer the issued Beacon and Burden of Trust choices. The opponent alone chooses an objective for A Tempting Target. Test all four issued Standard objectives in order, reject both home markers and prevent reuse of a retired request after handoff. Keep private details confined to their owner. Accept mandatory replacements only as reported by Core.
+- [x] Bind each answer to the current actor and offer. Decline New Orders and replacement separately at no cost. Leave paid options and discards unavailable. Verify each response before allowing the next decision.
+- [x] Check both projected histories through the first unanswered Movement choice for the Tactical player. Preserve 13 placements, one reserve, 0 VP each and 1 CP each on A’s turn or 2 CP each on B’s turn.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p5-keep-tactical-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p5-keep-tactical-495.md#dedicated-setup-tests).
 - [ ] **P5-KEEP495-V1 — Keep B’s hand.** [Attach as A with Fixed missions](../development/p5-keep-tactical-495.md#p5-keep495-v1--keep-bs-hand). Reach B’s draw after A’s turn. Answer the issued choices, check both players through handoffs and stop before B moves.
 - [ ] **P5-KEEP495-V2 — Keep A’s hand.** [Attach as A with Tactical missions](../development/p5-keep-tactical-495.md#p5-keep495-v2--keep-as-hand). Verify the first draw and both free declines, privacy, unchanged board, points, server survival and normal shutdown.
 
 Use [a fresh Editor deployment](../development/p5-keep-tactical-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. The Fixed player uses Assassination and Bring It Down as A or Bring It Down and Cleanse as B. Live coverage applies only to observed cards. Paid options, voluntary discards, other mission pairings and Linux verification remain open.
+
+### Windows verification
+
+[PR #198](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/198) uses runtime `8c14189760c0904e643a520ebd0ae0dd790655e8` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both deployment orders for each assignment of Fixed and Tactical missions. Each started from creation, checked the placement rejection and replay, corrected deployment and verified private handoffs. Two Fixed games covered both deployment orders and both orders of A’s remaining units after holding the Scouts on Fixed missions. In both games B declined Fire Overwatch. A explicitly ended Shooting without firing. B drew two Tactical missions in Command with 2 CP and 0 VP each. The last two games covered A drawing two Tactical missions against B’s Fixed pair before any movement. Both players retained 1 CP and 0 VP. In each of those four games the Tactical player kept both cards, declined New Orders and declined replacement separately. Both players reached that Tactical player’s first unanswered Movement choice.
+
+The first prompt after each draw and the number of separate answers through the last decline were recorded for each game.
+
+| Tactical player | First unit deployed by A | First prompt | Actor | Answers |
+|---|---|---|---|---:|
+| B | Deep Strike | a private decision | B | 3 |
+| B | Scouts | New Orders | B | 2 |
+| A | Deep Strike | New Orders | A | 2 |
+| A | Scouts | A Tempting Target | B | 3 |
+
+All 13 poses and the reserve stayed unchanged. Review of `97b8edb` found two mandatory replacement cases affecting the waiting player. A changed public card can leave the opponent’s visible event count unchanged. Recording a public objective can reassign a projection-only source alias. Both now have native regression checks. OpeningKeep495 initially rejected a legitimate choice of replacement in its negative fixture. The revised fixture mutates the retained card instead. A focused Editor build ran out of virtual memory. The retry with three parallel actions passed both regressions. The original failures remain recorded. Reviewers suggested checking reused replacement sources and consistently substituted home markers in the next Tactical slice. Codex verified [all 2169 automated checks and both independent reviews](evidence/2026-12-23-p5keep495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,096,070 bytes. The executable SHA-256 is `dc297f897ffca73cb3d77ffbcb128036b284ffdad820323bd887d5a6d4af08a7`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-keep-tactical-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5keep495\8c14189\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ADRAW495 — Draw two Tactical missions for A on Core 49.5.0
 
