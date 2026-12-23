@@ -101,6 +101,23 @@ struct FLiveCoreOpeningChoices
     EOpeningFixedPair Pair;
 };
 
+// Only the selecting player can establish that a hit belongs to the first
+// of five groups. Retain this evidence in that player's checkpoint. No
+// previous die face, control or reply can be restored from it.
+struct FLiveCoreOpeningRifle
+{
+    FString Id, Sequence, Bearer;
+    int32 Pool;
+    FBox2D Bounds;
+    FString GroupRequest = {}, RemainingDigest = {};
+    int64 Revision = INDEX_NONE;
+    struct FWindow
+    {
+        FString Request, Roll, Event, Window, Descriptor, Hash, Fingerprint;
+    };
+    TArray<FWindow> Hits = {};
+};
+
 // Setup and the supported battle actions share a same-viewer
 // checkpoint. The board's interaction changes on selection, its models do not.
 struct FLiveCoreScoutDelivery
@@ -133,14 +150,9 @@ struct FLiveCoreScoutDelivery
     bool bCompletePrebattle = false;
     bool bIngressMethod = false;
     bool bOverwatchDecline = false;
-    enum class EShooting { None, Complete, SelectScouts, Normal, Declare, SelectGroup };
-    struct FGroup
-    {
-        FString Id, Sequence, Bearer;
-        int32 Pool;
-        FBox2D Bounds;
-    };
-    TOptional<FGroup> Group;
+    enum class EShooting { None, Complete, SelectScouts, Normal, Declare, SelectGroup, KeepHit };
+    TSharedPtr<const FLiveCoreOpeningRifle> Rifle;
+    int32 HitFace = 0;
     struct FVolley
     {
         FString Game, Target, VisibilityKey;
@@ -153,6 +165,7 @@ struct FLiveCoreScoutDelivery
     bool EndsShooting() const { return Shooting == EShooting::Complete; }
     bool DeclaresRifles() const { return Shooting == EShooting::Declare; }
     bool SelectsGroup() const { return Shooting == EShooting::SelectGroup; }
+    bool KeepsHit() const { return Shooting == EShooting::KeepHit; }
     bool bDrawTwo = false;
     struct FDisplayedHand
     {
@@ -202,6 +215,10 @@ struct FLiveCoreScoutCheckpoint
     TArray<FString> ReopenedInventory = {};
     bool bOverwatch = false;
     bool bDeclaration = false;
+    bool bRemainingGroups = false;
+    TSharedPtr<const FLiveCoreOpeningRifle> ReopenedRifle = {};
+    const TSharedPtr<const FLiveCoreOpeningRifle>& PriorRifle() const
+    { return Sent ? Sent->Rifle : ReopenedRifle; }
     TOptional<EOpeningFixedPair> PublicPair = {};
     FString PublicFixedStep = {};
     TArray<FString> PublicDraw = {};
@@ -7276,7 +7293,7 @@ bool ScoutAttackIndex(const TSharedPtr<FJsonObject>& Trigger, bool bWound, int32
     return Attack > 0;
 }
 
-enum class EScoutDie { Attack, Armour, Overwatch, ReplyAttack, ReplyArmour, OpeningHit };
+enum class EScoutDie { Attack, Armour, Overwatch, ReplyAttack, ReplyArmour, OpeningRifle };
 
 TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
@@ -7284,8 +7301,8 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
 {
     const bool bInPhase = Mode != EScoutDie::Overwatch;
     // Both 49.5 players receive their own public copy. Only A is the
-    // actor. The opening reader discards the option and request aliases.
-    const bool bOpeningHit = Mode == EScoutDie::OpeningHit;
+    // actor. The opening reader drops the aliases from the waiting view.
+    const bool bOpeningRifle = Mode == EScoutDie::OpeningRifle;
     const bool bReply = Mode == EScoutDie::ReplyAttack || Mode == EScoutDie::ReplyArmour;
     const bool bArmour = Mode == EScoutDie::Armour || Mode == EScoutDie::ReplyArmour;
     const bool bOpeningB = Mode == EScoutDie::Attack && Exact(State.ViewerPlayerId, TEXT("player-b"));
@@ -7302,7 +7319,7 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
     const auto Constraints = Object(UI, TEXT("constraints"));
     const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
     FString WindowId, Anchor, RollId, Hash, Fingerprint, DeclineId;
-    if ((!bOpeningHit && !Exact(State.ViewerPlayerId, Viewer)) || !IsString(Request, TEXT("actor_id"), Viewer) ||
+    if ((!bOpeningRifle && !Exact(State.ViewerPlayerId, Viewer)) || !IsString(Request, TEXT("actor_id"), Viewer) ||
         !IsString(Projection, TEXT("game_id"), *Game) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
         !ScoringAlias(State.RequestId, TEXT("view-request-")) || !MatchesInteger(Projection, TEXT("battle_round"), bReply ? 2 : 1) ||
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) || !PairOpportunity(Request, Options) ||
@@ -7333,7 +7350,7 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
             !ScoutArrivalCards(Projection, Models, State)) { return {}; }
     }
     else if (!(bOpeningB ? SecondTurnScoutState(State) && SecondTurnScoutEvidence(Projection, Models, State) :
-        bInPhase ? InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), !bOpeningHit)
+        bInPhase ? InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), !bOpeningRifle)
             : PaidSnapEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), WindowId))) { return {}; }
 
     FString Descriptor;
@@ -7350,7 +7367,7 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
     // must agree with the placed representative, independent of pool order.
     const TCHAR* ScoutUnit = bViewerB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
     if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) ||
-        ((bOpeningB || bOpeningHit) && bWound) ||
+        (bOpeningB && bWound) ||
         !(Exact(Roll->UnitId, ScoutUnit) || (Mode == EScoutDie::ReplyArmour && Exact(Roll->UnitId, ScoutDeepStrikeId))) ||
         !(bInPhase ? ScoutAttackIndex(Trigger, bWound, Attack, bArmour ? &State : nullptr, Roll->UnitId) :
             OverwatchArmourReason(Trigger, Roll->UnitId, State)) ||
@@ -12026,9 +12043,11 @@ static bool FirstBattleMetadata(const TSharedPtr<FJsonObject>& Metadata, const T
             !ScoringAlias(Checkpoint->NextRequestId, TEXT("view-request-"))) { return false; }
         const bool bMove = Exact(Decision, Movement) || Exact(Decision, MovementAction) ||
             ((Exact(Decision, MovementPath) || Exact(Decision, ReservePlacement)) && Exact(Actor, TEXT("player-a")));
-        const bool bAfterDraw = VisibleAfterDraw(Decision, Viewer, Actor) || Exact(Decision, Replacement);
+        // New Orders and Scout Command Re-roll share the use_stratagem
+        // discriminator. Only the projection can identify the window.
+        const bool bTacticalOrReroll = VisibleAfterDraw(Decision, Viewer, Actor) || Exact(Decision, Replacement);
         if (!Null(Status, TEXT("payload")) || !Null(Status, TEXT("message")) ||
-            !(bAfterDraw || Exact(Decision, Draw) || bMove ||
+            !(bTacticalOrReroll || Exact(Decision, Draw) || bMove ||
                 Exact(Decision, Overwatch) || Exact(Decision, FirstShooting) ||
                 ((Exact(Decision, ShootType) || Exact(Decision, DeclareShot) || Exact(Decision, ScoutGroups)) &&
                     Exact(Actor, TEXT("player-a"))))) { return false; }
@@ -15503,7 +15522,8 @@ static FString RiflePools(const FObject& Request, bool bPublic)
         { Facts->SetField(Key, Field(Sight, Key)); }
         Inventory->SetObjectField(InventoryKey, Facts);
     }
-    return Inventory->Values.Num() == 5 ? OfferDigest(Inventory) : FString();
+    const int32 Expected = bPublic && !Proposal && Rows->Num() == 4 ? 4 : 5;
+    return Inventory->Values.Num() == Expected ? OfferDigest(Inventory) : FString();
 }
 
 // The same Core weapon matrix and line-of-sight joins as the earlier squad
@@ -15571,6 +15591,22 @@ static bool ScoutDeclaration(const FObject& View, const FObject& Models, const F
     return true;
 }
 
+// The four remaining rows can be reordered. Compare the complete issued
+// rows, including their IDs, only within A's authenticated projections.
+static FString RemainingRifles(const TArray<TSharedPtr<FJsonValue>>& Options, int32 Omit = INDEX_NONE)
+{
+    auto Inventory = MakeShared<FJsonObject>();
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        if (I == Omit) { continue; }
+        const auto Row = Options[I]->AsObject();
+        FString Id;
+        if (!String(Row, TEXT("option_id"), Id)) { return {}; }
+        Inventory->SetObjectField(Id, Row);
+    }
+    return Inventory->Values.Num() == 4 ? OfferDigest(Inventory) : FString();
+}
+
 static bool PendingScoutGroups(const FObject& View, const FObject& Models, const FObject& Request, const FObject& Board,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State,
     const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
@@ -15579,7 +15615,8 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
     FLiveCoreWeaponGroups Groups;
     Groups.InPhaseSquad = ELiveCoreInPhaseSquad::Normal;
     FString Sequence;
-    if (Options.Num() != 5 || !Null(View, TEXT("pending_proposal")) ||
+    const bool bRemaining = Options.Num() == 4;
+    if ((!bRemaining && Options.Num() != 5) || !Null(View, TEXT("pending_proposal")) ||
         !String(Request, TEXT("actor_id"), Groups.ViewerId) || !Exact(Groups.ViewerId, TEXT("player-a")) ||
         !IsString(Payload, TEXT("submission_kind"), ScoutGroups) || !IsString(Payload, TEXT("game_id"), *Game) ||
         !MatchesInteger(Payload, TEXT("battle_round"), 1) || !IsString(Payload, TEXT("phase"), TEXT("shooting")) ||
@@ -15593,7 +15630,7 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
     TSet<int64> Pools;
     TSet<FString> Weapons, Bearers, Positions;
     TArray<FLiveCoreOption> Choices;
-    TArray<FLiveCoreScoutDelivery::FGroup> Issued;
+    TArray<FLiveCoreOpeningRifle> Issued;
     for (const auto& Value : Options)
     {
         const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
@@ -15614,17 +15651,18 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
         Entry.bRequiresScoutGroup = true;
         Choices.Add(MoveTemp(Entry));
     }
-    if (Pools.Num() != 5 || Positions.Num() != 5 ||
+    if (Pools.Num() != Options.Num() || Positions.Num() != Options.Num() ||
         !WeaponGroupInteraction(Request, Groups.TargetId, Choices, true, true) ||
         !InPhaseScoutEvidence(View, Models, State, Groups.TargetId)) { return false; }
     const bool bActing = Exact(State.ViewerPlayerId, Groups.ViewerId);
     State.RequestId = Delivery->RequestId;
     State.RequestType = ScoutGroups;
-    State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::FiniteOptions :
+    State.DecisionPresentation = bRemaining ? ELiveCoreDecisionPresentation::ScoutGroupsRemaining :
+        bActing ? ELiveCoreDecisionPresentation::FiniteOptions :
         ELiveCoreDecisionPresentation::ScoutGroupsPending;
     State.BattleTurn = ReadBattleTurn(View, State, Groups.ViewerId, false, ECoreProfile::Core495, Delivery->FixedPair);
     if (!State.BattleTurn) { return false; }
-    if (!bActing)
+    if (!bActing || bRemaining)
     {
         State.RequestId.Reset();
         State.RequestType.Reset();
@@ -15647,7 +15685,12 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
     for (int32 I = 0; I < Issued.Num(); ++I)
     {
         auto Binding = MakeShared<FLiveCoreScoutDelivery>(*Delivery);
-        Binding->Group = MoveTemp(Issued[I]);
+        auto Rifle = MakeShared<FLiveCoreOpeningRifle>(MoveTemp(Issued[I]));
+        Rifle->GroupRequest = State.RequestId;
+        Rifle->RemainingDigest = RemainingRifles(Options, I);
+        if (Rifle->RemainingDigest.IsEmpty()) { return false; }
+        Rifle->Revision = State.ProjectionRevision;
+        Binding->Rifle = Rifle;
         Offer->Options[I].Scout = Binding;
     }
     State.WeaponGroups = MoveTemp(Groups);
@@ -15655,32 +15698,94 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
     return true;
 }
 
-static FObject FirstHitDie(const FObject& Request)
+static FObject ScoutDieResult(const FObject& Request)
 {
     const auto Context = Object(Object(Request, TEXT("payload")), TEXT("stratagem_context"));
     return Object(Object(Object(Context, TEXT("trigger_payload")), TEXT("dice_roll_state")), TEXT("original_result"));
 }
 
-// A fresh open only has the current window. A local selection must also
-// match the issued sequence and pool, independent of the displayed row.
+// The timing boundary counts this viewer's visible events before the
+// decision. A new opportunity must follow the last delivery and identify
+// a new roll, even when the two dice show the same face.
+static bool ScoutWindow(const FObject& Request, const FLiveCoreScoutRoll& Roll,
+    const FLiveCoreOpeningRifle* Prior, FLiveCoreOpeningRifle::FWindow& Current)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Window = Object(Payload, TEXT("opportunity_window"));
+    const auto Timing = Object(Window, TEXT("timing_window"));
+    const auto Descriptor = Object(Timing, TEXT("descriptor"));
+    const auto Die = ScoutDieResult(Request);
+    int64 Boundary;
+    Current.Request = Roll.RequestId;
+    if (Roll.Attack < 1 || Roll.Attack > 2 ||
+        !Exact(Roll.RerollId, TEXT("use-stratagem:command-reroll:target:army-alpha:scout-redeploy-unit")) ||
+        !Revision(Window, TEXT("sequence_number"), Boundary) || Boundary < 1 || Boundary >= Roll.Revision ||
+        !String(Die, TEXT("roll_id"), Current.Roll) || !String(Timing, TEXT("trigger_event_id"), Current.Event) ||
+        !String(Window, TEXT("window_id"), Current.Window) || !String(Window, TEXT("state_hash"), Current.Hash) ||
+        !String(Payload, TEXT("legal_action_fingerprint"), Current.Fingerprint) ||
+        !String(Descriptor, TEXT("descriptor_id"), Current.Descriptor) || !ScoringAlias(Current.Descriptor, TEXT("view-derived-")))
+    { return false; }
+    if (!Prior) { return true; }
+    if (Boundary <= Prior->Revision || Exact(Current.Request, Prior->GroupRequest) ||
+        (Roll.bWound ? Prior->Hits.Num() != 2 : Roll.Attack != Prior->Hits.Num() + 1) ||
+        !IsString(Object(Die, TEXT("spec")), TEXT("reason"),
+            *FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack %s:pool-%03d:attack-%03d"),
+                Roll.bWound ? TEXT("Wound") : TEXT("Hit"), *Prior->Sequence, Prior->Pool + 1, Roll.Attack)))
+    { return false; }
+    for (const auto& Old : Prior->Hits)
+    {
+        if (Exact(Current.Request, Old.Request) || Exact(Current.Roll, Old.Roll) || Exact(Current.Event, Old.Event) ||
+            Exact(Current.Window, Old.Window) || Exact(Current.Descriptor, Old.Descriptor) ||
+            Exact(Current.Hash, Old.Hash) || Exact(Current.Fingerprint, Old.Fingerprint)) { return false; }
+    }
+    return true;
+}
+
+// A fresh open supplies no evidence that this is the first selected
+// rifle. Show the pending hit to A, but only bind Keep to a verified group.
 static bool PendingScoutHit(const FObject& View, const FObject& Models, const FObject& Request,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State,
-    const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
+    const TSharedRef<FLiveCoreScoutDelivery>& Delivery, const FLiveCoreOpeningRifle* Prior)
 {
     if (Options.Num() != 2 || Options[0]->Type != EJson::Object || Options[1]->Type != EJson::Object) { return false; }
     State.RequestId = Delivery->RequestId;
     State.RequestType = ScoutHit;
-    const auto Roll = ScoutRollOffer(EScoutDie::OpeningHit, View, Request, Models, Options, Game, State);
-    int64 Sequence;
-    if (!Roll || Roll->Attack != 1 ||
-        !Revision(Object(Object(Request, TEXT("payload")), TEXT("opportunity_window")), TEXT("sequence_number"), Sequence) ||
-        Sequence < 1) { return false; }
-    State.DecisionPresentation = ELiveCoreDecisionPresentation::ScoutHitPending;
+    const auto Roll = ScoutRollOffer(EScoutDie::OpeningRifle, View, Request, Models, Options, Game, State);
+    const bool bA = Exact(State.ViewerPlayerId, TEXT("player-a"));
+    FLiveCoreOpeningRifle::FWindow Current;
+    if (!Roll || (Prior && !bA) || !ScoutWindow(Request, *Roll, Prior, Current)) { return false; }
+    const bool bKeep = Prior && !Roll->bWound;
+    State.DecisionPresentation = Roll->bWound ? ELiveCoreDecisionPresentation::ScoutWoundPending :
+        bKeep ? ELiveCoreDecisionPresentation::FiniteOptions : ELiveCoreDecisionPresentation::ScoutHitPending;
     State.BattleTurn = ReadBattleTurn(View, State, TEXT("player-a"), false, ECoreProfile::Core495, Delivery->FixedPair);
-    if (Exact(State.ViewerPlayerId, TEXT("player-a"))) { State.OpeningScoutHit = Roll->Die; }
-    State.RequestId.Reset();
-    State.RequestType.Reset();
-    return State.BattleTurn.IsValid();
+    if (!State.BattleTurn) { return false; }
+    if (bA && !Roll->bWound)
+    {
+        State.OpeningScoutHit = Roll->Die;
+        State.OpeningScoutAttack = Roll->Attack;
+    }
+    if (!bKeep)
+    {
+        State.RequestId.Reset();
+        State.RequestType.Reset();
+        return true;
+    }
+    auto Rifle = MakeShared<FLiveCoreOpeningRifle>(*Prior);
+    Rifle->Revision = State.ProjectionRevision;
+    Rifle->Hits.Add(MoveTemp(Current));
+    Delivery->Rifle = Rifle;
+    Delivery->Actor = State.ViewerPlayerId;
+    Delivery->Unit = Roll->TargetId;
+    Delivery->Turn = State.BattleTurn;
+    Delivery->FixedMissions = State.MissionSummary;
+    Delivery->Shooting = EShooting::KeepHit;
+    Delivery->HitFace = Roll->Die;
+    Delivery->SelectionId = Rifle->GroupRequest;
+    State.Options.Add(FLiveCoreOption{Roll->DeclineId, TEXT("Keep hit die (free)")});
+    auto Offer = BindFinite(State, Game);
+    Offer->Options[0].Scout = Delivery;
+    State.FixedShootingOffer = Offer;
+    return true;
 }
 
 static bool ScoutShooting(const FObject& View, const FObject& Models, const FObject& Request, const FObject& Board,
@@ -16229,7 +16334,8 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
 }
 
 static bool FirstBattle(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, bool bParameterized, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
+    const FString& Game, bool bParameterized, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery,
+    const FLiveCoreOpeningRifle* Prior)
 {
     const auto Request = Object(View, TEXT("pending_decision"));
     const bool bDrawA = RevealedTactical(View, TEXT("player-a"));
@@ -16267,7 +16373,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     { return false; }
     if (bScoutShooting) { return ScoutShooting(View, Models, Request, Board, Game, bParameterized, State, Delivery); }
     if (bGroups) { return PendingScoutGroups(View, Models, Request, Board, Options, Game, State, Delivery); }
-    if (bHit) { return PendingScoutHit(View, Models, Request, Options, Game, State, Delivery); }
+    if (bHit) { return PendingScoutHit(View, Models, Request, Options, Game, State, Delivery, Prior); }
     if (bParameterized)
     {
         if (bArrival) { return OpeningArrival(View, Request, Models, Board, State, Delivery); }
@@ -16388,7 +16494,7 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
 
 static bool Deployment(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, const TSet<FString>& Undeployed, const TSet<FString>& Placed, const FString& Id,
-    bool bParameterized, FLiveCoreState& State)
+    bool bParameterized, FLiveCoreState& State, const FLiveCoreOpeningRifle* Prior)
 {
     const auto Board = Object(View, TEXT("battlefield_view"));
     const auto Interaction = Object(Board, TEXT("interaction"));
@@ -16427,7 +16533,7 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
         if (Placed.Num() != (bArrived ? 4 : 3) || !Undeployed.IsEmpty() || State.Models.Num() != (bArrived ? 14 : 13) ||
             State.UnplacedModelCount != (bArrived ? 0 : 1)) { return false; }
         return bArrived ? PlacedBattle(View, Models, Options, Game, bParameterized, State, Delivery) :
-            FirstBattle(View, Models, Options, Game, bParameterized, State, Delivery);
+            FirstBattle(View, Models, Options, Game, bParameterized, State, Delivery, Prior);
     }
     if (IsString(View, TEXT("current_setup_step"), Redeploy) || IsString(View, TEXT("current_setup_step"), Prebattle))
     {
@@ -16485,7 +16591,7 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
 }
 
 static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Models, const FString& Game,
-    const TArray<TSharedPtr<FJsonValue>>& Choices, FLiveCoreState& State)
+    const TArray<TSharedPtr<FJsonValue>>& Choices, FLiveCoreState& State, const FLiveCoreOpeningRifle* Prior)
 {
     const bool bFormations = IsString(View, TEXT("current_setup_step"), Formations);
     if (bFormations || IsString(View, TEXT("current_setup_step"), Type))
@@ -16530,7 +16636,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
         State.OpeningChoices = MakeShared<FLiveCoreOpeningChoices>(FLiveCoreOpeningChoices{
             OfferDigest(Snapshot), Pair});
     }
-    if (bDeployment) { return Deployment(View, Models, *Options, Game, Undeployed, Placed, Id, Parameterized, State); }
+    if (bDeployment) { return Deployment(View, Models, *Options, Game, Undeployed, Placed, Id, Parameterized, State, Prior); }
     if (Parameterized || !Null(View, TEXT("pending_proposal")) || !Boolean(Payload, TEXT("secret"), Secret) || !Secret)
     { return false; }
     // For the standard game only A has a reserve request. Never retain a
@@ -16621,13 +16727,14 @@ static FString FixedStep(const FObject& View, const FObject& Models)
     else if (IsString(Request, TEXT("decision_type"), ScoutHit) &&
         IsString(View, TEXT("current_battle_phase"), TEXT("shooting")))
     {
-        // Only the public pool ordinal and face cross viewers. Roll,
+        // Only the public roll type, pool ordinal and face cross viewers. Roll,
         // event, request, result and window aliases stay viewer-local.
-        const auto Die = FirstHitDie(Request);
+        const auto Die = ScoutDieResult(Request);
         FString Reason, Sequence, Suffix;
         if (!String(Object(Die, TEXT("spec")), TEXT("reason"), Reason) ||
             !Reason.Split(TEXT(":pool-"), &Sequence, &Suffix, ESearchCase::CaseSensitive)) { return {}; }
         Step->SetStringField(TEXT("attack"), Suffix);
+        Step->SetField(TEXT("type"), Field(Object(Die, TEXT("spec")), TEXT("roll_type")));
         Step->SetField(TEXT("face"), Field(Die, TEXT("total")));
     }
     else { Step->SetField(TEXT("inventory"), Field(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"))); }
@@ -16652,6 +16759,10 @@ static bool PriorBoard(const FLiveCoreScoutDelivery& Delivery, const FLiveCoreSt
         if (!Model || !Exact(Model->OwnerPlayerId, Prior.OwnerPlayerId) || Model->Ellipse || Model->Rectangle ||
             Model->PositionInches != Prior.PositionInches || Model->FacingDegrees != Prior.FacingDegrees ||
             Model->RadiusInches != Prior.RadiusInches) { return false; }
+        if (Delivery.Rifle && (!Exact(Model->PlacedUnitId, Prior.PlacedUnitId) ||
+            Model->Wounds.IsSet() != Prior.Wounds.IsSet() ||
+            (Model->Wounds && (Model->Wounds->Starting != Prior.Wounds->Starting ||
+                Model->Wounds->Remaining != Prior.Wounds->Remaining)))) { return false; }
     }
     return true;
 }
@@ -16857,22 +16968,37 @@ static bool CurrentShooting(const FLiveCoreState& State, const FLiveCoreScoutDel
     const bool bPlayerB = Exact(Delivery.Actor, TEXT("player-b"));
     const bool bOpeningA = !bPlayerB && !Delivery.PlacedRound &&
         Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth;
+    if (Delivery.KeepsHit())
+    {
+        const auto& Rifle = Delivery.Rifle;
+        return bOpeningA && State.Options.Num() == 1 && Exact(State.RequestType, ScoutHit) &&
+            Rifle && Rifle->Revision == State.ProjectionRevision &&
+            Rifle->Hits.Num() == State.OpeningScoutAttack && (State.OpeningScoutAttack == 1 || State.OpeningScoutAttack == 2) &&
+            Exact(Rifle->Hits.Last().Request, State.RequestId) && Exact(Delivery.SelectionId, Rifle->GroupRequest) &&
+            Exact(Delivery.Unit, Squad) && State.OpeningScoutHit && State.OpeningScoutHit.GetValue() == Delivery.HitFace &&
+            State.BoardBoundsInches.Min == Rifle->Bounds.Min && State.BoardBoundsInches.Max == Rifle->Bounds.Max &&
+            !State.ScoutAttackRoll && !State.ShootingDie && !State.HitRoll && !State.AttackDice &&
+            !Row.bRequiresScoutGroup && !Row.OfferedUnit && !Row.bShowShootingUnitId &&
+            Row.SkippedShootingUnitIds.IsEmpty() && Exact(Row.Id, TEXT("decline_stratagem_window"));
+    }
     if (Delivery.SelectsGroup())
     {
         if (!bOpeningA || State.Options.Num() != 5 || !Exact(State.RequestType, ScoutGroups) ||
-            !CurrentScoutGroups(State) || !Delivery.Group || !Exact(Delivery.Group->Id, Row.Id) ||
+            !CurrentScoutGroups(State) || !Delivery.Rifle || !Exact(Delivery.Rifle->Id, Row.Id) ||
+            !Delivery.Rifle->Hits.IsEmpty() || !Exact(Delivery.Rifle->GroupRequest, State.RequestId) ||
+            Delivery.Rifle->Revision != State.ProjectionRevision ||
             !Exact(Delivery.Unit, Squad) || !Exact(State.WeaponGroups->ShooterId, Squad) ||
             !Exact(State.WeaponGroups->TargetId, Scouts) || State.WeaponGroups->InPhaseSquad != ELiveCoreInPhaseSquad::Normal ||
             !Exact(State.WeaponGroups->SquadGameId, State.FixedShootingOffer->GameId) ||
             Row.OfferedUnit || Row.bShowShootingUnitId || !Row.SkippedShootingUnitIds.IsEmpty() ||
-            State.BoardBoundsInches.Min != Delivery.Group->Bounds.Min || State.BoardBoundsInches.Max != Delivery.Group->Bounds.Max)
+            State.BoardBoundsInches.Min != Delivery.Rifle->Bounds.Min || State.BoardBoundsInches.Max != Delivery.Rifle->Bounds.Max)
         { return false; }
         bool bFoundBearer = false;
         for (const auto& Prior : Delivery.PriorModels)
         {
             if (!State.Models.ContainsByPredicate([&](const auto& Model)
                 { return Exact(Model.Id, Prior.Id) && Exact(Model.PlacedUnitId, Prior.PlacedUnitId); })) { return false; }
-            if (Exact(Prior.Id, Delivery.Group->Bearer) && Exact(Prior.PlacedUnitId, Squad)) { bFoundBearer = true; }
+            if (Exact(Prior.Id, Delivery.Rifle->Bearer) && Exact(Prior.PlacedUnitId, Squad)) { bFoundBearer = true; }
         }
         return bFoundBearer;
     }
@@ -16958,6 +17084,7 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
     const bool bMovement = State.FixedMovementOffer.IsValid();
     const bool bShooting = State.FixedShootingOffer.IsValid();
     const bool bGroups = bShooting && Exact(State.RequestType, ScoutGroups);
+    const bool bHit = bShooting && Exact(State.RequestType, ScoutHit);
     const bool bDraw = State.OpeningDrawOffer.IsValid();
     const bool bKeep = State.OpeningKeepOffer.IsValid();
     const bool bBoard = bScout || bPass || bMovement || bShooting || bDraw || bKeep;
@@ -16968,7 +17095,8 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
     if (!Offer || (bRedeploy && bPrebattle) || bDraw != State.TacticalDraw.IsSet() ||
         (bKeep && (bDraw || bShooting || bMovement || bPass || bScout || State.Options.IsEmpty())) ||
         (bDraw && (bShooting || bMovement || bPass || bScout || State.Options.Num() != 1 || !Exact(Option, TEXT("draw")))) ||
-        bGroups != State.WeaponGroups.IsSet() || State.OpeningScoutHit ||
+        bGroups != State.WeaponGroups.IsSet() || bHit != State.OpeningScoutHit.IsSet() ||
+        bHit != (State.OpeningScoutAttack != 0) ||
         (bShooting && (bMovement || bPass || bScout || State.Options.IsEmpty() || State.Options.Num() > (bGroups ? 5 : 2))) ||
         (bMovement && (bPass || bScout || State.Options.IsEmpty() || State.Options.Num() > 3)) ||
         (bPass && (bScout || State.Options.Num() != 1 || !Exact(Option, bPrebattle ? CompletePrebattle : CompleteRedeploys))) ||
@@ -16977,7 +17105,7 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
         State.bHandoffPending || State.bCanReconcile || State.bDisplayDeclineSnapshot || State.Deployment ||
         State.Shooting || State.Melee || State.AcceptedActionCount != Offer->AcceptedActionCount ||
         (!bReserve && !bBoard && State.AcceptedActionCount != 0) ||
-        (!bKeep && !Exact(Offer->RequestType, bDraw ? Draw : bGroups ? ScoutGroups :
+        (!bKeep && !Exact(Offer->RequestType, bDraw ? Draw : bGroups ? ScoutGroups : bHit ? ScoutHit :
             bShooting ? (Exact(Option, ShootNormal) ? ShootType : FirstShooting) :
             bMovement ? ((Exact(Option, Stationary) || Exact(Option, Normal) || Exact(Option, IngressAction)) ? MovementAction : Movement) :
             bPrebattle ? SelectPrebattle : bRedeploy ? SelectRedeploy : bScout ? SelectUnit : bReserve ? Reserve : Type)) ||
@@ -17123,7 +17251,7 @@ struct FNextAction
     int32 CommandPoints;
 };
 
-static FNextAction AfterAction(const FLiveCoreScoutDelivery& Sent, bool bOverwatch, bool bDeclaration)
+static FNextAction AfterAction(const FLiveCoreScoutDelivery& Sent, bool bOverwatch, bool bDeclaration, bool bRemainingGroups)
 {
     const bool bActorB = Exact(Sent.Actor, TEXT("player-b"));
     const TCHAR* Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
@@ -17143,7 +17271,7 @@ static FNextAction AfterAction(const FLiveCoreScoutDelivery& Sent, bool bOverwat
             Actor, Round, GrantCount(Round, bActorB)};
     }
     if (Sent.DeclaresRifles()) { return {Actor, ScoutGroups, Actor, 1, 1}; }
-    if (Sent.SelectsGroup()) { return {Actor, ScoutHit, Actor, 1, 1}; }
+    if (Sent.SelectsGroup() || Sent.KeepsHit()) { return {Actor, bRemainingGroups ? ScoutGroups : ScoutHit, Actor, 1, 1}; }
     if (Sent.Shooting == EShooting::SelectScouts) { return {Actor, ShootType, Actor, 1, 1}; }
     if (Sent.Shooting == EShooting::Normal) { return {Actor, bDeclaration ? DeclareShot : FirstShooting, Actor, 1, 1}; }
     if (Sent.EndsShooting())
@@ -17315,7 +17443,7 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 Exact(State.RequestType, Decision) && Exact(State.RequestId, Expected.NextRequestId) :
                 !State.OpeningKeepOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty());
         }
-        const auto Next = AfterAction(Sent, Expected.bOverwatch, Expected.bDeclaration);
+        const auto Next = AfterAction(Sent, Expected.bOverwatch, Expected.bDeclaration, Expected.bRemainingGroups);
         if (!State.BattleTurn || State.BattleTurn->Round != Next.Round ||
             !Exact(State.BattleTurn->TurnPlayerId, Next.Owner) || !Exact(State.BattleTurn->ActorId, Next.Actor) ||
             !IsString(Request, TEXT("decision_type"), Next.Decision) || !OpeningPoints(State, Next.CommandPoints))
@@ -17338,14 +17466,27 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 Sent.Volley && !Sent.ProposalDigest.IsEmpty() &&
                 Exact(Sent.ProposalDigest, RiflePools(Request, false));
         }
-        if (Sent.SelectsGroup())
+        if (Sent.SelectsGroup() || Sent.KeepsHit())
         {
-            return Sent.Group && State.OpeningScoutHit && !State.FixedShootingOffer && !State.WeaponGroups &&
-                State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending && State.Options.IsEmpty() &&
-                State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
-                IsString(Object(FirstHitDie(Request), TEXT("spec")), TEXT("reason"),
-                    *FString::Printf(TEXT("Hit roll for core-bolt-rifle:standard attack %s:pool-%03d:attack-001"),
-                        *Sent.Group->Sequence, Sent.Group->Pool + 1));
+            if (!Sent.Rifle || State.WeaponGroups || Expected.bOverwatch || Expected.bDeclaration) { return false; }
+            const int32 Kept = Sent.Rifle->Hits.Num();
+            if (Kept < 2)
+            {
+                return !Expected.bRemainingGroups && State.OpeningScoutHit && State.OpeningScoutAttack == Kept + 1 &&
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+                    State.FixedShootingOffer && State.Options.Num() == 1 && Exact(State.RequestId, Expected.NextRequestId) &&
+                    Exact(State.RequestType, ScoutHit) && State.HasAvailableOption(TEXT("decline_stratagem_window"));
+            }
+            // Core decides which request follows the second decline. Never
+            // infer a hit or a wound from either face.
+            if (Kept != 2 || State.OpeningScoutHit || State.OpeningScoutAttack || State.FixedShootingOffer ||
+                !State.Options.IsEmpty() || !State.RequestId.IsEmpty() || !State.RequestType.IsEmpty()) { return false; }
+            if (!Expected.bRemainingGroups)
+            { return State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutWoundPending; }
+            const TArray<TSharedPtr<FJsonValue>>* Remaining = nullptr;
+            return State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutGroupsRemaining &&
+                Array(Request, TEXT("options"), Remaining) && Remaining->Num() == 4 &&
+                Exact(Sent.Rifle->RemainingDigest, RemainingRifles(*Remaining));
         }
         if (Sent.Shooting == EShooting::Normal)
         {
@@ -17532,6 +17673,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.FixedMovementOffer.Reset();
     Candidate.FixedShootingOffer.Reset();
     Candidate.OpeningScoutHit.Reset();
+    Candidate.OpeningScoutAttack = 0;
     Candidate.OpeningDrawOffer.Reset();
     Candidate.OpeningKeepOffer.Reset();
     Candidate.bOpeningDeployment = false;
@@ -17727,7 +17869,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Candidate.Error = Candidate.RecordedCommandError;
             OutState = MoveTemp(Candidate); OutError.Reset(); return true;
         }
-        if (!Opening495::Read(P, Models, ExpectedGameId, *Choices, Candidate))
+        if (!Opening495::Read(P, Models, ExpectedGameId, *Choices, Candidate, Scout ? Scout->PriorRifle().Get() : nullptr))
         { OutError = TEXT("Unsupported Core 49.5.0 opening. Check the standard setup, missions and pending decision."); return false; }
         if (Scout && !Opening495::MatchesCheckpoint(*Scout, P, Candidate))
         { OutError = TEXT("The current view differs from the verified opening checkpoint."); return false; }
@@ -18546,6 +18688,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.FixedMovementOffer.Reset();
     State.FixedShootingOffer.Reset();
     State.OpeningScoutHit.Reset();
+    State.OpeningScoutAttack = 0;
     State.OpeningDrawOffer.Reset();
     State.OpeningKeepOffer.Reset();
     State.BattleTurn.Reset();
@@ -18806,7 +18949,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             const bool bBattle = bAction || bTactical || (Scout->bCompletePrebattle && !bNextB);
             Candidate.bOpeningDeclaration = Scout->Shooting == FLiveCoreScoutDelivery::EShooting::Normal &&
                 IsString(Lifecycle, TEXT("decision_type"), Opening495::DeclareShot);
-            const auto Next = Opening495::AfterAction(*Scout, Candidate.bOpeningOverwatch, Candidate.bOpeningDeclaration);
+            Candidate.bOpeningRemainingGroups = Scout->KeepsHit() && Scout->Rifle && Scout->Rifle->Hits.Num() == 2 &&
+                IsString(Lifecycle, TEXT("decision_type"), Opening495::ScoutGroups);
+            const auto Next = Opening495::AfterAction(*Scout, Candidate.bOpeningOverwatch, Candidate.bOpeningDeclaration,
+                Candidate.bOpeningRemainingGroups);
             const TCHAR* NextType = bAction ? Next.Decision :
                 bBattle ? (Scout->bTacticalA ? Opening495::Draw : Opening495::Movement) :
                 bPass ? (bNextB && Scout->bCompleteRedeploys ? Opening495::SelectRedeploy : Opening495::SelectPrebattle) :
@@ -19818,6 +19964,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     Next->MovementDigest = Prior->Digest;
                     Next->ReopenedUnitCount = Prior->MovementUnitCount;
                     Next->ReopenedInventory = Prior->MovementInventory;
+                    // Only restore A's proof at A's identical checkpoint.
+                    // The full delivery digest is checked again before publication.
+                    Next->ReopenedRifle = Prior->Rifle;
                 }
             }
         }
@@ -20085,9 +20234,21 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending)
     {
-        return FLiveCoreActionPrompt{TEXT("Scout hit rolls"), OpeningScoutHit
+        if (!OpeningScoutHit)
+        { return FLiveCoreActionPrompt{TEXT("Scout hit rolls"), TEXT("Player A's hit roll is awaiting a decision. Hand off to Player A.")}; }
+        return FLiveCoreActionPrompt{TEXT("Scout hit rolls"), OpeningScoutAttack == 1
             ? TEXT("Your first die awaits a choice. Keep it for free or use Command Re-roll for 1 CP. This preview stops here.")
-            : TEXT("Player A's first hit die is awaiting a decision. This preview stops here.")};
+            : TEXT("Your second die awaits a choice. The first rifle selection could not be verified. This view is read-only.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutWoundPending)
+    {
+        return FLiveCoreActionPrompt{TEXT("Scout wound roll"),
+            TEXT("The preview stops at Player A's first wound roll. The decision remains unanswered.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutGroupsRemaining)
+    {
+        return FLiveCoreActionPrompt{TEXT("Scout shooting"),
+            TEXT("Four rifle groups remain. The preview stops before Player A chooses the next group.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending)
     {
@@ -20188,6 +20349,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (FixedShootingOffer)
     {
+        if (OpeningScoutHit && Exact(RequestType, LiveCoreProtocol::Opening495::ScoutHit))
+        {
+            return FLiveCoreActionPrompt{TEXT("Scout hit rolls"),
+                TEXT("Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview.")};
+        }
         if (Exact(RequestType, LiveCoreProtocol::Opening495::ScoutGroups))
         {
             return FLiveCoreActionPrompt{TEXT("Choose a Scout rifle"),
@@ -20710,10 +20876,12 @@ bool FLiveCoreSession::AlreadyAcceptedSetup(const FString& RequestId) const
     return Retired && Retired->Contains(RequestId);
 }
 
-void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
+void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> HitOffer)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
+    if (HitOffer && (Profile != LiveCoreProtocol::ECoreProfile::Core495 || !State.OpeningScoutHit ||
+        HitOffer != State.FixedShootingOffer)) { return; }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495)
     {
         // Never route an unreviewed family through the generic finite encoder.
@@ -20723,6 +20891,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
             !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId, Command.Scout)) { return; }
         if (AcceptedScout && (!Command.Scout || !Exact(AcceptedScout->NextRequestId, State.RequestId) ||
             AcceptedScout->Revision != State.ProjectionRevision)) { return; }
+        if (HitOffer.IsValid() != (Command.Scout && Command.Scout->KeepsHit())) { return; }
         if (State.FixedMovementOffer || State.FixedShootingOffer || State.OpeningDrawOffer || State.OpeningKeepOffer)
         {
             // A can choose Normal after selection and one group after
@@ -20731,13 +20900,24 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
                 !AcceptedScout->PublicPair || *AcceptedScout->PublicPair != Command.Scout->FixedPair ||
                 ((State.OpeningDrawOffer || (State.FixedShootingOffer &&
                     Command.Scout->Shooting != FLiveCoreScoutDelivery::EShooting::Normal &&
-                    !Command.Scout->SelectsGroup())) && AcceptedScout->Sent)) { return; }
+                    !Command.Scout->SelectsGroup() && !Command.Scout->KeepsHit())) && AcceptedScout->Sent)) { return; }
             auto Bound = MakeShared<FLiveCoreScoutDelivery>(*Command.Scout);
             const auto& Previous = AcceptedScout->Sent;
+            if (Bound->KeepsHit())
+            {
+                const auto& Prior = AcceptedScout->PriorRifle();
+                if (!Prior || !Bound->Rifle || !Exact(Prior->GroupRequest, Bound->SelectionId) ||
+                    !Exact(Prior->Sequence, Bound->Rifle->Sequence) || Prior->Pool != Bound->Rifle->Pool ||
+                    Prior->Hits.Num() + 1 != State.OpeningScoutAttack) { return; }
+            }
             if (Previous)
             {
                 using EMovement = FLiveCoreScoutDelivery::EMovement;
-                if (Bound->SelectsGroup())
+                if (Bound->KeepsHit())
+                {
+                    if (State.OpeningScoutAttack == 1 ? !Previous->SelectsGroup() : !Previous->KeepsHit()) { return; }
+                }
+                else if (Bound->SelectsGroup())
                 {
                     if (!Previous->DeclaresRifles() || !Previous->Volley || !Exact(Previous->Unit, Bound->Unit) ||
                         !Exact(Previous->ProposalDigest, Bound->ProposalDigest)) { return; }
@@ -20794,6 +20974,10 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
                     !Exact(AcceptedScout->ReopenedActor, ExpectedViewerPlayerId) ||
                     !Exact(AcceptedScout->ReopenedViewer, ExpectedViewerPlayerId)) { return; }
                 Bound->RulesetHash = AcceptedScout->ReopenedRuleset;
+                if (Bound->KeepsHit())
+                {
+                    for (const auto& Hit : AcceptedScout->ReopenedRifle->Hits) { Bound->PriorRequests.Add(Hit.Request); }
+                }
                 if (AcceptedScout->ReopenedUnitCount > 0)
                 {
                     if ((Bound->Movement != FLiveCoreScoutDelivery::EMovement::RemainStationary &&
@@ -21761,6 +21945,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         AcceptedScout->bNormalComplete = bNormalPath && Outcome.bAccepted;
         AcceptedScout->bOverwatch = Outcome.bOpeningOverwatch;
         AcceptedScout->bDeclaration = Outcome.bOpeningDeclaration;
+        AcceptedScout->bRemainingGroups = Outcome.bOpeningRemainingGroups;
         if (Outcome.FinalResult)
         {
             AcceptedScout->bTerminal = true;
@@ -21897,7 +22082,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
             Checkpoint.MovementDigest, Count, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.HiddenRemainder : FString(),
             {}, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.RetainedCards : FString(), Checkpoint.Hand,
-            Checkpoint.FailedArrival, bSelection ? Checkpoint.Sent->MovementInventory : Checkpoint.ReopenedInventory});
+            Checkpoint.FailedArrival, bSelection ? Checkpoint.Sent->MovementInventory : Checkpoint.ReopenedInventory,
+            Candidate.FixedShootingOffer && Candidate.OpeningScoutHit ? Checkpoint.PriorRifle() : nullptr});
         // MatchesHandCheckpoint has verified the retained card and the
         // owner's receipt. Carry only the new public title to the waiting
         // player's checkpoint. A successful handoff consumes the exception.

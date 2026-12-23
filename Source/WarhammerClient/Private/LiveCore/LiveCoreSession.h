@@ -286,6 +286,7 @@ struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidCheckpoint;
 struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
+struct FLiveCoreOpeningRifle;
 
 // Retained only within one authenticated viewer's history. Never a playable offer.
 struct FLiveCoreOpeningHandHistory
@@ -1025,6 +1026,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutDeclarationLimited,
     ScoutGroupsPending,
     ScoutHitPending,
+    ScoutWoundPending,
+    ScoutGroupsRemaining,
     DeepShooterPending,
     OpeningNewOrders,
     OpeningTemptingTarget,
@@ -1262,8 +1265,9 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
-    // Only A's currently pending D6. No action or window aliases.
+    // Only A's currently pending hit die. Neither field carries a window alias.
     TOptional<int32> OpeningScoutHit;
+    int32 OpeningScoutAttack = 0;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
@@ -1328,6 +1332,7 @@ struct FOutcome
     FString PlacementRequest, PlacementHash, PlacementCursor;
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
+    bool bOpeningRemainingGroups = false;
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
@@ -1481,8 +1486,11 @@ public:
     bool CanBeginPlayerHandoff() const;
     bool BeginPlayerHandoff();
     void ContinuePlayerHandoff();
-    void SelectOfferedOption(const FString& OptionId);
-    void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    // The same decline ID recurs on consecutive hit rolls. Require the
+    // immutable offer from the button that the player actually clicked.
+    void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> HitOffer = {});
+    void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> HitOffer = {})
+    { SelectOfferedOption(OptionId, MoveTemp(HitOffer)); }
     bool SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer);
     bool SubmitResolveTarget(const FLiveCoreResolveTargets& Offer, int32 OptionIndex);
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
@@ -1595,6 +1603,7 @@ private:
         FLiveCoreOpeningHandHistory Hand;
         FString FailedArrival;
         TArray<FString> MovementInventory = {};
+        TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
