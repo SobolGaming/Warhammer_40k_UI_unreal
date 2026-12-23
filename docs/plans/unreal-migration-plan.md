@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 738, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 739, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-DRAW495 — Draw two Tactical missions for B on Core 49.5.0
+
+[PR #195](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/195) merged at 2026-12-23 02:05:34 UTC as `4ccbef1a9900c1eac15c358f1652476a4a94eafc`. Branch `codex/p5-tactical-draw-b-495` starts there. Build on the [choice to skip both shooters](../development/p5-end-shooting-495.md) and the [49.5.0 preview](../development/p10-core495-runtime.md). Keep the default 49.3.0 contract, opt-in 49.4.0 and A’s 49.5.0 Tactical stop intact.
+
+### Implementation
+
+- [ ] Let only B submit the issued two-card draw in round one after A ends Shooting. Keep the separate opening Tactical draw for A read-only.
+- [ ] Show the current projected missions. Preserve owner-only prompts, actor changes and automatic replacements without guessing any private fields. Stay read-only at the next decision. Refresh, handoff and uncertain completion must preserve the correct viewer and command binding.
+- [ ] Check each public history using its own cursor. Cover hidden and public successors synthetically. Record the actual outcomes in live play with 13 models placed, one in reserve, 2 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-tactical-draw-b-495.md#dedicated-setup-tests).
+- [ ] **P5-DRAW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-b-495.md#p5-draw495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. After B declines Fire Overwatch, end Shooting as A, draw two cards once as B and inspect both views. Verify normal shutdown.
+- [ ] **P5-DRAW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-b-495.md#p5-draw495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Compare both players before B draws. Verify the resulting public histories and the next unanswered decision. Check service survival and cleanup.
+
+Setup through A’s End Shooting may run through public player commands with the listed history checks. For both graphical checks open as A at B’s unanswered draw, check both views across refresh and handoff, submit the draw in the package and inspect both views again. Leave the successor unanswered. Use [a fresh Editor deployment](../development/p5-tactical-draw-b-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-tactical-draw-b-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Assassination and Bring It Down. B uses Tactical. Only the observed draws receive live coverage. A’s opening draw, responses after drawing and Linux verification remain open.
 
 ## P5-SKIP495 — End Shooting and reach B’s Tactical draw on Core 49.5.0
 
