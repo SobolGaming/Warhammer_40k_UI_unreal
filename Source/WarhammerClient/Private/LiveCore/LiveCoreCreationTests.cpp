@@ -6265,11 +6265,11 @@ bool FLiveCoreTacticalHoldViews495Test::RunTest(const FString&)
 namespace Profile495Tests
 {
 // P4-PAIR495. Keep the issued unit lists and reaction identical to the mixed route.
-static FString PairView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Step, bool bViewerB)
+static FString PairProjection(const FString& Body)
 {
     TSharedPtr<FJsonObject> Root;
     Wire::FReadError Error;
-    if (!Wire::ParseObject(HoldView(Test, Control, Revision, Step, bViewerB), Root, Error)) { return {}; }
+    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     for (const auto& Item : View->GetArrayField(TEXT("public_secondary_mission_choices")))
     {
@@ -6283,6 +6283,11 @@ static FString PairView(FAutomationTestBase& Test, const FControl& Control, int3
         FixedCard(TEXT("player-a"), TEXT("assassination")), FixedCard(TEXT("player-a"), TEXT("bring-it-down")),
         FixedCard(TEXT("player-b"), TEXT("assassination")), FixedCard(TEXT("player-b"), TEXT("bring-it-down"))});
     return DrawJson(Root);
+}
+
+static FString PairView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Step, bool bViewerB)
+{
+    return PairProjection(HoldView(Test, Control, Revision, Step, bViewerB));
 }
 
 static bool PairBoard(const FLiveCoreState& State, bool bViewerB, bool bReaction)
@@ -6323,8 +6328,7 @@ bool FLiveCoreFixedPair495Test::RunTest(const FString&)
         Access::HoldRequests(Client.Get(), Attempts);
         auto& State = Access::MutableState(Client.Get());
         Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
-        const auto Setup = DeploymentProjection(Control, true, 40, ESetupView::PrebattleB, true)
-            .Replace(TEXT("bring_it_down"), TEXT("assassination")).Replace(TEXT("cleanse"), TEXT("bring_it_down"));
+        const auto Setup = PairProjection(DeploymentProjection(Control, true, 40, ESetupView::PrebattleB, true));
         if (!TestTrue(TEXT("B can finish pre-battle with the revealed Fixed choices"),
             Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
             Access::Respond(Client.Get(), 200, Setup) && State.PrebattleOffer && State.HasAvailableOption(PrebattleId)))
@@ -6451,6 +6455,46 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
     FScopedOpenCredentials Credentials;
     for (const bool bViewerB : {true, false})
     {
+        for (const auto Step : {ESetupView::Initial, ESetupView::Redeploy, ESetupView::RedeployB,
+            ESetupView::Prebattle, ESetupView::PrebattleB})
+        {
+            TArray<FOpenRequestAttempt> Attempts;
+            auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Access::HoldRequests(Client.Get(), Attempts);
+            auto& State = Access::MutableState(Client.Get());
+            const auto Valid = PairProjection(Profile495Tests::Projection(Control, bViewerB, 2, 40, Step));
+            Wire::FReadError Error;
+            TSharedPtr<FJsonObject> Root;
+            if (!Wire::ParseObject(Valid, Root, Error)) { return false; }
+            const auto View = Root->GetObjectField(TEXT("projection"));
+            const auto Cards = View->GetArrayField(TEXT("public_secondary_mission_card_states"));
+            TArray<FString> Invalid = {Valid.Replace(TEXT("public_secondary_mission_card_states"), TEXT("missing"))};
+            View->SetArrayField(TEXT("public_secondary_mission_card_states"), {Cards[0], Cards[1], Cards[3], Cards[2]});
+            Invalid.Add(DrawJson(Root));
+            View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+            Cards[2]->AsObject()->SetStringField(TEXT("player_id"), TEXT("player-a"));
+            Invalid.Add(DrawJson(Root));
+            const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
+            Client->OpenExistingSession(Endpoint, Control.Id, Viewer);
+            if (!Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), Viewer))) { return false; }
+            for (const auto& Bad : Invalid)
+            {
+                if (!TestTrue(TEXT("Invalid Fixed cards block both setup viewers from reveal"),
+                    Bad != Valid && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() &&
+                    !State.OpeningChoices && NoActions(State) && State.Models.IsEmpty())) { return false; }
+                Client->Refresh();
+            }
+            const bool bActorB = Step == ESetupView::RedeployB || Step == ESetupView::PrebattleB;
+            const bool bRedeploy = Step == ESetupView::Redeploy || Step == ESetupView::RedeployB;
+            const bool bReveal = Step == ESetupView::Initial;
+            const TCHAR* Option = bReveal ? ReserveId : bRedeploy ? PassId : PrebattleId;
+            if (!TestTrue(TEXT("Only the setup actor can act after restoring the four active cards"),
+                Access::Respond(Client.Get(), 200, Valid) && State.Error.IsEmpty() && State.OpeningChoices &&
+                (bReveal || (State.Models.Num() == 13 && State.UnplacedModelCount == 1)) &&
+                (bActorB != bViewerB ? NoActions(State) : State.HasAvailableOption(Option))))
+            { return false; }
+            Client->Shutdown();
+        }
         for (const auto Step : {EHold::FirstUnit, EHold::VehicleAction, EHold::Overwatch})
         {
             TArray<FOpenRequestAttempt> Attempts;
@@ -6516,8 +6560,32 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
             Client->SubmitOption(TEXT("decline_stratagem_window"));
             if (!TestTrue(TEXT("No stale, waiting or reaction controls can dispatch"), Attempts.IsEmpty())) { return false; }
             State.FixedMovementOffer = Current;
-            if (!bViewerB && !bStop && !CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, 105,
-                Step == EHold::FirstUnit ? MoveScouts : HoldScouts, TEXT("Movement"))) { return false; }
+            if (!bViewerB && !bStop)
+            {
+                if (!CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, 105,
+                    Step == EHold::FirstUnit ? MoveScouts : HoldScouts, TEXT("Movement")) ||
+                    !TestTrue(TEXT("Refresh restores the same offered step after a refusal"),
+                        Access::Respond(Client.Get(), 200, Valid) && State.FixedMovementOffer)) { return false; }
+            }
+            if (!TestTrue(TEXT("Clear the board before the first Fixed handoff"),
+                Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+            const auto Different = bStop ? EHold::FirstUnit : Step == EHold::FirstUnit ? EHold::Pair : EHold::DeepAction;
+            Attempts.Reset();
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A different first Movement step cannot reopen play"),
+                Access::Respond(Client.Get(), 200, HoldMetadata(Control, 161, Different, !bViewerB)) &&
+                Access::Respond(Client.Get(), 200, PairView(*this, Control, 161, Different, !bViewerB)) &&
+                State.Error.Contains(TEXT("Movement step changed")) && DisplayClearedForHandoff(State) && NoActions(State)))
+            { return false; }
+            Client->SubmitOption(MoveScouts);
+            Client->SubmitOption(HoldScouts);
+            if (!TestTrue(TEXT("No stale handoff can dispatch"), Attempts.Num() == 2 &&
+                !Attempts[0].bMutation && !Attempts[1].bMutation)) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("The other player can resume the same public step"),
+                Access::Respond(Client.Get(), 200, HoldMetadata(Control, 162, Step, !bViewerB)) &&
+                Access::Respond(Client.Get(), 200, PairView(*this, Control, 162, Step, !bViewerB)) &&
+                PairBoard(State, !bViewerB, bStop))) { return false; }
             Client->Shutdown();
         }
     }

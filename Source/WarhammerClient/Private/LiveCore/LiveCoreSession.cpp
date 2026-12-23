@@ -164,7 +164,7 @@ struct FLiveCoreScoutCheckpoint
     // Consecutive unit requests share a decision type. Anchor
     // refresh to the first verified contents for this viewer and checkpoint.
     FString MovementDigest = {};
-    FString PublicTacticalStep = {};
+    FString PublicMovementStep = {};
     FLiveCoreOpeningHandHistory Hand = {};
     // The opponent can see the new card without seeing a shuffle event.
     FString HiddenRemainder = {}, ReplacementTitle = {}, RetainedCards = {};
@@ -15300,7 +15300,7 @@ static FString CardsDigest(const FObject& View)
 // During local handoff the current public Movement request is the same
 // for both players. Bind public units and poses, never viewer-scoped request
 // aliases, result IDs, proposal handles or private Command choices.
-static FString TacticalStep(const FObject& View, const FObject& Models)
+static FString MovementStep(const FObject& View, const FObject& Models)
 {
     if (IsString(View, TEXT("current_battle_phase"), TEXT("command"))) { return TEXT("command"); }
     const auto Request = Object(View, TEXT("pending_decision"));
@@ -15711,10 +15711,13 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     {
         // P4-PAIR495. Match both revealed lists exactly, including Core's
         // underscore spelling in choices and hyphenated IDs on active cards.
+        const auto Pair = ReadFixedPair(View);
+        if (!bBattle && Pair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
+            !ActiveFixedCards(View, Pair)) { return false; }
         auto Snapshot = MakeShared<FJsonObject>();
         Snapshot->SetArrayField(TEXT("choices"), Choices);
         State.OpeningChoices = MakeShared<FLiveCoreOpeningChoices>(FLiveCoreOpeningChoices{
-            OfferDigest(Snapshot), ReadFixedPair(View)});
+            OfferDigest(Snapshot), Pair});
     }
     if (bDeployment) { return Deployment(View, Models, *Options, Game, Undeployed, Placed, Id, Parameterized, State); }
     if (Parameterized || !Null(View, TEXT("pending_proposal")) || !Boolean(Payload, TEXT("secret"), Secret) || !Secret)
@@ -16492,6 +16495,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("The round-one projection changed within the same player checkpoint."); return false; }
             auto VerifiedHand = Scout->Hand;
             FString PublicStep;
+            if (Pair == EOpeningFixedPair::AssassinationBringItDownForBoth ||
+                (!Candidate.TacticalCards.IsEmpty() && Exact(Candidate.OpeningTacticalOwner, TEXT("player-a"))))
+            {
+                PublicStep = Opening495::MovementStep(P, Models);
+                if (PublicStep.IsEmpty() || (!Scout->PublicMovementStep.IsEmpty() &&
+                    !Exact(Scout->PublicMovementStep, PublicStep)))
+                { OutError = TEXT("The public Movement step changed during handoff."); return false; }
+            }
             if (!Candidate.TacticalCards.IsEmpty())
             {
                 Opening495::FDrawHand Hand;
@@ -16508,10 +16519,6 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { OutError = TEXT("The waiting view changed beyond the mandatory replacement."); return false; }
                 if (Exact(Candidate.OpeningTacticalOwner, TEXT("player-a")))
                 {
-                    PublicStep = Opening495::TacticalStep(P, Models);
-                    if (PublicStep.IsEmpty() || (!Scout->PublicTacticalStep.IsEmpty() &&
-                        !Exact(Scout->PublicTacticalStep, PublicStep)))
-                    { OutError = TEXT("The Tactical Movement step changed during handoff."); return false; }
                     if (!Opening495::RetainHand(P, Candidate, Hand, VerifiedHand))
                     { OutError = TEXT("The viewer's retained Tactical hand changed."); return false; }
                 }
@@ -16524,7 +16531,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Scout->RetainedCards = Opening495::HiddenRemainder(P, TEXT("Defend Stronghold"), true);
             }
             Scout->Hand = MoveTemp(VerifiedHand);
-            Scout->PublicTacticalStep = MoveTemp(PublicStep);
+            Scout->PublicMovementStep = MoveTemp(PublicStep);
             Scout->MovementDigest = Digest;
             Scout->PublicPair = Pair;
             Scout->PublicDraw = Candidate.TacticalCards;
@@ -18349,7 +18356,7 @@ bool FLiveCoreSession::BeginPlayerHandoff()
         Revealed->PublicPair = AcceptedScout->PublicPair;
         Revealed->PublicDraw = AcceptedScout->PublicDraw;
         Revealed->SharedDrawSource = AcceptedScout->SharedDrawSource;
-        Revealed->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
+        Revealed->PublicMovementStep = AcceptedScout->PublicMovementStep;
     }
     AcceptedScout = MoveTemp(Revealed);
     // Each player's visible-event counter is a separate namespace. The next
@@ -18440,7 +18447,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             Metadata.FirstBattle->PublicPair = AcceptedScout->PublicPair;
             Metadata.FirstBattle->PublicDraw = AcceptedScout->PublicDraw;
             Metadata.FirstBattle->SharedDrawSource = AcceptedScout->SharedDrawSource;
-            Metadata.FirstBattle->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
+            Metadata.FirstBattle->PublicMovementStep = AcceptedScout->PublicMovementStep;
         }
         if (const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId))
         {
