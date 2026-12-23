@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 746, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 747, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p5-keep-tactical-495.md#dedicated-setup-tests).
-- [ ] **P5-KEEP495-V1 — Keep B’s hand.** [Attach as A with Fixed missions](../development/p5-keep-tactical-495.md#p5-keep495-v1--keep-bs-hand). Reach B’s draw after A’s turn. Answer the issued choices, check both players through handoffs and stop before B moves.
-- [ ] **P5-KEEP495-V2 — Keep A’s hand.** [Attach as A with Tactical missions](../development/p5-keep-tactical-495.md#p5-keep495-v2--keep-as-hand). Verify the first draw and both free declines, privacy, unchanged board, points, server survival and normal shutdown.
+- [x] **P5-KEEP495-V1 — Keep B’s hand.** [Attach as A with Fixed missions](../development/p5-keep-tactical-495.md#p5-keep495-v1--keep-bs-hand). Reach B’s draw after A’s turn. Answer the issued choices, check both players through handoffs and stop before B moves.
+- [x] **P5-KEEP495-V2 — Keep A’s hand.** [Attach as A with Tactical missions](../development/p5-keep-tactical-495.md#p5-keep495-v2--keep-as-hand). Verify the first draw and both free declines, privacy, unchanged board, points, server survival and normal shutdown.
 
 Use [a fresh Editor deployment](../development/p5-keep-tactical-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. The Fixed player uses Assassination and Bring It Down as A or Bring It Down and Cleanse as B. Live coverage applies only to observed cards. Paid options, voluntary discards, other mission pairings and Linux verification remain open.
 
@@ -50,6 +50,10 @@ The whole Windows x64 Development package has 50 files and 1,015,096,070 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5keep495\8c14189\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-KEEP495-V1 and P5-KEEP495-V2 passed](evidence/2026-12-23-p5keep495-visible.json) using Computer Use from 2026-12-23 07:03:53 to 2026-12-23 07:14:12 UTC. Codex launched the Windows x64 copy built from `8c14189` at checkpoint `48f1350` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. A private test helper submitted the previously verified public commands through V1 step 17 for B’s draw and V2 step 6 for A’s draw and checked both histories. The packaged test opened each game as A before the draw. An earlier V1 attempt failed after HTTP 200 on the draw. The private test helper first omitted the actor, then omitted the pre-draw digest of unchanged data. I preserved the failure, closed the game, supplied both inputs and checked the receipt format before drawing on a fresh host. Both player histories passed verification on the fresh games. V1 passed with Burden of Trust and Overwhelming Force. Both players saw the public titles. Only B saw the guard controls. B assigned the Scouts to the first objective, skipped the other five individually and declined New Orders and replacement separately. All eight answers returned HTTP 200. Both refreshed views showed B’s unanswered Movement choice, 13 placed, one reserved, 2 CP and 0 VP each. V2 passed. A drew Centre Ground and No Prisoners. B saw both public missions and the waiting instructions, with Bring It Down and Cleanse still Fixed. A declined New Orders and replacement in separate HTTP 200 submissions. Both views showed Command complete and an unanswered first Movement choice after refresh and handoff in both directions. Each player retained 1 CP and 0 VP. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 73 screenshots, including 15 from the failed attempt. No owner retest is required.
 
 ## P5-ADRAW495 — Draw two Tactical missions for A on Core 49.5.0
 

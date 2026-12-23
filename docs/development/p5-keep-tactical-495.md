@@ -183,6 +183,8 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 For a bounded graphical check, setup can continue via the same public player commands through V1 step 17 for B’s draw and V2 step 6 for A’s draw. Verify the checkpoints below against both histories and save the draw receipt. Open that game as A in the packaged client. Check both players through Refresh and two privacy handoffs before drawing, with 13 models placed, one in reserve and 0 VP each. For B’s draw, A waits with 2 CP per player. For A’s draw, B waits with 1 CP per player. Confirm the unchanged offer and perform the draw and all remaining steps in the package. Count only actions performed in the window as graphical evidence. The full instructions below also cover manual setup.
 
+[Automated checks](../plans/evidence/2026-12-23-p5keep495-native.json) and [P5-KEEP495-V1 and V2](../plans/evidence/2026-12-23-p5keep495-visible.json) passed. Reproduction is optional.
+
 ## P5-KEEP495-V1 — Keep B’s hand
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
