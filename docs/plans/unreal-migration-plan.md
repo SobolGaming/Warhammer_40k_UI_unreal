@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 771, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 772, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PAIR-SECOND495 — Play A’s second Movement phase up to the reserve vehicle
+
+[PR #206](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/206) merged at 2026-12-23 12:40:44 UTC as `292200c4d7a62aa631e995e887f065eaf31b45da`. Branch `codex/p4-fixed-second-495` starts there. Extend [round two after moving](../development/p5-scout-normal-round-495.md) and [after holding](../development/p5-fixed-round-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). Preserve both mixed assignments and the earlier Core versions.
+
+### Implementation
+
+- [ ] As A in round two, select the Scouts and remain stationary. Do the same with Deep Strike and then select the reserve vehicle. Offer only the next supported choice. Keep B waiting, preserve the two Fixed pairs and leave the vehicle’s action unanswered.
+- [ ] Verify Core’s full unit lists before filtering. Check turn, round, actor, positions, points and source on every transition. Reject stale controls, including first-round offers. Preserve refresh, handoff and exact-command reconciliation.
+- [ ] Check both public histories across the five choices with both deployment orders. Preserve the earlier checkpoints and require 13 placed models, one reserve, 3 CP and 0 VP each.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-second-495.md#dedicated-setup-tests).
+- [ ] **P4-PAIR-SECOND495-V1 — Correct a long path.** [Open the first game](../development/p4-fixed-second-495.md#p4-pair-second495-v1--correct-a-long-path). After correcting the recorded rejection, finish the first round. As A select and hold the Scouts and Deep Strike in turn, then select the vehicle. Check both views at the unanswered action.
+- [ ] **P4-PAIR-SECOND495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-fixed-second-495.md#p4-pair-second495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and finish the first round in the other order. Repeat A’s five choices. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-fixed-second-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. The vehicle stays in reserve. Its arrival, other Movement orders, firing and Linux verification remain open.
 
 ## P5-NORMAL-ROUND495 — Carry the five Scouts’ new positions into round two
 
