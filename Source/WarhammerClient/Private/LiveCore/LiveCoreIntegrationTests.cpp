@@ -938,27 +938,27 @@ void AppendDrawRoute(TArray<FStep>& Route, EView Stage, bool bSubmit)
     AppendCommandCheck(Route, Result, Actor);
 }
 
-// B completed pre-battle. Return each unanswered choice to A after B has
-// refreshed the waiting view. B alone can decline the final reaction.
-void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
+// At each choice, both players refresh and A submits only after returning
+// to a fresh delivery. This also checks the first Movement choice after
+// A's replacement decline, before selecting the Scouts.
+void AppendCheckedChoice(TArray<FStep>& Route, EView Stage, const TCHAR* Choice)
 {
-    Route.Add(FStep{B, EView::MovementUnit, EAction::Refresh});
-    Route.Add(FStep{B, EView::MovementUnit, EAction::HandOff});
-    const auto CheckBoth = [&](EView Stage, const TCHAR* Choice)
-    {
-        Route.Add(FStep{A, Stage, EAction::Refresh});
-        Route.Add(FStep{A, Stage, EAction::HandOff});
-        Route.Add(FStep{B, Stage, EAction::Refresh});
-        Route.Add(FStep{B, Stage, EAction::HandOff});
-        Route.Add(FStep{A, Stage, EAction::Refresh});
-        Route.Add(FStep{A, Stage, EAction::Submit, Choice});
-    };
-    CheckBoth(EView::MovementUnit, MoveScouts);
-    CheckBoth(EView::MovementAction, Stay);
-    CheckBoth(EView::SecondUnit, bDeepFirst ? MoveDeep : MoveVehicle);
-    CheckBoth(EView::SecondAction, Stay);
-    CheckBoth(EView::LastUnit, bDeepFirst ? MoveVehicle : MoveDeep);
-    CheckBoth(EView::LastAction, Stay);
+    Route.Add(FStep{A, Stage, EAction::Refresh});
+    Route.Add(FStep{A, Stage, EAction::HandOff});
+    Route.Add(FStep{B, Stage, EAction::Refresh});
+    Route.Add(FStep{B, Stage, EAction::HandOff});
+    Route.Add(FStep{A, Stage, EAction::Refresh});
+    Route.Add(FStep{A, Stage, EAction::Submit, Choice});
+}
+
+void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
+{
+    AppendCheckedChoice(Route, EView::MovementUnit, MoveScouts);
+    AppendCheckedChoice(Route, EView::MovementAction, Stay);
+    AppendCheckedChoice(Route, EView::SecondUnit, bDeepFirst ? MoveDeep : MoveVehicle);
+    AppendCheckedChoice(Route, EView::SecondAction, Stay);
+    AppendCheckedChoice(Route, EView::LastUnit, bDeepFirst ? MoveVehicle : MoveDeep);
+    AppendCheckedChoice(Route, EView::LastAction, Stay);
 
     // Return to B and refresh again, so even the delivery number repeats.
     Route.Add(FStep{A, EView::FireOverwatch, EAction::Refresh});
@@ -968,10 +968,18 @@ void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
     Route.Add(FStep{A, EView::FireOverwatch, EAction::Refresh});
     Route.Add(FStep{A, EView::FireOverwatch, EAction::HandOff});
     Route.Add(FStep{B, EView::FireOverwatch, EAction::Refresh});
-    Route.Add(FStep{B, EView::FireOverwatch, EAction::Submit});
+    Route.Add(FStep{B, EView::FireOverwatch, Reaction});
+}
+
+// Only A's Fixed opening allows B to decline Overwatch and continue to Shooting.
+void AppendFixedRoute(TArray<FStep>& Route, bool bDeepFirst)
+{
+    Route.Add(FStep{B, EView::MovementUnit, EAction::Refresh});
+    Route.Add(FStep{B, EView::MovementUnit, EAction::HandOff});
+    AppendStationaryRoute(Route, bDeepFirst, EAction::Submit);
     Route.Add(FStep{B, EView::Shooting, EAction::Refresh});
     Route.Add(FStep{B, EView::Shooting, EAction::HandOff});
-    CheckBoth(EView::Shooting, EndShooting);
+    AppendCheckedChoice(Route, EView::Shooting, EndShooting);
 
     AppendDrawRoute(Route, EView::TacticalDrawB, true);
 }
@@ -1010,6 +1018,7 @@ struct FMovementGroups
     const TArray<FLiveCoreDeploymentMember>& Scouts;
     const TArray<FLiveCoreDeploymentMember>& DeepStrike;
     bool bDeepFirst;
+    bool bTacticalA;
 
     bool MatchesUnit(const FLiveCoreOption& Row, const TCHAR* Expected) const
     {
@@ -1057,7 +1066,8 @@ struct FTacticalCommand
             !Same(View.OpeningTacticalSummary(), FString::Printf(TEXT("Player %s's active Tactical missions\n%s\n%s"),
                 bOwnerA ? TEXT("A") : TEXT("B"), *Cards[0], *Cards[1]))) { return false; }
         if (!Titles.IsEmpty() && Same(Cards[0], Titles[0]) && Same(Cards[1], Titles[1])) { return true; }
-        if (bSawA || bSawB || !Same(View.ViewerPlayerId, Owner) || View.AcceptedActionCount != 1) { return false; }
+        if (bReplacement || bSawA || bSawB || !Same(View.ViewerPlayerId, Owner) || View.AcceptedActionCount != 1)
+        { return false; }
 
         // Core alone shuffles Defend Stronghold. It can still be waiting
         // behind a Keep, then disappear before the next delivery.
@@ -1178,6 +1188,11 @@ struct FTacticalCommand
         if (View.Objectives.Num() != 6 || !MatchesCards(View, bOwnerA)) { return false; }
         const bool bActor = View.OpeningKeepOffer.IsValid();
         const bool bA = Same(View.ViewerPlayerId, A);
+        if (bA) { bSawA = true; } else { bSawB = true; }
+        // After A's last decline, MatchesBattle verifies the different
+        // presentations for each viewer. Both must retain the resolved pair.
+        if (bOwnerA && bReplacement)
+        { return bOrders && !bActor && WaitingFor == Presentation::Unavailable; }
         const Presentation Kind = !bActor ? View.DecisionPresentation :
             Same(View.RequestType, TEXT("select_tempting_target_objective")) ? Presentation::OpeningTemptingTarget :
             Same(View.RequestType, TEXT("use_stratagem")) ? Presentation::OpeningNewOrders :
@@ -1186,7 +1201,6 @@ struct FTacticalCommand
         if (WaitingFor != Presentation::Unavailable && Kind != WaitingFor) { return false; }
         WaitingFor = Kind;
         if (Submitted == 0) { First = Kind; }
-        if (bA) { bSawA = true; } else { bSawB = true; }
 
         if (bReplacement)
         {
@@ -1286,7 +1300,7 @@ struct FAfterDeploymentView
         }
         if ((bReaction || bShooting || bCommandB) && MovementRequests.Num() != (bA ? 6 : 0)) { return false; }
         if ((DrawPending(Stage) || AfterDraw(Stage)) && !bCommandB && !MovementRequests.IsEmpty()) { return false; }
-        if (bReaction && !bA)
+        if (bReaction && !bA && !Groups.bTacticalA)
         {
             // B's only control is the immediate decline, outside the setup prompt.
             const auto& Current = View.Overwatch;
@@ -1350,12 +1364,15 @@ struct FAfterDeploymentView
         {
             return NoChoice(View) && View.DecisionPresentation == Presentation::FixedMovementComplete &&
                 Same(Prompt.Title, TEXT("Fire Overwatch")) &&
-                Same(Prompt.Detail, TEXT("Hand off to Player B for Fire Overwatch."));
+                Same(Prompt.Detail, Groups.bTacticalA
+                    ? TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered.")
+                    : TEXT("Hand off to Player B for Fire Overwatch."));
         }
         if (!bA)
         {
             return NoChoice(View) && View.DecisionPresentation == Presentation::OtherActor &&
-                Same(Prompt.Title, TEXT("Waiting for a decision"));
+                Same(Prompt.Title, TEXT("Waiting for a decision")) &&
+                Same(Prompt.Detail, TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."));
         }
         if (!Offer || View.DecisionPresentation != Presentation::FiniteOptions ||
             View.Options.Num() != (Stage == EView::SecondUnit ? 2 : 1) ||
@@ -1436,7 +1453,7 @@ struct FAfterDeploymentView
         }
         if (Current != Stage && Movement(Current) && !View.RequestId.IsEmpty())
         {
-            if (MovementRequests.Contains(View.RequestId)) { return false; }
+            if (MovementRequests.Contains(View.RequestId) || CommandRequests.Contains(View.RequestId)) { return false; }
             MovementRequests.Add(View.RequestId);
         }
         Stage = Current;
@@ -1473,6 +1490,19 @@ struct FAfterDeploymentView
             Same(Prompt.Detail, bPrebattle
                 ? TEXT("Submit now leaves your Scouts in place and completes your pre-battle actions. This preview does not support Scout moves.")
                 : TEXT("Submit now skips your redeployment and leaves your Scouts in place. This preview does not support repositioning."));
+    }
+};
+
+// Per viewer from A's draw inclusive. Every answer triggers a projection
+// and a Refresh for the sender. Each handoff also reads metadata, projects
+// and refreshes for its recipient. These counts never use Core revisions.
+struct FTacticalTraffic
+{
+    int32 Posts = 0, Metadata = 0, Projections = 0;
+
+    bool Matches(int32 Sent, int32 Received) const
+    {
+        return Posts == Sent && Metadata == Received && Projections == 2 * (Sent + Received);
     }
 };
 
@@ -1590,35 +1620,45 @@ public:
         }
         if (Step.View == EView::MovementUnit && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 15 || Posts != 16 || Metadata != 26 || Projections != 71)
+            if (!NoReceipt(View) || !MovementCounts(0))
             { return Finish(TEXT("Expected the original unanswered Movement choice after Refresh and handback.")); }
         }
         if (Step.View == EView::MovementAction && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 16 || Posts != 17 || Metadata != 28 || Projections != 77)
+            if (!MovementCounts(1))
             { return Finish(TEXT("Expected one Scout selection and no action before A chooses Remain Stationary.")); }
         }
         if (Step.View == EView::SecondUnit && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 17 || Posts != 18 || Metadata != 30 || Projections != 83)
+            if (!MovementCounts(2))
             { return Finish(TEXT("Expected one Remain Stationary and no answer to the next unit choice.")); }
         }
         if (Step.View == EView::SecondAction && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 18 || Posts != 19 || Metadata != 32 || Projections != 89)
+            if (!MovementCounts(3))
             { return Finish(TEXT("Expected only A's second selection before the second Remain Stationary.")); }
         }
         if (Step.View == EView::LastUnit && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 19 || Posts != 20 || Metadata != 34 || Projections != 95)
+            if (!MovementCounts(4))
             { return Finish(TEXT("Expected the last unit to await an explicit selection.")); }
         }
         if (Step.View == EView::LastAction && Step.Action == EAction::Submit)
         {
-            if (Commands.Num() != 20 || Posts != 21 || Metadata != 36 || Projections != 101)
+            if (!MovementCounts(5))
             { return Finish(TEXT("Expected only A's last selection before the third Remain Stationary.")); }
         }
-        if (Step.View == EView::FireOverwatch && Same(Step.Player, B))
+        if (Step.View == EView::FireOverwatch && DrawsA())
+        {
+            if (Step.Action == EAction::Submit) { return Finish(TEXT("Tactical A must leave Fire Overwatch unanswered.")); }
+            if (Step.Action == EAction::Stop)
+            {
+                if (!Same(Step.Player, B) || !NoReceipt(View) || !MovementCounts(6))
+                { return Finish(TEXT("Expected six Movement answers and B's refreshed, unanswered Fire Overwatch.")); }
+                return Finish(nullptr);
+            }
+        }
+        else if (Step.View == EView::FireOverwatch && Same(Step.Player, B))
         {
             // Check stale offers locally. Only submit once, against B's fresh delivery.
             const auto Stale = [&](const TSharedPtr<const FLiveCoreDeclineOffer>& Old)
@@ -1633,7 +1673,7 @@ public:
             if (Step.Action == EAction::Submit)
             {
                 if (!Stale(BeforeHandOff) || BeforeHandOff->ProjectionVersion != View.ProjectionVersion ||
-                    Commands.Num() != 21 || Posts != 22 || Metadata != 39 || Projections != 109)
+                    !MovementCounts(6))
                 { return Finish(TEXT("Expected three holds and a fresh offer for B after Refresh and handback.")); }
             }
             LastDecline = View.Overwatch;
@@ -1673,7 +1713,7 @@ public:
             { return Finish(TEXT("Expected both refreshed views and exactly one command per answered request.")); }
             if (Command.bReplacement)
             {
-                if (!Command.bOrders || !Same(Step.Player, DrawsA() ? A : B) ||
+                if (DrawsA() || !Command.bOrders || !Same(Step.Player, B) ||
                     Command.WaitingFor != Presentation::OpeningCommandComplete)
                 { return Finish(TEXT("Expected two separate declines and no answer to the first Movement request.")); }
                 return Finish(nullptr);
@@ -1698,8 +1738,6 @@ public:
             { return Finish(TEXT("Expected one pre-battle completion per player and no answer to A's Tactical draw.")); }
             return Finish(nullptr);
         }
-        if (AfterDraw(Step.View) && Step.Action == EAction::Submit)
-        { AppendCommandCheck(Route, Step.View, Step.Player); }
         PreviousRequest = View.RequestId;
         Revision = View.ProjectionRevision;
         Delivery = View.ProjectionVersion;
@@ -1741,8 +1779,13 @@ public:
             const auto* Row = View.Options.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Expected); });
             if (!Row || !View.HasAvailableOption(Row->Id)) { return Finish(TEXT("Missing issued choice.")); }
             const FString Offered = Row->Id;
-            if (AfterDraw(Step.View) && !Command.Advance(View))
-            { return Finish(TEXT("Expected a fresh issued Command option for the current player.")); }
+            if (AfterDraw(Step.View))
+            {
+                if (!Command.Advance(View))
+                { return Finish(TEXT("Expected a fresh issued Command option for the current player.")); }
+                if (DrawsA() && Command.bReplacement) { AppendStationaryRoute(Route, DeepFirst(), EAction::Stop); }
+                else { AppendCommandCheck(Route, Step.View, Step.Player); }
+            }
             Session->SubmitOption(Offered);
             const bool bBoardChoice = Step.View == EView::ScoutUnit || Step.View == EView::AUnit ||
                 Step.View == EView::RemainingAUnit || AfterDeployment(Step.View);
@@ -1890,6 +1933,27 @@ private:
         return Stop == EStop::TacticalDrawADeepFirst || Stop == EStop::TacticalDrawAScoutFirst;
     }
 
+    bool MovementCounts(int32 Completed) const
+    {
+        // Both openings reach their first battle choice at 15 unique commands,
+        // plus one exact replay. Each answer adds two handoffs and six reads
+        // of the projection. At the reaction B receives one more handoff.
+        const int32 Answers = Completed + (DrawsA() ? 1 + Command.Submitted : 0);
+        const int32 FinalHandoff = Completed == 6 ? 1 : 0;
+        const int32 Extra = FinalHandoff + (DrawsA() ? Command.ExtraHandoffs : 0);
+        if (Commands.Num() != 15 + Answers || Posts != 16 + Answers ||
+            Metadata != 26 + 2 * Answers + Extra || Projections != 71 + 6 * Answers + 2 * Extra)
+        { return false; }
+        if (!DrawsA()) { return true; }
+
+        // Only A Tempting Target can pass a Command answer to B. Its
+        // round trip adds one extra handoff in each direction.
+        const int32 ByB = Command.bTempting ? 1 : 0;
+        return Command.bOrders && Command.bReplacement && Command.bSawA && Command.bSawB &&
+            Command.ExtraHandoffs == 2 * ByB && TrafficA.Matches(Answers - ByB, Answers + ByB) &&
+            TrafficB.Matches(ByB, Answers + ByB + FinalHandoff);
+    }
+
     bool DeepFirst() const
     {
         return Stop == EStop::FirstADeep || Stop == EStop::SecondAScouts ||
@@ -1943,6 +2007,14 @@ private:
         const FString Base = TEXT("/sessions/") + Id;
         ++Seen;
         bUnexpected |= bAdmin || !View.bBusy || !Retired(View);
+        const auto& Next = Route[Index];
+        if (DrawsA() && (Next.View == EView::AfterDrawA || Movement(Next.View) || Next.View == EView::FireOverwatch))
+        {
+            auto& Traffic = Same(Next.Player, A) ? TrafficA : TrafficB;
+            if (bMutation) { ++Traffic.Posts; }
+            else if (Same(Path, Base)) { ++Traffic.Metadata; }
+            else { ++Traffic.Projections; }
+        }
         if (Action == EAction::HandOff) { bUnexpected |= !Curtain(View, Route[Index].Player); }
         else { bUnexpected |= !Same(View.ViewerPlayerId, Route[Index].Player); }
         const bool bPlacement = Action == EAction::SubmitInvalid || Action == EAction::Reconcile || Action == EAction::Confirm;
@@ -2006,8 +2078,12 @@ private:
     {
         if (Step.View == EView::Locked) { return true; } // Locked() checked the retired presentation.
         const bool bDraw = DrawPending(Step.View) && Same(Step.Player, CommandB(Step.View) ? B : A);
+        const bool bTacticalMovement = DrawsA() && (Movement(Step.View) || Step.View == EView::FireOverwatch);
+        const bool bHasCards = AfterDraw(Step.View) || bTacticalMovement;
         if (View.OpeningDrawOffer.IsValid() != bDraw || View.TacticalDraw.IsSet() != bDraw ||
-            (!AfterDraw(Step.View) && (View.OpeningKeepOffer || !View.TacticalCards.IsEmpty() || !View.OpeningTacticalOwner.IsEmpty()))) { return false; }
+            (!AfterDraw(Step.View) && View.OpeningKeepOffer) ||
+            (!bHasCards && (!View.TacticalCards.IsEmpty() || !View.OpeningTacticalOwner.IsEmpty())) ||
+            (bTacticalMovement && !Command.bReplacement)) { return false; }
         const bool bDeploy = Step.View == EView::WaitingForB || Step.View == EView::ScoutUnit ||
             Step.View == EView::Placement || Step.View == EView::Recovered || Step.View == EView::BPlaced ||
             Step.View == EView::AUnit || Step.View == EView::WaitingForA || Step.View == EView::APlaced ||
@@ -2051,8 +2127,8 @@ private:
                 const auto& Scouts = DeepFirst() ? Offer.Members : FirstAMembers;
                 const auto& DeepStrike = DeepFirst() ? FirstAMembers : Offer.Members;
                 return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
-                    FMovementGroups{Scouts, DeepStrike, DeepFirst()}, Command.Submitted) &&
-                    (!AfterDraw(Step.View) || (Prompt && Command.Matches(View, *Prompt, DrawsA())));
+                    FMovementGroups{Scouts, DeepStrike, DeepFirst(), bTacticalMovement}, Command.Submitted) &&
+                    (!bHasCards || (Prompt && Command.Matches(View, *Prompt, DrawsA())));
             }
             if (!Prompt || !Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
             if (Step.View == EView::WaitingForB || Step.View == EView::WaitingForA || Step.View == EView::WaitingForSecond)
@@ -2148,8 +2224,16 @@ private:
             Test->AddInfo(FString::Printf(TEXT("Two Tactical cards drawn once. Both players refreshed at the draw checkpoint. %s next=%s"),
                 bA ? TEXT("P5-ADRAW495") : TEXT("P5-DRAW495"), Branch));
             Test->AddInfo(FString::Printf(TEXT("P5-KEEP495 player=%s order=%s cards=2 new-orders=declined replacement=declined ")
-                TEXT("movement=unanswered placed=13 reserve=1 cp-each=%d vp-each=0"),
-                bA ? TEXT("A") : TEXT("B"), DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), bA ? 1 : 2));
+                TEXT("movement=unanswered placed=13 reserve=1 cp-each=%d vp-each=0%s"),
+                bA ? TEXT("A") : TEXT("B"), DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), bA ? 1 : 2,
+                bA ? TEXT(" checkpoint=before-scout-selection") : TEXT("")));
+            if (bA)
+            {
+                Test->AddInfo(FString::Printf(TEXT("P4-TACTICAL-HOLDS495 player=A order=%s holds=%s ")
+                    TEXT("overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
+                    DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"),
+                    DeepFirst() ? TEXT("scouts,deep,vehicle") : TEXT("scouts,vehicle,deep")));
+            }
         }
         return true;
     }
@@ -2170,6 +2254,7 @@ private:
     FAfterDeploymentView AfterDeploymentA, AfterDeploymentB;
     TSharedPtr<const FLiveCoreOpeningOffer> BeforeDrawHandOff;
     FTacticalCommand Command;
+    FTacticalTraffic TrafficA, TrafficB;
     TSharedPtr<const FLiveCoreDeclineOffer> LastDecline, BeforeHandOff;
     FString InvalidId, InvalidBody, Diagnostic;
     TSharedPtr<FLiveCoreSession> Session;
