@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 774, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 777, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PAIR-ARRIVAL495 — Place A’s vehicle from Strategic Reserves in round two
+
+[PR #207](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/207) merged at 2026-12-23 13:23:24 UTC as `f70837deef84699742a913935270ec8b6ad26b22`. Branch `codex/p4-vehicle-arrival-495` starts there. Continue [the second Movement phase](../development/p4-fixed-second-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). Preserve 49.3.0 as default, 49.4.0 as opt-in and the other 49.5.0 routes.
+
+### Implementation
+
+- [x] Let A choose Ingress for the remaining vehicle. Verify the issued Strategic Reserves request and source before enabling the one-model placement editor. Keep the draft private during review, refresh and handoff. B cannot act.
+- [x] On a recorded HTTP 422, show Core’s actual violation. Discard the failed draft. Require a fresh vehicle selection and a new Ingress offer before another placement. Preserve exact-command reconciliation for uncertain responses.
+- [x] Confirm all 13 earlier positions and the vehicle’s accepted pose through both player histories. Require 14 placed, none in reserve, both Fixed pairs and 3 CP and 0 VP each. Stop at B’s unanswered Fire Overwatch.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-vehicle-arrival-495.md#dedicated-setup-tests).
+- [x] **P4-PAIR-ARRIVAL495-V1 — Place the vehicle directly.** [Open the first game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v1--place-the-vehicle-directly). With Scouts deployed first, confirm the new offer, preview A’s vehicle, check B’s waiting view and place the vehicle at 7, 57 facing 0°. Verify both boards and the unanswered offer.
+- [x] **P4-PAIR-ARRIVAL495-V2 — Correct an invalid arrival.** [Open the second game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v2--correct-an-invalid-arrival). With Deep Strike deployed first, submit 7, 55 facing 0°. Check the recorded HTTP 422, reselect the vehicle and choose Ingress again. Confirm 7, 57 facing 0°. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-vehicle-arrival-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. No Deep Strike arrival, paid reaction or continuation into Shooting. Linux execution remains untested.
+
+### Windows verification
+
+[PR #208](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/208) uses runtime `f42300ef4f265fb57a5bdd3705853186e77348f5` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In V1 Core recorded HTTP 422 for the Scout detour. The corrected move took five Scouts four inches toward higher X and the vehicle arrived on the first attempt. In V2 the Scouts moved one inch toward lower X directly. The third HTTP 422 in V2 was for the vehicle at 7, 55. The other two HTTP 422 responses in each game were the initial deployment refusal and its replay. In both games A held the two remaining units. Both players declined Fire Overwatch and skipped Shooting. B’s Scouts stayed in place. The round ended with five moved Scouts, eight unchanged placements and one reserve. A’s turn in round two opened with 3 CP and 0 VP each. A held the Scouts and Deep Strike and selected the vehicle. A used Ingress and placed it from Strategic Reserves. The second route first checked a recorded rejection, then selected the vehicle and Ingress again. Both games ended with 14 placed, no reserves and B’s Fire Overwatch unanswered. Codex verified [all 2243 automated checks and both independent reviews](evidence/2026-12-23-p4arrival495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,050,950 bytes. The executable SHA-256 is `3b8cea65511eb7a0fa1cd2af5393e753de42c35c7440596cf8ce538d13af5bb6`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-vehicle-arrival-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4arrival495\f42300e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-PAIR-ARRIVAL495-V1 and P4-PAIR-ARRIVAL495-V2 passed](evidence/2026-12-23-p4arrival495-visible.json) using Computer Use from 2026-12-23 13:54:04 to 2026-12-23 14:07:28 UTC. Codex launched the Windows x64 copy built from `f42300e` at checkpoint `7dd7888` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. A setup helper used public player commands through round two and stopped after A selected the reserve vehicle. It checked the first-round moves, reactions and skipped Shooting phases in both histories, including the corrected detour in V1. The packaged client opened as A at the unanswered vehicle action. Codex tested Ingress, the draft, the arrival and B’s unanswered Fire Overwatch. Both player histories passed verification. V1 passed. The pink placement marker and draft were visible only to A. Handoff cleared the draft. Editing preserved the re-entered pose. Core accepted the direct placement and the inspector showed X 7, Y 57 and 0° facing. Both histories confirmed 25 decisions each. V2 passed. A’s first placement at X 7, Y 55 showed HTTP 422 and strategic_reserves_edge_distance. The message explained that the model was not wholly within six inches of an edge. The footer already showed HTTP 200 for the refresh. Both views kept 13 placed and one in reserve. After a fresh vehicle selection and Ingress, A received an empty editor and placed the vehicle at X 7, Y 57 facing 0°. Both histories confirmed 27 decisions each. Both games ended the check with all 14 placed, both Fixed pairs, 3 CP and 0 VP each and B’s Fire Overwatch unanswered. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 91 screenshots. No owner retest is required.
 
 ## P4-PAIR-SECOND495 — Play A’s second Movement phase up to the reserve vehicle
 

@@ -1022,8 +1022,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningPrivateChoice,
     OpeningHiddenChoice,
     OpeningReplacement,
-    OpeningCommandComplete,
-    OpeningVehicleAction
+    OpeningCommandComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1579,10 +1578,11 @@ private:
         int32 MovementUnitCount = 0;
         FString HiddenRemainder, ReplacementTitle, RetainedCards;
         FLiveCoreOpeningHandHistory Hand;
+        FString FailedArrival;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
-    // must not allow their accepted request to be replayed on return.
+    // must not allow their consumed request or Ingress result to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedSetupRequests;
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
