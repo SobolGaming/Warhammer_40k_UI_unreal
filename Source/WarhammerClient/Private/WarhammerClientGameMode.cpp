@@ -747,11 +747,12 @@ public:
                     const auto& Value = State();
                     if (const auto Prompt = SetupPrompt())
                     {
-                        if (Value.OpeningScoutHit || Value.OpeningScoutWound)
+                        if (Value.HasOpeningScoutDie())
                         {
-                            const auto& Die = Value.OpeningScoutWound ? Value.OpeningScoutWound : Value.OpeningScoutHit;
+                            const auto& Die = Value.OpeningScoutSave ? Value.OpeningScoutSave :
+                                Value.OpeningScoutWound ? Value.OpeningScoutWound : Value.OpeningScoutHit;
                             return FText::FromString(FString::Printf(TEXT("Attack %d   /   %s die   /   %d\n\n%s"),
-                                Value.OpeningScoutAttack, Value.OpeningScoutWound ? TEXT("Wound") : TEXT("Hit"),
+                                Value.OpeningScoutAttack, Value.OpeningScoutSave ? TEXT("Armour") : Value.OpeningScoutWound ? TEXT("Wound") : TEXT("Hit"),
                                 Die.GetValue(), Prompt->Detail));
                         }
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
@@ -3123,7 +3124,7 @@ public:
             }
             TSharedPtr<SButton> OptionButton;
             const TWeakPtr<const FLiveCoreOpeningOffer> DieOffer =
-                State().OpeningScoutHit || State().OpeningScoutWound ? State().FixedShootingOffer : nullptr;
+                State().HasOpeningScoutDie() ? State().FixedShootingOffer : nullptr;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })

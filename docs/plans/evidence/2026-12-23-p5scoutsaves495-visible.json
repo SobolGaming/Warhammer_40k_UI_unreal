@@ -1,0 +1,165 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "9afd958d72cb2d76c90f9b4e64035c1a1f2bdc62",
+  "criteria": "2280c92979991e9c24acfa9f46a0bd6c5a53235e",
+  "runtimeSource": "565c0b0a9596193d4ec0399ccb3f26862b1d68f5",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1017550598,
+    "executableSha256": "57e560dfe5ae3464e543b0962e5994c2f130ef01af7fa983d09f89c475a5782e",
+    "inventory": {
+      "privatePath": ".local/development/p5scoutsaves495-outside-copy.json",
+      "sha256": "b2702f59bda8e53186ab23635da4001e958c86f3e96142a394e7ee199419a052"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5scoutsaves495-package-result.json",
+      "sha256": "046a292f0d9e88ef61710f5c921d492d67f73a62615470029706848ddb2d712c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7e022683a5b1ba313cb265de918bc0825900db59",
+  "captures": {
+    "count": 84,
+    "index": {
+      "privatePath": ".local/development/p5scoutsaves495-visible-captures/index.json",
+      "sha256": "2493182b8487078300c5231ced9437112a6c15b6335e5d2bc6d3ea790f03b8ac"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-one/probe-five-groups-scout-first.json",
+      "sha256": "35a8b36aca0f103c711fd1d8d0e20356fb1ee689312ca9d462f34249cab23542"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261223T205934Z-82839ef359224620908cf29646c87a19/report/index.json",
+      "sha256": "6f7449bcb35806c5a6616d542680f247bbcb3f1d422016a39c7e71a5f08f0b50"
+    },
+    "successCommands": 32,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-one/verify.json",
+      "sha256": "4618b7ae65671d7b7a6940e1ef614b67375a48733aa3fd9a1aa6484d7e387e4b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T205934Z-82839ef359224620908cf29646c87a19/stderr.log",
+      "sha256": "dba2aa10bbcabfa032ebed65a07f46c7733dc02266de330f290d94aebe7ab422"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutsaves495-visible-20261223T210223Z-ae5d8bafaa9e4559ac601bbc6c00b056/result.json",
+      "sha256": "4af67fba0c8392a5868c98c058b87643a9a3bc86493803365f2a43b84c114127"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T205934Z-82839ef359224620908cf29646c87a19/receipt.json",
+      "sha256": "aa803315c2a8e66b33348e0e1b1298b375d69f90117071281731e849d4cdaa3e"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutsaves495-visible-20261223T210223Z-ae5d8bafaa9e4559ac601bbc6c00b056/native.log",
+      "sha256": "2386ec072dc3c8768afc089f8b2d2dd16db54300219b9d92d62e8b788dfedc8c"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T21:02:23.3986398Z",
+      "finishedUtc": "2026-12-23T21:06:15.4864430Z",
+      "gameLifetimeSeconds": 229.6650979,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "woundsKept": 2,
+    "savesKept": 1
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-two/probe-five-groups-deep-first.json",
+      "sha256": "6ae68779caa86415760d796fe5862b67afc1285112b65e7dabb5c0ce85ec580b"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261223T210634Z-8b8cde3bc09a48bda7f6a904f429086e/report/index.json",
+      "sha256": "27ac17836a1e7c0d64a3eadc8a554652c0990c6fe772dae6c3e9b8d52e47f3c1"
+    },
+    "successCommands": 30,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-two/verify.json",
+      "sha256": "2d38b96260390f1d6e1fc4d0804885ce4b7c2f92c564d812c0a35a0911833cd4"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutsaves495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T210634Z-8b8cde3bc09a48bda7f6a904f429086e/stderr.log",
+      "sha256": "eb1d1d12917e0e086705197742070223be0fb91820c70b230ed7bff734f6584c"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutsaves495-visible-20261223T210954Z-f130a7e10a9940daa3ebe0ff0aab0f60/result.json",
+      "sha256": "f125cbff359c09a8e6b6b89c74f73759f55f09856fb7f1c388cbf483894d993a"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T210634Z-8b8cde3bc09a48bda7f6a904f429086e/receipt.json",
+      "sha256": "4842a27818bc5b75438fe46248e66e5bd9f3e01df1ee7ac07fc8eb44d77cc811"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutsaves495-visible-20261223T210954Z-f130a7e10a9940daa3ebe0ff0aab0f60/native.log",
+      "sha256": "5fd319af7348d729a0ceccece94e9d18063a9abb16d34cb1b423ddfba078c3e1"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T21:09:54.9670773Z",
+      "finishedUtc": "2026-12-23T21:12:56.4084645Z",
+      "gameLifetimeSeconds": 179.1780244,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "woundsKept": 1,
+    "savesKept": 0
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/five-216-565c0b0/prepare.py",
+    "sha256": "44d6676341fcac08de2d38a5a6827e5a585bd825b04ca629e75042638e0629a1"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-SCOUT-SAVES495-V1": "V1 passed. A chose the first rifle at (1, 37.2), kept hits 6 and 3 and kept wound dice 3 and 4. Only attack two reached armour. B alone saw and kept the 3 at no cost on A’s turn. Refresh and private handoff preserved each offer. Both views stopped at the unanswered allocation with five intact Scouts, 13 placed, one reserve and 1 CP and 0 VP each. Both histories confirmed the sequence.",
+  "P5-SCOUT-SAVES495-V2": "V2 passed. A chose the last rifle at (1, 40.8), kept hits 5 and 2 and kept a wound die of 2 on attack one. Refresh and handoff preserved the die type and attack number even with consecutive 2s. B had neither a die value nor an action. No save followed. Both views stopped at four remaining rifle groups with 13 placed, one reserve, the Fixed pairs and unchanged points.",
+  "limits": "Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, allocating damage, resolving saves, playing another rifle group, other targets and Linux verification remain open."
+}

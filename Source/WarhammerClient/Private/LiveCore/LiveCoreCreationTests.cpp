@@ -4738,7 +4738,7 @@ static bool CheckOpeningRefusal(FAutomationTestBase& Test, FLiveCoreSession& Cli
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     const auto& State = Client.GetState();
     const int32 Before = State.AcceptedActionCount;
-    const auto DieOffer = State.OpeningScoutHit || State.OpeningScoutWound ? State.FixedShootingOffer : nullptr;
+    const auto DieOffer = State.HasOpeningScoutDie() ? State.FixedShootingOffer : nullptr;
     if (!Test.TestTrue(TEXT("A fresh open has no accepted choices"), DieOffer || Before == 0)) { return false; }
     Attempts.Reset();
     Client.SubmitOption(Option, DieOffer);
@@ -4791,7 +4791,7 @@ static bool CheckOpeningRefusal(FAutomationTestBase& Test, FLiveCoreSession& Cli
         !State.bUnknown && !State.bCanReconcile && State.Status.Contains(Family) &&
         !State.bLastCommandAccepted && !State.bLastCommandCommitted && State.AcceptedActionCount == Before &&
         State.Error.Contains(TEXT("proposal_invalid")) && NoActions(State) &&
-        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.OpeningScoutAttack && State.TacticalCards.IsEmpty() &&
+        !State.HasOpeningScoutDie() && !State.OpeningScoutAttack && State.TacticalCards.IsEmpty() &&
         State.OpeningTacticalOwner.IsEmpty())) { return false; }
     Client.ReconcileUnknown();
     Client.SubmitOption(Option, DieOffer);
@@ -7598,6 +7598,7 @@ bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
 bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
+bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
 
 namespace Profile495Tests
@@ -7884,7 +7885,12 @@ static void ShotCards(const TSharedPtr<FJsonObject>& View)
             Members.Add(MakeShared<FJsonValueString>(Member));
             const auto Detail = MakeShared<FJsonObject>(*Cards->GetObjectField(TEXT("army-alpha:strategic-reserve-unit:1")));
             Detail->SetStringField(TEXT("unit_instance_id"), Id);
-            if (FString(Id) != MoveDeep) { Detail->SetField(TEXT("datasheet_id"), Unit->TryGetField(TEXT("datasheet_id"))); }
+            if (FString(Id) != MoveDeep)
+            {
+                Detail->SetField(TEXT("datasheet_id"), Unit->TryGetField(TEXT("datasheet_id")));
+                Detail->SetNumberField(TEXT("starting_wounds"), 2);
+                Detail->SetNumberField(TEXT("wounds_remaining"), 2);
+            }
             Detail->SetStringField(TEXT("model_instance_id"), Member);
             Cards->SetObjectField(Member, Detail);
         }
@@ -9316,6 +9322,8 @@ static FString WoundStatus(const FControl& Control, EWoundReply Reply, int32 Rev
     return DrawJson(Root->GetObjectField(TEXT("session")));
 }
 
+static void PlacedGrants(const TSharedPtr<FJsonObject>& View, int32 Count);
+
 // Synthetic successors preserve the same physical board. Each window gets
 // distinct identities even when both wounds have the same face.
 static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control, EWoundReply Reply,
@@ -9352,6 +9360,7 @@ static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control
     if (!Wire::ParseObject(Request, Pending, Error)) { return {}; }
     if (bArmour)
     {
+        PlacedGrants(View, 1);
         // The actor, target and reroll controller are B, but it is A's turn.
         const auto Payload = Pending->GetObjectField(TEXT("payload"));
         const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
@@ -9388,12 +9397,30 @@ static bool FirstWoundReady(FAutomationTestBase& Test, FLiveCoreSession& Client,
     return WoundReady(State, Attack, Face, ARequest);
 }
 
+static bool SaveReady(const FLiveCoreState& State, int32 Attack, int32 Face, const TCHAR* Request)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    return State.Error.IsEmpty() && State.BattleTurn && State.OpeningChoices && State.Phase == TEXT("battle / shooting") &&
+        State.PlayerHeader() == TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B") &&
+        State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.PublicPoints &&
+        State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
+        State.OpeningScoutSave && *State.OpeningScoutSave == Face && State.OpeningScoutAttack == Attack &&
+        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.ScoutArmour && !State.ScoutAllocation &&
+        !State.ShootingDie && !State.SaveRoll && !State.WeaponGroups && State.FixedShootingOffer &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 1 &&
+        State.RequestId == Request && State.RequestType == TEXT("use_stratagem") &&
+        State.HasAvailableOption(KeepHit) && State.FiniteOptionLabel(0) == TEXT("Keep armour die (free)") &&
+        Prompt && FString(Prompt->Title) == TEXT("Scout armour save") &&
+        FString(Prompt->Detail).Contains(TEXT("Command Re-roll costs 1 CP"));
+}
+
 static bool ArmourStop(const FLiveCoreState& State, bool bViewerB)
 {
     const auto Prompt = State.SetupPrompt(true, false);
     return NoActions(State) && State.Error.IsEmpty() && State.BattleTurn && State.OpeningChoices &&
         !State.ScoutArmour && !State.SaveRoll && !State.ShootingDie && !State.ScoutAttackRoll && !State.WeaponGroups &&
-        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.OpeningScoutAttack &&
+        !State.HasOpeningScoutDie() && !State.OpeningScoutAttack &&
         State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.Phase == TEXT("battle / shooting") &&
         State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
@@ -9530,7 +9557,8 @@ bool FLiveCoreScoutKeepWounds495Test::RunTest(const FString&)
                 }
                 const auto Matches = [&](bool bB)
                 {
-                    if (Reply == EWoundReply::Armour) { return ArmourStop(State, bB); }
+                    if (Reply == EWoundReply::Armour)
+                    { return bB ? SaveReady(State, Attack, Face, WoundAlias(Reply, true)) : ArmourStop(State, false); }
                     if (Reply == EWoundReply::Another && !bB) { return WoundReady(State, 2, Face, Alias); }
                     return AfterHits(State, bB, Reply == EWoundReply::Another);
                 };
@@ -9565,7 +9593,7 @@ bool FLiveCoreScoutKeepWounds495Test::RunTest(const FString&)
                     Client->SubmitOption(KeepHit, Offer);
                     Client->SubmitOption(KeepHit);
                     Client->Refresh();
-                    if (!TestTrue(TEXT("Stale offers never mutate. Refresh rebinds only the verified A wound"),
+                    if (!TestTrue(TEXT("Stale offers never mutate. Refresh rebinds only the current actor"),
                         Attempts.Num() == 1 && !Attempts[0].bMutation && NoActions(State) && !State.OpeningScoutWound &&
                         Access::Respond(Client.Get(), 200, Next) && Matches(bB) &&
                         (!Returned || (Returned != Before && Returned != State.FixedShootingOffer)))) { return false; }
@@ -9641,6 +9669,444 @@ bool FLiveCoreScoutWoundGuards495Test::RunTest(const FString&)
                 if (!TestTrue(TEXT("Neither an earlier wound nor a save can be answered on reopen"),
                     !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
             }
+            Client->Shutdown();
+        }
+    }
+    return true;
+}
+
+namespace Profile495Tests
+{
+constexpr TCHAR PaidSave[] = TEXT("use-stratagem:command-reroll:target:army-beta:scout-redeploy-unit");
+constexpr TCHAR AllocateScout[] = TEXT("select_damage_allocation_model");
+
+static FString DefenceStatus(const FControl& Control, int32 Revision, bool bB, bool bAllocate,
+    const FString& Command = {})
+{
+    FString Status = WoundStatus(Control, EWoundReply::Armour, Revision, bB, Command);
+    if (bAllocate)
+    {
+        return Status.Replace(WoundAlias(EWoundReply::Armour, bB), bB ? DeployRequest : NextRequest)
+            .Replace(ShotDecision(EScoutShot::Hit), AllocateScout);
+    }
+    return Status.Replace(WoundAlias(EWoundReply::Armour, bB), bB ? ActionRequest : BattleRequest);
+}
+
+static FString SaveView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bB,
+    int32 Attack, int32 Face, bool bSecond, int32 Boundary = INDEX_NONE)
+{
+    FString View = WoundReplyView(Test, Control, EWoundReply::Armour, Revision, bB, Attack, Face, Boundary);
+    if (!bSecond) { return View; }
+    View.ReplaceInline(WoundAlias(EWoundReply::Armour, bB), bB ? ActionRequest : BattleRequest);
+    for (const auto* Prefix : {TEXT("view-roll-"), TEXT("view-event-"), TEXT("view-window-"), TEXT("view-derived-")})
+    {
+        View.ReplaceInline(*(FString(Prefix) + FString::ChrN(64, bB ? TEXT('7') : TEXT('2'))),
+            *(FString(Prefix) + FString::ChrN(64, bB ? TEXT('6') : TEXT('3'))));
+    }
+    View.ReplaceInline(*FString::ChrN(64, TEXT('c')), *FString::ChrN(64, TEXT('a')));
+    View.ReplaceInline(*FString::ChrN(64, TEXT('d')), *FString::ChrN(64, TEXT('b')));
+    return View;
+}
+
+// Reuse the finite allocation shape, replacing the Overwatch identities
+// with those of the selected Standard rifle and this viewer's original dice.
+static FString AllocationView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bB, int32 Attack, int32 Face, bool bSecond, int32 Wound = 5)
+{
+    TSharedPtr<FJsonObject> Root, Shape, Groups;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(SaveView(Test, Control, Revision, bB, Attack, Face, bSecond), Root, Error) ||
+        !LiveCoreDeclarationTest::LoadScoutAllocation(Test, Shape, Face) ||
+        !Wire::ParseObject(ShotProjection(Test, Control, EScoutShot::Groups, 124, false, true), Groups, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Request = Shape->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Request->GetObjectField(TEXT("payload"));
+    const auto Roll = [](const TSharedPtr<FJsonObject>& Data)
+    {
+        return Data->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"))->
+            GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+    };
+    const auto Save = Roll(View);
+    FString Representative, ContextId, Sequence, Suffix;
+    if (!Save->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"))->GetStringField(TEXT("reason"))
+            .Split(TEXT(" from "), &Representative, &ContextId) ||
+        !ContextId.Split(TEXT(":pool-"), &Sequence, &Suffix)) { return {}; }
+    const auto Context = Payload->GetObjectField(TEXT("attack_context"));
+    Context->SetStringField(TEXT("source_phase"), TEXT("shooting"));
+    Context->SetStringField(TEXT("sequence_id"), Sequence);
+    Context->SetStringField(TEXT("attack_context_id"), ContextId);
+    Context->SetNumberField(TEXT("pool_index"), ChosenPool);
+    Context->SetNumberField(TEXT("attack_index"), Attack - 1);
+    Context->SetStringField(TEXT("attacker_player_id"), TEXT("player-a"));
+    Context->SetStringField(TEXT("defender_player_id"), TEXT("player-b"));
+    Context->SetStringField(TEXT("attacking_unit_instance_id"), MoveScouts);
+    Context->SetStringField(TEXT("target_unit_instance_id"), BetaScouts);
+    const auto Issued = Groups->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    for (const auto& Option : Issued->GetArrayField(TEXT("options")))
+    {
+        const auto Row = Option->AsObject();
+        if (Row->GetStringField(TEXT("option_id")) != ChosenRifle) { continue; }
+        const auto Rifle = Row->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"))->
+            GetArrayField(TEXT("contributions"))[0]->AsObject();
+        for (const auto* Key : {TEXT("attacker_model_instance_id"), TEXT("weapon_instance_id")})
+        { Context->SetField(Key, Rifle->TryGetField(Key)); }
+    }
+    for (const bool bWound : {false, true})
+    {
+        TSharedPtr<FJsonObject> Original;
+        const auto Step = Context->GetObjectField(bWound ? TEXT("wound_roll") : TEXT("hit_roll"));
+        const int32 Value = bWound ? Wound : 6;
+        if (!Wire::ParseObject(HitProjection(Test, Control, Revision, bB, Value, ChosenPool, true, Attack, bWound),
+            Original, Error)) { return {}; }
+        Step->SetObjectField(TEXT("roll_state"), Roll(Original->GetObjectField(TEXT("projection"))));
+        Step->SetNumberField(TEXT("unmodified_roll"), Value);
+        Step->SetNumberField(TEXT("final_roll"), Value);
+        Step->SetNumberField(TEXT("target_number"), bWound ? 4 : 3);
+        Step->SetNumberField(TEXT("critical_threshold"), 6);
+        Step->SetNumberField(TEXT("modifier"), 0);
+        Step->SetNumberField(TEXT("capped_modifier"), 0);
+        Step->SetBoolField(TEXT("critical"), !bWound);
+        Step->SetBoolField(TEXT("critical_is_threshold"), false);
+        Step->SetBoolField(TEXT("skipped"), false);
+        if (bWound)
+        {
+            Step->SetNumberField(TEXT("strength"), 4);
+            Step->SetNumberField(TEXT("toughness"), 4);
+        }
+        else
+        {
+            Step->SetNumberField(TEXT("minimum_unmodified_success"), 2);
+            Step->SetNumberField(TEXT("generated_hits"), 1);
+            Step->SetBoolField(TEXT("success_requires_exact"), false);
+            Step->SetBoolField(TEXT("unmodified_success_threshold_active"), false);
+            Step->SetArrayField(TEXT("threshold_source_ids"),
+                {MakeShared<FJsonValueString>(TEXT("gw-11e-core-critical-hits:critical-hit-success-faq"))});
+        }
+    }
+    const auto Die = Payload->GetObjectField(TEXT("save_die"));
+    Die->SetObjectField(TEXT("attack_context"), Context);
+    Die->SetObjectField(TEXT("roll_state"), Save);
+    Request->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    Request->SetStringField(TEXT("request_id"), bB ? DeployRequest : NextRequest);
+    Board->SetField(TEXT("request_id"), Request->TryGetField(TEXT("request_id")));
+    const auto& Options = Request->GetArrayField(TEXT("options"));
+    TArray<TSharedPtr<FJsonValue>> Members, Refs;
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto Member = MakeShared<FJsonValueString>(FString::Printf(TEXT("%s:%d"), BetaScouts, I + 1));
+        Members.Add(Member);
+        const auto Option = Options[I]->AsObject();
+        Option->SetField(TEXT("option_id"), Member);
+        Option->SetField(TEXT("label"), Member);
+        Option->GetObjectField(TEXT("payload"))->SetField(TEXT("selected_model_id"), Member);
+        auto Ref = MakeShared<FJsonObject>();
+        Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+        Ref->SetField(TEXT("reference_id"), Member);
+        Refs.Add(MakeShared<FJsonValueObject>(Ref));
+    }
+    Board->SetArrayField(TEXT("legal_candidate_refs"), Refs);
+    Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->
+        SetArrayField(TEXT("candidate_option_ids"), Members);
+    const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
+    const auto Scope = Payload->GetObjectField(TEXT("allocation_context"));
+    Group->SetStringField(TEXT("target_unit_instance_id"), BetaScouts);
+    Scope->SetStringField(TEXT("target_unit_instance_id"), BetaScouts);
+    Group->SetArrayField(TEXT("model_ids"), Members);
+    Scope->SetArrayField(TEXT("alive_model_ids"), Members);
+    Payload->SetArrayField(TEXT("legal_model_ids"), Members);
+    View->SetObjectField(TEXT("pending_decision"), Request);
+    return DrawJson(Root);
+}
+
+static bool AllocationStop(const FLiveCoreState& State, bool bB)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    return NoActions(State) && State.Error.IsEmpty() && State.BattleTurn && !State.HasOpeningScoutDie() &&
+        !State.OpeningScoutAttack && !State.ScoutAllocation && !State.ScoutArmour && !State.AttackOutcome &&
+        State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.PublicPoints &&
+        State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
+        State.PlayerHeader() == (bB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B") :
+            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutAllocationPending &&
+        Prompt && FString(Prompt->Title) == TEXT("Scout damage allocation") &&
+        FString(Prompt->Detail).Contains(TEXT("five Scouts"));
+}
+
+static bool ReachSave(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
+    int32 Attack, int32 Face, bool bBothWounds)
+{
+    const auto& State = Client.GetState();
+    if (!FirstWoundReady(Test, Client, Control, bBothWounds ? 1 : Attack, bBothWounds && Attack == 2 ? 1 : 5))
+    { return false; }
+    for (int32 I = 0; I < (bBothWounds ? 2 : 1); ++I)
+    {
+        const bool bAnother = bBothWounds && I == 0;
+        const auto Next = bAnother ? EWoundReply::Another : EWoundReply::Armour;
+        const int32 Revision = I ? 160 : 151;
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        Client.SubmitOption(KeepHit, State.FixedShootingOffer);
+        if (!Wire::ReadCommandEnvelope(Access::PendingBody(Client), Command, Error, Wire::EWireProfile::Contract49) ||
+            !Access::Respond(Client, 200, WoundStatus(Control, Next, Revision, false, Command.CommandId)) ||
+            !Access::Respond(Client, 200, WoundReplyView(Test, Control, Next, Revision, false,
+                bAnother ? 2 : Attack, bAnother ? 5 : Face))) { return false; }
+    }
+    if (!ArmourStop(State, false) || !Client.BeginPlayerHandoff() || !NoActions(State)) { return false; }
+    Client.ContinuePlayerHandoff();
+    return Access::Respond(Client, 200, WoundStatus(Control, EWoundReply::Armour, 103, true)) &&
+        Access::Respond(Client, 200, SaveView(Test, Control, 103, true, Attack, Face, false)) &&
+        SaveReady(State, Attack, Face, LastUnit);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutKeepSaves495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutKeepSaves495", CreationFlags)
+bool FLiveCoreScoutKeepSaves495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    struct FBatch { int32 Attack, First, Second; bool bBothWounds; };
+    // One save for either attack, two saves, equal faces and a lower second
+    // die. Core alone selects whether another save is available.
+    for (const auto Batch : {FBatch{1, 6, 0, false}, FBatch{2, 1, 0, false}, FBatch{2, 4, 0, true},
+        FBatch{1, 1, 6, true}, FBatch{1, 6, 2, true}, FBatch{1, 3, 3, true}})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        if (!TestTrue(TEXT("A yields the first matching armour window to B"),
+            ReachSave(*this, Client.Get(), Control, Batch.Attack, Batch.First, Batch.bBothWounds))) { return false; }
+        TSharedPtr<const FLiveCoreOpeningOffer> Previous;
+        for (int32 I = 0; I < (Batch.Second ? 2 : 1); ++I)
+        {
+            const bool bAllocation = I || !Batch.Second;
+            const bool bLowerSecond = I && Batch.Second < Batch.First;
+            const int32 Attack = bLowerSecond ? 2 : Batch.Attack;
+            const int32 Face = bLowerSecond ? Batch.Second : Batch.First;
+            const int32 Revision = I ? 112 : 103;
+            const int32 Next = bAllocation ? 121 : 112;
+            const auto Current = State;
+            const auto Offer = State.FixedShootingOffer;
+            Attempts.Reset();
+            Client->SubmitOption(KeepHit);
+            Client->SubmitOption(KeepHit, Previous);
+            Client->SubmitOption(PaidSave, Offer);
+            Client->SubmitOption(TEXT("army-beta:scout-redeploy-unit:1"), Offer);
+            const auto Blocked = [&]()
+            {
+                Client->SubmitOption(KeepHit, Offer);
+                State = Current;
+                return Attempts.IsEmpty();
+            };
+            State.OpeningScoutSave = 7;
+            if (!TestTrue(TEXT("Keep requires the issued save"), Blocked())) { return false; }
+            State.OpeningScoutWound = 4;
+            if (!TestTrue(TEXT("A wound cannot coexist with B's die"), Blocked())) { return false; }
+            State.OpeningScoutAttack = 3 - State.OpeningScoutAttack;
+            if (!TestTrue(TEXT("Do not substitute the other attack"), Blocked())) { return false; }
+            State.PublicPoints->CommandB = 0;
+            if (!TestTrue(TEXT("Keep requires the unchanged CP balance"), Blocked())) { return false; }
+            State.Models[0].Wounds.Reset();
+            State.Models[0].PlacedUnitId.Reset();
+            if (!TestTrue(TEXT("Missing model details invalidate the save"), Blocked())) { return false; }
+            State.ViewerPlayerId = TEXT("player-a");
+            if (!TestTrue(TEXT("The active player cannot keep B's die"), Blocked())) { return false; }
+            Client->SubmitOption(KeepHit, Offer);
+            Client->SubmitOption(KeepHit, Offer);
+            const auto Body = Access::PendingBody(Client.Get());
+            Wire::FReadError Error;
+            Wire::FCommandEnvelope Command;
+            if (!TestTrue(TEXT("Use B's exact free finite choice once"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                Access::UsesPlayerBCredential(Client.Get()) && NoActions(State) && !State.HasOpeningScoutDie() &&
+                !State.OpeningScoutAttack && Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+                Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Revision,
+                    Current.RequestId, KeepHit), ESearchCase::CaseSensitive))) { return false; }
+            const auto Receipt = DefenceStatus(Control, Next, true, bAllocation, Command.CommandId);
+            const auto Alias = bAllocation ? DeployRequest : ActionRequest;
+            TArray<FString> BadReceipts{FString(), Receipt.Replace(Alias, *Current.RequestId),
+                Receipt.Replace(Rules, Hash), Receipt.Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision")),
+                Receipt.Replace(TEXT("player-b"), TEXT("player-a"))};
+            if (I) { BadReceipts.Add(Receipt.Replace(Alias, LastUnit)); }
+            if (I || !Batch.bBothWounds || Batch.Attack == 2)
+            { BadReceipts.Add(DefenceStatus(Control, Next, true, false, Command.CommandId)); }
+            for (const auto& Bad : BadReceipts)
+            {
+                Attempts.Reset();
+                if (!TestTrue(TEXT("Unknown completion prevents another action or viewer switch"),
+                    Bad != Receipt && Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) &&
+                    State.bUnknown && State.bCanReconcile && NoActions(State) && !State.HasOpeningScoutDie() &&
+                    !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() && Attempts.IsEmpty())) { return false; }
+                Client->ReconcileUnknown();
+                if (!TestTrue(TEXT("Reconcile B's exact original command"),
+                    Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerBCredential(Client.Get()) &&
+                    Body.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+            }
+            Attempts.Reset();
+            if (!TestTrue(TEXT("Retire B's answer and read its checkpoint"),
+                Access::Respond(Client.Get(), 200, Receipt) && Attempts.Num() == 1 && !Attempts[0].bMutation &&
+                Access::RetiredForCurrentViewer(Client.Get(), Current.RequestId))) { return false; }
+            const auto Projection = [&](bool bB)
+            {
+                const int32 Rev = bB ? Next : bAllocation ? 176 : 168;
+                return bAllocation ? AllocationView(*this, Control, Rev, bB, Attack, Face, bLowerSecond) :
+                    SaveView(*this, Control, Rev, bB, 2, Batch.Second, true);
+            };
+            const auto Good = Projection(true);
+            TArray<FString> BadViews{Good.Replace(Alias, *Current.RequestId),
+                Good.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:other:")),
+                Good.Replace(TEXT("pool-004"), TEXT("pool-005")),
+                Good.Replace(TEXT("command_phase_start"), TEXT("stratagem_spend")),
+                Good.Replace(TEXT("wounds_remaining"), TEXT("wrong_wounds")),
+                Good.Replace(TEXT("public_stratagem_use_records"), TEXT("other_uses"))};
+            if (bAllocation)
+            {
+                BadViews.Add(AllocationView(*this, Control, Next, true, Attack, Face == 6 ? 1 : 6, bLowerSecond));
+                BadViews.Add(AllocationView(*this, Control, Next, true, Attack, Face, bLowerSecond, 4));
+                BadViews.Add(Good.Replace(TEXT("legal_allocation_group"), TEXT("other_role")));
+                BadViews.Add(Good.Replace(TEXT("selected_model_id"), TEXT("invalid_option")));
+                BadViews.Add(Good.Replace(TEXT("core-bolt-rifle:standard"), TEXT("other-profile")));
+                BadViews.Add(Good.Replace(TEXT("weapon-instance:"), TEXT("other-weapon:")));
+                if (I)
+                {
+                    BadViews.Add(AllocationView(*this, Control, Next, true, bLowerSecond ? 1 : 2,
+                        bLowerSecond ? Batch.First : Batch.Second, !bLowerSecond));
+                }
+            }
+            else
+            {
+                BadViews.Add(SaveView(*this, Control, Next, true, 2, Batch.Second, true, Revision));
+                BadViews.Add(SaveView(*this, Control, Next, true, 1, Batch.Second, true));
+                BadViews.Add(Good.Replace(TEXT("armour save for army-beta:scout-redeploy-unit:1"),
+                    TEXT("armour save for army-beta:scout-redeploy-unit:2")));
+                for (const auto* Prefix : {TEXT("view-window-"), TEXT("view-derived-"), TEXT("view-roll-"), TEXT("view-event-")})
+                {
+                    BadViews.Add(Good.Replace(*(FString(Prefix) + FString::ChrN(64, TEXT('6'))),
+                        *(FString(Prefix) + FString::ChrN(64, TEXT('7')))));
+                }
+            }
+            for (const auto& Bad : BadViews)
+            {
+                if (!TestTrue(TEXT("Wrong scope, reused die, attack drift, CP spend or option drift fails closed"),
+                    !Good.IsEmpty() && !Bad.IsEmpty() && Good != Bad && Access::Respond(Client.Get(), 200, Bad) &&
+                    !State.Error.IsEmpty() && NoActions(State) && !State.HasOpeningScoutDie() &&
+                    !State.BattleTurn && !State.bUnknown && !Client->CanBeginPlayerHandoff())) { return false; }
+                Client->Refresh();
+            }
+            const auto Matches = [&](bool bB)
+            {
+                return bAllocation ? AllocationStop(State, bB) :
+                    bB ? SaveReady(State, 2, Batch.Second, ActionRequest) : ArmourStop(State, false);
+            };
+            if (!TestTrue(TEXT("Core supplies the next window or an unanswered five-Scout allocation"),
+                Access::Respond(Client.Get(), 200, Good) && Matches(true) &&
+                State.AcceptedActionCount == Current.AcceptedActionCount + 1)) { return false; }
+            const auto Before = State.FixedShootingOffer;
+            for (const bool bB : {false, true})
+            {
+                if (!Client->BeginPlayerHandoff() || !NoActions(State) || State.HasOpeningScoutDie() ||
+                    State.OpeningScoutAttack || !State.Models.IsEmpty()) { return false; }
+                Client->ContinuePlayerHandoff();
+                const auto View = Projection(bB);
+                const int32 Rev = bB ? Next : bAllocation ? 176 : 168;
+                if (!TestTrue(TEXT("Only B can have a save control, allocation stays unanswered for both"),
+                    Access::Respond(Client.Get(), 200, DefenceStatus(Control, Rev, bB, bAllocation)) &&
+                    Access::Respond(Client.Get(), 200, View) && Matches(bB))) { return false; }
+                const auto Returned = State.FixedShootingOffer;
+                Attempts.Reset();
+                Client->SubmitOption(KeepHit, Offer);
+                Client->SubmitOption(KeepHit, Before);
+                Client->SubmitOption(TEXT("army-beta:scout-redeploy-unit:1"));
+                Client->Refresh();
+                Client->SubmitOption(KeepHit, Returned);
+                if (!TestTrue(TEXT("Refresh never restores an old button"), NoActions(State) && !State.HasOpeningScoutDie() &&
+                    Access::Respond(Client.Get(), 200, View) && Matches(bB))) { return false; }
+                Client->SubmitOption(KeepHit, Returned);
+                if (!TestTrue(TEXT("Old controls cannot submit the next die"),
+                    Attempts.Num() == 1 && !Attempts[0].bMutation)) { return false; }
+            }
+            Previous = Offer;
+        }
+        Client->Shutdown();
+        if (!TestTrue(TEXT("Shutdown drops the save"), NoActions(State) && !State.HasOpeningScoutDie())) { return false; }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutSaveGuards495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutSaveGuards495", CreationFlags)
+bool FLiveCoreScoutSaveGuards495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Original = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Original.Get(), Attempts);
+    if (!ReachSave(*this, Original.Get(), Control, 2, 5, false)) { return false; }
+    const auto& Current = Original->GetState();
+    const auto Old = Current.FixedShootingOffer;
+    if (!Original->BeginPlayerHandoff()) { return false; }
+    Original->ContinuePlayerHandoff();
+    if (!TestTrue(TEXT("A cannot answer or retain B's save"),
+        Access::Respond(Original.Get(), 200, WoundStatus(Control, EWoundReply::Armour, 151, false)) &&
+        Access::Respond(Original.Get(), 200, SaveView(*this, Control, 151, false, 2, 5, false)) &&
+        ArmourStop(Current, false) && Original->BeginPlayerHandoff())) { return false; }
+    Original->ContinuePlayerHandoff();
+    if (!TestTrue(TEXT("A new B request cannot replace an unanswered save during handback"),
+        Access::Respond(Original.Get(), 200, DefenceStatus(Control, 104, true, false)) &&
+        Current.bHandoffPending && !Current.Error.IsEmpty() && NoActions(Current))) { return false; }
+    Original->ContinuePlayerHandoff();
+    if (!TestTrue(TEXT("Ready may retry only B's original delivery"),
+        Access::Respond(Original.Get(), 200, WoundStatus(Control, EWoundReply::Armour, 103, true)) &&
+        Access::Respond(Original.Get(), 200, SaveView(*this, Control, 103, true, 2, 5, false)) &&
+        SaveReady(Current, 2, 5, LastUnit) && Old != Current.FixedShootingOffer)) { return false; }
+    Attempts.Reset();
+    Original->SubmitOption(KeepHit, Old);
+    if (!TestTrue(TEXT("The pre-handoff click has expired"), Attempts.IsEmpty())) { return false; }
+    if (!CheckOpeningRefusal(*this, Original.Get(), Control, Attempts, true, 103, KeepHit, TEXT("Shooting")))
+    { return false; }
+    Original->Shutdown();
+    for (const bool bB : {false, true})
+    {
+        const int32 Revision = bB ? 103 : 151;
+        for (const bool bAllocation : {false, true})
+        {
+            const auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Attempts.Reset();
+            Access::HoldRequests(Client.Get(), Attempts);
+            const auto& State = Client->GetState();
+            Client->OpenExistingSession(Endpoint, Control.Id, bB ? TEXT("player-b") : TEXT("player-a"));
+            const auto Status = bAllocation ? DefenceStatus(Control, Revision, bB, true) :
+                WoundStatus(Control, EWoundReply::Armour, Revision, bB);
+            const auto Good = bAllocation ? AllocationView(*this, Control, Revision, bB, 2, 5, false) :
+                SaveView(*this, Control, Revision, bB, 2, 5, false);
+            if (!Access::Respond(Client.Get(), 200, Status)) { return false; }
+            for (const auto& Bad : {Good.Replace(TEXT("command_phase_start"), TEXT("stratagem_spend")),
+                Good.Replace(TEXT("starting_wounds"), TEXT("other_wounds")),
+                Good.Replace(TEXT("attack_sequence.save.armour"), TEXT("attack_sequence.save.invulnerable")),
+                Good.Replace(TEXT("army-beta:scout-redeploy-unit:1 from"), TEXT("unknown from"))})
+            {
+                if (!TestTrue(TEXT("Refuse malformed public evidence on either view"),
+                    !Bad.IsEmpty() && Bad != Good && Access::Respond(Client.Get(), 200, Bad) &&
+                    !State.Error.IsEmpty() && NoActions(State) && !State.BattleTurn && !State.HasOpeningScoutDie()))
+                { return false; }
+                Client->Refresh();
+            }
+            if (!TestTrue(TEXT("No fresh-open save authority"),
+                Access::Respond(Client.Get(), 200, Good) && (bAllocation ? AllocationStop(State, bB) : ArmourStop(State, bB))))
+            { return false; }
+            Client->SubmitOption(KeepHit, Old);
+            Client->SubmitOption(KeepHit);
+            Client->SubmitOption(TEXT("army-beta:scout-redeploy-unit:1"));
+            if (!TestTrue(TEXT("No submission from read-only views"),
+                !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
             Client->Shutdown();
         }
     }

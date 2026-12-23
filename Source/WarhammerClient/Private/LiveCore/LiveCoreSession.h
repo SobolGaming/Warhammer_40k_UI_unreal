@@ -1028,6 +1028,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutHitPending,
     ScoutWoundPending,
     ScoutArmourPending,
+    ScoutAllocationPending,
     ScoutGroupsRemaining,
     DeepShooterPending,
     OpeningNewOrders,
@@ -1266,9 +1267,10 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
-    // Only A's pending die. A wound keeps the attack number issued by Core.
+    // Only the current actor's die. Keep the original attack number issued by Core.
     TOptional<int32> OpeningScoutHit;
     TOptional<int32> OpeningScoutWound;
+    TOptional<int32> OpeningScoutSave;
     int32 OpeningScoutAttack = 0;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
@@ -1276,6 +1278,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString ReserveMovementSummary() const;
     const FLiveCoreBlessings* CurrentBlessings() const;
+    bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
@@ -1606,6 +1609,7 @@ private:
         FLiveCoreOpeningHandHistory Hand;
         FString FailedArrival;
         TArray<FString> MovementInventory = {};
+        bool bPendingSave = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
     };
     TMap<FString, FMovementView> MovementViews;
