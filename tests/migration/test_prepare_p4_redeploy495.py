@@ -175,7 +175,9 @@ def replies(viewer, count, deep_first=False):
                     scored_transaction_id=None, selection_payload=None) for key in ("bring-it-down", "cleanse")],
                 public_command_point_ledgers=cp,
                 public_victory_point_ledgers=[dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS],
-                battlefield_view=dict(interaction=board, authoritative=dict(models_by_id=models(deep_first))))
+                battlefield_view=dict(interaction=board, authoritative=dict(models_by_id=models(deep_first)),
+                                      bounds=dict(min_x_inches=0, min_y_inches=0, min_z_inches=0,
+                                                  max_x_inches=44, max_y_inches=60)))
     projection = dict(common, schema_version="session-projection-v10-viewer-identities",
                       visibility_role="player", projection=view)
     delta = dict(schema_version="event-delta-v6-viewer-identities", game_id=GAME, session_id=SESSION,

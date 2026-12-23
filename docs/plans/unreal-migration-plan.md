@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 768, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 771, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-NORMAL-ROUND495 — Carry the five Scouts’ new positions into round two
+
+[PR #205](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/205) merged at 2026-12-23 12:04:18 UTC as `4d545ba1ad48284a602d7c27e763a69b9151c2c6`. Branch `codex/p5-scout-normal-round-495` starts there. Continue [A’s Movement phase](../development/p4-scout-normal-holds-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [stationary round](../development/p5-fixed-round-495.md), mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [x] Exercise the existing Fixed controls from A’s Normal Move through both turns. Cover the direct and corrected paths, both orders for the two stationary units, both reactions, the three skipped shooters and B’s stationary Scouts.
+- [x] Verify both histories from deployment to round two. Require every choice once, both Fixed pairs, five new positions, eight unchanged models, one reserve, 3 CP and 0 VP each. Check the 44 × 60 inch board in both histories. Bind new positional evidence to Core’s turn starts and reject drift in unaffected units.
+- [x] Preserve the earlier stops in the test suite. Stop both new games with A’s first Movement choice unanswered in round two.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-normal-round-495.md#dedicated-setup-tests).
+- [x] **P5-NORMAL-ROUND495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline both reactions, hold B’s Scouts and end both Shooting phases without firing. Check the five endpoints in round two.
+- [x] **P5-NORMAL-ROUND495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Repeat the same turn changes and check both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p5-scout-normal-round-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. The two players decline Fire Overwatch and skip Shooting. Firing, other moves, play beyond this point and Linux verification remain open.
+
+### Windows verification
+
+[PR #206](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/206) uses runtime `88bbfc6dabc5d707b75c86801d85de7fa731ef58` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. V1 corrected a recorded HTTP 422 and moved four inches toward higher X. V2 moved one inch toward lower X directly. In both games A held the two remaining units. Both players declined Fire Overwatch and skipped Shooting. B’s Scouts stayed in place. The round ended with five moved Scouts, eight unchanged placements and one reserve. A’s turn in round two opened with 3 CP and 0 VP each. Codex verified [all 2229 automated checks and both independent reviews](evidence/2026-12-23-p5normalround495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,878,406 bytes. The executable SHA-256 is `bce88de3b380d30455e12495d8744c635285ffc4e0ac5527b630ed9dacb466e5`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-normal-round-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5normalround495\88bbfc6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-NORMAL-ROUND495-V1 and P5-NORMAL-ROUND495-V2 passed](evidence/2026-12-23-p5normalround495-visible.json) using Computer Use from 2026-12-23 12:27:01 to 2026-12-23 12:39:45 UTC. Codex launched the Windows x64 copy built from `88bbfc6` at checkpoint `9e5ff03` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s Scout move, including the recorded detour rejection and correction in V1. The package opened as A with Deep Strike and the reserve vehicle still to select. The players then declined both reactions, held B’s Scouts and ended both Shooting phases. Both player histories passed verification. The verifier’s help now explains when to start it. Both source reviews identified this wording issue. The guide already starts the reader before B declines in round one. V1 passed. A held the vehicle, refreshed and held Deep Strike after correcting the rejected move. The client skipped two eligible units for A and one for B. All ten player actions returned HTTP 200. Both views showed 3 CP and 0 VP each and A’s first unanswered Movement choice in round two. V2 passed. After the direct move A held Deep Strike before the vehicle. All ten actions returned HTTP 200. Both players saw the privacy screen at handoff, the two free reactions and unchanged positions through the turn changes. Refreshing both views and handing back to B preserved the round-two stop, 13 placements, one reserve and 3 CP and 0 VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 97 screenshots. No owner retest is required.
 
 ## P4-NORMAL-HOLDS495 — Keep Deep Strike and the reserve vehicle stationary after the Scouts move
 

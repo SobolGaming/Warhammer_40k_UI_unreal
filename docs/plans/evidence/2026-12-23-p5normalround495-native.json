@@ -1,0 +1,292 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4d545ba1ad48284a602d7c27e763a69b9151c2c6",
+  "criteria": "5e7900cf3220470ba98a797d4780042f9ce22e71",
+  "runtimeSource": "88bbfc6dabc5d707b75c86801d85de7fa731ef58",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1015878406,
+    "executableSha256": "bce88de3b380d30455e12495d8744c635285ffc4e0ac5527b630ed9dacb466e5",
+    "inventory": {
+      "privatePath": ".local/development/p5normalround495-outside-copy.json",
+      "sha256": "738db15a821731679e2faaa9d65ba422694c199b5542b270dd7d959551f23a48"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5normalround495-package-result.json",
+      "sha256": "eeab3171a848697ef41172788fba7f0f1e701c4dfd770055f81755bef59d0a47"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261223T120604Z-12850fa6/uat-stdout.log",
+      "sha256": "b516070f553aa39446d2e40417501d351d13c974ba885efb226e165def422ec5"
+    },
+    "startedUtc": "2026-12-23T12:06:04.4406984Z",
+    "finishedUtc": "2026-12-23T12:09:33.7338428Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 46,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5normalround495-offline.json",
+    "sha256": "25c555bdc0e1b9e29babca332d30de040206944f902f65fcdfb59506ef02d3ad"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T121143Z-7216d6c890264d8d9d193f9bb2256a0f/result.json",
+        "sha256": "ed292ef86102b0da477640c187bb9303712bd1b02666c8ba7b80c4ed438cf04c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T121156Z-4f9ff1878cc94d12b2f90d56e5b7c397/result.json",
+        "sha256": "41a2bca044fe629ca0e87a7951c15df4b12e6c7cfabdd02762cdd647bdcc69d5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121157Z-f8723289d6c844d58c9caf06eaa420bd/receipt.json",
+        "sha256": "6477fcc62e63fe1a9474bbe02d274127ab153719b227b350e4c5e78d3571083c"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 426,
+      "report": {
+        "privatePath": ".local/development/p5normalround495-unit-20261223T120937Z/result.json",
+        "sha256": "c8468d29eb9e9b976d63a384205716a5402b849983f0b96b4f99c72082b326f5"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T121240Z-cf6673507c7e40feab9efe8b5b9469d1/result.json",
+        "sha256": "ce04b14f398723311fe488fcefc404790ebcd87a7ebd9d45c1781343ae3ba2fd"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5normalround495-attach-result.json",
+        "sha256": "e8aeb20071b0b00ec27214700d3de401dce60a42ede0bd410036f9b90851ad9e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121229Z-602a7e5233c54bf98d3cc628976e63f2/receipt.json",
+        "sha256": "b143d4bd74b2564091a849b0528c748d7091f8e15268b6d7c256bf91d9659f74"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T121334Z-0306c2b686c24d709aaaeda84f1bec97/result.json",
+        "sha256": "813bbba95571e4ab87fe3a8f0a98a638ee055491faa834a182b2cc67b61dc31e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121334Z-df86a36a973c4bc2905f79f3aeaf5b11/receipt.json",
+        "sha256": "37eef0d210eb3053beb01c66f031f193bea415932f091d9fc936f494c00e53ff"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T121301Z-4654a917d82a4f9b912baeb656ec214f/result.json",
+        "sha256": "49dd3b46359435bacb0f6c86b63e2f2710a4f00ed941df9f8cbc17a9ce39917d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121302Z-2f7a8f63145a45629a5db9cf3e2159e4/receipt.json",
+        "sha256": "5f54e69f0400afdf2cd031d0eca1cef011ff5f64c1699398f3154af48ce89f89"
+      }
+    },
+    "PairNormalRoundTwoDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5normalround495-pairdeep.json",
+        "sha256": "09c3b29c1ed8f050e4eaec91d355633cce403a8aeaef4997faef25f74be6f974"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-d0af0ebaca824f199aded52429211da8/report/index.json",
+        "sha256": "66ecb0d82888ec29473c6070b95a1579ff7b5b30e534b95813193af567d203ca"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121410Z-c79fcce410994304ad8987dbc476a713/receipt.json",
+        "sha256": "92a3118723531caa9351c7d4a3ae6bf2561680485650e6f3917ff5ea21a55a15"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-d0af0ebaca824f199aded52429211da8/editor.log",
+        "sha256": "0cb8d99baa6ae9d03a02e01d194af341523e31ff821f05f5c238e2ba564ed4b2"
+      },
+      "outcome": "P5-NORMAL-ROUND495 order=deep-first rejected=0 moved=5 holds-a=deep,vehicle holds-b=scouts declines=2 skipped-a=2 skipped-b=1 accepted=27 round=2 turn=A movement=unanswered placed=13 reserve=1 cp-each=3 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T121410Z-c79fcce410994304ad8987dbc476a713/stderr.log",
+        "sha256": "86bd507f94145b50e448a6847310a47190c41191846fba2c35384745845e606d"
+      },
+      "post200": 28,
+      "post201": 1,
+      "post422": 2
+    },
+    "PairNormalRoundTwoScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5normalround495-pairscout.json",
+        "sha256": "82df154a37570fd4be47e8c4ac565bf613b2fa58b42e7e09741edb354b1778c2"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-e0402efc9070442fb6241f3c1a6f96c9/report/index.json",
+        "sha256": "430e86b97bb7141c26a0aa91d4f986a301c5f70ddda145e3b83e9a5c18bd0f39"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121922Z-64d592b1231b473a8d2daec21dc5aa58/receipt.json",
+        "sha256": "ae371d5e3c9aa49a1d86010be717cb1948bad05c1bb5416db39547b5b2e13a5a"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-e0402efc9070442fb6241f3c1a6f96c9/editor.log",
+        "sha256": "e8e80ab8be470a9aacf53b6dd2ae98b874d269d33ade7404d6e7c1ca3c84c862"
+      },
+      "outcome": "P5-NORMAL-ROUND495 order=scout-first rejected=1 moved=5 holds-a=vehicle,deep holds-b=scouts declines=2 skipped-a=2 skipped-b=1 accepted=27 round=2 turn=A movement=unanswered placed=13 reserve=1 cp-each=3 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T121922Z-64d592b1231b473a8d2daec21dc5aa58/stderr.log",
+        "sha256": "99b74800a83a5f0beab7b014d764b7cbd5b1f450c0d8a92dacd87bf130c77e4b"
+      },
+      "post200": 28,
+      "post201": 1,
+      "post422": 3
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5normalround495-fixedscout.json",
+        "sha256": "7324f2beeadfe140f061b4e70cb9fb5c5923464e44f7d28a677fed9f3764efd8"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-6fbc7f63d2bf4c5099489c0cedec8956/report/index.json",
+        "sha256": "72126a52e2ccb425fc1704173fbdc75f76c4fd4d639aca196f4fd3abcac76fd6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T121658Z-f5c8f8ed477549f3b4449880fe99f80f/receipt.json",
+        "sha256": "858352db6d17451735b2fcad1dd1e5dfd195da6152cc76784583adbb9ac55df2"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-6fbc7f63d2bf4c5099489c0cedec8956/editor.log",
+        "sha256": "0712d9fe34d0a974922ec7e7b4f160be8f3f3bb7df4e8c18771a24e4fb2b13a0"
+      },
+      "next": "public-new-orders-b",
+      "outcome": "P5-KEEP495 player=B order=scout-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=2 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T121658Z-f5c8f8ed477549f3b4449880fe99f80f/stderr.log",
+        "sha256": "6b9d7f4fe0e1efd4a3dccb56cf62e6932222922320db4305ef850c57e3b4b65d"
+      },
+      "post200": 26,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5normalround495-drawadeep.json",
+        "sha256": "1a78d80843d1a95ac9b6a507359741235ed2ba20f1f1cc5bafbaa0c4d91f4e1f"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-5bcd167997a04ea5b7e0fa50b9b4ba6b/report/index.json",
+        "sha256": "c39077dadeb26d92acaa97baa96483ff9d14a8c3cddc395925542a711993c7f3"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T122215Z-8cb5bac82f0a4b6693d9f7eddeea4e9c/receipt.json",
+        "sha256": "dcc069ad497c37f52753ff7a3e2460553e0107dd0130d9d735bf5cabca2bf9ad"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-5bcd167997a04ea5b7e0fa50b9b4ba6b/editor.log",
+        "sha256": "c779dad8ecccd73ecda8ab68ef75fef42acb807f1a1110143af722593602be92"
+      },
+      "next": "private-a",
+      "outcome": "P5-KEEP495 player=A order=deep-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "movement": "P4-TACTICAL-HOLDS495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T122215Z-8cb5bac82f0a4b6693d9f7eddeea4e9c/stderr.log",
+        "sha256": "f215ef65d138d5a902851b58e68bf6f3523044946b9fea28f67c11bc5dcafc95"
+      },
+      "post200": 25,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1484,
+    "report": {
+      "privatePath": ".local/development/p5normalround495-verifier.json",
+      "sha256": "b065beb450edc2e49d82392f636c6b6306320f6532e3ccd48a3158407659ed78"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2229,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5normalround495-code.md",
+      "sha256": "cadfd38ff57a8d4f5b20939efd1219844577d8ac3b758156c2a20c8a48d691f3"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalround495-req.md",
+      "sha256": "d3567f576716eaf367736c40c5ab340a65afaef579c05049379ec6cbfe3329e2"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-scout-normal-round-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. The two players decline Fire Overwatch and skip Shooting. Firing, other moves, play beyond this point and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T121157Z-f8723289d6c844d58c9caf06eaa420bd/stderr.log",
+        "sha256": "daa24492a768cd57b3bf12a51aa89315bd99b417b332d0451519173972c4aa5d"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T121229Z-602a7e5233c54bf98d3cc628976e63f2/stderr.log",
+        "sha256": "253923436493e749c88a6be3569786ed7fca0f9706eafb6d6c84b73f636efede"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T121334Z-df86a36a973c4bc2905f79f3aeaf5b11/stderr.log",
+        "sha256": "ab0ce7c7bac28ee65274a2e057b308b42e3462cb272ecd11a792517ab1cb796c"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T121302Z-2f7a8f63145a45629a5db9cf3e2159e4/stderr.log",
+        "sha256": "a7a9a5696991b04ff4d616c4654fbfabf61e2623e937645251c54eb5794db5cf"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}

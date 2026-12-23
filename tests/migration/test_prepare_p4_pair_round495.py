@@ -470,7 +470,7 @@ class PairRound495(unittest.TestCase):
                 self.verify()
             self.stage()
 
-    def watch(self):
+    def watch(self, verifier=probe, stack=None):
         # Model the real service's 128-event cursor lifetime. Every read must
         # start at this player's last cursor, including the final segment.
         pages = {}
@@ -478,7 +478,8 @@ class PairRound495(unittest.TestCase):
             events = delta["events"]
             cuts = [k + 1 for k, item in enumerate(events) if item["event_type"] == "decision_requested"
                     and item["payload"]["decision_type"] == probe.REACTION]
-            self.assertEqual(len(cuts), 2)
+            self.assertGreaterEqual(len(cuts), 2)
+            cuts = cuts[:2]
             cursor, lo = delta["supplied_cursor"], 0
             for index, hi in enumerate([*cuts, len(events)]):
                 revision = delta["from_revision"] + hi
@@ -497,8 +498,9 @@ class PairRound495(unittest.TestCase):
             self.assertEqual(path, f"/sessions/{first.SESSION}/events?cursor={page['supplied_cursor']}&limit=500")
             return page
 
-        enter = self.enterContext(patch("builtins.input", return_value=""))
-        self.enterContext(patch.object(probe.fresh, "get", side_effect=get))
+        context = stack.enter_context if stack is not None else self.enterContext
+        enter = context(patch("builtins.input", return_value=""))
+        context(patch.object(verifier.fresh, "get", side_effect=get))
         return pages, enter
 
     def test_each_pause_requires_both_chained_cursors_and_unanswered_reactions(self):
