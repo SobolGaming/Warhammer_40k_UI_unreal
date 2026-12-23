@@ -1017,6 +1017,9 @@ enum class ELiveCoreDecisionPresentation : uint8
     FixedMovementComplete,
     FixedShooting,
     FixedShootingComplete,
+    ScoutTypePending,
+    ScoutDeclarationPending,
+    DeepShooterPending,
     OpeningNewOrders,
     OpeningTemptingTarget,
     OpeningPrivateChoice,
@@ -1316,6 +1319,7 @@ struct FOutcome
     // Used by the actor's 49.4 arrival and 49.5 Scout checkpoints.
     FString PlacementRequest, PlacementHash, PlacementCursor;
     bool bOpeningOverwatch = false;
+    bool bOpeningDeclaration = false;
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
