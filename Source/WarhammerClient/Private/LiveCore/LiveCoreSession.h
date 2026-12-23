@@ -287,6 +287,13 @@ struct FLiveCoreRapidCheckpoint;
 struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
 
+// Retained only within one authenticated viewer's history. Never a playable offer.
+struct FLiveCoreOpeningHandHistory
+{
+    TMap<FString, FString> DrawSources;
+    FString OwnerCards;
+};
+
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
 // without passing an arbitrary JSON object through the UI or into a submission.
@@ -1567,6 +1574,7 @@ private:
         FString Request, ProjectionHash, Ruleset, Digest;
         int32 MovementUnitCount = 0;
         FString HiddenRemainder, ReplacementTitle, RetainedCards;
+        FLiveCoreOpeningHandHistory Hand;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but

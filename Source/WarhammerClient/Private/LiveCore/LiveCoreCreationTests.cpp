@@ -6123,6 +6123,22 @@ bool FLiveCoreTacticalHoldViews495Test::RunTest(const FString&)
             Attempts.IsEmpty() && Client->BeginPlayerHandoff() && State.TacticalCards.IsEmpty() &&
             State.OpeningTacticalOwner.IsEmpty() && !State.BattleTurn && State.Models.IsEmpty() && NoActions(State)))
         { return false; }
+        // The first handoff to A has no local A revision to fall back on.
+        // Even a valid earlier selection must not reopen play after Overwatch.
+        const auto Different = Step == EHold::FirstUnit ? EHold::Pair :
+            Step == EHold::DeepOnly ? EHold::VehicleOnly :
+            Step == EHold::DeepAction ? EHold::VehicleAction : EHold::FirstUnit;
+        Attempts.Reset();
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("A different public step clears the first handoff to A"),
+            Access::Respond(Client.Get(), 200, HoldMetadata(Control, 160, Different, false)) &&
+            Access::Respond(Client.Get(), 200, TacticalHoldView(*this, Control, 160, Different)) &&
+            State.Error.Contains(TEXT("Movement step changed")) && DisplayClearedForHandoff(State) &&
+            State.TacticalCards.IsEmpty() && NoActions(State))) { return false; }
+        Client->SubmitOption(MoveScouts);
+        Client->SubmitOption(HoldScouts);
+        if (!TestTrue(TEXT("A stale public step sends nothing"), Attempts.Num() == 2 &&
+            !Attempts[0].bMutation && !Attempts[1].bMutation)) { return false; }
         Client->ContinuePlayerHandoff();
         const auto A = TacticalHoldView(*this, Control, 172, Step);
         if (!TestTrue(TEXT("Ready obtains A's own hand and request"),
@@ -6152,6 +6168,20 @@ bool FLiveCoreTacticalHoldViews495Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, HoldReceipt(Control, Command.CommandId, 186, Next)) &&
                 Access::Respond(Client.Get(), 200, TacticalHoldView(*this, Control, 186, Next)) &&
                 TacticalHoldBoard(State, false, Next == EHold::Overwatch))) { return false; }
+
+            const auto Back = TacticalHoldView(*this, Control, 104, Next, true);
+            const auto Changed = Back.Replace(TEXT("view-result-aaa"), TEXT("view-result-ddd"));
+            if (!Client->BeginPlayerHandoff()) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A later B revision cannot replace the public draw source"),
+                Changed != Back && Access::Respond(Client.Get(), 200, HoldMetadata(Control, 104, Next, true)) &&
+                Access::Respond(Client.Get(), 200, Changed) && State.Error.Contains(TEXT("retained Tactical hand changed")) &&
+                DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("B can return to the same sources after A's hold"),
+                Access::Respond(Client.Get(), 200, HoldMetadata(Control, 104, Next, true)) &&
+                Access::Respond(Client.Get(), 200, Back) && TacticalHoldBoard(State, true, Next == EHold::Overwatch)))
+            { return false; }
         }
         else if (!bStop)
         {

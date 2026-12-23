@@ -152,6 +152,8 @@ struct FLiveCoreScoutCheckpoint
     // Consecutive unit requests share a decision type. Anchor
     // refresh to the first verified contents for this viewer and checkpoint.
     FString MovementDigest = {};
+    FString PublicTacticalStep = {};
+    FLiveCoreOpeningHandHistory Hand = {};
     // The opponent can see the new card without seeing a shuffle event.
     FString HiddenRemainder = {}, ReplacementTitle = {}, RetainedCards = {};
     int32 ReopenedUnitCount = 0;
@@ -15277,6 +15279,52 @@ static FString CardsDigest(const FObject& View)
     return OfferDigest(Snapshot);
 }
 
+// During local handoff the current public Movement request is the same
+// for both players. Bind public units and poses, never viewer-scoped request
+// aliases, result IDs, proposal handles or private Command choices.
+static FString TacticalStep(const FObject& View, const FObject& Models)
+{
+    if (IsString(View, TEXT("current_battle_phase"), TEXT("command"))) { return TEXT("command"); }
+    const auto Request = Object(View, TEXT("pending_decision"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    auto Step = MakeShared<FJsonObject>();
+    Step->SetField(TEXT("decision_type"), Field(Request, TEXT("decision_type")));
+    Step->SetField(TEXT("actor_id"), Field(Request, TEXT("actor_id")));
+    if (IsString(Request, TEXT("decision_type"), Movement))
+    { Step->SetField(TEXT("units"), Field(Board, TEXT("legal_candidate_refs"))); }
+    else if (IsString(Request, TEXT("decision_type"), MovementAction))
+    { Step->SetField(TEXT("selected"), Field(Board, TEXT("selected_or_acting_entity_ids"))); }
+    Step->SetObjectField(TEXT("models"), Models);
+    return OfferDigest(Step);
+}
+
+static bool RetainHand(const FObject& View, const FLiveCoreState& State, const FDrawHand& Hand,
+    FLiveCoreOpeningHandHistory& History)
+{
+    if (Exact(State.ViewerPlayerId, State.OpeningTacticalOwner))
+    {
+        if (!IsString(View, TEXT("current_battle_phase"), TEXT("movement"))) { return History.OwnerCards.IsEmpty(); }
+        const auto Cards = CardsDigest(View);
+        if (Cards.IsEmpty() || (!History.OwnerCards.IsEmpty() && !Exact(History.OwnerCards, Cards))) { return false; }
+        History.OwnerCards = Cards;
+        return true;
+    }
+
+    // The event-backed draw is stable. A private shuffle's projection-only
+    // alias may be reassigned as public events arrive. Keep the intersection
+    // across visits so two successive remaps cannot retire the original draw.
+    if (History.DrawSources.IsEmpty()) { History.DrawSources = Hand.Sources; }
+    else
+    {
+        for (auto It = History.DrawSources.CreateIterator(); It; ++It)
+        {
+            const auto* Current = Hand.Sources.Find(It.Key());
+            if (!Current || !Exact(*Current, It.Value())) { It.RemoveCurrent(); }
+        }
+    }
+    return !History.DrawSources.IsEmpty();
+}
+
 static bool DrawResult(const FObject& View, const FObject& Request, const FObject& Board, const FObject& Models,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, bool bParameterized, FLiveCoreState& State,
     const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
@@ -16402,6 +16450,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("The revealed Tactical missions changed during handoff."); return false; }
             if (!Scout->MovementDigest.IsEmpty() && !Exact(Scout->MovementDigest, Digest))
             { OutError = TEXT("The round-one projection changed within the same player checkpoint."); return false; }
+            auto VerifiedHand = Scout->Hand;
+            FString PublicStep;
             if (!Candidate.TacticalCards.IsEmpty())
             {
                 Opening495::FDrawHand Hand;
@@ -16410,20 +16460,31 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bShared = Opening495::SharedSource(Hand.Sources);
                 if (Scout->SharedDrawSource.IsSet() && Scout->SharedDrawSource.GetValue() != bShared)
                 { OutError = TEXT("The Tactical draw sources changed during handoff."); return false; }
+                if (!Scout->ReplacementTitle.IsEmpty() &&
+                    (bShared || Scout->RetainedCards.IsEmpty() ||
+                        !Exact(Scout->RetainedCards, Opening495::HiddenRemainder(P, Scout->ReplacementTitle, true)) ||
+                        (!Scout->HiddenRemainder.IsEmpty() &&
+                            !Exact(Scout->HiddenRemainder, Opening495::HiddenRemainder(P, Scout->ReplacementTitle, false)))))
+                { OutError = TEXT("The waiting view changed beyond the mandatory replacement."); return false; }
+                if (Exact(Candidate.OpeningTacticalOwner, TEXT("player-a")))
+                {
+                    PublicStep = Opening495::TacticalStep(P, Models);
+                    if (PublicStep.IsEmpty() || (!Scout->PublicTacticalStep.IsEmpty() &&
+                        !Exact(Scout->PublicTacticalStep, PublicStep)))
+                    { OutError = TEXT("The Tactical Movement step changed during handoff."); return false; }
+                    if (!Opening495::RetainHand(P, Candidate, Hand, VerifiedHand))
+                    { OutError = TEXT("The viewer's retained Tactical hand changed."); return false; }
+                }
                 Scout->SharedDrawSource = bShared;
             }
-            if (!Scout->ReplacementTitle.IsEmpty() &&
-                (Scout->SharedDrawSource.Get(true) || Scout->RetainedCards.IsEmpty() ||
-                    !Exact(Scout->RetainedCards, Opening495::HiddenRemainder(P, Scout->ReplacementTitle, true)) ||
-                    (!Scout->HiddenRemainder.IsEmpty() &&
-                        !Exact(Scout->HiddenRemainder, Opening495::HiddenRemainder(P, Scout->ReplacementTitle, false)))))
-            { OutError = TEXT("The waiting view changed beyond the mandatory replacement."); return false; }
             if (Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningHiddenChoice &&
                 Candidate.TacticalCards.Contains(TEXT("Defend Stronghold")))
             {
                 Scout->HiddenRemainder = Opening495::HiddenRemainder(P, TEXT("Defend Stronghold"), false);
                 Scout->RetainedCards = Opening495::HiddenRemainder(P, TEXT("Defend Stronghold"), true);
             }
+            Scout->Hand = MoveTemp(VerifiedHand);
+            Scout->PublicTacticalStep = MoveTemp(PublicStep);
             Scout->MovementDigest = Digest;
             Scout->PublicPair = Pair;
             Scout->PublicDraw = Candidate.TacticalCards;
@@ -18246,6 +18307,7 @@ bool FLiveCoreSession::BeginPlayerHandoff()
         Revealed->PublicPair = AcceptedScout->PublicPair;
         Revealed->PublicDraw = AcceptedScout->PublicDraw;
         Revealed->SharedDrawSource = AcceptedScout->SharedDrawSource;
+        Revealed->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
     }
     AcceptedScout = MoveTemp(Revealed);
     // Each player's visible-event counter is a separate namespace. The next
@@ -18335,6 +18397,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             Metadata.FirstBattle->PublicPair = AcceptedScout->PublicPair;
             Metadata.FirstBattle->PublicDraw = AcceptedScout->PublicDraw;
             Metadata.FirstBattle->SharedDrawSource = AcceptedScout->SharedDrawSource;
+            Metadata.FirstBattle->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
         }
         if (const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId))
         {
@@ -18349,6 +18412,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             // masked request. Both cases retain the waiting player's cards.
             Next->ReplacementTitle = Prior->ReplacementTitle;
             Next->RetainedCards = Prior->RetainedCards;
+            Next->Hand = Prior->Hand;
             if (Metadata.Revision == Prior->Revision)
             {
                 // A private Keep can cause a mandatory public replacement.
@@ -20110,6 +20174,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             Retained.Scout, Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.Revision, Retained.ScoutPoses});
         AcceptedScout->bOverwatch = Outcome.bOpeningOverwatch;
         AcceptedScout->AfterDrawDecision = Outcome.AfterDrawDecision;
+        if (const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId))
+        { AcceptedScout->Hand = Prior->Hand; }
     }
     if (Outcome.bAccepted && !Retained.ReserveRequestId.IsEmpty())
     { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
@@ -20198,7 +20264,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         MovementViews.Add(ExpectedViewerPlayerId, FMovementView{Checkpoint.Revision, Checkpoint.NextRequestId,
             Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
             Checkpoint.MovementDigest, Count, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.HiddenRemainder : FString(),
-            {}, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.RetainedCards : FString()});
+            {}, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.RetainedCards : FString(), Checkpoint.Hand});
         // MatchesHandCheckpoint has verified the retained card and the
         // owner's receipt. Carry only the new public title to the waiting
         // player's checkpoint. A successful handoff consumes the exception.
