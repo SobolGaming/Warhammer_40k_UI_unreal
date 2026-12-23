@@ -1,0 +1,236 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "52c0c28f9799f05e3f47356558ea1c1749fe2302",
+  "criteria": "15446e5b4721493ed923a955b113a88d469e87b6",
+  "runtimeSource": "99e7eb4e7bc89db5a17779cf69b7bf201010d440",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1014169862,
+    "executableSha256": "388c2f49b62044c0840164fde6d6906dc1d6ad91abf5271ca1b4718525cc2564",
+    "inventory": {
+      "privatePath": ".local/development/p4holds495-outside-copy.json",
+      "sha256": "49b3ad327a7550ff17bf9878d06a9d9cdfe94b0e6f036eb41f94de5de86d3083"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4holds495-package-result.json",
+      "sha256": "ebcf3b1b678074e7d0b74055a52d497c1d68cbdab55df63249f5815362ad13f4"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "adff0e39774faa00547472b45e90b975b2fc3bc5",
+  "captures": {
+    "count": 125,
+    "index": {
+      "privatePath": ".local/development/p4holds495-visible-captures/index.json",
+      "sha256": "75b4c72c14abdae9560b61136747232f3ec1610155f8e5cfc366c23d359f92e0"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "order": "Scouts, vehicle, Deep Strike",
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.FixedDeploymentScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261222T235648Z-b8780b9fb0164eaf8aa511ec6a89d422/report/index.json",
+      "sha256": "e3fb6d37a15500f2d874665cb05c623bdf18e8fbe25d2f133724640d40887b73"
+    },
+    "successCommands": 21,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4holds495-separate-one/verify.json",
+      "sha256": "d80aa1695e39e38b089aebf1f9440384f36154c0470c6ab98ba26223a436ffe6"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4holds495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261222T235648Z-b8780b9fb0164eaf8aa511ec6a89d422/stderr.log",
+      "sha256": "2210520936d8d71022647f9f26a5a18d8542d2b8ef0a77dff64d53ebf895d5b4"
+    },
+    "probes": {
+      "probe-after-fixed-prebattle": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-after-fixed-prebattle.json",
+        "sha256": "a7f7388f837e8bc1cc219005cb89b3ddd2f29cc1921c94646ed6759609636c11"
+      },
+      "probe-after-last-selection": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-after-last-selection.json",
+        "sha256": "656d9df4af8aa8f6c42371d916ea8e59dddfbc90f4afccb44c81eb63e18aee83"
+      },
+      "probe-after-scout-selection": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-after-scout-selection.json",
+        "sha256": "bab31a41e83be34e790a4fa7a22445eef0c371e6c7244c9e8ba0173528ef86af"
+      },
+      "probe-after-second-hold": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-after-second-hold.json",
+        "sha256": "d208e0cd6e4b503e50b4d81a46878851cfeebd1c10ee99aa01ae3668c745e1dc"
+      },
+      "probe-after-second-selection": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-after-second-selection.json",
+        "sha256": "e09550a19c4528a00dfa2a1945eb5d3556176349e3031784c37661274a30197c"
+      },
+      "probe-order": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-order.json",
+        "sha256": "d95c6a0d14e07410606fa9bfa0395d75ab51b8f04b5c4cb8c3f2e2f7fb1f55a2"
+      },
+      "probe-verify-fixed-move": {
+        "privatePath": ".local/development/p4holds495-separate-one/probe-verify-fixed-move.json",
+        "sha256": "8238cab5324b3c8c53de6f15291d7a33ff742f68319dab84ba4f3b2dccb86cf8"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p4holds495-visible-20261222T235754Z-7a25e9d553b04361b8dd4532e0b7cd00/result.json",
+      "sha256": "60d9f09c772145b4f3e701bf1e32f077f1d3ac0bdb9ec2ae275fd04a1aa8a4df"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T235648Z-b8780b9fb0164eaf8aa511ec6a89d422/receipt.json",
+      "sha256": "9d7cb036b01411cfe05d6fe884130f35dde52b47fae7199dcb0eb09d50986d71"
+    },
+    "log": {
+      "privatePath": ".local/development/p4holds495-visible-20261222T235754Z-7a25e9d553b04361b8dd4532e0b7cd00/native.log",
+      "sha256": "71a3572a108beab51d56484d80e5ea582e4a3e4649afd6ae57d864cb793104b3"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T23:57:54.1006587Z",
+      "finishedUtc": "2026-12-23T00:04:58.2214473Z",
+      "gameLifetimeSeconds": 421.7178306,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "order": "Scouts, Deep Strike, vehicle",
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.FixedDeploymentDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T000605Z-028ad4395d3d4fac9cd943c5110f643d/report/index.json",
+      "sha256": "798e32a61fbc323ea8d2c7f80d017a0a9365ed35eb02ae08c302f98cc7a206b3"
+    },
+    "successCommands": 21,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4holds495-separate-two/verify.json",
+      "sha256": "2df4301423b287cbda53798f9f6511d8730a22f1f5b0e08f7d63b97b379f8385"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4holds495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T000605Z-028ad4395d3d4fac9cd943c5110f643d/stderr.log",
+      "sha256": "3e21167fdbb6fadf2a32a11a7d4803ce74423d1b9784396f1256faa6570d731b"
+    },
+    "probes": {
+      "probe-after-fixed-prebattle": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-after-fixed-prebattle.json",
+        "sha256": "5455eed704848291e8c4cc328d082ec637c1da16e5e3bc11664b3d764b531a7b"
+      },
+      "probe-after-last-selection": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-after-last-selection.json",
+        "sha256": "c1f8181f6fbce7ad3a8862999c816fc37a4518206a4d7b519206ce3a06e4ca1f"
+      },
+      "probe-after-scout-selection": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-after-scout-selection.json",
+        "sha256": "0f3de77ca07c5b23dc4e3b456c990a8361760ea4fc1be81925e19370af3c8984"
+      },
+      "probe-after-second-hold": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-after-second-hold.json",
+        "sha256": "61c224a5ca32be2135c32936efaefbf13c6a8e4b840e3d554a902b9966bee153"
+      },
+      "probe-after-second-selection": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-after-second-selection.json",
+        "sha256": "98400483cb9d917751ad94fa08aece14b3446341762982a781d0153c822ee396"
+      },
+      "probe-order": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-order.json",
+        "sha256": "70beab80b02628a1faa4b87cac05910c1f5ddd4e160cf801e8548e1fe3f16c87"
+      },
+      "probe-verify-fixed-move": {
+        "privatePath": ".local/development/p4holds495-separate-two/probe-verify-fixed-move.json",
+        "sha256": "43971bdfdce8ca6c59e67bd0ee8c636eb8b80aa45900e58cbbd74fddaaa078d5"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p4holds495-visible-20261223T000741Z-5eadd9ccb79c4627b69799dfc1428bcc/result.json",
+      "sha256": "a7587ad9b3a68f7bf5f88e96ce1fc6d9d15e29e5e262ae954e0aa559606d1bf4"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T000605Z-028ad4395d3d4fac9cd943c5110f643d/receipt.json",
+      "sha256": "0fe539a7dcae9779feefeed2b28a75daed33087fb31e38bc826fdde06cba9668"
+    },
+    "log": {
+      "privatePath": ".local/development/p4holds495-visible-20261223T000741Z-5eadd9ccb79c4627b69799dfc1428bcc/native.log",
+      "sha256": "956c75b920a3b8f1440bc75b455d4e5b998bd6fb770db004b1d880c9fcc30908"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T00:07:41.7823025Z",
+      "finishedUtc": "2026-12-23T00:12:53.4741076Z",
+      "gameLifetimeSeconds": 309.2733343,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "orderAssertion": {
+    "privatePath": ".local/development/ending-draft/fixture495/check_order193.py",
+    "sha256": "40adc7dfc3f8f9f3e599f5ec53cd8ec7185d40509f091ba582653666752d0b2c"
+  },
+  "earlierPreparation": [
+    {
+      "result": "FAILED before Editor or visible launch. Catalog health logging overlapped disconnect handling. No game was created. Repeated preparation on a separate host.",
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T000520Z-0b283aedf99b4ef3bdde2642dc73b3a5/stderr.log",
+        "sha256": "12364f996b215491984ee48207ba57152513f674aa9a4e3d7660a965ec1fbb74"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T000520Z-0b283aedf99b4ef3bdde2642dc73b3a5/receipt.json",
+        "sha256": "d424b83da2d589a6ce6e3c5f92548af5ed380778d8395ae2f4a1d06fedeb0baa"
+      },
+      "stop": {
+        "privatePath": ".local/development/p4holds495-separate-two-preflight-failed1/stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      }
+    }
+  ],
+  "secondHostStartup": {
+    "helper": {
+      "privatePath": ".local/development/ending-draft/fixture495/Start-FixtureServer.ps1",
+      "sha256": "a3c6e927b585c7d7f6501488a914a6e962d13c94df26debd1caab03eb98e1a45"
+    },
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "3391e2cd9e5b5854b306c3062c2130ae01c2cc558eebdc5f11b7a7824a48b8ec"
+    },
+    "note": "For the second game, the original host logged two aborted catalog connections while preparing the rules. The replacement used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` from the tested commit. To reproduce the startup adjustment, pin both `$PSScriptRoot` references in that copy to the original absolute scripts directory and change only the per-request catalog cap in `Test-Catalog` from 3 to 15 seconds. The overall budget stayed at 60 seconds. The tracked launcher, Core runtime, Attach health checks, visible client and pass criteria were unchanged."
+  },
+  "P4-FM2-495-V1": "In V1, A chose Scouts, the reserve vehicle and then Deep Strike. Only the acting player could give orders. Refresh and private handoff preserved the selected unit.",
+  "P4-FM2-495-V2": "In V2, A chose Scouts, Deep Strike and then the reserve vehicle. In each game the Editor reproduced the rejected placement and its exact HTTP 422 replay. All ten packaged submissions returned HTTP 200. Both public histories independently matched the assigned order. All 13 placements stayed unchanged, the vehicle remained in reserve and each player kept 1 CP and 0 VP. Both refreshed views showed B’s unanswered Fire Overwatch on A’s turn without a response button.",
+  "limits": "Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. A keeps the vehicle in reserve. Movement beyond holding, responding to Fire Overwatch and Linux verification remain open."
+}

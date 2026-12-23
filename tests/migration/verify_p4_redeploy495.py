@@ -7,7 +7,9 @@ A's unanswered first Tactical draw. Both players must explicitly complete each s
 
 For A Fixed (Bring It Down and Cleanse) and B Tactical use --prepare-fixed
 at A's first redeployment. Reuse that receipt for --after-fixed-prebattle,
---after-scout-selection and --verify-fixed-move. Stop before A chooses again.
+--after-scout-selection and --verify-fixed-move. To check both other units,
+use --after-second-selection, --after-second-hold, --after-last-selection
+and --verify-fixed-holds. Stop at B's unanswered Fire Overwatch offer.
 """
 
 import getpass
@@ -38,6 +40,10 @@ SELECT, NEXT = "select_redeploy_unit", "select_prebattle_action"
 PASS = "complete_redeploys"
 DRAW = "draw_tactical_secondary_missions"
 UNIT, ACTION, HOLD = "select_movement_unit", "select_movement_action", "remain_stationary"
+REACTION, TARGET = "submit_stratagem_target_proposal", "stratagem_target_binding"
+STEP = "end_movement_phase_reactions"
+MOVERS = (DEEP, SCOUT[A], VEHICLE)
+ACTION_STOPS = (5, 7, 9)
 RULE = "gw-11e-core-rules:movement-phase:move-units-step"
 CONTROL = "gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first"
 FIXED_CARDS = ["bring-it-down", "cleanse"]
@@ -46,6 +52,11 @@ FIXED_STOPS = {
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
     "--verify-fixed-move": (6, "PASS - both histories confirm the Scouts remained stationary, 13 unchanged poses, "
                              "the reserved vehicle, 1 CP and 0 VP each and A's unanswered second Movement choice."),
+    "--after-second-selection": (7, "Both histories confirm A's second unit selection. Its action is unanswered."),
+    "--after-second-hold": (8, "Both histories confirm two holds and A's unanswered last unit choice."),
+    "--after-last-selection": (9, "Both histories confirm A's last unit selection. Its action is unanswered."),
+    "--verify-fixed-holds": (10, "PASS - both histories confirm all three holds in the same order, 13 unchanged poses, "
+                              "the reserved vehicle, 1 CP and 0 VP each and B's unanswered Fire Overwatch on A's turn."),
 }
 STOPS = {
     "--after-a": (1, "Both histories confirm A completed redeployment. B has yet to choose."),
@@ -144,46 +155,99 @@ def draw_offer(request, game, interaction):
             "wrong draw confirmation")
 
 
-def movement_offer(request, game, groups, index):
-    key, unit = request["request_id"], SCOUT[A]
+def movement_offer(request, game, groups, index, selections):
+    key = request["request_id"]
     payload = dict(game_id=game, active_player_id=A, battle_round=1, phase="movement", source_rule_id=RULE)
-    if index == 5:
+    action = index in ACTION_STOPS
+    if action:
+        unit = selections[-1]
         payload["unit_instance_id"] = unit
-        options = [
-            dict(option_id="advance", label="Advance", payload=dict(
-                movement_phase_action="advance", movement_mode="advance", unit_instance_id=unit)),
-            dict(option_id="normal_move", label="Normal Move", payload=dict(
-                movement_phase_action="normal_move", movement_mode="normal", unit_instance_id=unit)),
-            dict(option_id=HOLD, label="Remain Stationary", payload=dict(
-                movement_phase_action=HOLD, unit_instance_id=unit, movement_inches=0, model_movements=[], witness=None)),
-        ]
+        hold = dict(movement_phase_action=HOLD, unit_instance_id=unit, movement_inches=0, model_movements=[], witness=None)
+        if unit == VEHICLE:
+            hold["unit_location"] = "strategic_reserves"
+            options = [dict(option_id="ingress", label="Ingress", payload=dict(
+                movement_phase_action="ingress", unit_instance_id=unit, unit_location="strategic_reserves",
+                reserve_kind="strategic_reserves", reserve_origin="declare_battle_formations"))]
+        else:
+            options = [
+                dict(option_id="advance", label="Advance", payload=dict(
+                    movement_phase_action="advance", movement_mode="advance", unit_instance_id=unit)),
+                dict(option_id="normal_move", label="Normal Move", payload=dict(
+                    movement_phase_action="normal_move", movement_mode="normal", unit_instance_id=unit)),
+            ]
+        options.append(dict(option_id=HOLD, label="Remain Stationary", payload=hold))
     else:
-        labels = {DEEP: "CORE Deep Strike Unit", unit: "CORE Intercessor-like Infantry", VEHICLE: "CORE Vehicle Monster"}
-        candidates = (DEEP, unit, VEHICLE) if index == 4 else (DEEP, VEHICLE)
+        labels = {DEEP: "CORE Deep Strike Unit", SCOUT[A]: "CORE Intercessor-like Infantry", VEHICLE: "CORE Vehicle Monster"}
         options = [dict(option_id=u, label=labels[u], payload=dict(
             unit_instance_id=u, component_unit_instance_ids=[u], model_instance_ids=groups[u],
-            unit_location="strategic_reserves" if u == VEHICLE else "battlefield")) for u in candidates]
-    expected = dict(request_id=key, decision_type=ACTION if index == 5 else UNIT, actor_id=A,
+            unit_location="strategic_reserves" if u == VEHICLE else "battlefield")) for u in MOVERS if u not in selections]
+    expected = dict(request_id=key, decision_type=ACTION if action else UNIT, actor_id=A,
                     payload=payload, options=options)
     require(re.fullmatch("view-request-" + fresh.SHA, key) and digest(request) == digest(expected),
             "wrong Movement offer, membership or action")
+    return {option["option_id"]: option["payload"] for option in options}
 
 
-def movement_interaction(interaction, action, ids):
+def movement_interaction(interaction, selected, ids, reaction):
+    action = bool(selected)
     kind = "finite_option_list" if action else "entity_selection"
     inputs = ["selected_option" if action else "selected_entities"]
     label = "Confirm Option" if action else "Confirm Selection"
-    variant = dict(variant_id="finite_option", interaction_kind=kind, required_inputs=inputs,
-                   display_label=label, proposal_schema_ref=None)
+    proposal = "proposal-payload.schema.json#/$defs/stratagem_target_submission" if reaction else None
+    submission = "parameterized" if reaction else "finite"
+    entities = ["target"] if reaction else [] if action else ["unit"]
+    variant = dict(variant_id=TARGET if reaction else "finite_option", interaction_kind=kind, required_inputs=inputs,
+                   display_label=label, proposal_schema_ref=proposal)
     limits = dict(candidate_option_ids=ids, minimum_selections=1, maximum_selections=1,
-                  entity_kinds=[] if action else ["unit"], placement_kinds=[], maximum_distance_in=None,
+                  entity_kinds=entities, placement_kinds=[], maximum_distance_in=None,
                   minimum_enemy_distance_in=None, must_preserve_coherency=None, may_enter_engagement_range=None,
-                  exact_model_count=None, submission_schema_ref="finite-submission.schema.json", proposal_schema_ref=None)
+                  exact_model_count=None, submission_schema_ref=submission + "-submission.schema.json",
+                  proposal_schema_ref=proposal)
     expected = dict(schema_version="interaction-descriptor-v2-variants", interaction_kind=kind,
-                    required_inputs=inputs, submission_kind="finite", proposal_kind=None, constraints=limits,
-                    selected_entity_ids=[SCOUT[A]] if action else [], submission_variants=[variant],
+                    required_inputs=inputs, submission_kind=submission, proposal_kind=TARGET if reaction else None,
+                    constraints=limits, selected_entity_ids=selected, submission_variants=[variant],
                     display_hints=dict(confirm_label=label, decline_label=None))
     require(digest(interaction) == digest(expected), "wrong Movement selection or confirmation")
+
+
+def overwatch_offer(request, game, proposal):
+    # The actor changes to B. The current turn and the suspended phase still belong to A.
+    key = request["request_id"]
+    window = proposal["context"]["timing_window_id"]
+    catalog_id = proposal["catalog_record"]["record_id"]
+    trigger = dict(timing_window_id=window, trigger_window="end_opponent_movement_phase")
+    phase = dict(game_id=game, battle_round=1, phase="movement", active_player_id=A)
+    context = dict(phase, player_id=B, trigger_kind="end_phase", timing_window_id=window, trigger_payload=trigger)
+    target = dict(target_kind="friendly_unit", target_policy_id="out_of_phase_shooting_unit", enumerable=False,
+                  required_keywords=[], required_keywords_any=[], required_faction_keywords=[],
+                  excluded_keywords=[], excluded_faction_keywords=[])
+    policy = dict(same_stratagem_per_phase=True, same_unit_target_per_phase=True, once_per_turn=False,
+                  once_per_battle=False, once_per_target_per_phase=False, allow_battle_shocked_targets=False)
+    definition = dict(stratagem_id="fire-overwatch", name="Fire Overwatch", handler_id="core:fire-overwatch",
+                      source_id="gw-11e-core-stratagems:core:fire-overwatch", command_point_cost=1,
+                      category="strategic_ploy", when_descriptor="End of your opponent\u2019s Movement phase.",
+                      target_descriptor="One friendly unengaged unit (excluding TITANIC units).",
+                      effect_descriptor="Your unit shoots using Snap Shooting (15.09).",
+                      restrictions_descriptor="matched play same stratagem per phase",
+                      timing=dict(phase="movement", trigger_kind="end_phase", timing_window_id=None),
+                      target_spec=target, restriction_policy=policy, effect_payload=None, eligible_roll_types=[])
+    catalog = dict(record_id=catalog_id, definition=definition, availability_kind="core", detachment_id=None,
+                   disabled=False)
+    identity = dict(request_id=key, decision_type=REACTION, actor_id=B)
+    expected = dict(identity, proposal_kind=TARGET, context=context, catalog_record=catalog, target_binding=None,
+                    effect_selection=None)
+    descriptor = dict(descriptor_id="core-fire-overwatch-end-opponent-movement", source_rule_id="core:fire-overwatch",
+                      source_step=STEP, trigger_kind="end_phase", phase="movement", metadata=trigger)
+    timing = dict(phase, window_id=window, descriptor=descriptor, trigger_event_id=None)
+    reaction = dict(timing_window=timing, eligible_player_ids=[B], blocks_parent=True)
+    handler = dict(declinable=True, proposal_request=expected)
+    payload = dict(handler, handler_payload=handler, reaction_window=reaction, interrupts_parent=True,
+                   parent=dict(phase="movement", step=STEP))
+    option = dict(option_id="submit_parameterized_payload", label="Submit Parameterized Payload",
+                  payload=dict(submission_kind="parameterized"))
+    require(digest(proposal) == digest(expected)
+            and digest(request) == digest(dict(identity, options=[option], payload=payload)),
+            "expected B's unanswered Fire Overwatch on A's turn")
 
 
 def snapshot(session, viewer, index, *, fixed=False):
@@ -202,6 +266,7 @@ def snapshot(session, viewer, index, *, fixed=False):
     projection = view["projection_state_hash"]
     battle = index >= 4
     moving = battle and fixed
+    reaction = moving and index == 10
     phase = "movement" if moving else "command" if battle else None
     scout = index in (2, 3)
     stage = "battle" if battle else "setup"
@@ -216,7 +281,8 @@ def snapshot(session, viewer, index, *, fixed=False):
             viewer_role="player", game_id=game, player_ids=list(PLAYERS), stage=stage, battle_round=int(battle),
             current_setup_step=step, current_battle_phase=phase,
             active_player_id=A if battle else None,
-            pending_proposal=None, nested_interaction_requests=[], public_stratagem_use_records=[])),
+            nested_interaction_requests=[], public_stratagem_use_records=[]))
+            and (reaction or view["pending_proposal"] is None),
             "wrong stage, player or stale projection")
     if fixed:
         primary = [dict(player_id=A, force_disposition_id="take-and-hold", primary_mission_id="primary-immovable-object"),
@@ -244,26 +310,33 @@ def snapshot(session, viewer, index, *, fixed=False):
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     if moving:
-        movement_offer(request, game, groups, index)
-    elif battle:
+        decision = REACTION if reaction else ACTION if index in ACTION_STOPS else UNIT
+        require(request["decision_type"] == decision and request["actor_id"] == (B if reaction else A)
+                and (not reaction or isinstance(view["pending_proposal"], dict)),
+                "wrong Movement decision or actor")
+    if reaction:
+        overwatch_offer(request, game, view["pending_proposal"])
+    elif battle and not moving:
         draw_offer(request, game, pending["interaction"])
-    else:
+    elif not battle:
         offer(request, game, rules, groups, index)
     status = dict(actor_id=request["actor_id"], decision_type=request["decision_type"], stage=stage,
                   status_kind="waiting_for_decision", pending_request_id=request["request_id"], message=None, payload=None)
     ids = [o["option_id"] for o in request["options"]]
     interaction = pending["interaction"]
+    selected = [request["payload"]["unit_instance_id"]] if index in ACTION_STOPS else []
     if moving:
-        movement_interaction(interaction, index == 5, ids)
-    kind = ("finite_option_list" if scout or index == 5 else "confirmation" if battle and not fixed
+        # History binds the pending offer to the exact selections in this viewer's stream.
+        movement_interaction(interaction, selected, ids, reaction)
+    kind = ("finite_option_list" if scout or selected else "confirmation" if battle and not fixed
             else "entity_selection")
-    selected = [SCOUT[A]] if index == 5 else []
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
     require(matches(meta["lifecycle_status"], status)
             and matches(pending, dict(request, schema_version="decision-request-view-v6-viewer-identities",
-                        is_parameterized=False, interaction=interaction))
+                        is_parameterized=reaction, interaction=interaction))
             and fields(interaction, dict(interaction_kind=kind,
-                       submission_kind="finite", proposal_kind=None, selected_entity_ids=selected))
+                       submission_kind="parameterized" if reaction else "finite",
+                       proposal_kind=TARGET if reaction else None, selected_entity_ids=selected))
             and interaction["constraints"]["candidate_option_ids"] == ids
             and fields(view["battlefield_view"]["interaction"], dict(request_id=request["request_id"],
                        selected_or_acting_entity_ids=selected, legal_candidate_refs=refs)), "mismatched pending offer")
@@ -375,16 +448,41 @@ def command_end(take, unique, game, viewer):
     require(matches(take("movement_phase_entered"), dict(turn, phase="movement")), "wrong Movement entry")
 
 
-def movement_effect(take, game, index, result):
-    effect = dict(game_id=game, active_player_id=A, phase="movement", battle_round=1, unit_instance_id=SCOUT[A],
+def movement_effect(take, game, index, result, selected):
+    effect = dict(game_id=game, active_player_id=A, phase="movement", battle_round=1,
                   request_id=result["request_id"], result_id=result["result_id"])
-    if index == 4:
-        expected = dict(effect, source_rule_id=RULE, phase_body_status="unit_selected", unit_location="battlefield")
-        require(matches(take("movement_unit_selected"), expected), "wrong Scout selection")
+    if index in ACTION_STOPS:
+        expected = dict(effect, **selected, phase_body_status="activation_complete")
+        require(digest(take("movement_activation_completed")) == digest(expected), "unexpected movement or activation")
     else:
-        expected = dict(effect, phase_body_status="activation_complete", movement_phase_action=HOLD,
-                        movement_inches=0, model_movements=[], witness=None)
-        require(matches(take("movement_activation_completed"), expected), "unexpected displacement or activation")
+        expected = dict(effect, source_rule_id=RULE, phase_body_status="unit_selected",
+                        unit_instance_id=selected["unit_instance_id"], unit_location=selected["unit_location"])
+        require(digest(take("movement_unit_selected")) == digest(expected), "wrong Movement unit selection")
+
+
+def movement_end(take, unique, game, pending):
+    phase = dict(game_id=game, battle_round=1, active_player_id=A, phase="movement")
+    require(matches(take("move_units_completed"), dict(phase, step="move_units", phase_body_status="move_units_complete",
+                    unarrived_reserve_count=1)), "wrong Movement completion")
+    control = take("end_boundary_objective_control_determined")
+    ids = control["record_ids"]
+    require(isinstance(ids, list) and len(ids) == 1 and matches(control, dict(game_id=game, battle_round=1,
+            phase="movement", record_ids=ids, source_rule_id=CONTROL)), "wrong Movement control boundary")
+    unique(ids[0], "record")
+    opened = take("timing_window_opened")
+    window = opened["timing_window"]["window_id"]
+    unique(window, "window")
+    descriptor = dict(descriptor_id=f"timing-window:{game}:round-01:turn:{A}:phase:movement:end:descriptor",
+                      phase="movement", trigger_kind="end_phase", source_rule_id="core-rules-lifecycle-timing",
+                      source_step="movement", metadata=None)
+    timing = dict(phase, descriptor=descriptor, window_id=window, trigger_event_id=None)
+    require(matches(opened, dict(timing_window=timing, resolution_order=["non_mission_rules", "mission_rules"])),
+            "wrong end of Movement timing")
+    reaction = pending["payload"]["reaction_window"]
+    unique(reaction["timing_window"]["window_id"], "window")
+    unique(pending["payload"]["proposal_request"]["catalog_record"]["record_id"], "record")
+    require(matches(take("reaction_window_opened"), dict(request_id=pending["request_id"], reaction_window=reaction,
+                    parent_phase="movement", parent_step=STEP)), "wrong Overwatch parent or request")
 
 
 def history(session, old, current, pending, groups, count, *, fixed=False):
@@ -401,6 +499,8 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
     limits = ("retention_limit", "revision_retention_limit")
     # A alone sees the primary scoring checkpoint. The two histories need not have equal lengths.
     length = 42 + int(viewer == A) + 3 * (count - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
+    if count == 10:
+        length += 4  # Move Units, objective control, end-phase timing and the reaction opening
     require(set(delta) == {*expected, "events", *limits}
             and all(type(delta[key]) is int and delta[key] > 0 for key in limits)
             and fields(delta, expected) and type(delta["from_revision"]) is type(delta["to_revision"]) is int
@@ -423,16 +523,21 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
         return event["payload"]
 
     issued = old["decision"]
-    for index, actor in enumerate((A, B, A, B, A, A)[:count]):
+    selections = []
+    for index in range(count):
+        actor = B if index in (1, 3) else A
         record = take("decision_recorded")
         request, result = record["request"], record["result"]
         if index < 4:
             selected = offer(request, game, old["rules"], groups, index)
             choice = selected["action_kind"]
         else:
-            movement_offer(request, game, groups, index)
-            choice = SCOUT[A] if index == 4 else HOLD
-            selected = next(option["payload"] for option in request["options"] if option["option_id"] == choice)
+            offered = movement_offer(request, game, groups, index, selections)
+            choice = HOLD if index in ACTION_STOPS else result["selected_option_id"]
+            require(choice in offered and (index != 4 or choice == SCOUT[A]), "wrong or repeated Movement choice")
+            selected = offered[choice]
+            if index not in ACTION_STOPS:
+                selections.append(choice)
         unique(request["request_id"], "request")
         unique(record["record_id"], "record")
         unique(result["result_id"], "result")
@@ -446,7 +551,7 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
             require(matches(take(effect_kind), dict(game_id=game, setup_step=selected["setup_step"], player_id=actor)),
                     "missing completion effect")
         else:
-            movement_effect(take, game, index, result)
+            movement_effect(take, game, index, result, selected)
         if index == 1:
             for step, following in ((REDEPLOY, "determine_first_turn"), ("determine_first_turn", PREBATTLE)):
                 effect = take("setup_step_completed")
@@ -457,9 +562,14 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
             battle_start(take, unique, game, current)
             if fixed:
                 command_end(take, unique, game, viewer)
+        elif index == 9:
+            movement_end(take, unique, game, pending)
         issued = digest(take("decision_requested"))
     unique(pending["request_id"], "request")
     require(issued == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
+    if fixed and count < 10:
+        movement_offer(pending, game, groups, count, selections)
+    return selections
 
 
 def prepare(*, fixed=False):
@@ -478,7 +588,7 @@ def prepare(*, fixed=False):
 def verify(saved, count, *, fixed=False):
     session, baseline = saved["session_id"], saved["baseline"]
     keys = {"session_id", "baseline", "fixed_player"} if fixed else {"session_id", "baseline"}
-    stops = (4, 5, 6) if fixed else (1, 2, 3, 4)
+    stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
     require(set(saved) == keys and (not fixed or saved["fixed_player"] == A) and re.fullmatch(fresh.SESSION, session)
             and set(baseline) == set(PLAYERS) and type(count) is int and count in stops, "invalid receipt")
     hashes = ("board", "decision", "rules", "projection", "source")
@@ -488,13 +598,16 @@ def verify(saved, count, *, fixed=False):
                 and type(old["revision"]) is int and old["revision"] > 0 and re.fullmatch(CURSOR, old["cursor"])
                 and all(re.fullmatch(fresh.SHA, old[key]) for key in hashes), "invalid player receipt")
     require(baseline[A]["board"] == baseline[B]["board"], "inconsistent receipt")
+    orders = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         row, pending, groups = snapshot(session, viewer, count, fixed=fixed)
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
-        history(session, old, row, pending, groups, count, fixed=fixed)
+        orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed)
+    # Only the public unit IDs may be joined across viewers. Their aliases and revisions stay separate.
+    require(orders[A] == orders[B], "players disagree on the Movement order")
 
 
 def run(argv):
