@@ -9,7 +9,8 @@ For A Fixed (Bring It Down and Cleanse) and B Tactical use --prepare-fixed
 at A's first redeployment. Reuse that receipt for --after-fixed-prebattle,
 --after-scout-selection and --verify-fixed-move. To check both other units,
 use --after-second-selection, --after-second-hold, --after-last-selection
-and --verify-fixed-holds. Stop at B's unanswered Fire Overwatch offer.
+and --verify-fixed-holds at B's unanswered Fire Overwatch offer. After B
+declines once, use --verify-fixed-ow at A's unanswered Shooting selection.
 """
 
 import getpass
@@ -57,6 +58,9 @@ FIXED_STOPS = {
     "--after-last-selection": (9, "Both histories confirm A's last unit selection. Its action is unanswered."),
     "--verify-fixed-holds": (10, "PASS - both histories confirm all three holds in the same order, 13 unchanged poses, "
                               "the reserved vehicle, 1 CP and 0 VP each and B's unanswered Fire Overwatch on A's turn."),
+    "--verify-fixed-ow": (11, "PASS - both histories confirm all three holds, B's single free Fire Overwatch decline, "
+                           "13 unchanged poses, the reserved vehicle, 1 CP and 0 VP each and A's unanswered "
+                           "Shooting choice."),
 }
 STOPS = {
     "--after-a": (1, "Both histories confirm A completed redeployment. B has yet to choose."),
@@ -188,7 +192,7 @@ def movement_offer(request, game, groups, index, selections):
     return {option["option_id"]: option["payload"] for option in options}
 
 
-def movement_interaction(interaction, selected, ids, reaction):
+def fixed_interaction(interaction, selected, ids, reaction):
     action = bool(selected)
     kind = "finite_option_list" if action else "entity_selection"
     inputs = ["selected_option" if action else "selected_entities"]
@@ -207,7 +211,7 @@ def movement_interaction(interaction, selected, ids, reaction):
                     required_inputs=inputs, submission_kind=submission, proposal_kind=TARGET if reaction else None,
                     constraints=limits, selected_entity_ids=selected, submission_variants=[variant],
                     display_hints=dict(confirm_label=label, decline_label=None))
-    require(digest(interaction) == digest(expected), "wrong Movement selection or confirmation")
+    require(digest(interaction) == digest(expected), "wrong Fixed selection or confirmation")
 
 
 def overwatch_offer(request, game, proposal):
@@ -247,7 +251,20 @@ def overwatch_offer(request, game, proposal):
                   payload=dict(submission_kind="parameterized"))
     require(digest(proposal) == digest(expected)
             and digest(request) == digest(dict(identity, options=[option], payload=payload)),
-            "expected B's unanswered Fire Overwatch on A's turn")
+            "expected B's Fire Overwatch offer on A's turn")
+
+
+def shooting_offer(request, game):
+    phase = dict(game_id=game, active_player_id=A, battle_round=1, phase="shooting")
+    complete = "complete_shooting_phase"
+    units = [(DEEP, "CORE Deep Strike Unit"), (SCOUT[A], "CORE Intercessor-like Infantry")]
+    options = [dict(option_id=unit, label=label, payload=dict(unit_instance_id=unit)) for unit, label in units]
+    options.append(dict(option_id=complete, label="Complete Shooting Phase", payload=dict(
+        phase, submission_kind=complete, phase_body_status="shooting_phase_complete",
+        skipped_unit_ids=[unit for unit, _ in units])))
+    expected = dict(actor_id=A, decision_type="select_shooting_unit", request_id=request["request_id"],
+                    payload=phase, options=options)
+    require(digest(request) == digest(expected), "wrong Shooting actor, phase or unit options")
 
 
 def snapshot(session, viewer, index, *, fixed=False):
@@ -265,9 +282,10 @@ def snapshot(session, viewer, index, *, fixed=False):
     view = data["projection"]
     projection = view["projection_state_hash"]
     battle = index >= 4
-    moving = battle and fixed
+    shooting = fixed and index == 11
+    moving = battle and fixed and not shooting
     reaction = moving and index == 10
-    phase = "movement" if moving else "command" if battle else None
+    phase = "shooting" if shooting else "movement" if moving else "command" if battle else None
     scout = index in (2, 3)
     stage = "battle" if battle else "setup"
     step = None if battle else PREBATTLE if scout else REDEPLOY
@@ -316,6 +334,8 @@ def snapshot(session, viewer, index, *, fixed=False):
                 "wrong Movement decision or actor")
     if reaction:
         overwatch_offer(request, game, view["pending_proposal"])
+    elif shooting:
+        shooting_offer(request, game)
     elif battle and not moving:
         draw_offer(request, game, pending["interaction"])
     elif not battle:
@@ -325,9 +345,9 @@ def snapshot(session, viewer, index, *, fixed=False):
     ids = [o["option_id"] for o in request["options"]]
     interaction = pending["interaction"]
     selected = [request["payload"]["unit_instance_id"]] if index in ACTION_STOPS else []
-    if moving:
+    if moving or shooting:
         # History binds the pending offer to the exact selections in this viewer's stream.
-        movement_interaction(interaction, selected, ids, reaction)
+        fixed_interaction(interaction, selected, ids, reaction)
     kind = ("finite_option_list" if scout or selected else "confirmation" if battle and not fixed
             else "entity_selection")
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
@@ -460,7 +480,7 @@ def movement_effect(take, game, index, result, selected):
         require(digest(take("movement_unit_selected")) == digest(expected), "wrong Movement unit selection")
 
 
-def movement_end(take, unique, game, pending):
+def movement_end(take, unique, game, *, decline):
     phase = dict(game_id=game, battle_round=1, active_player_id=A, phase="movement")
     require(matches(take("move_units_completed"), dict(phase, step="move_units", phase_body_status="move_units_complete",
                     unarrived_reserve_count=1)), "wrong Movement completion")
@@ -478,11 +498,51 @@ def movement_end(take, unique, game, pending):
     timing = dict(phase, descriptor=descriptor, window_id=window, trigger_event_id=None)
     require(matches(opened, dict(timing_window=timing, resolution_order=["non_mission_rules", "mission_rules"])),
             "wrong end of Movement timing")
-    reaction = pending["payload"]["reaction_window"]
+    opening = take("reaction_window_opened")
+    request = take("decision_requested")
+    overwatch_offer(request, game, request["payload"]["proposal_request"])
+    reaction = request["payload"]["reaction_window"]
     unique(reaction["timing_window"]["window_id"], "window")
-    unique(pending["payload"]["proposal_request"]["catalog_record"]["record_id"], "record")
-    require(matches(take("reaction_window_opened"), dict(request_id=pending["request_id"], reaction_window=reaction,
+    unique(request["payload"]["proposal_request"]["catalog_record"]["record_id"], "record")
+    require(matches(opening, dict(request_id=request["request_id"], reaction_window=reaction,
                     parent_phase="movement", parent_step=STEP)), "wrong Overwatch parent or request")
+    if not decline:
+        return request
+    return after_overwatch(take, unique, game, request, opened)
+
+
+def after_overwatch(take, unique, game, request, movement_window):
+    record = take("decision_recorded")
+    key, result_id = request["request_id"], record["result"]["result_id"]
+    unique(key, "request")
+    unique(record["record_id"], "record")
+    unique(result_id, "result")
+    result = dict(request_id=key, result_id=result_id, actor_id=B, decision_type=REACTION,
+                  selected_option_id="submit_parameterized_payload",
+                  payload=dict(submission_kind="decline_stratagem_window"))
+    expected = dict(record_id=record["record_id"], request=request, result=result)
+    require(digest(record) == digest(expected), "expected one free decline of B's issued Fire Overwatch")
+    turn = dict(game_id=game, active_player_id=A, battle_round=1)
+    reaction = request["payload"]["reaction_window"]
+    declined = dict(turn, phase="movement", player_id=B, trigger_kind="end_phase", decision_type=REACTION,
+                    request_id=key, result_id=result_id, timing_window_id=reaction["timing_window"]["window_id"])
+    resumed = dict(reaction_window=reaction, parent_phase="movement", parent_step=STEP, decision_record=record)
+    require(digest(take("stratagem_window_declined")) == digest(declined)
+            and digest(take("reaction_window_resolved")) == digest(resumed)
+            and digest(take("reaction_parent_resumed")) == digest(resumed)
+            and digest(take("timing_window_resolved")) == digest(movement_window), "wrong Overwatch resumption")
+    transition = dict(turn, completed_phase="movement", next_phase="shooting", phase_body_status="move_units_complete")
+    require(digest(take("battle_phase_completed")) == digest(transition), "wrong Movement to Shooting transition")
+    opened = take("timing_window_opened")
+    window = opened["timing_window"]["window_id"]
+    unique(window, "window")
+    descriptor = dict(descriptor_id=f"timing-window:{game}:round-01:turn:{A}:phase:shooting:start:descriptor",
+                      phase="shooting", trigger_kind="start_phase", source_rule_id="core-rules-lifecycle-timing",
+                      source_step="shooting", metadata=None)
+    timing = dict(turn, phase="shooting", window_id=window, descriptor=descriptor, trigger_event_id=None)
+    require(digest(opened) == digest(dict(timing_window=timing, resolution_order=[]))
+            and digest(take("timing_window_resolved")) == digest(opened), "wrong Shooting timing")
+    return take("decision_requested")
 
 
 def history(session, old, current, pending, groups, count, *, fixed=False):
@@ -498,9 +558,11 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
                     command_id=None)
     limits = ("retention_limit", "revision_retention_limit")
     # A alone sees the primary scoring checkpoint. The two histories need not have equal lengths.
-    length = 42 + int(viewer == A) + 3 * (count - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
-    if count == 10:
+    length = 42 + int(viewer == A) + 3 * (min(count, 10) - 4) if fixed else {1: 3, 2: 8, 3: 11, 4: 31}[count]
+    if count >= 10:
         length += 4  # Move Units, objective control, end-phase timing and the reaction opening
+    if count == 11:
+        length += 9  # Overwatch decline through the first unanswered Shooting request
     require(set(delta) == {*expected, "events", *limits}
             and all(type(delta[key]) is int and delta[key] > 0 for key in limits)
             and fields(delta, expected) and type(delta["from_revision"]) is type(delta["to_revision"]) is int
@@ -524,7 +586,7 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
 
     issued = old["decision"]
     selections = []
-    for index in range(count):
+    for index in range(min(count, 10)):
         actor = B if index in (1, 3) else A
         record = take("decision_recorded")
         request, result = record["request"], record["result"]
@@ -562,9 +624,10 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
             battle_start(take, unique, game, current)
             if fixed:
                 command_end(take, unique, game, viewer)
-        elif index == 9:
-            movement_end(take, unique, game, pending)
-        issued = digest(take("decision_requested"))
+        if index == 9:
+            issued = digest(movement_end(take, unique, game, decline=count == 11))
+        else:
+            issued = digest(take("decision_requested"))
     unique(pending["request_id"], "request")
     require(issued == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
     if fixed and count < 10:

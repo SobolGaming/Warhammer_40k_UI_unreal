@@ -810,6 +810,8 @@ struct FLiveCoreDeclineOffer
     // Only the 49.3 profile issues diagnostic controls.
     bool bDiagnostic = true;
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
+    // The 49.5 opening supports a free response only. Never bind a target.
+    TSharedPtr<const FLiveCoreScoutDelivery> Opening = nullptr;
 };
 
 struct FLiveCoreBraveryBinding;
@@ -1004,7 +1006,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     DeploymentComplete,
     RedeploymentComplete,
     PrebattleComplete,
-    FixedMovementComplete
+    FixedMovementComplete,
+    FixedShooting
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.

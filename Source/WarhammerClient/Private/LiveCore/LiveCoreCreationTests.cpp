@@ -30,10 +30,22 @@ struct FOpenRequestAttempt
 
 struct FLiveCoreSessionCreationTestAccess
 {
+    static bool TryStratagemUse(FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer)
+    {
+        return Client.SubmitStratagemUse(Offer);
+    }
+    static void RetireSetupRequest(FLiveCoreSession& Client, const FString& Viewer, const FString& Request)
+    {
+        Client.AcceptedSetupRequests.FindOrAdd(Viewer).Add(Request);
+    }
+    static void BindViewer(FLiveCoreSession& Client, const FString& Viewer, const FString& Game)
+    {
+        Client.VerifiedGameId = Game;
+        Client.ExpectedViewerPlayerId = Viewer;
+    }
     static void BindInterruptedCharge(FLiveCoreSession& Client, const FString& Viewer = TEXT("player-a"))
     {
-        Client.VerifiedGameId = TEXT("game-1");
-        Client.ExpectedViewerPlayerId = Viewer;
+        BindViewer(Client, Viewer, TEXT("game-1"));
     }
     static void MissingHistoryCredential(FLiveCoreSession& Client, FLiveCoreState&& Candidate)
     {
@@ -924,7 +936,8 @@ static FString SetupReceipt(const FControl& Control, const FString& Command, boo
     Status->SetStringField(TEXT("actor_id"), NextActor);
     Status->SetStringField(TEXT("decision_type"), Decision);
     Status->SetStringField(TEXT("pending_request_id"), Request);
-    if (FString(Decision) == TEXT("select_movement_unit") || FString(Decision) == TEXT("select_movement_action") ||
+    if (FString(Decision) == TEXT("select_shooting_unit") ||
+        FString(Decision) == TEXT("select_movement_unit") || FString(Decision) == TEXT("select_movement_action") ||
         FString(Decision) == TEXT("draw_tactical_secondary_missions") || FString(Decision) == TEXT("submit_stratagem_target_proposal"))
     { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
     FString Text;
@@ -1008,7 +1021,8 @@ static FString Projection(const FControl& Control, bool bViewerB, int32 Choices,
 
 static bool NoActions(const FLiveCoreState& State)
 {
-    return !State.FixedMovementOffer && !State.SecondaryOffer && !State.ReserveOffer && !State.ScoutUnitOffer &&
+    return !State.Overwatch && !State.CurrentDecline() &&
+        !State.FixedMovementOffer && !State.SecondaryOffer && !State.ReserveOffer && !State.ScoutUnitOffer &&
         !State.RedeployOffer && !State.PrebattleOffer &&
         State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
         !State.Deployment && !State.Shooting && !State.Melee && !State.HasAvailableOption(ReserveId);
@@ -3045,7 +3059,7 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 
 namespace Profile495Tests
 {
-enum class EHold { Pair, DeepOnly, VehicleOnly, DeepAction, VehicleAction, Overwatch };
+enum class EHold { Pair, DeepOnly, VehicleOnly, DeepAction, VehicleAction, Overwatch, Shooting };
 
 static bool HoldAction(EHold Stage)
 {
@@ -3054,7 +3068,8 @@ static bool HoldAction(EHold Stage)
 
 static const TCHAR* HoldDecision(EHold Stage)
 {
-    return Stage == EHold::Overwatch ? TEXT("submit_stratagem_target_proposal") :
+    return Stage == EHold::Shooting ? TEXT("select_shooting_unit") :
+        Stage == EHold::Overwatch ? TEXT("submit_stratagem_target_proposal") :
         HoldAction(Stage) ? TEXT("select_movement_action") : TEXT("select_movement_unit");
 }
 
@@ -3068,13 +3083,14 @@ static const TCHAR* HoldAlias(EHold Stage)
     case EHold::DeepAction: return TEXT("view-request-abababababababababababababababababababababababababababababababab");
     case EHold::VehicleAction: return TEXT("view-request-cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd");
     case EHold::Overwatch: return TEXT("view-request-efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef");
+    case EHold::Shooting: return TEXT("view-request-9090909090909090909090909090909090909090909090909090909090909090");
     }
     return TEXT("");
 }
 
 static FString HoldReceipt(const FControl& Control, const FString& Command, int32 Revision, EHold Stage, bool bViewerB = false)
 {
-    return SetupReceipt(Control, Command, false, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"),
+    return SetupReceipt(Control, Command, Stage == EHold::Shooting, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"),
         Stage == EHold::Overwatch ? TEXT("player-b") : TEXT("player-a"), HoldDecision(Stage), HoldAlias(Stage));
 }
 
@@ -3094,7 +3110,8 @@ static FString HoldMetadata(const FControl& Control, int32 Revision, EHold Stage
 static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Stage, bool bViewerB = false)
 {
     const bool bVehicle = Stage == EHold::VehicleAction || Stage == EHold::VehicleOnly;
-    const auto Base = HoldAction(Stage) ? ESetupView::ScoutAction : ESetupView::RemainingUnits;
+    const auto Base = Stage == EHold::Shooting ? ESetupView::Battle :
+        HoldAction(Stage) ? ESetupView::ScoutAction : ESetupView::RemainingUnits;
     const auto Body = DeploymentProjection(Control, bViewerB, Revision, Base, true, true);
     TSharedPtr<FJsonObject> Root;
     Wire::FReadError Error;
@@ -3105,11 +3122,40 @@ static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int3
     const auto UI = Pending->GetObjectField(TEXT("interaction"));
     const auto Constraints = UI->GetObjectField(TEXT("constraints"));
     const auto StringValue = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(Value); };
-    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
     Board->SetStringField(TEXT("request_id"), HoldAlias(Stage));
     Pending->SetStringField(TEXT("request_id"), HoldAlias(Stage));
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
     auto Options = Pending->GetArrayField(TEXT("options"));
-    if (Stage == EHold::Overwatch)
+    if (Stage == EHold::Shooting)
+    {
+        constexpr TCHAR Finish[] = TEXT("complete_shooting_phase");
+        View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+        Pending->SetStringField(TEXT("decision_type"), HoldDecision(Stage));
+        const auto Payload = Pending->GetObjectField(TEXT("payload"));
+        Payload->SetStringField(TEXT("phase"), TEXT("shooting"));
+        Payload->RemoveField(TEXT("source_rule_id"));
+        Constraints->SetArrayField(TEXT("candidate_option_ids"), {StringValue(MoveDeep), StringValue(MoveScouts), StringValue(Finish)});
+        Board->GetArrayField(TEXT("legal_candidate_refs"))[2]->AsObject()->SetStringField(TEXT("reference_id"), Finish);
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const auto Data = MakeShared<FJsonObject>();
+            Data->SetStringField(TEXT("unit_instance_id"), Index ? MoveScouts : MoveDeep);
+            Options[Index]->AsObject()->SetObjectField(TEXT("payload"), Data);
+        }
+        const auto End = Options[2]->AsObject();
+        End->SetStringField(TEXT("option_id"), Finish);
+        End->SetStringField(TEXT("label"), TEXT("Complete Shooting Phase"));
+        const auto Completion = MakeShared<FJsonObject>();
+        Completion->SetStringField(TEXT("submission_kind"), Finish);
+        Completion->SetStringField(TEXT("game_id"), Control.Game);
+        Completion->SetNumberField(TEXT("battle_round"), 1);
+        Completion->SetStringField(TEXT("phase"), TEXT("shooting"));
+        Completion->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+        Completion->SetStringField(TEXT("phase_body_status"), TEXT("shooting_phase_complete"));
+        Completion->SetArrayField(TEXT("skipped_unit_ids"), {StringValue(MoveDeep), StringValue(MoveScouts)});
+        End->SetObjectField(TEXT("payload"), Completion);
+    }
+    else if (Stage == EHold::Overwatch)
     {
         TSharedPtr<FJsonObject> Reaction;
         const auto ControlBody = LiveCoreOverwatchTest::Projection(Test, Control.Id, Control.Game)
@@ -3168,15 +3214,21 @@ static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int3
 static bool OverwatchBoundary(const FLiveCoreState& State, bool bViewerB)
 {
     const auto Prompt = State.SetupPrompt(true, false);
-    return State.Error.IsEmpty() && NoActions(State) && State.BattleTurn && State.bOpeningDeployment &&
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete &&
+    const bool bOffer = bViewerB ? State.DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch &&
+        !Prompt && State.Overwatch && State.Overwatch->Opening && !State.Overwatch->Binding && !State.Overwatch->bDiagnostic &&
+        State.CurrentDecline() == State.Overwatch && !LiveCoreProtocol::ReviewableStratagem(State) &&
+        !State.RequiresDeclineReview() && State.RequestId == HoldAlias(EHold::Overwatch) &&
+        State.RequestType == HoldDecision(EHold::Overwatch) && State.Options.IsEmpty() && State.MissionSummary == TEXT("tactical") :
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete && NoActions(State) &&
+        Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") &&
+        FString(Prompt->Detail) == TEXT("Hand off to Player B for Fire Overwatch.");
+    return bOffer && State.Error.IsEmpty() && State.BattleTurn && State.bOpeningDeployment &&
         State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B") :
             TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B")) &&
-        Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") &&
         State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.PublicPoints &&
         State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
-        !State.Overwatch && !State.RapidIngress && !State.CurrentDecline();
+        !State.FixedMovementOffer && !State.Deployment && !State.Shooting && !State.RapidIngress;
 }
 }
 
@@ -3375,6 +3427,10 @@ bool FLiveCoreFixedHoldViews495Test::RunTest(const FString&)
             Invalid.Add(B.Replace(TEXT("view-window-"), TEXT("other-window-")));
             Invalid.Add(B.Replace(TEXT("stratagem_target_submission"), TEXT("stratagem_target_binding")));
             Invalid.Add(B.Replace(TEXT("command_point_cost"), TEXT("other")));
+            Invalid.Add(B.Replace(TEXT("declinable"), TEXT("other")));
+            Invalid.Add(B.Replace(TEXT("stratagem_target_binding"), TEXT("stratagem_target_submission")));
+            Invalid.Add(B.Replace(TEXT("public_stratagem_use_records"), TEXT("other")));
+            Invalid.Add(B.Replace(TEXT("view-record-"), TEXT("other-record-")));
         }
         else if (HoldAction(Step))
         {
@@ -3391,15 +3447,15 @@ bool FLiveCoreFixedHoldViews495Test::RunTest(const FString&)
         }
         for (const auto& Bad : Invalid)
         {
-            if (!TestTrue(TEXT("Even the read-only viewer requires the exact current unit or reaction"),
+            if (!TestTrue(TEXT("Both viewers require the exact current unit or reaction"),
                 Bad != B && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() &&
                 NoActions(State) && !State.BattleTurn && State.Models.IsEmpty() && !State.PublicPoints))
             { return false; }
             Client->Refresh();
         }
-        if (!TestTrue(TEXT("B has turn and actor information without submission authority"),
-            Access::Respond(Client.Get(), 200, B) && NoActions(State) && (bStop ? OverwatchBoundary(State, true) :
-                MovementBoard(State, true) && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor)))
+        if (!TestTrue(TEXT("B waits until the issued reaction and sees only the free response"),
+            Access::Respond(Client.Get(), 200, B) && (bStop ? OverwatchBoundary(State, true) :
+                NoActions(State) && MovementBoard(State, true) && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor)))
         { return false; }
         Attempts.Reset();
         for (const TCHAR* Choice : {MoveDeep, MoveVehicle, HoldScouts, TEXT("ingress"), TEXT("submit_parameterized_payload")})
@@ -3440,6 +3496,311 @@ bool FLiveCoreFixedHoldViews495Test::RunTest(const FString&)
                 (bVehicle ? OverwatchBoundary(State, false) : MovementBoard(State, false) && State.HasAvailableOption(MoveVehicle))))
             { return false; }
         }
+        Client->Shutdown();
+    }
+    return true;
+}
+
+namespace Profile495Tests
+{
+static bool ShootingBoundary(const FLiveCoreState& State, bool bViewerB)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    return NoActions(State) && State.Error.IsEmpty() && State.bOpeningDeployment && State.BattleTurn &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedShooting && State.Phase == TEXT("battle / shooting") &&
+        State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A") :
+            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")) &&
+        Prompt && FString(Prompt->Title) == TEXT("Shooting") &&
+        FString(Prompt->Detail) == TEXT("The Core 49.5.0 preview ends here. Player A's first Shooting choice remains unanswered.") &&
+        State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.PublicPoints &&
+        State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedOverwatch495Test,
+    "Warhammer.LiveCore.Unit.Profile.FixedOverwatch495", CreationFlags)
+bool FLiveCoreFixedOverwatch495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    constexpr auto Reaction = EHold::Overwatch;
+    constexpr auto Shooting = EHold::Shooting;
+    const auto B = HoldView(*this, Control, 61, Reaction, true);
+    const auto Next = HoldView(*this, Control, 74, Shooting, true);
+    TArray<FOpenRequestAttempt> Attempts;
+    auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    auto& State = Access::MutableState(Client.Get());
+    Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
+    if (!TestTrue(TEXT("B opens the current reaction using B's own metadata"),
+        Access::Respond(Client.Get(), 200, HoldMetadata(Control, 61, Reaction, true)) &&
+        Access::Respond(Client.Get(), 200, B) && OverwatchBoundary(State, true))) { return false; }
+    const auto Old = State.Overwatch;
+    Client->Refresh();
+    if (!TestTrue(TEXT("Refresh retires the old control, including at the same revision"),
+        NoActions(State) && State.Models.IsEmpty() && !State.PublicPoints && !State.BattleTurn &&
+        Access::Respond(Client.Get(), 200, B) && OverwatchBoundary(State, true) && State.Overwatch != Old))
+    { return false; }
+    Attempts.Reset();
+    const auto Good = State;
+    const auto Offer = State.Overwatch;
+    const auto Copy = *Offer;
+    if (!TestTrue(TEXT("No stale button, copied offer, target or paid response"),
+        !Client->DeclineStratagem(*Old) && !Client->DeclineStratagem(Copy) && !FLiveCoreSessionCreationTestAccess::TryStratagemUse(Client.Get(), *Offer) &&
+        LiveCoreProtocol::MakeStratagemUse(State, *Offer, TEXT("unsupported")).IsEmpty())) { return false; }
+    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+    {
+        auto Other = MakeShared<FLiveCoreSession>(Launch);
+        Access::RecordAndBlockRequests(Other.Get(), Attempts);
+        Access::MutableState(Other.Get()) = Good;
+        Access::BindViewer(Other.Get(), TEXT("player-b"), Control.Game);
+        if (!TestTrue(TEXT("Older profiles reject the new delivery"),
+            !Other->DeclineStratagem(*Offer) && Attempts.IsEmpty())) { return false; }
+        Other->Shutdown();
+    }
+    const auto Blocked = [&](const TCHAR* Label)
+    {
+        const bool bBlocked = !Client->DeclineStratagem(*Offer) && Attempts.IsEmpty();
+        State = Good;
+        return TestTrue(Label, bBlocked);
+    };
+    State.ViewerPlayerId = TEXT("player-a");
+    if (!Blocked(TEXT("Another viewer cannot decline"))) { return false; }
+    Access::BindViewer(Client.Get(), TEXT("player-b"), TEXT("another-game"));
+    if (!Blocked(TEXT("Another verified game cannot receive the decline"))) { return false; }
+    Access::BindViewer(Client.Get(), TEXT("player-b"), Control.Game);
+    State.RequestId = SecondRequest;
+    if (!Blocked(TEXT("Wrong request"))) { return false; }
+    State.ProjectionVersion++;
+    if (!Blocked(TEXT("Old delivery"))) { return false; }
+    State.SessionRevision++;
+    if (!Blocked(TEXT("Wrong revision"))) { return false; }
+    State.BattleTurn.Reset();
+    if (!Blocked(TEXT("Missing turn"))) { return false; }
+    State.PublicPoints->CommandB = 0;
+    if (!Blocked(TEXT("Changed balance"))) { return false; }
+    State.Models[0].FacingDegrees += 1;
+    if (!Blocked(TEXT("Moved model"))) { return false; }
+    State.MissionSummary.Reset();
+    if (!Blocked(TEXT("Changed missions"))) { return false; }
+    State.Options.AddDefaulted();
+    if (!Blocked(TEXT("Unexpected option"))) { return false; }
+    auto Legacy = MakeShared<FLiveCoreDeclineOffer>(*Offer);
+    Legacy->Opening.Reset();
+    State.Overwatch = Legacy;
+    if (!TestTrue(TEXT("49.4's decline cannot substitute for this delivery"),
+        !Client->DeclineStratagem(*Legacy) && LiveCoreProtocol::MakeStratagemDecline(State, *Legacy, TEXT("wrong")).IsEmpty()))
+    { return false; }
+    State = Good;
+    Client->SubmitOption(TEXT("submit_parameterized_payload"));
+    Client->SubmitOption(TEXT("decline_stratagem_window"));
+    if (!TestTrue(TEXT("The single immediate decline retires its entire delivery"),
+        Attempts.IsEmpty() && Client->DeclineStratagem(*Offer) && !Client->DeclineStratagem(*Offer) &&
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+        Attempts[0].Verb == TEXT("POST") && Attempts[0].Path.EndsWith(TEXT("/commands")) &&
+        NoActions(State) && !State.bDisplayDeclineSnapshot && !State.PublicPoints && !State.BattleTurn && State.Models.IsEmpty()))
+    { return false; }
+    const auto Original = Access::PendingBody(Client.Get());
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (!TestTrue(TEXT("Use B's own request alias, command identity and visible revision"),
+        Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+        Command.SessionId == Control.Id && Command.ExpectedSessionRevision == 61 && Command.RequestId &&
+        *Command.RequestId == HoldAlias(Reaction) && Command.ResultId && *Command.ResultId == Command.CommandId + TEXT("-result") &&
+        Command.SubmissionKind == TEXT("parameterized_payload"))) { return false; }
+    const auto Submission = Command.Json->GetObjectField(TEXT("submission"));
+    const auto Payload = Submission->GetObjectField(TEXT("payload"));
+    if (!TestTrue(TEXT("Only the canonical decline, no target, catalog, option or client cost"),
+        Submission->Values.Num() == 2 && Payload->Values.Num() == 1 &&
+        Payload->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive)))
+    { return false; }
+
+    // Only B's own retired requests can invalidate the next alias in B's receipt.
+    Access::RetireSetupRequest(Client.Get(), TEXT("player-b"), PrebattleBRequest);
+    Access::RetireSetupRequest(Client.Get(), TEXT("player-a"), HoldAlias(Shooting));
+    const auto Receipt = HoldReceipt(Control, Command.CommandId, 74, Shooting, true);
+    const auto Reused = Receipt.Replace(HoldAlias(Shooting), PrebattleBRequest);
+    Attempts.Reset();
+    if (!TestTrue(TEXT("B's pre-battle alias cannot identify Shooting in the decline receipt"),
+        Access::Respond(Client.Get(), 200, Reused) && State.bUnknown && State.bCanReconcile &&
+        !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 && State.SessionRevision == 61 &&
+        State.Error.Contains(TEXT("previously accepted request")) && NoActions(State) && Attempts.IsEmpty() &&
+        Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    Client->ReconcileUnknown();
+    if (!TestTrue(TEXT("Reconcile the original decline after a reused alias"),
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+        Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    const FString Schema = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
+        "code":"canonical_schema_invalid","message":"Unexpected schema failure at $.submission."}})");
+    for (const auto& Bad : {FString(), Schema, Receipt.Replace(*Control.Game, TEXT("foreign-game")),
+        Receipt.Replace(*Command.CommandId, TEXT("other-command")), Receipt.Replace(Rules, Hash),
+        Receipt.Replace(HoldAlias(Shooting), HoldAlias(Reaction)), OtherCatalog(Receipt),
+        Receipt.Replace(Profiles[2].Build, Profiles[1].Build), Receipt.Replace(Profiles[2].Version, Profiles[1].Version),
+        Receipt.Replace(TEXT("\"payload\""), TEXT("\"missing_payload\"")),
+        Receipt.Replace(TEXT("submit_parameterized_decision"), TEXT("submit_finite_decision")),
+        Receipt.Replace(HoldDecision(Shooting), TEXT("select_movement_unit")),
+        HoldReceipt(Control, Command.CommandId, 61, Shooting, true), HoldReceipt(Control, Command.CommandId, 74, Shooting, false),
+        SetupReceipt(Control, Command.CommandId, true, 74, TEXT("player-b"), TEXT("player-b"),
+            HoldDecision(Shooting), HoldAlias(Shooting))})
+    {
+        Attempts.Reset();
+        const int32 Status = Bad.IsEmpty() ? 0 : Bad == Schema ? 400 : 200;
+        if (!TestTrue(TEXT("Lost responses and mismatched successes preserve the exact command, without auto-retry"),
+            Bad != Receipt && Access::Respond(Client.Get(), Status, Bad) && State.LastHttpStatus == Status &&
+            State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+            !Client->CanRefresh() && !Client->BeginPlayerHandoff() && NoActions(State) &&
+            !Client->DeclineStratagem(*Offer) && Attempts.IsEmpty() && !State.bDisplayDeclineSnapshot &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestTrue(TEXT("Only explicit reconciliation sends the same player command"),
+            Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    }
+    Attempts.Reset();
+    if (!TestTrue(TEXT("One matching receipt requests B's fresh projection"),
+        Access::Respond(Client.Get(), 200, Receipt) && !State.bUnknown && State.bLastCommandAccepted &&
+        State.bLastCommandCommitted && State.AcceptedActionCount == 1 && State.SessionRevision == 74 &&
+        Access::PendingBody(Client.Get()).IsEmpty() && Attempts.Num() == 1 && !Attempts[0].bMutation &&
+        !Attempts[0].bAdministrator && Attempts[0].Path.EndsWith(TEXT("/projection")) && NoActions(State))) { return false; }
+
+    TSharedPtr<FJsonObject> Changed;
+    if (!Wire::ParseObject(Next, Changed, Error)) { return false; }
+    const auto View = Changed->GetObjectField(TEXT("projection"));
+    const auto Model = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(TEXT("army-beta:scout-redeploy-unit:1"));
+    Model->GetObjectField(TEXT("pose"))->SetNumberField(TEXT("facing_degrees"), 179);
+    FString Turned;
+    FJsonSerializer::Serialize(Changed.ToSharedRef(), TJsonWriterFactory<>::Create(&Turned));
+    Model->GetObjectField(TEXT("pose"))->SetNumberField(TEXT("facing_degrees"), 180);
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())});
+    FString Spent;
+    FJsonSerializer::Serialize(Changed.ToSharedRef(), TJsonWriterFactory<>::Create(&Spent));
+    for (const auto& Bad : {Turned, Spent, Next.Replace(Hash, Rules), Next.Replace(HoldAlias(Shooting), HoldAlias(Reaction)),
+        Next.Replace(TEXT("bring_it_down"), TEXT("assassination")),
+        Next.Replace(TEXT("command_points"), TEXT("missing_points")),
+        Next.Replace(TEXT("public_stratagem_use_records"), TEXT("missing_uses")),
+        Next.Replace(TEXT("skipped_unit_ids"), TEXT("skipped")),
+        Next.Replace(TEXT("shooting_phase_complete"), TEXT("other")),
+        Next.Replace(TEXT("CORE Deep Strike Unit"), TEXT("other")),
+        Next.Replace(TEXT("reference_id"), TEXT("other_ref")),
+        HoldView(*this, Control, 74, Reaction, true).Replace(HoldAlias(Reaction), HoldAlias(Shooting))})
+    {
+        if (!TestTrue(TEXT("A stale or inconsistent refresh cannot restore B's accepted reaction"),
+            Bad != Next && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() && State.bLastCommandAccepted &&
+            NoActions(State) && !State.BattleTurn && State.Models.IsEmpty() && !Client->CanBeginPlayerHandoff() &&
+            !Client->DeclineStratagem(*Offer))) { return false; }
+        Client->Refresh();
+    }
+    if (!TestTrue(TEXT("B receives a read-only view of A's first Shooting choice"),
+        Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true) && State.AcceptedActionCount == 1))
+    { return false; }
+    Client->Refresh();
+    if (!TestTrue(TEXT("Refresh leaves the same choice open"),
+        NoActions(State) && Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true) &&
+        Client->BeginPlayerHandoff() && NoActions(State) && !State.BattleTurn && State.Models.IsEmpty() &&
+        !State.PublicPoints && State.MissionSummary.IsEmpty() && !State.bLastCommandHasOutcome)) { return false; }
+    Client->ContinuePlayerHandoff();
+    const auto A = HoldView(*this, Control, 112, Shooting).Replace(HoldAlias(Shooting), ARequest);
+    if (!TestTrue(TEXT("Ready uses A's independent metadata, hash, alias and revision"),
+        Access::Respond(Client.Get(), 200, HoldMetadata(Control, 112, Shooting, false)
+            .Replace(HoldAlias(Shooting), ARequest).Replace(Hash, Rules)) &&
+        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false) &&
+        State.ProjectionRevision == 112 && !State.bLastCommandHasOutcome)) { return false; }
+    Client->Refresh();
+    if (!TestTrue(TEXT("A can refresh without gaining Shooting authority"),
+        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false))) { return false; }
+    Attempts.Reset();
+    for (const TCHAR* Id : {MoveDeep, MoveScouts, TEXT("complete_shooting_phase"), TEXT("decline_stratagem_window")})
+    { Client->SubmitOption(Id); }
+    TestTrue(TEXT("No Shooting selection, completion or old decline"),
+        !Client->DeclineStratagem(*Offer) && Attempts.IsEmpty() && NoActions(State));
+    Client->Shutdown();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedOverwatchGuards495Test,
+    "Warhammer.LiveCore.Unit.Profile.FixedOverwatchGuards495", CreationFlags)
+bool FLiveCoreFixedOverwatchGuards495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    constexpr auto Reaction = EHold::Overwatch;
+    const auto B = HoldView(*this, Control, 61, Reaction, true);
+    for (const bool bOtherPair : {true, false})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
+        if (!TestTrue(TEXT("Open B's checkpoint"),
+            Access::Respond(Client.Get(), 200, HoldMetadata(Control, 61, Reaction, true)) &&
+            Access::Respond(Client.Get(), 200, bOtherPair ? B.Replace(TEXT("bring_it_down"), TEXT("assassination")) : B)))
+        { return false; }
+        Attempts.Reset();
+        if (bOtherPair)
+        {
+            Client->SubmitOption(TEXT("decline_stratagem_window"));
+            if (!TestTrue(TEXT("Other Fixed pairs retain the read-only stop"),
+                NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete &&
+                State.BattleTurn && State.Error.IsEmpty() && Attempts.IsEmpty())) { return false; }
+            Client->Shutdown();
+            continue;
+        }
+        const auto Offer = State.Overwatch;
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        if (!TestTrue(TEXT("Send one current decline"),
+            OverwatchBoundary(State, true) && Client->DeclineStratagem(*Offer) &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49)))
+        { return false; }
+        // An uncommitted outcome can retain B's original waiting status and unchanged checkpoint.
+        const auto Original = Access::PendingBody(Client.Get());
+        TSharedPtr<FJsonObject> Outcome;
+        if (!Wire::ParseObject(SetupReceipt(Control, Command.CommandId, true, 61, TEXT("player-b"), TEXT("player-b"),
+            HoldDecision(Reaction), HoldAlias(Reaction)), Outcome, Error)) { return false; }
+        Outcome->SetBoolField(TEXT("accepted"), false);
+        Outcome->SetBoolField(TEXT("committed"), false);
+        Outcome->SetStringField(TEXT("outcome_code"), TEXT("proposal_invalid"));
+        const auto Range = Outcome->GetObjectField(TEXT("event_range"));
+        Range->SetStringField(TEXT("from_cursor"), Range->GetStringField(TEXT("to_cursor")));
+        FString Rejection, WrongRules;
+        FJsonSerializer::Serialize(Outcome.ToSharedRef(), TJsonWriterFactory<>::Create(&Rejection));
+        Outcome->GetObjectField(TEXT("session"))->SetStringField(TEXT("ruleset_descriptor_hash"), Hash);
+        FJsonSerializer::Serialize(Outcome.ToSharedRef(), TJsonWriterFactory<>::Create(&WrongRules));
+        const FString Bare422 = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+            "error":{"code":"proposal_invalid","message":"Submitted proposal was invalid."}})");
+        // Even a repeated bare 422 must not enter the deployment editor's recovery path.
+        for (const auto& Bad : {Bare422, Bare422, WrongRules})
+        {
+            Attempts.Reset();
+            if (!TestTrue(TEXT("An unbound 422 or wrong ruleset leaves the original decline unresolved"),
+                Access::Respond(Client.Get(), 422, Bad) && State.LastHttpStatus == 422 && State.bUnknown &&
+                State.bCanReconcile && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+                State.SessionRevision == 61 && State.Error.Contains(TEXT("HTTP 422")) &&
+                State.Error.Contains(Bad == Bare422 ? TEXT("proposal_invalid") : TEXT("different ruleset")) &&
+                !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && NoActions(State) && Attempts.IsEmpty() &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Explicit reconciliation resends only the original player command"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+        }
+        if (!TestTrue(TEXT("A bound refusal remains an HTTP 422 with no accepted action"),
+            Access::Respond(Client.Get(), 422, Rejection) && State.LastHttpStatus == 422 && State.bLastCommandHasOutcome &&
+            !State.bLastCommandAccepted && !State.bLastCommandCommitted && State.AcceptedActionCount == 0 &&
+            !State.bUnknown && !State.bCanReconcile && State.Status.Contains(TEXT("Fire Overwatch")) &&
+            State.Status.Contains(TEXT("Close and reopen the client")) && !Client->ReturnToStartBinding() &&
+            State.SessionRevision == 61 && State.Error.Contains(TEXT("proposal_invalid")) && NoActions(State))) { return false; }
+        Client->ReconcileUnknown();
+        Client->Refresh();
+        TestTrue(TEXT("No automatic continuation, replay or second response"),
+            !Client->BeginPlayerHandoff() && !Client->DeclineStratagem(*Offer) && Attempts.Num() == 1);
         Client->Shutdown();
     }
     return true;
