@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 785, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 786, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-shooting-type-495.md#dedicated-setup-tests).
-- [ ] **P5-SCOUT-TYPE495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline as B. Choose A’s Scouts and Normal Shooting and check the remaining unit.
-- [ ] **P5-SCOUT-TYPE495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Decline as B and repeat the shooting choices. Verify both histories, host survival and owner cleanup.
+- [x] **P5-SCOUT-TYPE495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline as B. Choose A’s Scouts and Normal Shooting and check the remaining unit.
+- [x] **P5-SCOUT-TYPE495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Decline as B and repeat the shooting choices. Verify both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p5-scout-shooting-type-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players take Fixed Assassination and Bring It Down. These games cover Scout selection and Normal Shooting without attacks. A declaration and follow-up shots, the remaining unit and Linux verification are outside this check.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,016,536,838 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scouttype495\30ae58e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-TYPE495-V1 and P5-SCOUT-TYPE495-V2 passed](evidence/2026-12-23-p5scouttype495-visible.json) using Computer Use from 2026-12-23 17:39:38 to 2026-12-23 17:48:32 UTC. Codex launched the Windows x64 copy built from `30ae58e` at checkpoint `4a38e39` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s Scout move, including the recorded detour rejection and correction in V1. The package opened as A with Deep Strike and the reserve vehicle still to select. Both player histories passed verification. V1 passed. After holding the vehicle and Deep Strike, B declined Fire Overwatch for free. A could skip both units or select the Scouts. Show on board highlighted all five without submitting. Core accepted the selection and Normal Shooting with HTTP 200. Only A could submit either choice. Both refreshed views and histories confirmed the remaining Deep Strike decision, no attacks, 13 placed and one in reserve. V2 passed. A held Deep Strike before the reserve vehicle. B declined once without spending CP. A highlighted all five Scouts, inspected the first Scout at (1, 44), selected them and chose Normal Shooting. All seven submissions returned HTTP 200. B had no shooting controls. After handoff and refresh, the only remaining shooter was Deep Strike. Both histories confirmed no attacks, five moved Scouts, eight unchanged placements, the vehicle in reserve, both Fixed pairs, 1 CP and 0 VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 69 screenshots. No owner retest is required.
 
 ## P4-MIXED-NORMAL495 — Move A’s Scouts and hold the other two units with mixed missions
 
