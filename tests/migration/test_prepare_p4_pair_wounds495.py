@@ -26,7 +26,7 @@ def defender(value, field=None):
         return [defender(item) for item in value]
     if isinstance(value, dict):
         return {key: defender(item, key) for key, item in value.items()}
-    if value == A and field != "active_player_id":
+    if value == A and field not in ("active_player_id", "acting_player_id"):
         return B
     if value == "attack_sequence.wound":
         return "attack_sequence.save.armour"
@@ -289,7 +289,8 @@ class PairWounds495(unittest.TestCase):
             paid, = (o for o in window["legal_actions"] if o["action_kind"] == "reroll")
             for row, change in (
                 (view, dict(active_player_id=B)), (meta["lifecycle_status"], dict(actor_id=A)),
-                (pending, dict(actor_id=A)), (window, dict(eligible_player_ids=[A])),
+                (pending, dict(actor_id=A)), (window, dict(acting_player_id=B)),
+                (window, dict(eligible_player_ids=[A])), (window, dict(priority_order=[A])),
                 (window["timing_window"], dict(active_player_id=B)), (paid, dict(controller_id=A)),
                 (paid, dict(target_ids=[prior.SCOUT])), (paid, dict(cost=[])),
                 (use["payload"]["target_binding"], dict(target_player_id=A)),

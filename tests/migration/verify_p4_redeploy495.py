@@ -2116,7 +2116,8 @@ def scout_die_offer(take, unique, turn, event, catalog_id, authorities, *, actor
     timing = dict(turn, window_id=key, descriptor=descriptor, trigger_event_id=event["event_id"])
     expected = dict(window_id=key, timing_window=timing, state_hash=window["state_hash"],
                     sequence_number=asked["sequence_number"] - 1, revision=1, anchor_event_ids=[event["event_id"]],
-                    acting_player_id=actor, eligible_player_ids=[actor], priority_order=[actor], legal_actions=window["legal_actions"],
+                    acting_player_id=turn["active_player_id"], eligible_player_ids=[actor], priority_order=[actor],
+                    legal_actions=window["legal_actions"],
                     default_action_id=DECLINE, closes_on="all_players_pass_current_revision",
                     metadata=dict(phase="shooting", roll_type=target["roll_type"], roll_id=target["roll_id"]))
     body = dict(finite=True, submission_family="opportunity_window", opportunity_window_id=key,
