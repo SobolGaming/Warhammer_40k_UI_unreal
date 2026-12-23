@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SKIP495** covers [Skip both shooters as A on Core 49.5.0](../development/p5-end-shooting-495.md).
+**P5-SKIP495** in [PR #195](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/195) covers [Skip both shooters as A on Core 49.5.0](../development/p5-end-shooting-495.md). [2118 automated checks](evidence/2026-12-23-p5skip495-native.json) passed.
 
 **P5-OW495** in [PR #194](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/194) covers [Decline Fire Overwatch as B on Core 49.5.0](../development/p5-overwatch-decline-495.md). [2115 automated checks](evidence/2026-12-23-p5ow495-native.json) and [both screen checks](evidence/2026-12-23-p5ow495-visible.json) passed.
 
