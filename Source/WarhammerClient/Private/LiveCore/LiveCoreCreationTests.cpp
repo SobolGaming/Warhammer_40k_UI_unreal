@@ -6493,6 +6493,32 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
                 (bReveal || (State.Models.Num() == 13 && State.UnplacedModelCount == 1)) &&
                 (bActorB != bViewerB ? NoActions(State) : State.HasAvailableOption(Option))))
             { return false; }
+            if (Step == ESetupView::PrebattleB)
+            {
+                const auto Other = PairProjection(DeploymentProjection(Control, !bViewerB, 57, Step, true));
+                const TCHAR* Target = bViewerB ? TEXT("player-a") : TEXT("player-b");
+                const auto Meta = Identity(Control.Active).Replace(TEXT("player-a"), Target);
+                TSharedPtr<FJsonObject> Swapped;
+                if (!Wire::ParseObject(Other, Swapped, Error)) { return false; }
+                const auto Changed = Swapped->GetObjectField(TEXT("projection"));
+                Changed->GetArrayField(TEXT("public_secondary_mission_choices"))[0]->AsObject()->SetArrayField(
+                    TEXT("fixed_mission_ids"), {MakeShared<FJsonValueString>(TEXT("bring_it_down")),
+                        MakeShared<FJsonValueString>(TEXT("cleanse"))});
+                Changed->SetArrayField(TEXT("public_secondary_mission_card_states"), {
+                    FixedCard(TEXT("player-a"), TEXT("bring-it-down")), FixedCard(TEXT("player-a"), TEXT("cleanse")),
+                    FixedCard(TEXT("player-b"), TEXT("assassination")), FixedCard(TEXT("player-b"), TEXT("bring-it-down"))});
+                if (!Client->BeginPlayerHandoff()) { return false; }
+                Client->ContinuePlayerHandoff();
+                if (!TestTrue(TEXT("A coherent change to a whole Fixed hand is rejected across setup viewers"),
+                    Access::Respond(Client.Get(), 200, Meta) && Access::Respond(Client.Get(), 200, DrawJson(Swapped)) &&
+                    State.Error.Contains(TEXT("revealed secondary mission choices changed")) &&
+                    DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+                Client->ContinuePlayerHandoff();
+                if (!TestTrue(TEXT("Ready accepts the original choices on a fresh delivery"),
+                    Access::Respond(Client.Get(), 200, Meta) && Access::Respond(Client.Get(), 200, Other) &&
+                    State.Error.IsEmpty() && State.OpeningChoices && State.Models.Num() == 13 &&
+                    (bViewerB ? NoActions(State) : State.HasAvailableOption(PrebattleId)))) { return false; }
+            }
             Client->Shutdown();
         }
         for (const auto Step : {EHold::FirstUnit, EHold::VehicleAction, EHold::Overwatch})
@@ -6560,13 +6586,6 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
             Client->SubmitOption(TEXT("decline_stratagem_window"));
             if (!TestTrue(TEXT("No stale, waiting or reaction controls can dispatch"), Attempts.IsEmpty())) { return false; }
             State.FixedMovementOffer = Current;
-            if (!bViewerB && !bStop)
-            {
-                if (!CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, 105,
-                    Step == EHold::FirstUnit ? MoveScouts : HoldScouts, TEXT("Movement")) ||
-                    !TestTrue(TEXT("Refresh restores the same offered step after a refusal"),
-                        Access::Respond(Client.Get(), 200, Valid) && State.FixedMovementOffer)) { return false; }
-            }
             if (!TestTrue(TEXT("Clear the board before the first Fixed handoff"),
                 Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
             const auto Different = bStop ? EHold::FirstUnit : Step == EHold::FirstUnit ? EHold::Pair : EHold::DeepAction;
@@ -6586,6 +6605,10 @@ bool FLiveCoreFixedPairViews495Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, HoldMetadata(Control, 162, Step, !bViewerB)) &&
                 Access::Respond(Client.Get(), 200, PairView(*this, Control, 162, Step, !bViewerB)) &&
                 PairBoard(State, !bViewerB, bStop))) { return false; }
+            // A verified refusal ends play in this session. Exercise it last,
+            // after the first handoff from B has established A's own offer.
+            if (bViewerB && !bStop && !CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, 162,
+                Step == EHold::FirstUnit ? MoveScouts : HoldScouts, TEXT("Movement"))) { return false; }
             Client->Shutdown();
         }
     }
