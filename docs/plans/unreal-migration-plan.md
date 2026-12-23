@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 777, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 778, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-PAIR-END495 — Play the remaining turns without firing and verify the final result
+
+[PR #208](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/208) merged at 2026-12-23 14:08:27 UTC as `efd5bfc126b9411c64e6a03bbc1b711a1078ba49`. Branch `codex/p5-fixed-result-495` starts there. Extend [the vehicle arrival](../development/p4-vehicle-arrival-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md) through the result of a game in which neither player fires. Keep 49.3.0 as default and preserve other preview routes.
+
+### Implementation
+
+- [ ] After the vehicle arrives, let the opposing player decline Fire Overwatch and the active player skip all issued shooters. In later turns allow separate unit selection and Remain Stationary for each eligible unit. Require a new issued offer for every action. Keep the vehicle on the board and reject changed poses, cards, actor, inventory or unsupported decisions. Preserve exact-command reconciliation, refresh, handoff and reopening.
+- [ ] Confirm both players see the final score and outcome from Core, with no unanswered decision or residual controls. Verify a handoff and reopen the completed game. Retain the 14 placements, four Fixed cards and the verified public ledgers.
+- [ ] Verify both histories at each Fire Overwatch, before the last End Shooting and at game completion. Keep each viewer’s private events in memory. Require an uninterrupted sequence of exact choices and Core’s terminal state. A disposable public API probe previously completed a stationary opening through the 0–0 draw in 75 decisions. The moved-board client runs below have separate acceptance checks.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-result-495.md#dedicated-setup-tests). Play both deployment orders to completion in the Editor and retain the two mixed controls.
+- [ ] **P5-PAIR-END495-V1 — Play the turns after arrival.** [Open the Scouts-first game](../development/p5-fixed-result-495.md#p5-pair-end495-v1--play-the-turns-after-arrival). Decline B’s reaction, skip A’s three shooters, play B’s turn and hold A’s three units in round three. Check both views through B’s next Fire Overwatch.
+- [ ] **P5-PAIR-END495-V2 — Inspect the completed game.** [Open the Deep Strike first game](../development/p5-fixed-result-495.md#p5-pair-end495-v2--inspect-the-completed-game). Play B’s last turn. Verify the terminal response and draw in both views, refresh and reopen. Check the final histories and owner shutdown.
+
+Codex performs both bounded visible checks. Retain the package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. This route uses stationary actions after arrival, free declines and End Shooting. Attacks, paid reactions, other mission combinations, different scoring outcomes and Linux verification remain open.
 
 ## P4-PAIR-ARRIVAL495 — Place A’s vehicle from Strategic Reserves in round two
 
