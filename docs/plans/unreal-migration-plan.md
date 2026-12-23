@@ -1,12 +1,52 @@
 # Unreal client migration and development plan
 
-**Revision 735, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 738, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SKIP495 — End Shooting and reach B’s Tactical draw on Core 49.5.0
+
+[PR #194](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/194) merged at 2026-12-23 00:53:36 UTC as `2cb2c4e5ffc7453c7d26f996d38d837de46efc40`. Branch `codex/p5-end-shooting-495` starts there. Build on the [Fire Overwatch decline](../development/p5-overwatch-decline-495.md) and the [49.5.0 preview](../development/p10-core495-runtime.md). Keep the default 49.3.0 contract, opt-in 49.4.0 and A’s 49.5.0 Tactical stop intact.
+
+### Core compatibility correction
+
+Candidate `16a253c` passed both source reviews, offline checks, packaging and launch tests. Its first live Editor game failed at End Shooting with HTTP 409. A chose Fixed Bring It Down and Cleanse. No Cleanse action was started. A matching disposable game returned `session_contract_rejected` and both player views stayed unchanged. With A on Fixed Assassination and Bring It Down, a fresh game advanced to B’s draw. See [Core issue #886](https://github.com/SobolGaming/Warhammer_40k_AI/issues/886). Keep the same acceptance target and use this second pair for new games. Do not substitute a mission in an existing game. These preliminary runs do not count toward acceptance.
+
+### Implementation
+
+- [x] For A on Fixed Assassination and Bring It Down against Tactical B, allow B’s free Overwatch decline and offer End Shooting only to A. Retain the read-only Shooting stop and explain the HTTP 409 limitation for the previous Cleanse pair. Test both pairs and keep other Fixed pairs out of this route. Show that one submission skips both the Deep Strike and Scout units. Keep the vehicle in reserve. Require Core’s full matching inventory. Do not select a shooter.
+- [x] Use the current finite option, reconcile an uncertain response only with the same command and clear stale controls across refresh and handoff. Let Core advance through the remaining phases. Resolve the two PR #194 review suggestions in this transition. Enforce the same player visibility flags on accepted and rejected Core 49.5.0 receipts as on player metadata. Keep handoff errors accurate when the phase changes.
+- [x] Verify both players’ histories through B’s round-one Command phase. Check the same 13 poses and one reserve, 2 CP and 0 VP each and B’s unanswered two-card Tactical draw.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-end-shooting-495.md#dedicated-setup-tests).
+- [x] **P5-SKIP495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-end-shooting-495.md#p5-skip495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. After B declines Fire Overwatch, end Shooting as A and inspect both views. Verify normal shutdown.
+- [x] **P5-SKIP495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-end-shooting-495.md#p5-skip495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the skipped units before ending Shooting as A. Verify both histories through B’s Tactical draw. Check service survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p5-end-shooting-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-end-shooting-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Assassination and Bring It Down. B uses Tactical. Unit selection for firing, drawing cards and Linux verification remain open.
+
+### Windows verification
+
+[PR #195](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/195) uses runtime `df8b2ecd88edb32342d7843d16055f3d5856728f` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both deployment orders for each assignment of Fixed and Tactical missions. Each started from creation, checked the placement rejection and replay, corrected deployment and verified private handoffs. Two games reached A’s unanswered Tactical draw. Two games covered both deployment orders and both orders of A’s remaining units after holding the Scouts on Fixed missions. In both games B declined Fire Overwatch. A explicitly ended Shooting without firing. B reached Command with the Tactical draw unanswered and 2 CP and 0 VP each. All 13 poses and the reserve stayed unchanged. Review of `8ed26db` found two gaps. End Shooting now rejects a refusal for a different ruleset and a next request already accepted by this viewer. Both retain the original command for reconciliation. The initial build passed offline, unit, camera, packaged Resources and four launcher runs. Review of `16a253c` passed. Its first Editor game failed with HTTP 409 on Fixed Cleanse. The new criteria preserve that stop and use A’s issued Assassination and Bring It Down pair to test completion. Codex verified [all 2118 automated checks and both independent reviews](evidence/2026-12-23-p5skip495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,014,440,710 bytes. The executable SHA-256 is `2c123db32b5ed0334a9d83301181f45d728549cdebc6fb18d7831c2f14dc1529`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-end-shooting-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5skip495\df8b2ec\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-SKIP495-V1 and P5-SKIP495-V2 passed](evidence/2026-12-23-p5skip495-visible.json) using Computer Use from 2026-12-23 01:43:47 to 2026-12-23 02:04:34 UTC. Codex launched the Windows x64 copy built from `df8b2ec` at checkpoint `9790fdd` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. A prior run closed normally at B’s unanswered Overwatch to stay inside ten minutes. Its final history check failed at that earlier stage as expected. Its 62 captures are separate. Both passing games used fresh deployments. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. V1 deployed Scouts first. A held Scouts, the vehicle and then Deep Strike. Only B could decline Fire Overwatch. Only A could end Shooting and the button listed Deep Strike and Scouts. After the handoffs, refreshes and twelve HTTP 200 submissions, both histories confirmed one free decline, both skipped units, automatic Charge and Fight completion and B’s unanswered two-card Tactical draw. Both views showed round-one Command for B with 2 CP and 0 VP each, all 13 placements unchanged and one vehicle in reserve. V2 deployed Deep Strike first. A held Scouts, Deep Strike and then the vehicle. All twelve submissions returned HTTP 200. B alone declined for free and only A could end Shooting after the handoff and refresh. The same two units skipped firing. Both histories confirmed the movement order and the same transition to B’s unanswered Tactical draw with the board, reserve and scores matching the expected state. Each Editor deployment included a rejected placement and an exact replay of that HTTP 422. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 145 screenshots. No owner retest is required.
 
 ## P5-OW495 — Decline Fire Overwatch and open Shooting on Core 49.5.0
 

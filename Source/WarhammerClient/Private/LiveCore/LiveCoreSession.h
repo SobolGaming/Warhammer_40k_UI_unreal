@@ -54,7 +54,7 @@ struct FLiveCoreOption
     bool bRequiresScoutDefence = false;
     TOptional<FLiveCoreReserveFigures> ReserveFigures = {};
     bool bShowShootingUnitId = false;
-    // Only the verified 49.4 completion carries these IDs. This never gives it board focus.
+    // Only a verified Shooting completion carries these IDs. This never gives it board focus.
     TArray<FString> SkippedShootingUnitIds = {};
     TSharedPtr<const FLiveCoreReserveMovement> ReserveMovement = {};
     bool bRequiresPunishment = false;
@@ -1007,7 +1007,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     RedeploymentComplete,
     PrebattleComplete,
     FixedMovementComplete,
-    FixedShooting
+    FixedShooting,
+    FixedShootingComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1141,6 +1142,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> RedeployOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> PrebattleOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedMovementOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> FixedShootingOffer;
     bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 opening read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;

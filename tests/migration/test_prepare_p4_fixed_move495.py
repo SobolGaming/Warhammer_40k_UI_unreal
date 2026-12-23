@@ -53,7 +53,7 @@ def command_end(add, viewer):
     if viewer == A:
         checkpoint = dict(COMMAND, schema_version="primary-mission-boundary-checkpoint-v1", player_id=A,
                           active_primary_marker_jsons=[], boundary_kind="primary_scoring_commit",
-                          active_secondary_mission_ids=["bring-it-down", "cleanse"])
+                          active_secondary_mission_ids=["assassination", "bring-it-down"])
         add("primary_scoring_commit_checkpoint_recorded", dict(scoring_player_id=A, scoring_boundary_kind="ordinary",
             objective_control_record_id="control", checkpoint=checkpoint))
     add("battle_phase_completed", dict(TURN, completed_phase="command", next_phase="movement",
@@ -109,10 +109,10 @@ def replies(viewer, count, deep_first=False):
             dict(player_id=A, force_disposition_id="take-and-hold", primary_mission_id="primary-immovable-object"),
             dict(player_id=B, force_disposition_id="purge-the-foe", primary_mission_id="primary-unstoppable-force")])
     choices = view["public_secondary_mission_choices"]
-    choices.reverse()
-    choices[0]["player_id"], choices[1]["player_id"] = A, B
-    for card in view["public_secondary_mission_card_states"]:
-        card["player_id"] = A
+    choices[0].update(mode="fixed", fixed_mission_ids=["assassination", "bring_it_down"])
+    choices[1].update(mode="tactical", fixed_mission_ids=[])
+    for card, key in zip(view["public_secondary_mission_card_states"], ("assassination", "bring-it-down"), strict=True):
+        card.update(player_id=A, secondary_mission_id=key)
     if count == 0:
         return meta, data, delta
     events = delta["events"]
@@ -195,6 +195,26 @@ class FixedMove495(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 probe.verify(self.saved, 4, fixed=True)
 
+    def test_fixed_pairs_are_ordered_and_specific_to_each_owner(self):
+        for viewer in (A, B):
+            for fixed, fixture, owner, missions, cards in (
+                    (True, replies, 0, ["bring_it_down", "cleanse"], ["bring-it-down", "cleanse"]),
+                    (False, prior.replies, 1, ["assassination", "bring_it_down"], ["assassination", "bring-it-down"])):
+                self.responses[viewer] = fixture(viewer, 0)
+                choice = self.responses[viewer][1]["projection"]["public_secondary_mission_choices"][owner]
+                for pair in (missions, choice["fixed_mission_ids"][::-1]):
+                    with patch.dict(choice, fixed_mission_ids=pair), self.assertRaisesRegex(
+                            SystemExit, "unexpected public missions"):
+                        probe.snapshot(SESSION, viewer, 0, fixed=fixed)
+                self.responses[viewer] = fixture(viewer, 4)
+                view = self.responses[viewer][1]["projection"]
+                active = view["public_secondary_mission_card_states"]
+                swapped = [dict(row, secondary_mission_id=key) for row, key in zip(active, cards, strict=True)]
+                for rows in (swapped, active[::-1]):
+                    with patch.dict(view, public_secondary_mission_card_states=rows), self.assertRaisesRegex(
+                            SystemExit, "unexpected active cards"):
+                        probe.snapshot(SESSION, viewer, 4, fixed=fixed)
+
     def test_stops_are_distinct(self):
         for actual in STOPS:
             self.stage(actual)
@@ -267,7 +287,8 @@ class FixedMove495(unittest.TestCase):
 
     def test_scoring_checkpoint_is_a_only(self):
         for change in (dict(player_id=B), dict(active_secondary_mission_card_jsons=[]),
-                       dict(active_secondary_mission_ids=[])):
+                       dict(active_secondary_mission_ids=[]),
+                       dict(active_secondary_mission_ids=["bring-it-down", "cleanse"])):
             self.stage(4)
             self.responses[A][2]["events"][37]["payload"]["checkpoint"].update(change)
             with self.assertRaises(SystemExit):
