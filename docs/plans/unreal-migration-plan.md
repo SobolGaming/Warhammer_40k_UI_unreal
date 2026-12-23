@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 743, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 744, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and the [dedicated Editor games](../development/p5-tactical-draw-a-495.md#dedicated-setup-tests).
-- [ ] **P5-ADRAW495-V1 — Draw after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v1--draw-after-scouts-deploy-first). Verify the exclusive draw control and unchanged offer through refresh and handoff. Draw once, compare visible cards and leave the follow-up pending.
-- [ ] **P5-ADRAW495-V2 — Draw after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v2--draw-after-deep-strike-deploys-first). Verify both histories and control visibility. Check points, board, pending decision and host survival through normal shutdown.
+- [x] **P5-ADRAW495-V1 — Draw after Scouts deploy first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v1--draw-after-scouts-deploy-first). Verify the exclusive draw control and unchanged offer through refresh and handoff. Draw once, compare visible cards and leave the follow-up pending.
+- [x] **P5-ADRAW495-V2 — Draw after Deep Strike deploys first.** [Attach as A](../development/p5-tactical-draw-a-495.md#p5-adraw495-v2--draw-after-deep-strike-deploys-first). Verify both histories and control visibility. Check points, board, pending decision and host survival through normal shutdown.
 
 Use [a fresh Editor deployment](../development/p5-tactical-draw-a-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed follow-ups, private evidence and cleanup before merge. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Tactical and B uses Fixed Bring It Down and Cleanse. Only the observed draws receive live coverage. Other pairings, responses after drawing and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,014,814,982 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5drawa495\8aa566a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ADRAW495-V1 and P5-ADRAW495-V2 passed](evidence/2026-12-23-p5drawa495-visible.json) using Computer Use from 2026-12-23 06:23:26 to 2026-12-23 06:28:46 UTC. Codex launched the Windows x64 copy built from `8aa566a` at checkpoint `094c3b4` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. A private test helper submitted the previously verified public commands through V1 step 11 or V2 step 6 for A’s draw and checked both histories. The packaged test opened each game as A before the draw. Both player histories passed verification. V1 deployed Scouts first. Only A could draw. HTTP 200 advanced A from revision 75 to 78 and B from 69 to 71. Both views showed Assassination and Forward Position after refresh and handoff. B kept the Fixed pair and saw no private follow-up controls. V2 deployed Deep Strike first. Only A could draw. HTTP 200 advanced A from revision 75 to 78 and B from 69 to 71. A Grievous Blow and Outflank remained visible on both sides through refresh and handoff, without revealing a private choice to B. Both games retained 13 placements, one reserve, 1 CP and 0 VP each. Neither game advanced past the next decision. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 35 screenshots. No owner retest is required.
 
 ## P5-DRAW495 — Draw two Tactical missions for B on Core 49.5.0
 

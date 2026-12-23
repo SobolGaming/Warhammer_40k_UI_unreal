@@ -1,0 +1,193 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cac7b814c7f2b34469f8cea1c31dd4da73b6f33c",
+  "criteria": "8db4dd17e630fb9c045a0262a719a19d0e009afe",
+  "runtimeSource": "8aa566a2182c0ca1b0352d0c2d22695170ccb001",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1014814982,
+    "executableSha256": "cc6c9c3b3c3fe2e521b3d4f1eb666db045be679480b6a2675783048c7d220d46",
+    "inventory": {
+      "privatePath": ".local/development/p5drawa495-outside-copy.json",
+      "sha256": "a844568738695e88c41f7672d12333fc4a3a48db5ca53a8b4baefea6372f280b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5drawa495-package-result.json",
+      "sha256": "e1a7aedf8a75784be740791c57fe81b3298d29e85f0cb54576251cebeb916345"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "094c3b46f58e2d04b9de6d44c480fc5465539d68",
+  "captures": {
+    "count": 35,
+    "index": {
+      "privatePath": ".local/development/p5drawa495-visible-captures/index.json",
+      "sha256": "9d0558f7a20aaf6a7627a6a495d164db38a4f2505ecac7b2e45d41c63ce74115"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.SecondADeepDeployment495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T062151Z-b93f430e9f174dc28f1c98102742fc47/report/index.json",
+      "sha256": "71207fa9730bd19b033f696c05ac66ca33b13457caa9ab606a28cc35b0026fa5"
+    },
+    "successCommands": 16,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5drawa495-separate-one/verify.json",
+      "sha256": "44421f27684a53ef0c7cee58f2e16b56c76ab2f646d40be6ca8e98b93837a3c8"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5drawa495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T062151Z-b93f430e9f174dc28f1c98102742fc47/stderr.log",
+      "sha256": "aa2bc131c76f34453a6309193bbe6e103dc2c74543f325e6e8aef55b212a2302"
+    },
+    "probes": {
+      "probe-after-a": {
+        "privatePath": ".local/development/p5drawa495-separate-one/probe-after-a.json",
+        "sha256": "4b145eb585a20481efc1203a16f1e3f37e4b64a86f7245119e3eaa50772902c0"
+      },
+      "probe-after-prebattle-a": {
+        "privatePath": ".local/development/p5drawa495-separate-one/probe-after-prebattle-a.json",
+        "sha256": "4f35c2c6782cdec6a2116aaf099c800ab0a8bf648060356f357bf4ab3f0375ce"
+      },
+      "probe-verify-prebattle": {
+        "privatePath": ".local/development/p5drawa495-separate-one/probe-verify-prebattle.json",
+        "sha256": "3455abd0bf015b2ee6e22b6a4a20ac3b4f68d2d54e0dde3bd37863099bea540a"
+      },
+      "probe-verify": {
+        "privatePath": ".local/development/p5drawa495-separate-one/probe-verify.json",
+        "sha256": "abd2aa5c5fa9ab55bca314a5a98f528eaa0aaf33b7b812671fca065f0a277a56"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p5drawa495-visible-20261223T062326Z-0aec100e914b414da8188df45f198389/result.json",
+      "sha256": "cacb09b65cc0a8e115b9c7599bea4693f35808d9305ebee6ef230ac6957a8b26"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T062151Z-b93f430e9f174dc28f1c98102742fc47/receipt.json",
+      "sha256": "a16671ec15f5485a3cac31eec39b7f896df0361b014488963981a07b5ecfd59b"
+    },
+    "log": {
+      "privatePath": ".local/development/p5drawa495-visible-20261223T062326Z-0aec100e914b414da8188df45f198389/native.log",
+      "sha256": "05437b3aa8df120166f28b2916cf3b64e617361e003feae69f9b6874200fd870"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T06:23:26.4553919Z",
+      "finishedUtc": "2026-12-23T06:24:50.9248469Z",
+      "gameLifetimeSeconds": 82.2392919,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.SecondAScoutDeployment495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T062506Z-27ccb3b66eeb4759b1c24a0812ed8336/report/index.json",
+      "sha256": "c05fb00abb2e5f33428e39538b1aa51c589e502daf742291fe8933c3c8909ac5"
+    },
+    "successCommands": 16,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5drawa495-separate-two/verify.json",
+      "sha256": "d05a16d7e11ebd4eb147d7413cdbdbc0e6e55c6fb4f8c958f331b43be7e28d28"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5drawa495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T062506Z-27ccb3b66eeb4759b1c24a0812ed8336/stderr.log",
+      "sha256": "9bb3d8bf6ba2a54903f884fe83c2b766579a2fce150183c37da73e326e4257d3"
+    },
+    "probes": {
+      "probe-after-a": {
+        "privatePath": ".local/development/p5drawa495-separate-two/probe-after-a.json",
+        "sha256": "02ff263fa03ff370c083af9bc82288b71fdbdea08a5db59ffa73b6eea66fdc12"
+      },
+      "probe-after-prebattle-a": {
+        "privatePath": ".local/development/p5drawa495-separate-two/probe-after-prebattle-a.json",
+        "sha256": "359cc749975f75f6636edd6d53d6491b1da705188ad71ba61bb33efa52f0fad2"
+      },
+      "probe-verify-prebattle": {
+        "privatePath": ".local/development/p5drawa495-separate-two/probe-verify-prebattle.json",
+        "sha256": "90430dbac822613b3eb720578aea71e44bda3b61f9fd8bac3e72fea198eb26ad"
+      },
+      "probe-verify": {
+        "privatePath": ".local/development/p5drawa495-separate-two/probe-verify.json",
+        "sha256": "b36e32f08b38c83841f7cadd2e18b6001d0d917750902111f80a91e381735cbf"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p5drawa495-visible-20261223T062717Z-770b9a72f82b42498d04d7bdab42b7d4/result.json",
+      "sha256": "d7b4514504a9248ef8236e1dae35dabd39eaf1207a975d0eb37eeba496f172ba"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T062506Z-27ccb3b66eeb4759b1c24a0812ed8336/receipt.json",
+      "sha256": "c254f39ea432d034b6c26d8d0f2bc64be0708513fd1973fa62b3cb73ae2be410"
+    },
+    "log": {
+      "privatePath": ".local/development/p5drawa495-visible-20261223T062717Z-770b9a72f82b42498d04d7bdab42b7d4/native.log",
+      "sha256": "249b198e48d2c8d1af553bdd6a71d038c8c6ee1140653adc64f4383119a08b24"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T06:27:17.6526013Z",
+      "finishedUtc": "2026-12-23T06:28:46.9664172Z",
+      "gameLifetimeSeconds": 87.109587,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "hostStartup": {
+    "helper": {
+      "privatePath": ".local/development/ending-draft/fixture495/Start-FixtureServer.ps1",
+      "sha256": "a3c6e927b585c7d7f6501488a914a6e962d13c94df26debd1caab03eb98e1a45"
+    },
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "3391e2cd9e5b5854b306c3062c2130ae01c2cc558eebdc5f11b7a7824a48b8ec"
+    },
+    "note": "The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged."
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/fixture495/prep-draw/prepare.py",
+    "sha256": "4111e24e10f4d55ea428508e4b7285e39f92a1162822135538e489bbaec488b4"
+  },
+  "P5-ADRAW495-V1": "V1 deployed Scouts first. Only A could draw. HTTP 200 advanced A from revision 75 to 78 and B from 69 to 71. Both views showed Assassination and Forward Position after refresh and handoff. B kept the Fixed pair and saw no private follow-up controls.",
+  "P5-ADRAW495-V2": "V2 deployed Deep Strike first. Only A could draw. HTTP 200 advanced A from revision 75 to 78 and B from 69 to 71. A Grievous Blow and Outflank remained visible on both sides through refresh and handoff, without revealing a private choice to B. Both games retained 13 placements, one reserve, 1 CP and 0 VP each. Neither game advanced past the next decision.",
+  "limits": "Windows x64 on opt-in Core 49.5.0. A uses Tactical and B uses Fixed Bring It Down and Cleanse. Only the observed draws receive live coverage. Other pairings, responses after drawing and Linux verification remain open."
+}
