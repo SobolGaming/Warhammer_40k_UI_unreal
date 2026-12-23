@@ -330,18 +330,28 @@ runpy.run_path(launcher, run_name='__main__')
             }
         }
         if ($receipt.server -and ('WH_CORE_RUNTIME_VERIFIED ' + $expectedBuild) -cin $lines -and ("Serving Phase 18M reference contract at http://127.0.0.1:$Port") -cin $lines) {
+            # A cold catalog can take several seconds. Keep the first request
+            # and every retry inside the same Managed readiness budget.
+            $remainingMs = [Math]::Floor($ReadinessSeconds * 1000 - $clock.Elapsed.TotalMilliseconds)
+            if ($remainingMs -le 0) { break }
             try {
-                $health = Test-Catalog $Endpoint ([Math]::Min(3, [Math]::Max(0.1, $ReadinessSeconds - $clock.Elapsed.TotalSeconds)))
+                $health = Test-Catalog $Endpoint ([Math]::Min(15.0, $remainingMs / 1000.0))
             } catch { $healthFailure = $_.Exception.Message; $health = $null }
             if ($health) {
                 if ($launcher.HasExited) { throw 'Core launcher exited during readiness.' }
+                if ($clock.Elapsed.TotalSeconds -ge $ReadinessSeconds) {
+                    $healthFailure = 'Catalog response arrived at or after the readiness deadline.'
+                    break
+                }
                 $receipt.status = 'READY'; $receipt['health'] = $health; $receipt['readyUtc'] = [DateTime]::UtcNow.ToString('o')
                 Write-Receipt $receiptPath $receipt
                 [pscustomobject]@{ mode = 'Managed'; status = 'READY'; owned = $true; endpoint = $Endpoint.AbsoluteUri; pid = $receipt.server.pid; receiptPath = $receiptPath }
                 return
             }
         }
-        Start-Sleep -Milliseconds 100
+        $remainingMs = [Math]::Floor($ReadinessSeconds * 1000 - $clock.Elapsed.TotalMilliseconds)
+        if ($remainingMs -le 0) { break }
+        Start-Sleep -Milliseconds ([Math]::Min(100.0, $remainingMs))
     }
     throw ('Core readiness exceeded ' + $ReadinessSeconds + ' seconds. ' + $healthFailure)
 } catch {

@@ -145,6 +145,67 @@ try {
     Test-ExecutableObservation @('missing') 2 'unavailable' -Budget 33
     Test-ExecutableObservation @('late') 0 'unavailable'
 
+    # Exercise the actual Managed readiness loop with a retained synthetic
+    # identity. No host log, process lookup, HTTP request or sleep is needed.
+    $tail = @($mainTry[0].Body.Statements | Select-Object -Last 3)
+    Assert-True ($tail[0].Extent.Text.StartsWith('$healthFailure = ') -and
+        $tail[1] -is [Management.Automation.Language.WhileStatementAst] -and
+        $tail[2] -is [Management.Automation.Language.ThrowStatementAst]) 'Unexpected Managed readiness loop'
+    $script:readinessBody = [scriptblock]::Create(($tail | ForEach-Object { $_.Extent.Text }) -join "`n")
+    function Test-ManagedReadiness([int]$ReadinessSeconds, [int]$ElapsedMs, [double[]]$ExpectedTimeouts,
+        [int]$FirstProbeMs = 0, [int]$ExpectedSleepMs = 0, [int]$LogReadMs = 0,
+        [switch]$FailFirst, [switch]$MissingBind, [switch]$Timeout) {
+        $clock = [pscustomobject]@{ Elapsed = [TimeSpan]::FromMilliseconds($ElapsedMs) }
+        $observed = [pscustomobject]@{ Timeouts = @(); SleepMs = 0; Writes = @() }
+        $launcher = New-InertProcess 4301 $true
+        $server = New-InertProcess 4302 $true
+        $receipt = [ordered]@{ status = 'STARTING'; server = @{ pid = $server.Id } }
+        $receiptPath = Join-Path $scratch 'inert-ready.json'
+        $shutdown = Join-Path $scratch ('shutdown-' + [guid]::NewGuid().ToString('N'))
+        $global:WarhammerCoreStartupProbe = [pscustomobject]@{ Events = [Collections.Generic.List[string]]::new() }
+        $Endpoint = [uri]'http://127.0.0.1:8765/'; $Port = 8765; $stdout = 'inert'; $expectedBuild = 'synthetic'
+        function Read-StartupLog {
+            $clock.Elapsed += [TimeSpan]::FromMilliseconds($LogReadMs)
+            if ($MissingBind) { return 'WH_CORE_RUNTIME_VERIFIED synthetic' }
+            return "WH_CORE_RUNTIME_VERIFIED synthetic`nServing Phase 18M reference contract at http://127.0.0.1:8765"
+        }
+        function Test-Catalog([uri]$Base, [double]$TimeoutSeconds) {
+            $observed.Timeouts += $TimeoutSeconds
+            if ($observed.Timeouts.Count -eq 1) {
+                $clock.Elapsed += [TimeSpan]::FromMilliseconds($FirstProbeMs)
+                if ($FailFirst) { throw [TimeoutException]::new('Synthetic catalog timeout') }
+            }
+            return @{ httpStatus = 200; authenticated = $true }
+        }
+        function Start-Sleep([int]$Milliseconds) {
+            Assert-True ($Milliseconds -gt 0 -and $Milliseconds -le 100) 'Unexpected retry delay'
+            $observed.SleepMs += $Milliseconds
+            $clock.Elapsed += [TimeSpan]::FromMilliseconds($Milliseconds)
+        }
+        function Write-Receipt([string]$Path, $Value) { $observed.Writes += $Value.status }
+        $result = $null; $caught = $null
+        try {
+            try { $result = & $script:readinessBody }
+            catch { . $script:failureBody }
+        } catch { $caught = $_ }
+        Assert-True (($observed.Timeouts -join ',') -ceq ($ExpectedTimeouts -join ',')) "Unexpected Managed timeouts: $($observed.Timeouts)"
+        Assert-True ($observed.SleepMs -eq $ExpectedSleepMs) 'Retry sleep exceeded or lost its budget'
+        if ($Timeout) {
+            Assert-True (!$result -and $caught -and $caught.Exception.Message.StartsWith('Core readiness exceeded ')) 'Expected Managed deadline failure'
+            Assert-True (($observed.Writes -join ',') -ceq 'START_FAILED_CLEANED' -and $launcher.HasExited -and $server.HasExited) 'Late readiness or missed owned cleanup'
+        } else {
+            Assert-True (!$caught -and $result.status -ceq 'READY' -and $result.owned -and ($observed.Writes -join ',') -ceq 'READY') "Expected one Managed success ($caught)"
+        }
+        $script:caseCount++
+    }
+    Test-ManagedReadiness 60 1000 @(15) -FirstProbeMs 6500
+    Test-ManagedReadiness 5 4975 @(0.025)
+    Test-ManagedReadiness 20 0 @(15, 4.9) -FirstProbeMs 15000 -FailFirst -ExpectedSleepMs 100
+    Test-ManagedReadiness 5 4700 @(0.3) -FirstProbeMs 275 -FailFirst -ExpectedSleepMs 25 -Timeout
+    Test-ManagedReadiness 5 4900 @(0.1) -FirstProbeMs 100 -Timeout
+    Test-ManagedReadiness 5 4900 @() -LogReadMs 101 -Timeout
+    Test-ManagedReadiness 5 4990 @() -MissingBind -ExpectedSleepMs 10 -Timeout
+
     function Invoke-InertStartupFault([bool]$IdentityFails, [bool]$Graceful, [bool]$WithServer, [bool]$HasLauncher = $true, [bool]$CleanupFails = $false) {
         $global:WarhammerCoreStartupProbe = [pscustomobject]@{ IdentityFails = $IdentityFails; ReceiptCalls = 0; Events = [Collections.Generic.List[string]]::new() }
         # These replace only the identity/persistence seams. The actual receipt
