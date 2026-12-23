@@ -17,7 +17,13 @@ declines once, use --verify-fixed-ow at A's unanswered Shooting selection.
 After A ends Shooting once, use --verify-fixed-skip before B draws any cards.
 At that same offer, use --prepare-fixed-draw with a NEW private receipt.
 After B draws once, leave the next decision unanswered and use
---verify-fixed-draw with the new receipt. These modes never answer a request.
+--verify-fixed-draw with the new receipt.
+
+After either draw check, explicitly keep the cards, resolve any remaining
+mission choices and decline both New Orders and end-of-Command replacement.
+Leave the Tactical player's first Movement request unanswered. Reuse the draw
+receipt for --verify-keep (A Tactical) or --verify-fixed-keep (B Tactical).
+These modes never answer a request.
 """
 
 import getpass
@@ -48,6 +54,12 @@ SELECT, NEXT = "select_redeploy_unit", "select_prebattle_action"
 PASS = "complete_redeploys"
 DRAW = "draw_tactical_secondary_missions"
 SHUFFLE = "tactical_secondary_when_drawn_shuffled"
+STRONGHOLD = "defend-stronghold"
+OPTIONAL = {"a-grievous-blow", "behind-enemy-lines", "bring-it-down", "forward-position"}
+GUARD_OBJECTIVES = tuple(LAYOUT + "-" + suffix for suffix in (
+    "attacker-home-01", "central-01", "central-02", "defender-home-01", "expansion-01", "expansion-02"))
+REPLACE = "replace_tactical_secondary_mission"
+PROCEDURE = "gw-11e-warhammer-event-companion-v1-1-2026-07:secondary:tactical-procedure"
 WHEN_DRAWN, BEACON, GUARD = ("resolve_tactical_secondary_when_drawn", "select_beacon_unit",
                              "select_burden_of_trust_guard")
 TEMPT, ORDERS, HIDDEN = "select_tempting_target_objective", "use_stratagem", "hidden_decision"
@@ -184,9 +196,9 @@ def draw_offer(request, game, interaction, actor):
             "wrong draw confirmation")
 
 
-def movement_offer(request, game, groups, index, selections):
+def movement_offer(request, game, groups, index, selections, *, owner=A):
     key = request["request_id"]
-    payload = dict(game_id=game, active_player_id=A, battle_round=1, phase="movement", source_rule_id=RULE)
+    payload = dict(game_id=game, active_player_id=owner, battle_round=1, phase="movement", source_rule_id=RULE)
     action = index in ACTION_STOPS
     if action:
         unit = selections[-1]
@@ -206,11 +218,13 @@ def movement_offer(request, game, groups, index, selections):
             ]
         options.append(dict(option_id=HOLD, label="Remain Stationary", payload=hold))
     else:
-        labels = {DEEP: "CORE Deep Strike Unit", SCOUT[A]: "CORE Intercessor-like Infantry", VEHICLE: "CORE Vehicle Monster"}
+        movers = MOVERS if owner == A else (SCOUT[B],)
+        labels = {DEEP: "CORE Deep Strike Unit", SCOUT[owner]: "CORE Intercessor-like Infantry",
+                  VEHICLE: "CORE Vehicle Monster"}
         options = [dict(option_id=u, label=labels[u], payload=dict(
             unit_instance_id=u, component_unit_instance_ids=[u], model_instance_ids=groups[u],
-            unit_location="strategic_reserves" if u == VEHICLE else "battlefield")) for u in MOVERS if u not in selections]
-    expected = dict(request_id=key, decision_type=ACTION if action else UNIT, actor_id=A,
+            unit_location="strategic_reserves" if u == VEHICLE else "battlefield")) for u in movers if u not in selections]
+    expected = dict(request_id=key, decision_type=ACTION if action else UNIT, actor_id=owner,
                     payload=payload, options=options)
     require(re.fullmatch("view-request-" + fresh.SHA, key) and digest(request) == digest(expected),
             "wrong Movement offer, membership or action")
@@ -295,7 +309,7 @@ def shooting_offer(request, game):
     return options[-1]
 
 
-def snapshot(session, viewer, index, *, fixed=False, draw=False):
+def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
     scope = dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
@@ -316,7 +330,7 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False):
     shooting = fixed and index == 11
     moving = fixed and 4 <= index <= 10
     reaction = moving and index == 10
-    phase = "shooting" if shooting else "movement" if moving else "command" if battle else None
+    phase = "shooting" if shooting else "movement" if moving or keep else "command" if battle else None
     scout = index in (2, 3)
     stage = "battle" if battle else "setup"
     step = None if battle else PREBATTLE if scout else REDEPLOY
@@ -374,6 +388,25 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False):
                                     view["mission_setup"], fixed_cards])
     if after_draw:
         tactical = public[:2] if active == A else public[2:]
+        if keep:
+            # Bind the final card payloads to this player's own history below.
+            row["hand"] = tactical
+            row["active"] = {card["secondary_mission_id"]: card["source_result_id"] for card in tactical}
+            require(len(row["active"]) == 2 and list(row["active"]) == sorted(row["active"])
+                    and STRONGHOLD not in row["active"], "unexpected final Tactical cards")
+            options = movement_offer(request, game, groups, 4, [], owner=active)
+            fixed_interaction(pending["interaction"], [], list(options), False)
+            status = dict(stage="battle", status_kind="waiting_for_decision", decision_type=UNIT, actor_id=active,
+                          pending_request_id=request["request_id"], message=None, payload=None)
+            refs = [dict(reference_kind="decision_option", reference_id=unit) for unit in options]
+            interaction = dict(request_id=request["request_id"], selected_or_acting_entity_ids=[],
+                               legal_candidate_refs=refs, measurement_overlays=[], path_overlays=[])
+            require(digest(meta["lifecycle_status"]) == digest(status)
+                    and digest(pending) == digest(dict(request, schema_version="decision-request-view-v6-viewer-identities",
+                                                      interaction=pending["interaction"], is_parameterized=False))
+                    and digest(view["battlefield_view"]["interaction"]) == digest(interaction),
+                    "wrong first Movement offer or waiting view")
+            return row, request, groups
         row["active"] = active_cards(tactical, viewer, active)
         row["resolved"] = {card["secondary_mission_id"] for card in tactical if card["selection_payload"] is not None}
         followup_offer(meta["lifecycle_status"], view, row["active"], row["resolved"])
@@ -428,13 +461,17 @@ def active_cards(cards, viewer, owner):
         if viewer == owner and card["selection_payload"] is not None:
             # Core can mark an ineligible option resolved before asking for input.
             require(key in ("cleanse", "plunder"), "unexpected owner selection")
-            expected["selection_payload"] = dict(tempting_objective_id=None, beacon_unit_instance_id=None,
-                guarded_objective_unit_ids=[], resolved_guard_objective_ids=[], when_drawn_resolved=True,
-                guard_selection_battle_round=None, resolved_objective_control_record_ids=[])
+            expected["selection_payload"] = selection()
         require(digest(card) == digest(expected), "unexpected active card or selection data")
         active[key] = source
     require(len(active) == 2 and list(active) == sorted(active), "duplicate or unordered Tactical cards")
     return active
+
+
+def selection():
+    return dict(tempting_objective_id=None, beacon_unit_instance_id=None, guarded_objective_unit_ids=[],
+                resolved_guard_objective_ids=[], when_drawn_resolved=True, guard_selection_battle_round=None,
+                resolved_objective_control_record_ids=[])
 
 
 def new_orders_catalog(request):
@@ -479,7 +516,7 @@ def new_orders_offer(request, turn, active):
     return dict(stratagem_context=context, finite=True), options
 
 
-def mission_offer(request, turn, active):
+def mission_offer(request, turn, active, *, objective=GUARD_OBJECTIVES[0], assigned=()):
     kind, card = request["decision_type"], request["payload"]["secondary_mission_id"]
     require(card in active, "follow-up does not match active cards")
     payload = dict(turn, secondary_mission_id=card, secret=kind != TEMPT)
@@ -495,11 +532,11 @@ def mission_offer(request, turn, active):
         rows = [("beacon:" + unit, "Beacon " + unit, dict(unit_instance_id=unit)) for unit in units]
     elif kind == GUARD:
         require(card == "burden-of-trust", "wrong private mission")
-        obj = LAYOUT + "-attacker-home-01"
+        obj = objective
         payload["objective_id"] = obj
         rows = [("skip:" + obj, "Skip " + obj, dict(skip=True))]
         rows.extend((f"guard:{obj}:{unit}", f"Guard {obj} with {unit}", dict(skip=False, unit_instance_id=unit))
-                    for unit in units)
+                    for unit in units if unit not in assigned)
     else:
         discard = card in ("a-grievous-blow", "bring-it-down")
         require(kind == WHEN_DRAWN and (discard or card in ("behind-enemy-lines", "forward-position")
@@ -524,7 +561,7 @@ def followup_offer(status, view, active, resolved):
     if viewer == owner:
         # On the stationary Standard fixture these cards have an outstanding
         # choice before New Orders. Only the owner can inspect the private one.
-        optional = {"a-grievous-blow", "behind-enemy-lines", "bring-it-down", "forward-position"}
+        optional = OPTIONAL.copy()
         if set(active) == {"cleanse", "plunder"}:
             optional.update(active)
         missions = {"a-tempting-target": TEMPT, "beacon": BEACON, "burden-of-trust": GUARD}
@@ -612,7 +649,7 @@ def command_start(take, turn, ledgers):
                         dict(phase, timing="command_step_after_cp_before_battle_shock")), "wrong Command step")
 
 
-def scoring_checkpoint(take, phase, record):
+def scoring_checkpoint(take, phase, record, *, cards):
     scoring = take("primary_scoring_commit_checkpoint_recorded")
     checkpoint = scoring["checkpoint"]
     private = {"active_secondary_mission_card_jsons", "completed_mission_action_state_jsons",
@@ -620,25 +657,31 @@ def scoring_checkpoint(take, phase, record):
     require(matches(scoring, dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
                     objective_control_record_id=record)) and private.isdisjoint(checkpoint)
             and fields(checkpoint, dict(phase, schema_version="primary-mission-boundary-checkpoint-v1", player_id=A,
-                       boundary_kind="primary_scoring_commit", active_secondary_mission_ids=FIXED_CARDS[A],
+                       boundary_kind="primary_scoring_commit", active_secondary_mission_ids=cards,
                        active_primary_marker_jsons=[])), "wrong player or private scoring checkpoint")
+
+
+def battle_shock(take, phase):
+    owner = phase["active_player_id"]
+    candidates = []
+    units = ((DEEP, 3, None), (SCOUT[A], 5, None), (VEHICLE, 1, 12)) if owner == A else ((SCOUT[B], 5, None),)
+    for unit, size, wounds in units:
+        strength = dict(player_id=owner, unit_instance_id=unit, starting_model_count=size, current_model_count=size,
+                        single_model_starting_wounds=wounds, single_model_wounds_remaining=wounds,
+                        is_below_starting_strength=False, is_at_half_strength=False, is_below_half_strength=False)
+        candidates.append(dict(unit_instance_id=unit, component_unit_instance_ids=[unit], is_battle_shocked=False,
+                               eligibility_reasons=[], forced_test_applications=[], below_half_strength_context=strength))
+    snapshot = dict(phase, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=candidates)
+    done = dict(phase, battle_shock_test_count=0, battle_shock_results=[], completed_battle_shock_test_request_ids=[])
+    require(digest(take("battle_shock_step_snapshot_created")) == digest(snapshot)
+            and digest(take("battle_shock_step_completed")) == digest(done),
+            "unexpected Battle-shock inventory or test")
 
 
 def command_end(take, unique, game, viewer):
     turn = dict(game_id=game, active_player_id=A, battle_round=1)
     phase = dict(turn, phase="command")
-    candidates = []
-    for unit, size, wounds in ((DEEP, 3, None), (SCOUT[A], 5, None), (VEHICLE, 1, 12)):
-        strength = dict(player_id=A, unit_instance_id=unit, starting_model_count=size, current_model_count=size,
-                        single_model_starting_wounds=wounds, single_model_wounds_remaining=wounds,
-                        is_below_starting_strength=False, is_at_half_strength=False, is_below_half_strength=False)
-        candidates.append(dict(unit_instance_id=unit, component_unit_instance_ids=[unit], is_battle_shocked=False,
-                               eligibility_reasons=[], forced_test_applications=[], below_half_strength_context=strength))
-    require(matches(take("battle_shock_step_snapshot_created"), dict(phase, battle_shock_phase_start_unit_ids=[],
-                    battle_shock_candidate_inventory=candidates))
-            and matches(take("battle_shock_step_completed"), dict(phase, battle_shock_test_count=0,
-                        battle_shock_results=[], completed_battle_shock_test_request_ids=[])),
-            "unexpected Battle-shock inventory or test")
+    battle_shock(take, phase)
 
     def window(trigger, name):
         opened = take("timing_window_opened")
@@ -663,7 +706,7 @@ def command_end(take, unique, game, viewer):
             record_ids=[record], source_rule_id=CONTROL)), "wrong objective control")
     window("end_phase", "command")
     if viewer == A:
-        scoring_checkpoint(take, phase, record)
+        scoring_checkpoint(take, phase, record, cards=FIXED_CARDS[A])
     require(matches(take("battle_phase_completed"), dict(turn, completed_phase="command", next_phase="movement",
                     phase_body_status="command_phase_complete")), "wrong phase transition")
     window("start_phase", "movement")
@@ -835,7 +878,7 @@ def after_shooting(take, unique, game, viewer, request, current, groups):
             control = end_control(take, unique, game, "fight")
             opened = open_window(take, unique, turn, "end_turn")
             if viewer == A:
-                scoring_checkpoint(take, dict(turn, phase="fight"), control)
+                scoring_checkpoint(take, dict(turn, phase="fight"), control, cards=FIXED_CARDS[A])
             require(digest(take("timing_window_resolved")) == digest(opened), "wrong turn resolution")
             second_turn_start(take, unique, following, current, groups)
             turn = following
@@ -882,7 +925,8 @@ def viewer_stream(session, old, current, lengths):
     stream = iter(enumerate(events, old["revision"] + 1))
 
     def take(kind):
-        number, event = next(stream)
+        number, event = next(stream, (None, None))
+        require(event is not None, "incomplete visible history")
         unique(event["event_id"], "event")
         require(set(event) == {"sequence_number", "event_id", "event_type", "payload"}
                 and type(event["sequence_number"]) is int and event["sequence_number"] == number
@@ -1038,10 +1082,8 @@ def verify(saved, count, *, fixed=False):
     require(orders[A] == orders[B], "players disagree on the Movement order")
 
 
-def draw_history(session, old, row, pending, owner):
-    viewer, active, kind = old["viewer"], row["active"], pending["decision_type"]
-    # Only the owner sees a mandatory shuffle and a private follow-up request.
-    lengths = (3, 4) if viewer == owner else (2,) if kind == HIDDEN else (3,)
+def draw_start(session, old, row, owner, lengths):
+    viewer, active = old["viewer"], row["active"]
     stream, take, unique = viewer_stream(session, old, row, lengths)
     record = take("decision_recorded")
     request, source = record["request"], record["result"]["result_id"]
@@ -1061,7 +1103,7 @@ def draw_history(session, old, row, pending, owner):
     require(len(initial) == 2 and digest(drawn) == digest(dict(turn, draw_count=2,
             secondary_mission_card_states=list(initial.values()))), "wrong Tactical draw or source")
 
-    removed = "defend-stronghold"
+    removed, change = STRONGHOLD, None
     replacement = set(active) - set(initial)
     if replacement:
         require(len(replacement) == 1 and set(initial) - set(active) == {removed}, "unexpected card replacement")
@@ -1071,8 +1113,18 @@ def draw_history(session, old, row, pending, owner):
             change = dict(turn, active_player_id=owner, action="shuffle", hidden=True, mandatory=True,
                           result_id=active[new], secondary_mission_id=removed, secondary_mission_card_state=initial[removed],
                           drawn_secondary_mission_card_states=[tactical_card(new, active[new], owner)])
-            require(digest(take(SHUFFLE)) == digest(change), "unbound automatic card change")
     require(all(active[key] == source for key in active if key in initial), "wrong retained card source")
+    return stream, take, unique, turn, initial, change
+
+
+def draw_history(session, old, row, pending, owner):
+    viewer, active, kind = old["viewer"], row["active"], pending["decision_type"]
+    # Only the owner sees a mandatory shuffle and a private follow-up request.
+    lengths = (3, 4) if viewer == owner else (2,) if kind == HIDDEN else (3,)
+    stream, take, unique, _, initial, change = draw_start(session, old, row, owner, lengths)
+    removed = STRONGHOLD
+    if change:
+        require(digest(take(SHUFFLE)) == digest(change), "unbound automatic card change")
     if kind != HIDDEN:
         unique(pending["request_id"], "request")
         if kind == ORDERS:
@@ -1097,17 +1149,179 @@ def draw_history(session, old, row, pending, owner):
     return tuple(initial), tuple(active), kind if kind in (ORDERS, TEMPT) else HIDDEN
 
 
-def verify_draw(saved, *, fixed=True):
+def recorded_answer(take, unique, request, actor, kind, payload, options, *, required=None):
+    key = request["request_id"]
+    unique(key, "request")
+    expected = dict(request_id=key, actor_id=actor, decision_type=kind, payload=payload, options=options)
+    require(digest(request) == digest(expected), "wrong issued Command request")
+    record = take("decision_recorded")
+    result = record["result"]
+    unique(record["record_id"], "record")
+    unique(result["result_id"], "result")
+    chosen = result["selected_option_id"]
+    offered = {option["option_id"]: option["payload"] for option in options}
+    require(chosen in offered and (required is None or chosen == required), "unexpected Command answer")
+    expected_result = dict(result_id=result["result_id"], request_id=key, selected_option_id=chosen,
+                           actor_id=actor, decision_type=kind, payload=offered[chosen])
+    require(digest(record) == digest(dict(record_id=record["record_id"], request=request, result=expected_result)),
+            "answer did not match this player's offer")
+    return result
+
+
+def kept_choices(take, unique, turn, active, initial, change, viewer):
+    owner = turn["player_id"]
+    opponent = B if owner == A else A
+    cards = {key: tactical_card(key, source, owner) for key, source in active.items()}
+
+    def mission(key, kind, event, *, objective=None, assigned=()):
+        request = take("decision_requested")
+        require(request["decision_type"] == kind and request["payload"]["secondary_mission_id"] == key,
+                "wrong mission setup order")
+        actor = opponent if kind == TEMPT else owner
+        payload, options = mission_offer(request, turn, active, objective=objective, assigned=assigned)
+        result = recorded_answer(take, unique, request, actor, kind, payload, options,
+                                 required="keep:" + key if kind == WHEN_DRAWN else None)
+        chosen = result["payload"]
+        state = cards[key]
+        details = dict(turn, active_player_id=owner, secondary_mission_id=key, hidden=kind != TEMPT,
+                       result_id=result["result_id"], secondary_mission_card_state=state)
+        # Keep records the original card. Other effects contain the updated selection.
+        resolved = state["selection_payload"] or selection()
+        if kind == WHEN_DRAWN:
+            details["action"] = "keep"
+        else:
+            if kind == TEMPT:
+                resolved["tempting_objective_id"] = chosen["objective_id"]
+            elif kind == BEACON:
+                resolved["beacon_unit_instance_id"] = chosen["unit_instance_id"]
+            else:
+                resolved["guard_selection_battle_round"] = 1
+                resolved["resolved_guard_objective_ids"].append(objective)
+                if not chosen["skip"]:
+                    resolved["guarded_objective_unit_ids"].append([objective, chosen["unit_instance_id"]])
+            state["selection_payload"] = resolved
+        require(digest(take(event)) == digest(details), "wrong mission choice effect")
+        state["selection_payload"] = resolved
+        return resolved
+
+    def when_drawn(key):
+        auto_cleanse = key == "cleanse" and set(initial) == {"cleanse", STRONGHOLD}
+        if key in OPTIONAL or (set(active) == {"cleanse", "plunder"} and not auto_cleanse):
+            mission(key, WHEN_DRAWN, "tactical_secondary_when_drawn_kept")
+        elif key in ("cleanse", "plunder"):
+            cards[key]["selection_payload"] = selection()
+
+    # Hidden work contributes no events to the opponent's cursor. The owner
+    # can have an earlier Keep before Core shuffles Defend Stronghold. A lone
+    # Cleanse can also auto-resolve before the shuffle introduces Plunder.
+    if viewer == owner:
+        earlier = {key for key in initial if key < STRONGHOLD} if change else set()
+        for key in sorted(earlier):
+            when_drawn(key)
+        if change:
+            require(digest(take(SHUFFLE)) == digest(change), "wrong mandatory shuffle")
+        for key in active:
+            if key not in earlier:
+                when_drawn(key)
+
+    objective = None
+    if "a-tempting-target" in active:
+        chosen = mission("a-tempting-target", TEMPT, "tempting_target_objective_selected")
+        objective = chosen["tempting_objective_id"]
+    if viewer == owner:
+        if "beacon" in active:
+            mission("beacon", BEACON, "beacon_unit_selected")
+        if "burden-of-trust" in active:
+            assigned = set()
+            for marker in GUARD_OBJECTIVES:
+                chosen = mission("burden-of-trust", GUARD, "burden_of_trust_guard_selected",
+                                 objective=marker, assigned=assigned)
+                assigned = {unit for _, unit in chosen["guarded_objective_unit_ids"]}
+    # Even the public Tempting Target event leaves the selection field
+    # redacted in the opponent's final card projection.
+    projected = [dict(card, hidden=False, selection_payload=card["selection_payload"] if viewer == owner else None)
+                 for card in cards.values()]
+    return projected, objective
+
+
+def free_declines(take, unique, turn, active):
+    owner = turn["player_id"]
+    request = take("decision_requested")
+    require(request["decision_type"] == ORDERS, "missing New Orders")
+    payload, options = new_orders_offer(request, turn, active)
+    context = payload["stratagem_context"]
+    unique(context["timing_window_id"], "window")
+    unique(new_orders_catalog(request)["record_id"], "record")
+    result = recorded_answer(take, unique, request, owner, ORDERS, payload, options, required=DECLINE)
+    declined = dict(context, request_id=request["request_id"], result_id=result["result_id"], decision_type=ORDERS)
+    require(digest(take("stratagem_window_declined")) == digest(declined), "wrong New Orders decline")
+
+    phase = dict(game_id=turn["game_id"], battle_round=1, active_player_id=owner, phase="command")
+    battle_shock(take, phase)
+    window = take("timing_window_opened")
+    key = window["timing_window"]["window_id"]
+    unique(key, "window")
+    prefix = f"timing-window:{turn['game_id']}:round-01:turn:{owner}"
+    descriptor = dict(descriptor_id=prefix + ":phase:command:abilities:descriptor",
+                      phase="command", trigger_kind="during_phase", metadata=None, source_step="command_abilities",
+                      source_rule_id="rule:08:08.04:1")
+    timing = dict(phase, window_id=key, trigger_event_id=None, descriptor=descriptor)
+    require(digest(window) == digest(dict(timing_window=timing, resolution_order=[]))
+            == digest(take("timing_window_resolved")), "wrong Command abilities timing")
+
+    request = take("decision_requested")
+    decline = "decline_tactical_secondary_replacement"
+    end = dict(turn, active_player_id=owner, timing="end_of_command_phase")
+    common = dict(end, replacement_source_id=PROCEDURE, replacement_cost_cp=1,
+                  replacement_discard_count=1, replacement_draw_count=1)
+    payload = dict(common, legal_secondary_mission_ids=list(active), replacement_used=False)
+    options = [dict(option_id=decline, label="Decline tactical secondary replacement", payload=common)]
+    options.extend(dict(option_id="replace:" + key, label="Replace " + key,
+                        payload=dict(common, secondary_mission_id=key)) for key in active)
+    recorded_answer(take, unique, request, owner, REPLACE, payload, options, required=decline)
+    require(digest(take("tactical_secondary_replacement_declined")) == digest(dict(end, source_id=PROCEDURE)),
+            "wrong replacement decline")
+
+
+def keep_history(session, old, row, pending, owner):
+    # Twenty common events, up to seven three-event mission decisions,
+    # one mandatory shuffle and A's private Command scoring checkpoint.
+    stream, take, unique, turn, initial, change = draw_start(session, old, row, owner, range(20, 44))
+    viewer, active = old["viewer"], row["active"]
+    projected, objective = kept_choices(take, unique, turn, active, initial, change, viewer)
+    require(digest(row["hand"]) == digest(projected), "changed hand or leaked mission selection")
+    free_declines(take, unique, turn, active)
+
+    game = turn["game_id"]
+    scope = dict(game_id=game, battle_round=1, active_player_id=owner)
+    control = end_control(take, unique, game, "command")
+    opened = open_window(take, unique, scope, "end_phase", "command")
+    require(digest(take("timing_window_resolved")) == digest(opened), "wrong Command end")
+    # Unstoppable Force has no round-one Command scoring boundary.
+    if viewer == owner == A:
+        scoring_checkpoint(take, dict(scope, phase="command"), control, cards=list(active))
+    transition = dict(scope, completed_phase="command", next_phase="movement", phase_body_status="command_phase_complete")
+    require(digest(take("battle_phase_completed")) == digest(transition), "wrong Command completion")
+    start_window(take, unique, scope, "movement")
+    unique(pending["request_id"], "request")
+    require(digest(take("movement_phase_entered")) == digest(dict(scope, phase="movement"))
+            and digest(take("decision_requested")) == digest(pending) and next(stream, None) is None,
+            "wrong or answered Movement request")
+    return tuple(initial), tuple(active), objective
+
+
+def verify_draw(saved, *, fixed=True, keep=False):
     session, baseline = validate_receipt(saved, fixed=fixed, draw=True)
     observed = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
-        row, pending, _ = snapshot(session, viewer, 13 if fixed else 5, fixed=fixed, draw=True)
+        row, pending, _ = snapshot(session, viewer, 13 if fixed else 5, fixed=fixed, draw=True, keep=keep)
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[k] == old[k] for k in ("board", "rules", "source", "unchanged")),
                 "stale view or changed board, missions, turn or ledgers")
-        observed[viewer] = draw_history(session, old, row, pending, saved["draw_player"])
+        check = keep_history if keep else draw_history
+        observed[viewer] = check(session, old, row, pending, saved["draw_player"])
     require(observed[A] == observed[B], "players disagree on public draw or follow-up visibility")
 
 
@@ -1115,7 +1329,8 @@ def run(argv):
     try:
         prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
-        require(len(argv) == 2 and argv[0] in (*prepare_modes, *draw_modes, *STOPS, *FIXED_STOPS),
+        keep_modes = ("--verify-keep", "--verify-fixed-keep")
+        require(len(argv) == 2 and argv[0] in (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS),
                 "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -1134,10 +1349,16 @@ def run(argv):
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-            if argv[0] in draw_modes:
-                fixed = argv[0] == "--verify-fixed-draw"
-                verify_draw(json.loads(path.read_bytes()), fixed=fixed)
+            if argv[0] in (*draw_modes, *keep_modes):
+                fixed = argv[0] in ("--verify-fixed-draw", "--verify-fixed-keep")
+                keep = argv[0] in keep_modes
+                verify_draw(json.loads(path.read_bytes()), fixed=fixed, keep=keep)
                 actor, opponent, cp = ("B", "A", 2) if fixed else ("A", "B", 1)
+                if keep:
+                    print(f"PASS - both histories confirm one draw for {actor}, two retained Tactical cards, "
+                          f"{opponent}'s Fixed cards, both free declines, 13 unchanged poses, the reserved vehicle, "
+                          f"{cp} CP and 0 VP each and {actor}'s unanswered first Movement choice.")
+                    return
                 print(f"PASS - both histories confirm one draw for {actor}, two active Tactical cards, "
                       f"{opponent}'s Fixed cards, 13 unchanged poses, the reserved vehicle, "
                       f"{cp} CP and 0 VP each and no further answer.")

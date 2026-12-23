@@ -1013,7 +1013,9 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningNewOrders,
     OpeningTemptingTarget,
     OpeningPrivateChoice,
-    OpeningHiddenChoice
+    OpeningHiddenChoice,
+    OpeningReplacement,
+    OpeningCommandComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1151,6 +1153,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> FixedMovementOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedShootingOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningDrawOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> OpeningKeepOffer;
     bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 opening read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;
@@ -1563,6 +1566,7 @@ private:
         int64 Revision;
         FString Request, ProjectionHash, Ruleset, Digest;
         int32 MovementUnitCount = 0;
+        FString HiddenRemainder, ReplacementTitle;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
