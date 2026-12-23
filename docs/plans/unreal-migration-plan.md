@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 775, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 776, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A choose Ingress for the remaining vehicle. Verify the issued Strategic Reserves request and source before enabling the one-model placement editor. Keep the draft private during review, refresh and handoff. B cannot act.
-- [ ] On a recorded HTTP 422, show Core’s actual violation. Discard the failed draft. Require a fresh vehicle selection and a new Ingress offer before another placement. Preserve exact-command reconciliation for uncertain responses.
-- [ ] Confirm all 13 earlier positions and the vehicle’s accepted pose through both player histories. Require 14 placed, none in reserve, both Fixed pairs and 3 CP and 0 VP each. Stop at B’s unanswered Fire Overwatch.
+- [x] Let A choose Ingress for the remaining vehicle. Verify the issued Strategic Reserves request and source before enabling the one-model placement editor. Keep the draft private during review, refresh and handoff. B cannot act.
+- [x] On a recorded HTTP 422, show Core’s actual violation. Discard the failed draft. Require a fresh vehicle selection and a new Ingress offer before another placement. Preserve exact-command reconciliation for uncertain responses.
+- [x] Confirm all 13 earlier positions and the vehicle’s accepted pose through both player histories. Require 14 placed, none in reserve, both Fixed pairs and 3 CP and 0 VP each. Stop at B’s unanswered Fire Overwatch.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-vehicle-arrival-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-vehicle-arrival-495.md#dedicated-setup-tests).
 - [ ] **P4-PAIR-ARRIVAL495-V1 — Place the vehicle directly.** [Open the first game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v1--place-the-vehicle-directly). With Scouts deployed first, confirm the new offer, preview A’s vehicle, check B’s waiting view and place the vehicle at 7, 57 facing 0°. Verify both boards and the unanswered offer.
 - [ ] **P4-PAIR-ARRIVAL495-V2 — Correct an invalid arrival.** [Open the second game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v2--correct-an-invalid-arrival). With Deep Strike deployed first, submit 7, 55 facing 0°. Check the recorded HTTP 422, reselect the vehicle and choose Ingress again. Confirm 7, 57 facing 0°. Verify both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p4-vehicle-arrival-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. No Deep Strike arrival, paid reaction or continuation into Shooting. Linux execution remains untested.
+
+### Windows verification
+
+[PR #208](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/208) uses runtime `f42300ef4f265fb57a5bdd3705853186e77348f5` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In V1 Core recorded HTTP 422 for the Scout detour. The corrected move took five Scouts four inches toward higher X and the vehicle arrived on the first attempt. In V2 the Scouts moved one inch toward lower X directly. The third HTTP 422 in V2 was for the vehicle at 7, 55. The other two HTTP 422 responses in each game were the initial deployment refusal and its replay. In both games A held the two remaining units. Both players declined Fire Overwatch and skipped Shooting. B’s Scouts stayed in place. The round ended with five moved Scouts, eight unchanged placements and one reserve. A’s turn in round two opened with 3 CP and 0 VP each. A held the Scouts and Deep Strike and selected the vehicle. A used Ingress and placed it from Strategic Reserves. The second route first checked a recorded rejection, then selected the vehicle and Ingress again. Both games ended with 14 placed, no reserves and B’s Fire Overwatch unanswered. Codex verified [all 2243 automated checks and both independent reviews](evidence/2026-12-23-p4arrival495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,050,950 bytes. The executable SHA-256 is `3b8cea65511eb7a0fa1cd2af5393e753de42c35c7440596cf8ce538d13af5bb6`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-vehicle-arrival-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4arrival495\f42300e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-PAIR-SECOND495 — Play A’s second Movement phase up to the reserve vehicle
 
