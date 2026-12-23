@@ -1566,7 +1566,7 @@ private:
         int64 Revision;
         FString Request, ProjectionHash, Ruleset, Digest;
         int32 MovementUnitCount = 0;
-        FString HiddenRemainder, ReplacementTitle;
+        FString HiddenRemainder, ReplacementTitle, RetainedCards;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but

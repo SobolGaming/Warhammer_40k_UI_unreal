@@ -4421,12 +4421,12 @@ static FString DrawBoard(FAutomationTestBase& Test, const FControl& Control, int
 }
 
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
-    EDrawOwner Owner = EDrawOwner::B, bool bAfterTarget = false)
+    EDrawOwner Owner = EDrawOwner::B, bool bStandardObjectives = false)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Root;
     const bool bTarget = Stop == EDrawStop::Target;
-    if (!Wire::ParseObject(DrawBoard(Test, Control, bViewerB ? 127 : 176, bViewerB, Owner, bTarget || bAfterTarget),
+    if (!Wire::ParseObject(DrawBoard(Test, Control, bViewerB ? 127 : 176, bViewerB, Owner, bTarget || bStandardObjectives),
         Root, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
@@ -5381,7 +5381,8 @@ static FString KeepStatus(const FControl& Control, EDrawOwner Owner, EDrawStop S
     TSharedPtr<FJsonObject> Root;
     Wire::FReadError Error;
     if (!Wire::ParseObject(SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("open")) : Command,
-        false, KeepRevision(Step), Actor, Actor, Type, KeepAlias(Step)), Root, Error)) { return {}; }
+        false, KeepRevision(Step), Actor, Stop == EDrawStop::Target ? (bB ? TEXT("player-a") : TEXT("player-b")) : Actor,
+        Type, KeepAlias(Step)), Root, Error)) { return {}; }
     const auto Session = Root->GetObjectField(TEXT("session"));
     const auto Status = Session->GetObjectField(TEXT("lifecycle_status"));
     Status->SetStringField(TEXT("stage"), TEXT("battle"));
@@ -5404,7 +5405,8 @@ static void KeepRows(const TSharedPtr<FJsonObject>& Request, const TArray<TShare
     { Row->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("legal_option_ids"), Ids); }
 }
 
-static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDrawOwner Owner, EDrawStop Stop, EKeepStep Step)
+static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDrawOwner Owner, EDrawStop Stop,
+    EKeepStep Step, bool bStandardObjectives = false)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Root, Template;
@@ -5415,7 +5417,7 @@ static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDra
     const auto* Mission = bGuard ? TEXT("burden-of-trust") : Stop == EDrawStop::Beacon ? TEXT("beacon") :
         Stop == EDrawStop::Discard ? TEXT("a-grievous-blow") : TEXT("behind-enemy-lines");
     const auto Base = Step == EKeepStep::Orders ? EDrawStop::Orders : Stop;
-    if (!Wire::ParseObject(DrawView(Test, Control, Base, bB, Owner), Root, Error)) { return {}; }
+    if (!Wire::ParseObject(DrawView(Test, Control, Base, bB, Owner, bStandardObjectives), Root, Error)) { return {}; }
     Root->SetNumberField(TEXT("session_revision"), KeepRevision(Step));
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Setup = View->GetObjectField(TEXT("mission_setup"));
@@ -5464,7 +5466,17 @@ static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDra
         First->SetObjectField(TEXT("selection_payload"), Resolved);
     }
     auto Pending = View->GetObjectField(TEXT("pending_decision"));
-    if (Step == EKeepStep::AnotherGuard)
+    if (Stop == EDrawStop::Target)
+    {
+        // Core sorted the replacement ahead of the kept card. Only the
+        // owner sees that Behind Enemy Lines was explicitly kept.
+        Second->SetStringField(TEXT("secondary_mission_id"), TEXT("behind-enemy-lines"));
+        Second->SetField(TEXT("selection_payload"), First->TryGetField(TEXT("selection_payload")));
+        First->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+        First->SetStringField(TEXT("secondary_mission_id"), TEXT("a-tempting-target"));
+        First->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) + FString::ChrN(64, TEXT('e')));
+    }
+    else if (Step == EKeepStep::AnotherGuard)
     {
         if (!Wire::ParseObject(DrawJson(Pending).Replace(TEXT("central"), TEXT("east")), Pending, Error)) { return {}; }
         auto Rows = Pending->GetArrayField(TEXT("options"));
@@ -5576,13 +5588,15 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
         const bool bB = Owner == EDrawOwner::B;
         const auto* Viewer = bB ? TEXT("player-b") : TEXT("player-a");
         const auto* Scouts = bB ? TEXT("army-beta:scout-redeploy-unit") : MoveScouts;
+        // A Keep that replaces Defend Stronghold can lead to a private
+        // Beacon or to a public objective choice for the other player.
+        for (const bool bPublicTarget : {false, true})
         {
-            // A private Keep can replace Defend Stronghold without advancing the waiting player's revision.
             const auto* Waiting = bB ? TEXT("player-a") : TEXT("player-b");
             const auto* Keep = TEXT("keep:behind-enemy-lines");
             const FString Beacon = FString(TEXT("beacon:")) + Scouts;
             const auto Masked = DrawStatus(Control, EDrawStop::When, !bB, {}, Owner);
-            const auto Before = DrawView(*this, Control, EDrawStop::When, !bB, Owner)
+            const auto Before = DrawView(*this, Control, EDrawStop::When, !bB, Owner, bPublicTarget)
                 .Replace(TEXT("no-prisoners"), TEXT("defend-stronghold"));
             TArray<FOpenRequestAttempt> Attempts;
             auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -5599,13 +5613,61 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
             Client->ContinuePlayerHandoff();
             if (!TestTrue(TEXT("Only the owner can Keep Behind Enemy Lines"),
                 Access::Respond(Client.Get(), 200, KeepStatus(Control, Owner, EDrawStop::When, EKeepStep::Choice)) &&
-                Access::Respond(Client.Get(), 200, KeepView(*this, Control, Owner, EDrawStop::When, EKeepStep::Choice)) &&
+                Access::Respond(Client.Get(), 200, KeepView(*this, Control, Owner, EDrawStop::When,
+                    EKeepStep::Choice, bPublicTarget)) &&
                 State.ViewerPlayerId == Viewer && State.OpeningKeepOffer && State.HasAvailableOption(Keep))) { return false; }
             Client->SubmitOption(Keep);
             Wire::FReadError Error;
             Wire::FCommandEnvelope Command;
             if (!Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49))
             { return false; }
+
+            const auto HandBack = [&](const FString& Metadata, const FString& View)
+            {
+                Attempts.Reset();
+                Client->ContinuePlayerHandoff();
+                return Access::Respond(Client.Get(), 200, Metadata) &&
+                    (Attempts.Num() == 1 || Access::Respond(Client.Get(), 200, View));
+            };
+            const auto Cleared = [&]()
+            { return !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && State.TacticalCards.IsEmpty() && NoActions(State); };
+
+            if (bPublicTarget)
+            {
+                const auto Answer = KeepStatus(Control, Owner, EDrawStop::Target, EKeepStep::AnotherGuard, Command.CommandId);
+                if (!TestTrue(TEXT("Keep can issue a public choice for the opponent"),
+                    Access::Respond(Client.Get(), 200, Answer) &&
+                    Access::Respond(Client.Get(), 200, KeepView(*this, Control, Owner, EDrawStop::Target, EKeepStep::AnotherGuard)) &&
+                    State.bLastCommandAccepted && State.Error.IsEmpty() && NoActions(State) &&
+                    Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+
+                TSharedPtr<FJsonObject> PublicStatus, PublicView;
+                if (!Wire::ParseObject(DrawStatus(Control, EDrawStop::Target, !bB, {}, Owner), PublicStatus, Error) ||
+                    !Wire::ParseObject(DrawView(*this, Control, EDrawStop::Target, !bB, Owner)
+                        .Replace(TEXT("no-prisoners"), TEXT("behind-enemy-lines")), PublicView, Error)) { return false; }
+                const auto Advanced = WaitingRevision + 4;
+                PublicStatus->SetNumberField(TEXT("session_revision"), Advanced);
+                PublicView->SetNumberField(TEXT("session_revision"), Advanced);
+                const auto PublicProjection = PublicView->GetObjectField(TEXT("projection"));
+                const auto AdvancedHash = FString::ChrN(64, TEXT('3'));
+                PublicStatus->SetStringField(TEXT("projection_state_hash"), AdvancedHash);
+                PublicProjection->SetStringField(TEXT("projection_state_hash"), AdvancedHash);
+                const auto Metadata = DrawJson(PublicStatus);
+                const auto Pair = PublicProjection->GetArrayField(TEXT("public_secondary_mission_card_states"));
+                const auto Shared = DrawJson(PublicView);
+                Pair[bB ? 2 : 0]->AsObject()->SetStringField(TEXT("source_result_id"),
+                    FString(TEXT("view-result-")) + FString::ChrN(64, TEXT('d')));
+                const auto Valid = DrawJson(PublicView);
+                const auto Changed = Valid.Replace(TEXT("view-result-ffff"), TEXT("view-result-cccc"));
+                if (!TestTrue(TEXT("A later request cannot reuse the draw or change the retained source"),
+                    Shared != Valid && Changed != Valid && HandBack(Metadata, Shared) && Attempts.Num() == 2 && Cleared() &&
+                    HandBack(Metadata, Changed) && Attempts.Num() == 2 && Cleared()) ||
+                    !TestTrue(TEXT("The replacement can have this viewer's own distinct alias at a later revision"),
+                    HandBack(Metadata, Valid) && State.Error.IsEmpty() && State.ProjectionRevision == Advanced &&
+                    State.ViewerPlayerId == Waiting && HasTemptingChoices(State))) { return false; }
+                Client->Shutdown();
+                continue;
+            }
 
             // Core sorts Beacon ahead of the kept card. Only its owner gets the resolved selection.
             TSharedPtr<FJsonObject> Private, Hidden, Resolved;
@@ -5643,15 +5705,6 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
                 State.TacticalCards == Replaced && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) &&
                 NoActions(State) && State.TacticalCards.IsEmpty())) { return false; }
 
-            const auto HandBack = [&](const FString& Metadata, const FString& View)
-            {
-                Attempts.Reset();
-                Client->ContinuePlayerHandoff();
-                return Access::Respond(Client.Get(), 200, Metadata) &&
-                    (Attempts.Num() == 1 || Access::Respond(Client.Get(), 200, View));
-            };
-            const auto Cleared = [&]()
-            { return !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && State.TacticalCards.IsEmpty() && NoActions(State); };
             const auto UnchangedHash = DrawJson(Hidden);
             const auto NewHash = FString::ChrN(64, TEXT('2'));
             const auto Metadata = Masked.Replace(Hash, *NewHash);
