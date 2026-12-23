@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 800, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 801, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-saves-495.md#dedicated-setup-tests).
-- [ ] **P5-SCOUT-SAVES495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v1--first-rifle-group). Choose the first group. Keep both hits and any wounds. As B keep each armour die once. Check both views at the unanswered allocation or remaining rifles.
-- [ ] **P5-SCOUT-SAVES495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v2--last-rifle-group). Choose the last group. Check every issued die across refresh and handoff. Verify both histories and shutdown.
+- [x] **P5-SCOUT-SAVES495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v1--first-rifle-group). Choose the first group. Keep both hits and any wounds. As B keep each armour die once. Check both views at the unanswered allocation or remaining rifles.
+- [x] **P5-SCOUT-SAVES495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-saves-495.md#p5-scout-saves495-v2--last-rifle-group). Choose the last group. Check every issued die across refresh and handoff. Verify both histories and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-keep-saves-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, allocating damage, resolving saves, playing another rifle group, other targets and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,017,550,598 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutsaves495\565c0b0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-SAVES495-V1 and P5-SCOUT-SAVES495-V2 passed](evidence/2026-12-23-p5scoutsaves495-visible.json) using Computer Use from 2026-12-23 21:02:23 to 2026-12-23 21:12:56 UTC. Codex launched the Windows x64 copy built from `565c0b0` at checkpoint `7e02268` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification. V1 passed. A chose the first rifle at (1, 37.2), kept hits 6 and 3 and kept wound dice 3 and 4. Only attack two reached armour. B alone saw and kept the 3 at no cost on A’s turn. Refresh and private handoff preserved each offer. Both views stopped at the unanswered allocation with five intact Scouts, 13 placed, one reserve and 1 CP and 0 VP each. Both histories confirmed the sequence. V2 passed. A chose the last rifle at (1, 40.8), kept hits 5 and 2 and kept a wound die of 2 on attack one. Refresh and handoff preserved the die type and attack number even with consecutive 2s. B had neither a die value nor an action. No save followed. Both views stopped at four remaining rifle groups with 13 placed, one reserve, the Fixed pairs and unchanged points. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 84 screenshots. No owner retest is required.
 
 ## P5-SCOUT-WOUNDS495 — Keep the wound rolls for one Scout rifle group
 
