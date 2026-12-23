@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 759, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 760, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-PAIR-ROUND495 — Finish round one without firing with two Fixed players
+
+[PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202) merged at 2026-12-23 09:30:07 UTC as `6516dd4e450b5502d2263314707ec25b0aa657cf`. Branch `codex/p5-fixed-round-495` starts there. Extend [the first three stationary actions](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md) with the [tracked Managed launcher](../development/p10-managed-catalog-budget.md). Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] With both players on Assassination and Bring It Down, let B decline Fire Overwatch, A end Shooting without firing, B select the Scouts and remain stationary, A decline Fire Overwatch and B end Shooting. Submit only the current actor’s issued choices. Preserve the existing Tactical routes and the [Cleanse limitation](https://github.com/SobolGaming/Warhammer_40k_AI/issues/886).
+- [ ] Keep public cards and board consistent. A rejected handoff from setup into battle must not replace the last verified missions. Retry with the correct pair and check that A can continue. Check turn, phase, CP, VP and unit inventory at each decision. Preserve handoff, refresh and exact command recovery. Show the start of round two with A active and no further actions.
+- [ ] Check both histories from independent checkpoints. Expect 13 unchanged placements, one reserve, four active Fixed cards, 0 VP each and both players going from 1 to 2 to 3 CP.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-round-495.md#dedicated-setup-tests).
+- [ ] **P5-PAIR-ROUND495-V1 — Play after Scouts deploy first.** [Open the first game](../development/p5-fixed-round-495.md#p5-pair-round495-v1--play-after-scouts-deploy-first). Hold the reserve vehicle second. Check the first decline and skip, B’s turn and A’s waiting view. Verify both views in round two and clean shutdown.
+- [ ] **P5-PAIR-ROUND495-V2 — Play after Deep Strike deploys first.** [Open the second game](../development/p5-fixed-round-495.md#p5-pair-round495-v2--play-after-deep-strike-deploys-first). Hold Deep Strike second. Verify both histories, round-two handoff, Attach survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p5-fixed-round-495.md) one at a time on two fresh hosts for up to ten minutes per game. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. This route skips Shooting and declines both Fire Overwatch windows. Attacks, other Fixed pairings, play beyond this checkpoint and Linux verification remain open.
 
 ## P10-CAT495 — Allow a slow first catalog response during Managed startup
 
