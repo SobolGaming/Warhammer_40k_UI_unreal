@@ -2274,7 +2274,7 @@ private:
         return Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalScoutFirst || HoldsAfterNormal();
     }
 
-    // After confirmation the five Scouts stay at +4 X through both holds.
+    // The Scouts keep the confirmed X offset through both holds (+4 with Scouts first, -1 with Deep Strike first).
     // The rejected detour consumes a separate request before the direct paths.
     int32 PathSubmissions(EView Stage) const
     {

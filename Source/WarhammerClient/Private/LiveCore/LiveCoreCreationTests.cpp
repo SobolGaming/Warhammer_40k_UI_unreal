@@ -34,6 +34,10 @@ struct FLiveCoreSessionCreationTestAccess
     {
         return Client.SubmitStratagemUse(Offer);
     }
+    static bool RetiredForCurrentViewer(const FLiveCoreSession& Client, const FString& Request)
+    {
+        return Client.AlreadyAcceptedSetup(Request);
+    }
     static void RetireSetupRequest(FLiveCoreSession& Client, const FString& Viewer, const FString& Request)
     {
         Client.AcceptedSetupRequests.FindOrAdd(Viewer).Add(Request);
@@ -6740,6 +6744,7 @@ bool FLiveCoreNormalMove495Test::RunTest(const FString&)
         if (!TestTrue(TEXT("Invalid metadata binds only the replacement proposal. B waits without A's diagnostics."),
             Access::Respond(Client.Get(), 200, PathStatus(Control, Revision, bViewerB, true)) &&
             Access::Respond(Client.Get(), 200, PathView(*this, Control, Revision, bViewerB, true)) &&
+            Access::RetiredForCurrentViewer(Client.Get(), bViewerB ? RedeployRequest : APlace) == !bViewerB &&
             State.Error.IsEmpty() && State.RecordedCommandError.IsEmpty() && !State.bLastCommandHasOutcome &&
             (bViewerB ? PairBoard(State, true, false) : State.Deployment && State.RequestId == LastPlace))) { return false; }
     }

@@ -20681,9 +20681,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (AcceptedScout && !AcceptedScout->MovementDigest.IsEmpty())
     {
         const auto& Checkpoint = *AcceptedScout;
-        // A reopen can be this viewer's first sight of a recorded rejection.
-        // Retire its alias only after the projection confirms the replacement.
-        if (!Checkpoint.RejectedProposalId.IsEmpty())
+        // Both viewers see the recorded rejection on reopen. Only the actor
+        // consumed a proposal. Retire it after verifying their replacement.
+        if (!Checkpoint.RejectedProposalId.IsEmpty() && Exact(Checkpoint.ReopenedActor, ExpectedViewerPlayerId))
         { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Checkpoint.RejectedProposalId); }
         // Preserve the selecting player's inventory across refresh and handback.
         // A direct reopen can also identify an unambiguous Scout inventory.
