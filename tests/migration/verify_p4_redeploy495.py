@@ -43,11 +43,11 @@ Overwatch is unanswered. Decline as A and end Shooting as B. Press Enter
 again at A's unanswered round-two Movement choice.
 
 For a Normal Move, start with --prepare-pair and the same four passes.
-As A select the Scouts, choose Normal Move and move all five models 4 inches
-along +X at facing 0. For Scouts deployed first, initially route the model
+As A select the Scouts, choose Normal Move and keep facing 0. For Scouts
+deployed first, move all five 4 inches along +X. Initially route the model
 at (2, 50) via (12, 50). After Core records the rejection, submit five direct
-paths on the new request. For Deep Strike deployed first, use direct paths
-on the first attempt. Before selecting another unit, reuse the receipt with
+paths on the new request. For Deep Strike deployed first, move all five
+1 inch along -X on the first attempt. Before selecting another unit, reuse the receipt with
 --verify-pair-normal-scout-first or --verify-pair-normal-deep-first.
 These modes never answer a request.
 """
@@ -177,7 +177,8 @@ def board(view, *, moved=False):
     scout_y = rows[groups[SCOUT[A]][0]]["pose"]["position"]["y_inches"]
     require(scout_y in (44, 50), "unexpected A Scout start")
     deep_y = 44 if scout_y == 50 else 50
-    for unit, x, y, angle in ((SCOUT[B], 3, 3, 180), (SCOUT[A], 6 if moved else 2, scout_y, 0), (DEEP, 2, deep_y, 0)):
+    dx = (-1 if scout_y == 44 else 4) if moved else 0
+    for unit, x, y, angle in ((SCOUT[B], 3, 3, 180), (SCOUT[A], 2 + dx, scout_y, 0), (DEEP, 2, deep_y, 0)):
         for i, key in enumerate(groups[unit]):
             position = dict(x_inches=x + 1.8 * (i // 3), y_inches=y + 1.8 * (i % 3), z_inches=0)
             require(matches(rows[key]["pose"], dict(position=position, facing_degrees=angle)), "wrong ground pose")
@@ -188,7 +189,7 @@ def board(view, *, moved=False):
         for key in groups[SCOUT[A]]:
             pose = rows[key]["pose"]
             point = pose["position"]
-            start = dict(point, x_inches=point["x_inches"] - 4)
+            start = dict(point, x_inches=point["x_inches"] - dx)
             rows[key] = dict(rows[key], pose=dict(pose, position=start))
     # The first deployment slot is at Y=50 in both Standard fixtures.
     return digest(rows), groups, SCOUT[A] if scout_y == 50 else DEEP
@@ -1120,6 +1121,7 @@ def scout_paths(members, first_group, rejected):
         if first_group == DEEP:
             for pose in poses:
                 pose["position"]["y"] -= 6
+            poses[1]["position"]["x"] = poses[0]["position"]["x"] - 1
         if rejected and i == 0:
             poses.insert(1, dict(position=dict(x=12, y=50, z=0), facing=dict(degrees=0)))
         paths.append(dict(model_id=model, poses=poses))

@@ -200,11 +200,11 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p4normal495-client-executable.tx
 
 | Model | V1 destination X, Y | V2 destination X, Y |
 | --- | --- | --- |
-| 1 | 6, 50 | 6, 44 |
-| 2 | 6, 51.8 | 6, 45.8 |
-| 3 | 6, 53.6 | 6, 47.6 |
-| 4 | 7.8, 50 | 7.8, 44 |
-| 5 | 7.8, 51.8 | 7.8, 45.8 |
+| 1 | 6, 50 | 1, 44 |
+| 2 | 6, 51.8 | 1, 45.8 |
+| 3 | 6, 53.6 | 1, 47.6 |
+| 4 | 7.8, 50 | 2.8, 44 |
+| 5 | 7.8, 51.8 | 2.8, 45.8 |
 
 14. V1 only. Submit the detour once and check HTTP 422 for excessive distance. Confirm that the five Scouts stayed at their original positions and the accepted count stayed unchanged. On Core’s fresh proposal, enter the same endpoints with no waypoint. Review the direct paths again.
 15. Confirm the direct move once. Require HTTP 200. Refresh A, hand off to B through the privacy screen, refresh B and return to A. Check the five new positions, eight unchanged placements, one reserve and 1 CP and 0 VP each. Verify that the move is complete and neither player can submit another command. Both histories must show A’s unanswered choice between Deep Strike and the vehicle. Use the V2 closing steps for both games. This check covers refresh and handoff within the same client. A fresh client opening the next unit choice has no earlier action history and can still offer the existing stationary route.
@@ -231,7 +231,7 @@ python -I -B tests/migration/verify_p4_redeploy495.py --prepare-pair $receipt
 if ($LASTEXITCODE) { throw 'Check deployment before passing.' }
 ```
 
-3. Repeat steps 8–12. Confirm the Scouts start in the second deployment area. Use the V2 endpoints from step 13. Do not add any waypoints.
+3. Repeat steps 8–12. Confirm the Scouts start in the second deployment area. Use the V2 endpoints from step 13. Move one inch toward lower X to stay clear of the corner wall. Do not add any waypoints.
 4. Review the five direct paths, skip step 14 and complete step 15. Check both views and the unchanged mission assignments.
 5. For either run, close the client. Keep the server running. Verify the player histories in terminal 3 with the single matching command. For V1 use the first command below. For V2 use the second. Then check the service and press Enter in terminal 1 to stop the host.
 

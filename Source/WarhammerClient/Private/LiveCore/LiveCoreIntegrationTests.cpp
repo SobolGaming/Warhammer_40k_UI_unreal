@@ -1174,6 +1174,12 @@ bool Curtain(const FLiveCoreState& View, const TCHAR* Target)
         View.SessionRevision == -1 && View.ProjectionRevision == -1 && View.ProjectionVersion == 0;
 }
 
+// Area 01 blocks two +X endpoints when Scouts deploy in the second slot.
+constexpr double ScoutDeltaX(bool bDeepFirst)
+{
+    return bDeepFirst ? -1.0 : 4.0;
+}
+
 struct FMovementGroups
 {
     const TArray<FLiveCoreDeploymentMember>& Scouts;
@@ -1482,7 +1488,7 @@ struct FAfterDeploymentView
 
         // BoardMatches checks all 13 placements against the editor inputs. Also
         // compare against this viewer's first battle projection, allowing only
-        // the confirmed four-inch shift of A's five Scouts.
+        // the reviewed shift of A's five Scouts for this deployment order.
         if (StartingBoard.IsEmpty() && (Stage == EView::MovementUnit || Stage == EView::TacticalDrawA))
         { StartingBoard = View.Models; }
         if (StartingBoard.Num() != 13) { return false; }
@@ -1494,7 +1500,7 @@ struct FAfterDeploymentView
             if (Stage == EView::NormalComplete &&
                 Groups.Scouts.ContainsByPredicate([&](const auto& Member) { return Same(Member.ModelId, Start.Id); }))
             {
-                if (!Model->PositionInches.Equals(Start.PositionInches + FVector(4, 0, 0), 1.e-9)) { return false; }
+                if (!Model->PositionInches.Equals(Start.PositionInches + FVector(ScoutDeltaX(Groups.bDeepFirst), 0, 0), 1.e-9)) { return false; }
                 ++Moved;
             }
             else if (Model->PositionInches != Start.PositionInches) { return false; }
@@ -2148,7 +2154,7 @@ private:
         TArray<FDeploymentRow> Inputs;
         for (const auto& Member : Current.Members)
         {
-            Inputs.Add(FDeploymentRow{Member.ModelId, FString::Printf(TEXT("%.1f"), Member.StartInches.X + 4.0),
+            Inputs.Add(FDeploymentRow{Member.ModelId, FString::Printf(TEXT("%.1f"), Member.StartInches.X + ScoutDeltaX(DeepFirst())),
                 FString::Printf(TEXT("%.1f"), Member.StartInches.Y), TEXT("0")});
         }
         if (bDetour)
@@ -2164,7 +2170,7 @@ private:
             const auto& Start = Current.Members[Row];
             const auto& End = Draft.Poses[Row];
             if (!Same(End.ModelId, Start.ModelId) || End.FacingDegrees != 0 ||
-                !End.PositionInches.Equals(Start.StartInches + FVector2D(4, 0), 1.e-9) ||
+                !End.PositionInches.Equals(Start.StartInches + FVector2D(ScoutDeltaX(DeepFirst()), 0), 1.e-9) ||
                 End.Waypoints.Num() != (bDetour && Row == 0 ? 1 : 0)) { return false; }
         }
         if (bDetour && (Draft.Poses[0].Waypoints[0].PositionInches != FVector2D(12, 50) ||
@@ -2384,7 +2390,7 @@ private:
                     !Same(Pose.ModelId, Members[Row].ModelId) || Model->Rectangle || Model->Ellipse ||
                     !FMath::IsNearlyEqual(Model->RadiusInches, 16.0 / 25.4, 1.e-9) ||
                     Model->RadiusInches != Members[Row].RadiusInches || Model->FacingDegrees != Pose.FacingDegrees ||
-                    !Model->PositionInches.Equals(FVector(Input.X + (bMoved ? 4.0 : 0.0), Input.Y, 0), 1.e-9)) { return false; }
+                    !Model->PositionInches.Equals(FVector(Input.X + (bMoved ? ScoutDeltaX(DeepFirst()) : 0.0), Input.Y, 0), 1.e-9)) { return false; }
                 Checked.Add(Model->Id);
             }
             return true;

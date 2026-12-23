@@ -12,6 +12,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 [PR #203](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/203) merged at 2026-12-23 10:26:41 UTC as `a767f831eadb91d054d27c84f81d301eb32ea4ea`. Branch `codex/p4-scout-normal-495` starts there. Extend [the two Fixed players’ first Movement phase](../development/p4-fixed-pair-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [stationary round](../development/p5-fixed-round-495.md), mixed assignments and earlier Core versions.
 
+**Earlier Editor failure.** On 2026-12-23, `e2b0683` received HTTP 422 at step 85 in the Deep Strike first game. No graphical launch ran on that revision. The proposed endpoints for Scouts 2 and 3 overlapped the two arms of the area 01 wall. Core’s terrain validator reproduced the overlap offline with a 32 mm base and a synthetic two-inch height. In a separate fresh game the public player API accepted a one-inch move toward lower X with HTTP 200. V2 now uses that move. V1 retains its detour, recorded distance rejection and four-inch correction. Neither the client nor Core’s rules changed.
+
 ### Implementation
 
 - [ ] Offer Normal Move alongside Remain Stationary for A’s first five Scouts on the paired Fixed route. Bind the editor to Core’s proposal, ordered models, starts, viewer and current board. Only A can review and explicitly confirm the paths.

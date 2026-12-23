@@ -32,8 +32,8 @@ def replies(viewer, deep):
     for model in first.prior.UNITS[first.SCOUT]:
         point = models[model]["pose"]["position"]
         x, y = point["x_inches"], point["y_inches"]
-        point["x_inches"] += 4
-        poses = [dict(position=dict(x=u, y=y, z=0), facing=dict(degrees=0)) for u in (x, x + 4)]
+        point["x_inches"] += -1 if deep else 4
+        poses = [dict(position=dict(x=u, y=y, z=0), facing=dict(degrees=0)) for u in (x, point["x_inches"])]
         paths.append(dict(model_id=model, poses=poses))
 
     def alias(kind, n):
