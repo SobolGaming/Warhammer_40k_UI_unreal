@@ -16337,6 +16337,8 @@ static bool MatchesNormal(const FLiveCoreScoutCheckpoint& Expected, const FObjec
     if (!Expected.bNormalComplete)
     {
         if (!State.Deployment || !State.Deployment->ScoutDelivery || !PriorBoard(Sent, State)) { return false; }
+        // The replacement proposal must describe the same battlefield bounds.
+        if (bPath && !Exact(Sent.NormalBoardDigest, State.Deployment->ScoutDelivery->NormalBoardDigest)) { return false; }
         const auto& Next = *State.Deployment->ScoutDelivery;
         return Next.Movement == EMovement::NormalPath && Exact(Next.BoardDigest, Sent.BoardDigest) &&
             Exact(Next.SelectionId, bPath ? Sent.SelectionId : Sent.RequestId) &&
@@ -16353,31 +16355,6 @@ static bool MatchesNormal(const FLiveCoreScoutCheckpoint& Expected, const FObjec
             Model->FacingDegrees != Pose.FacingDegrees || !Model->PositionInches.Equals(FVector(Pose.PositionInches, 0), 1.e-9))
         { return false; }
     }
-    return true;
-}
-
-// The same two remaining units can follow a stationary Scout action.
-// A fresh open has no earlier action or event cursor, so keep the
-// existing finite reader there. Retain our verified stop across handoff.
-static bool StopAfterNormal(const FObject& View, FLiveCoreState& State)
-{
-    const auto Request = Object(View, TEXT("pending_decision"));
-    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
-    if (!State.BattleTurn || State.BattleTurn->Round != 1 ||
-        State.BattleTurn->FixedPair != EOpeningFixedPair::AssassinationBringItDownForBoth ||
-        !Exact(State.BattleTurn->TurnPlayerId, TEXT("player-a")) || !IsString(Request, TEXT("actor_id"), TEXT("player-a")) ||
-        !IsString(Request, TEXT("decision_type"), Movement) || !Array(Request, TEXT("options"), Options) || Options->Num() != 2)
-    { return false; }
-    auto Turn = MakeShared<FLiveCoreBattleTurn>(*State.BattleTurn);
-    Turn->RequestType.Reset();
-    Turn->RequestId.Reset();
-    Turn->Presentation = ELiveCoreDecisionPresentation::OpeningNormalComplete;
-    State.BattleTurn = Turn;
-    State.DecisionPresentation = Turn->Presentation;
-    State.Options.Reset();
-    State.FixedMovementOffer.Reset();
-    State.RequestType.Reset();
-    State.RequestId.Reset();
     return true;
 }
 
@@ -16774,8 +16751,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         // 49.4. Do not fall through to that reader or to the older editors.
         if (!Opening495::Read(P, Models, ExpectedGameId, *Choices, Candidate))
         { OutError = TEXT("Unsupported Core 49.5.0 opening. Check the standard setup, missions and pending decision."); return false; }
-        if (Scout && (!Opening495::MatchesCheckpoint(*Scout, P, Candidate) ||
-            (Scout->bNormalComplete && !Opening495::StopAfterNormal(P, Candidate))))
+        if (Scout && !Opening495::MatchesCheckpoint(*Scout, P, Candidate))
         { OutError = TEXT("The current view differs from the verified opening checkpoint."); return false; }
         const bool bBattleDelivery = Candidate.BattleTurn ||
             Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningHiddenChoice;
@@ -18666,7 +18642,6 @@ bool FLiveCoreSession::BeginPlayerHandoff()
         Revealed = MakeShared<FLiveCoreScoutCheckpoint>();
         Revealed->PublicPair = AcceptedScout->PublicPair;
         Revealed->PublicFixedStep = AcceptedScout->PublicFixedStep;
-        Revealed->bNormalComplete = AcceptedScout->bNormalComplete;
         Revealed->PublicDraw = AcceptedScout->PublicDraw;
         Revealed->SharedDrawSource = AcceptedScout->SharedDrawSource;
         Revealed->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
@@ -18759,7 +18734,6 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             if (!Metadata.FirstBattle) { Fail(TEXT("Handoff no longer identifies the opening turn.")); return; }
             Metadata.FirstBattle->PublicPair = AcceptedScout->PublicPair;
             Metadata.FirstBattle->PublicFixedStep = AcceptedScout->PublicFixedStep;
-            Metadata.FirstBattle->bNormalComplete = AcceptedScout->bNormalComplete;
             Metadata.FirstBattle->PublicDraw = AcceptedScout->PublicDraw;
             Metadata.FirstBattle->SharedDrawSource = AcceptedScout->SharedDrawSource;
             Metadata.FirstBattle->PublicTacticalStep = AcceptedScout->PublicTacticalStep;
@@ -19033,11 +19007,6 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
         return FLiveCoreActionPrompt{TEXT("Redeployment complete"), Exact(ViewerPlayerId, TEXT("player-a"))
             ? TEXT("Hand off to Player B for pre-battle actions.")
             : TEXT("Hand off to Player A for pre-battle actions.")};
-    }
-    if (DecisionPresentation == ELiveCoreDecisionPresentation::OpeningNormalComplete)
-    {
-        return FLiveCoreActionPrompt{TEXT("Scouts moved"),
-            TEXT("Player A's next choice between Deep Strike and the reserve vehicle remains unanswered.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete)
     {
@@ -19662,6 +19631,13 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
                         !Exact(Previous->Unit, Bound->Unit)) { return; }
                     Bound->MovementUnitCount = Previous->MovementUnitCount;
                     Bound->SelectionId = Previous->RequestId;
+                }
+                else if (Previous->Movement == EMovement::NormalPath)
+                {
+                    // MatchesNormal verified the five endpoints and both remaining units.
+                    // Select on that delivery without requiring a refresh or handoff.
+                    if (!AcceptedScout->bNormalComplete || Bound->Movement != EMovement::SelectUnit ||
+                        Bound->MovementUnitCount != 2) { return; }
                 }
                 else if (Previous->Movement != EMovement::RemainStationary || Bound->Movement != EMovement::SelectUnit)
                 { return; }
@@ -20593,7 +20569,10 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if ((Outcome.bAccepted || bRecordedRetry) && Retained.Scout)
     {
         // Core consumed the original proposal even when it rejected the path.
-        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.Scout->RequestId);
+        auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
+        Retired.Add(Retained.Scout->RequestId);
+        // A direct reopen at the path skips this viewer's finite action receipt.
+        if (bNormalPath) { Retired.Add(Retained.Scout->SelectionId); }
         if (!Retained.ScoutPoses.IsEmpty()) { PendingPlacementViews.Remove(ExpectedViewerPlayerId); }
         AcceptedScout = MakeShared<FLiveCoreScoutCheckpoint>(FLiveCoreScoutCheckpoint{
             Retained.Scout, Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.Revision, Retained.ScoutPoses});

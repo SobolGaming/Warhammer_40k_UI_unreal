@@ -49,6 +49,11 @@ at (2, 50) via (12, 50). After Core records the rejection, submit five direct
 paths on the new request. For Deep Strike deployed first, move all five
 1 inch along -X on the first attempt. Before selecting another unit, reuse the receipt with
 --verify-pair-normal-scout-first or --verify-pair-normal-deep-first.
+To continue, select each remaining unit and choose Remain Stationary for
+each. At B's unanswered Fire Overwatch, reuse the original --prepare-pair
+receipt with --verify-pair-normal-holds-scout-first for vehicle then Deep
+Strike after the corrected move, or --verify-pair-normal-holds-deep-first
+for Deep Strike then vehicle after the direct move.
 These modes never answer a request.
 """
 
@@ -116,6 +121,12 @@ PAIR_ROUND_STOPS = {
 PAIR_NORMAL_STOPS = {
     "--verify-pair-normal-scout-first": (SCOUT[A], [SCOUT[A]], "one rejected detour and a corrected move"),
     "--verify-pair-normal-deep-first": (DEEP, [SCOUT[A]], "one direct move"),
+}
+PAIR_NORMAL_HOLDS_STOPS = {
+    "--verify-pair-normal-holds-scout-first": (
+        SCOUT[A], [SCOUT[A], VEHICLE, DEEP], "one rejected detour, corrected move, vehicle then Deep Strike"),
+    "--verify-pair-normal-holds-deep-first": (
+        DEEP, [SCOUT[A], DEEP, VEHICLE], "one direct move, Deep Strike then vehicle"),
 }
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
@@ -362,9 +373,9 @@ def shooting_offer(request, game, *, owner=A):
     return options[-1]
 
 
-def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False):
+def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False, normal=False):
     if pair:
-        require(index in (0, 6, 10, 16) and not draw and not keep, "wrong Fixed pair checkpoint")
+        require(index in ((6, 10) if normal else (0, 10, 16)) and not draw and not keep, "wrong Fixed pair checkpoint")
         fixed = True
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
@@ -435,7 +446,7 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pai
         require([row["player_id"] for row in ledgers] == list(PLAYERS)
                 and all(type(row[key]) is int and row[key] == points and isinstance(row["transactions"], list)
                         and len(row["transactions"]) == points for row in ledgers), "unexpected points or transactions")
-    poses, groups, first_group = board(view, moved=pair and index == 6)
+    poses, groups, first_group = board(view, moved=normal)
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=projection, board=poses,
@@ -1095,11 +1106,15 @@ def finite_answer(take, unique, request, *, required=None):
     return result
 
 
-def movement_history(take, unique, game, groups, request, answers, *, owner=A, decline=False, catalog_id=None):
-    # Each unit requires a selection and a separate Remain Stationary answer.
+def movement_history(take, unique, game, groups, request, answers, *, owner=A, decline=False, catalog_id=None,
+                     normal_first_group=None):
+    # Count finite selections and actions. Scout proposals use the same viewer stream and alias set.
     selections = []
     last = 9 if owner == A else 5
     for index in range(4, 4 + answers):
+        if owner == A and index == 5 and normal_first_group is not None:
+            request = scout_normal(take, unique, game, groups, request, normal_first_group)
+            continue
         movement_offer(request, game, groups, index, selections, owner=owner)
         action = index in ACTION_STOPS
         required = HOLD if action else SCOUT[owner] if index == 4 else None
@@ -1272,9 +1287,8 @@ def history(session, old, current, pending, groups, count, *, fixed=False, norma
     selections = []
     if fixed:
         following, selections, catalog = movement_history(
-            take, unique, game, groups, following, 1 if normal else min(count, 10) - 4, decline=count >= 11)
-        if normal:
-            following = scout_normal(take, unique, game, groups, following, current["first_group"])
+            take, unique, game, groups, following, min(count, 10) - 4, decline=count >= 11,
+            normal_first_group=current["first_group"] if normal else None)
         if count >= 12:
             turn = after_shooting(take, unique, game, viewer, following, current, groups, owner=A)
             if full_round:
@@ -1363,25 +1377,27 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     pair = pair_stop is not None
     require(type(count) is int, "invalid receipt")
     if pair:
-        pair_stops = {6: PAIR_NORMAL_STOPS, 10: PAIR_STOPS, 16: PAIR_ROUND_STOPS}.get(count, {})
+        pair_stops = {6: PAIR_NORMAL_STOPS, 10: PAIR_STOPS | PAIR_NORMAL_HOLDS_STOPS,
+                      16: PAIR_ROUND_STOPS}.get(count, {})
         require(pair_stop in pair_stops, "wrong Fixed pair checkpoint")
         fixed = True
     else:
         stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
         require(count in stops, "invalid receipt")
+    normal = pair_stop in PAIR_NORMAL_STOPS or pair_stop in PAIR_NORMAL_HOLDS_STOPS
     session, baseline = validate_receipt(saved, fixed=fixed, draw=False, pair=pair)
     orders = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         if checkpoints is not None:
             old = dict(old, prior_events=checkpoints[viewer])
-        row, pending, groups = snapshot(session, viewer, count, fixed=fixed, pair=pair)
+        row, pending, groups = snapshot(session, viewer, count, fixed=fixed, pair=pair, normal=normal)
         if pair:
             require(row["first_group"] == pair_stops[pair_stop][0], "wrong Fixed pair deployment layout")
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
-        orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=pair and count == 6)
+        orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=normal)
     # Only the public unit IDs may be joined across viewers. Their aliases and revisions stay separate.
     require(orders[A] == orders[B], "players disagree on the Movement order")
     if pair:
@@ -1636,7 +1652,7 @@ def run(argv):
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
-                 *PAIR_NORMAL_STOPS)
+                 *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -1661,6 +1677,12 @@ def run(argv):
                 print(f"PASS - both histories confirm A's Scout Normal Move ({PAIR_NORMAL_STOPS[argv[0]][2]}), "
                       f"five Scouts moved {motion}, eight unchanged poses, the reserved vehicle, four Fixed cards, "
                       "1 CP and 0 VP each and A's unanswered choice between Deep Strike and the vehicle.")
+                return
+            if argv[0] in PAIR_NORMAL_HOLDS_STOPS:
+                verify(json.loads(path.read_bytes()), 10, pair_stop=argv[0])
+                print("PASS - both histories confirm A's Scout Normal Move and two holds "
+                      f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
+                      "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
                 return
             if argv[0] in PAIR_ROUND_STOPS:
                 saved = json.loads(path.read_bytes())
