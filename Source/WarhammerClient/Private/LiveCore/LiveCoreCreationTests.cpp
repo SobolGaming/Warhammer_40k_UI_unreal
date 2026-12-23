@@ -5539,14 +5539,13 @@ static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDra
     return DrawJson(Root);
 }
 
-// Use the existing viewer's issued Movement fixture with the resolved
-// Tactical hand, objectives and mission setup from the Command fixture.
-static FString TacticalHoldView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
-    EHold Stage, bool bViewerB = false, bool bLeak = false)
+// Apply the resolved Tactical hand to this viewer's issued Movement fixture.
+static FString WithTacticalHand(FAutomationTestBase& Test, const FControl& Control, const FString& Movement,
+    bool bViewerB, bool bLeak)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Root, Command;
-    if (!Wire::ParseObject(HoldView(Test, Control, Revision, Stage, bViewerB), Root, Error) ||
+    if (!Wire::ParseObject(Movement, Root, Error) ||
         !Wire::ParseObject(KeepView(Test, Control, EDrawOwner::A, EDrawStop::Beacon, EKeepStep::Movement), Command, Error))
     { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -5565,6 +5564,12 @@ static FString TacticalHoldView(FAutomationTestBase& Test, const FControl& Contr
     }
     const auto Body = DrawJson(Root);
     return bViewerB ? Body.Replace(TEXT("view-result-fff"), TEXT("view-result-aaa")) : Body;
+}
+
+static FString TacticalHoldView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    EHold Stage, bool bViewerB = false, bool bLeak = false)
+{
+    return WithTacticalHand(Test, Control, HoldView(Test, Control, Revision, Stage, bViewerB), bViewerB, bLeak);
 }
 
 static bool TacticalHoldBoard(const FLiveCoreState& State, bool bViewerB, bool bReaction)
@@ -5974,7 +5979,8 @@ bool FLiveCoreTacticalHolds495Test::RunTest(const FString&)
                 if (!TestTrue(TEXT("A has only the supported rows for this fresh request"),
                     TacticalHoldBoard(State, false, false) && State.RequestId == Request &&
                     State.RequestType == HoldDecision(Step) && State.ProjectionRevision == Before &&
-                    State.Options.Num() == (Step == EHold::Pair ? 2 : 1) && State.HasAvailableOption(Option) &&
+                    State.Options.Num() == (Step == EHold::Pair || Step == EHold::ScoutAction ? 2 : 1) &&
+                    State.HasAvailableOption(TEXT("normal_move")) == (Step == EHold::ScoutAction) && State.HasAvailableOption(Option) &&
                     State.HasAvailableOption(MoveScouts) == (Step == EHold::FirstUnit) &&
                     State.HasAvailableOption(HoldScouts) == HoldAction(Step))) { return false; }
                 Attempts.Reset();
@@ -5991,7 +5997,8 @@ bool FLiveCoreTacticalHolds495Test::RunTest(const FString&)
                 State.Objectives.Reset();
                 Client->SubmitOption(Option);
                 State = Original;
-                for (const auto* Blocked : {TEXT("normal_move"), TEXT("advance"), TEXT("ingress"),
+                if (Step != EHold::ScoutAction) { Client->SubmitOption(TEXT("normal_move")); }
+                for (const auto* Blocked : {TEXT("advance"), TEXT("ingress"),
                     TEXT("decline_tactical_secondary_replacement"), TEXT("decline_stratagem_window")})
                 { Client->SubmitOption(Blocked); }
                 if (!TestTrue(TEXT("A changed Tactical hand or unavailable action sends nothing"), Attempts.IsEmpty()))
@@ -7092,6 +7099,280 @@ bool FLiveCoreNormalHolds495Test::RunTest(const FString&)
             State.RequestType == HoldDecision(End) && State.ProjectionRevision == 37 &&
             State.AcceptedActionCount == 0 && !State.bLastCommandHasOutcome &&
             Attempts.Num() == 2 && !Attempts[0].bMutation && !Attempts[1].bMutation)) { return false; }
+        Client->Shutdown();
+    }
+    return true;
+}
+
+namespace Profile495Tests
+{
+// Start from a paired Fixed fixture so the request, poses and proposal stay
+// identical. B hasn't drawn yet when A uses Assassination and Bring It Down.
+static FString MixedMovement(FAutomationTestBase& Test, const FControl& Control, const FString& Body,
+    bool bTacticalA, bool bViewerB = false)
+{
+    if (bTacticalA) { return WithTacticalHand(Test, Control, Body, bViewerB, false); }
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto B = View->GetArrayField(TEXT("public_secondary_mission_choices"))[1]->AsObject();
+    B->SetStringField(TEXT("mode"), TEXT("tactical"));
+    B->SetArrayField(TEXT("fixed_mission_ids"), {});
+    auto Cards = View->GetArrayField(TEXT("public_secondary_mission_card_states"));
+    Cards.SetNum(2);
+    View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+    return DrawJson(Root);
+}
+
+static bool MixedHand(const FLiveCoreState& State, bool bTacticalA, bool bViewerB)
+{
+    if (!State.BattleTurn || !State.OpeningChoices || !State.PublicPoints ||
+        State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
+        State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0 ||
+        State.Models.Num() != 13 || State.UnplacedModelCount != 1 ||
+        State.ViewerPlayerId != (bViewerB ? TEXT("player-b") : TEXT("player-a"))) { return false; }
+    return bTacticalA ?
+        State.MissionSummary == (bViewerB ? TEXT("fixed: bring_it_down, cleanse") : TEXT("tactical")) &&
+        State.OpeningTacticalOwner == TEXT("player-a") && State.TacticalCards.Num() == 2 &&
+        State.TacticalCards[0] == TEXT("Beacon") && State.TacticalCards[1] == TEXT("No Prisoners") :
+        State.MissionSummary == (bViewerB ? TEXT("tactical") : TEXT("fixed: assassination, bring_it_down")) &&
+        State.OpeningTacticalOwner.IsEmpty() && State.TacticalCards.IsEmpty();
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMixedNormal495Test,
+    "Warhammer.LiveCore.Unit.Profile.MixedNormal495", CreationFlags)
+bool FLiveCoreMixedNormal495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using namespace Warhammer::LiveCore;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (const bool bTacticalA : {true, false})
+    {
+        for (const bool bVehicleFirst : {true, false})
+        {
+            TArray<FOpenRequestAttempt> Attempts;
+            auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Access::HoldRequests(Client.Get(), Attempts);
+            auto& State = Access::MutableState(Client.Get());
+            const auto AsA = [&](const FString& Body) { return MixedMovement(*this, Control, Body, bTacticalA); };
+            const auto First = EHold::FirstUnit, Action = EHold::ScoutAction;
+            Client->OpenExistingSession(Endpoint, Control.Id);
+            Wire::FCommandEnvelope Command;
+            Wire::FReadError Error;
+            const auto Finite = [&](const TCHAR* Id)
+            {
+                const auto Request = State.RequestId;
+                const auto Revision = State.ProjectionRevision;
+                Attempts.Reset();
+                Client->SubmitOption(Id);
+                Client->SubmitOption(Id);
+                const auto Body = Access::PendingBody(Client.Get());
+                return Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client.Get()) &&
+                    NoActions(State) && State.TacticalCards.IsEmpty() && State.Models.IsEmpty() &&
+                    Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+                    Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Revision, Request, Id),
+                        ESearchCase::CaseSensitive);
+            };
+            if (!TestTrue(TEXT("A selects the five Scouts and chooses between two issued actions"),
+                Access::Respond(Client.Get(), 200, HoldMetadata(Control, 46, First, false)) &&
+                Access::Respond(Client.Get(), 200, AsA(PairView(*this, Control, 46, First, false))) &&
+                MixedHand(State, bTacticalA, false) && State.Options.Num() == 1 && Finite(MoveScouts) &&
+                Access::Respond(Client.Get(), 200, HoldReceipt(Control, Command.CommandId, 53, Action)) &&
+                Access::Respond(Client.Get(), 200, AsA(PairView(*this, Control, 53, Action, false))) &&
+                MixedHand(State, bTacticalA, false) && State.Options.Num() == 2 &&
+                State.Options[0].Id == NormalId && State.Options[1].Id == HoldScouts &&
+                State.SetupPrompt(true, false) && FString(State.SetupPrompt(true, false)->Title) == TEXT("Move the Scouts") &&
+                Finite(NormalId) && Access::Respond(Client.Get(), 200, PathStatus(Control, 64, false, false, Command.CommandId))))
+            { return false; }
+            const auto ReadProjection = [&](const FString& Body)
+            {
+                // Reject a different legal Beacon choice as well as changed card sources.
+                TArray<FString> Invalid;
+                if (bTacticalA)
+                {
+                    TSharedPtr<FJsonObject> Changed;
+                    if (!Wire::ParseObject(Body, Changed, Error)) { return false; }
+                    Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->
+                        AsObject()->GetObjectField(TEXT("selection_payload"))->SetStringField(TEXT("beacon_unit_instance_id"), MoveDeep);
+                    Invalid.Add(DrawJson(Changed));
+                    Invalid.Add(Body.Replace(TEXT("view-result-fff"), TEXT("view-result-ddd")));
+                }
+                else { Invalid.Add(Body.Replace(TEXT("bring-it-down"), TEXT("cleanse"))); }
+                for (const auto& Bad : Invalid)
+                {
+                    if (Bad == Body || !Access::Respond(Client.Get(), 200, Bad) || State.Error.IsEmpty() ||
+                        !NoActions(State) || !State.TacticalCards.IsEmpty() || Client->CanBeginPlayerHandoff()) { return false; }
+                    Client->Refresh();
+                }
+                return Access::Respond(Client.Get(), 200, Body) && MixedHand(State, bTacticalA, false);
+            };
+            if (!TestTrue(TEXT("A keeps the original missions while reviewing all five starts"),
+                ReadProjection(AsA(PathView(*this, Control, 64, false, false))) && State.Deployment &&
+                State.Deployment->IsNormalMove() && State.Deployment->Members.Num() == 5)) { return false; }
+            const auto Starts = State.Models;
+            const auto SendPath = [&](bool bDetour)
+            {
+                FDeploymentDraft Draft;
+                if (!State.Deployment || !Draft.Review(*State.Deployment, PathRows(*State.Deployment, bDetour, TEXT("0"))))
+                { return false; }
+                Attempts.Reset();
+                const auto Saved = State;
+                if (bTacticalA) { State.TacticalCards[0] = TEXT("Outflank"); }
+                else { State.OpeningTacticalOwner = TEXT("player-b"); }
+                if (Client->SubmitDeployment(*Draft.Offer, Draft.Poses) || !Attempts.IsEmpty()) { return false; }
+                State = Saved;
+                if (bTacticalA)
+                {
+                    State.Objectives.Reset();
+                    if (Client->SubmitDeployment(*Draft.Offer, Draft.Poses) || !Attempts.IsEmpty()) { return false; }
+                    State = Saved;
+                }
+                return Client->SubmitDeployment(*Draft.Offer, Draft.Poses) &&
+                    !Client->SubmitDeployment(*Draft.Offer, Draft.Poses) && Attempts.Num() == 1 && Attempts[0].bMutation &&
+                    NoActions(State) && State.TacticalCards.IsEmpty() &&
+                    Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49) &&
+                    ReviewedPath(Command, *Draft.Offer, bDetour, 0);
+            };
+            FString Rejected;
+            if (bVehicleFirst)
+            {
+                const auto Original = *State.Deployment;
+                if (!TestTrue(TEXT("Submit the original detour once"), SendPath(true)))
+                { return false; }
+                const auto Body = Access::PendingBody(Client.Get());
+                Rejected = Command.CommandId;
+                if (!TestTrue(TEXT("A lost path reply locks the editor and handoff"),
+                    Access::Respond(Client.Get(), 0, FString()) && State.bUnknown && State.bCanReconcile &&
+                    !Client->CanBeginPlayerHandoff() && NoActions(State))) { return false; }
+                Client->ReconcileUnknown();
+                if (!TestTrue(TEXT("A recorded rejection issues a fresh proposal for the same hand and five starts"),
+                    Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
+                    Access::Respond(Client.Get(), 422, PathStatus(Control, 72, false, true, Rejected)) &&
+                    ReadProjection(AsA(PathView(*this, Control, 72, false, true))) && State.Deployment &&
+                    State.Deployment->Members == Original.Members && State.RequestId == LastPlace &&
+                    State.AcceptedActionCount == 2 && State.RecordedCommandError.Contains(TEXT("movement_distance_exceeded"))))
+                { return false; }
+            }
+            const auto Moved = [&](int32 Revision, EHold Step, bool bViewerB = false)
+            {
+                return MixedMovement(*this, Control, MovedView(*this, Control, Revision, bViewerB, Step, 0), bTacticalA, bViewerB);
+            };
+            const auto CheckBoard = [&]()
+            {
+                for (const auto& Start : Starts)
+                {
+                    const auto* Model = State.Models.FindByPredicate([&](const auto& Row) { return Row.Id == Start.Id; });
+                    const bool bScout = Start.Id.StartsWith(MoveScouts, ESearchCase::CaseSensitive);
+                    if (!Model || Model->OwnerPlayerId != Start.OwnerPlayerId || Model->FacingDegrees != Start.FacingDegrees ||
+                        Model->PositionInches != Start.PositionInches + FVector(bScout ? 4 : 0, 0, 0)) { return false; }
+                }
+                return State.Models.Num() == 13 && State.UnplacedModelCount == 1;
+            };
+            if (!TestTrue(TEXT("Only a reviewed fresh path can advance to the two remaining units"),
+                SendPath(false) && Command.CommandId != Rejected &&
+                Access::Respond(Client.Get(), 200, SetupReceipt(Control, Command.CommandId, true, 81,
+                    TEXT("player-a"), TEXT("player-a"), HoldDecision(EHold::Pair), HoldAlias(EHold::Pair))) &&
+                ReadProjection(Moved(81, EHold::Pair)) && State.AcceptedActionCount == 3 && CheckBoard() &&
+                State.FixedMovementOffer && State.Options.Num() == 2 && State.HasAvailableOption(MoveDeep) &&
+                State.HasAvailableOption(MoveVehicle))) { return false; }
+            const EHold Steps[] = {bVehicleFirst ? EHold::VehicleAction : EHold::DeepAction,
+                bVehicleFirst ? EHold::DeepOnly : EHold::VehicleOnly,
+                bVehicleFirst ? EHold::DeepAction : EHold::VehicleAction, EHold::Overwatch};
+            const TCHAR* Choices[] = {bVehicleFirst ? MoveVehicle : MoveDeep, HoldScouts,
+                bVehicleFirst ? MoveDeep : MoveVehicle, HoldScouts};
+            const int32 Revisions[] = {85, 92, 97, 109};
+            for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Steps)); ++I)
+            {
+                if (!TestTrue(TEXT("Hold the other two units explicitly in either order"),
+                    !State.HasAvailableOption(NormalId) && Finite(Choices[I]) &&
+                    Access::Respond(Client.Get(), 200, HoldReceipt(Control, Command.CommandId, Revisions[I], Steps[I])) &&
+                    Access::Respond(Client.Get(), 200, Moved(Revisions[I], Steps[I])) && State.AcceptedActionCount == 4 + I &&
+                    MixedHand(State, bTacticalA, false) && CheckBoard())) { return false; }
+            }
+            if (!TestTrue(TEXT("A has no reaction controls after either move"),
+                (bTacticalA ? TacticalHoldBoard(State, false, true) : OverwatchBoundary(State, false)) &&
+                Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+            const auto End = EHold::Overwatch;
+            const auto Metadata = HoldMetadata(Control, 37, End, true);
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("B cannot roll back A's move on a first visit"),
+                Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200,
+                    MixedMovement(*this, Control, PairView(*this, Control, 37, End, true), bTacticalA, true)) &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State))) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("Only the Fixed A opening leaves B the existing optional decline"),
+                Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Moved(37, End, true)) &&
+                MixedHand(State, bTacticalA, true) && CheckBoard() && !State.bLastCommandHasOutcome &&
+                (bTacticalA ? TacticalHoldBoard(State, true, true) : OverwatchBoundary(State, true)))) { return false; }
+            Client->Shutdown();
+        }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMixedNormalViews495Test,
+    "Warhammer.LiveCore.Unit.Profile.MixedNormalViews495", CreationFlags)
+bool FLiveCoreMixedNormalViews495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using namespace Warhammer::LiveCore;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (const bool bTacticalA : {true, false})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        const auto SourceA = PathView(*this, Control, 72, false, true);
+        const auto SourceB = PathView(*this, Control, 41, true, true);
+        const auto A = MixedMovement(*this, Control, SourceA, bTacticalA);
+        const auto B = MixedMovement(*this, Control, SourceB, bTacticalA, true);
+        const auto StatusA = PathStatus(Control, 72, false, true);
+        const auto StatusB = PathStatus(Control, 41, true, true);
+        Client->OpenExistingSession(Endpoint, Control.Id);
+        FDeploymentDraft Draft;
+        if (!TestTrue(TEXT("A reopens the replacement proposal under the mixed missions"),
+            Access::Respond(Client.Get(), 200, StatusA) && Access::Respond(Client.Get(), 200, A) &&
+            MixedHand(State, bTacticalA, false) && State.Deployment && State.RequestId == LastPlace &&
+            Draft.Review(*State.Deployment, PathRows(*State.Deployment, false)) &&
+            Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+        const auto Invalid = bTacticalA ? WithTacticalHand(*this, Control, SourceB, true, true) :
+            B.Replace(TEXT("public_secondary_mission_card_states"), TEXT("missing_cards"));
+        for (const auto& Bad : {Invalid, SourceB, B.Replace(TEXT("selected_movement_action_grants"), TEXT("missing"))})
+        {
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("B rejects leaked Beacon choices, missing cards, a changed pairing or unbound grants"),
+                Bad != B && Access::Respond(Client.Get(), 200, StatusB) && Access::Respond(Client.Get(), 200, Bad) &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+        }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B sees public missions and poses without the path, request or private response"),
+            Access::Respond(Client.Get(), 200, StatusB) && Access::Respond(Client.Get(), 200, B) &&
+            MixedHand(State, bTacticalA, true) && NoActions(State) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            State.ProjectionRevision == 41 && State.Error.IsEmpty() && State.RecordedCommandError.IsEmpty()))
+        { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(NormalId);
+        Client->SubmitOption(HoldScouts);
+        if (!TestTrue(TEXT("B cannot post the previous review or a finite substitute"),
+            !Client->SubmitDeployment(*Draft.Offer, Draft.Poses) && Attempts.IsEmpty() &&
+            Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+        Client->ContinuePlayerHandoff();
+        FDeploymentDraft Fresh;
+        if (!TestTrue(TEXT("Only A's current proposal can be reviewed and confirmed again"),
+            Access::Respond(Client.Get(), 200, StatusA) && Access::Respond(Client.Get(), 200, A) &&
+            MixedHand(State, bTacticalA, false) && State.ProjectionRevision == 72 && State.Deployment &&
+            !Client->SubmitDeployment(*Draft.Offer, Draft.Poses) && State.RequestId == LastPlace &&
+            Fresh.Review(*State.Deployment, PathRows(*State.Deployment, false)) &&
+            Client->SubmitDeployment(*Fresh.Offer, Fresh.Poses) && Access::UsesPlayerACredential(Client.Get())))
+        { return false; }
         Client->Shutdown();
     }
     return true;
