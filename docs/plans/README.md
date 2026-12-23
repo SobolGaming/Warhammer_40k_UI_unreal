@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-PAIR-END495** in [PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) covers [Complete a game with two Fixed players on Core 49.5.0](../development/p5-fixed-result-495.md). [2252 automated checks](evidence/2026-12-23-p5end495-native.json) passed.
+**P5-PAIR-END495** in [PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) covers [Complete a game with two Fixed players on Core 49.5.0](../development/p5-fixed-result-495.md). [2252 automated checks](evidence/2026-12-23-p5end495-native.json) and [both screen checks](evidence/2026-12-23-p5end495-visible.json) passed.
 
 **P4-PAIR-ARRIVAL495** in [PR #208](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/208) covers [Bring the reserve vehicle onto the board on Core 49.5.0](../development/p4-vehicle-arrival-495.md). [2243 automated checks](evidence/2026-12-23-p4arrival495-native.json) and [both screen checks](evidence/2026-12-23-p4arrival495-visible.json) passed.
 

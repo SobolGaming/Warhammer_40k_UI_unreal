@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 779, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 780, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-fixed-result-495.md#dedicated-setup-tests). Play both deployment orders to completion in the Editor and retain the two mixed controls.
-- [ ] **P5-PAIR-END495-V1 — Play the turns after arrival.** [Open the Scouts-first game](../development/p5-fixed-result-495.md#p5-pair-end495-v1--play-the-turns-after-arrival). Decline B’s reaction, skip A’s three shooters, play B’s turn and hold A’s three units in round three. Check both views through B’s next Fire Overwatch.
-- [ ] **P5-PAIR-END495-V2 — Inspect the completed game.** [Open the Deep Strike first game](../development/p5-fixed-result-495.md#p5-pair-end495-v2--inspect-the-completed-game). Play B’s last turn. Verify the terminal response and draw in both views, refresh and reopen. Check the final histories and owner shutdown.
+- [x] **P5-PAIR-END495-V1 — Play the turns after arrival.** [Open the Scouts-first game](../development/p5-fixed-result-495.md#p5-pair-end495-v1--play-the-turns-after-arrival). Decline B’s reaction, skip A’s three shooters, play B’s turn and hold A’s three units in round three. Check both views through B’s next Fire Overwatch.
+- [x] **P5-PAIR-END495-V2 — Inspect the completed game.** [Open the Deep Strike first game](../development/p5-fixed-result-495.md#p5-pair-end495-v2--inspect-the-completed-game). Play B’s last turn. Verify the terminal response and draw in both views, refresh and reopen. Check the final histories and owner shutdown.
 
 Codex performs both bounded visible checks. Retain the package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. This route uses stationary actions after arrival, free declines and End Shooting. Attacks, paid reactions, other mission combinations, different scoring outcomes and Linux verification remain open.
 
@@ -47,6 +47,16 @@ For full manual reproduction attach as A after deployment. The bounded V1 sample
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5end495\04fde85\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-PAIR-END495-V1 and P5-PAIR-END495-V2 passed](evidence/2026-12-23-p5end495-visible.json) using Computer Use from 2026-12-23 15:33:57 to 2026-12-23 16:20:23 UTC. Codex launched the Windows x64 copy built from `04fde85` at checkpoint `2391588` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. For V1, a helper used public Core player requests through the vehicle’s arrival in round two. The packaged client continued from that point through A’s next Movement phase. V2 began its visible check on B’s last turn. Both players’ histories were read before every decline, with two extra checks for the final Shooting offer and completed game in V2.
+
+**V1 passed.** All 12 actions returned HTTP 200. The privacy screen hid the board at each handoff. Both players declined Fire Overwatch for free. A skipped three shooters, including the vehicle, and B skipped the Scouts. Round three started with 5 CP and 0 VP each. A selected and held the Scouts, Deep Strike and vehicle separately. Both views retained all 14 placements after refresh, with only B able to answer the next Fire Overwatch. Both histories verified 37 decisions across five checkpoints.
+
+**V2 passed.** With 10 CP and 0 VP each, B chose the Scouts and held them in place. A declined Fire Overwatch. B skipped the one listed unit. The four actions returned HTTP 200 once each. Several updates took over a minute. The controls stayed disabled while waiting and Codex did not resubmit. Both histories verified 69 decisions across 12 checkpoints, including the last Shooting offer and completed game. Refresh, private handoffs in both directions and returning to start to reopen as B all preserved the read-only round-five draw at 0–0 with 14 models placed and no pending decision.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 76 screenshots. No owner retest is required.
 
 ## P4-PAIR-ARRIVAL495 — Place A’s vehicle from Strategic Reserves in round two
 

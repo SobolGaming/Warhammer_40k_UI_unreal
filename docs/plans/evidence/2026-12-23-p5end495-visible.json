@@ -1,0 +1,169 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "efd5bfc126b9411c64e6a03bbc1b711a1078ba49",
+  "criteria": "bf0b675ef0c8f5d834f89f63462199cf17a07af9",
+  "runtimeSource": "04fde85043b9fd8c54bb7331ea1cc103cfdb1551",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1016227590,
+    "executableSha256": "f1f132c8a9b2e69543eec6e78454996719cc9f922c27d66b32065ff44daefeb3",
+    "inventory": {
+      "privatePath": ".local/development/p5end495-outside-copy.json",
+      "sha256": "7322db02797a0080a8dec51212a42b562327a5e9d8796c8aab30dfa53f79ab91"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5end495-package-result.json",
+      "sha256": "26a9d00ae687ac47395a40324800a892973e50b929ab1ab8a7c61bdbcfc87723"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "239158834e3c427c270e005af30a105678d941e6",
+  "captures": {
+    "count": 76,
+    "index": {
+      "privatePath": ".local/development/p5end495-visible-captures/index.json",
+      "sha256": "4722d6ac3a007055cc9a29c9dfd388f86eeae3af1c7cded60f641de41ae0743b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "pairedCheckpoints": {
+      "privatePath": ".local/development/p5end495-separate-one/pair-end-summary.json",
+      "sha256": "8ece258d112b8d5f6731dbdbb17e2eda3bbeef721ec94e82114e9b95f2778818"
+    },
+    "previousActions": {
+      "privatePath": ".local/development/p5end495-separate-one/probe-verify-pair-normal-scout-first.json",
+      "sha256": "3619434deee248c7ce440e0ebd17570339563767b390136b131345ac3850a4ad"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairDeploymentScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T152914Z-b261479a8e324f85b28560bfc717f197/report/index.json",
+      "sha256": "92b314e8008e4dcf198f5e6e26fe548aba5d6c111e39349d1b85cb6d588351f4"
+    },
+    "successCommands": 47,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p5end495-separate-one/verify.json",
+      "sha256": "0a3beed77bd8facc033cbd5fd2b712298a21415eb233223abe5e69d4adbbe5a2"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5end495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T152914Z-b261479a8e324f85b28560bfc717f197/stderr.log",
+      "sha256": "040c745844015c3599a6a27fa7d3b1453a5741f4ab6a7bee759805539eb0ce1d"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5end495-visible-20261223T153357Z-7fed7c0026b9455183f3730c49c51f2f/result.json",
+      "sha256": "5a435c885d81005ae2c83068d48f0cae4eb41672a6b2a87c1dd6fa6b08ce5094"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T152914Z-b261479a8e324f85b28560bfc717f197/receipt.json",
+      "sha256": "beecbafdb38239137ca28b4cdf9b39ed2c4076ca109bf180304796bb1d5bb5a6"
+    },
+    "log": {
+      "privatePath": ".local/development/p5end495-visible-20261223T153357Z-7fed7c0026b9455183f3730c49c51f2f/native.log",
+      "sha256": "dbe6bdd5e1d4a48eab62d7129a5ac21ee4fd700c509cdf7f1c036e9d2a6f9a31"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T15:33:57.0871856Z",
+      "finishedUtc": "2026-12-23T15:40:00.1908150Z",
+      "gameLifetimeSeconds": 360.7042863,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "pairedCheckpoints": {
+      "privatePath": ".local/development/p5end495-separate-two/pair-end-summary.json",
+      "sha256": "694b74175fdc3c4b2497c3a722ce971dc7c2286546dda145aabd1e288059773c"
+    },
+    "previousActions": {
+      "privatePath": ".local/development/p5end495-separate-two/probe-verify-pair-normal-deep-first.json",
+      "sha256": "955489927718163349e7cd2047cdbc56142b7317d82aa5c13326b6f2c76e6309"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairDeploymentDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261223T154019Z-694e82224c044a0b924531e444be2d1e/report/index.json",
+      "sha256": "02d819ab8df641d3c9ae28449ec572324c4f5078e874a81a20b6d37df0e0ab11"
+    },
+    "successCommands": 79,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p5end495-separate-two/verify.json",
+      "sha256": "2b2ca56d6a38bd5bb1ef67d0a17461ba90a447775995d74743fc1cf8b6b38543"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5end495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T154019Z-694e82224c044a0b924531e444be2d1e/stderr.log",
+      "sha256": "11e3bc589941051f614f8d2ab04ded4c79b3d82cfa9ddf603c9346f29bf0f48e"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5end495-visible-20261223T161204Z-2527302990f441608f2547da1e538732/result.json",
+      "sha256": "dba5afb466d113ed4d4a0a941fc9ab51c8cb1b8279caf9a64a276dbeb1d80971"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T154019Z-694e82224c044a0b924531e444be2d1e/receipt.json",
+      "sha256": "194a37b44c2f87243c9bf4377c0c404023856ab85d6564be4e4b4b746b448fdd"
+    },
+    "log": {
+      "privatePath": ".local/development/p5end495-visible-20261223T161204Z-2527302990f441608f2547da1e538732/native.log",
+      "sha256": "2d611957dc7d877c3c2ab4ab6a0f00a66b683d05d71b2cbb7d81737970c2b6b8"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T16:12:04.9328390Z",
+      "finishedUtc": "2026-12-23T16:20:23.4659766Z",
+      "gameLifetimeSeconds": 496.3292342,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/pair-end-prep-a206/prepare.py",
+    "sha256": "0d542f9e2aa6976f150891ea7a1b65a680f5ae8b6bff2e7bd9c40867e8350680"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-PAIR-END495-V1": "V1 passed. All 12 actions returned HTTP 200. The privacy screen hid the board at each handoff. Both players declined Fire Overwatch for free. A skipped three shooters, including the vehicle, and B skipped the Scouts. Round three started with 5 CP and 0 VP each. A selected and held the Scouts, Deep Strike and vehicle separately. Both views retained all 14 placements after refresh, with only B able to answer the next Fire Overwatch. Both histories verified 37 decisions across five checkpoints.",
+  "P5-PAIR-END495-V2": "V2 passed. With 10 CP and 0 VP each, B chose the Scouts and held them in place. A declined Fire Overwatch. B skipped the one listed unit. The four actions returned HTTP 200 once each. Several updates took over a minute. The controls stayed disabled while waiting and Codex did not resubmit. Both histories verified 69 decisions across 12 checkpoints, including the last Shooting offer and completed game. Refresh, private handoffs in both directions and returning to start to reopen as B all preserved the read-only round-five draw at 0–0 with 14 models placed and no pending decision.",
+  "limits": "Windows x64 with two Fixed players on Core 49.5.0. This route uses stationary actions after arrival, free declines and End Shooting. Attacks, paid reactions, other mission combinations, different scoring outcomes and Linux verification remain open."
+}
