@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 747, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 748, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-TACTICAL-HOLDS495 — Hold A’s three units after keeping the first Tactical hand
+
+[PR #198](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/198) merged at 2026-12-23 07:15:05 UTC as `a19a5d222921ea7d456065307b9f0839e4a36193`. Branch `codex/p4-tactical-holds-495` starts there. Continue the [Tactical hand](../development/p5-keep-tactical-495.md) with the [three stationary actions](../development/p4-fixed-holds-495.md) on [49.5.0](../development/p10-core495-runtime.md). Preserve the 49.3.0 default and 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] After A keeps both Tactical missions and declines replacement, offer A the Scouts first. Let A select and hold the remaining Deep Strike unit and reserve vehicle in either order. Require one explicit answer per selection and per stationary action.
+- [ ] Verify the retained hand and viewer-specific details through all six responses, refresh and handoff. Reject a mandatory replacement that reuses an earlier source and a home marker substituted throughout an objective request. Keep B waiting. Preserve the separate Fixed route and stop at Movement for Tactical B.
+- [ ] Check the complete histories through B’s unanswered Fire Overwatch offer. Keep all 13 poses, one reserve, 1 CP and 0 VP each unchanged.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p4-tactical-holds-495.md#dedicated-setup-tests).
+- [ ] **P4-TACTICAL-HOLDS495-V1 — Hold the vehicle second.** [Deploy Scouts first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v1--hold-the-vehicle-second). Keep the Tactical hand, choose the Scouts immediately after declining replacement and hold all three units. Verify the unchanged hand through the last decision and shutdown.
+- [ ] **P4-TACTICAL-HOLDS495-V2 — Hold Deep Strike second.** [Deploy Deep Strike first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v2--hold-deep-strike-second). Verify the first choice through refresh and handoff, all three holds and both histories at the unanswered reaction. Check host survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-tactical-holds-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 with the 49.5.0 preview. A takes Tactical, B takes Fixed Bring It Down and Cleanse. A’s vehicle remains in reserve. Only actual draws have live evidence. B’s Tactical Movement, the reaction and Linux verification remain open.
 
 ## P5-KEEP495 — Keep the opening Tactical hand and reach Movement for either player
 
