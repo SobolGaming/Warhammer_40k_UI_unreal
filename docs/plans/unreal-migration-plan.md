@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 754, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 755, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Preserve the exact revealed Fixed missions for each player across redeployment, pre-battle actions and Movement. Reject changed mission choices, card order or player attribution. Never ask either Fixed player to draw Tactical cards. For the existing mixed route, test two consecutive handoffs where a private card’s alias changes and the original public draw must stay stable.
-- [ ] As A, select and hold the Scouts and then the remaining two units in either order. Require a fresh Core offer for each choice and preserve exact-command reconciliation and private handoff. Never place the reserve vehicle. Keep B’s Fire Overwatch read-only for this pairing.
-- [ ] Verify both public histories against their initial states and the assigned order. Check 13 unchanged placements, one reserve and 1 CP and 0 VP each.
+- [x] Preserve the exact revealed Fixed missions for each player across redeployment, pre-battle actions and Movement. Reject changed mission choices, card order or player attribution. Never ask either Fixed player to draw Tactical cards. For the existing mixed route, test two consecutive handoffs where a private card’s alias changes and the original public draw must stay stable.
+- [x] As A, select and hold the Scouts and then the remaining two units in either order. Require a fresh Core offer for each choice and preserve exact-command reconciliation and private handoff. Never place the reserve vehicle. Keep B’s Fire Overwatch read-only for this pairing.
+- [x] Verify both public histories against their initial states and the assigned order. Check 13 unchanged placements, one reserve and 1 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-pair-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-pair-495.md#dedicated-setup-tests).
 - [ ] **P4-PAIR495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Inspect both views at B’s unanswered Fire Overwatch. Verify normal shutdown.
 - [ ] **P4-PAIR495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p4-fixed-pair-495.md#p4-pair495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Verify both histories through the same unanswered reaction. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-fixed-pair-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p4-fixed-pair-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 with the 49.5.0 preview. Each player takes Assassination and Bring It Down. Declining Fire Overwatch on this route, other Fixed combinations and Linux verification remain open.
+
+### Windows verification
+
+[PR #201](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/201) uses runtime `25b88bc44862ca0bfac51044efd08752ff6e272b` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A held the Scouts and both remaining units in the assigned order. B reached Fire Overwatch with the offer unanswered, 13 unchanged placements, one reserve and 1 CP and 0 VP each. Review of `8a1b84d` found missing card checks in setup and a possible rollback at the first handoff. The repair checks all four active cards at reveal and compares the public decision, units and model poses when players switch. Separate tests cover both viewers. Both reviewers passed `5f427c6`. Its full Editor run had 420 passes and one failure. The test attempted to continue after a terminal Movement refusal. The corrected test checks handoff before refusal and substitutes an internally consistent but changed Fixed hand during setup. This and two related tests passed in a focused run before the full suite. Codex verified [all 2191 automated checks and both independent reviews](evidence/2026-12-23-p4pair495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. The next Fixed round milestone will test recovery if a handoff from setup to battle brings back contradictory mission data. This build rejects that data, but a retry may require reopening the game. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,490,310 bytes. The executable SHA-256 is `81ac96782541a32becc266f694215096327c28267168bec0ed33540f7150ecf0`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-fixed-pair-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4pair495\25b88bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P6-KEY1 — Keep Session controls visible while navigating by keyboard
 
