@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P10-CAT495** covers [Allow a slow first catalog response during Managed startup](../development/p10-managed-catalog-budget.md).
+**P10-CAT495** in [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202) covers [Allow a slow first catalog response during Managed startup](../development/p10-managed-catalog-budget.md). [2196 automated checks](evidence/2026-12-23-p10cat495-native.json) passed.
 
 **P4-PAIR495** in [PR #201](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/201) covers [Play the opening Movement phase with two Fixed players](../development/p4-fixed-pair-495.md). [2191 automated checks](evidence/2026-12-23-p4pair495-native.json) and [both screen checks](evidence/2026-12-23-p4pair495-visible.json) passed.
 
