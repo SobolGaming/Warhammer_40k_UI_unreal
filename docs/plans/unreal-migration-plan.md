@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 780, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 781, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MIXED-NORMAL495 — Move A’s Scouts and hold the other two units with mixed missions
+
+[PR #209](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/209) merged at 2026-12-23 16:21:34 UTC as `52a4bd7e9547495db66d892b2b217d67cdb09385`. Branch `codex/p4-mixed-movement-495` starts there. Extend [A’s Normal Move](../development/p4-scout-normal-495.md) to the two mixed assignments below on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [two Fixed players’ game](../development/p5-fixed-result-495.md) and the earlier opt-in and default versions.
+
+### Implementation
+
+- [ ] Allow A to move the five Scouts after keeping both Tactical cards against Fixed B on Bring It Down and Cleanse. Also allow the move when A takes Fixed Assassination and Bring It Down against Tactical B. Retain stationary choices and the existing restriction on A taking Bring It Down and Cleanse.
+- [ ] Bind the five starts, path review and resulting positions to the current player, missions and proposal. Keep Tactical choices private. After a recorded path rejection, show HTTP 422 and the reason, require a fresh proposal and review, and preserve exact-command recovery.
+- [ ] Allow A to hold the other two units in either order. Verify the remaining eight models, reserve, mission state, 1 CP and 0 VP each through both player histories. Stop the checks before B answers Fire Overwatch.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach, earlier versions and the [four Editor games](../development/p4-mixed-movement-495.md#dedicated-setup-tests).
+- [ ] **P4-MIXED-NORMAL495-V1 — Move after A keeps both cards.** [Open the first game](../development/p4-mixed-movement-495.md#p4-mixed-normal495-v1--move-after-a-keeps-both-cards) with Scouts deployed first. Correct a recorded distance rejection. Hold the vehicle and then Deep Strike. Check ownership and both histories.
+- [ ] **P4-MIXED-NORMAL495-V2 — Move before B draws.** [Open the second game](../development/p4-mixed-movement-495.md#p4-mixed-normal495-v2--move-before-b-draws) with Deep Strike deployed first. Review and submit the direct move. Hold Deep Strike and then the vehicle. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-mixed-movement-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. Both checks block the PR. No owner retest is required. Windows x64 on Core 49.5.0. Tactical A keeps both cards against Fixed B on Bring It Down and Cleanse. Fixed A on Assassination and Bring It Down moves before Tactical B draws. Other pairings, attacks, later Tactical decisions and Linux verification remain open.
 
 ## P5-PAIR-END495 — Play the remaining turns without firing and verify the final result
 
