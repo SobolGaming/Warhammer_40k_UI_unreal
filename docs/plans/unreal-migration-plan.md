@@ -1,12 +1,45 @@
 # Unreal client migration and development plan
 
-**Revision 756, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 759, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-CAT495 — Allow a slow first catalog response during Managed startup
+
+[PR #201](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/201) merged at 2026-12-23 09:16:52 UTC as `2ff194927242fb64084ce05071cf9ab92e230682`. Branch `codex/p10-managed-catalog-budget` starts there. Replace the longer probe used by the [graphical test setup](../development/p4-fixed-holds-495.md) with a bounded change to the Windows Managed launcher. This milestone changes readiness for the existing development server only.
+
+### Implementation
+
+- [x] Allow the first and subsequent Managed catalog requests up to 15 seconds each within the existing startup budget. Limit each sleep to the remaining time. Reject responses at or after the deadline.
+- [x] Keep the 60-second default, Attach’s three-second check, authenticated JSON headers, executable identity checks, runtime selection, ownership and cleanup. Preserve the gameplay HTTP budget.
+- [x] Exercise cold responses, retry, short budgets, late results, missing markers and cleanup with synthetic controls. Record observed disconnects in live server logs. A request can disconnect after the client has read the headers.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, packaged checks, offline, Unit and Camera suites. [Start two sequential hosts](../development/p10-managed-catalog-budget.md#dedicated-startup-checks) with the tracked script, check authenticated readiness and Attach survival, then confirm clean owner shutdown.
+- [x] **P10-CAT495-V1 — Start and close the packaged client.** [Run Managed 49.5.0](../development/p10-managed-catalog-budget.md#p10-cat495-v1--start-and-close-the-packaged-client). Create one standard game. Verify that A sees the starting mission options. Leave them pending and close the game. Check normal process exits, unchanged configuration and owned server shutdown.
+
+Codex runs one visible game for up to ten minutes and records source, build, UTC and private evidence. No owner retest is required. Windows x64 development only. No Linux host is available.
+
+### Windows verification
+
+[PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202) uses runtime `688557bfd414567225194e4943547d8035e996a4` on Windows x64 with UE 5.8.3. Two sequential 49.5.0 development hosts returned authenticated catalog headers and kept running after Attach. Both owners stopped normally. Their logs show 0 catalog disconnects. One supplemental simulated-clock check suggested by both reviewers also passed. With a 60-second budget, one second already elapsed and a timeout after 15 seconds, the second request still had a 15-second cap after the 100 ms retry delay. That extra case is outside the automated total. Codex verified [all 2196 automated checks and both independent reviews](evidence/2026-12-23-p10cat495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,506,694 bytes. The executable SHA-256 is `aba000681ba35df6dde7135aaef320ab67ca536b5670750248420eee5bf6e102`. From a fresh PowerShell 7 terminal use the command below. Start the client with port 19159 available.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p10cat495\688557b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P10-CAT495-V1 passed](evidence/2026-12-23-p10cat495-visible.json) using Computer Use from 2026-12-23 09:28:25 to 2026-12-23 09:29:25 UTC. Codex launched the Windows x64 copy built from `688557b` at checkpoint `9902341` with the tracked Managed launcher for 49.5.0. V1 passed. One window opened. A single click created a Standard game. Player A saw HTTP 200, three Fixed pairs and Tactical. The public roster showed A’s three units and B’s one. Refresh kept the same four options, zero accepted answers, 14 unplaced models and no placements. I closed the client with Alt+F4 without choosing a mission. The server logged 0 catalog disconnects before game creation and none during play. The game and launcher exited normally. Both owned processes stopped normally. The linked evidence indexes the private reports and 7 screenshots. No owner retest is required.
 
 ## P4-PAIR495 — Keep both Fixed mission pairs through A’s three stationary actions
 
