@@ -476,6 +476,12 @@ public:
                     .Text_Lambda([this]()
                     {
                         const auto& Value = State();
+                        if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
+                        {
+                            return FText::FromString(Value.ViewerPlayerId == TEXT("player-a")
+                                ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" "))
+                                : TEXT("B   /   ") + FString::Join(Value.TacticalCards, TEXT("  /  ")));
+                        }
                         return FText::FromString(Value.TacticalCards.IsEmpty()
                             ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" "))
                             : FString::Join(Value.TacticalCards, TEXT("  /  ")));
@@ -685,7 +691,15 @@ public:
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true).Text_Lambda([this]()
                 {
                     const auto& Value = State();
-                    if (const auto Prompt = SetupPrompt()) { return FText::FromString(Prompt->Detail); }
+                    if (const auto Prompt = SetupPrompt())
+                    {
+                        if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
+                        {
+                            return FText::FromString(FString(TEXT("Player B's active Tactical missions\n")) +
+                                FString::Join(Value.TacticalCards, TEXT("\n")) + TEXT("\n\n") + Prompt->Detail);
+                        }
+                        return FText::FromString(Prompt->Detail);
+                    }
                         switch (Value.DecisionPresentation)
                         {
                         case ELiveCoreDecisionPresentation::GameComplete:
@@ -1828,6 +1842,13 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
                     {
                         const auto& Value = State();
+                        if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
+                        {
+                            const FString Fixed = Value.ViewerPlayerId == TEXT("player-a")
+                                ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" ")) + TEXT("\n\n") : FString();
+                            return FText::FromString(Fixed + TEXT("Player B's active Tactical missions\n") +
+                                FString::Join(Value.TacticalCards, TEXT("\n")));
+                        }
                         return FText::FromString(Value.TacticalCards.IsEmpty() ? Value.MissionSummary :
                             TEXT("Active Tactical missions\n") + FString::Join(Value.TacticalCards, TEXT("\n")));
                     })]
@@ -3038,6 +3059,7 @@ public:
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
             // Protect the first pass button after placement and the other finite controls below.
             if (State().RedeployOffer || State().PrebattleOffer || State().FixedMovementOffer || State().FixedShootingOffer ||
+                State().OpeningDrawOffer ||
                 State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) ||

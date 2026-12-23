@@ -957,6 +957,7 @@ struct FLiveCoreTacticalDraw
     FString RequestId;
     FString Viewer;
     int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
 };
 
 // Presentation of the authenticated projection only; never a second legality path.
@@ -1008,7 +1009,11 @@ enum class ELiveCoreDecisionPresentation : uint8
     PrebattleComplete,
     FixedMovementComplete,
     FixedShooting,
-    FixedShootingComplete
+    FixedShootingComplete,
+    OpeningNewOrders,
+    OpeningTemptingTarget,
+    OpeningPrivateChoice,
+    OpeningHiddenChoice
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1143,6 +1148,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> PrebattleOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedMovementOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedShootingOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> OpeningDrawOffer;
     bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 opening read is pending.
     FString PlayerHeader() const;
     FString LastOutcomeCode;
@@ -1296,6 +1302,7 @@ struct FOutcome
     // Used by the actor's 49.4 arrival and 49.5 Scout checkpoints.
     FString PlacementRequest, PlacementHash, PlacementCursor;
     bool bOpeningOverwatch = false;
+    FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
 };
