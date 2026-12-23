@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 766, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 767, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A select Deep Strike or the vehicle from the issued options immediately after the Scouts move. Require an explicit Remain Stationary answer for each unit. Do not accept the next selection on a rejected or uncertain move. Reject a replacement path if Core’s battlefield bounds changed under the same model starts.
-- [ ] Keep both orders available through refresh and handoff. Preserve each player’s issued identifiers and verified battlefield. Give B no control of A’s units.
-- [ ] Verify both player histories through B’s Fire Overwatch offer. Keep all five new positions, eight unchanged models, one reserve, four Fixed cards, 1 CP and 0 VP each. Leave the reaction unanswered.
+- [x] Let A select Deep Strike or the vehicle from the issued options immediately after the Scouts move. Require an explicit Remain Stationary answer for each unit. Do not accept the next selection on a rejected or uncertain move. Reject a replacement path if Core’s battlefield bounds changed under the same model starts.
+- [x] Keep both orders available through refresh and handoff. Preserve each player’s issued identifiers and verified battlefield. Give B no control of A’s units.
+- [x] Verify both player histories through B’s Fire Overwatch offer. Keep all five new positions, eight unchanged models, one reserve, four Fixed cards, 1 CP and 0 VP each. Leave the reaction unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-holds-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-holds-495.md#dedicated-setup-tests).
 - [ ] **P4-NORMAL-HOLDS495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Check the moved Scouts and B’s reaction.
 - [ ] **P4-NORMAL-HOLDS495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Check both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p4-scout-normal-holds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players taking Fixed Assassination and Bring It Down. Only the two stationary actions after the Scouts’ Normal Move are new. Reactions on this moved board, other movements and Linux verification remain open.
+
+### Windows verification
+
+[PR #205](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/205) uses runtime `d48505c850559911e3dc9894e19386d0dc809f81` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. V1 corrected a recorded HTTP 422 and moved four inches toward higher X. V2 moved one inch toward lower X directly. Reviews of `d62bf8d` found that resized boards and reused request IDs could pass after a move. The next review identified a handoff error on `d1702b4`. The live Scouts-first test failed at step 87 after HTTP 200 because B’s history included A’s rejected proposal. Both earlier results are preserved separately. The client now checks the bounds on both views and retires the rejected request only for its actor. The same handoff passed on the rebuilt client. Both games ended after A held the other two units in opposite orders and B received Fire Overwatch, with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2223 automated checks and both independent reviews](evidence/2026-12-23-p4normalholds495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,870,214 bytes. The executable SHA-256 is `2ab4f0fecf8977cbc19873878443a3df15a0eed4e11ea99bbadb7e2e1e5daa51`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-scout-normal-holds-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4normalholds495\d48505c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-NORMAL495 — Review and submit a Normal Move for A’s Scouts
 
