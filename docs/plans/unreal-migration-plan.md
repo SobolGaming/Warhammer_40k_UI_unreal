@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 734, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 735, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline, launcher, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-overwatch-decline-495.md#dedicated-setup-tests).
-- [ ] **P5-OW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Decline Fire Overwatch as B and inspect both views. Verify normal shutdown.
-- [ ] **P5-OW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the unchanged offer before declining as B. Verify both histories through Shooting. Check service survival and cleanup.
+- [x] **P5-OW495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. Decline Fire Overwatch as B and inspect both views. Verify normal shutdown.
+- [x] **P5-OW495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-overwatch-decline-495.md#p5-ow495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the unchanged offer before declining as B. Verify both histories through Shooting. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p5-overwatch-decline-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-overwatch-decline-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. Movement beyond holding, a paid response, Shooting actions and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,014,301,958 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5ow495\8f1b49e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-OW495-V1 and P5-OW495-V2 passed](evidence/2026-12-23-p5ow495-visible.json) using Computer Use from 2026-12-23 00:38:21 to 2026-12-23 00:52:44 UTC. Codex launched the Windows x64 copy built from `8f1b49e` at checkpoint `08777c6` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. In V1 A held the Scouts, reserve vehicle and Deep Strike unit in that order. Refresh and private handoff preserved A’s selected unit and kept Movement controls out of B’s view. In V2 A held the Scouts, Deep Strike unit and then the vehicle. A fresh Editor game set up each deployment, including a rejected placement and the exact replay of that HTTP 422. Both player histories separately confirmed the assigned order. All eleven in-window submissions per game returned HTTP 200. Only B saw the free Decline Fire Overwatch control. No target or paid response appeared. A single decline in each game kept the turn with A. Both views showed the same 13 placements, one reserve, 1 CP and 0 VP each and A’s read-only Shooting prompt. No Shooting answer was sent. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 136 screenshots. No owner retest is required.
 
 ## P4-FM2-495 — Finish A’s stationary Movement actions on Core 49.5.0
 
