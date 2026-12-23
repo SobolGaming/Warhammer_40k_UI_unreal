@@ -98,6 +98,47 @@ struct FLiveCoreSessionIntegrationTestAccess
         return true;
     }
 
+    static bool MatchesSelection(const FLiveCoreSession& Client, const TArray<FString>& SelectedFrom)
+    {
+        const auto* Known = Client.MovementViews.Find(Client.GetState().ViewerPlayerId);
+        if (!Known || SelectedFrom.IsEmpty() || Known->MovementInventory.Num() != SelectedFrom.Num()) { return false; }
+        for (int32 Row = 0; Row < SelectedFrom.Num(); ++Row)
+        {
+            if (!Known->MovementInventory[Row].Equals(SelectedFrom[Row], ESearchCase::CaseSensitive)) { return false; }
+        }
+        return true;
+    }
+
+    static bool FinalReceipt(const FLiveCoreSession& Client)
+    {
+        const auto& View = Client.GetState();
+        const auto& Result = Client.PendingFinalResult;
+        return Client.bCompletedSession && !Client.PendingCommand && Result && !View.FinalResult &&
+            Result->Revision == View.SessionRevision && Result->BattleRound == 5 && Result->HasPublicOutcome() &&
+            Result->SessionId.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+            Result->ViewerPlayerId.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
+    }
+
+    static bool FinalAuthority(const FLiveCoreSession& Client, const FString& Missions, FPlayerJournal& Journal)
+    {
+        const auto& View = Client.GetState();
+        const auto* Known = Client.MovementViews.Find(View.ViewerPlayerId);
+        if (!Client.bCompletedSession || Client.PendingCommand || Client.PendingFinalView || Client.PendingFinalResult ||
+            Missions.IsEmpty() || !Client.VerifiedOpeningChoices.Equals(Missions, ESearchCase::CaseSensitive) ||
+            !View.FinalResult || !Known || !Known->Request.IsEmpty() || Known->Digest.IsEmpty() ||
+            Known->Revision != View.ProjectionRevision || !Known->Ruleset.Equals(Journal.Ruleset, ESearchCase::CaseSensitive) ||
+            !Known->ProjectionHash.Equals(View.FinalResult->ProjectionHash, ESearchCase::CaseSensitive)) { return false; }
+        if (Journal.Request.IsEmpty())
+        {
+            return Known->Revision == Journal.Revision && Known->Digest.Equals(Journal.Digest, ESearchCase::CaseSensitive);
+        }
+        if (Known->Revision <= Journal.Revision) { return false; }
+        Journal.Request.Reset();
+        Journal.Revision = Known->Revision;
+        Journal.Digest = Known->Digest;
+        return true;
+    }
+
     // Keep the command, session and viewer-specific values inside the test.
     static bool PendingChoice(const FLiveCoreSession& Client, const FString& Id, const FString& Viewer,
         int64 Revision, const FString& Request, const FString& Option, bool bBoardChoice, TSet<FString>& Commands)
@@ -870,7 +911,8 @@ enum class EStop
     PairRoundTwoDeepFirst, PairRoundTwoScoutFirst,
     PairNormalRoundTwoDeepFirst, PairNormalRoundTwoScoutFirst,
     PairSecondDeepFirst, PairSecondScoutFirst,
-    PairArrivalDeepFirst, PairArrivalScoutFirst
+    PairArrivalDeepFirst, PairArrivalScoutFirst,
+    PairCompleteDeepFirst, PairCompleteScoutFirst
 };
 enum class EView
 {
@@ -883,7 +925,7 @@ enum class EView
     TacticalDrawB, AfterDrawB,
     MovementUnitB, MovementActionB, FireOverwatchA, ShootingB,
     RoundTwo, RoundTwoScoutAction, RoundTwoDeep, RoundTwoDeepAction, RoundTwoVehicle, RoundTwoVehicleAction,
-    VehiclePlacement, ReselectVehicle, RetryIngress, CorrectedPlacement, ArrivalReaction
+    VehiclePlacement, ReselectVehicle, RetryIngress, CorrectedPlacement, ArrivalReaction, GameComplete
 };
 
 bool ArrivalEditor(EView Stage)
@@ -933,12 +975,13 @@ bool Movement(EView Stage)
         NormalEditor(Stage) ||
         Stage == EView::SecondUnit || Stage == EView::SecondAction ||
         Stage == EView::LastUnit || Stage == EView::LastAction ||
-        Stage == EView::MovementUnitB || Stage == EView::MovementActionB || RoundTwoAnswers(Stage) >= 0;
+        Stage == EView::MovementUnitB || Stage == EView::MovementActionB ||
+        (Stage != EView::ArrivalReaction && RoundTwoAnswers(Stage) >= 0);
 }
 
 bool OverwatchStage(EView Stage)
 {
-    return Stage == EView::FireOverwatch || Stage == EView::FireOverwatchA;
+    return Stage == EView::FireOverwatch || Stage == EView::FireOverwatchA || Stage == EView::ArrivalReaction;
 }
 
 bool ShootingStage(EView Stage)
@@ -975,10 +1018,10 @@ bool Battle(EView Stage)
 
 bool AfterDeployment(EView Stage)
 {
-    return Stage == EView::RedeployA || Stage == EView::RedeployB || Prebattle(Stage) || Battle(Stage);
+    return Stage == EView::RedeployA || Stage == EView::RedeployB || Prebattle(Stage) || Battle(Stage) || Stage == EView::GameComplete;
 }
 
-enum class EAction { Submit, HandOff, Refresh, SubmitInvalid, Reconcile, Confirm, Detour, BeyondEdge, Stop };
+enum class EAction { Submit, HandOff, Refresh, SubmitInvalid, Reconcile, Confirm, Detour, BeyondEdge, Reopen, Stop };
 
 bool RecordedRejection(EAction Action)
 {
@@ -990,6 +1033,7 @@ struct FStep
     EView View;
     EAction Action;
     const TCHAR* Choice = nullptr;
+    int32 PlacedRound = 0; // Only the continuation with all fourteen models placed.
 };
 
 // Inspect B's unchanged private view between A's declaration and explicit completion.
@@ -1137,8 +1181,54 @@ void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst, bool bHoldRemainin
     else { AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Stop); }
 }
 
+void AppendTurnB(TArray<FStep>& Route)
+{
+    AppendHandoff(Route, EView::MovementUnitB, A);
+    AppendCheckedChoice(Route, EView::MovementUnitB, B, EAction::Submit, MoveScoutsB);
+    AppendCheckedChoice(Route, EView::MovementActionB, B, EAction::Submit, Stay);
+    AppendHandoff(Route, EView::FireOverwatchA, B);
+    AppendCheckedChoice(Route, EView::FireOverwatchA, A, EAction::Submit);
+    AppendHandoff(Route, EView::ShootingB, A);
+    AppendCheckedChoice(Route, EView::ShootingB, B, EAction::Submit, EndShooting);
+}
+
+// Forty-two explicit choices after arrival. A already moved in round two.
+// Every answer follows handback and a new read of the acting player's offer.
+void AppendCompletion(TArray<FStep>& Route)
+{
+    for (int32 Round = 2; Round <= 5; ++Round)
+    {
+        const int32 First = Route.Num();
+        if (Round > 2)
+        {
+            AppendHandoff(Route, EView::MovementUnit, B);
+            AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, MoveScouts);
+            AppendCheckedChoice(Route, EView::MovementAction, A, EAction::Submit, Stay);
+            AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Submit, MoveDeep);
+            AppendCheckedChoice(Route, EView::SecondAction, A, EAction::Submit, Stay);
+            AppendCheckedChoice(Route, EView::LastUnit, A, EAction::Submit, MoveVehicle);
+            AppendCheckedChoice(Route, EView::LastAction, A, EAction::Submit, Stay);
+        }
+        const auto Reaction = Round == 2 ? EView::ArrivalReaction : EView::FireOverwatch;
+        AppendHandoff(Route, Reaction, A);
+        AppendCheckedChoice(Route, Reaction, B, EAction::Submit);
+        AppendHandoff(Route, EView::Shooting, B);
+        AppendCheckedChoice(Route, EView::Shooting, A, EAction::Submit, EndShooting);
+        AppendTurnB(Route);
+        for (int32 Index = First; Index < Route.Num(); ++Index) { Route[Index].PlacedRound = Round; }
+    }
+
+    // B sees the result on the last receipt. Check B -> A -> B, then
+    // reopen with independent clients so neither can rely on that history.
+    AppendCheckedChoice(Route, EView::GameComplete, B, EAction::Reopen);
+    Route.Add(FStep{A, EView::GameComplete, EAction::Refresh});
+    Route.Add(FStep{A, EView::GameComplete, EAction::Reopen});
+    Route.Add(FStep{B, EView::GameComplete, EAction::Refresh});
+    Route.Add(FStep{B, EView::GameComplete, EAction::Stop});
+}
+
 void AppendAfterDecline(TArray<FStep>& Route, bool bBothFixed, bool bPlaySecondMovement,
-    bool bPlaceVehicle, bool bDeepFirst)
+    bool bPlaceVehicle, bool bDeepFirst, bool bComplete)
 {
     AppendHandoff(Route, EView::Shooting, B);
     AppendCheckedChoice(Route, EView::Shooting, A, EAction::Submit, EndShooting);
@@ -1147,13 +1237,7 @@ void AppendAfterDecline(TArray<FStep>& Route, bool bBothFixed, bool bPlaySecondM
         AppendDrawRoute(Route, EView::TacticalDrawB, true);
         return;
     }
-    AppendHandoff(Route, EView::MovementUnitB, A);
-    AppendCheckedChoice(Route, EView::MovementUnitB, B, EAction::Submit, MoveScoutsB);
-    AppendCheckedChoice(Route, EView::MovementActionB, B, EAction::Submit, Stay);
-    AppendHandoff(Route, EView::FireOverwatchA, B);
-    AppendCheckedChoice(Route, EView::FireOverwatchA, A, EAction::Submit);
-    AppendHandoff(Route, EView::ShootingB, A);
-    AppendCheckedChoice(Route, EView::ShootingB, B, EAction::Submit, EndShooting);
+    AppendTurnB(Route);
     AppendHandoff(Route, EView::RoundTwo, B);
     if (!bPlaySecondMovement)
     {
@@ -1180,7 +1264,8 @@ void AppendAfterDecline(TArray<FStep>& Route, bool bBothFixed, bool bPlaySecondM
         AppendCheckedChoice(Route, EView::RetryIngress, A, EAction::Submit, Ingress);
         AppendCheckedChoice(Route, EView::CorrectedPlacement, A, EAction::Confirm);
     }
-    AppendCheckedChoice(Route, EView::ArrivalReaction, A, EAction::Stop);
+    if (bComplete) { AppendCompletion(Route); }
+    else { AppendCheckedChoice(Route, EView::ArrivalReaction, A, EAction::Stop); }
 }
 
 bool NoReceipt(const FLiveCoreState& View)
@@ -1306,7 +1391,7 @@ bool Retired(const FLiveCoreState& View)
 {
     return NoChoice(View) && NoReactionControls(View) && View.DecisionPresentation == Presentation::Unavailable &&
         !View.bOpeningDeployment && !View.bHasPublicArmyRosters && View.PublicArmyRosters.IsEmpty() && !View.DeploymentZones &&
-        !View.PublicPoints && !View.BattleTurn && !View.OpeningChoices &&
+        !View.PublicPoints && !View.BattleTurn && !View.OpeningChoices && !View.FinalResult &&
         View.TacticalCards.IsEmpty() && View.OpeningTacticalOwner.IsEmpty() &&
         View.UnplacedModelCount == 0 && View.Models.IsEmpty();
 }
@@ -1336,6 +1421,7 @@ struct FMovementGroups
     bool bCanDecline;
     bool bBothFixed;
     int32 PathSubmissions;
+    int32 PlacedRound;
 
     bool MatchesNormalEditor(const FLiveCoreState& View) const
     {
@@ -1383,7 +1469,8 @@ struct FMovementGroups
         const auto& Unit = *Row.OfferedUnit;
         if (Same(Row.Id, MoveVehicle))
         {
-            return Same(Row.Label, TEXT("CORE Vehicle Monster")) && Unit.Location == ELiveCoreUnitLocation::Reserve &&
+            return Same(Row.Label, TEXT("CORE Vehicle Monster")) &&
+                Unit.Location == (PlacedRound ? ELiveCoreUnitLocation::Battlefield : ELiveCoreUnitLocation::Reserve) &&
                 Unit.ModelIds.Num() == 1 && Same(Unit.ModelIds[0], VehicleModel);
         }
         const bool bScout = Same(Row.Id, MoveScouts) || Same(Row.Id, MoveScoutsB);
@@ -1615,13 +1702,39 @@ struct FAfterDeploymentView
     TSet<FString> MovementRequests, CommandRequests;
     int32 CommandStep = -1;
     bool bWasHidden = false;
+    FString FinalHash;
+
+    bool MatchesFinal(const FLiveCoreState& View)
+    {
+        const auto& Result = View.FinalResult;
+        if (View.DecisionPresentation != Presentation::GameComplete || !Result || !Result->HasPublicOutcome() ||
+            !Same(View.Status, TEXT("Game complete. The final board is read-only.")) || !Same(View.Phase, TEXT("complete")) ||
+            !Same(View.PlayerHeader(), Same(View.ViewerPlayerId, A) ? TEXT("PLAYER A") : TEXT("PLAYER B")) ||
+            !NoChoice(View) || !NoReactionControls(View) || View.BattleTurn || View.SetupPrompt(true, true) ||
+            View.HasAvailableOption(Stay) || View.HasAvailableOption(EndShooting) || View.bEndTurnScoring ||
+            !Same(Result->SessionId, View.SessionId) || !Same(TEXT("session-") + Result->GameId, View.SessionId) ||
+            !Same(Result->ViewerPlayerId, View.ViewerPlayerId) || Result->Revision != View.ProjectionRevision ||
+            Result->ProjectionVersion != View.ProjectionVersion || Result->ProjectionHash.IsEmpty() ||
+            Result->BattleRound != 5 || !Result->bDraw || Result->WinnerPlayerIds.Num() != 2 ||
+            !Result->WinnerPlayerIds.ContainsByPredicate([](const FString& Id) { return Same(Id, A); }) ||
+            !Result->WinnerPlayerIds.ContainsByPredicate([](const FString& Id) { return Same(Id, B); }) ||
+            Result->RawVictoryA != 0 || Result->RawVictoryB != 0 || Result->VictoryA != 0 || Result->VictoryB != 0 ||
+            !Same(Warhammer::LiveCore::PublicPointsSummary(View), TEXT("Draw    /    Final VP    A 0    B 0"))) { return false; }
+        if (Stage == EView::GameComplete)
+        { return Revision == View.ProjectionRevision && Same(FinalHash, Result->ProjectionHash); }
+        if (Stage != EView::ShootingB || View.ProjectionRevision <= Revision) { return false; }
+        Revision = View.ProjectionRevision;
+        FinalHash = Result->ProjectionHash;
+        Stage = EView::GameComplete;
+        return true;
+    }
 
     bool MatchesBattle(const FLiveCoreState& View, const TOptional<FLiveCoreActionPrompt>& Setup,
         const FMovementGroups& Groups)
     {
         const bool bA = Same(View.ViewerPlayerId, A);
-        const bool bArrived = Stage == EView::ArrivalReaction;
-        const bool bReaction = OverwatchStage(Stage) || bArrived;
+        const bool bLater = Groups.PlacedRound > 0;
+        const bool bReaction = OverwatchStage(Stage);
         const bool bShooting = ShootingStage(Stage);
         const int32 Answers = RoundTwoAnswers(Stage, Groups.bDeepFirst);
         const bool bRoundTwo = Answers >= 0;
@@ -1635,11 +1748,12 @@ struct FAfterDeploymentView
             Same(View.RequestType, TEXT("select_tempting_target_objective"));
         const bool bActorB = bTurnB != (bReaction || bTempting);
         const bool bActing = bA != bActorB;
-        const bool bCanMove = Groups.bBothFixed && bA && Stage == EView::MovementAction;
+        const bool bCanMove = !bLater && Groups.bBothFixed && bA && Stage == EView::MovementAction;
+        const int32 Round = bLater ? Groups.PlacedRound : bRoundTwo ? 2 : 1;
         const FString Header = View.DecisionPresentation == Presentation::OpeningHiddenChoice ?
             (bA ? TEXT("PLAYER A") : TEXT("PLAYER B")) :
             FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
-                bA ? TEXT("A") : TEXT("B"), bRoundTwo ? 2 : 1, bTurnB ? TEXT("B") : TEXT("A"), bActorB ? TEXT("B") : TEXT("A"));
+                bA ? TEXT("A") : TEXT("B"), Round, bTurnB ? TEXT("B") : TEXT("A"), bActorB ? TEXT("B") : TEXT("A"));
         const TCHAR* Phase = bCommand ? TEXT("battle / command") : bShooting ? TEXT("battle / shooting") : TEXT("battle / movement");
         if (!Same(View.Phase, Phase) ||
             !Same(View.PlayerHeader(), Header) || View.Cleanse || View.ResolveTargets || View.WeaponGroups ||
@@ -1672,15 +1786,18 @@ struct FAfterDeploymentView
         if (Moved != (Groups.PathSubmissions > 0 ? 5 : 0)) { return false; }
         if (NormalEditor(Stage) && bA) { return !Setup && NoReactionControls(View) && Groups.MatchesNormalEditor(View); }
         const bool bMovedB = Stage == EView::FireOverwatchA || Stage == EView::ShootingB || bRoundTwo;
-        if (Stage == EView::SecondUnit && MovementRequests.Num() != (bA ? 3 + Groups.PathSubmissions : 0)) { return false; }
-        // The fresh selection after a committed rejection is another request.
-        // Neither viewer has any playable choice at the arrival reaction.
-        const int32 NewRequests = bRoundTwo ? Answers + (bArrived ? 0 : 1) : 0;
+        if (!bLater && Stage == EView::SecondUnit && MovementRequests.Num() != (bA ? 3 + Groups.PathSubmissions : 0))
+        { return false; }
+        // Count Movement requests separately from each new reaction and Shooting offer.
+        // A's recorded rejection adds another selection, action and placement.
+        const int32 NewRequests = bLater ? RoundTwoAnswers(EView::ArrivalReaction, Groups.bDeepFirst) + 6 * (Round - 2) :
+            bRoundTwo ? Answers + (Stage == EView::ArrivalReaction ? 0 : 1) : 0;
+        const int32 RequestsB = bLater ? 2 * (Round - (bTurnB ? 0 : 1)) : bMovedB ? 2 : 0;
         if ((bReaction || bShooting || bCommandB || bRoundTwo) &&
-            MovementRequests.Num() != (bA ? 6 + Groups.PathSubmissions + NewRequests : bMovedB ? 2 : 0)) { return false; }
+            MovementRequests.Num() != (bA ? 6 + Groups.PathSubmissions + NewRequests : RequestsB)) { return false; }
         if ((DrawPending(Stage) || AfterDraw(Stage)) && !bCommandB && !MovementRequests.IsEmpty()) { return false; }
         if (ArrivalEditor(Stage) && bA) { return !Setup && NoReactionControls(View) && Groups.MatchesArrivalEditor(View); }
-        if (bReaction && !bArrived && bActing && Groups.bCanDecline)
+        if (bReaction && bActing && Groups.bCanDecline)
         {
             // Only the reacting viewer gets an immediate decline.
             const auto& Current = View.Overwatch;
@@ -1737,6 +1854,16 @@ struct FAfterDeploymentView
             if (!Same(Row.Id, EndShooting) || !Same(Row.Label, TEXT("Complete Shooting Phase")) ||
                 !View.HasAvailableOption(EndShooting) || Row.OfferedUnit || Row.bShowShootingUnitId ||
                 !Same(Prompt.Title, TEXT("End Shooting"))) { return false; }
+            if (bLater)
+            {
+                const auto Listed = [&](const TCHAR* Id)
+                { return Skipped.ContainsByPredicate([&](const FString& Unit) { return Same(Unit, Id); }); };
+                if (bTurnB ? Skipped.Num() != 1 || !Listed(MoveScoutsB) :
+                    Skipped.Num() != 3 || !Listed(MoveDeep) || !Listed(MoveScouts) || !Listed(MoveVehicle)) { return false; }
+                const FString Prefix = bTurnB ? TEXT("End Shooting and skip 1 unit\n") : TEXT("End Shooting and skip 3 units\n");
+                return Same(View.FiniteOptionLabel(0), Prefix + FString::Join(Skipped, TEXT("\n"))) &&
+                    Same(Prompt.Detail, TEXT("Submit now skips the listed units. No unit will fire."));
+            }
             if (bTurnB)
             {
                 return Skipped.Num() == 1 && Same(Skipped[0], MoveScoutsB) &&
@@ -1751,7 +1878,7 @@ struct FAfterDeploymentView
         {
             return NoChoice(View) && View.DecisionPresentation == Presentation::FixedMovementComplete &&
                 Same(Prompt.Title, TEXT("Fire Overwatch")) &&
-                Same(Prompt.Detail, !bArrived && Groups.bCanDecline
+                Same(Prompt.Detail, Groups.bCanDecline
                     ? (bTurnB ? TEXT("Hand off to Player A for Fire Overwatch.") : TEXT("Hand off to Player B for Fire Overwatch."))
                     : TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered."));
         }
@@ -1761,8 +1888,9 @@ struct FAfterDeploymentView
                 Same(Prompt.Title, TEXT("Waiting for a decision")) &&
                 Same(Prompt.Detail, TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."));
         }
-        if (!Offer || View.DecisionPresentation != Presentation::FiniteOptions ||
-            View.Options.Num() != (Stage == EView::SecondUnit || bCanMove ? 2 : 1) ||
+        const int32 Count = bLater && Stage == EView::MovementUnit ? 3 :
+            Stage == EView::SecondUnit || bCanMove ? 2 : 1;
+        if (!Offer || View.DecisionPresentation != Presentation::FiniteOptions || View.Options.Num() != Count ||
             !Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive)) { return false; }
         for (int32 Index = 0; Index < View.Options.Num(); ++Index)
         {
@@ -1784,6 +1912,14 @@ struct FAfterDeploymentView
             const auto& Hold = View.Options.Last();
             if (!Same(View.RequestType, TEXT("select_movement_action")) || !Same(Hold.Id, Stay) ||
                 !Same(Hold.Label, TEXT("Remain Stationary")) || Hold.OfferedUnit) { return false; }
+            if (bLater)
+            {
+                const TCHAR* Detail = bScoutAction ? TEXT("Keep the Scouts in place.") :
+                    Stage == EView::SecondAction ? TEXT("Keep the Deep Strike unit in place.") :
+                    TEXT("Keep the vehicle on the battlefield in its current position.");
+                return !Hold.ReserveMovement && View.ReserveMovementSummary().IsEmpty() &&
+                    Same(Prompt.Title, TEXT("Remain Stationary")) && Same(Prompt.Detail, Detail);
+            }
             if (bCanMove)
             {
                 return Same(Row.Id, Normal) && Same(Row.Label, TEXT("Normal Move")) && !Row.OfferedUnit &&
@@ -1801,6 +1937,22 @@ struct FAfterDeploymentView
                     TEXT("Submit now leaves the vehicle in Strategic Reserves."));
         }
         if (!Same(View.RequestType, TEXT("select_movement_unit"))) { return false; }
+        if (bLater)
+        {
+            if (!Same(Prompt.Title, TEXT("Select a unit")) ||
+                !Same(Prompt.Detail, TEXT("Choose a unit to activate. Only Remain Stationary is available in this preview.")))
+            { return false; }
+            const auto Offered = [&](const TCHAR* Unit)
+            {
+                return View.Options.ContainsByPredicate([&](const FLiveCoreOption& Item)
+                { return Groups.MatchesUnit(Item, Unit); });
+            };
+            // Core chooses row order. Require the exact remaining unit and model sets.
+            if (Stage == EView::MovementUnitB) { return Offered(MoveScoutsB); }
+            if (Stage == EView::LastUnit) { return Offered(MoveVehicle); }
+            return (Stage == EView::SecondUnit || (Stage == EView::MovementUnit && Offered(MoveScouts))) &&
+                Offered(MoveDeep) && Offered(MoveVehicle);
+        }
         if (Stage == EView::MovementUnit || Stage == EView::MovementUnitB || Stage == EView::RoundTwo)
         {
             return Groups.MatchesUnit(Row, bTurnB ? MoveScoutsB : MoveScouts) && Same(Prompt.Title, TEXT("Select the Scouts")) &&
@@ -1833,13 +1985,17 @@ struct FAfterDeploymentView
         const FMovementGroups& Groups, int32 Submitted)
     {
         const auto& Points = View.PublicPoints;
-        const int32 CommandPoints = RoundTwoAnswers(Current) >= 0 ? 3 : TurnB(Current) ? 2 : Battle(Current) ? 1 : 0;
+        const int32 CommandPoints = Current == EView::GameComplete ? 10 :
+            Groups.PlacedRound ? 2 * Groups.PlacedRound - (TurnB(Current) ? 0 : 1) :
+            RoundTwoAnswers(Current) >= 0 ? 3 : TurnB(Current) ? 2 : Battle(Current) ? 1 : 0;
         if (!Points || !Same(Points->SessionId, View.SessionId) || !Same(Points->ViewerPlayerId, View.ViewerPlayerId) ||
             Points->Revision != View.ProjectionRevision || Points->ProjectionVersion != View.ProjectionVersion ||
             Points->CommandA != CommandPoints || Points->CommandB != CommandPoints ||
             Points->VictoryA != 0 || Points->VictoryB != 0 || !Points->TurnEndAwards.IsEmpty() ||
             View.ScoutUnitOffer || View.NewOrders ||
-            View.MissionReplacement || View.MovementOrder || View.FinalResult) { return false; }
+            View.MissionReplacement || View.MovementOrder) { return false; }
+        if (Current == EView::GameComplete) { return MatchesFinal(View); }
+        if (View.FinalResult) { return false; }
 
         const bool bPrebattle = Prebattle(Current);
         const auto& CurrentOffer = AfterDraw(Current) ? View.OpeningKeepOffer :
@@ -1935,7 +2091,7 @@ public:
             if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst(), HoldsAfterNormal(), Reaction); }
             else { AppendStationaryRoute(Route, DeepFirst(), Reaction); }
             if (DeclinesOverwatch())
-            { AppendAfterDecline(Route, BothFixed(), PlaysSecondMovement(), PlacesVehicle(), DeepFirst()); }
+            { AppendAfterDecline(Route, BothFixed(), PlaysSecondMovement(), PlacesVehicle(), DeepFirst(), CompletesGame()); }
         }
         else { AppendDrawRoute(Route, EView::TacticalDrawA, DrawsA()); }
     }
@@ -1948,8 +2104,9 @@ public:
             Session->CreateAndStart(Endpoint);
             return false;
         }
-        // The vehicle correction exercises up to 299 GETs across both players.
-        if (FPlatformTime::Seconds() - Started > (PlacesVehicle() ? 330.0 : 240.0))
+        // Only the full games include the slow late turns and both terminal reopens.
+        const double Limit = CompletesGame() ? 2400.0 : PlacesVehicle() ? 330.0 : 240.0;
+        if (FPlatformTime::Seconds() - Started > Limit)
         { return Finish(TEXT("Timeout. Discard this disposable game without retrying.")); }
         const auto& View = Session->GetState();
         if (bUnexpected) { return Finish(TEXT("Unexpected request, receipt or stale viewer data during dispatch.")); }
@@ -1960,10 +2117,10 @@ public:
             // Administrator creation and start are complete. Observe only the scripted player actions.
             if (Stop != EStop::Formations)
             { Session->OnChanged.BindLambda([this] { Draft.OnSessionChanged(Session->GetState()); }); }
-            Access::ObserveRequests(*Session, [this](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
-            { Observe(Verb, Path, bMutation, bAdmin); });
+            StartObserving();
         }
         auto Step = Route[Index];
+        const bool bLater = Step.PlacedRound > 0;
         const bool bHidden = AfterDraw(Step.View) && Same(Step.Player, CommandB(Step.View) ? A : B) &&
             View.DecisionPresentation == Presentation::OpeningHiddenChoice;
         // A's committed 422 survives Refresh. Handoff clears it for both players.
@@ -2046,12 +2203,32 @@ public:
             if (Commands.Num() != 14 || Posts != 15 || Metadata != 23 || Projections != 63)
             { return Finish(TEXT("Only A should have completed pre-battle actions before B's confirmation.")); }
         }
-        if (Step.View == EView::MovementUnit && Step.Action == EAction::Submit)
+        if (bLater && Step.Action == EAction::Submit)
+        {
+            if (!CompletesGame() || !NoReceipt(View) || AfterDeploymentA.Stage != Step.View ||
+                AfterDeploymentB.Stage != Step.View || Commands.Num() != (DeepFirst() ? 38 : 36) + LateAnswers ||
+                Posts != Commands.Num() + 1 || LateAnswers >= 42)
+            { return Finish(TEXT("Expected both viewers and a single current choice after the vehicle arrived.")); }
+            ++LateAnswers;
+        }
+        if (Step.View == EView::GameComplete)
+        {
+            if (!CompletesGame() || LateAnswers != 42 || !Session->ReturnToStartBinding() ||
+                !View.OpeningChoices || !Access::FinalAuthority(*Session, RevealedMissions, Same(Step.Player, A) ? JournalA : JournalB))
+            { return Finish(TEXT("Expected the same public Fixed missions and a verified read-only result.")); }
+            if (Step.Action == EAction::Stop)
+            {
+                if (Index + 1 != Route.Num() || !NoReceipt(View) || !CompletionCounts())
+                { return Finish(TEXT("Expected only read-only refreshes, handoffs and fresh opens after the final submission.")); }
+                return Finish(nullptr);
+            }
+        }
+        if (!bLater && Step.View == EView::MovementUnit && Step.Action == EAction::Submit)
         {
             if (!NoReceipt(View) || !MovementCounts(0))
             { return Finish(TEXT("Expected the original unanswered Movement choice after Refresh and handback.")); }
         }
-        if (Step.View == EView::MovementAction && Step.Action == EAction::Submit)
+        if (!bLater && Step.View == EView::MovementAction && Step.Action == EAction::Submit)
         {
             if (!NoReceipt(View) || !MovementCounts(1))
             { return Finish(TEXT("Expected one Scout selection and no answer to A's movement action.")); }
@@ -2061,28 +2238,28 @@ public:
             if (!NoReceipt(View) || !MovementCounts(Step.View == EView::NormalPath ? 2 : 3))
             { return Finish(TEXT("Expected the current five-Scout offer after Refresh and handback, without extra commands.")); }
         }
-        if (Step.View == EView::SecondUnit && (Step.Action == EAction::Submit || Step.Action == EAction::Stop))
+        if (!bLater && Step.View == EView::SecondUnit && (Step.Action == EAction::Submit || Step.Action == EAction::Stop))
         {
             const bool bStop = MovesScouts() && !HoldsAfterNormal();
             if (!Same(Step.Player, A) || !NoReceipt(View) || !MovementCounts(2) ||
                 AfterDeploymentB.Stage != EView::SecondUnit || (Step.Action == EAction::Stop) != bStop ||
                 (bStop && Index + 1 != Route.Num()))
             { return Finish(TEXT("Expected A's refreshed, unanswered choice between Deep Strike and the vehicle.")); }
-            if (MovesScouts() && (JournalA.Accepted.Num() != 10 + PathSubmissions(Step.View) || JournalB.Accepted.Num() != 4))
+            if (MovesScouts() && (JournalA.Accepted.Num() != 10 + PathSubmissions(Step) || JournalB.Accepted.Num() != 4))
             { return Finish(TEXT("Expected only A's Scout selection, Normal Move and reviewed paths.")); }
             if (bStop) { return Finish(nullptr); }
         }
-        if (Step.View == EView::SecondAction && Step.Action == EAction::Submit)
+        if (!bLater && Step.View == EView::SecondAction && Step.Action == EAction::Submit)
         {
             if (!MovementCounts(3))
             { return Finish(TEXT("Expected only A's second selection before holding that unit.")); }
         }
-        if (Step.View == EView::LastUnit && Step.Action == EAction::Submit)
+        if (!bLater && Step.View == EView::LastUnit && Step.Action == EAction::Submit)
         {
             if (!MovementCounts(4))
             { return Finish(TEXT("Expected the last unit to await an explicit selection.")); }
         }
-        if (Step.View == EView::LastAction && Step.Action == EAction::Submit)
+        if (!bLater && Step.View == EView::LastAction && Step.Action == EAction::Submit)
         {
             if (!MovementCounts(5))
             { return Finish(TEXT("Expected only A's last selection before holding that unit.")); }
@@ -2103,7 +2280,7 @@ public:
             if (Step.Action == EAction::Submit || Step.Action == EAction::Stop)
             {
                 if (!Stale(BeforeHandOff) || BeforeHandOff->ProjectionVersion != View.ProjectionVersion ||
-                    (Step.View == EView::FireOverwatch && !MovementCounts(6)))
+                    (!bLater && Step.View == EView::FireOverwatch && !MovementCounts(6)))
                 { return Finish(TEXT("Expected a fresh Fire Overwatch offer after Refresh and handback.")); }
             }
             LastDecline = View.Overwatch;
@@ -2118,7 +2295,7 @@ public:
                 { return Finish(TEXT("Expected both refreshed views and B's unanswered Fire Overwatch.")); }
                 if (HoldsAfterNormal())
                 {
-                    if (JournalA.Accepted.Num() != 14 + PathSubmissions(Step.View) || JournalB.Accepted.Num() != 4)
+                    if (JournalA.Accepted.Num() != 14 + PathSubmissions(Step) || JournalB.Accepted.Num() != 4)
                     { return Finish(TEXT("Expected only A's two selections and two holds after moving the Scouts.")); }
                     // Check the current free decline locally. Never dispatch it.
                     const FString Unsent = TEXT("unsubmitted-decline");
@@ -2129,20 +2306,20 @@ public:
                 return Finish(nullptr);
             }
         }
-        if (Step.View == EView::Shooting && Same(Step.Player, A))
+        if (!bLater && Step.View == EView::Shooting && Same(Step.Player, A))
         {
             if (Step.Action == EAction::HandOff && !PostMovementCounts(Step))
             { return Finish(TEXT("Expected one free Fire Overwatch decline and no answer to A's Shooting choice.")); }
             if (Step.Action == EAction::Submit && !PostMovementCounts(Step))
             { return Finish(TEXT("Expected the same unanswered Shooting choice after Refresh and handback.")); }
         }
-        if (TurnB(Step.View) && BothFixed() && Step.Action == EAction::Submit)
+        if (!bLater && TurnB(Step.View) && BothFixed() && Step.Action == EAction::Submit)
         {
             if (!NoReceipt(View) || !PostMovementCounts(Step))
             { return Finish(TEXT("Expected one answer per issued choice before the next action on B's turn.")); }
         }
         const int32 SecondRound = RoundTwoAnswers(Step.View, DeepFirst());
-        if (SecondRound >= 0 && (Step.Action == EAction::Submit || Step.Action == EAction::Stop ||
+        if (!bLater && SecondRound >= 0 && (Step.Action == EAction::Submit || Step.Action == EAction::Stop ||
             Step.Action == EAction::Confirm || Step.Action == EAction::BeyondEdge))
         {
             const bool bStop = !PlaysSecondMovement() || (Step.View == EView::RoundTwoVehicleAction && !PlacesVehicle()) ||
@@ -2150,7 +2327,7 @@ public:
             if (!PlaysToRoundTwo() || !Same(Step.Player, A) || !NoReceipt(View) ||
                 AfterDeploymentB.Stage != Step.View || !PostMovementCounts(Step) ||
                 (Step.Action == EAction::Stop) != bStop || (bStop && Index + 1 != Route.Num()) ||
-                JournalA.Accepted.Num() != 16 + PathSubmissions(Step.View) + SecondRound ||
+                JournalA.Accepted.Num() != 16 + PathSubmissions(Step) + SecondRound ||
                 JournalB.Accepted.Num() != 8)
             { return Finish(TEXT("Expected both refreshed views and exactly one command per round-two Movement answer.")); }
             if (bStop) { return Finish(nullptr); }
@@ -2217,7 +2394,16 @@ public:
         { return Finish(TEXT("Expected a fresh review of the five current Scout paths with no dispatch.")); }
         if (ArrivalEditor(Step.View) && Same(Step.Player, A) && !ReviewArrival(*View.Deployment, Step.View))
         { return Finish(TEXT("Expected a single current Strategic Reserves review and no stale submission.")); }
-        if (Step.Action == EAction::HandOff)
+        if (Step.Action == EAction::Reopen)
+        {
+            Session->Shutdown();
+            if (Seen || !Retired(View) || !View.MissionSummary.IsEmpty())
+            { return Finish(TEXT("Closing a completed view must discard the result without dispatching.")); }
+            Session = FLiveCoreSession::Create();
+            StartObserving();
+            Session->OpenExistingSession(Endpoint, Id, Route[Index].Player);
+        }
+        else if (Step.Action == EAction::HandOff)
         {
             if (View.Deployment && !NormalEditor(Step.View) && !ArrivalEditor(Step.View) &&
                 (!RejectOldReview(*View.Deployment) || !Review(*View.Deployment)))
@@ -2287,7 +2473,8 @@ public:
             if (!Access::PendingChoice(*Session, Id, Step.Player, Revision, PreviousRequest, Offered, bBoardChoice, Commands))
             { return Finish(TEXT("Expected a fresh retained command for the exact viewer, revision and issued IDs.")); }
         }
-        if (!View.bBusy || !Retired(View) || Seen != 1 || bUnexpected || Session->CanBeginPlayerHandoff())
+        const auto& Pending = Session->GetState(); // A fresh reopen replaced the previous session.
+        if (!Pending.bBusy || !Retired(Pending) || Seen != 1 || bUnexpected || Session->CanBeginPlayerHandoff())
         { return Finish(TEXT("Expected one initial dispatch and immediate retirement of the old controls.")); }
         return false;
     }
@@ -2489,9 +2676,14 @@ private:
             Draft.Stage == FDeploymentDraft::EStage::Submitted && CheckPlacementCommand(EAction::Reconcile);
     }
 
+    bool CompletesGame() const
+    {
+        return Stop == EStop::PairCompleteDeepFirst || Stop == EStop::PairCompleteScoutFirst;
+    }
+
     bool PlacesVehicle() const
     {
-        return Stop == EStop::PairArrivalDeepFirst || Stop == EStop::PairArrivalScoutFirst;
+        return Stop == EStop::PairArrivalDeepFirst || Stop == EStop::PairArrivalScoutFirst || CompletesGame();
     }
 
     bool PlaysSecondMovement() const
@@ -2522,10 +2714,12 @@ private:
 
     // The Scouts keep the confirmed X offset through the remaining checks (+4 with Scouts first, -1 with Deep Strike first).
     // The rejected detour consumes a separate request before the direct paths.
-    int32 PathSubmissions(EView Stage) const
+    int32 PathSubmissions(const FStep& Step) const
     {
         if (!MovesScouts()) { return 0; }
-        if (RoundTwoAnswers(Stage) >= 0) { return DeepFirst() ? 1 : 2; }
+        const EView Stage = Step.View;
+        if (RoundTwoAnswers(Stage) >= 0 || Stage == EView::GameComplete || Step.PlacedRound)
+        { return DeepFirst() ? 1 : 2; }
         switch (Stage)
         {
         case EView::SecondUnit:
@@ -2582,7 +2776,7 @@ private:
         // plus one exact replay. Each answer adds two handoffs and six reads
         // of the projection. At the reaction B receives one more handoff.
         // Count the path submissions separately once we reach the second unit.
-        const int32 Answers = Completed + PathSubmissions(Route[Index].View) + (DrawsA() ? 1 + Command.Submitted : 0);
+        const int32 Answers = Completed + PathSubmissions(Route[Index]) + (DrawsA() ? 1 + Command.Submitted : 0);
         const int32 FinalHandoff = Completed == 6 ? 1 : 0;
         const int32 Extra = FinalHandoff + (DrawsA() ? Command.ExtraHandoffs : 0);
         if (Commands.Num() != 15 + Answers || Posts != 16 + Answers ||
@@ -2623,6 +2817,20 @@ private:
             bA && (Step.View == EView::SecondAction || Step.View == EView::RoundTwoDeepAction) ? 2 :
             bA && (Step.View == EView::LastAction || VehicleAction(Step.View)) ? 1 :
             !bA && Step.View == EView::MovementActionB ? 1 : 0;
+        if (Step.PlacedRound)
+        {
+            // The acting player must retain the full issued list while
+            // refreshing, handing off and returning to a pending hold.
+            auto& Inventory = bA ? InventoryA : InventoryB;
+            const auto& View = Session->GetState();
+            if (Step.Action == EAction::Submit && Same(View.RequestType, TEXT("select_movement_unit")))
+            {
+                Inventory.Reset();
+                for (const auto& Row : View.Options) { Inventory.Add(Row.Id); }
+            }
+            if (SelectedFrom && (Inventory.Num() != SelectedFrom || !Access::MatchesSelection(*Session, Inventory)))
+            { return false; }
+        }
         return Access::PairAuthority(*Session, Journal, RevealedMissions, SelectedFrom, Step.View == EView::ReselectVehicle);
     }
 
@@ -2631,7 +2839,7 @@ private:
         // Start with the stationary route. B's invalid deployment adds one
         // distinct command and one exact replay. Every path, including A's
         // recorded detour, adds one command, two handoffs and six projections.
-        const int32 Paths = PathSubmissions(Step.View);
+        const int32 Paths = PathSubmissions(Step);
         const auto Counts = [&](int32 StationaryAccepted, int32 Handoffs, int32 Reads)
         {
             const int32 Unique = StationaryAccepted + 1 + Paths;
@@ -2658,6 +2866,18 @@ private:
         }
     }
 
+    bool CompletionCounts() const
+    {
+        // From ArrivalReaction add 42 answers, each followed by a projection,
+        // two handoffs and three refreshes. There are 23 additional handoffs
+        // with a refresh when the actor changes. The two reopens each refresh.
+        const int32 Extra = DeepFirst() ? 2 : 0;
+        return JournalA.Accepted.Num() == 51 + Extra && JournalB.Accepted.Num() == 24 &&
+            AfterDeploymentA.Stage == EView::GameComplete && AfterDeploymentB.Stage == EView::GameComplete &&
+            Commands.Num() == 78 + Extra && Posts == 79 + Extra &&
+            Metadata == 188 + 2 * Extra && Projections == 511 + 6 * Extra;
+    }
+
     bool DeepFirst() const
     {
         return Stop == EStop::FirstADeep || Stop == EStop::SecondAScouts ||
@@ -2666,7 +2886,8 @@ private:
             Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairMovementDeepFirst ||
             Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalHoldsDeepFirst ||
             Stop == EStop::PairNormalRoundTwoDeepFirst || Stop == EStop::PairRoundTwoDeepFirst ||
-            Stop == EStop::PairSecondDeepFirst || Stop == EStop::PairArrivalDeepFirst || Stop == EStop::TacticalDrawADeepFirst;
+            Stop == EStop::PairSecondDeepFirst || Stop == EStop::PairArrivalDeepFirst ||
+            Stop == EStop::PairCompleteDeepFirst || Stop == EStop::TacticalDrawADeepFirst;
     }
 
     bool BoardMatches(const FLiveCoreState& View, const FStep& Step) const
@@ -2678,7 +2899,7 @@ private:
             !(Step.View == EView::Placement && Same(Step.Player, A)) && !bAfterA)
         { return View.Models.IsEmpty() && View.UnplacedModelCount == 14; }
         const int32 FirstCount = DeepFirst() ? 3 : 5;
-        const bool bArrived = Step.View == EView::ArrivalReaction;
+        const bool bArrived = Step.View == EView::ArrivalReaction || Step.PlacedRound || Step.View == EView::GameComplete;
         const int32 Count = bArrived ? 9 : bComplete ? 8 : bAfterA ? FirstCount : 0;
         if (!DraftCleared() || View.Models.Num() != 5 + Count || View.UnplacedModelCount != 9 - Count) { return false; }
         const auto* Vehicle = View.Models.FindByPredicate([](const auto& Model) { return Same(Model.Id, VehicleModel); });
@@ -2697,7 +2918,7 @@ private:
                 const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Pose.ModelId); });
                 const bool bA = Same(Owner, A);
                 const FVector2D Input((bA ? 2.0 : 3.0) + 1.8 * (Row / 3), StartY + 1.8 * (Row % 3));
-                const bool bMoved = bA && Size == 5 && PathSubmissions(Step.View) > 0;
+                const bool bMoved = bA && Size == 5 && PathSubmissions(Step) > 0;
                 if (!Pose.PositionInches.Equals(Input, 1.e-9) || Pose.FacingDegrees != (bA ? 0.0 : 180.0) ||
                     !Model || Checked.Contains(Model->Id) || !Same(Model->OwnerPlayerId, Owner) ||
                     !Same(Pose.ModelId, Members[Row].ModelId) || Model->Rectangle || Model->Ellipse ||
@@ -2711,6 +2932,12 @@ private:
         return Group(B, BMembers, BPoses, 5, 3.0) &&
             (!bAfterA || Group(A, FirstAMembers, FirstAPoses, FirstCount, 50.0)) &&
             (!bComplete || Group(A, Offer.Members, Poses, 8 - FirstCount, 44.0));
+    }
+
+    void StartObserving()
+    {
+        Access::ObserveRequests(*Session, [this](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+        { Observe(Verb, Path, bMutation, bAdmin); });
     }
 
     void Observe(const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
@@ -2730,6 +2957,8 @@ private:
             else { ++Traffic.Projections; }
         }
         if (Action == EAction::HandOff) { bUnexpected |= !Curtain(View, Route[Index].Player); }
+        else if (Action == EAction::Reopen && Seen == 1)
+        { bUnexpected |= !View.ViewerPlayerId.IsEmpty() || View.bHasSession; }
         else { bUnexpected |= !Same(View.ViewerPlayerId, Route[Index].Player); }
         const bool bPlacement = Action == EAction::SubmitInvalid || Action == EAction::Reconcile ||
             Action == EAction::Confirm || RecordedRejection(Action);
@@ -2741,14 +2970,16 @@ private:
             return;
         }
         bUnexpected |= bMutation || !Same(Verb, TEXT("GET")) || !View.MissionSummary.IsEmpty();
-        if (Action == EAction::HandOff && Seen == 1)
+        const bool bFinal = Next.View == EView::GameComplete;
+        if (Seen == 1 && (Action == EAction::HandOff || Action == EAction::Reopen ||
+            (bFinal && Action == EAction::Refresh)))
         {
             ++Metadata;
             bUnexpected |= !Same(Path, Base);
             return;
         }
         ++Projections;
-        bUnexpected |= Seen != (Action == EAction::Refresh ? 1 : 2) || !Same(Path, Base + TEXT("/projection"));
+        bUnexpected |= Seen != (Action == EAction::Refresh && !bFinal ? 1 : 2) || !Same(Path, Base + TEXT("/projection"));
         if (Action == EAction::SubmitInvalid) { bUnexpected = true; }
         if (Action == EAction::Reconcile)
         {
@@ -2762,9 +2993,11 @@ private:
         }
         if (Action == EAction::Submit || Action == EAction::Confirm)
         {
-            // The following GET will replace the POST's HTTP status.
+            // The final POST supplies the result. Its projection GET starts
+            // with no HTTP status and must not publish the result early.
             Receipt = View.SessionRevision;
-            bUnexpected |= View.LastHttpStatus != 200 || !View.bLastCommandHasOutcome ||
+            bUnexpected |= bFinal ? View.LastHttpStatus != 0 || !Access::FinalReceipt(*Session) : View.LastHttpStatus != 200;
+            bUnexpected |= !View.bLastCommandHasOutcome ||
                 !View.bLastCommandAccepted || !View.bLastCommandCommitted || !Same(View.LastOutcomeCode, TEXT("command_committed"));
         }
     }
@@ -2773,7 +3006,8 @@ private:
     {
         if (Index == 0) { return View.AcceptedActionCount == 0 && View.ProjectionVersion == 1; }
         const auto Action = Route[Index - 1].Action;
-        if (Action == EAction::HandOff) { return Seen == 2 && NoReceipt(View) && View.ProjectionVersion == 1; }
+        if (Action == EAction::HandOff || Action == EAction::Reopen)
+        { return Seen == 2 && NoReceipt(View) && View.ProjectionVersion == 1; }
         if (Action == EAction::SubmitInvalid) { return Seen == 1; }
         if (View.ProjectionVersion <= Delivery) { return false; }
         if (bRecorded)
@@ -2791,7 +3025,8 @@ private:
         }
         if (Action == EAction::Refresh)
         {
-            return Seen == 1 && View.ProjectionRevision == Revision && Same(View.RequestId, PreviousRequest) &&
+            return Seen == (View.FinalResult ? 2 : 1) &&
+                View.ProjectionRevision == Revision && Same(View.RequestId, PreviousRequest) &&
                 View.AcceptedActionCount == LocalCount && (LocalCount == 0 ? NoReceipt(View) :
                     View.bLastCommandHasOutcome && View.bLastCommandAccepted && View.bLastCommandCommitted);
         }
@@ -2816,7 +3051,8 @@ private:
             Step.View == EView::AUnit || Step.View == EView::WaitingForA || Step.View == EView::APlaced ||
             Step.View == EView::RemainingAUnit || Step.View == EView::SecondPlacement ||
             Step.View == EView::WaitingForSecond || AfterDeployment(Step.View);
-        if (View.bOpeningDeployment != bDeploy || (View.PrebattleOffer && !Prebattle(Step.View)) ||
+        const bool bFinal = Step.View == EView::GameComplete;
+        if ((!bFinal && View.bOpeningDeployment != bDeploy) || (View.PrebattleOffer && !Prebattle(Step.View)) ||
             (View.FixedMovementOffer && !Movement(Step.View)) ||
             (View.FixedShootingOffer && !ShootingStage(Step.View)) ||
             (View.RedeployOffer && Step.View != EView::RedeployA && Step.View != EView::RedeployB)) { return false; }
@@ -2852,7 +3088,7 @@ private:
                 const auto& DeepStrike = DeepFirst() ? FirstAMembers : Offer.Members;
                 return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
                     FMovementGroups{Scouts, DeepStrike, BMembers, DeepFirst(), UsesFixedOpening(), BothFixed(),
-                        PathSubmissions(Step.View)}, Command.Submitted) &&
+                        PathSubmissions(Step), Step.PlacedRound}, Command.Submitted) &&
                     (!bHasCards || (Prompt && Command.Matches(View, *Prompt, DrawsA())));
             }
             if (!Prompt || !Same(View.Phase, TEXT("setup / deploy_armies"))) { return false; }
@@ -2938,6 +3174,13 @@ private:
         { Test->AddError(FString::Printf(TEXT("49.5 setup step %d (HTTP %d). %s"), Index, View.LastHttpStatus, Error)); }
         else if (bUnexpected || Seen != Before || !Retired(View) || !View.MissionSummary.IsEmpty())
         { Test->AddError(TEXT("Shutdown must clear the setup view without making another request.")); }
+        else if (CompletesGame())
+        {
+            Test->AddInfo(FString::Printf(TEXT("P5-PAIR-END495 order=%s accepted=%d after-arrival=42 moved=5 ")
+                TEXT("declines=10 shooting-ends=10 shots=0 round=5 placed=14 reserve=0 cp-each=10 vp-each=0 ")
+                TEXT("result=draw read-only=both reopens=2"),
+                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), DeepFirst() ? 78 : 76));
+        }
         else if (PlacesVehicle())
         {
             Test->AddInfo(FString::Printf(TEXT("P4-PAIR-ARRIVAL495 order=%s rejected-arrival=%d moved=5 round=2 turn=A ")
@@ -3030,6 +3273,7 @@ private:
     TSharedPtr<const FLiveCoreOpeningOffer> LastAOffer;
     FAfterDeploymentView AfterDeploymentA, AfterDeploymentB;
     Access::FPlayerJournal JournalA, JournalB;
+    TArray<FString> InventoryA, InventoryB;
     FString RevealedMissions;
     TSharedPtr<const FLiveCoreOpeningOffer> BeforeDrawHandOff;
     FTacticalCommand Command;
@@ -3039,6 +3283,7 @@ private:
     TSharedPtr<FLiveCoreSession> Session;
     TSet<FString> Commands;
     int32 Index = 0, Seen = 0, Posts = 0, Metadata = 0, Projections = 0, LocalCount = 0;
+    int32 LateAnswers = 0;
     int64 Revision = -1, Receipt = -1, HiddenB = -1, RemainingRevision = -1;
     uint64 Delivery = 0;
     bool bUnexpected = false;
@@ -3310,6 +3555,22 @@ bool FLiveCorePairArrivalScoutFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairArrivalScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairCompleteScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairCompleteScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairCompleteScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairCompleteScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairCompleteDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairCompleteDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairCompleteDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairCompleteDeepFirst);
 }
 #endif // WITH_EDITOR
 

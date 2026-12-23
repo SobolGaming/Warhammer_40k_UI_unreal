@@ -1319,6 +1319,9 @@ struct FOutcome
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
+    // A terminal player command supplies the result for the matching final projection.
+    TOptional<FLiveCoreFinalResult> FinalResult = {};
+    FString FinalMetadataDigest = {};
 };
 
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError);
@@ -1579,6 +1582,7 @@ private:
         FString HiddenRemainder, ReplacementTitle, RetainedCards;
         FLiveCoreOpeningHandHistory Hand;
         FString FailedArrival;
+        TArray<FString> MovementInventory = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
