@@ -2082,9 +2082,9 @@ struct FAfterDeploymentView
         { return false; }
         if (!AfterAllocation(Stage) || SelectedWounds == 2)
         { return Same(Prompt.Detail, TEXT("Four rifle groups remain. The preview stops before Player A chooses the next group.")); }
-        return Prompt.Detail.StartsWith(TEXT("Four rifle groups remain."), ESearchCase::CaseSensitive) &&
-            Prompt.Detail.Contains(TEXT("1 of 2 wounds left"), ESearchCase::CaseSensitive) == (SelectedWounds == 1) &&
-            Prompt.Detail.Contains(TEXT("destroyed"), ESearchCase::CaseSensitive) == (SelectedWounds == 0);
+        return Same(Prompt.Detail, SelectedWounds == 1 ?
+            TEXT("Four rifle groups remain. One of Player B's Scouts has 1 of 2 wounds left. The next group is read-only.") :
+            TEXT("Four rifle groups remain. One of Player B's Scouts was destroyed. The next group is read-only."));
     }
 
     bool MatchesBattle(const FLiveCoreState& View, const TOptional<FLiveCoreActionPrompt>& Setup,

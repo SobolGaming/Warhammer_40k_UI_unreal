@@ -10233,7 +10233,13 @@ static FString AfterAllocationView(FAutomationTestBase& Test, const FControl& Co
             Signature->SetField(TEXT("target_in_range_model_ids"), Members);
         }
     }
-    if (!Batch.Remaining) { Models->GetObjectField(Batch.Model())->SetStringField(TEXT("state"), TEXT("destroyed")); }
+    if (!Batch.Remaining)
+    {
+        const auto Lost = Models->GetObjectField(Batch.Model());
+        Lost->SetStringField(TEXT("state"), TEXT("destroyed"));
+        // Exercise both historical and cleared poses through refresh and handoff.
+        if (Batch.Defender == 4) { Lost->SetField(TEXT("pose"), MakeShared<FJsonValueNull>()); }
+    }
     View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Batch.Model())->
         SetNumberField(TEXT("wounds_remaining"), Batch.Remaining);
     if (bDrift)

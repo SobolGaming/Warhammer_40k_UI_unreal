@@ -15776,7 +15776,7 @@ static bool ScoutWindow(const FObject& Request, const FLiveCoreScoutRoll& Roll, 
     const auto Timing = Object(Window, TEXT("timing_window"));
     const auto Descriptor = Object(Timing, TEXT("descriptor"));
     const auto Die = ScoutDieResult(Request);
-    int64 Boundary;
+    int64 Boundary = 0;
     Current.Request = Roll.RequestId;
     Current.Attack = Roll.Attack;
     Current.Face = Roll.Die;
@@ -15960,7 +15960,7 @@ static bool KeptAttackDie(const FObject& Step, const FString& AttackId, bool bWo
     const auto Original = Object(Roll, TEXT("original_result"));
     const auto Spec = Object(Original, TEXT("spec"));
     const auto Expression = Object(Spec, TEXT("expression"));
-    int64 Value, Target;
+    int64 Value = 0, Target = 0;
     bool bSkipped, bThreshold, bCritical, bExact, bActive;
     if (!String(Original, TEXT("roll_id"), Id) || !ScoringAlias(Id, TEXT("view-roll-")) ||
         !Revision(Original, TEXT("total"), Value) || Value < 1 || Value > 6 ||
@@ -16029,8 +16029,8 @@ static bool PendingScoutAllocation(const FObject& View, const FObject& Models, c
     const auto Original = Object(Object(Object(Payload, TEXT("save_die")), TEXT("roll_state")), TEXT("original_result"));
     FString Sequence, Id, Bearer, Weapon, HitId, WoundId, RollId;
     TArray<FString> Roles, Members, Alive, Prior;
-    int64 Index, Pool;
-    int32 Hit, Wound;
+    int64 Index = INDEX_NONE, Pool = INDEX_NONE;
+    int32 Hit = 0, Wound = 0;
     if (!Choice || !StringIds(Group, TEXT("role_evidence"), Roles) ||
         !Roles.ContainsByPredicate([](const FString& Role) { return Exact(Role, TEXT("allocation-role:non_character")); }) ||
         !ExactStrings(Group, TEXT("legality_reasons"), {TEXT("legal_allocation_group")}) ||
