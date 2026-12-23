@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 797, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 798, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-wounds-495.md#dedicated-setup-tests).
-- [ ] **P5-SCOUT-WOUNDS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v1--first-rifle-group). Select the first rifle. Keep the two hit rolls and each wound roll offered. Verify privacy through handoff, the points and the unanswered stop.
-- [ ] **P5-SCOUT-WOUNDS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v2--last-rifle-group). Choose the last rifle after a handoff. Check every wound offer across refresh and handoff. Decline each re-roll once. Verify both histories, the unanswered stop and shutdown.
+- [x] **P5-SCOUT-WOUNDS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v1--first-rifle-group). Select the first rifle. Keep the two hit rolls and each wound roll offered. Verify privacy through handoff, the points and the unanswered stop.
+- [x] **P5-SCOUT-WOUNDS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v2--last-rifle-group). Choose the last rifle after a handoff. Check every wound offer across refresh and handoff. Decline each re-roll once. Verify both histories, the unanswered stop and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-keep-wounds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, answering a save offer, another weapon group, other targets and Linux verification remain open.
 
@@ -41,6 +41,10 @@ The whole Windows x64 Development package has 50 files and 1,017,293,062 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutwounds495\c49e40c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-WOUNDS495-V1 and P5-SCOUT-WOUNDS495-V2 passed](evidence/2026-12-23-p5scoutwounds495-visible.json) using Computer Use from 2026-12-23 20:25:32 to 2026-12-23 20:35:32 UTC. Codex launched the Windows x64 copy built from `c49e40c` at checkpoint `bec493b` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification. V1 passed. A selected the first rifle at (1, 37.2). A kept hits 4 and 5 and wound rolls 2 and 1 for attacks one and two. B saw no private dice or submit controls. Refresh and handoff preserved every offer. Both wounds failed and both views showed the same read-only stop at four groups, 13 placed, one reserve and 1 CP and 0 VP each. V2 passed. A selected the last rifle at (1, 40.8) and kept two 2s. The client distinguished attacks one and two despite the identical values. Refresh and private handoff retained the current offer. B had neither value nor action. Both missed and Core issued no wound roll. Neither player could act at the four-group stop. The same 13 placements, reserve, Fixed pairs and points remained in both games. The armour stop was exercised in the Editor only. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 73 screenshots. No owner retest is required.
 
 ## P5-SCOUT-HITS495 — Decline both hit re-rolls for the first Scout rifle group
 
