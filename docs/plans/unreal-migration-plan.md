@@ -1,12 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 756, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 757, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-CAT495 — Allow a slow first catalog response during Managed startup
+
+[PR #201](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/201) merged at 2026-12-23 09:16:52 UTC as `2ff194927242fb64084ce05071cf9ab92e230682`. Branch `codex/p10-managed-catalog-budget` starts there. Replace the longer probe used by the [graphical test setup](../development/p4-fixed-holds-495.md) with a bounded change to the Windows Managed launcher. This milestone changes readiness for the existing development server only.
+
+### Implementation
+
+- [ ] Allow the first and subsequent Managed catalog requests up to 15 seconds each within the existing startup budget. Limit each sleep to the remaining time. Reject responses at or after the deadline.
+- [ ] Keep the 60-second default, Attach’s three-second check, authenticated JSON headers, executable identity checks, runtime selection, ownership and cleanup. Preserve the gameplay HTTP budget.
+- [ ] Exercise cold responses, retry, short budgets, late results, missing markers and cleanup with synthetic controls. Record observed disconnects in live server logs. A request can disconnect after the client has read the headers.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, packaged checks, offline, Unit and Camera suites. [Start two sequential hosts](../development/p10-managed-catalog-budget.md#dedicated-startup-checks) with the tracked script, check authenticated readiness and Attach survival, then confirm clean owner shutdown.
+- [ ] **P10-CAT495-V1 — Start and close the packaged client.** [Run Managed 49.5.0](../development/p10-managed-catalog-budget.md#p10-cat495-v1--start-and-close-the-packaged-client). Create one standard game. Verify that A sees the starting mission options. Leave them pending and close the game. Check normal process exits, unchanged configuration and owned server shutdown.
+
+Codex runs one visible game for up to ten minutes and records source, build, UTC and private evidence. No owner retest is required. Windows x64 development only. No Linux host is available.
 
 ## P4-PAIR495 — Keep both Fixed mission pairs through A’s three stationary actions
 
