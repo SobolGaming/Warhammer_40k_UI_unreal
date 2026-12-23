@@ -53,10 +53,13 @@ To continue, select each remaining unit and choose Remain Stationary for
 each. At B's unanswered Fire Overwatch, reuse the original --prepare-pair
 receipt with --verify-pair-normal-holds-scout-first for vehicle then Deep
 Strike after the corrected move, or --verify-pair-normal-holds-deep-first
-for Deep Strike then vehicle after the direct move. To reach round two
-after either move, decline both reactions, hold B's Scouts and skip both
-Shooting phases in the same order as the stationary route. Before A selects
-another unit, use --verify-pair-normal-round-scout-first or
+for Deep Strike then vehicle after the direct move.
+
+For a round-two check, start the verifier BEFORE B declines Fire Overwatch
+in round one. Leave it running. Decline as B, end Shooting as A, then select
+and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
+decline as A and end Shooting as B. Press Enter at the requested stop.
+For A's unanswered Movement choice use --verify-pair-normal-round-scout-first or
 --verify-pair-normal-round-deep-first with that same receipt.
 These modes never answer a request.
 """

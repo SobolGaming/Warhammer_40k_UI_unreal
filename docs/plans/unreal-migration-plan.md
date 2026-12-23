@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 770, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 771, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-normal-round-495.md#dedicated-setup-tests).
-- [ ] **P5-NORMAL-ROUND495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline both reactions, hold B’s Scouts and end both Shooting phases without firing. Check the five endpoints in round two.
-- [ ] **P5-NORMAL-ROUND495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Repeat the same turn changes and check both histories, host survival and owner cleanup.
+- [x] **P5-NORMAL-ROUND495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline both reactions, hold B’s Scouts and end both Shooting phases without firing. Check the five endpoints in round two.
+- [x] **P5-NORMAL-ROUND495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-normal-round-495.md#p5-normal-round495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Repeat the same turn changes and check both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p5-scout-normal-round-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. The two players decline Fire Overwatch and skip Shooting. Firing, other moves, play beyond this point and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,015,878,406 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5normalround495\88bbfc6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-NORMAL-ROUND495-V1 and P5-NORMAL-ROUND495-V2 passed](evidence/2026-12-23-p5normalround495-visible.json) using Computer Use from 2026-12-23 12:27:01 to 2026-12-23 12:39:45 UTC. Codex launched the Windows x64 copy built from `88bbfc6` at checkpoint `9e5ff03` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s Scout move, including the recorded detour rejection and correction in V1. The package opened as A with Deep Strike and the reserve vehicle still to select. The players then declined both reactions, held B’s Scouts and ended both Shooting phases. Both player histories passed verification. The verifier’s help now explains when to start it. Both source reviews identified this wording issue. The guide already starts the reader before B declines in round one. V1 passed. A held the vehicle, refreshed and held Deep Strike after correcting the rejected move. The client skipped two eligible units for A and one for B. All ten player actions returned HTTP 200. Both views showed 3 CP and 0 VP each and A’s first unanswered Movement choice in round two. V2 passed. After the direct move A held Deep Strike before the vehicle. All ten actions returned HTTP 200. Both players saw the privacy screen at handoff, the two free reactions and unchanged positions through the turn changes. Refreshing both views and handing back to B preserved the round-two stop, 13 placements, one reserve and 3 CP and 0 VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 97 screenshots. No owner retest is required.
 
 ## P4-NORMAL-HOLDS495 — Keep Deep Strike and the reserve vehicle stationary after the Scouts move
 
