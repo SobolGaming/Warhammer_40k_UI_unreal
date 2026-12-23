@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 749, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 750, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p4-tactical-holds-495.md#dedicated-setup-tests).
-- [ ] **P4-TACTICAL-HOLDS495-V1 — Hold the vehicle second.** [Deploy Scouts first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v1--hold-the-vehicle-second). Keep the Tactical hand, choose the Scouts immediately after declining replacement and hold all three units. Verify the unchanged hand through the last decision and shutdown.
-- [ ] **P4-TACTICAL-HOLDS495-V2 — Hold Deep Strike second.** [Deploy Deep Strike first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v2--hold-deep-strike-second). Verify the first choice through refresh and handoff, all three holds and both histories at the unanswered reaction. Check host survival and cleanup.
+- [x] **P4-TACTICAL-HOLDS495-V1 — Hold the vehicle second.** [Deploy Scouts first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v1--hold-the-vehicle-second). Keep the Tactical hand, choose the Scouts immediately after declining replacement and hold all three units. Verify the unchanged hand through the last decision and shutdown.
+- [x] **P4-TACTICAL-HOLDS495-V2 — Hold Deep Strike second.** [Deploy Deep Strike first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v2--hold-deep-strike-second). Verify the first choice through refresh and handoff, all three holds and both histories at the unanswered reaction. Check host survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-tactical-holds-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 with the 49.5.0 preview. A takes Tactical, B takes Fixed Bring It Down and Cleanse. A’s vehicle remains in reserve. Only actual draws have live evidence. B’s Tactical Movement, the reaction and Linux verification remain open.
 
@@ -50,6 +50,10 @@ The whole Windows x64 Development package has 50 files and 1,015,300,870 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4tactholds495\e123aee\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-TACTICAL-HOLDS495-V1 and P4-TACTICAL-HOLDS495-V2 passed](evidence/2026-12-23-p4tactholds495-visible.json) using Computer Use from 2026-12-23 07:57:45 to 2026-12-23 08:09:06 UTC. Codex launched the Windows x64 copy built from `e123aee` at checkpoint `ca6ff6e` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. A private test helper submitted the previously verified public commands through V1 step 11 or V2 step 6 for A’s draw and checked both histories. The packaged test opened each game as A before the draw. Both player histories passed verification. V1 passed. A kept both missions, declined both offers and selected Scouts directly. After the waiting viewer check A held Scouts, vehicle and Deep Strike in order. Both views refreshed with the same active pair and no controls for B’s unanswered Fire Overwatch. V2 passed. A answered one Keep prompt, declined both exchanges, refreshed and passed control to B and back before selecting Scouts. B could not issue A’s order. A held Scouts, Deep Strike and vehicle in order. Both views confirmed the same hand, 13 unchanged placements, a vehicle in reserve, 1 CP and 0 VP each and no way to answer Overwatch. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 84 screenshots. No owner retest is required.
 
 ## P5-KEEP495 — Keep the opening Tactical hand and reach Movement for either player
 
