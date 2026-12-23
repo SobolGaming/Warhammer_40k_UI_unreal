@@ -101,7 +101,7 @@ def replies(viewer, vehicle_first=False, deep_first=False):
         if viewer == A:
             checkpoint = dict(first.TURN, phase="fight", schema_version="primary-mission-boundary-checkpoint-v1",
                               player_id=A, boundary_kind="primary_scoring_commit", active_primary_marker_jsons=[],
-                              active_secondary_mission_ids=["bring-it-down", "cleanse"])
+                              active_secondary_mission_ids=["assassination", "bring-it-down"])
             add("primary_scoring_commit_checkpoint_recorded", dict(scoring_player_id=A, checkpoint=checkpoint,
                 objective_control_record_id=alias("record", 17), scoring_boundary_kind="ordinary"))
 
@@ -264,7 +264,7 @@ class FixedSkip495(unittest.TestCase):
                 self.verify()
 
     def test_turn_end_checkpoint_is_redacted_and_bound_to_a_turn_end_control(self):
-        for case in range(5):
+        for case in range(6):
             with self.subTest(case=case), self.assertRaises(SystemExit):
                 self.stage()
                 events = self.responses[A][2]["events"]
@@ -276,6 +276,7 @@ class FixedSkip495(unittest.TestCase):
                     (scoring["checkpoint"], dict(phase="command")),
                     (scoring["checkpoint"], dict(active_secondary_mission_card_jsons=["private"])),
                     (scoring["checkpoint"], dict(active_secondary_mission_ids=[])),
+                    (scoring["checkpoint"], dict(active_secondary_mission_ids=["bring-it-down", "cleanse"])),
                 ][case]
                 target.update(changes)
                 self.verify()

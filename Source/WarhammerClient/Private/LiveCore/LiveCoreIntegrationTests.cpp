@@ -743,6 +743,7 @@ constexpr TCHAR A[] = TEXT("player-a");
 constexpr TCHAR B[] = TEXT("player-b");
 constexpr TCHAR Tactical[] = TEXT("tactical");
 constexpr TCHAR Fixed[] = TEXT("fixed:bring_it_down:cleanse");
+constexpr TCHAR FixedOpening[] = TEXT("fixed:assassination:bring_it_down");
 
 constexpr TCHAR ScoutChoice[] = TEXT("deploy:army-beta:scout-redeploy-unit");
 constexpr TCHAR ADeepChoice[] = TEXT("deploy:army-alpha:deep-strike-unit");
@@ -1209,7 +1210,7 @@ public:
         {
             for (auto& Step : Route)
             {
-                if (Step.View == EView::Missions) { Step.Choice = Same(Step.Player, A) ? Fixed : Tactical; }
+                if (Step.View == EView::Missions) { Step.Choice = Same(Step.Player, A) ? FixedOpening : Tactical; }
             }
             AppendFixedRoute(Route, DeepFirst());
         }
@@ -1690,7 +1691,8 @@ private:
                 Same(View.RequestType, TEXT("select_secondary_missions")) && !View.RequestId.IsEmpty() && View.Options.Num() == 4;
         }
         const bool bFixedViewer = Same(Step.Player, A) == UsesFixedOpening();
-        if (!Same(View.MissionSummary, bFixedViewer ? TEXT("fixed: bring_it_down, cleanse") : TEXT("tactical")))
+        const TCHAR* ExpectedFixed = UsesFixedOpening() ? TEXT("fixed: assassination, bring_it_down") : TEXT("fixed: bring_it_down, cleanse");
+        if (!Same(View.MissionSummary, bFixedViewer ? ExpectedFixed : TEXT("tactical")))
         { return false; }
         if (Step.View == EView::SecretMission) { return Waiting(View, false); }
         if (Step.View == EView::SecretReserves)

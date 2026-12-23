@@ -3074,6 +3074,7 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 namespace Profile495Tests
 {
 enum class EHold { Pair, DeepOnly, VehicleOnly, DeepAction, VehicleAction, Overwatch, Shooting, DrawB };
+enum class EFixedPair { BringItDownCleanse, AssassinationBringItDown, AssassinationCleanse };
 constexpr TCHAR EndShooting[] = TEXT("complete_shooting_phase");
 
 static bool HoldAction(EHold Stage)
@@ -3125,7 +3126,8 @@ static FString HoldMetadata(const FControl& Control, int32 Revision, EHold Stage
 }
 
 // Reuse the public board for each decision and the turn change.
-static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Stage, bool bViewerB = false)
+static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Stage, bool bViewerB = false,
+    EFixedPair Pair = EFixedPair::BringItDownCleanse)
 {
     const bool bVehicle = Stage == EHold::VehicleAction || Stage == EHold::VehicleOnly;
     const bool bDrawB = Stage == EHold::DrawB;
@@ -3145,10 +3147,19 @@ static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int3
     Pending->SetStringField(TEXT("request_id"), HoldAlias(Stage));
     View->SetArrayField(TEXT("public_stratagem_use_records"), {});
     auto Options = Pending->GetArrayField(TEXT("options"));
-    if (Stage == EHold::Shooting || bDrawB)
+    if (Stage == EHold::Overwatch || Stage == EHold::Shooting || bDrawB)
     {
+        const bool bAssassination = Pair != EFixedPair::BringItDownCleanse;
+        const bool bCleanse = Pair != EFixedPair::AssassinationBringItDown;
+        const auto Choice = View->GetArrayField(TEXT("public_secondary_mission_choices"))[0]->AsObject();
+        Choice->SetStringField(TEXT("mode"), TEXT("fixed"));
+        Choice->SetArrayField(TEXT("fixed_mission_ids"), {
+            StringValue(bAssassination ? TEXT("assassination") : TEXT("bring_it_down")),
+            StringValue(bCleanse ? TEXT("cleanse") : TEXT("bring_it_down"))});
         TArray<TSharedPtr<FJsonValue>> Cards;
-        for (const TCHAR* Mission : {TEXT("bring-it-down"), TEXT("cleanse")})
+        const TCHAR* Ids[] = {bAssassination ? TEXT("assassination") : TEXT("bring-it-down"),
+            bCleanse ? TEXT("cleanse") : TEXT("bring-it-down")};
+        for (const TCHAR* Mission : Ids)
         {
             const auto Card = MakeShared<FJsonObject>();
             Card->SetStringField(TEXT("player_id"), TEXT("player-a"));
@@ -3167,9 +3178,6 @@ static FString HoldView(FAutomationTestBase& Test, const FControl& Control, int3
     if (bDrawB)
     {
         // Reuse the two-card confirmation descriptor, now on B's turn.
-        const auto Choice = View->GetArrayField(TEXT("public_secondary_mission_choices"))[0]->AsObject();
-        Choice->SetStringField(TEXT("mode"), TEXT("fixed"));
-        Choice->SetArrayField(TEXT("fixed_mission_ids"), {StringValue(TEXT("bring_it_down")), StringValue(TEXT("cleanse"))});
         View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
         Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
         for (const auto& Value : View->GetArrayField(TEXT("public_command_point_ledgers")))
@@ -3479,6 +3487,8 @@ bool FLiveCoreFixedHoldViews495Test::RunTest(const FString&)
             Invalid.Add(B.Replace(TEXT("declinable"), TEXT("other")));
             Invalid.Add(B.Replace(TEXT("stratagem_target_binding"), TEXT("stratagem_target_submission")));
             Invalid.Add(B.Replace(TEXT("public_stratagem_use_records"), TEXT("other")));
+            Invalid.Add(B.Replace(TEXT("public_secondary_mission_card_states"), TEXT("missing_cards")));
+            Invalid.Add(B.Replace(TEXT("bring-it-down"), TEXT("assassination")));
             Invalid.Add(B.Replace(TEXT("view-record-"), TEXT("other-record-")));
         }
         else if (HoldAction(Step))
@@ -3552,13 +3562,20 @@ bool FLiveCoreFixedHoldViews495Test::RunTest(const FString&)
 
 namespace Profile495Tests
 {
-static bool ShootingBoundary(const FLiveCoreState& State, bool bViewerB)
+static FString ShootingView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, EHold Stage, bool bViewerB = false)
+{
+    return HoldView(Test, Control, Revision, Stage, bViewerB, EFixedPair::AssassinationBringItDown);
+}
+
+static bool ShootingBoundary(const FLiveCoreState& State, bool bViewerB, bool bCleanse = false)
 {
     const auto Prompt = State.SetupPrompt(true, false);
-    const bool bCorrectOffer = bViewerB ? NoActions(State) &&
+    const bool bCorrectOffer = bViewerB || bCleanse ? NoActions(State) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedShooting &&
         Prompt && FString(Prompt->Title) == TEXT("Shooting") &&
-        FString(Prompt->Detail) == TEXT("Hand off to Player A to end Shooting.") :
+        FString(Prompt->Detail) == (bCleanse ?
+            TEXT("Player A's first Shooting choice remains unanswered. Core 49.5.0 rejects End Shooting with Cleanse (HTTP 409).") :
+            TEXT("Hand off to Player A to end Shooting.")) :
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.FixedShootingOffer &&
         Prompt && FString(Prompt->Title) == TEXT("End Shooting") &&
         FString(Prompt->Detail) == TEXT("Submit now skips Deep Strike and the Scouts. No unit will fire.") &&
@@ -3570,6 +3587,8 @@ static bool ShootingBoundary(const FLiveCoreState& State, bool bViewerB)
         State.FiniteOptionLabel(0) == FString(TEXT("End Shooting and skip 2 units\n")) + MoveDeep + TEXT("\n") + MoveScouts &&
         Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty();
     return bCorrectOffer && State.Error.IsEmpty() && State.bOpeningDeployment && State.BattleTurn &&
+        State.MissionSummary == (bViewerB ? TEXT("tactical") : bCleanse ?
+            TEXT("fixed: bring_it_down, cleanse") : TEXT("fixed: assassination, bring_it_down")) &&
         !State.FixedMovementOffer && !State.Shooting && !State.Overwatch && !State.TacticalDraw &&
         State.Phase == TEXT("battle / shooting") &&
         State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A") :
@@ -3743,6 +3762,7 @@ bool FLiveCoreFixedOverwatch495Test::RunTest(const FString&)
     FString Spent;
     FJsonSerializer::Serialize(Changed.ToSharedRef(), TJsonWriterFactory<>::Create(&Spent));
     for (const auto& Bad : {Turned, Spent, Next.Replace(Hash, Rules), Next.Replace(HoldAlias(Shooting), HoldAlias(Reaction)),
+        ShootingView(*this, Control, 74, Shooting, true),
         Next.Replace(TEXT("bring_it_down"), TEXT("assassination")),
         Next.Replace(TEXT("command_points"), TEXT("missing_points")),
         Next.Replace(TEXT("public_stratagem_use_records"), TEXT("missing_uses")),
@@ -3759,27 +3779,34 @@ bool FLiveCoreFixedOverwatch495Test::RunTest(const FString&)
         Client->Refresh();
     }
     if (!TestTrue(TEXT("B receives a read-only view of A's first Shooting choice"),
-        Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true) && State.AcceptedActionCount == 1))
+        Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true, true) && State.AcceptedActionCount == 1))
     { return false; }
     Client->Refresh();
     if (!TestTrue(TEXT("Refresh leaves the same choice open"),
-        NoActions(State) && Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true) &&
+        NoActions(State) && Access::Respond(Client.Get(), 200, Next) && ShootingBoundary(State, true, true) &&
         Client->BeginPlayerHandoff() && NoActions(State) && !State.BattleTurn && State.Models.IsEmpty() &&
         !State.PublicPoints && State.MissionSummary.IsEmpty() && !State.bLastCommandHasOutcome)) { return false; }
     Client->ContinuePlayerHandoff();
     const auto A = HoldView(*this, Control, 112, Shooting).Replace(HoldAlias(Shooting), ARequest);
+    const auto MetadataA = HoldMetadata(Control, 112, Shooting, false).Replace(HoldAlias(Shooting), ARequest).Replace(Hash, Rules);
+    const auto Switched = ShootingView(*this, Control, 112, Shooting).Replace(HoldAlias(Shooting), ARequest).Replace(Hash, Rules);
+    if (!TestTrue(TEXT("A different valid pair cannot unlock End Shooting on handoff"),
+        Access::Respond(Client.Get(), 200, MetadataA) && Access::Respond(Client.Get(), 200, Switched) &&
+        DisplayClearedForHandoff(State) && State.Error.Contains(TEXT("revealed Fixed missions")) && NoActions(State)))
+    { return false; }
+    Client->ContinuePlayerHandoff();
     if (!TestTrue(TEXT("Ready uses A's independent metadata, hash, alias and revision"),
-        Access::Respond(Client.Get(), 200, HoldMetadata(Control, 112, Shooting, false)
-            .Replace(HoldAlias(Shooting), ARequest).Replace(Hash, Rules)) &&
-        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false) &&
+        Access::Respond(Client.Get(), 200, MetadataA) &&
+        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false, true) &&
         State.ProjectionRevision == 112 && !State.bLastCommandHasOutcome)) { return false; }
     Client->Refresh();
-    if (!TestTrue(TEXT("A can refresh the single completion control"),
-        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false))) { return false; }
+    if (!TestTrue(TEXT("A can refresh without gaining Shooting authority"),
+        Access::Respond(Client.Get(), 200, A.Replace(Hash, Rules)) && ShootingBoundary(State, false, true))) { return false; }
     Attempts.Reset();
-    for (const TCHAR* Id : {MoveDeep, MoveScouts, TEXT("decline_stratagem_window")}) { Client->SubmitOption(Id); }
-    TestTrue(TEXT("No shooter selection or old decline"),
-        !Client->DeclineStratagem(*Offer) && Attempts.IsEmpty() && ShootingBoundary(State, false));
+    for (const TCHAR* Id : {MoveDeep, MoveScouts, EndShooting, TEXT("decline_stratagem_window")}) { Client->SubmitOption(Id); }
+    TestTrue(TEXT("No Shooting selection, completion or old decline for Fixed Cleanse"),
+        !Client->DeclineStratagem(*Offer) && Attempts.IsEmpty() && ShootingBoundary(State, false, true) &&
+        State.LastHttpStatus == 200 && !State.bLastCommandHasOutcome);
     if (!TestTrue(TEXT("Return to B's Shooting checkpoint"), Client->BeginPlayerHandoff())) { return false; }
     Client->ContinuePlayerHandoff();
     if (!TestTrue(TEXT("A later revision cannot repeat B's request"),
@@ -3812,7 +3839,8 @@ bool FLiveCoreFixedOverwatchGuards495Test::RunTest(const FString&)
         Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
         if (!TestTrue(TEXT("Open B's checkpoint"),
             Access::Respond(Client.Get(), 200, HoldMetadata(Control, 61, Reaction, true)) &&
-            Access::Respond(Client.Get(), 200, bOtherPair ? B.Replace(TEXT("bring_it_down"), TEXT("assassination")) : B)))
+            Access::Respond(Client.Get(), 200, bOtherPair ?
+                HoldView(*this, Control, 61, Reaction, true, EFixedPair::AssassinationCleanse) : B)))
         { return false; }
         Attempts.Reset();
         if (bOtherPair)
@@ -3820,7 +3848,13 @@ bool FLiveCoreFixedOverwatchGuards495Test::RunTest(const FString&)
             Client->SubmitOption(TEXT("decline_stratagem_window"));
             if (!TestTrue(TEXT("Other Fixed pairs retain the read-only stop"),
                 NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete &&
-                State.BattleTurn && State.Error.IsEmpty() && Attempts.IsEmpty())) { return false; }
+                State.BattleTurn && State.Error.IsEmpty() && Attempts.IsEmpty() && Client->BeginPlayerHandoff())) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A also has no handoff instruction for an unsupported pair"),
+                Access::Respond(Client.Get(), 200, HoldMetadata(Control, 101, Reaction, false)) &&
+                Access::Respond(Client.Get(), 200, HoldView(*this, Control, 101, Reaction, false, EFixedPair::AssassinationCleanse)) &&
+                NoActions(State) && State.Error.IsEmpty() && State.SetupPrompt(true, false) &&
+                FString(State.SetupPrompt(true, false)->Detail).Contains(TEXT("remains unanswered")))) { return false; }
             Client->Shutdown();
             continue;
         }
@@ -3886,7 +3920,7 @@ static bool DrawBoundary(const FLiveCoreState& State, bool bViewerB)
     return NoActions(State) && State.Error.IsEmpty() && State.bOpeningDeployment && State.BattleTurn &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedShootingComplete &&
         !State.TacticalDraw && State.TacticalCards.IsEmpty() && State.Phase == TEXT("battle / command") &&
-        State.MissionSummary == (bViewerB ? TEXT("tactical") : TEXT("fixed: bring_it_down, cleanse")) &&
+        State.MissionSummary == (bViewerB ? TEXT("tactical") : TEXT("fixed: assassination, bring_it_down")) &&
         State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN B   /   ACT B") :
             TEXT("PLAYER A   /   R1   /   TURN B   /   ACT B")) &&
         Prompt && FString(Prompt->Title) == TEXT("Tactical missions") &&
@@ -3905,15 +3939,53 @@ bool FLiveCoreFixedShooting495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
+    constexpr auto Reaction = EHold::Overwatch;
     constexpr auto Shooting = EHold::Shooting;
     constexpr auto Draw = EHold::DrawB;
-    const auto A = HoldView(*this, Control, 112, Shooting);
-    const auto Next = HoldView(*this, Control, 149, Draw);
+    const auto A = ShootingView(*this, Control, 112, Shooting);
+    const auto Next = ShootingView(*this, Control, 149, Draw);
     TArray<FOpenRequestAttempt> Attempts;
     auto Client = MakeShared<FLiveCoreSession>(Selection);
     Access::HoldRequests(Client.Get(), Attempts);
     auto& State = Access::MutableState(Client.Get());
     Client->OpenExistingSession(Endpoint, Control.Id);
+    if (!TestTrue(TEXT("A sees only the Overwatch handoff with Assassination and Bring It Down"),
+        Access::Respond(Client.Get(), 200, HoldMetadata(Control, 101, Reaction, false)) &&
+        Access::Respond(Client.Get(), 200, ShootingView(*this, Control, 101, Reaction)) &&
+        OverwatchBoundary(State, false) && State.MissionSummary == TEXT("fixed: assassination, bring_it_down") &&
+        Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    Client->ContinuePlayerHandoff();
+    const auto MetadataB = HoldMetadata(Control, 61, Reaction, true);
+    const auto ReactionB = ShootingView(*this, Control, 61, Reaction, true);
+    for (const auto& Bad : {HoldView(*this, Control, 61, Reaction, true),
+        ReactionB.Replace(TEXT("bring-it-down"), TEXT("cleanse")),
+        ReactionB.Replace(TEXT("public_secondary_mission_card_states"), TEXT("missing_cards"))})
+    {
+        if (!TestTrue(TEXT("B needs A's original pair and its two active cards"),
+            Bad != ReactionB && Access::Respond(Client.Get(), 200, MetadataB) && Access::Respond(Client.Get(), 200, Bad) &&
+            DisplayClearedForHandoff(State) && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+        Client->ContinuePlayerHandoff();
+    }
+    if (!TestTrue(TEXT("B alone can decline the matching Overwatch window"),
+        Access::Respond(Client.Get(), 200, MetadataB) && Access::Respond(Client.Get(), 200, ReactionB) &&
+        OverwatchBoundary(State, true))) { return false; }
+    const auto Decline = State.Overwatch;
+    Attempts.Reset();
+    Wire::FCommandEnvelope DeclineCommand;
+    Wire::FReadError DeclineError;
+    if (!TestTrue(TEXT("B declines once and the first projection cannot swap A to Fixed Cleanse"),
+        Client->DeclineStratagem(*Decline) && Attempts.Num() == 1 && Attempts[0].bMutation &&
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), DeclineCommand, DeclineError, Wire::EWireProfile::Contract49) &&
+        DeclineCommand.RequestId && *DeclineCommand.RequestId == HoldAlias(Reaction) && DeclineCommand.ExpectedSessionRevision == 61 &&
+        Access::Respond(Client.Get(), 200, HoldReceipt(Control, DeclineCommand.CommandId, 74, Shooting, true)) &&
+        Access::Respond(Client.Get(), 200, HoldView(*this, Control, 74, Shooting, true)) && State.bLastCommandAccepted &&
+        !State.Error.IsEmpty() && NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
+    Client->Refresh();
+    if (!TestTrue(TEXT("B waits for A after the free decline"),
+        Access::Respond(Client.Get(), 200, ShootingView(*this, Control, 74, Shooting, true)) &&
+        ShootingBoundary(State, true) && !Client->DeclineStratagem(*Decline) &&
+        Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+    Client->ContinuePlayerHandoff();
     if (!TestTrue(TEXT("A reopens the first Shooting request with completion alone"),
         Access::Respond(Client.Get(), 200, HoldMetadata(Control, 112, Shooting, false)) &&
         Access::Respond(Client.Get(), 200, A) && ShootingBoundary(State, false) && State.RequestId == HoldAlias(Shooting)))
@@ -4015,10 +4087,11 @@ bool FLiveCoreFixedShooting495Test::RunTest(const FString&)
     FString WrongPoints;
     FJsonSerializer::Serialize(Changed.ToSharedRef(), TJsonWriterFactory<>::Create(&WrongPoints));
     for (const auto& Bad : {Turned, WrongPoints, Next.Replace(Hash, Rules), Next.Replace(HoldAlias(Draw), HoldAlias(Shooting)),
+        HoldView(*this, Control, 149, Draw),
         Next.Replace(TEXT("draw_count"), TEXT("missing_count")), Next.Replace(TEXT("bring-it-down"), TEXT("assassination")),
         Next.Replace(TEXT("Draw tactical secondary missions"), TEXT("Draw one")), Next.Replace(TEXT("confirmation"), TEXT("entity_selection")),
         Next.Replace(TEXT("public_stratagem_use_records"), TEXT("missing_uses")),
-        HoldView(*this, Control, 149, Shooting).Replace(HoldAlias(Shooting), HoldAlias(Draw))})
+        ShootingView(*this, Control, 149, Shooting).Replace(HoldAlias(Shooting), HoldAlias(Draw))})
     {
         if (!TestTrue(TEXT("A mismatched projection cannot restore a committed choice or allow a handoff"),
             Bad != Next && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() && State.bLastCommandAccepted &&
@@ -4035,7 +4108,7 @@ bool FLiveCoreFixedShooting495Test::RunTest(const FString&)
         Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && NoActions(State) && !State.BattleTurn &&
         !State.PublicPoints)) { return false; }
     Client->ContinuePlayerHandoff();
-    const auto B = HoldView(*this, Control, 98, Draw, true).Replace(HoldAlias(Draw), BRequest).Replace(Hash, Rules);
+    const auto B = ShootingView(*this, Control, 98, Draw, true).Replace(HoldAlias(Draw), BRequest).Replace(Hash, Rules);
     if (!TestTrue(TEXT("B uses an independent revision, hash and alias"),
         Access::Respond(Client.Get(), 200, HoldMetadata(Control, 98, Draw, true).Replace(HoldAlias(Draw), BRequest).Replace(Hash, Rules)) &&
         Access::Respond(Client.Get(), 200, B) && DrawBoundary(State, true) && State.ProjectionRevision == 98 &&
@@ -4071,18 +4144,28 @@ bool FLiveCoreFixedShootingGuards495Test::RunTest(const FString&)
         Client->OpenExistingSession(Endpoint, Control.Id, Viewer);
         if (!TestTrue(TEXT("Open at the Shooting checkpoint"),
             Access::Respond(Client.Get(), 200, HoldMetadata(Control, 112, Shooting, bViewerB)))) { return false; }
-        const auto Body = HoldView(*this, Control, 112, Shooting, bViewerB);
+        const auto Body = ShootingView(*this, Control, 112, Shooting, bViewerB);
         Wire::FReadError Error;
         TSharedPtr<FJsonObject> Root;
         if (!Wire::ParseObject(Body, Root, Error)) { return false; }
-        const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        auto Cards = View->GetArrayField(TEXT("public_secondary_mission_card_states"));
+        Cards.Swap(0, 1);
+        View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+        FString ReversedCards;
+        FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&ReversedCards));
+        Cards.Swap(0, 1);
+        View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+        const auto Pending = View->GetObjectField(TEXT("pending_decision"));
         const auto Completion = Pending->GetArrayField(TEXT("options"))[2]->AsObject()->GetObjectField(TEXT("payload"));
         Completion->SetArrayField(TEXT("skipped_unit_ids"),
             {MakeShared<FJsonValueString>(MoveScouts), MakeShared<FJsonValueString>(MoveDeep)});
         FString Reversed;
         FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Reversed));
-        for (const auto& Bad : {Reversed, Body.Replace(EndShooting, TEXT("end_phase")),
+        for (const auto& Bad : {Reversed, ReversedCards, Body.Replace(EndShooting, TEXT("end_phase")),
             Body.Replace(TEXT("CORE Deep Strike Unit"), TEXT("Other unit")),
+            HoldView(*this, Control, 112, Shooting, bViewerB, EFixedPair::AssassinationCleanse),
+            Body.Replace(TEXT("bring-it-down"), TEXT("cleanse")),
             Body.Replace(TEXT("bring_it_down"), TEXT("assassination")), Body.Replace(TEXT("strategic_reserves"), TEXT("deep_strike")),
             Body.Replace(TEXT("reference_kind"), TEXT("missing_kind")), Body.Replace(TEXT("candidate_option_ids"), TEXT("other")),
             Body.Replace(TEXT("skipped_unit_ids"), TEXT("missing_units")), Body.Replace(TEXT("shooting_phase_complete"), TEXT("other")),
@@ -4162,8 +4245,12 @@ bool FLiveCoreFixedShootingGuards495Test::RunTest(const FString&)
             Access::Respond(Reopened.Get(), 200, HoldMetadata(Control, 149, Draw, bViewerB)) &&
             Access::Respond(Reopened.Get(), 200, WrongActor) && !Stop.Error.IsEmpty() && NoActions(Stop))) { return false; }
         Reopened->Refresh();
+        if (!TestTrue(TEXT("The Assassination and Bring It Down stop cannot be used with Cleanse"),
+            Access::Respond(Reopened.Get(), 200, HoldView(*this, Control, 149, Draw, bViewerB)) &&
+            !Stop.Error.IsEmpty() && NoActions(Stop))) { return false; }
+        Reopened->Refresh();
         if (!TestTrue(TEXT("Both players reopen the same unanswered draw"),
-            Access::Respond(Reopened.Get(), 200, HoldView(*this, Control, 149, Draw, bViewerB)) && DrawBoundary(Stop, bViewerB)))
+            Access::Respond(Reopened.Get(), 200, ShootingView(*this, Control, 149, Draw, bViewerB)) && DrawBoundary(Stop, bViewerB)))
         { return false; }
         Attempts.Reset();
         Reopened->SubmitOption(TEXT("draw"));

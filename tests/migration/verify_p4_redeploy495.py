@@ -5,7 +5,7 @@ then --verify while A's first Scout choice is unanswered. With the same private
 receipt, use --after-prebattle-a when B can choose and --verify-prebattle at
 A's unanswered first Tactical draw. Both players must explicitly complete each step.
 
-For A Fixed (Bring It Down and Cleanse) and B Tactical use --prepare-fixed
+For A Fixed (Assassination and Bring It Down) and B Tactical use --prepare-fixed
 at A's first redeployment. Reuse that receipt for --after-fixed-prebattle,
 --after-scout-selection and --verify-fixed-move. To check both other units,
 use --after-second-selection, --after-second-hold, --after-last-selection
@@ -48,7 +48,8 @@ MOVERS = (DEEP, SCOUT[A], VEHICLE)
 ACTION_STOPS = (5, 7, 9)
 RULE = "gw-11e-core-rules:movement-phase:move-units-step"
 CONTROL = "gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first"
-FIXED_CARDS = ["bring-it-down", "cleanse"]
+FIXED_MISSIONS = {A: ["assassination", "bring_it_down"], B: ["bring_it_down", "cleanse"]}
+FIXED_CARDS = {A: ["assassination", "bring-it-down"], B: ["bring-it-down", "cleanse"]}
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
@@ -317,12 +318,12 @@ def snapshot(session, viewer, index, *, fixed=False):
                 "unexpected Standard mission")
     owner = A if fixed else B
     choices = [dict(player_id=p, selected=True, hidden=False, mode="fixed" if p == owner else "tactical",
-                    fixed_mission_ids=["bring_it_down", "cleanse"] if p == owner else []) for p in PLAYERS]
+                    fixed_mission_ids=FIXED_MISSIONS[owner] if p == owner else []) for p in PLAYERS]
     require(matches(view["public_secondary_mission_choices"], choices), "unexpected public missions")
     if battle:
         cards = [dict(player_id=owner, mode="fixed", hidden=False, secondary_mission_id=mission, battle_round=1,
                       status="active", source_result_id=None, scored_transaction_id=None, discarded_result_id=None,
-                      selection_payload=None) for mission in FIXED_CARDS]
+                      selection_payload=None) for mission in FIXED_CARDS[owner]]
         require(digest(view["public_secondary_mission_card_states"]) == digest(cards), "unexpected active cards")
     for name in ("command", "victory"):
         key = name + "_points"
@@ -438,7 +439,7 @@ def scoring_checkpoint(take, phase, record):
     require(matches(scoring, dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
                     objective_control_record_id=record)) and private.isdisjoint(checkpoint)
             and fields(checkpoint, dict(phase, schema_version="primary-mission-boundary-checkpoint-v1", player_id=A,
-                       boundary_kind="primary_scoring_commit", active_secondary_mission_ids=FIXED_CARDS,
+                       boundary_kind="primary_scoring_commit", active_secondary_mission_ids=FIXED_CARDS[A],
                        active_primary_marker_jsons=[])), "wrong player or private scoring checkpoint")
 
 
