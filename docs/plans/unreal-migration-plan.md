@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 784, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 785, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] On A’s first turn with two Fixed players, allow choosing the Scouts as the shooter or ending Shooting with both units skipped. Bind the five members and the issued Normal Shooting option. Submit only from the current actor’s verified offer.
-- [ ] Let Core decide whether there are targets. If it completes the Scouts without attacks, show the remaining Deep Strike choice without submitting it. Leave any declaration read-only. Do not invent targets, attacks or completion. Guard stale, rejected and ambiguous commands, viewer changes and refresh.
-- [ ] Verify both histories through the selection and type. Check the free Fire Overwatch decline, no attacks, the unchanged battlefield after movement, one reserve, four Fixed missions, 1 CP and 0 VP each.
+- [x] On A’s first turn with two Fixed players, allow choosing the Scouts as the shooter or ending Shooting with both units skipped. Bind the five members and the issued Normal Shooting option. Submit only from the current actor’s verified offer.
+- [x] Let Core decide whether there are targets. If it completes the Scouts without attacks, show the remaining Deep Strike choice without submitting it. Leave any declaration read-only. Do not invent targets, attacks or completion. Guard stale, rejected and ambiguous commands, viewer changes and refresh.
+- [x] Verify both histories through the selection and type. Check the free Fire Overwatch decline, no attacks, the unchanged battlefield after movement, one reserve, four Fixed missions, 1 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-shooting-type-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-shooting-type-495.md#dedicated-setup-tests).
 - [ ] **P5-SCOUT-TYPE495-V1 — Correct a long path.** [Open the first game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Decline as B. Choose A’s Scouts and Normal Shooting and check the remaining unit.
 - [ ] **P5-SCOUT-TYPE495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p5-scout-shooting-type-495.md#p5-scout-type495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Decline as B and repeat the shooting choices. Verify both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p5-scout-shooting-type-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players take Fixed Assassination and Bring It Down. These games cover Scout selection and Normal Shooting without attacks. A declaration and follow-up shots, the remaining unit and Linux verification are outside this check.
+
+### Windows verification
+
+[PR #211](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/211) uses runtime `30ae58e29e837482b21ff9e64e50583ac22496ae` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Deploying the Scouts first covered a recorded HTTP 422 on the detour, the corrected four-inch move toward higher X and holds for the reserve vehicle then Deep Strike. Deploying Deep Strike first covered a direct one-inch move toward lower X and the reverse hold order. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core completed the Scouts without attacks. Both games stopped with only Deep Strike left to shoot, five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2275 automated checks and both independent reviews](evidence/2026-12-23-p5scouttype495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,536,838 bytes. The executable SHA-256 is `17966909df07af80c73767a9345e3d5bbd75b1b08c26881177f82da29a39aa0a`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-shooting-type-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scouttype495\30ae58e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MIXED-NORMAL495 — Move A’s Scouts and hold the other two units with mixed missions
 
