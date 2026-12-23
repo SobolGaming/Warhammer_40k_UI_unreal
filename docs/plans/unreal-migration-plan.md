@@ -12,9 +12,13 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 [PR #194](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/194) merged at 2026-12-23 00:53:36 UTC as `2cb2c4e5ffc7453c7d26f996d38d837de46efc40`. Branch `codex/p5-end-shooting-495` starts there. Build on the [Fire Overwatch decline](../development/p5-overwatch-decline-495.md) and the [49.5.0 preview](../development/p10-core495-runtime.md). Keep the default 49.3.0 contract, opt-in 49.4.0 and A’s 49.5.0 Tactical stop intact.
 
+### Core compatibility correction
+
+Candidate `16a253c` passed both source reviews, offline checks, packaging and launch tests. Its first live Editor game failed at End Shooting with HTTP 409. A chose Fixed Bring It Down and Cleanse. No Cleanse action was started. A matching disposable game returned `session_contract_rejected` and both player views stayed unchanged. With A on Fixed Assassination and Bring It Down, a fresh game advanced to B’s draw. See [Core issue #886](https://github.com/SobolGaming/Warhammer_40k_AI/issues/886). Keep the same acceptance target and use this second pair for new games. Do not substitute a mission in an existing game. These preliminary runs do not count toward acceptance.
+
 ### Implementation
 
-- [ ] Offer End Shooting only to A after B declines Fire Overwatch. Show that one submission skips both the Deep Strike and Scout units. Keep the vehicle in reserve. Require Core’s full matching inventory. Do not select a shooter.
+- [ ] For A on Fixed Assassination and Bring It Down against Tactical B, allow B’s free Overwatch decline and offer End Shooting only to A. Retain the read-only Shooting stop and explain the HTTP 409 limitation for the previous Cleanse pair. Test both pairs and keep other Fixed pairs out of this route. Show that one submission skips both the Deep Strike and Scout units. Keep the vehicle in reserve. Require Core’s full matching inventory. Do not select a shooter.
 - [ ] Use the current finite option, reconcile an uncertain response only with the same command and clear stale controls across refresh and handoff. Let Core advance through the remaining phases. Resolve the two PR #194 review suggestions in this transition. Enforce the same player visibility flags on accepted and rejected Core 49.5.0 receipts as on player metadata. Keep handoff errors accurate when the phase changes.
 - [ ] Verify both players’ histories through B’s round-one Command phase. Check the same 13 poses and one reserve, 2 CP and 0 VP each and B’s unanswered two-card Tactical draw.
 
@@ -24,7 +28,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 - [ ] **P5-SKIP495-V1 — Hold after Scouts deploy first.** [Attach as A](../development/p5-end-shooting-495.md#p5-skip495-v1--hold-after-scouts-deploy-first). Hold the Scouts, vehicle and Deep Strike unit in that order. After B declines Fire Overwatch, end Shooting as A and inspect both views. Verify normal shutdown.
 - [ ] **P5-SKIP495-V2 — Hold after Deep Strike deploys first.** [Attach as A](../development/p5-end-shooting-495.md#p5-skip495-v2--hold-after-deep-strike-deploys-first). Hold the Scouts, Deep Strike unit and vehicle in that order. Check the skipped units before ending Shooting as A. Verify both histories through B’s Tactical draw. Check service survival and cleanup.
 
-Use [a fresh Editor deployment](../development/p5-end-shooting-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-end-shooting-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Bring It Down and Cleanse. B uses Tactical. Unit selection for firing, drawing cards and Linux verification remain open.
+Use [a fresh Editor deployment](../development/p5-end-shooting-495.md#open-the-two-test-games) for each Attach check. Codex runs [both checks](../development/p5-end-shooting-495.md) one at a time for up to ten minutes per game. Record UTC, source, tester, Core and package versions, results, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. A uses Fixed Assassination and Bring It Down. B uses Tactical. Unit selection for firing, drawing cards and Linux verification remain open.
 
 ## P5-OW495 — Decline Fire Overwatch and open Shooting on Core 49.5.0
 

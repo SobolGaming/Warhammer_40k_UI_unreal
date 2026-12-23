@@ -2,6 +2,8 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+For these two games choose **Fixed Assassination and Bring It Down** as A, then **Tactical** as B. The compiled Editor setup uses those choices. Start a new game for each test. The previous Bring It Down and Cleanse pair still reaches Shooting after B declines Fire Overwatch. It stops there because of [Core HTTP 409](https://github.com/SobolGaming/Warhammer_40k_AI/issues/886). The current `--prepare-fixed` checks require the new pair. For the previous pair use [the original Overwatch build and verifier](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/2cb2c4e5ffc7453c7d26f996d38d837de46efc40/docs/development/p5-overwatch-decline-495.md).
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -162,7 +164,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5skip495-client-executable.txt'
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-1. Create one game. As A choose Fixed Bring It Down and Cleanse. Hand off through the privacy screen. As B choose Tactical. Hand back to A. Wait for HTTP 200 after each submission.
+1. Create one game. As A choose Fixed Assassination and Bring It Down. Hand off through the privacy screen. As B choose Tactical. Hand back to A. Wait for HTTP 200 after each submission.
 2. Check A’s reserve choices include completion, Deep Strike and Strategic Reserves. Check 0 of 1,000 points and the two contributions of 0 and 300. Declare Strategic Reserves once. Refresh. Confirm the new offer has only completion and Deep Strike, with 300 points already declared.
 3. Hand off to B and verify the waiting view has no reserve controls. Return to A and check the same two choices. Choose Complete Reserve Declarations. Refresh and check that A waits with 14 unplaced models. Hand off to B through the privacy screen.
 4. Select B’s Scouts. Enter X, Y and facing in issued order. Review the five poses below in inches and degrees and confirm once. Check HTTP 200, five placed, nine unplaced. Pass back to A. Only use these instructions for a fresh game with the specified declarations.
