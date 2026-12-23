@@ -1,0 +1,190 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b75ffa27c1d25572551e4ff371a9e9f59343aecf",
+  "criteria": "88f9fd3a159b3e805209c3e8eadc06f0fc9b3964",
+  "runtimeSource": "23fdee05ba1c9e676894827a63c8f47ba88e5b1e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1015388422,
+    "executableSha256": "a0477ccff9157944d189087ee8680d922f7e2d76d23b1915600b3cb38cc7b538",
+    "inventory": {
+      "privatePath": ".local/development/p6key1-outside-copy.json",
+      "sha256": "c43f07242e955d1660282882b196bc3faa3000ab5075b5fb37eb6cbb4a41071f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6key1-package-result.json",
+      "sha256": "a39da01ada95a8fbd51d28305f1b021b2041a7d8e2b7e1953003f3ff46d38788"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261223T081110Z-d18125d3/uat-stdout.log",
+      "sha256": "49ba9460db56e8286c6804f5185ed06463d486b9648c9c3c209b8063d3c9044d"
+    },
+    "startedUtc": "2026-12-23T08:11:10.1527266Z",
+    "finishedUtc": "2026-12-23T08:14:20.0385714Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p6key1-offline.json",
+    "sha256": "17bb634478062cc073878b86e6d3e6fc9661885a3b5e3fb3e28ff272c90ff214"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T081624Z-49db1d0f412641e983bcdb9839bd31f5/result.json",
+        "sha256": "de720cbb57c59f2eceaa9f946f92b1f69733b494be507455728c715a09a71b92"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T081635Z-e017dab26b544fd4b67fe098c8ab2c40/result.json",
+        "sha256": "a3ecb4a3d12006027b5111aa88b121a3f047793dc1c37df38daa5e85b4cd5088"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T081636Z-1313ad2678fe42d9a269054f6eab083f/receipt.json",
+        "sha256": "f01b0742f470914296a68228ba8f592b06476c051f4e182846351ecc0f412aa2"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 419,
+      "report": {
+        "privatePath": ".local/development/p6key1-unit-20261223T081423Z/result.json",
+        "sha256": "c7fa840abfc779a01c3e80d584fe33adab8abb03456b435638c30856c9948ffc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T081720Z-1b1fc816f66c4fa481d48991cc86578d/result.json",
+        "sha256": "ebec80272160670353ca9db2d2ede3935d6b37090e9ce8daff507c5c6ec170fa"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p6key1-attach-result.json",
+        "sha256": "7effcd619185fb07a83e4700ee5d6e359e9d0a9ace20c2b9f934d902e72587ac"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T081709Z-fe0a8d1fdf4248829948957eabedcf2e/receipt.json",
+        "sha256": "572c874c02cd34c752243530a542eecf1763dbe4b410bc7899726375d70c140d"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T081814Z-3447917527ef48dd957decc8bde5dac7/result.json",
+        "sha256": "2b90a1fc74e0e0fd91a729fb2ef302b035209e61d9a0774fd644e98d51e8b05f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T081815Z-2f2d7a4942e14b67835693868cfb19a2/receipt.json",
+        "sha256": "fe810abc75c4dfefc2a14ed638b57cd185441bd63dcce99ca579906a12fb2c62"
+      }
+    },
+    "Newer": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T081741Z-c49c6ebaeb2c4efb953fe97035e87753/result.json",
+        "sha256": "830df7028cecfd60ab5a5d0e7185d5ed2055455d7142ec77253c247b96806513"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T081742Z-4b512fe7eb564718a142b153c512f4ae/receipt.json",
+        "sha256": "450f04a9a46605f720ad888415d3f3b27a96ac3bcf1e0085765e36ebd9b2774b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1449,
+    "report": {
+      "privatePath": ".local/development/p6key1-verifier.json",
+      "sha256": "522db9ed5d2bef9e71d181b1e6e528feb0f76b10673b002da66d129de9805781"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "newerContract": "49.5.0",
+  "newerCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "automatedPassed": 2176,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p6key1-code.md",
+      "sha256": "80bb7c80784ca0bff9d1621d074d74ab13804e244926884e5348cb4064c21784"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p6key1-req.md",
+      "sha256": "94abde8886e958cdb090eb71eea963cb0f34d6a8a122425c434a6a8d5a117cda"
+    }
+  },
+  "commands": [
+    "See docs/development/p6-session-keyboard-focus.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 in one disposable deployment on the default 49.3.0 host. Broader keyboard navigation, high contrast and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T081636Z-1313ad2678fe42d9a269054f6eab083f/stderr.log",
+        "sha256": "6ea26127351ef5eb19c63c53dd545ce214ae959408174569dbc1156af4964195"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T081709Z-fe0a8d1fdf4248829948957eabedcf2e/stderr.log",
+        "sha256": "19da2252528d8b6077293efc36eee6b7b236185ced74da560a493c17d3127515"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T081815Z-2f2d7a4942e14b67835693868cfb19a2/stderr.log",
+        "sha256": "e595cb743367b3a36e8387a49b5a23350f0862ed9fe8e4a80f01773d4a046ed0"
+      }
+    },
+    "Newer": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T081742Z-4b512fe7eb564718a142b153c512f4ae/stderr.log",
+        "sha256": "bf6bbbfe77e3a59553b4c26301d822bfa83f24cce5b57c0e5a96a31197006b03"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp."
+}

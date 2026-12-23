@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 751, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 752, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show keyboard focus on Session preference buttons. Reveal the current destination when navigating through the Session panel in either direction.
-- [ ] Leave direct focus, mouse and wheel behavior, the startup form, camera bindings, settings formats and Core commands unchanged. Disable stale callbacks after handoff or rebuild.
-- [ ] Cover clipped controls, visible controls, changed focus and obsolete targets in synthetic Slate tests. Traversal alone must leave settings and Core state untouched.
+- [x] Show keyboard focus on Session preference buttons. Reveal the current destination when navigating through the Session panel in either direction.
+- [x] Leave direct focus, mouse and wheel behavior, the startup form, camera bindings, settings formats and Core commands unchanged. Disable stale callbacks after handoff or rebuild.
+- [x] Cover clipped controls, visible controls, changed focus and obsolete targets in synthetic Slate tests. Traversal alone must leave settings and Core state untouched.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach and contract regressions.
+- [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach and contract regressions.
 - [ ] **P6-KEY1-V1 — Navigate compact preferences.** [Open the game](../development/p6-session-keyboard-focus.md#dedicated-game). Check Tab and Shift+Tab, scrolling and visible focus. Toggle the phase by keyboard and reset it.
 - [ ] **P6-KEY1-V2 — Resize and hand off.** [Check the wide view](../development/p6-session-keyboard-focus.md#p6-key1-v2--resize-and-hand-off). Check focus during resize, selection and pointer input. Hand off both ways and verify no submission or preference file change.
 
 Codex runs [both checks](../development/p6-session-keyboard-focus.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package, Core version, results, private evidence and host cleanup before merge. No owner retest is required. Windows x64 in one disposable deployment on the default 49.3.0 host. Broader keyboard navigation, high contrast and Linux verification remain open.
+
+### Windows verification
+
+[PR #200](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/200) uses runtime `23fdee05ba1c9e676894827a63c8f47ba88e5b1e` on Windows x64 with UE 5.8.3. Codex verified [all 2176 automated checks and both independent reviews](evidence/2026-12-23-p6key1-native.json) on 2026-12-23 UTC. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,388,422 bytes. The executable SHA-256 is `a0477ccff9157944d189087ee8680d922f7e2d76d23b1915600b3cb38cc7b538`. After the [dedicated game setup](../development/p6-session-keyboard-focus.md#dedicated-game) in the two terminals, substitute this command for the last launch line in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6key1\23fdee0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-TACTICAL-HOLDS495 — Hold A’s three units after keeping the first Tactical hand
 
