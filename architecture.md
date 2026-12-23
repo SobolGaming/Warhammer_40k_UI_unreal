@@ -451,7 +451,7 @@ The [live check](Source/WarhammerClient/Private/LiveCore/LiveCoreDeepStrikeInteg
 
 ### Reaching round one on 49.5.0
 
-After redeployment, the [pre-battle controls](docs/development/p4-pass-prebattle-495.md) let A and B each choose to keep their Scouts in place. The client checks both issued rows and offers the completion option alone. Each receipt must agree with the next projection for that viewer. A’s Tactical draw in Command remains read-only. If both players chose Fixed, the preview stops at A’s first Movement choice.
+After redeployment, the [pre-battle controls](docs/development/p4-pass-prebattle-495.md) let A and B each choose to keep their Scouts in place. The client checks both issued rows and offers the completion option alone. Each receipt must agree with the next projection for that viewer. A can [draw two Tactical missions](docs/development/p5-tactical-draw-a-495.md) in Command when B has the standard Fixed Bring It Down and Cleanse pair. If both players chose Fixed, the preview stops at A’s first Movement choice.
 
 ### Remaining stationary in round one on 49.5.0
 
