@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-PAIR495** in [PR #201](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/201) covers [Play the opening Movement phase with two Fixed players](../development/p4-fixed-pair-495.md). [2191 automated checks](evidence/2026-12-23-p4pair495-native.json) and [both screen checks](evidence/2026-12-23-p4pair495-visible.json) passed.
+
 **P6-KEY1** in [PR #200](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/200) covers [Keep keyboard focus visible in Session preferences](../development/p6-session-keyboard-focus.md). [2176 automated checks](evidence/2026-12-23-p6key1-native.json) and [both screen checks](evidence/2026-12-23-p6key1-visible.json) passed.
 
 **P4-TACTICAL-HOLDS495** in [PR #199](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/199) covers [Hold A’s units after keeping Tactical missions on Core 49.5.0](../development/p4-tactical-holds-495.md). [2180 automated checks](evidence/2026-12-23-p4tactholds495-native.json) and [both screen checks](evidence/2026-12-23-p4tactholds495-visible.json) passed.

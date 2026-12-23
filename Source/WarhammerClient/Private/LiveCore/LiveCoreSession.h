@@ -1086,6 +1086,7 @@ struct FLiveCoreMovementOrder
 };
 struct FLiveCoreCleanse;
 struct FLiveCoreOpeningOffer;
+struct FLiveCoreOpeningChoices;
 
 // Display only. The finite options and their submission route remain Core's.
 struct FLiveCoreShootingDie
@@ -1141,6 +1142,7 @@ struct FLiveCoreState
     FString RequestType;
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
+    TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
     FString OpeningTacticalSummary() const;
@@ -1564,6 +1566,7 @@ private:
     FString PlayerToken;
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
+    FString VerifiedOpeningChoices; // Digest of both public choices, only after reveal.
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
     // A handoff keeps the verified checkpoint and the size of any selection

@@ -28,6 +28,14 @@ For A Tactical, continue from --verify-keep. Select A's Scouts first and choose 
 Select and hold Deep Strike and the reserved vehicle separately in either order.
 Use --verify-tactical-holds with A's original --prepare-draw receipt before B
 answers Fire Overwatch.
+
+For P4-PAIR495 choose Fixed (Assassination and Bring It Down) for both
+players. Use --prepare-pair before A passes redeployment. Complete both
+passes and both prebattle choices. Select and hold each unit separately,
+starting with A's Scouts. At B's unanswered Fire Overwatch use the same
+receipt with --verify-pair-scout-first for Scouts deployed at Y=50 and
+vehicle held second, or --verify-pair-deep-first for Deep Strike deployed
+at Y=50 and held second.
 These modes never answer a request.
 """
 
@@ -83,6 +91,11 @@ RULE = "gw-11e-core-rules:movement-phase:move-units-step"
 CONTROL = "gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first"
 FIXED_MISSIONS = {A: ["assassination", "bring_it_down"], B: ["bring_it_down", "cleanse"]}
 FIXED_CARDS = {A: ["assassination", "bring-it-down"], B: ["bring-it-down", "cleanse"]}
+PAIR = "P4-PAIR495"
+PAIR_STOPS = {
+    "--verify-pair-scout-first": (SCOUT[A], [SCOUT[A], VEHICLE, DEEP], "Scouts, vehicle and Deep Strike"),
+    "--verify-pair-deep-first": (DEEP, [SCOUT[A], DEEP, VEHICLE], "Scouts, Deep Strike and vehicle"),
+}
 FIXED_STOPS = {
     "--after-fixed-prebattle": (4, "Both histories confirm A's first Movement choice with three units."),
     "--after-scout-selection": (5, "Both histories confirm A selected the Scouts. Their action is unanswered."),
@@ -147,7 +160,8 @@ def board(view):
         for i, key in enumerate(groups[unit]):
             position = dict(x_inches=x + 1.8 * (i // 3), y_inches=y + 1.8 * (i % 3), z_inches=0)
             require(matches(rows[key]["pose"], dict(position=position, facing_degrees=angle)), "wrong ground pose")
-    return digest(rows), groups
+    # The first deployment slot is at Y=50 in both Standard fixtures.
+    return digest(rows), groups, SCOUT[A] if scout_y == 50 else DEEP
 
 
 def offer(request, game, rules, groups, index):
@@ -314,7 +328,10 @@ def shooting_offer(request, game):
     return options[-1]
 
 
-def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
+def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False, pair=False):
+    if pair:
+        require(index in (0, 10) and not draw and not keep, "wrong Fixed pair checkpoint")
+        fixed = True
     game = session.removeprefix("session-")
     meta = fresh.get(viewer, f"/sessions/{session}")
     scope = dict(role="player", player_id=viewer, delay_revisions=0, omniscient=False,
@@ -359,18 +376,20 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
         require(fields(view["mission_setup"], dict(battlefield_layout_id=LAYOUT, mission_pool_entry_id="mission-" + LAYOUT,
                        attacker_player_id=A, defender_player_id=B, primary_mission_assignments=primary)),
                 "unexpected Standard mission")
-    fixed_owner = A if fixed else B
-    choices = [dict(player_id=p, selected=True, hidden=False, mode="fixed" if p == fixed_owner else "tactical",
-                    fixed_mission_ids=FIXED_MISSIONS[fixed_owner] if p == fixed_owner else []) for p in PLAYERS]
+    # In the two-Fixed route both players take Assassination and Bring It Down.
+    fixed_profile = A if fixed else B
+    fixed_players = PLAYERS if pair else (fixed_profile,)
+    choices = [dict(player_id=p, selected=True, hidden=False, mode="fixed" if p in fixed_players else "tactical",
+                    fixed_mission_ids=FIXED_MISSIONS[fixed_profile] if p in fixed_players else []) for p in PLAYERS]
     require(matches(view["public_secondary_mission_choices"], choices), "unexpected public missions")
-    if battle:
-        cards = [dict(player_id=fixed_owner, mode="fixed", hidden=False, secondary_mission_id=mission, battle_round=1,
+    if battle or pair:
+        cards = [dict(player_id=owner, mode="fixed", hidden=False, secondary_mission_id=mission, battle_round=1,
                       status="active", source_result_id=None, scored_transaction_id=None, discarded_result_id=None,
-                      selection_payload=None) for mission in FIXED_CARDS[fixed_owner]]
+                      selection_payload=None) for owner in fixed_players for mission in FIXED_CARDS[fixed_profile]]
         public = view["public_secondary_mission_card_states"]
         # The projection sorts cards by player, then mission, independently of draw order.
-        require(isinstance(public, list) and len(public) == (4 if after_draw else 2), "unexpected active cards")
-        fixed_cards = public[:2] if fixed_owner == A else public[-2:]
+        require(isinstance(public, list) and len(public) == (4 if after_draw else len(cards)), "unexpected active cards")
+        fixed_cards = public[:len(cards)] if fixed else public[-len(cards):]
         require(digest(fixed_cards) == digest(cards), "unexpected Fixed cards")
     for name in ("command", "victory"):
         key = name + "_points"
@@ -379,11 +398,13 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
         require([row["player_id"] for row in ledgers] == list(PLAYERS)
                 and all(type(row[key]) is int and row[key] == points and isinstance(row["transactions"], list)
                         and len(row["transactions"]) == points for row in ledgers), "unexpected points or transactions")
-    poses, groups = board(view)
+    poses, groups, first_group = board(view)
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     row = dict(viewer=viewer, revision=revision, cursor=cursor, projection=projection, board=poses,
                decision=digest(request), rules=rules, source=meta["source_hash"])
+    if pair and battle:
+        row["first_group"] = first_group
     if battle:
         row["cp"] = view["public_command_point_ledgers"]
         row["turn"] = view["primary_rules_unit_turn_start_snapshots"]
@@ -444,9 +465,9 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
     board_interaction = dict(request_id=request["request_id"], selected_or_acting_entity_ids=selected,
                              legal_candidate_refs=refs)
-    if tactical_holds:
+    if tactical_holds or pair:
         board_interaction.update(measurement_overlays=[], path_overlays=[])
-    compare_board = matches if tactical_holds else fields
+    compare_board = matches if tactical_holds or pair else fields
     require(matches(meta["lifecycle_status"], status)
             and matches(pending, dict(request, schema_version="decision-request-view-v6-viewer-identities",
                         is_parameterized=reaction, interaction=interaction))
@@ -1054,13 +1075,14 @@ def draw_checkpoint(row, game, actor):
             ids.add(key)
 
 
-def prepare(*, fixed=False, draw=False):
+def prepare(*, fixed=False, draw=False, pair=False):
+    require(not (pair and draw), "Fixed players have no Tactical draw")
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         session = getpass.getpass("Disposable Unreal session ID (hidden) ")
     require(re.fullmatch(fresh.SESSION, session), "expected a disposable Unreal session")
     index = (12 if fixed else 4) if draw else 0
-    baseline = {viewer: snapshot(session, viewer, index, fixed=fixed, draw=draw)[0] for viewer in PLAYERS}
+    baseline = {viewer: snapshot(session, viewer, index, fixed=fixed, draw=draw, pair=pair)[0] for viewer in PLAYERS}
     if draw:
         for row in baseline.values():
             draw_checkpoint(row, session.removeprefix("session-"), B if fixed else A)
@@ -1068,21 +1090,26 @@ def prepare(*, fixed=False, draw=False):
             del row["cp"], row["turn"]
     require(baseline[A]["board"] == baseline[B]["board"], "players disagree on the deployed board")
     saved = dict(session_id=session, baseline=baseline)
-    if fixed or draw:
+    if pair:
+        saved["profile"] = PAIR
+    elif fixed or draw:
         saved["fixed_player"] = A if fixed else B
     if draw:
         saved["draw_player"] = B if fixed else A
     return saved
 
 
-def validate_receipt(saved, *, fixed, draw):
+def validate_receipt(saved, *, fixed, draw, pair=False):
     session, baseline = saved["session_id"], saved["baseline"]
     keys = {"session_id", "baseline"}
-    if fixed or draw:
+    if pair:
+        keys.add("profile")
+    elif fixed or draw:
         keys.add("fixed_player")
     if draw:
         keys.add("draw_player")
     require(set(saved) == keys and ("fixed_player" not in keys or saved["fixed_player"] == (A if fixed else B))
+            and (not pair or saved["profile"] == PAIR)
             and re.fullmatch(fresh.SESSION, session) and set(baseline) == set(PLAYERS)
             and (not draw or saved["draw_player"] == (B if fixed else A)), "invalid receipt")
     hashes = ("board", "decision", "rules", "projection", "source")
@@ -1098,20 +1125,28 @@ def validate_receipt(saved, *, fixed, draw):
     return session, baseline
 
 
-def verify(saved, count, *, fixed=False):
+def verify(saved, count, *, fixed=False, pair_stop=None):
+    pair = pair_stop is not None
+    if pair:
+        require(pair_stop in PAIR_STOPS and count == 10, "wrong Fixed pair checkpoint")
+        fixed = True
     stops = {n for n, _ in (FIXED_STOPS if fixed else STOPS).values()}
     require(type(count) is int and count in stops, "invalid receipt")
-    session, baseline = validate_receipt(saved, fixed=fixed, draw=False)
+    session, baseline = validate_receipt(saved, fixed=fixed, draw=False, pair=pair)
     orders = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
-        row, pending, groups = snapshot(session, viewer, count, fixed=fixed)
+        row, pending, groups = snapshot(session, viewer, count, fixed=fixed, pair=pair)
+        if pair:
+            require(row["first_group"] == PAIR_STOPS[pair_stop][0], "wrong Fixed pair deployment layout")
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
         orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed)
     # Only the public unit IDs may be joined across viewers. Their aliases and revisions stay separate.
     require(orders[A] == orders[B], "players disagree on the Movement order")
+    if pair:
+        require(orders[A] == PAIR_STOPS[pair_stop][1], "wrong Fixed pair Movement order")
 
 
 def draw_start(session, old, row, owner, lengths):
@@ -1358,11 +1393,11 @@ def verify_draw(saved, *, fixed=True, keep=False, holds=False):
 
 def run(argv):
     try:
-        prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw")
+        prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw", "--prepare-pair")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
-        require(len(argv) == 2 and argv[0] in (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS),
-                "supply a documented mode and the private receipt path")
+        modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS)
+        require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
                 and path.parent == LOCAL == LOCAL.resolve() and path.resolve() == path, "invalid private receipt path")
@@ -1373,13 +1408,19 @@ def run(argv):
             require(not path.exists(), "receipt already exists")
             draw = argv[0] in ("--prepare-draw", "--prepare-fixed-draw")
             fixed = argv[0] in ("--prepare-fixed", "--prepare-fixed-draw")
-            saved = prepare(fixed=fixed, draw=draw)
+            saved = prepare(fixed=fixed, draw=draw, pair=argv[0] == "--prepare-pair")
             with path.open("x", encoding="utf-8") as stream:
                 json.dump(saved, stream, allow_nan=False)
             print(f"Recorded both views before {'B' if fixed else 'A'}'s mandatory two-card draw." if draw else
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+            if argv[0] in PAIR_STOPS:
+                verify(json.loads(path.read_bytes()), 10, pair_stop=argv[0])
+                print(f"PASS - {PAIR} both histories confirm four active Fixed cards, no Tactical draw, "
+                      f"three selections and holds in order ({PAIR_STOPS[argv[0]][2]}), 13 unchanged poses, "
+                      "the reserved vehicle, 1 CP and 0 VP each and B's unanswered Fire Overwatch on A's turn.")
+                return
             if argv[0] in (*draw_modes, *keep_modes):
                 fixed = argv[0] in ("--verify-fixed-draw", "--verify-fixed-keep")
                 keep = argv[0] in keep_modes
