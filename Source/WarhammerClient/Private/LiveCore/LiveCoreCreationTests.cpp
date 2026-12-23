@@ -7342,6 +7342,12 @@ bool FLiveCoreMixedNormalViews495Test::RunTest(const FString&)
             MixedHand(State, bTacticalA, false) && State.Deployment && State.RequestId == LastPlace &&
             Draft.Review(*State.Deployment, PathRows(*State.Deployment, false)) &&
             Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+        const auto Resized = WiderBoard495(B);
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("A changed battlefield size blocks the first handoff under either mixed assignment"),
+            !Resized.IsEmpty() && Resized != B && Access::Respond(Client.Get(), 200, StatusB) &&
+            Access::Respond(Client.Get(), 200, Resized) && !State.Error.IsEmpty() &&
+            DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
         const auto Invalid = bTacticalA ? WithTacticalHand(*this, Control, SourceB, true, true) :
             B.Replace(TEXT("public_secondary_mission_card_states"), TEXT("missing_cards"));
         for (const auto& Bad : {Invalid, SourceB, B.Replace(TEXT("selected_movement_action_grants"), TEXT("missing"))})

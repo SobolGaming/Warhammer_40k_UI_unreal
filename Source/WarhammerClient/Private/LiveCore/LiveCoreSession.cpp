@@ -15639,14 +15639,16 @@ static FString CardsDigest(const FObject& View)
 }
 
 // During local handoff the current public Movement request is the same
-// for both players. Bind public units and poses, never viewer-scoped request
+// for both players. Bind public bounds, units and poses, never viewer-scoped request
 // aliases, result IDs, proposal handles or private Command choices.
 static FString TacticalStep(const FObject& View, const FObject& Models)
 {
     if (IsString(View, TEXT("current_battle_phase"), TEXT("command"))) { return TEXT("command"); }
     const auto Request = Object(View, TEXT("pending_decision"));
-    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Battlefield = Object(View, TEXT("battlefield_view"));
+    const auto Board = Object(Battlefield, TEXT("interaction"));
     auto Step = MakeShared<FJsonObject>();
+    Step->SetObjectField(TEXT("bounds"), Object(Battlefield, TEXT("bounds")));
     Step->SetField(TEXT("decision_type"), Field(Request, TEXT("decision_type")));
     Step->SetField(TEXT("actor_id"), Field(Request, TEXT("actor_id")));
     if (IsString(Request, TEXT("decision_type"), Movement))
