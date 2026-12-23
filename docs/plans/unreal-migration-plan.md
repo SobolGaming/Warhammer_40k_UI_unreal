@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 792, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 793, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-HITS495 — Decline both hit re-rolls for the first Scout rifle group
+
+[PR #213](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/213) merged at 2026-12-23 19:07:48 UTC as `eb878c4ade2de1b0c02ef1055a74c1aa5c833130`. Branch `codex/p5-scout-keep-hits-495` starts there. Continue [the selected rifle](../development/p5-scout-weapon-group-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier stops, the no-target path, mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [ ] After A chooses one of five issued rifle groups, let A keep each hit die by declining Command Re-roll once. Bind each response to its attack, group, window and actor. Give B no control or private die. Keep a fresh open without the original selection read-only.
+- [ ] Check refresh, handoff and recovery of an uncertain submission. Reject mismatched and stale offers, including when both dice show the same number. Stop at the wound reaction or the four remaining groups, whichever Core issues. Do not infer a hit, spend CP or roll dice locally.
+- [ ] Check both public histories from the selected group to the final unanswered offer. Keep 13 placements, one reserve, four Fixed cards, 1 CP and 0 VP each. Test both possible outcomes with synthetic fixtures. Report the actual result of each live game without requiring specific dice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-hits-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-HITS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-hits-495.md#p5-scout-hits495-v1--first-rifle-group). Select the first rifle. Verify A can keep each die separately and B cannot act. Check points and the unanswered stop.
+- [ ] **P5-SCOUT-HITS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-hits-495.md#p5-scout-hits495-v2--last-rifle-group). Choose the last rifle after a handoff. Check the second die across refresh and handoff. Keep it. Verify both histories, the unanswered stop and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-keep-hits-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, answering a wound offer, another weapon group, other targets and Linux verification remain open.
 
 ## P5-SCOUT-GROUP495 — Choose one of five rifle groups and inspect the first hit roll
 
