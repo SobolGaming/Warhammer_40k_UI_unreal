@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 772, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 773, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] As A in round two, select the Scouts and remain stationary. Do the same with Deep Strike and then select the reserve vehicle. Offer only the next supported choice. Keep B waiting, preserve the two Fixed pairs and leave the vehicle’s action unanswered.
-- [ ] Verify Core’s full unit lists before filtering. Check turn, round, actor, positions, points and source on every transition. Reject stale controls, including first-round offers. Preserve refresh, handoff and exact-command reconciliation.
-- [ ] Check both public histories across the five choices with both deployment orders. Preserve the earlier checkpoints and require 13 placed models, one reserve, 3 CP and 0 VP each.
+- [x] As A in round two, select the Scouts and remain stationary. Do the same with Deep Strike and then select the reserve vehicle. Offer only the next supported choice. Keep B waiting, preserve the two Fixed pairs and leave the vehicle’s action unanswered.
+- [x] Verify Core’s full unit lists before filtering. Check turn, round, actor, positions, points and source on every transition. Reject stale controls, including first-round offers. Preserve refresh, handoff and exact-command reconciliation.
+- [x] Check both public histories across the five choices with both deployment orders. Preserve the earlier checkpoints and require 13 placed models, one reserve, 3 CP and 0 VP each.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-second-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-fixed-second-495.md#dedicated-setup-tests).
 - [ ] **P4-PAIR-SECOND495-V1 — Correct a long path.** [Open the first game](../development/p4-fixed-second-495.md#p4-pair-second495-v1--correct-a-long-path). After correcting the recorded rejection, finish the first round. As A select and hold the Scouts and Deep Strike in turn, then select the vehicle. Check both views at the unanswered action.
 - [ ] **P4-PAIR-SECOND495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-fixed-second-495.md#p4-pair-second495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and finish the first round in the other order. Repeat A’s five choices. Verify both histories, host survival and owner cleanup.
 
 Codex runs the [packaged checks](../development/p4-fixed-second-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. The vehicle stays in reserve. Its arrival, other Movement orders, firing and Linux verification remain open.
+
+### Windows verification
+
+[PR #207](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/207) uses runtime `78fb0aaee6543adb1da985d5e3d8d2943cf7a528` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. V1 corrected a recorded HTTP 422 and moved four inches toward higher X. V2 moved one inch toward lower X directly. In both games A held the two remaining units. Both players declined Fire Overwatch and skipped Shooting. B’s Scouts stayed in place. The round ended with five moved Scouts, eight unchanged placements and one reserve. A’s turn in round two opened with 3 CP and 0 VP each. A held the Scouts and Deep Strike and selected the vehicle, leaving its action unanswered. Codex verified [all 2236 automated checks and both independent reviews](evidence/2026-12-23-p4second495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,929,094 bytes. The executable SHA-256 is `d983b503ed88112e0d5b4edc758b2298b4048d595e0cc95a93990acce57836c6`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-fixed-second-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4second495\78fb0aa\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-NORMAL-ROUND495 — Carry the five Scouts’ new positions into round two
 
