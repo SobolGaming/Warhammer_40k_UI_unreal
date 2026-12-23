@@ -1,0 +1,88 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b75ffa27c1d25572551e4ff371a9e9f59343aecf",
+  "criteria": "88f9fd3a159b3e805209c3e8eadc06f0fc9b3964",
+  "runtimeSource": "23fdee05ba1c9e676894827a63c8f47ba88e5b1e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1015388422,
+    "executableSha256": "a0477ccff9157944d189087ee8680d922f7e2d76d23b1915600b3cb38cc7b538",
+    "inventory": {
+      "privatePath": ".local/development/p6key1-outside-copy.json",
+      "sha256": "c43f07242e955d1660282882b196bc3faa3000ab5075b5fb37eb6cbb4a41071f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6key1-package-result.json",
+      "sha256": "a39da01ada95a8fbd51d28305f1b021b2041a7d8e2b7e1953003f3ff46d38788"
+    }
+  },
+  "host": {
+    "privatePath": ".local/development/core-host/20261223T081933Z-541140e84a71426eb251a3eb934f2db1/receipt.json",
+    "sha256": "81201a1a7f99d52d194cb1b1e6fece4a44eb673196e86c6aeadd52277c5651fb"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "8dcca1923a5ab32445241dab33f4b5c6f7b9e83e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6key1-visible-20261223T081956Z-eda1a19a1f4a42f69836344bcc0c7fa9/result.json",
+    "sha256": "6f5a9cd18214b7650876cb56b409cd20cf9c39f22229e670891d4c8a9ce64788"
+  },
+  "observation": {
+    "startedUtc": "2026-12-23T08:19:56.2871835Z",
+    "finishedUtc": "2026-12-23T08:23:13.4621398Z",
+    "gameLifetimeSeconds": 194.4665082,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 52,
+    "index": {
+      "privatePath": ".local/development/p6key1-visible-captures/index.json",
+      "sha256": "5da952f259432a1a9661eb6c5f107e187072b94b4cefda20db17e019b52d5e8c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6key1-screen-verify.json",
+    "sha256": "46a1ee84349c333c83fa878e0f463848b1fc2f01bdf35d4f8a8ca01e5bb3afeb"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6key1-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "noSettingsCreated": true,
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-23T08:23:14.1090248Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p6key1-visible-20261223T081956Z-eda1a19a1f4a42f69836344bcc0c7fa9/native.log",
+    "sha256": "45fb222e8a5a60caf37b61017b296f0484dabc0822f1eea589bd6490f3804b27"
+  },
+  "closeMarkers": 1,
+  "P6-KEY1-V1": "V1 passed. In the compact window Tab reached all three grid buttons, zones, both display switches, Reset, Import, Export and Save. Each focused button had a complete gold outline. Shift+Tab returned through the same controls. Neither switch changed until Enter hid the phase and Enter on Reset restored it.",
+  "P6-KEY1-V2": "V2 passed. Focus reversed between Reset and Import at both widths. The desktop tool rejected an outward drag beyond the window edge, so Codex used Maximize and Restore. Navigation was observed one keystroke at a time. Two changes within a single Slate frame were not measured. Pointer clicks toggled zones without moving the form. Wheel scrolling, read-only ID selection and reverse navigation to Save worked. Both privacy screens hid the board. B waited with no stale Session focus. A returned to the original three choices with five placed, nine unplaced and no submission. No preferences file was created.",
+  "limits": "Windows x64 in one disposable deployment on the default 49.3.0 host. Broader keyboard navigation, high contrast and Linux verification remain open."
+}
