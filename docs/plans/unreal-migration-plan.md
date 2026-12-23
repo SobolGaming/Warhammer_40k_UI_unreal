@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 774, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 775, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PAIR-ARRIVAL495 — Place A’s vehicle from Strategic Reserves in round two
+
+[PR #207](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/207) merged at 2026-12-23 13:23:24 UTC as `f70837deef84699742a913935270ec8b6ad26b22`. Branch `codex/p4-vehicle-arrival-495` starts there. Continue [the second Movement phase](../development/p4-fixed-second-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). Preserve 49.3.0 as default, 49.4.0 as opt-in and the other 49.5.0 routes.
+
+### Implementation
+
+- [ ] Let A choose Ingress for the remaining vehicle. Verify the issued Strategic Reserves request and source before enabling the one-model placement editor. Keep the draft private during review, refresh and handoff. B cannot act.
+- [ ] On a recorded HTTP 422, show Core’s actual violation. Discard the failed draft. Require a fresh vehicle selection and a new Ingress offer before another placement. Preserve exact-command reconciliation for uncertain responses.
+- [ ] Confirm all 13 earlier positions and the vehicle’s accepted pose through both player histories. Require 14 placed, none in reserve, both Fixed pairs and 3 CP and 0 VP each. Stop at B’s unanswered Fire Overwatch.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-vehicle-arrival-495.md#dedicated-setup-tests).
+- [ ] **P4-PAIR-ARRIVAL495-V1 — Place the vehicle directly.** [Open the first game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v1--place-the-vehicle-directly). With Scouts deployed first, confirm the new offer, preview A’s vehicle, check B’s waiting view and place the vehicle at 7, 57 facing 0°. Verify both boards and the unanswered offer.
+- [ ] **P4-PAIR-ARRIVAL495-V2 — Correct an invalid arrival.** [Open the second game](../development/p4-vehicle-arrival-495.md#p4-pair-arrival495-v2--correct-an-invalid-arrival). With Deep Strike deployed first, submit 7, 55 facing 0°. Check the recorded HTTP 422, reselect the vehicle and choose Ingress again. Confirm 7, 57 facing 0°. Verify both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-vehicle-arrival-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed Assassination and Bring It Down. No Deep Strike arrival, paid reaction or continuation into Shooting. Linux execution remains untested.
 
 ## P4-PAIR-SECOND495 — Play A’s second Movement phase up to the reserve vehicle
 
