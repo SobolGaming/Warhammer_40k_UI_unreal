@@ -65,6 +65,12 @@ receipt with --verify-pair-normal-holds-scout-first for vehicle then Deep
 Strike after the corrected move, or --verify-pair-normal-holds-deep-first
 for Deep Strike then vehicle after the direct move.
 
+For the Scout Shooting check, decline Fire Overwatch as B, select A's Scouts
+as the first shooter, then choose Normal Shooting. At A's unanswered choice
+of Deep Strike or completion, reuse the original --prepare-pair receipt with
+--verify-pair-scout-type-scout-first or --verify-pair-scout-type-deep-first.
+Core must complete the Scouts without attacks. Leave Deep Strike unanswered.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -162,6 +168,10 @@ PAIR_NORMAL_HOLDS_STOPS = {
         SCOUT[A], [SCOUT[A], VEHICLE, DEEP], "one rejected detour, corrected move, vehicle then Deep Strike"),
     "--verify-pair-normal-holds-deep-first": (
         DEEP, [SCOUT[A], DEEP, VEHICLE], "one direct move, Deep Strike then vehicle"),
+}
+PAIR_SCOUT_TYPE_STOPS = {
+    "--verify-pair-scout-type-scout-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-scout-first"],
+    "--verify-pair-scout-type-deep-first": PAIR_NORMAL_HOLDS_STOPS["--verify-pair-normal-holds-deep-first"],
 }
 MIXED_MOVE_STOPS = {
     f"--verify-{profile}-normal-holds-{layout}-first": (
@@ -430,10 +440,11 @@ def overwatch_offer(request, game, proposal, *, owner=A, battle_round=1):
             "expected the opponent's Fire Overwatch offer")
 
 
-def shooting_offer(request, game, *, owner=A, battle_round=1):
+def shooting_offer(request, game, *, owner=A, battle_round=1, scouts_complete=False):
     phase = dict(game_id=game, active_player_id=owner, battle_round=battle_round, phase="shooting")
     complete = "complete_shooting_phase"
-    units = [(SCOUT[owner], "CORE Intercessor-like Infantry")]
+    require(not scouts_complete or (owner == A and battle_round == 1), "wrong Scout Shooting turn")
+    units = [] if scouts_complete else [(SCOUT[owner], "CORE Intercessor-like Infantry")]
     if owner == A:
         units.insert(0, (DEEP, "CORE Deep Strike Unit"))
         if battle_round >= 2:
@@ -1646,7 +1657,7 @@ def terminal_events(take, unique, turn, viewer, control, result):
         unique(window["window_id"], "window")
 
 
-def pair_end_offer(meta, view, owner, kind):
+def pair_end_offer(meta, view, owner, kind, *, scouts_complete=False):
     pending = view["pending_decision"]
     request = fresh.decision(pending)
     reaction = kind == REACTION
@@ -1655,7 +1666,8 @@ def pair_end_offer(meta, view, owner, kind):
                         owner=owner, battle_round=view["battle_round"])
     else:
         require(view["pending_proposal"] is None, "unexpected Shooting proposal")
-        shooting_offer(request, meta["game_id"], owner=owner, battle_round=view["battle_round"])
+        shooting_offer(request, meta["game_id"], owner=owner, battle_round=view["battle_round"],
+                       scouts_complete=scouts_complete)
     ids = [option["option_id"] for option in request["options"]]
     fixed_interaction(pending["interaction"], [], ids, reaction)
     key = request["request_id"]
@@ -1693,7 +1705,7 @@ def pair_turns(old, row, turn):
             require(digest(transactions[:len(prior)]) == digest(prior), "prior Command ledger changed")
 
 
-def pair_end_snapshot(session, old, turn, kind, first):
+def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False):
     terminal = kind == TERMINAL
     meta, data, row = player_projection(session, old["viewer"], terminal=terminal)
     view = data["projection"]
@@ -1717,7 +1729,7 @@ def pair_end_snapshot(session, old, turn, kind, first):
     if terminal:
         row["result"] = terminal_result(meta, view)
     else:
-        row["request"] = pair_end_offer(meta, view, owner, kind)
+        row["request"] = pair_end_offer(meta, view, owner, kind, scouts_complete=scouts_complete)
     return row, groups
 
 
@@ -1735,6 +1747,62 @@ def pair_movement(take, unique, turn, groups, request, row, order):
     require(tuple(selected) == tuple(units), "wrong Fixed pair Movement order")
     if ingress:
         vehicle_arrival(take, unique, game, groups, request, row)
+
+
+def scout_shooting(take, unique, game, request):
+    shooting_offer(request, game)
+    chosen = finite_answer(take, unique, request, required=SCOUT[A])
+    unit = dict(request["payload"], unit_instance_id=SCOUT[A])
+    selected = dict(unit, request_id=chosen["request_id"], result_id=chosen["result_id"],
+                    phase_body_status="unit_selected")
+    require(digest(take("shooting_unit_selected")) == digest(selected), "wrong Scout selection")
+
+    # Source aliases belong to this viewer's unit selection. The type has
+    # its own request and result, both required by the ordinary completion.
+    source = dict(unit, source_decision_request_id=chosen["request_id"], source_decision_result_id=chosen["result_id"])
+    types = take("decision_requested")
+    kind = "select_shooting_type"
+    offer = dict(source, legal_shooting_types=["normal"])
+    normal = dict(option_id="normal", label="Normal Shooting",
+                  payload=dict(source, submission_kind=kind, shooting_type="normal"))
+    expected = dict(actor_id=A, decision_type=kind, request_id=types["request_id"], payload=offer, options=[normal])
+    notice = dict(offer, request_id=types["request_id"])
+    require(digest(types) == digest(expected) and digest(take("shooting_type_selection_requested")) == digest(notice),
+            "wrong Scout Normal Shooting request")
+    answer = finite_answer(take, unique, types, required="normal")
+    effect = dict(unit, shooting_type="normal", request_id=answer["request_id"], result_id=answer["result_id"],
+                  phase_body_status="shooting_type_selected")
+    completed = dict(source, player_id=A, shooting_type="normal", type_request_id=answer["request_id"],
+                     type_result_id=answer["result_id"], out_of_phase=False, firing_deck_embarked_unit_instance_ids=[])
+    require(digest(take("shooting_type_selected")) == digest(effect)
+            and digest(take("shooting_without_attacks_completed")) == digest(completed),
+            "wrong Scout Shooting selection or completion")
+    return take("decision_requested")
+
+
+def verify_pair_scout_type(saved, mode):
+    require(mode in PAIR_SCOUT_TYPE_STOPS, "wrong Scout Shooting mode")
+    first, order, _ = PAIR_SCOUT_TYPE_STOPS[mode]
+    session, baseline = validate_receipt(saved, fixed=True, draw=False, pair=True)
+    game = session.removeprefix("session-")
+    turn = dict(game_id=game, active_player_id=A, battle_round=1)
+    observed = {}
+    for viewer in PLAYERS:
+        old = baseline[viewer]
+        row, groups = pair_end_snapshot(session, old, turn, SHOOTING, first, scouts_complete=True)
+        lengths = range(1, min(128, *row["limits"].values()) + 1)
+        stream, take, unique = viewer_stream(session, old, row, lengths)
+        opening = setup_history(take, unique, game, old, row, groups, 4, fixed=True, full_round=True)
+        request, selected, _ = movement_history(take, unique, game, groups, opening, 2 * len(order),
+                                                 normal_first_group=first, decline=True)
+        require(selected == order, "wrong Fixed pair Movement order")
+        following = scout_shooting(take, unique, game, request)
+        unique(following["request_id"], "request")
+        require(digest(following) == digest(row["request"]) and next(stream, None) is None,
+                "wrong or answered Deep Strike Shooting offer")
+        memberships = row["turn"][0]["rules_unit_memberships"]
+        observed[viewer] = dict(memberships=stationary_rows(memberships, groups, changed=None), cp=row["cp"])
+    require(matches(observed[A], observed[B]), "players disagree on turn-start positions or points")
 
 
 def pair_end_history(session, old, row, groups, turn, kind, order, seen):
@@ -2221,7 +2289,7 @@ def run(argv):
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
-                 *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS)
+                 *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -2261,6 +2329,14 @@ def run(argv):
                 print("PASS - both histories confirm A's Scout Normal Move and two holds "
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
+                return
+            if argv[0] in PAIR_SCOUT_TYPE_STOPS:
+                verify_pair_scout_type(json.loads(path.read_bytes()), argv[0])
+                print("PASS - both histories confirm A's Scout Normal Move and two holds "
+                      f"({PAIR_SCOUT_TYPE_STOPS[argv[0]][2]}), B's free Fire Overwatch decline, A's Scout selection "
+                      "and Normal Shooting completed without attacks. Five Scouts moved, eight other poses unchanged, "
+                      "the vehicle reserved, four Fixed cards, 1 CP and 0 VP each. A's choice of Deep Strike or "
+                      "completion skipping Deep Strike remains unanswered.")
                 return
             if argv[0] in PAIR_NORMAL_ROUND_STOPS:
                 saved = json.loads(path.read_bytes())
