@@ -23,6 +23,11 @@ After either draw check, explicitly keep the cards, resolve any remaining
 mission choices and decline both New Orders and end-of-Command replacement.
 Leave the Tactical player's first Movement request unanswered. Reuse the draw
 receipt for --verify-keep (A Tactical) or --verify-fixed-keep (B Tactical).
+
+For A Tactical, continue from --verify-keep. Select A's Scouts first and choose Remain Stationary.
+Select and hold Deep Strike and the reserved vehicle separately in either order.
+Use --verify-tactical-holds with A's original --prepare-draw receipt before B
+answers Fire Overwatch.
 These modes never answer a request.
 """
 
@@ -324,11 +329,12 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
     view = data["projection"]
     projection = view["projection_state_hash"]
     battle = index >= 4
-    after_draw = draw and index == (13 if fixed else 5)
+    tactical_holds = draw and keep and not fixed and index == 10
+    after_draw = tactical_holds or (draw and index == (13 if fixed else 5))
     second_turn = fixed and index in (12, 13)
     active = B if second_turn else A if battle else None
     shooting = fixed and index == 11
-    moving = fixed and 4 <= index <= 10
+    moving = tactical_holds or (fixed and 4 <= index <= 10)
     reaction = moving and index == 10
     phase = "shooting" if shooting else "movement" if moving or keep else "command" if battle else None
     scout = index in (2, 3)
@@ -388,12 +394,17 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
                                     view["mission_setup"], fixed_cards])
     if after_draw:
         tactical = public[:2] if active == A else public[2:]
-        if keep:
-            # Bind the final card payloads to this player's own history below.
-            row["hand"] = tactical
-            row["active"] = {card["secondary_mission_id"]: card["source_result_id"] for card in tactical}
-            require(len(row["active"]) == 2 and list(row["active"]) == sorted(row["active"])
-                    and STRONGHOLD not in row["active"], "unexpected final Tactical cards")
+        if not keep:
+            row["active"] = active_cards(tactical, viewer, active)
+            row["resolved"] = {card["secondary_mission_id"] for card in tactical if card["selection_payload"] is not None}
+            followup_offer(meta["lifecycle_status"], view, row["active"], row["resolved"])
+            return row, request, groups
+        # Bind the final card payloads to this player's own history below.
+        row["hand"] = tactical
+        row["active"] = {card["secondary_mission_id"]: card["source_result_id"] for card in tactical}
+        require(len(row["active"]) == 2 and list(row["active"]) == sorted(row["active"])
+                and STRONGHOLD not in row["active"], "unexpected final Tactical cards")
+        if not tactical_holds:
             options = movement_offer(request, game, groups, 4, [], owner=active)
             fixed_interaction(pending["interaction"], [], list(options), False)
             status = dict(stage="battle", status_kind="waiting_for_decision", decision_type=UNIT, actor_id=active,
@@ -407,10 +418,6 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
                     and digest(view["battlefield_view"]["interaction"]) == digest(interaction),
                     "wrong first Movement offer or waiting view")
             return row, request, groups
-        row["active"] = active_cards(tactical, viewer, active)
-        row["resolved"] = {card["secondary_mission_id"] for card in tactical if card["selection_payload"] is not None}
-        followup_offer(meta["lifecycle_status"], view, row["active"], row["resolved"])
-        return row, request, groups
     if moving:
         decision = REACTION if reaction else ACTION if index in ACTION_STOPS else UNIT
         require(request["decision_type"] == decision and request["actor_id"] == (B if reaction else A)
@@ -431,10 +438,15 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
     selected = [request["payload"]["unit_instance_id"]] if index in ACTION_STOPS else []
     if (fixed and battle) or draw:
         # History binds the pending offer to the exact selections in this viewer's stream.
-        fixed_interaction(interaction, selected, ids, reaction, draw=second_turn or draw)
+        fixed_interaction(interaction, selected, ids, reaction, draw=phase == "command")
     kind = ("finite_option_list" if scout or selected else "confirmation" if phase == "command"
             else "entity_selection")
     refs = [dict(reference_kind="decision_option", reference_id=key) for key in ids] if kind == "entity_selection" else []
+    board_interaction = dict(request_id=request["request_id"], selected_or_acting_entity_ids=selected,
+                             legal_candidate_refs=refs)
+    if tactical_holds:
+        board_interaction.update(measurement_overlays=[], path_overlays=[])
+    compare_board = matches if tactical_holds else fields
     require(matches(meta["lifecycle_status"], status)
             and matches(pending, dict(request, schema_version="decision-request-view-v6-viewer-identities",
                         is_parameterized=reaction, interaction=interaction))
@@ -442,8 +454,7 @@ def snapshot(session, viewer, index, *, fixed=False, draw=False, keep=False):
                        submission_kind="parameterized" if reaction else "finite",
                        proposal_kind=TARGET if reaction else None, selected_entity_ids=selected))
             and interaction["constraints"]["candidate_option_ids"] == ids
-            and fields(view["battlefield_view"]["interaction"], dict(request_id=request["request_id"],
-                       selected_or_acting_entity_ids=selected, legal_candidate_refs=refs)), "mismatched pending offer")
+            and compare_board(view["battlefield_view"]["interaction"], board_interaction), "mismatched pending offer")
     return row, request, groups
 
 
@@ -714,7 +725,8 @@ def command_end(take, unique, game, viewer):
     return record
 
 
-def movement_effect(take, game, index, result, selected):
+def movement_effect(take, game, index, result):
+    selected = result["payload"]
     effect = dict(game_id=game, active_player_id=A, phase="movement", battle_round=1,
                   request_id=result["request_id"], result_id=result["result_id"])
     if index in ACTION_STOPS:
@@ -936,6 +948,38 @@ def viewer_stream(session, old, current, lengths):
     return stream, take, unique
 
 
+def finite_answer(take, unique, request, *, required=None):
+    key = request["request_id"]
+    unique(key, "request")
+    record = take("decision_recorded")
+    result = record["result"]
+    unique(record["record_id"], "record")
+    unique(result["result_id"], "result")
+    chosen = result["selected_option_id"]
+    offered = {option["option_id"]: option["payload"] for option in request["options"]}
+    require(chosen in offered and (required is None or chosen == required), "unexpected finite answer")
+    expected_result = dict(result_id=result["result_id"], request_id=key, selected_option_id=chosen,
+                           actor_id=request["actor_id"], decision_type=request["decision_type"], payload=offered[chosen])
+    require(digest(record) == digest(dict(record_id=record["record_id"], request=request, result=expected_result)),
+            "answer did not match this player's offer")
+    return result
+
+
+def movement_history(take, unique, game, groups, request, count):
+    # Both Standard openings have the same six explicit answers on A's turn.
+    selections = []
+    for index in range(4, min(count, 10)):
+        movement_offer(request, game, groups, index, selections)
+        action = index in ACTION_STOPS
+        required = HOLD if action else SCOUT[A] if index == 4 else None
+        result = finite_answer(take, unique, request, required=required)
+        if not action:
+            selections.append(result["selected_option_id"])
+        movement_effect(take, game, index, result)
+        request = movement_end(take, unique, game, decline=count >= 11) if index == 9 else take("decision_requested")
+    return request, selections
+
+
 def history(session, old, current, pending, groups, count, *, fixed=False):
     game = session.removeprefix("session-")
     viewer = old["viewer"]
@@ -949,21 +993,12 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
         length += 41 + int(viewer == A)  # Shooting completion through B's unanswered draw
     stream, take, unique = viewer_stream(session, old, current, (length,))
     issued = old["decision"]
-    selections = []
-    for index in range(min(count, 10)):
+    for index in range(min(count, 4)):
         actor = B if index in (1, 3) else A
         record = take("decision_recorded")
         request, result = record["request"], record["result"]
-        if index < 4:
-            selected = offer(request, game, old["rules"], groups, index)
-            choice = selected["action_kind"]
-        else:
-            offered = movement_offer(request, game, groups, index, selections)
-            choice = HOLD if index in ACTION_STOPS else result["selected_option_id"]
-            require(choice in offered and (index != 4 or choice == SCOUT[A]), "wrong or repeated Movement choice")
-            selected = offered[choice]
-            if index not in ACTION_STOPS:
-                selections.append(choice)
+        selected = offer(request, game, old["rules"], groups, index)
+        choice = selected["action_kind"]
         unique(request["request_id"], "request")
         unique(record["record_id"], "record")
         unique(result["result_id"], "result")
@@ -972,17 +1007,14 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
                             actor_id=actor, decision_type=request["decision_type"],
                             selected_option_id=choice, payload=selected)),
                 "completion did not match the issued choice")
-        if index < 4:
-            effect_kind = "prebattle_redeploys_completed" if index < 2 else "prebattle_actions_completed"
-            require(matches(take(effect_kind), dict(game_id=game, setup_step=selected["setup_step"], player_id=actor)),
-                    "missing completion effect")
-        else:
-            movement_effect(take, game, index, result, selected)
+        effect_kind = "prebattle_redeploys_completed" if index < 2 else "prebattle_actions_completed"
+        require(matches(take(effect_kind), dict(game_id=game, setup_step=selected["setup_step"], player_id=actor)),
+                "missing completion effect")
         if index == 1:
-            for step, following in ((REDEPLOY, "determine_first_turn"), ("determine_first_turn", PREBATTLE)):
+            for step, next_step in ((REDEPLOY, "determine_first_turn"), ("determine_first_turn", PREBATTLE)):
                 effect = take("setup_step_completed")
                 require(type(effect["battle_round"]) is int and matches(effect, dict(game_id=game, stage="setup",
-                        step=step, next_setup_step=following, battle_round=0, active_player_id=None, battle_phase=None)),
+                        step=step, next_setup_step=next_step, battle_round=0, active_player_id=None, battle_phase=None)),
                         "unexpected setup transition")
         elif index == 3:
             battle_start(take, unique, game, current)
@@ -990,15 +1022,15 @@ def history(session, old, current, pending, groups, count, *, fixed=False):
                 control = command_end(take, unique, game, viewer)
                 if count == 12:
                     unique(control, "record")
-        if index == 9:
-            following = movement_end(take, unique, game, decline=count >= 11)
-            if count == 12:
-                following = after_shooting(take, unique, game, viewer, following, current, groups)
-            issued = digest(following)
-        else:
-            issued = digest(take("decision_requested"))
+        following = take("decision_requested")
+        issued = digest(following)
+    selections = []
+    if fixed:
+        following, selections = movement_history(take, unique, game, groups, following, count)
+        if count == 12:
+            following = after_shooting(take, unique, game, viewer, following, current, groups)
     unique(pending["request_id"], "request")
-    require(issued == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
+    require(digest(following) == digest(pending) and next(stream, None) is None, "next choice changed or was answered")
     if fixed and count < 10:
         movement_offer(pending, game, groups, count, selections)
     return selections
@@ -1150,22 +1182,9 @@ def draw_history(session, old, row, pending, owner):
 
 
 def recorded_answer(take, unique, request, actor, kind, payload, options, *, required=None):
-    key = request["request_id"]
-    unique(key, "request")
-    expected = dict(request_id=key, actor_id=actor, decision_type=kind, payload=payload, options=options)
+    expected = dict(request_id=request["request_id"], actor_id=actor, decision_type=kind, payload=payload, options=options)
     require(digest(request) == digest(expected), "wrong issued Command request")
-    record = take("decision_recorded")
-    result = record["result"]
-    unique(record["record_id"], "record")
-    unique(result["result_id"], "result")
-    chosen = result["selected_option_id"]
-    offered = {option["option_id"]: option["payload"] for option in options}
-    require(chosen in offered and (required is None or chosen == required), "unexpected Command answer")
-    expected_result = dict(result_id=result["result_id"], request_id=key, selected_option_id=chosen,
-                           actor_id=actor, decision_type=kind, payload=offered[chosen])
-    require(digest(record) == digest(dict(record_id=record["record_id"], request=request, result=expected_result)),
-            "answer did not match this player's offer")
-    return result
+    return finite_answer(take, unique, request, required=required)
 
 
 def kept_choices(take, unique, turn, active, initial, change, viewer):
@@ -1283,10 +1302,13 @@ def free_declines(take, unique, turn, active):
             "wrong replacement decline")
 
 
-def keep_history(session, old, row, pending, owner):
+def keep_history(session, old, row, pending, owner, groups, *, holds=False):
     # Twenty common events, up to seven three-event mission decisions,
     # one mandatory shuffle and A's private Command scoring checkpoint.
-    stream, take, unique, turn, initial, change = draw_start(session, old, row, owner, range(20, 44))
+    # Each Movement answer adds a record, effect and new request. The final
+    # hold also completes Move Units and opens the end-phase reaction.
+    extra = 6 * 3 + 4 if holds else 0
+    stream, take, unique, turn, initial, change = draw_start(session, old, row, owner, range(20 + extra, 44 + extra))
     viewer, active = old["viewer"], row["active"]
     projected, objective = kept_choices(take, unique, turn, active, initial, change, viewer)
     require(digest(row["hand"]) == digest(projected), "changed hand or leaked mission selection")
@@ -1303,33 +1325,42 @@ def keep_history(session, old, row, pending, owner):
     transition = dict(scope, completed_phase="command", next_phase="movement", phase_body_status="command_phase_complete")
     require(digest(take("battle_phase_completed")) == digest(transition), "wrong Command completion")
     start_window(take, unique, scope, "movement")
+    require(digest(take("movement_phase_entered")) == digest(dict(scope, phase="movement")), "wrong Movement entry")
+    following = take("decision_requested")
+    selections = []
+    if holds:
+        following, selections = movement_history(take, unique, game, groups, following, 10)
     unique(pending["request_id"], "request")
-    require(digest(take("movement_phase_entered")) == digest(dict(scope, phase="movement"))
-            and digest(take("decision_requested")) == digest(pending) and next(stream, None) is None,
+    require(digest(following) == digest(pending) and next(stream, None) is None,
             "wrong or answered Movement request")
-    return tuple(initial), tuple(active), objective
+    return tuple(initial), tuple(active), objective, tuple(selections)
 
 
-def verify_draw(saved, *, fixed=True, keep=False):
+def verify_draw(saved, *, fixed=True, keep=False, holds=False):
+    require(not (holds and fixed), "Tactical holds require A's draw receipt")
+    keep = keep or holds
+    index = 10 if holds else 13 if fixed else 5
     session, baseline = validate_receipt(saved, fixed=fixed, draw=True)
     observed = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
-        row, pending, _ = snapshot(session, viewer, 13 if fixed else 5, fixed=fixed, draw=True, keep=keep)
+        row, pending, groups = snapshot(session, viewer, index, fixed=fixed, draw=True, keep=keep)
         require(row["revision"] > old["revision"] and row["cursor"] != old["cursor"]
                 and row["projection"] != old["projection"]
                 and all(row[k] == old[k] for k in ("board", "rules", "source", "unchanged")),
                 "stale view or changed board, missions, turn or ledgers")
-        check = keep_history if keep else draw_history
-        observed[viewer] = check(session, old, row, pending, saved["draw_player"])
-    require(observed[A] == observed[B], "players disagree on public draw or follow-up visibility")
+        if keep:
+            observed[viewer] = keep_history(session, old, row, pending, saved["draw_player"], groups, holds=holds)
+        else:
+            observed[viewer] = draw_history(session, old, row, pending, saved["draw_player"])
+    require(observed[A] == observed[B], "players disagree on public draw, follow-up or Movement order")
 
 
 def run(argv):
     try:
         prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
-        keep_modes = ("--verify-keep", "--verify-fixed-keep")
+        keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
         require(len(argv) == 2 and argv[0] in (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS),
                 "supply a documented mode and the private receipt path")
         path = Path(argv[1])
@@ -1352,8 +1383,14 @@ def run(argv):
             if argv[0] in (*draw_modes, *keep_modes):
                 fixed = argv[0] in ("--verify-fixed-draw", "--verify-fixed-keep")
                 keep = argv[0] in keep_modes
-                verify_draw(json.loads(path.read_bytes()), fixed=fixed, keep=keep)
+                holds = argv[0] == "--verify-tactical-holds"
+                verify_draw(json.loads(path.read_bytes()), fixed=fixed, keep=keep, holds=holds)
                 actor, opponent, cp = ("B", "A", 2) if fixed else ("A", "B", 1)
+                if holds:
+                    print("PASS - both histories confirm A's draw and two retained Tactical cards, B's Fixed cards, "
+                          "both free declines, Scouts first and all three holds in the same order, 13 unchanged poses, "
+                          "the reserved vehicle, 1 CP and 0 VP each and B's unanswered Fire Overwatch on A's turn.")
+                    return
                 if keep:
                     print(f"PASS - both histories confirm one draw for {actor}, two retained Tactical cards, "
                           f"{opponent}'s Fixed cards, both free declines, 13 unchanged poses, the reserved vehicle, "

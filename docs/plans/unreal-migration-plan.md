@@ -1,12 +1,59 @@
 # Unreal client migration and development plan
 
-**Revision 747, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 750, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-TACTICAL-HOLDS495 — Hold A’s three units after keeping the first Tactical hand
+
+[PR #198](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/198) merged at 2026-12-23 07:15:05 UTC as `a19a5d222921ea7d456065307b9f0839e4a36193`. Branch `codex/p4-tactical-holds-495` starts there. Continue the [Tactical hand](../development/p5-keep-tactical-495.md) with the [three stationary actions](../development/p4-fixed-holds-495.md) on [49.5.0](../development/p10-core495-runtime.md). Preserve the 49.3.0 default and 49.4.0 opt-in.
+
+### Implementation
+
+- [x] After A keeps both Tactical missions and declines replacement, offer A the Scouts first. Let A select and hold the remaining Deep Strike unit and reserve vehicle in either order. Require one explicit answer per selection and per stationary action.
+- [x] Verify the retained hand and viewer-specific details through all six responses, refresh and handoff. Reject a mandatory replacement that reuses an earlier source and a home marker substituted throughout an objective request. Keep B waiting. Preserve the separate Fixed route and stop at Movement for Tactical B.
+- [x] Check the complete histories through B’s unanswered Fire Overwatch offer. Keep all 13 poses, one reserve, 1 CP and 0 VP each unchanged.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, earlier contracts and [dedicated Editor games](../development/p4-tactical-holds-495.md#dedicated-setup-tests).
+- [x] **P4-TACTICAL-HOLDS495-V1 — Hold the vehicle second.** [Deploy Scouts first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v1--hold-the-vehicle-second). Keep the Tactical hand, choose the Scouts immediately after declining replacement and hold all three units. Verify the unchanged hand through the last decision and shutdown.
+- [x] **P4-TACTICAL-HOLDS495-V2 — Hold Deep Strike second.** [Deploy Deep Strike first](../development/p4-tactical-holds-495.md#p4-tactical-holds495-v2--hold-deep-strike-second). Verify the first choice through refresh and handoff, all three holds and both histories at the unanswered reaction. Check host survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-tactical-holds-495.md#open-the-two-test-games) per check. Codex runs the packaged checks one at a time for up to ten minutes each. Record UTC, tester, source, package, host, observed choices, private evidence and cleanup before merge. No owner retest is required. Windows x64 with the 49.5.0 preview. A takes Tactical, B takes Fixed Bring It Down and Cleanse. A’s vehicle remains in reserve. Only actual draws have live evidence. B’s Tactical Movement, the reaction and Linux verification remain open.
+
+### Windows verification
+
+[PR #199](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/199) uses runtime `e123aeea070d0812512b8988699f0d2ffb225591` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered both deployment orders for each assignment of Fixed and Tactical missions. Each started from creation, checked the placement rejection and replay, corrected deployment and verified private handoffs. Two Fixed games covered both deployment orders and both orders of A’s remaining units after holding the Scouts on Fixed missions. In both games B declined Fire Overwatch. A explicitly ended Shooting without firing. B drew two Tactical missions in Command with 2 CP and 0 VP each. The last two games covered A drawing two Tactical missions against B’s Fixed pair before any movement. Both players retained 1 CP and 0 VP. In each of those four games the Tactical player kept both cards, declined New Orders and declined replacement separately. B stopped at the first Movement choice when B took Tactical. On both A Tactical runs, A selected and held all three units and B’s Fire Overwatch stayed unanswered.
+
+The first prompt after each draw and the number of separate answers through the last decline were recorded for each game.
+
+| Tactical player | First unit deployed by A | First prompt | Actor | Answers |
+|---|---|---|---|---:|
+| B | Deep Strike | a private decision | B | 3 |
+| B | Scouts | A Tempting Target | A | 3 |
+| A | Deep Strike | a private decision | A | 3 |
+| A | Scouts | a private decision | A | 3 |
+
+All 13 poses and the reserve stayed unchanged. Review of `5eb8667` found that a mandatory replacement could reuse the waiting player’s original draw source. The repair checks the replacement and kept card in that same view. A regression for each player assignment verifies that the bad handoff clears and a valid handoff then succeeds. Review of `81a056b` found that a public objective choice could advance the waiting player’s revision and skip the earlier check. The repair verifies whether the sources are distinct on every handoff and binds the retained cards to that player’s own history. Both player assignments now exercise valid, reused and changed sources on the advanced request. At `8aa80f1` one of two focused tests failed. The advanced handoff fixture updated only the inner hash. `7070651` updated the outer hash as well and required the exact rejection reasons. Both focused tests passed. Review of `7070651` found that a higher revision could replace B’s previously confirmed draw source. Review of `8aa80f1` also identified a rollback from Fire Overwatch on A’s first visit. Handoffs now check the public Movement step and preserve each viewer’s own card history. Codex verified [all 2180 automated checks and both independent reviews](evidence/2026-12-23-p4tactholds495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,015,300,870 bytes. The executable SHA-256 is `f4458f271875b7ba81aa725c8a7620f678ffae36dc963207834bc971fdced1eb`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-tactical-holds-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4tactholds495\e123aee\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-TACTICAL-HOLDS495-V1 and P4-TACTICAL-HOLDS495-V2 passed](evidence/2026-12-23-p4tactholds495-visible.json) using Computer Use from 2026-12-23 07:57:45 to 2026-12-23 08:09:06 UTC. Codex launched the Windows x64 copy built from `e123aee` at checkpoint `ca6ff6e` on two separate Core 49.5.0 hosts. The dedicated graphical hosts used the startup adjustment recorded in [PR #193](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/193) to avoid overlapping catalog retries. Only those hosts used a private copy of `scripts/Start-CoreDevelopmentServer.ps1` with both `$PSScriptRoot` references bound to the repository’s original scripts directory and the `Test-Catalog` request cap increased from 3 to 15 seconds within the same 60-second startup limit. The builds, Core runtime, public launchers, Attach checks and automated hosts were unchanged. Each Editor setup stopped before A’s first redeployment. A private test helper submitted the previously verified public commands through V1 step 11 or V2 step 6 for A’s draw and checked both histories. The packaged test opened each game as A before the draw. Both player histories passed verification. V1 passed. A kept both missions, declined both offers and selected Scouts directly. After the waiting viewer check A held Scouts, vehicle and Deep Strike in order. Both views refreshed with the same active pair and no controls for B’s unanswered Fire Overwatch. V2 passed. A answered one Keep prompt, declined both exchanges, refreshed and passed control to B and back before selecting Scouts. B could not issue A’s order. A held Scouts, Deep Strike and vehicle in order. Both views confirmed the same hand, 13 unchanged placements, a vehicle in reserve, 1 CP and 0 VP each and no way to answer Overwatch. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 84 screenshots. No owner retest is required.
 
 ## P5-KEEP495 — Keep the opening Tactical hand and reach Movement for either player
 
