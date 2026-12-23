@@ -345,7 +345,6 @@ class PairRound495(unittest.TestCase):
                 (fight["consolidate_state"], dict(completed_player_ids=[B, A])),
                 (fight["pile_in_state"], dict(next_player_id=A)),
                 (fight["consolidate_state"], dict(next_player_id=A)),
-                (fight["consolidate_state"], dict(next_player_id=A)),
                 (fight["fight_order_state"], dict(selected_to_fight_unit_ids=[SCOUT])),
                 (fight, dict(attack_sequence={})),
             ):
