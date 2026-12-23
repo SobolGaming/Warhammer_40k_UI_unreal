@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 765, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 766, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-NORMAL-HOLDS495 — Keep Deep Strike and the reserve vehicle stationary after the Scouts move
+
+[PR #204](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/204) merged at 2026-12-23 11:15:02 UTC as `9832c5c0398415b4c25758799000f57e5bc222e7`. Branch `codex/p4-scout-normal-holds-495` starts there. Continue [A’s first Normal Move](../development/p4-scout-normal-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve the [stationary round](../development/p5-fixed-round-495.md), mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [ ] Let A select Deep Strike or the vehicle from the issued options immediately after the Scouts move. Require an explicit Remain Stationary answer for each unit. Do not accept the next selection on a rejected or uncertain move. Reject a replacement path if Core’s battlefield bounds changed under the same model starts.
+- [ ] Keep both orders available through refresh and handoff. Preserve each player’s issued identifiers and verified battlefield. Give B no control of A’s units.
+- [ ] Verify both player histories through B’s Fire Overwatch offer. Keep all five new positions, eight unchanged models, one reserve, four Fixed cards, 1 CP and 0 VP each. Leave the reaction unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-normal-holds-495.md#dedicated-setup-tests).
+- [ ] **P4-NORMAL-HOLDS495-V1 — Correct a long path.** [Open the first game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v1--correct-a-long-path). After correcting the recorded rejection, hold the vehicle and then Deep Strike. Check the moved Scouts and B’s reaction.
+- [ ] **P4-NORMAL-HOLDS495-V2 — Move after Deep Strike deploys first.** [Open the second game](../development/p4-scout-normal-holds-495.md#p4-normal-holds495-v2--move-after-deep-strike-deploys-first). Confirm the direct move and hold Deep Strike before the vehicle. Check both histories, host survival and owner cleanup.
+
+Codex runs the [packaged checks](../development/p4-scout-normal-holds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with both players taking Fixed Assassination and Bring It Down. Only the two stationary actions after the Scouts’ Normal Move are new. Reactions on this moved board, other movements and Linux verification remain open.
 
 ## P4-NORMAL495 — Review and submit a Normal Move for A’s Scouts
 
