@@ -5656,8 +5656,12 @@ bool FLiveCoreOpeningKeep495Test::RunTest(const FString&)
             const auto NewHash = FString::ChrN(64, TEXT('2'));
             const auto Metadata = Masked.Replace(Hash, *NewHash);
             const auto After = UnchangedHash.Replace(Hash, *NewHash);
+            const auto Reused = After.Replace(*(FString(TEXT("view-result-")) + FString::ChrN(64, TEXT('d'))),
+                *(FString(TEXT("view-result-")) + FString::ChrN(64, TEXT('f'))));
             const auto Drift = After.Replace(TEXT("view-result-ffff"), TEXT("view-result-cccc"));
             if (!TestTrue(TEXT("A replacement requires a new masked hash"), HandBack(Masked, UnchangedHash) && Cleared()) ||
+                !TestTrue(TEXT("A replacement cannot share the kept card's source in the waiting view"),
+                    Reused != After && HandBack(Metadata, Reused) && Attempts.Num() == 2 && Cleared()) ||
                 !TestTrue(TEXT("The kept card must retain the waiting player's result alias"),
                     Drift != After && HandBack(Metadata, Drift) && Attempts.Num() == 2 && Cleared())) { return false; }
             if (!TestTrue(TEXT("The same masked revision now shows the new public pair and no private choice"),

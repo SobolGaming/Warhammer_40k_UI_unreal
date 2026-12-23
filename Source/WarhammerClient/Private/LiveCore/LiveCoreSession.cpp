@@ -15103,19 +15103,24 @@ static bool ReadHand(const FObject& View, const FLiveCoreState& State, FDrawHand
 // Preserve the entire waiting view except the one public card that Core
 // must replace and the resulting projection hash. Never compare result
 // aliases across players. Removing a row also handles a change in sort order.
-static FString HiddenRemainder(const FObject& View, const FString& Title)
+static FString HiddenRemainder(const FObject& View, const FString& Title, bool bAfterReplacement)
 {
     const TArray<TSharedPtr<FJsonValue>>* Cards = nullptr;
     if (!Array(View, TEXT("public_secondary_mission_card_states"), Cards)) { return {}; }
     auto Rows = *Cards;
+    TSet<FString> Sources;
     const int32 Removed = Rows.RemoveAll([&](const TSharedPtr<FJsonValue>& Item)
     {
         const auto Card = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
-        FString Id;
-        return IsString(Card, TEXT("mode"), TEXT("tactical")) &&
-            String(Card, TEXT("secondary_mission_id"), Id) && Exact(TacticalTitle(Id), Title);
+        if (!IsString(Card, TEXT("mode"), TEXT("tactical"))) { return false; }
+        FString Id, Source;
+        if (!String(Card, TEXT("source_result_id"), Source)) { return false; }
+        Sources.Add(Source);
+        return String(Card, TEXT("secondary_mission_id"), Id) && Exact(TacticalTitle(Id), Title);
     });
-    if (Removed != 1) { return {}; }
+    // The opening draw can have a shared source. Once Core replaces one
+    // card, both sources must be distinct in this same waiting projection.
+    if (Removed != 1 || (bAfterReplacement && Sources.Num() != 2)) { return {}; }
     auto Rest = MakeShared<FJsonObject>(*View);
     Rest->RemoveField(TEXT("projection_state_hash"));
     Rest->SetArrayField(TEXT("public_secondary_mission_card_states"), Rows);
@@ -16398,11 +16403,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("The round-one projection changed within the same player checkpoint."); return false; }
             if (!Scout->ReplacementTitle.IsEmpty() &&
                 (Scout->HiddenRemainder.IsEmpty() || !Exact(Scout->HiddenRemainder,
-                    Opening495::HiddenRemainder(P, Scout->ReplacementTitle))))
+                    Opening495::HiddenRemainder(P, Scout->ReplacementTitle, true))))
             { OutError = TEXT("The waiting view changed beyond the mandatory replacement."); return false; }
             if (Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningHiddenChoice &&
                 Candidate.TacticalCards.Contains(TEXT("Defend Stronghold")))
-            { Scout->HiddenRemainder = Opening495::HiddenRemainder(P, TEXT("Defend Stronghold")); }
+            { Scout->HiddenRemainder = Opening495::HiddenRemainder(P, TEXT("Defend Stronghold"), false); }
             Scout->MovementDigest = Digest;
             Scout->PublicPair = Pair;
             Scout->PublicDraw = Candidate.TacticalCards;
