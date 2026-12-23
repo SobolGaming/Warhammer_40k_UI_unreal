@@ -1,0 +1,161 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "730978b5d53e1ab8c3f84d2525e8d901afcc9381",
+  "criteria": "2f63d1f551aafe9bd72c38870fb2f89345f43a10",
+  "runtimeSource": "538cbf51c7bcbf776bd22bccda8c6faab27cffd3",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1016915206,
+    "executableSha256": "40a859428fde66358305811133a1337041afff398e07929f7a708247c6d37c7d",
+    "inventory": {
+      "privatePath": ".local/development/p5scoutgroup495-outside-copy.json",
+      "sha256": "aee76c7213893e701db9e36eabec971eb52fa49e4b16aec6c1f89667bd069008"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5scoutgroup495-package-result.json",
+      "sha256": "cb14f2c8931bc45807737e4cb53c6217c8d12dd91cb7c52ff05563f0c2bafb18"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "8b88ff6212fd868ea88d2ac6f5f120715375421a",
+  "captures": {
+    "count": 123,
+    "index": {
+      "privatePath": ".local/development/p5scoutgroup495-visible-captures/index.json",
+      "sha256": "0f43721d640a3beecac4c83f5095dad7539618ab38a3df386710048871c9147e"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-one/probe-rifle-range-scout-first.json",
+      "sha256": "5a7c8150e48256217f6d5350e31cefc632f9a98710e72d3e6e821f417b8c74d6"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261223T185226Z-f574ef8cea774ccfbb25340e7070454c/report/index.json",
+      "sha256": "00a00803e67632deeb1c2abf88e0e4191405e802f55bffdaad2d04e32502db93"
+    },
+    "successCommands": 27,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-one/verify.json",
+      "sha256": "f49c486b5ac65fe09c576fc019fa842f590408ff7a3f277a63283694bcf28eec"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T185226Z-f574ef8cea774ccfbb25340e7070454c/stderr.log",
+      "sha256": "5449fb2436b2cfaba7dea39a91933ef80279c32eb97705cc045e40637416a575"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutgroup495-visible-20261223T185412Z-f6e9e1e5953a483c9320e5118315f49b/result.json",
+      "sha256": "fdd780e41af97ffc740a7f30d38e8c073dbdd4b6e8da29561f93598970a0f3b3"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T185226Z-f574ef8cea774ccfbb25340e7070454c/receipt.json",
+      "sha256": "76261c494cbddcc14a0d20a8afba01918b4e55e6eb58b92817ffb674de16adb9"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutgroup495-visible-20261223T185412Z-f6e9e1e5953a483c9320e5118315f49b/native.log",
+      "sha256": "362c255be9e5e46c2c49509eaf1913f5e45a0ead98ce4f45f83c664d36160654"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T18:54:12.1035014Z",
+      "finishedUtc": "2026-12-23T18:59:03.1272449Z",
+      "gameLifetimeSeconds": 288.6437107,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-two/probe-rifle-range-deep-first.json",
+      "sha256": "27262e79a1ae9901af81049c062eb08df928c9cf9d49081c9dbd5746a5283632"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261223T185924Z-cd27970b08f24841ae3ce505723f5ab3/report/index.json",
+      "sha256": "fa71d955db4532fdd14d48d897df0478d174adb68eeb4137b940642136c1abb2"
+    },
+    "successCommands": 27,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-two/verify.json",
+      "sha256": "8c8e4b1ee60a54bf85b67e2a9b1b18bed7c03ef3f5c436238d44db1c6548ad38"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutgroup495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261223T185924Z-cd27970b08f24841ae3ce505723f5ab3/stderr.log",
+      "sha256": "72bf6b6f0b7ebaa0581caf2580fc8d02dc156b7c59b1000bed45faf9c7e6eaff"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutgroup495-visible-20261223T190139Z-4a07e965c52141cfb3c82fd977fe288e/result.json",
+      "sha256": "bf7acba21469aba7b7c50cd8b5ab82d85f835fc1628bdcacdf4ea4ce3918442f"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261223T185924Z-cd27970b08f24841ae3ce505723f5ab3/receipt.json",
+      "sha256": "0673002b73f22fd95e112f6467abadab3de2a6edc89cbf1d3a014b89bafa696c"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutgroup495-visible-20261223T190139Z-4a07e965c52141cfb3c82fd977fe288e/native.log",
+      "sha256": "0eee8ec85058fa6832f28d9f277f2b0b1ba9f7a4ba3de059c8404c7dc2c30851"
+    },
+    "observation": {
+      "startedUtc": "2026-12-23T19:01:39.6752090Z",
+      "finishedUtc": "2026-12-23T19:06:59.1209809Z",
+      "gameLifetimeSeconds": 317.2599185,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/range-213-prep/prepare.py",
+    "sha256": "6e82157502993467d22f27ea6c989f1f2374ab4a17cdd15f8b7f0a9454377b5c"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-SCOUT-GROUP495-V1": "V1 passed. A held the vehicle first. Review stayed disabled at four rifles. Cancel preserved all five reverse-order selections without firing. A confirmed once and chose the first of five two-attack groups at (1.00, 37.20). A saw 3 before and after refresh and handoff. B saw neither rifle controls nor the die. Both histories confirmed two hit rolls with the first re-roll offer unanswered. Both players kept 1 CP and 0 VP, 13 models remained placed and the vehicle stayed in reserve.",
+  "P5-SCOUT-GROUP495-V2": "V2 passed. A held Deep Strike first. Handing off during review hid the draft from B. A returned to zero selections without firing. A rebuilt the five-rifle review, confirmed once and chose the last two-attack group at (1.00, 40.80). Only A saw the first hit die, 6, unchanged by refresh and handoff. Both histories confirmed the rolls and unanswered offer. All 13 placements, one reserve, 1 CP and 0 VP each were unchanged.",
+  "limits": "Windows x64 on opt-in Core 49.5.0. Both players use Fixed Assassination and Bring It Down. No re-roll response, wound roll, other targets or Linux verification."
+}

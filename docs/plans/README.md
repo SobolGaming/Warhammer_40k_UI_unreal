@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SCOUT-GROUP495** in [PR #213](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/213) covers [Choose a Scout rifle group on Core 49.5.0](../development/p5-scout-weapon-group-495.md). [2302 automated checks](evidence/2026-12-23-p5scoutgroup495-native.json) and [both screen checks](evidence/2026-12-23-p5scoutgroup495-visible.json) passed.
+
 **P5-SCOUT-DECLARE495** in [PR #212](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/212) covers [Declare five Scout rifles against B’s Scouts on Core 49.5.0](../development/p5-scout-rifle-declaration-495.md). [2289 automated checks](evidence/2026-12-23-p5scoutdeclare495-native.json) and [both screen checks](evidence/2026-12-23-p5scoutdeclare495-visible.json) passed.
 
 **P5-SCOUT-TYPE495** in [PR #211](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/211) covers [Choose Normal Shooting for A’s Scouts on Core 49.5.0](../development/p5-scout-shooting-type-495.md). [2275 automated checks](evidence/2026-12-23-p5scouttype495-native.json) and [both screen checks](evidence/2026-12-23-p5scouttype495-visible.json) passed.
