@@ -1,12 +1,50 @@
 # Unreal client migration and development plan
 
-**Revision 795, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 798, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-WOUNDS495 — Keep the wound rolls for one Scout rifle group
+
+[PR #214](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/214) merged at 2026-12-23 19:49:39 UTC as `12d2b5ecd38a7128dde38416017ca1da253ac20d`. Branch `codex/p5-scout-keep-wounds-495` starts there. Continue [the two hit rolls](../development/p5-scout-keep-hits-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier stops, the no-target path, mixed assignments and earlier Core versions.
+
+### Implementation
+
+- [x] After A keeps both hit rolls, show A the wound rolls that Core offers for the selected rifle. Let A decline each re-roll separately at no cost. Check the original attack number, including a wound for attack two alone. Keep B’s view private. A fresh open that lacks the selection history stays read-only.
+- [x] Preserve the current offer across refresh and private handoff. Reject a stale response even when die faces match. Reconcile an uncertain response using the same command. Keep A’s turn when B receives the save offer. Stop before that reaction or the next rifle group.
+- [x] Verify both histories, the 13 placements, one reserve, four Fixed cards, 1 CP and 0 VP each. Exercise zero, one and two wound choices and both stops with synthetic fixtures. Record actual counts in live games. A game with zero wounds checks only that branch. Verify a wound action in the package at least once across the games.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-keep-wounds-495.md#dedicated-setup-tests).
+- [x] **P5-SCOUT-WOUNDS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v1--first-rifle-group). Select the first rifle. Keep the two hit rolls and each wound roll offered. Verify privacy through handoff, the points and the unanswered stop.
+- [x] **P5-SCOUT-WOUNDS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-keep-wounds-495.md#p5-scout-wounds495-v2--last-rifle-group). Choose the last rifle after a handoff. Check every wound offer across refresh and handoff. Decline each re-roll once. Verify both histories, the unanswered stop and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-keep-wounds-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0 with both players on Fixed Assassination and Bring It Down. Spending CP, answering a save offer, another weapon group, other targets and Linux verification remain open.
+
+### Windows verification
+
+[PR #215](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/215) uses runtime `c49e40cdd5387742338f79e4fc0aa7bea018d01f` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. With Scouts first, neither hit roll led to a wound offer. A returned to the four remaining rifle groups after 28 accepted commands. With Deep Strike first, A kept two wound rolls and stopped before B’s armour decision after 30 accepted commands. Synthetic checks also covered one wound and a save following only the second attack. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected the first issued group in V1 and the last in V2. A declined both hit re-rolls separately and kept each wound die Core offered. The two games stopped at the next offers from Core with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2331 automated checks and both independent reviews](evidence/2026-12-23-p5scoutwounds495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+Both original reviews requested changes at `4a77254`. The history verifier had required B, the responder, as the turn owner for armour. It now requires A as active and B as the eligible player with priority. Both fresh reviews passed. The first Unit run for each revision failed the strict warning check. All 444 cases completed each time, one with a timeout from the Editor Home Screen’s connectivity probe. The successful run disabled that screen only for the Unit and Camera process. It used the same repaired build and required zero warnings. The evidence retains both failed attempts.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,017,293,062 bytes. The executable SHA-256 is `c142982dc72e1e2fc1777ded2c70e3beec7994542d89e7c05eb9dcd8b113e149`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-keep-wounds-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutwounds495\c49e40c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-SCOUT-WOUNDS495-V1 and P5-SCOUT-WOUNDS495-V2 passed](evidence/2026-12-23-p5scoutwounds495-visible.json) using Computer Use from 2026-12-23 20:25:32 to 2026-12-23 20:35:32 UTC. Codex launched the Windows x64 copy built from `c49e40c` at checkpoint `bec493b` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification. V1 passed. A selected the first rifle at (1, 37.2). A kept hits 4 and 5 and wound rolls 2 and 1 for attacks one and two. B saw no private dice or submit controls. Refresh and handoff preserved every offer. Both wounds failed and both views showed the same read-only stop at four groups, 13 placed, one reserve and 1 CP and 0 VP each. V2 passed. A selected the last rifle at (1, 40.8) and kept two 2s. The client distinguished attacks one and two despite the identical values. Refresh and private handoff retained the current offer. B had neither value nor action. Both missed and Core issued no wound roll. Neither player could act at the four-group stop. The same 13 placements, reserve, Fixed pairs and points remained in both games. The armour stop was exercised in the Editor only. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 73 screenshots. No owner retest is required.
 
 ## P5-SCOUT-HITS495 — Decline both hit re-rolls for the first Scout rifle group
 

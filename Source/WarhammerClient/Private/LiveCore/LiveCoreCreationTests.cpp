@@ -4738,10 +4738,10 @@ static bool CheckOpeningRefusal(FAutomationTestBase& Test, FLiveCoreSession& Cli
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     const auto& State = Client.GetState();
     const int32 Before = State.AcceptedActionCount;
-    const auto HitOffer = State.OpeningScoutHit ? State.FixedShootingOffer : nullptr;
-    if (!Test.TestTrue(TEXT("A fresh open has no accepted choices"), HitOffer || Before == 0)) { return false; }
+    const auto DieOffer = State.OpeningScoutHit || State.OpeningScoutWound ? State.FixedShootingOffer : nullptr;
+    if (!Test.TestTrue(TEXT("A fresh open has no accepted choices"), DieOffer || Before == 0)) { return false; }
     Attempts.Reset();
-    Client.SubmitOption(Option, HitOffer);
+    Client.SubmitOption(Option, DieOffer);
     Wire::FCommandEnvelope Command;
     Wire::FReadError Error;
     const auto Original = Access::PendingBody(Client);
@@ -4791,10 +4791,10 @@ static bool CheckOpeningRefusal(FAutomationTestBase& Test, FLiveCoreSession& Cli
         !State.bUnknown && !State.bCanReconcile && State.Status.Contains(Family) &&
         !State.bLastCommandAccepted && !State.bLastCommandCommitted && State.AcceptedActionCount == Before &&
         State.Error.Contains(TEXT("proposal_invalid")) && NoActions(State) &&
-        !State.OpeningScoutHit && !State.OpeningScoutAttack && State.TacticalCards.IsEmpty() &&
+        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.OpeningScoutAttack && State.TacticalCards.IsEmpty() &&
         State.OpeningTacticalOwner.IsEmpty())) { return false; }
     Client.ReconcileUnknown();
-    Client.SubmitOption(Option, HitOffer);
+    Client.SubmitOption(Option, DieOffer);
     Client.Refresh();
     return Test.TestTrue(TEXT("No rejection replay"), Attempts.Num() == 1);
 }
@@ -8101,7 +8101,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         !State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
         State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0 ||
         State.WeaponGroups.IsSet() != (Step == EScoutShot::Groups && !bViewerB) ||
-        State.OpeningScoutHit.IsSet() != (Step == EScoutShot::Hit && !bViewerB) ||
+        State.OpeningScoutWound || State.OpeningScoutHit.IsSet() != (Step == EScoutShot::Hit && !bViewerB) ||
         State.Overwatch || State.FixedMovementOffer || !State.TacticalCards.IsEmpty() ||
         !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty()) { return false; }
     if (Step == EScoutShot::Declaration && bFive && !bViewerB)
@@ -8168,8 +8168,9 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         return State.DecisionPresentation == EView::ScoutHitPending && !State.ScoutAttackRoll && !State.HitRoll &&
             !State.AttackDice && !State.ShootingDie && FString(Prompt->Title) == TEXT("Scout hit rolls") &&
             (bViewerB ? State.OpeningScoutAttack == 0 && FString(Prompt->Detail).Contains(TEXT("Hand off to Player A")) :
-                State.OpeningScoutAttack == 1 ? FString(Prompt->Detail).Contains(TEXT("Command Re-roll for 1 CP")) :
-                State.OpeningScoutAttack == 2 && FString(Prompt->Detail).Contains(TEXT("read-only")));
+                (State.OpeningScoutAttack == 1 || State.OpeningScoutAttack == 2) &&
+                FString(Prompt->Detail).Contains(TEXT("The first rifle selection could not be verified.")) &&
+                FString(Prompt->Detail).Contains(TEXT("read-only")));
     }
     if (Step == EScoutShot::Remaining)
     {
@@ -8961,20 +8962,41 @@ static bool FirstHitReady(FAutomationTestBase& Test, FLiveCoreSession& Client, c
         *State.OpeningScoutHit == Face && State.AcceptedActionCount == 1;
 }
 
-static bool RifleStop(const FLiveCoreState& State, bool bViewerB, bool bWound)
+static bool WoundReady(const FLiveCoreState& State, int32 Attack, int32 Face, const TCHAR* Request)
 {
+    const auto Prompt = State.SetupPrompt(true, false);
+    return State.Error.IsEmpty() && State.Phase == TEXT("battle / shooting") && State.BattleTurn &&
+        State.PlayerHeader() == TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A") &&
+        State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.OpeningChoices &&
+        State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 && !State.WeaponGroups &&
+        !State.ScoutAttackRoll && !State.ShootingDie && !State.AttackDice && !State.WoundRoll && !State.HitRoll &&
+        State.OpeningScoutWound && *State.OpeningScoutWound == Face && State.OpeningScoutAttack == Attack &&
+        !State.OpeningScoutHit && State.FixedShootingOffer && State.Options.Num() == 1 &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.RequestType == TEXT("use_stratagem") && State.RequestId == Request &&
+        State.HasAvailableOption(KeepHit) && !State.HasAvailableOption(PaidHit) &&
+        State.FiniteOptionLabel(0) == TEXT("Keep wound die (free)") &&
+        Prompt && FString(Prompt->Title) == TEXT("Scout wound rolls") &&
+        FString(Prompt->Detail).Contains(TEXT("Command Re-roll costs 1 CP"));
+}
+
+static bool AfterHits(const FLiveCoreState& State, bool bViewerB, bool bWound, int32 Attack = 0)
+{
+    if (bWound && !bViewerB && Attack) { return WoundReady(State, Attack, 6, ARequest); }
     using EView = ELiveCoreDecisionPresentation;
     const auto Prompt = State.SetupPrompt(true, false);
     return NoActions(State) && State.Error.IsEmpty() && !State.WeaponGroups && !State.ScoutAttackRoll &&
         !State.ShootingDie && !State.AttackDice && !State.HitRoll && !State.WoundRoll &&
-        !State.OpeningScoutHit && !State.OpeningScoutAttack && State.BattleTurn && State.OpeningChoices &&
+        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.OpeningScoutAttack && State.BattleTurn && State.OpeningChoices &&
         State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.Phase == TEXT("battle / shooting") &&
         State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
         State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A") :
             TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")) && Prompt &&
         State.DecisionPresentation == (bWound ? EView::ScoutWoundPending : EView::ScoutGroupsRemaining) &&
-        FString(Prompt->Detail).Contains(bWound ? TEXT("first wound roll") : TEXT("Four rifle groups remain"));
+        FString(Prompt->Detail).Contains(!bWound ? TEXT("Four rifle groups remain") :
+            bViewerB ? TEXT("Hand off to Player A") : TEXT("read-only"));
 }
 
 static bool SwitchAtHit(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
@@ -9195,24 +9217,24 @@ bool FLiveCoreScoutKeepHits495Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, Result) && State.AcceptedActionCount == Good.AcceptedActionCount + 1 &&
                 !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }) &&
                 (Attack == 1 ? ShotBoard(State, EScoutShot::Hit, false, true) && State.OpeningScoutAttack == 2 &&
-                    *State.OpeningScoutHit == Faces[1] : RifleStop(State, false, bWound)))) { return false; }
+                    *State.OpeningScoutHit == Faces[1] : AfterHits(State, false, bWound, Wound)))) { return false; }
             Previous = Offer;
         }
         for (const bool bB : {true, false})
         {
             if (!Client->BeginPlayerHandoff()) { return false; }
             Client->ContinuePlayerHandoff();
-            if (!TestTrue(TEXT("Handoff and refresh preserve the stop without exposing an option or a die"),
+            if (!TestTrue(TEXT("Handoff exposes a wound choice only to the verified shooter"),
                 Access::Respond(Client.Get(), 200, RifleStatus(Control, Stop, bB ? 91 : 143, bB)) &&
-                Access::Respond(Client.Get(), 200, Ending(bB)) && RifleStop(State, bB, bWound))) { return false; }
+                Access::Respond(Client.Get(), 200, Ending(bB)) && AfterHits(State, bB, bWound, Wound))) { return false; }
             Attempts.Reset();
             Client->SubmitOption(KeepHit, Previous);
             Client->SubmitOption(PaidHit);
             Client->SubmitOption(ChosenRifle);
             Client->Refresh();
-            if (!TestTrue(TEXT("No follow-up command at either stop"),
+            if (!TestTrue(TEXT("The old hit offer cannot submit the next choice"),
                 Attempts.Num() == 1 && !Attempts[0].bMutation && Access::Respond(Client.Get(), 200, Ending(bB)) &&
-                RifleStop(State, bB, bWound))) { return false; }
+                AfterHits(State, bB, bWound, Wound))) { return false; }
         }
         Client->Shutdown();
     }
@@ -9256,7 +9278,7 @@ bool FLiveCoreScoutHitReopen495Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, View) && NoActions(State) && State.AcceptedActionCount == 0 &&
                 (bHit ? ShotBoard(State, EScoutShot::Hit, false) && *State.OpeningScoutHit == 3 &&
                     State.OpeningScoutAttack == (Step == ERifleStep::First ? 1 : 2) :
-                    RifleStop(State, false, Step == ERifleStep::Wound)))) { return false; }
+                    AfterHits(State, false, Step == ERifleStep::Wound)))) { return false; }
             Client->SubmitOption(KeepHit, OldOffer);
             Client->SubmitOption(KeepHit);
             Client->SubmitOption(PaidHit);
@@ -9270,6 +9292,360 @@ bool FLiveCoreScoutHitReopen495Test::RunTest(const FString&)
     return true;
 }
 
+
+namespace Profile495Tests
+{
+enum class EWoundReply { Another, Armour, Groups };
+
+static const TCHAR* WoundAlias(EWoundReply Reply, bool bViewerB)
+{
+    return PairStages[Reply == EWoundReply::Another ? 2 : Reply == EWoundReply::Armour ? 3 : 1].Request(bViewerB);
+}
+
+static FString WoundStatus(const FControl& Control, EWoundReply Reply, int32 Revision,
+    bool bViewerB, const FString& Command = {})
+{
+    const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
+        false, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"),
+        Reply == EWoundReply::Armour ? TEXT("player-b") : TEXT("player-a"),
+        ShotDecision(Reply == EWoundReply::Groups ? EScoutShot::Groups : EScoutShot::Hit), WoundAlias(Reply, bViewerB));
+    if (!Command.IsEmpty()) { return Receipt; }
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Receipt, Root, Error)) { return {}; }
+    return DrawJson(Root->GetObjectField(TEXT("session")));
+}
+
+// Synthetic successors preserve the same physical board. Each window gets
+// distinct identities even when both wounds have the same face.
+static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control, EWoundReply Reply,
+    int32 Revision, bool bViewerB, int32 Attack, int32 Face, int32 Boundary = INDEX_NONE)
+{
+    const auto Alias = WoundAlias(Reply, bViewerB);
+    if (Reply == EWoundReply::Groups)
+    {
+        return FourRifles(Test, Control, Revision, bViewerB).Replace(PairStages[0].Request(bViewerB), Alias);
+    }
+    const bool bArmour = Reply == EWoundReply::Armour;
+    TSharedPtr<FJsonObject> Root, Pending;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(HitProjection(Test, Control, Revision, bViewerB, Face, ChosenPool, true,
+        Attack, true, Boundary), Root, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    FString Request = DrawJson(View->GetObjectField(TEXT("pending_decision")));
+    for (const auto* Prefix : {TEXT("view-roll-"), TEXT("view-event-"), TEXT("view-window-"), TEXT("view-derived-")})
+    {
+        const TCHAR Token = bViewerB ? (bArmour ? TEXT('7') : TEXT('9')) : bArmour ? TEXT('2') : TEXT('1');
+        Request.ReplaceInline(*(FString(Prefix) + FString::ChrN(64, bViewerB ? TEXT('8') : TEXT('0'))),
+            *(FString(Prefix) + FString::ChrN(64, Token)));
+    }
+    Request.ReplaceInline(*FString::ChrN(64, TEXT('4')), *FString::ChrN(64, bArmour ? TEXT('c') : TEXT('a')));
+    Request.ReplaceInline(*FString::ChrN(64, TEXT('5')), *FString::ChrN(64, bArmour ? TEXT('d') : TEXT('b')));
+    if (bArmour)
+    {
+        Request.ReplaceInline(TEXT("attack_sequence.wound"), TEXT("attack_sequence.save.armour"));
+        Request.ReplaceInline(TEXT("Wound roll for core-bolt-rifle:standard attack "),
+            TEXT("armour save for army-beta:scout-redeploy-unit:1 from "));
+        Request.ReplaceInline(MoveScouts, BetaScouts);
+        Request.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+    }
+    if (!Wire::ParseObject(Request, Pending, Error)) { return {}; }
+    if (bArmour)
+    {
+        // The actor, target and reroll controller are B, but it is A's turn.
+        const auto Payload = Pending->GetObjectField(TEXT("payload"));
+        const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
+        Window->SetStringField(TEXT("acting_player_id"), TEXT("player-a"));
+        Window->GetObjectField(TEXT("timing_window"))->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+        const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+        Context->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+        Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"))->
+            SetObjectField(TEXT("context"), Context);
+    }
+    Pending->SetStringField(TEXT("request_id"), Alias);
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetStringField(TEXT("request_id"), Alias);
+    return DrawJson(Root);
+}
+
+static bool FirstWoundReady(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
+    int32 Attack, int32 Face)
+{
+    if (!FirstHitReady(Test, Client, Control, Attack == 2 ? 1 : 6)) { return false; }
+    const auto& State = Client.GetState();
+    for (const int32 Hit : {1, 2})
+    {
+        Client.SubmitOption(KeepHit, State.FixedShootingOffer);
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        const auto Next = Hit == 1 ? ERifleStep::Second : ERifleStep::Wound;
+        const int32 Revision = Hit == 1 ? 135 : 143;
+        if (!Wire::ReadCommandEnvelope(Access::PendingBody(Client), Command, Error, Wire::EWireProfile::Contract49) ||
+            !Access::Respond(Client, 200, RifleStatus(Control, Next, Revision, false, Command.CommandId)) ||
+            !Access::Respond(Client, 200, HitProjection(Test, Control, Revision, false, Hit == 1 ? 6 : Face,
+                ChosenPool, true, Hit == 1 ? 2 : Attack, Hit == 2))) { return false; }
+    }
+    return WoundReady(State, Attack, Face, ARequest);
+}
+
+static bool ArmourStop(const FLiveCoreState& State, bool bViewerB)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    return NoActions(State) && State.Error.IsEmpty() && State.BattleTurn && State.OpeningChoices &&
+        !State.ScoutArmour && !State.SaveRoll && !State.ShootingDie && !State.ScoutAttackRoll && !State.WeaponGroups &&
+        !State.OpeningScoutHit && !State.OpeningScoutWound && !State.OpeningScoutAttack &&
+        State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.Phase == TEXT("battle / shooting") &&
+        State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
+        State.PlayerHeader() == (bViewerB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B") :
+            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutArmourPending &&
+        Prompt && FString(Prompt->Title) == TEXT("Scout armour save") &&
+        FString(Prompt->Detail).Contains(TEXT("unanswered"));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutKeepWounds495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutKeepWounds495", CreationFlags)
+bool FLiveCoreScoutKeepWounds495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    // Script one wound for either original attack or two wounds in order.
+    // Only Core's next delivery determines the stop.
+    for (const int32 Pattern : {1, 2, 12})
+    {
+        for (const bool bSave : {false, true})
+        {
+            const int32 First = Pattern == 2 ? 2 : 1;
+            const int32 Count = Pattern == 12 ? 2 : 1;
+            const int32 Face = bSave ? 4 : 1;
+            TArray<FOpenRequestAttempt> Attempts;
+            const auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Access::HoldRequests(Client.Get(), Attempts);
+            auto& State = Access::MutableState(Client.Get());
+            if (!TestTrue(TEXT("A can keep the original wound attack, including attack two alone"),
+                FirstWoundReady(*this, Client.Get(), Control, First, Face))) { return false; }
+            TSharedPtr<const FLiveCoreOpeningOffer> Previous;
+            for (int32 I = 0; I < Count; ++I)
+            {
+                const auto Reply = I + 1 < Count ? EWoundReply::Another :
+                    bSave ? EWoundReply::Armour : EWoundReply::Groups;
+                const int32 Revision = I ? 151 : 143;
+                const int32 NextRevision = I ? 160 : 151;
+                const int32 NextOther = I ? 108 : 99;
+                const int32 Attack = Reply == EWoundReply::Another ? 2 : First;
+                const auto Current = State;
+                const auto Offer = State.FixedShootingOffer;
+                Attempts.Reset();
+                Client->SubmitOption(KeepHit);
+                Client->SubmitOption(KeepHit, Previous);
+                Client->SubmitOption(PaidHit, Offer);
+                Client->SubmitOption(ChosenRifle, Offer);
+                const auto Blocked = [&]()
+                {
+                    Client->SubmitOption(KeepHit, Offer);
+                    State = Current;
+                    return Attempts.IsEmpty();
+                };
+                State.OpeningScoutHit = Face;
+                if (!TestTrue(TEXT("A simultaneous hit is invalid"), Blocked())) { return false; }
+                State.OpeningScoutWound = 6;
+                if (!TestTrue(TEXT("A changed wound face is invalid"), Blocked())) { return false; }
+                State.OpeningScoutAttack = 3 - State.OpeningScoutAttack;
+                if (!TestTrue(TEXT("The original attack number is immutable"), Blocked())) { return false; }
+                State.Models[0].PlacedUnitId.Reset();
+                if (!TestTrue(TEXT("A missing model join blocks submission"), Blocked())) { return false; }
+                ++State.ProjectionVersion;
+                if (!TestTrue(TEXT("An old delivery cannot be submitted"), Blocked())) { return false; }
+                Client->SubmitOption(KeepHit, Offer);
+                Client->SubmitOption(KeepHit, Offer);
+                const auto Body = Access::PendingBody(Client.Get());
+                Wire::FReadError Error;
+                Wire::FCommandEnvelope Command;
+                if (!TestTrue(TEXT("Submit one exact, viewer-bound free decline for this wound"),
+                    Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                    Access::UsesPlayerACredential(Client.Get()) && NoActions(State) && !State.OpeningScoutWound &&
+                    !State.OpeningScoutAttack && Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+                    Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Revision,
+                        Current.RequestId, KeepHit), ESearchCase::CaseSensitive))) { return false; }
+                const auto Receipt = WoundStatus(Control, Reply, NextRevision, false, Command.CommandId);
+                const auto Alias = WoundAlias(Reply, false);
+                TArray<FString> Invalid{FString(), Receipt.Replace(Alias, ARequest), Receipt.Replace(Alias, RedeployBRequest),
+                    Receipt.Replace(Alias, LastPlace), Receipt.Replace(Rules, Hash),
+                    Receipt.Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"))};
+                if (Current.OpeningScoutAttack == 2)
+                { Invalid.Add(WoundStatus(Control, EWoundReply::Another, NextRevision, false, Command.CommandId)); }
+                for (const auto& Bad : Invalid)
+                {
+                    Attempts.Reset();
+                    if (!TestTrue(TEXT("Uncertain wound receipt only permits the same command"),
+                        Bad != Receipt && Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) &&
+                        State.bUnknown && State.bCanReconcile && NoActions(State) && !State.OpeningScoutWound &&
+                        !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && Attempts.IsEmpty())) { return false; }
+                    Client->ReconcileUnknown();
+                    if (!TestTrue(TEXT("No new command or player on reconciliation"),
+                        Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client.Get()) &&
+                        Body.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+                }
+                Attempts.Reset();
+                if (!TestTrue(TEXT("Fetch only the matching projection after acceptance"),
+                    Access::Respond(Client.Get(), 200, Receipt) && Attempts.Num() == 1 && !Attempts[0].bMutation &&
+                    Access::RetiredForCurrentViewer(Client.Get(), Current.RequestId))) { return false; }
+                const auto View = WoundReplyView(*this, Control, Reply, NextRevision, false, Attack, Face);
+                TArray<FString> Wrong{View.Replace(Alias, *Current.RequestId),
+                    View.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:foreign:"))};
+                if (Reply == EWoundReply::Groups)
+                {
+                    Wrong.Add(FourRifles(*this, Control, NextRevision, false, 1).Replace(ARequest, Alias));
+                }
+                else
+                {
+                    Wrong.Add(View.Replace(TEXT("pool-004"), TEXT("pool-005")));
+                    Wrong.Add(WoundReplyView(*this, Control, Reply, NextRevision, false, Attack, Face, Revision));
+                    const auto OtherReply = Reply == EWoundReply::Armour ? EWoundReply::Another : EWoundReply::Armour;
+                    Wrong.Add(WoundReplyView(*this, Control, OtherReply, NextRevision, false, Attack, Face)
+                        .Replace(WoundAlias(OtherReply, false), Alias));
+                    if (I == 0) { Wrong.Add(WoundReplyView(*this, Control, Reply, NextRevision, false, 3 - Attack, Face)); }
+                    const TCHAR Token = Reply == EWoundReply::Armour ? TEXT('2') : TEXT('1');
+                    for (const auto* Prefix : {TEXT("view-window-"), TEXT("view-roll-"), TEXT("view-derived-"), TEXT("view-event-")})
+                    {
+                        Wrong.Add(View.Replace(*(FString(Prefix) + FString::ChrN(64, Token)),
+                            *(FString(Prefix) + FString::ChrN(64, TEXT('0')))));
+                    }
+                    if (Reply == EWoundReply::Armour)
+                    {
+                        Wrong.Add(View.Replace(TEXT("armour save for army-beta:"), TEXT("armour save for army-alpha:")));
+                    }
+                }
+                for (const auto& Bad : Wrong)
+                {
+                    if (!TestTrue(TEXT("Reject a repeated or mismatched attack, window, actor, model or group"),
+                        !View.IsEmpty() && !Bad.IsEmpty() && Bad != View && Access::Respond(Client.Get(), 200, Bad) &&
+                        !State.Error.IsEmpty() && !State.bUnknown && NoActions(State) && !State.OpeningScoutWound &&
+                        !State.BattleTurn && !Client->CanBeginPlayerHandoff())) { return false; }
+                    Client->Refresh();
+                }
+                const auto Matches = [&](bool bB)
+                {
+                    if (Reply == EWoundReply::Armour) { return ArmourStop(State, bB); }
+                    if (Reply == EWoundReply::Another && !bB) { return WoundReady(State, 2, Face, Alias); }
+                    return AfterHits(State, bB, Reply == EWoundReply::Another);
+                };
+                if (!TestTrue(TEXT("Only Core chooses another wound, B's save, or A's four groups"),
+                    Access::Respond(Client.Get(), 200, View) && Matches(false) &&
+                    State.AcceptedActionCount == Current.AcceptedActionCount + 1)) { return false; }
+                const auto Before = State.FixedShootingOffer;
+                for (const bool bB : {true, false})
+                {
+                    if (!Client->BeginPlayerHandoff() || !NoActions(State) || State.OpeningScoutWound ||
+                        State.OpeningScoutAttack || !State.Models.IsEmpty()) { return false; }
+                    const int32 NewRevision = bB ? NextOther : NextRevision;
+                    const auto Status = WoundStatus(Control, Reply, NewRevision, bB);
+                    const auto Next = bB ? WoundReplyView(*this, Control, Reply, NewRevision, true, Attack, Face) : View;
+                    if (bB && Reply == EWoundReply::Armour)
+                    {
+                        Client->ContinuePlayerHandoff();
+                        const auto Other = Next.Replace(TEXT("armour save for army-beta:scout-redeploy-unit:1"),
+                            TEXT("armour save for army-beta:scout-redeploy-unit:2"));
+                        if (!TestTrue(TEXT("A different defending Scout on B's view fails handoff"),
+                            Other != Next && Access::Respond(Client.Get(), 200, Status) &&
+                            Access::Respond(Client.Get(), 200, Other) && State.bHandoffPending &&
+                            !State.Error.IsEmpty() && NoActions(State))) { return false; }
+                    }
+                    Client->ContinuePlayerHandoff();
+                    if (!TestTrue(TEXT("Keep the same public step and isolate the wound offer"),
+                        Access::Respond(Client.Get(), 200, Status) && Access::Respond(Client.Get(), 200, Next) &&
+                        Matches(bB))) { return false; }
+                    const auto Returned = State.FixedShootingOffer;
+                    Attempts.Reset();
+                    Client->SubmitOption(KeepHit, Before);
+                    Client->SubmitOption(KeepHit, Offer);
+                    Client->SubmitOption(KeepHit);
+                    Client->Refresh();
+                    if (!TestTrue(TEXT("Stale offers never mutate. Refresh rebinds only the verified A wound"),
+                        Attempts.Num() == 1 && !Attempts[0].bMutation && NoActions(State) && !State.OpeningScoutWound &&
+                        Access::Respond(Client.Get(), 200, Next) && Matches(bB) &&
+                        (!Returned || (Returned != Before && Returned != State.FixedShootingOffer)))) { return false; }
+                }
+                Previous = Offer;
+            }
+            Client->Shutdown();
+        }
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutWoundGuards495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutWoundGuards495", CreationFlags)
+bool FLiveCoreScoutWoundGuards495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Original = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Original.Get(), Attempts);
+    if (!FirstWoundReady(*this, Original.Get(), Control, 2, 5)) { return false; }
+    const auto Old = Original->GetState().FixedShootingOffer;
+    if (!CheckOpeningRefusal(*this, Original.Get(), Control, Attempts, false, 143, KeepHit, TEXT("Shooting")))
+    { return false; }
+    Original->Shutdown();
+    for (const bool bViewerB : {false, true})
+    {
+        for (const auto Reply : {EWoundReply::Another, EWoundReply::Armour})
+        {
+            const bool bSave = Reply == EWoundReply::Armour;
+            const int32 Revision = bViewerB ? 99 : 151;
+            const auto Client = MakeShared<FLiveCoreSession>(Selection);
+            Attempts.Reset();
+            Access::HoldRequests(Client.Get(), Attempts);
+            const auto& State = Client->GetState();
+            Client->OpenExistingSession(Endpoint, Control.Id, bViewerB ? TEXT("player-b") : TEXT("player-a"));
+            if (!Access::Respond(Client.Get(), 200, WoundStatus(Control, Reply, Revision, bViewerB))) { return false; }
+            const auto Good = WoundReplyView(*this, Control, Reply, Revision, bViewerB, 2, 5);
+            TArray<FString> BadViews{
+                WoundReplyView(*this, Control, Reply, Revision, bViewerB, 2, 7),
+                Good.Replace(TEXT("attack-002"), TEXT("attack-003")),
+                Good.Replace(TEXT("view-derived-"), TEXT("wrong-derived-")),
+                Good.Replace(TEXT("command_point_cost"), TEXT("cost_missing")),
+                Good.Replace(TEXT("decline_stratagem_window"), TEXT("invented-pass")),
+                Good.Replace(TEXT("affected_unit_instance_id"), TEXT("unknown_target"))};
+            if (bSave)
+            {
+                BadViews.Add(Good.Replace(TEXT("armour save for army-beta:"), TEXT("armour save for army-alpha:")));
+                BadViews.Add(Good.Replace(TEXT("armour save for army-beta:"), TEXT("armour save for unknown:")));
+                BadViews.Add(Good.Replace(TEXT("attack_sequence.save.armour"), TEXT("attack_sequence.save.invulnerable")));
+            }
+            else { BadViews.Add(Good.Replace(TEXT("core-bolt-rifle:standard"), TEXT("wrong-rifle"))); }
+            for (const auto& Bad : BadViews)
+            {
+                if (!TestTrue(TEXT("Both viewers require a verified die and the correct actor's model"),
+                    !Good.IsEmpty() && !Bad.IsEmpty() && Good != Bad && Access::Respond(Client.Get(), 200, Bad) &&
+                    !State.Error.IsEmpty() && !State.BattleTurn && State.Models.IsEmpty() &&
+                    NoActions(State) && !State.OpeningScoutWound && !State.OpeningScoutAttack)) { return false; }
+                Client->Refresh();
+            }
+            for (int32 Pass = 0; Pass < 2; ++Pass)
+            {
+                if (Pass) { Client->Refresh(); }
+                if (!TestTrue(TEXT("A fresh open has no proof of the selected rifle or accepted windows"),
+                    Access::Respond(Client.Get(), 200, Good) && State.AcceptedActionCount == 0 &&
+                    (bSave ? ArmourStop(State, bViewerB) : AfterHits(State, bViewerB, true)))) { return false; }
+                Client->SubmitOption(KeepHit, Old);
+                Client->SubmitOption(KeepHit);
+                Client->SubmitOption(PaidHit);
+                if (!TestTrue(TEXT("Neither an earlier wound nor a save can be answered on reopen"),
+                    !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
+            }
+            Client->Shutdown();
+        }
+    }
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedPairRound495Test,
     "Warhammer.LiveCore.Unit.Profile.FixedPairRound495", CreationFlags)
