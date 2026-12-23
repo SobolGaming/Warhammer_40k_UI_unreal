@@ -212,7 +212,7 @@ class FixedMove495(unittest.TestCase):
                 swapped = [dict(row, secondary_mission_id=key) for row, key in zip(active, cards, strict=True)]
                 for rows in (swapped, active[::-1]):
                     with patch.dict(view, public_secondary_mission_card_states=rows), self.assertRaisesRegex(
-                            SystemExit, "unexpected active cards"):
+                            SystemExit, "unexpected Fixed cards"):
                         probe.snapshot(SESSION, viewer, 4, fixed=fixed)
 
     def test_stops_are_distinct(self):

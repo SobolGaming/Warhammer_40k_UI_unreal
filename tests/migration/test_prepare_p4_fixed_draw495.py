@@ -14,20 +14,20 @@ from unittest.mock import patch
 
 skip = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("test_prepare_p4_fixed_skip495.py"))))
 probe, A, B, SESSION = skip.probe, skip.A, skip.B, skip.first.SESSION
-TURN = dict(game_id=skip.GAME, player_id=B, battle_round=1, phase="command")
 WHEN, TEMPT, ORDERS = "resolve_tactical_secondary_when_drawn", "select_tempting_target_objective", "use_stratagem"
 BEACON, GUARD, HIDDEN = "select_beacon_unit", "select_burden_of_trust_guard", "hidden_decision"
 LAYOUT = "take-and-hold-vs-purge-the-foe-layout-3-"
 SCOUT = "army-beta:scout-redeploy-unit"
 
 
-def card(key, source):
-    return dict(player_id=B, mode="tactical", secondary_mission_id=key, battle_round=1, status="active",
+def card(key, source, owner):
+    return dict(player_id=owner, mode="tactical", secondary_mission_id=key, battle_round=1, status="active",
                 source_result_id=source, selection_payload=None, discarded_result_id=None, scored_transaction_id=None)
 
 
-def orders(alias, active):
-    context = dict(TURN, active_player_id=B, trigger_kind="start_phase", timing_window_id=alias("window", 1))
+def orders(alias, active, turn):
+    owner = turn["player_id"]
+    context = dict(turn, active_player_id=owner, trigger_kind="start_phase", timing_window_id=alias("window", 1))
     policy = dict(same_stratagem_per_phase=True, same_unit_target_per_phase=True, once_per_turn=False,
                   once_per_battle=True, once_per_target_per_phase=False, allow_battle_shocked_targets=False)
     target = dict(target_kind="tactical_secondary_card", enumerable=True, target_policy_id="active_tactical_secondary_card",
@@ -44,7 +44,7 @@ def orders(alias, active):
                   definition=definition)
     options = []
     for key in active:
-        binding = dict(target_kind="tactical_secondary_card", target_player_id=B, target_unit_instance_id=None,
+        binding = dict(target_kind="tactical_secondary_card", target_player_id=owner, target_unit_instance_id=None,
                        target_secondary_mission_id=key)
         payload = dict(submission_kind=ORDERS, effect_selection=None, context=deepcopy(context),
                        catalog_record=deepcopy(record), target_binding=binding)
@@ -54,35 +54,41 @@ def orders(alias, active):
     return dict(finite=True, stratagem_context=context), sorted(options, key=lambda row: row["option_id"])
 
 
-def mission(kind, key):
-    payload = dict(TURN, secondary_mission_id=key, secret=kind != TEMPT)
+def mission(kind, key, turn):
+    owner = turn["player_id"]
+    units = ("army-alpha:deep-strike-unit", "army-alpha:scout-redeploy-unit") if owner == A else (SCOUT,)
+    payload = dict(turn, secondary_mission_id=key, secret=kind != TEMPT)
     if kind == TEMPT:
-        payload["actor_player_id"] = A
+        payload["actor_player_id"] = B if owner == A else A
         targets = [LAYOUT + suffix for suffix in ("central-01", "central-02", "expansion-01", "expansion-02")]
         choices = [(f"tempting:{obj}", f"Select {obj}", dict(objective_id=obj)) for obj in targets]
     elif kind == BEACON:
-        choices = [(f"beacon:{SCOUT}", f"Beacon {SCOUT}", dict(unit_instance_id=SCOUT))]
+        choices = [(f"beacon:{unit}", f"Beacon {unit}", dict(unit_instance_id=unit)) for unit in units]
     elif kind == GUARD:
         obj = LAYOUT + "attacker-home-01"
         payload["objective_id"] = obj
-        choices = [(f"skip:{obj}", f"Skip {obj}", dict(skip=True)),
-                   (f"guard:{obj}:{SCOUT}", f"Guard {obj} with {SCOUT}", dict(skip=False, unit_instance_id=SCOUT))]
+        choices = [(f"skip:{obj}", f"Skip {obj}", dict(skip=True))]
+        for unit in units:
+            choices.append((f"guard:{obj}:{unit}", f"Guard {obj} with {unit}", dict(skip=False, unit_instance_id=unit)))
     else:
-        payload["active_player_id"] = B
+        payload["active_player_id"] = owner
         action = "discard" if key in ("bring-it-down", "a-grievous-blow") else "shuffle"
         choices = [(f"keep:{key}", f"Keep {key}", dict(action="keep")),
                    (f"{action}:{key}", f"{action.title()} {key}", dict(action=action))]
     payload["legal_option_ids"] = [row[0] for row in choices]
     # The issued rows put Guard before Skip and Discard before Keep. The payload keeps the declaration order.
     if kind == GUARD or (kind == WHEN and key in ("bring-it-down", "a-grievous-blow")):
-        choices.reverse()
+        choices.append(choices.pop(0))
     return payload, [dict(option_id=k, label=name, payload=dict(deepcopy(payload), **extra)) for k, name, extra in choices]
 
 
-def replies(viewer, kind=BEACON, key="beacon", other="outflank", *, shuffle=False, deep_first=False, resolved=False):
-    meta, data, delta = skip.replies(viewer, deep_first=deep_first)
+def replies(viewer, kind=BEACON, key="beacon", other="outflank", *, shuffle=False, deep_first=False,
+            resolved=False, before=None):
+    meta, data, delta = before if before is not None else skip.replies(viewer, deep_first=deep_first)
     view, revision = data["projection"], meta["session_revision"]
     request = delta["events"][-1]["payload"]
+    owner = request["actor_id"]
+    turn = dict(game_id=skip.GAME, player_id=owner, battle_round=1, phase="command")
     delta.update(from_revision=revision, supplied_cursor=meta["event_cursor"], events=[])
 
     def alias(family, index):
@@ -92,33 +98,36 @@ def replies(viewer, kind=BEACON, key="beacon", other="outflank", *, shuffle=Fals
         n = len(delta["events"]) + 1
         delta["events"].append(dict(event_type=event, payload=deepcopy(payload), event_id=alias("event", n)))
 
-    result = dict(request_id=request["request_id"], decision_type=skip.DRAW, actor_id=B, result_id=alias("result", 1),
+    result = dict(request_id=request["request_id"], decision_type=skip.DRAW, actor_id=owner, result_id=alias("result", 1),
                   selected_option_id="draw", payload=dict(draw_count=2, battle_round=1))
     add("decision_recorded", dict(record_id=alias("record", 1), request=request, result=result))
-    cards = [card(other, alias("result", 1)), card("defend-stronghold" if shuffle else key, alias("result", 1))]
-    add("tactical_secondary_missions_drawn", dict(TURN, draw_count=2, secondary_mission_card_states=cards))
+    cards = [card(other, alias("result", 1), owner), card("defend-stronghold" if shuffle else key, alias("result", 1), owner)]
+    add("tactical_secondary_missions_drawn", dict(turn, draw_count=2, secondary_mission_card_states=cards))
     if shuffle:
-        before, cards[1] = cards[1], card(key, alias("result", 2))
-        if viewer == B:
-            add("tactical_secondary_when_drawn_shuffled", dict(TURN, active_player_id=B, secondary_mission_id="defend-stronghold",
+        removed, cards[1] = cards[1], card(key, alias("result", 2), owner)
+        if viewer == owner:
+            add("tactical_secondary_when_drawn_shuffled", dict(turn, active_player_id=owner,
+                secondary_mission_id="defend-stronghold",
                 result_id=alias("result", 2), action="shuffle", mandatory=True, hidden=True,
-                secondary_mission_card_state=before, drawn_secondary_mission_card_states=[cards[1]]))
-    if viewer == B and resolved:
+                secondary_mission_card_state=removed, drawn_secondary_mission_card_states=[cards[1]]))
+    if viewer == owner and resolved:
         cards[0]["selection_payload"] = dict(when_drawn_resolved=True, tempting_objective_id=None,
             beacon_unit_instance_id=None, guarded_objective_unit_ids=[], resolved_guard_objective_ids=[],
             guard_selection_battle_round=None, resolved_objective_control_record_ids=[])
     active = sorted((other, key))
-    for state in sorted(cards, key=lambda item: item["secondary_mission_id"]):
-        view["public_secondary_mission_card_states"].append(dict(state, hidden=False))
+    public = view["public_secondary_mission_card_states"]
+    public.extend(dict(state, hidden=False) for state in cards)
+    public.sort(key=lambda item: (item["player_id"], item["secondary_mission_id"]))
     pending = view["pending_decision"]
     refs = []
-    if viewer == A and kind not in (ORDERS, TEMPT):
+    if viewer != owner and kind not in (ORDERS, TEMPT):
         pending.update(request_id="hidden-request", actor_id=None, decision_type=HIDDEN,
                        payload=dict(hidden=True, secret=True), options=[], interaction=None)
         meta["lifecycle_status"].update(actor_id=None, pending_request_id=None, decision_type=HIDDEN)
     else:
-        actor, alias_id = (A if kind == TEMPT else B), alias("request", 1)
-        payload, options = orders(alias, active) if kind == ORDERS else mission(kind, key)
+        actor = (B if owner == A else A) if kind == TEMPT else owner
+        alias_id = alias("request", 1)
+        payload, options = orders(alias, active, turn) if kind == ORDERS else mission(kind, key, turn)
         asked = dict(request_id=alias_id, decision_type=kind, actor_id=actor, payload=payload, options=options)
         add("decision_requested", asked)
         pending.update(asked)
@@ -127,7 +136,7 @@ def replies(viewer, kind=BEACON, key="beacon", other="outflank", *, shuffle=Fals
         label, role = "Confirm Option", "finite_option_list"
         if kind == BEACON:
             label, role = "Confirm Selection", "entity_selection"
-            refs = [dict(reference_kind="decision_option", reference_id=options[0]["option_id"])]
+            refs = [dict(reference_kind="decision_option", reference_id=o["option_id"]) for o in options]
             ui["constraints"]["entity_kinds"] = ["unit"]
         elif kind == ORDERS:
             label, role = "Resolve Opportunity", "opportunity_window"

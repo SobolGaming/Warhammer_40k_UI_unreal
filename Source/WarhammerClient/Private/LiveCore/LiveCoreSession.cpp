@@ -76,8 +76,8 @@ struct FLiveCoreFrayBinding
     TArray<FMember> Members;
 };
 
-// Both choices are public by deployment. Never infer A's pair from B's own Tactical summary.
-enum class EOpeningFixedPair : uint8 { Other, BringItDownCleanse, AssassinationBringItDown };
+// Both choices are public by deployment. Bind the Fixed player as well as the missions.
+enum class EOpeningFixedPair : uint8 { Other, BringItDownCleanseForA, AssassinationBringItDownForA, BringItDownCleanseForB };
 
 struct FLiveCoreBattleTurn
 {
@@ -11789,14 +11789,21 @@ constexpr TCHAR Guard[] = TEXT("select_burden_of_trust_guard");
 constexpr TCHAR Tempting[] = TEXT("select_tempting_target_objective");
 constexpr TCHAR NewOrders[] = TEXT("use_stratagem");
 
-// Core alone resolves mandatory shuffles. The next actual request can be
-// public to both players or a private choice for B.
-static bool AfterDraw(const FString& Decision, const FString& Viewer, const FString& Actor)
+// Reopen metadata identifies the actor but has no turn owner. Private
+// decisions may appear by name only to their actor.
+static bool VisibleAfterDraw(const FString& Decision, const FString& Viewer, const FString& Actor)
 {
-    if (Exact(Decision, Tempting)) { return Exact(Actor, TEXT("player-a")); }
-    return Exact(Actor, TEXT("player-b")) && (Exact(Decision, NewOrders) ||
-        (Exact(Viewer, TEXT("player-b")) &&
+    return KnownPlayer(Actor) && (Exact(Decision, Tempting) || Exact(Decision, NewOrders) ||
+        (Exact(Viewer, Actor) &&
             (Exact(Decision, WhenDrawn) || Exact(Decision, Beacon) || Exact(Decision, Guard))));
+}
+
+// Bind the actual turn owner on the projection and on the draw receipt.
+// Only Tempting Target passes the decision to the opponent.
+static bool AfterDraw(const FString& Decision, const FString& Viewer, const FString& Actor, const FString& Owner)
+{
+    return KnownPlayer(Owner) && VisibleAfterDraw(Decision, Viewer, Actor) &&
+        (Exact(Decision, Tempting) ? !Exact(Actor, Owner) : Exact(Actor, Owner));
 }
 
 static bool FirstBattleMetadata(const TSharedPtr<FJsonObject>& Metadata, const TSharedPtr<FJsonObject>& Status,
@@ -11814,7 +11821,7 @@ static bool FirstBattleMetadata(const TSharedPtr<FJsonObject>& Metadata, const T
     if (Exact(Decision, HiddenType))
     {
         // The redacted lifecycle has no alias. Only the projection uses hidden-request.
-        if (!Exact(Viewer, TEXT("player-a")) || !Null(Status, TEXT("actor_id")) ||
+        if (!Null(Status, TEXT("actor_id")) ||
             !Null(Status, TEXT("pending_request_id")) || !Null(Status, TEXT("message")) ||
             !Null(Status, TEXT("payload"))) { return false; }
     }
@@ -11825,7 +11832,7 @@ static bool FirstBattleMetadata(const TSharedPtr<FJsonObject>& Metadata, const T
             !String(Status, TEXT("pending_request_id"), Checkpoint->NextRequestId) ||
             !ScoringAlias(Checkpoint->NextRequestId, TEXT("view-request-"))) { return false; }
         const bool bMove = Exact(Decision, Movement) || Exact(Decision, MovementAction);
-        const bool bAfterDraw = AfterDraw(Decision, Viewer, Actor);
+        const bool bAfterDraw = VisibleAfterDraw(Decision, Viewer, Actor);
         if ((!bMove && !Null(Status, TEXT("payload"))) || (bAfterDraw && !Null(Status, TEXT("message"))) ||
             !(bAfterDraw || Exact(Decision, Draw) || (Exact(Decision, Overwatch) && Exact(Actor, TEXT("player-b"))) ||
                 ((bMove || Exact(Decision, FirstShooting)) && Exact(Actor, TEXT("player-a"))))) { return false; }
@@ -14610,6 +14617,7 @@ static bool AfterDeployment(const FObject& View, const FObject& Models, const TA
         Delivery->bCompletePrebattle = bPrebattle;
         Delivery->bTacticalA = RevealedTactical(View, TEXT("player-a"));
         Delivery->bTacticalB = RevealedTactical(View, TEXT("player-b"));
+        Delivery->FixedMissions = State.MissionSummary;
         auto Offer = BindFinite(State, Game);
         Offer->Options[0].Scout = Delivery;
         if (bPrebattle) { State.PrebattleOffer = Offer; }
@@ -14792,30 +14800,52 @@ static bool FixedMovement(const FObject& View, const FObject& Models, const FObj
 static EOpeningFixedPair ReadFixedPair(const FObject& View)
 {
     const TArray<TSharedPtr<FJsonValue>>* Choices = nullptr;
-    if (!Array(View, TEXT("public_secondary_mission_choices"), Choices) || Choices->Num() != 2 ||
-        !RevealedTactical(View, TEXT("player-b"))) { return EOpeningFixedPair::Other; }
+    if (!Array(View, TEXT("public_secondary_mission_choices"), Choices) || Choices->Num() != 2)
+    { return EOpeningFixedPair::Other; }
+    if (RevealedTactical(View, TEXT("player-a")) &&
+        ExactStrings((*Choices)[1]->AsObject(), TEXT("fixed_mission_ids"), {TEXT("bring_it_down"), TEXT("cleanse")}))
+    { return EOpeningFixedPair::BringItDownCleanseForB; }
+    if (!RevealedTactical(View, TEXT("player-b"))) { return EOpeningFixedPair::Other; }
     const auto A = (*Choices)[0]->AsObject();
     if (ExactStrings(A, TEXT("fixed_mission_ids"), {TEXT("bring_it_down"), TEXT("cleanse")}))
-    { return EOpeningFixedPair::BringItDownCleanse; }
+    { return EOpeningFixedPair::BringItDownCleanseForA; }
     if (ExactStrings(A, TEXT("fixed_mission_ids"), {TEXT("assassination"), TEXT("bring_it_down")}))
-    { return EOpeningFixedPair::AssassinationBringItDown; }
+    { return EOpeningFixedPair::AssassinationBringItDownForA; }
     return EOpeningFixedPair::Other;
 }
 
-// Both viewers must see the exact active pair in order, with no Tactical card.
+static bool SupportsOverwatch(EOpeningFixedPair Pair)
+{
+    return Pair == EOpeningFixedPair::BringItDownCleanseForA || Pair == EOpeningFixedPair::AssassinationBringItDownForA;
+}
+
+static bool SupportsDraw(EOpeningFixedPair Pair, const FString& Owner)
+{
+    return (Pair == EOpeningFixedPair::BringItDownCleanseForB && Exact(Owner, TEXT("player-a"))) ||
+        (Pair == EOpeningFixedPair::AssassinationBringItDownForA && Exact(Owner, TEXT("player-b")));
+}
+
+static int32 DrawPoints(const FString& Owner)
+{
+    return Exact(Owner, TEXT("player-a")) ? 1 : 2;
+}
+
+// Core orders cards by player. Only A's Tactical draw shifts the Fixed pair to the last two rows.
 static bool ActiveFixedCards(const FObject& View, EOpeningFixedPair Pair, bool bDrawn = false)
 {
     const TArray<TSharedPtr<FJsonValue>>* Cards = nullptr;
     if (Pair == EOpeningFixedPair::Other ||
         !Array(View, TEXT("public_secondary_mission_card_states"), Cards) || Cards->Num() != (bDrawn ? 4 : 2)) { return false; }
-    const bool bCleanse = Pair == EOpeningFixedPair::BringItDownCleanse;
+    const bool bFixedB = Pair == EOpeningFixedPair::BringItDownCleanseForB;
+    const bool bCleanse = Pair != EOpeningFixedPair::AssassinationBringItDownForA;
     const TCHAR* Ids[] = {bCleanse ? TEXT("bring-it-down") : TEXT("assassination"),
         bCleanse ? TEXT("cleanse") : TEXT("bring-it-down")};
     for (int32 Index = 0; Index < 2; ++Index)
     {
-        const auto Card = (*Cards)[Index]->Type == EJson::Object ? (*Cards)[Index]->AsObject() : nullptr;
+        const auto& Item = (*Cards)[Index + (bDrawn && bFixedB ? 2 : 0)];
+        const auto Card = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
         bool bHidden;
-        if (!IsString(Card, TEXT("player_id"), TEXT("player-a")) || Card->Values.Num() != 10 ||
+        if (!IsString(Card, TEXT("player_id"), bFixedB ? TEXT("player-b") : TEXT("player-a")) || Card->Values.Num() != 10 ||
             !Boolean(Card, TEXT("hidden"), bHidden) || bHidden || !IsString(Card, TEXT("mode"), TEXT("fixed")) ||
             !IsString(Card, TEXT("secondary_mission_id"), Ids[Index]) ||
             !MatchesInteger(Card, TEXT("battle_round"), 1) || !IsString(Card, TEXT("status"), TEXT("active")) ||
@@ -14831,7 +14861,7 @@ static bool OpeningReaction(const FObject& View, const FObject& Request, FLiveCo
     const FString Actor = TEXT("player-b");
     State.RequestId = Delivery->RequestId;
     State.RequestType = Overwatch;
-    const bool bSupported = Delivery->FixedPair != EOpeningFixedPair::Other;
+    const bool bSupported = SupportsOverwatch(Delivery->FixedPair);
     if (bSupported && !ActiveFixedCards(View, Delivery->FixedPair)) { return false; }
     const bool bActing = bSupported && Exact(State.ViewerPlayerId, Actor);
     State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::Overwatch :
@@ -14867,8 +14897,7 @@ static bool OpeningReaction(const FObject& View, const FObject& Request, FLiveCo
 
 constexpr TCHAR CompleteShooting[] = TEXT("complete_shooting_phase");
 
-// The first two cards stay Fixed. Only the post-draw view has B's active cards.
-static bool FixedShootingBoard(const FObject& View, const FLiveCoreState& State, EOpeningFixedPair Pair, int32 CommandPoints,
+static bool OpeningCards(const FObject& View, const FLiveCoreState& State, EOpeningFixedPair Pair, int32 CommandPoints,
     bool bDrawn = false)
 {
     return ActiveFixedCards(View, Pair, bDrawn) && OpeningPoints(State, CommandPoints) &&
@@ -14887,7 +14916,7 @@ static bool FixedShooting(const FObject& View, const FObject& Request, const FOb
     FLiveCoreOption Completion;
     const TCHAR* Ids[] = {Deep, Squad, CompleteShooting};
     const TCHAR* Labels[] = {TEXT("CORE Deep Strike Unit"), TEXT("CORE Intercessor-like Infantry"), TEXT("Complete Shooting Phase")};
-    if (!FixedShootingBoard(View, State, Delivery->FixedPair, 1) ||
+    if (!SupportsOverwatch(Delivery->FixedPair) || !OpeningCards(View, State, Delivery->FixedPair, 1) ||
         !IsString(Request, TEXT("decision_type"), FirstShooting) ||
         !IsString(Payload, TEXT("active_player_id"), TEXT("player-a")) || Payload->Values.Num() != 4 ||
         !FiniteEntityInteraction(UI, TEXT("unit")) ||
@@ -14915,7 +14944,7 @@ static bool FixedShooting(const FObject& View, const FObject& Request, const FOb
             !StringIds(Data, TEXT("skipped_unit_ids"), Completion.SkippedShootingUnitIds)) { return false; }
     }
     // Fixed Cleanse stops here on 49.5.0. Verify the same inventory without publishing a command.
-    const bool bActing = Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDown &&
+    const bool bActing = Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDownForA &&
         Exact(State.ViewerPlayerId, TEXT("player-a"));
     State.RequestId = Delivery->RequestId;
     State.RequestType = FirstShooting;
@@ -14943,17 +14972,18 @@ static bool FixedShooting(const FObject& View, const FObject& Request, const FOb
 // The two active cards can include a replacement from Core's mandatory
 // shuffle. A replacement can have a different source alias. No selection
 // payload or earlier hand is part of the presentation.
-static bool RevealedDraw(const FObject& View, FLiveCoreState& State)
+static bool RevealedDraw(const FObject& View, const FString& Owner, EOpeningFixedPair Pair, FLiveCoreState& State)
 {
     const TArray<TSharedPtr<FJsonValue>>* Cards = nullptr;
-    const auto Pair = ReadFixedPair(View);
-    if (Pair != EOpeningFixedPair::AssassinationBringItDown || !FixedShootingBoard(View, State, Pair, 2, true) ||
+    if (!SupportsDraw(Pair, Owner) || !OpeningCards(View, State, Pair, DrawPoints(Owner), true) ||
         !Array(View, TEXT("public_secondary_mission_card_states"), Cards)) { return false; }
     TSet<FString> Unused;
-    State.TacticalCards = ActiveTacticalCards(View, TEXT("player-b"), Unused);
+    State.TacticalCards = ActiveTacticalCards(View, Owner, Unused);
     if (State.TacticalCards.Num() != 2) { return false; }
+    State.OpeningTacticalOwner = Owner;
     FString Previous;
-    for (int32 Index = 2; Index < Cards->Num(); ++Index)
+    const int32 First = Exact(Owner, TEXT("player-a")) ? 0 : 2;
+    for (int32 Index = First; Index < First + 2; ++Index)
     {
         const auto Card = (*Cards)[Index]->AsObject();
         FString Id, Source;
@@ -14964,10 +14994,10 @@ static bool RevealedDraw(const FObject& View, FLiveCoreState& State)
         Previous = Id;
         if (Null(Card, TEXT("selection_payload"))) { continue; }
         // Core can resolve an ineligible When Drawn condition automatically.
-        // A never sees the owner's flag, and B has made no private selections.
+        // The opponent never sees the flag. Neither player has made a private selection.
         const auto Selection = Object(Card, TEXT("selection_payload"));
         bool Resolved;
-        if (!Exact(State.ViewerPlayerId, TEXT("player-b")) || !NoPrivateTacticalChoice(Card, Id) ||
+        if (!Exact(State.ViewerPlayerId, Owner) || !NoPrivateTacticalChoice(Card, Id) ||
             !Boolean(Selection, TEXT("when_drawn_resolved"), Resolved) || !Resolved ||
             !Null(Selection, TEXT("tempting_objective_id")) ||
             !ExactStrings(Selection, TEXT("resolved_objective_control_record_ids"), {})) { return false; }
@@ -14986,6 +15016,9 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
     const bool bBeacon = Exact(State.RequestType, Beacon);
     const bool bGuard = Exact(State.RequestType, Guard);
     const bool bTempting = Exact(State.RequestType, Tempting);
+    const auto& Owner = State.OpeningTacticalOwner;
+    const bool bTacticalA = Exact(Owner, TEXT("player-a"));
+    const int32 UnitCount = bTacticalA ? 2 : 1;
     const auto OnBoard = [&State](const FString& Id)
     {
         return State.Objectives.ContainsByPredicate([&](const auto& Marker) { return Exact(Marker.Id, Id); });
@@ -14994,22 +15027,30 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
     bool Secret;
     TArray<FString> Legal;
     if (!String(Payload, TEXT("secondary_mission_id"), Mission) || !State.TacticalCards.Contains(TacticalTitle(Mission)) ||
-        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), TEXT("player-b")) ||
+        !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), *Owner) ||
         !IsString(Payload, TEXT("phase"), TEXT("command")) || !MatchesInteger(Payload, TEXT("battle_round"), 1) ||
         !Boolean(Payload, TEXT("secret"), Secret) || Secret == bTempting || Payload->Values.Num() != (bBeacon ? 7 : 8) ||
         !StringIds(Payload, TEXT("legal_option_ids"), Legal) || Legal.Num() != Options.Num() ||
-        (bWhen && (Legal.Num() != 2 || !IsString(Payload, TEXT("active_player_id"), TEXT("player-b")))) ||
-        (bGuard && (!Exact(Mission, TEXT("burden-of-trust")) || Legal.Num() != 2 ||
+        (bWhen && (Legal.Num() != 2 || !IsString(Payload, TEXT("active_player_id"), *Owner))) ||
+        (bGuard && (!Exact(Mission, TEXT("burden-of-trust")) || Legal.Num() != UnitCount + 1 ||
             !String(Payload, TEXT("objective_id"), Objective) || !OnBoard(Objective))) ||
         (bTempting && (!Exact(Mission, TEXT("a-tempting-target")) ||
-            !IsString(Payload, TEXT("actor_player_id"), TEXT("player-a"))))) { return false; }
+            !IsString(Payload, TEXT("actor_player_id"), bTacticalA ? TEXT("player-b") : TEXT("player-a"))))) { return false; }
     if (bBeacon)
     {
-        const auto Ref = LiveCoreAttackOutcome::OnlyObject(Board, TEXT("legal_candidate_refs"));
-        if (!Exact(Mission, TEXT("beacon")) || Legal.Num() != 1 || !FiniteEntityInteraction(UI, TEXT("unit")) ||
-            !ExactStrings(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), {*Legal[0]}) ||
-            !IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) || Ref->Values.Num() != 2 ||
-            !IsString(Ref, TEXT("reference_id"), *Legal[0])) { return false; }
+        const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+        TArray<FString> Candidates;
+        if (!Exact(Mission, TEXT("beacon")) || Legal.Num() != UnitCount || !FiniteEntityInteraction(UI, TEXT("unit")) ||
+            !StringIds(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), Candidates) ||
+            Candidates.Num() != UnitCount || !Array(Board, TEXT("legal_candidate_refs"), Refs) || Refs->Num() != UnitCount)
+        { return false; }
+        for (int32 Index = 0; Index < UnitCount; ++Index)
+        {
+            const auto Ref = (*Refs)[Index]->Type == EJson::Object ? (*Refs)[Index]->AsObject() : nullptr;
+            const auto& Id = State.Options[Index].Id;
+            if (!Exact(Candidates[Index], Id) || !IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
+                Ref->Values.Num() != 2 || !IsString(Ref, TEXT("reference_id"), *Id)) { return false; }
+        }
     }
     else if (!CommandInteraction(Request, State, false)) { return false; }
 
@@ -15052,16 +15093,19 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
         else
         {
             bool Skip;
-            if (!IsString(Choice, TEXT("unit_instance_id"), Scouts)) { return false; }
+            // Guard declares Skip before the eligible units but displays it last.
+            const int32 UnitIndex = bGuard ? Declared - 1 : Declared;
+            const TCHAR* Unit = bTacticalA ? (UnitIndex == 0 ? Deep : Squad) : Scouts;
+            if (!IsString(Choice, TEXT("unit_instance_id"), Unit)) { return false; }
             if (bGuard)
             {
                 if (!Boolean(Choice, TEXT("skip"), Skip) || Skip ||
-                    !Exact(Row.Id, TEXT("guard:") + Objective + TEXT(":") + Scouts) ||
-                    !Exact(Row.Label, TEXT("Guard ") + Objective + TEXT(" with ") + Scouts)) { return false; }
+                    !Exact(Row.Id, TEXT("guard:") + Objective + TEXT(":") + Unit) ||
+                    !Exact(Row.Label, TEXT("Guard ") + Objective + TEXT(" with ") + Unit)) { return false; }
                 Choice->RemoveField(TEXT("skip"));
             }
-            else if (!bBeacon || !Exact(Row.Id, FString(TEXT("beacon:")) + Scouts) ||
-                !Exact(Row.Label, FString(TEXT("Beacon ")) + Scouts)) { return false; }
+            else if (!bBeacon || !Exact(Row.Id, FString(TEXT("beacon:")) + Unit) ||
+                !Exact(Row.Label, FString(TEXT("Beacon ")) + Unit)) { return false; }
             Choice->RemoveField(TEXT("unit_instance_id"));
         }
         if (!Exact(OfferDigest(Choice), Context)) { return false; }
@@ -15070,12 +15114,13 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
 }
 
 static bool DrawResult(const FObject& View, const FObject& Request, const FObject& Board,
-    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State)
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, EOpeningFixedPair Pair, FLiveCoreState& State)
 {
     using EPresentation = ELiveCoreDecisionPresentation;
+    FString Owner;
     if (!IsString(View, TEXT("current_battle_phase"), TEXT("command")) || !Null(View, TEXT("current_setup_step")) ||
-        !MatchesInteger(View, TEXT("battle_round"), 1) || !IsString(View, TEXT("active_player_id"), TEXT("player-b")) ||
-        !Null(View, TEXT("pending_proposal")) || !RevealedDraw(View, State) ||
+        !MatchesInteger(View, TEXT("battle_round"), 1) || !String(View, TEXT("active_player_id"), Owner) || !KnownPlayer(Owner) ||
+        !Null(View, TEXT("pending_proposal")) || !RevealedDraw(View, Owner, Pair, State) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || Board->Values.Num() != 5 ||
         (!IsString(Request, TEXT("decision_type"), Beacon) && !ExactStrings(Board, TEXT("legal_candidate_refs"), {})))
     { return false; }
@@ -15083,7 +15128,7 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
     {
         const auto Payload = Object(Request, TEXT("payload"));
         bool Secret, Masked;
-        if (!Exact(State.ViewerPlayerId, TEXT("player-a")) || !IsString(Request, TEXT("request_id"), TEXT("hidden-request")) ||
+        if (Exact(State.ViewerPlayerId, Owner) || !IsString(Request, TEXT("request_id"), TEXT("hidden-request")) ||
             !Null(Request, TEXT("actor_id")) || !Options.IsEmpty() || !Null(Request, TEXT("interaction")) ||
             !Boolean(Payload, TEXT("secret"), Secret) || !Secret || !Boolean(Payload, TEXT("hidden"), Masked) ||
             !Masked || Payload->Values.Num() != 2) { return false; }
@@ -15092,7 +15137,7 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
     }
     FString Actor;
     if (!String(Request, TEXT("request_id"), State.RequestId) || !String(Request, TEXT("decision_type"), State.RequestType) ||
-        !String(Request, TEXT("actor_id"), Actor) || !AfterDraw(State.RequestType, State.ViewerPlayerId, Actor) ||
+        !String(Request, TEXT("actor_id"), Actor) || !AfterDraw(State.RequestType, State.ViewerPlayerId, Actor, Owner) ||
         Options.IsEmpty()) { return false; }
     for (const auto& Item : Options)
     {
@@ -15118,7 +15163,7 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
         State.DecisionPresentation = Exact(State.RequestType, Tempting) ? EPresentation::OpeningTemptingTarget :
             EPresentation::OpeningPrivateChoice;
     }
-    State.BattleTurn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core495, ReadFixedPair(View));
+    State.BattleTurn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core495, Pair);
     State.Options.Reset();
     State.RequestId.Reset();
     State.RequestType.Reset();
@@ -15129,12 +15174,12 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     const FString& Game, bool bParameterized, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
 {
     const auto Request = Object(View, TEXT("pending_decision"));
-    if (IsString(View, TEXT("active_player_id"), TEXT("player-b")) && !IsString(Request, TEXT("decision_type"), Draw))
+    const bool bDrawA = RevealedTactical(View, TEXT("player-a"));
+    if ((bDrawA || IsString(View, TEXT("active_player_id"), TEXT("player-b"))) && !IsString(Request, TEXT("decision_type"), Draw))
     {
         return !bParameterized && DrawResult(View, Request, Object(Object(View, TEXT("battlefield_view")),
-            TEXT("interaction")), Options, Game, State);
+            TEXT("interaction")), Options, Game, Delivery->FixedPair, State);
     }
-    const bool bDrawA = RevealedTactical(View, TEXT("player-a"));
     const bool bDrawB = !bDrawA && IsString(Request, TEXT("decision_type"), Draw);
     const bool bDraw = bDrawA || bDrawB;
     const TCHAR* TurnPlayer = bDrawB ? TEXT("player-b") : TEXT("player-a");
@@ -15166,15 +15211,17 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
             Data->Values.Num() != 2) { return false; }
         State.Options.Add(MoveTemp(Issued));
         if (!CommandInteraction(Request, State, false, true)) { return false; }
-        if (bDrawB)
+        // Keep other A Tactical matchups at the previous read-only stop.
+        if (bDrawB || Delivery->FixedPair == EOpeningFixedPair::BringItDownCleanseForB)
         {
-            if (Delivery->FixedPair != EOpeningFixedPair::AssassinationBringItDown ||
-                !FixedShootingBoard(View, State, Delivery->FixedPair, 2) || Board->Values.Num() != 5) { return false; }
+            if (!SupportsDraw(Delivery->FixedPair, TurnPlayer) ||
+                !OpeningCards(View, State, Delivery->FixedPair, DrawPoints(TurnPlayer)) || Board->Values.Num() != 5)
+            { return false; }
             const bool bActing = Exact(State.ViewerPlayerId, TurnPlayer);
             State.RequestId = Delivery->RequestId;
             State.RequestType = Draw;
             State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::FiniteOptions :
-                ELiveCoreDecisionPresentation::FixedShootingComplete;
+                bDrawB ? ELiveCoreDecisionPresentation::FixedShootingComplete : ELiveCoreDecisionPresentation::PrebattleComplete;
             State.BattleTurn = ReadBattleTurn(View, State, TurnPlayer, false, ECoreProfile::Core495, Delivery->FixedPair);
             if (!State.BattleTurn) { return false; }
             if (bActing)
@@ -15429,7 +15476,7 @@ static bool CurrentOverwatch(const FLiveCoreState& State, const FLiveCoreDecline
     const auto& Delivery = Offer.Opening;
     const auto& Turn = State.BattleTurn;
     return Delivery && Delivery->bOverwatchDecline && State.Overwatch.Get() == &Offer &&
-        Delivery->FixedPair != EOpeningFixedPair::Other && Turn && Turn->FixedPair == Delivery->FixedPair &&
+        SupportsOverwatch(Delivery->FixedPair) && Turn && Turn->FixedPair == Delivery->FixedPair &&
         !Offer.bDiagnostic && !Offer.Binding && !State.RequiresDeclineReview() && !State.bDisplayDeclineSnapshot &&
         !State.FinalResult && !State.Deployment && !State.Shooting && !State.Melee && !State.RapidPlacement &&
         !State.OpeningDrawOffer && !State.FixedShootingOffer && !State.FixedMovementOffer &&
@@ -15449,9 +15496,9 @@ static bool CurrentOverwatch(const FLiveCoreState& State, const FLiveCoreDecline
 static bool CurrentTurn(const FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery, bool bDraw = false)
 {
     const auto& Turn = State.BattleTurn;
-    return Exact(Delivery.Actor, bDraw ? TEXT("player-b") : TEXT("player-a")) &&
+    return (bDraw ? SupportsDraw(Delivery.FixedPair, Delivery.Actor) : Exact(Delivery.Actor, TEXT("player-a"))) &&
         Exact(Delivery.FixedMissions, State.MissionSummary) &&
-        OpeningPoints(State, bDraw ? 2 : 1) && Turn && Delivery.Turn == Turn && Turn->Round == 1 &&
+        OpeningPoints(State, bDraw ? DrawPoints(Delivery.Actor) : 1) && Turn && Delivery.Turn == Turn && Turn->Round == 1 &&
         Turn->FixedPair == Delivery.FixedPair &&
         Turn->Presentation == State.DecisionPresentation && Exact(Turn->Phase, State.Phase) &&
         Exact(Turn->SessionId, State.SessionId) && Exact(Turn->RequestId, State.RequestId) &&
@@ -15467,7 +15514,8 @@ static bool CurrentDraw(const FLiveCoreState& State, const FLiveCoreScoutDeliver
     return Delivery.bDrawTwo && !Delivery.bOverwatchDecline && CurrentTurn(State, Delivery, true) &&
         State.BoardBoundsInches.bIsValid && State.DeploymentZones && !State.FinalResult && !State.Overwatch &&
         !State.RapidPlacement && !State.MovementOrder && !State.NewOrders && !State.MissionReplacement &&
-        State.TacticalCards.IsEmpty() && !Row.OfferedUnit && !Row.bShowShootingUnitId && !Row.ReserveMovement &&
+        State.TacticalCards.IsEmpty() && State.OpeningTacticalOwner.IsEmpty() &&
+        !Row.OfferedUnit && !Row.bShowShootingUnitId && !Row.ReserveMovement &&
         !Row.ReserveFigures && Row.SkippedShootingUnitIds.IsEmpty() && Exact(Row.Id, TEXT("draw")) &&
         Exact(State.MissionSummary, TEXT("tactical")) && Offer && Offer->Count == 2 && Exact(Offer->GameId, Game) &&
         Exact(Offer->RequestId, State.RequestId) && Exact(Offer->Viewer, Delivery.Actor) &&
@@ -15478,7 +15526,7 @@ static bool CurrentShooting(const FLiveCoreState& State, const FLiveCoreScoutDel
 {
     const auto& Skipped = Row.SkippedShootingUnitIds;
     return Delivery.bCompleteShooting && !Delivery.bOverwatchDecline && CurrentTurn(State, Delivery) &&
-        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDown &&
+        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForA &&
         State.BoardBoundsInches.bIsValid && State.DeploymentZones && !State.FinalResult && !State.Overwatch &&
         !State.TacticalDraw && !State.RapidPlacement && !State.MovementOrder &&
         !Row.OfferedUnit && !Row.bShowShootingUnitId && !Row.ReserveMovement && !Row.ReserveFigures &&
@@ -15560,6 +15608,7 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
     return State.HasAvailableOption(Option) && (!bBoard || (Selected && Exact(Selected->Actor, Viewer) &&
         Selected->bDrawTwo == bDraw && Selected->IsMovement() == bMovement && Selected->bCompleteShooting == bShooting &&
         Selected->bCompleteRedeploys == bRedeploy && Selected->bCompletePrebattle == bPrebattle &&
+        (!bPass || Exact(Selected->FixedMissions, State.MissionSummary)) &&
         Selected->AcceptedActionCount == State.AcceptedActionCount &&
         Exact(Selected->RequestId, State.RequestId) && Selected->ProjectionVersion == State.ProjectionVersion &&
         PriorBoard(*Selected, State)));
@@ -15610,7 +15659,8 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
     { return false; }
     if (Sent.IsMovement() || Sent.bOverwatchDecline || Sent.bCompleteShooting || Sent.bDrawTwo)
     {
-        if (!State.BattleTurn || !OpeningPoints(State, Sent.bCompleteShooting || Sent.bDrawTwo ? 2 : 1) ||
+        const int32 Points = Sent.bDrawTwo ? DrawPoints(Sent.Actor) : Sent.bCompleteShooting ? 2 : 1;
+        if (!State.BattleTurn || !OpeningPoints(State, Points) ||
             !Expected.Poses.IsEmpty() || !PriorBoard(Sent, State) ||
             !Exact(Sent.FixedMissions, State.MissionSummary) ||
             !Exact(Sent.BoardDigest, OfferDigest(Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")))))
@@ -15618,7 +15668,8 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
         if (Sent.bDrawTwo)
         {
             return !Expected.bOverwatch && IsString(Request, TEXT("decision_type"), *Expected.AfterDrawDecision) &&
-                AfterDraw(Expected.AfterDrawDecision, State.ViewerPlayerId, State.BattleTurn->ActorId) &&
+                Exact(State.OpeningTacticalOwner, Sent.Actor) && Exact(State.BattleTurn->TurnPlayerId, Sent.Actor) &&
+                AfterDraw(Expected.AfterDrawDecision, State.ViewerPlayerId, State.BattleTurn->ActorId, Sent.Actor) &&
                 !State.OpeningDrawOffer && !State.TacticalDraw && State.TacticalCards.Num() == 2 &&
                 State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
         }
@@ -15667,6 +15718,7 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
             ELiveCoreDecisionPresentation::RedeploymentComplete;
         return State.DecisionPresentation == Next && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             IsString(Request, TEXT("actor_id"), bNextB ? TEXT("player-b") : TEXT("player-a")) &&
+            Exact(Sent.FixedMissions, State.MissionSummary) &&
             RevealedTactical(View, TEXT("player-a")) == Sent.bTacticalA &&
             RevealedTactical(View, TEXT("player-b")) == Sent.bTacticalB &&
             (Next != ELiveCoreDecisionPresentation::OtherActor ||
@@ -15767,6 +15819,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.NewOrders.Reset();
     Candidate.MissionReplacement.Reset();
     Candidate.TacticalCards.Reset();
+    Candidate.OpeningTacticalOwner.Reset();
     Candidate.MovementOrder.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.CoteriePledge.Reset();
@@ -16719,6 +16772,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.NewOrders.Reset();
     State.MissionReplacement.Reset();
     State.TacticalCards.Reset();
+    State.OpeningTacticalOwner.Reset();
     State.MovementOrder.Reset();
     State.bEndTurnScoring = false;
     State.CoteriePledge.Reset();
@@ -16878,9 +16932,9 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto LifecycleMessage = Field(Lifecycle, TEXT("message"));
         if (Scout && Scout->bDrawTwo)
         {
-            if (Profile != ECoreProfile::Core495 || bAdministrator || !Exact(ExpectedViewerPlayerId, TEXT("player-b")) ||
+            if (Profile != ECoreProfile::Core495 || bAdministrator || !Opening495::SupportsDraw(Scout->FixedPair, Scout->Actor) ||
                 !Exact(Scout->Actor, ExpectedViewerPlayerId) || !Exact(Operation, TEXT("submit_finite_decision")))
-            { OutError = TEXT("The Tactical draw receipt does not match B's player scope."); return false; }
+            { OutError = TEXT("The Tactical draw receipt does not match the drawing player's scope."); return false; }
         }
         if (Scout && Candidate.bAccepted)
         {
@@ -16906,11 +16960,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             FString NextActor;
             if (Scout->bDrawTwo)
             {
-                if (!Exact(Scout->Actor, TEXT("player-b")) ||
-                    !String(Lifecycle, TEXT("decision_type"), Candidate.AfterDrawDecision) ||
+                if (!String(Lifecycle, TEXT("decision_type"), Candidate.AfterDrawDecision) ||
                     !String(Lifecycle, TEXT("actor_id"), NextActor) || !Null(Lifecycle, TEXT("message")) ||
                     !Null(Lifecycle, TEXT("payload")) ||
-                    !Opening495::AfterDraw(Candidate.AfterDrawDecision, ExpectedViewerPlayerId, NextActor))
+                    !Opening495::AfterDraw(Candidate.AfterDrawDecision, ExpectedViewerPlayerId, NextActor, Scout->Actor))
                 { OutError = TEXT("The Tactical draw receipt has no supported next decision."); return false; }
             }
             if (Profile != ECoreProfile::Core495 || bAdministrator || !Exact(ExpectedViewerPlayerId, Scout->Actor) ||
@@ -18065,6 +18118,13 @@ FString FLiveCoreState::PlayerHeader() const
         Exact(BattleTurn->ActorId, TEXT("player-a")) ? TEXT("A") : TEXT("B"));
 }
 
+FString FLiveCoreState::OpeningTacticalSummary() const
+{
+    if (!bOpeningDeployment || !KnownPlayer(OpeningTacticalOwner) || TacticalCards.Num() != 2) { return {}; }
+    const TCHAR* Owner = Exact(OpeningTacticalOwner, TEXT("player-a")) ? TEXT("A") : TEXT("B");
+    return FString::Printf(TEXT("Player %s's active Tactical missions\n%s"), Owner, *FString::Join(TacticalCards, TEXT("\n")));
+}
+
 TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, bool bSuggestZones) const
 {
     if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || !KnownPlayer(ViewerPlayerId) ||
@@ -18093,14 +18153,14 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete)
     {
-        if (Exact(ViewerPlayerId, TEXT("player-a")) && BattleTurn && BattleTurn->FixedPair != EOpeningFixedPair::Other)
+        if (Exact(ViewerPlayerId, TEXT("player-a")) && BattleTurn && LiveCoreProtocol::Opening495::SupportsOverwatch(BattleTurn->FixedPair))
         { return FLiveCoreActionPrompt{TEXT("Fire Overwatch"), TEXT("Hand off to Player B for Fire Overwatch.")}; }
         return FLiveCoreActionPrompt{TEXT("Fire Overwatch"),
             TEXT("The Core 49.5.0 preview ends here. Player B's Fire Overwatch decision remains unanswered.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::FixedShooting)
     {
-        if (BattleTurn && BattleTurn->FixedPair == EOpeningFixedPair::BringItDownCleanse)
+        if (BattleTurn && BattleTurn->FixedPair == EOpeningFixedPair::BringItDownCleanseForA)
         {
             return FLiveCoreActionPrompt{TEXT("Shooting"),
                 TEXT("Player A's first Shooting choice remains unanswered. Core 49.5.0 rejects End Shooting with Cleanse (HTTP 409).")};
@@ -18121,6 +18181,8 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete)
     {
+        if (BattleTurn && Exact(Phase, TEXT("battle / command")))
+        { return FLiveCoreActionPrompt{TEXT("Tactical missions"), TEXT("Hand off to Player A to draw Tactical missions.")}; }
         return FLiveCoreActionPrompt{TEXT("Pre-battle actions complete"), Exact(Phase, TEXT("battle / command"))
             ? TEXT("The Core 49.5.0 preview ends here. Player A's Tactical mission draw remains unanswered.")
             : TEXT("The Core 49.5.0 preview ends here. Player A's first Movement choice remains unanswered.")};
@@ -18147,7 +18209,8 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
         Options.IsEmpty()) { return {}; }
     if (OpeningDrawOffer && TacticalDraw)
     {
-        return FLiveCoreActionPrompt{TEXT("Tactical missions"), TEXT("Draw two Tactical missions for Player B.")};
+        return FLiveCoreActionPrompt{TEXT("Tactical missions"), Exact(ViewerPlayerId, TEXT("player-a"))
+            ? TEXT("Draw two Tactical missions for Player A.") : TEXT("Draw two Tactical missions for Player B.")};
     }
     if (FixedShootingOffer)
     {

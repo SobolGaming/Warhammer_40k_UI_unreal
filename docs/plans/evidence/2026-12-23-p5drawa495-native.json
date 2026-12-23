@@ -1,0 +1,298 @@
+{
+  "dateUtc": "2026-12-23",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cac7b814c7f2b34469f8cea1c31dd4da73b6f33c",
+  "criteria": "8db4dd17e630fb9c045a0262a719a19d0e009afe",
+  "runtimeSource": "8aa566a2182c0ca1b0352d0c2d22695170ccb001",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1014814982,
+    "executableSha256": "cc6c9c3b3c3fe2e521b3d4f1eb666db045be679480b6a2675783048c7d220d46",
+    "inventory": {
+      "privatePath": ".local/development/p5drawa495-outside-copy.json",
+      "sha256": "a844568738695e88c41f7672d12333fc4a3a48db5ca53a8b4baefea6372f280b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5drawa495-package-result.json",
+      "sha256": "e1a7aedf8a75784be740791c57fe81b3298d29e85f0cb54576251cebeb916345"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261223T060601Z-6df8fe32/uat-stdout.log",
+      "sha256": "707d98b9cf2e86a7773a8342f4ca9d451e9c4ab4a7a38c55c63932c627346ed1"
+    },
+    "startedUtc": "2026-12-23T06:06:01.3176388Z",
+    "finishedUtc": "2026-12-23T06:09:21.7118226Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5drawa495-offline.json",
+    "sha256": "fa2dd9c9f0542af4b6dcba63e13ebe964af6367cc8291f0694e319e7e849f7eb"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T061122Z-f2e6ec38f1074d649af6eb42468cce7a/result.json",
+        "sha256": "3ee9020f4cc40e68018f6c6c8c7324ad30954586793b732843d3b2a6b1e9d219"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T061133Z-541342ea0b574402a6f2ae798c2f7121/result.json",
+        "sha256": "536e6699b53a17c84d72b1138319d7c9ccaef8b92e348cf090cce043c1a7ee5b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061134Z-518da95304b54e8cae989f60505b3be4/receipt.json",
+        "sha256": "e34a8b20e12639ed2a33a75b508d6b29f7ed03f6aa9dd45d76c1eeef61754d85"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 415,
+      "report": {
+        "privatePath": ".local/development/p5drawa495-unit-20261223T060926Z/result.json",
+        "sha256": "08fcced68a66c67e36a9177bb95db875b55291351c15da42aacadb49569ca3b7"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T061218Z-9ad244ee3f2840a1a83ba67cee7e90b9/result.json",
+        "sha256": "46da53f78c56252f0883c4d06d502094a6d6e6d4ec6dff3046b7ff0397e44865"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5drawa495-attach-result.json",
+        "sha256": "9f1aaf737e3f1f77e457113e62d1021dcac013f1a7e144656c9349d75a1a1985"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061206Z-3421c2cdaae445f8991ee8c9825a931a/receipt.json",
+        "sha256": "6f7c46ebbb9a0fc9b288af26bf63e3e2e9c8925301d5a5cd74bc165ba23a87d6"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T061311Z-d3bfb2f06430431e827c5bc4bc53ec78/result.json",
+        "sha256": "a15fe63a65c7fe3317f197ea76c149e41615b2dccacb29c3493cf96113d9530b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061312Z-417272588c004a39bf790c4eebc9ebc9/receipt.json",
+        "sha256": "fc1850375a5fa0a17119f67dffcc36b6bb6a5c7b9fdb7ecacb4367f422c2ec24"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261223T061239Z-07a96e582f574ab1906aa5b32d4a63bd/result.json",
+        "sha256": "f21ba3a5fb360df53403a66bf484c0248590cee0b706c28a6103a6c5525b6471"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061240Z-1828d51a180b40f2aeb2c47c488d2648/receipt.json",
+        "sha256": "d8dec229e48f0423cb6682370ee576e7f6c23596cc2f86fd870c5e6baf0471d4"
+      }
+    },
+    "FixedMovementDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5drawa495-fixeddeep.json",
+        "sha256": "226586d73b187aa03f49a60a6a344c3eb867fe61c4e797acaf784ee27d3a6f21"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-9fbf4f3eef2f4aae829b9bbad2582e6c/report/index.json",
+        "sha256": "c3ece9e71077cc91cba6c3fb518f83a0a487320713bf4657a5113de8de0c471d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061357Z-617f2cb6b6134632a4a1522e7311e48c/receipt.json",
+        "sha256": "d5d8eb7237dff7e8258538f5045d87d1b0ad7d520e46160e84817b2ac5631bc6"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-9fbf4f3eef2f4aae829b9bbad2582e6c/editor.log",
+        "sha256": "d92412b3b5155daf138aefe27ebeab729ebd2fbd39f11102396da3b634fa84c6"
+      },
+      "next": "private-b",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T061357Z-617f2cb6b6134632a4a1522e7311e48c/stderr.log",
+        "sha256": "421902ffb5c3492e62b45b8f2c707aa0de9ff1096811a4e7255c018db150a66f"
+      },
+      "post200": 24,
+      "post201": 1,
+      "post422": 2
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5drawa495-fixedscout.json",
+        "sha256": "2ca71d57b4093dd4a9c838a3f422201ea30260a81eca8d6e764bcd1728b05b54"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-8839d47021a344ff9ed8299cc85fb14f/report/index.json",
+        "sha256": "b9c437e05f7afa3b31a6c930dbfc7e176d304f0f322a585b9ccacc33daabca77"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061609Z-1c95d07e7a5642e8a00523ceeb7c562a/receipt.json",
+        "sha256": "e111237e9859867dd93d72e2afc46e47844409433d06c402ae60758e0db4e217"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-8839d47021a344ff9ed8299cc85fb14f/editor.log",
+        "sha256": "58bd4e8c43dfaae49987310409545b06340debdfd9e0a756b07d0b5b16a201cd"
+      },
+      "next": "public-tempting-target-a",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T061609Z-1c95d07e7a5642e8a00523ceeb7c562a/stderr.log",
+        "sha256": "49b1246f205c9075084465b2d75cf31ce2a5f50da4a22eecc224c06eb79a480e"
+      },
+      "post200": 24,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5drawa495-drawadeep.json",
+        "sha256": "84ddb41a9912ca3559b5f955bb8b898471f360d7303e687c44964ecb11abba17"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-1dccfd8b0b904077b8676fa2c96fdfe6/report/index.json",
+        "sha256": "68e124b6b10474def489d4ff5f08e8917555726f0c8ae3a8e8513ab7dbdc1ddb"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061941Z-0ba781c403fe4f778d9995a7d009497d/receipt.json",
+        "sha256": "3da33fd5ca5b91c1ee168b5e00630cef813cb2b86de685edfe3e5805db88de7d"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-1dccfd8b0b904077b8676fa2c96fdfe6/editor.log",
+        "sha256": "86f533ed3f0d88167b1f8de9c0ffd08b0353f5a9f9fba7e0f3cc9216991f30b3"
+      },
+      "next": "private-a",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T061941Z-0ba781c403fe4f778d9995a7d009497d/stderr.log",
+        "sha256": "bf9072e6b17cde42cf3173b4a605954ca5a5bdd6d7aa24c876eb8d98aaa73ec3"
+      },
+      "post200": 16,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawAScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5drawa495-drawascout.json",
+        "sha256": "8817a46d24130267e30cc95b4fb10c4a16bc1ebd3a7d6d5edb2b1f98f1deac81"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-16b2bf2b86d44e2c802e5d57818d4f5d/report/index.json",
+        "sha256": "ed991935aaf85348a35bb984a5bc422abdb70126bdfc858b983382317af06e63"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261223T061820Z-0f083a9fabf54dff826d807a04be1c6c/receipt.json",
+        "sha256": "16ed8a8285159c1cbe86d2690d2e2edb83860780f082d5a98b39a352787b4d5f"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-16b2bf2b86d44e2c802e5d57818d4f5d/editor.log",
+        "sha256": "1e8a7e94fbd658f942d2328ba33c3613487fb6ee1a75a2c09e2a23eb423d71f8"
+      },
+      "next": "private-a",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261223T061820Z-0f083a9fabf54dff826d807a04be1c6c/stderr.log",
+        "sha256": "912cb2b62919cdc2c923df1a278e528fc6e4e260bdd256bdd8d937e12a7813df"
+      },
+      "post200": 16,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1425,
+    "report": {
+      "privatePath": ".local/development/p5drawa495-verifier.json",
+      "sha256": "301be99785ed58ff0f1e102de74cb77561d171dec241a0b3df3b1c9849e220d6"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2152,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5drawa495-code.md",
+      "sha256": "66e378f0d07664bbd4b1f560cb896166efaa04faa7b7e09fc7da8264d5fe21f2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5drawa495-req.md",
+      "sha256": "441927dbbe00c443cabbffc1bd162a36a80e523327a33f100621eb5dc4ff698c"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-tactical-draw-a-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on opt-in Core 49.5.0. A uses Tactical and B uses Fixed Bring It Down and Cleanse. Only the observed draws receive live coverage. Other pairings, responses after drawing and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T061134Z-518da95304b54e8cae989f60505b3be4/stderr.log",
+        "sha256": "672b09bf4fc4b18d485c75eebac3335c7c6bb8a1c99e4497364b960d87e5f428"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T061206Z-3421c2cdaae445f8991ee8c9825a931a/stderr.log",
+        "sha256": "1f41ff9e3e64c2670b54388b8e18602a81a60daf92d87c51563ff3471a2698b0"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T061312Z-417272588c004a39bf790c4eebc9ebc9/stderr.log",
+        "sha256": "78d053cb85a678c053a5bdb7dd89209afb324235909a6711eee48986e0aedfb7"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261223T061240Z-1828d51a180b40f2aeb2c47c488d2648/stderr.log",
+        "sha256": "e6f79c30c524106c6bf53d5aecfd08f9bc510bbdf8027de0ec7b8aa83739ddfa"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}

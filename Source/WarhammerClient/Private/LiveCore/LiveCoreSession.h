@@ -1133,6 +1133,8 @@ struct FLiveCoreState
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
     TArray<FString> TacticalCards;
+    FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
+    FString OpeningTacticalSummary() const;
     TSharedPtr<const FLiveCoreBlessings> Blessings;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreNewOrders> NewOrders;

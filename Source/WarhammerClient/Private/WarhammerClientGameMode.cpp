@@ -478,9 +478,10 @@ public:
                         const auto& Value = State();
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
-                            return FText::FromString(Value.ViewerPlayerId == TEXT("player-a")
-                                ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" "))
-                                : TEXT("B   /   ") + FString::Join(Value.TacticalCards, TEXT("  /  ")));
+                            const TCHAR* Prefix = Value.OpeningTacticalOwner == TEXT("player-a") ? TEXT("A   /   ") : TEXT("B   /   ");
+                            return FText::FromString(Value.ViewerPlayerId == Value.OpeningTacticalOwner
+                                ? Prefix + FString::Join(Value.TacticalCards, TEXT("  /  "))
+                                : Value.MissionSummary.Replace(TEXT("_"), TEXT(" ")));
                         }
                         return FText::FromString(Value.TacticalCards.IsEmpty()
                             ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" "))
@@ -695,8 +696,7 @@ public:
                     {
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
-                            return FText::FromString(FString(TEXT("Player B's active Tactical missions\n")) +
-                                FString::Join(Value.TacticalCards, TEXT("\n")) + TEXT("\n\n") + Prompt->Detail);
+                            return FText::FromString(Value.OpeningTacticalSummary() + TEXT("\n\n") + Prompt->Detail);
                         }
                         return FText::FromString(Prompt->Detail);
                     }
@@ -1844,10 +1844,9 @@ public:
                         const auto& Value = State();
                         if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
                         {
-                            const FString Fixed = Value.ViewerPlayerId == TEXT("player-a")
+                            const FString Fixed = Value.ViewerPlayerId != Value.OpeningTacticalOwner
                                 ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" ")) + TEXT("\n\n") : FString();
-                            return FText::FromString(Fixed + TEXT("Player B's active Tactical missions\n") +
-                                FString::Join(Value.TacticalCards, TEXT("\n")));
+                            return FText::FromString(Fixed + Value.OpeningTacticalSummary());
                         }
                         return FText::FromString(Value.TacticalCards.IsEmpty() ? Value.MissionSummary :
                             TEXT("Active Tactical missions\n") + FString::Join(Value.TacticalCards, TEXT("\n")));
