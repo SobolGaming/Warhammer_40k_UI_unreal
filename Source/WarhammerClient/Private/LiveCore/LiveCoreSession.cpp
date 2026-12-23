@@ -16242,9 +16242,11 @@ static bool ReadCompleted(const FObject& View, const FObject& Models, const TArr
 {
     constexpr auto Pair = EOpeningFixedPair::AssassinationBringItDownForBoth;
     const auto Mission = Object(View, TEXT("mission_setup"));
-    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative"));
+    const auto Battlefield = Object(View, TEXT("battlefield_view"));
+    const auto Board = Object(Battlefield, TEXT("authoritative"));
+    const auto Bounds = Object(Battlefield, TEXT("bounds"));
     TSet<FString> Undeployed, Placed;
-    if (!Checkpoint.bTerminal || !Checkpoint.NextRequestId.IsEmpty() || Checkpoint.FinalMetadataDigest.IsEmpty() ||
+    if (!Bounds || !Checkpoint.bTerminal || !Checkpoint.NextRequestId.IsEmpty() || Checkpoint.FinalMetadataDigest.IsEmpty() ||
         !Exact(Checkpoint.ReopenedViewer, State.ViewerPlayerId) || Checkpoint.Revision != State.ProjectionRevision ||
         !IsString(View, TEXT("projection_state_hash"), *Checkpoint.ProjectionHash) ||
         !ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
@@ -16260,12 +16262,14 @@ static bool ReadCompleted(const FObject& View, const FObject& Models, const TArr
     {
         const auto& Sent = *Checkpoint.Sent;
         if (!Sent.bCompleteShooting || Sent.PlacedRound != 5 || !Exact(Sent.Actor, TEXT("player-b")) ||
+            !Exact(Sent.BoundsDigest, OfferDigest(Bounds)) ||
             !Exact(Sent.Actor, State.ViewerPlayerId) || !Sent.Choices || !Exact(Sent.Choices->Digest, State.OpeningChoices->Digest) ||
             !Exact(Sent.MissionDigest, OfferDigest(Mission)) || !Exact(Sent.BoardDigest, OfferDigest(Board))) { return false; }
     }
     // The public quantities are checked above. Only these public identities
     // cross the handoff. The full view and lifecycle are scoped to the viewer.
     Snapshot->SetObjectField(TEXT("models"), Models);
+    Snapshot->SetObjectField(TEXT("bounds"), Bounds);
     Snapshot->SetStringField(TEXT("ruleset"), Checkpoint.ReopenedRuleset);
     const FString PublicStep = OfferDigest(Snapshot);
     const FString Digest = OfferDigest(View) + Checkpoint.FinalMetadataDigest;

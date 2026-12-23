@@ -8457,10 +8457,22 @@ bool FLiveCoreFixedPairFinish495Test::RunTest(const FString&)
         Access::Respond(Client.Get(), 200, Receipt) && State.bLastCommandAccepted && !State.FinalResult &&
         Access::Respond(Client.Get(), 200, Board(true, 17)) && !State.Error.IsEmpty() && NoActions(State) &&
         !State.FinalResult && !Client->CanBeginPlayerHandoff())) { return false; }
+    const auto Wider = WiderBoard495(Board(true));
+    Client->Refresh();
+    if (!TestTrue(TEXT("The closing command also binds the battlefield dimensions"),
+        !Wider.IsEmpty() && Access::Respond(Client.Get(), 200, FinalStatus(true)) &&
+        Access::Respond(Client.Get(), 200, Wider) && !State.Error.IsEmpty() && NoActions(State) &&
+        !State.FinalResult && !Client->CanBeginPlayerHandoff())) { return false; }
     Client->Refresh();
     if (!TestTrue(TEXT("Require matching final metadata, board and audit for B"),
         Access::Respond(Client.Get(), 200, FinalStatus(true)) && Access::Respond(Client.Get(), 200, Board(true)) &&
         Complete(State, true) && Client->BeginPlayerHandoff() && !State.FinalResult && NoActions(State))) { return false; }
+    Client->ContinuePlayerHandoff();
+    const auto Resized = WiderBoard495(Board(false));
+    if (!TestTrue(TEXT("Reject a different battlefield size on the first completed handoff"),
+        !Resized.IsEmpty() && Access::Respond(Client.Get(), 200, FinalStatus(false)) &&
+        Access::Respond(Client.Get(), 200, Resized) && !State.Error.IsEmpty() &&
+        !State.FinalResult && DisplayClearedForHandoff(State))) { return false; }
     Client->ContinuePlayerHandoff();
     if (!TestTrue(TEXT("A receives only A's independently verified result"),
         Access::Respond(Client.Get(), 200, FinalStatus(false)) && Access::Respond(Client.Get(), 200, Board(false)) &&
