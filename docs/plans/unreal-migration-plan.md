@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 787, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 788, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When A’s five Scouts can each fire one rifle at B’s Scouts, let A select the rifles individually and review all five against that one target. Leave partial, stale or unsupported declarations unavailable. Send only on explicit confirmation.
-- [ ] Bind the reviewed weapons, targets and visibility evidence to the current viewer’s issued proposal. Hide private selections on handoff. Verify both players’ public views through refresh, exact-command recovery and handoff without comparing their private identifiers.
-- [ ] Check both histories for one accepted declaration, one automatic target, five weapon groups of two attacks and no dice. Keep 13 placed, one reserve, both Fixed pairs, 1 CP and 0 VP each. Leave the group choice unanswered.
+- [x] When A’s five Scouts can each fire one rifle at B’s Scouts, let A select the rifles individually and review all five against that one target. Leave partial, stale or unsupported declarations unavailable. Send only on explicit confirmation.
+- [x] Bind the reviewed weapons, targets and visibility evidence to the current viewer’s issued proposal. Hide private selections on handoff. Verify both players’ public views through refresh, exact-command recovery and handoff without comparing their private identifiers.
+- [x] Check both histories for one accepted declaration, one automatic target, five weapon groups of two attacks and no dice. Keep 13 placed, one reserve, both Fixed pairs, 1 CP and 0 VP each. Leave the group choice unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-rifle-declaration-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-rifle-declaration-495.md#dedicated-setup-tests).
 - [ ] **P5-SCOUT-DECLARE495-V1 — Review five rifles.** [Deploy the Scouts first](../development/p5-scout-rifle-declaration-495.md#p5-scout-declare495-v1--review-five-rifles). Select in reverse order, cancel the review, review again and confirm once. Inspect both views before any dice.
 - [ ] **P5-SCOUT-DECLARE495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-rifle-declaration-495.md#p5-scout-declare495-v2--hand-off-during-review). Hand off to B before confirming and check that B cannot act. Return to A, rebuild the review and confirm once. Verify both histories and host cleanup.
 
 Codex runs the [packaged checks](../development/p5-scout-rifle-declaration-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on opt-in Core 49.5.0. Both players take Fixed Assassination and Bring It Down. This route covers one target and all five rifles. Partial volleys, choosing weapon groups, dice, damage and Linux verification remain open.
+
+### Windows verification
+
+[PR #212](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/212) uses runtime `721187cf2bac010a6f08d751acf4aa596db4d9b6` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. The five Scouts moved directly into rifle range in both layouts. With Scouts deployed first A held the vehicle before Deep Strike. With Deep Strike first A reversed the hold order. The Unit suite also exercised bound 422 refusals and mismatched receipts on Scout selection and Normal Shooting following PR #211 review. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. Both stopped at the first unanswered weapon group with five moved Scouts, eight unchanged placements, one reserve and 1 CP and 0 VP each. Codex verified [all 2289 automated checks and both independent reviews](evidence/2026-12-23-p5scoutdeclare495-native.json) on 2026-12-23 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,016,760,582 bytes. The executable SHA-256 is `cac7ac0beeae9ff941fb17d3077ecf6a7b80a0661f903be711e08bac861a40f7`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-rifle-declaration-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutdeclare495\721187c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-TYPE495 — Select the Scouts and choose Normal Shooting on A’s first turn
 
