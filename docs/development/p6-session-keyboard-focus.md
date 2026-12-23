@@ -94,6 +94,8 @@ if (Test-Path -LiteralPath $prefs) { throw 'Use a fresh copy with no preferences
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-23-p6key1-native.json) and [P6-KEY1-V1 and V2](../plans/evidence/2026-12-23-p6key1-visible.json) passed. Reproduction is optional.
+
 ## P6-KEY1-V1 — Navigate compact preferences
 
 1. Open as A with the private ID. At about 1200 × 720 verify five placed, nine unplaced, three choices and zero submissions. Leave deployment alone.

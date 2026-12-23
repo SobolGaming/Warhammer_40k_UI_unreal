@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 752, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 753, 2026-12-23 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Windows builds, offline and launcher suites, Unit and Camera, Resources, Managed, Attach and contract regressions.
-- [ ] **P6-KEY1-V1 — Navigate compact preferences.** [Open the game](../development/p6-session-keyboard-focus.md#dedicated-game). Check Tab and Shift+Tab, scrolling and visible focus. Toggle the phase by keyboard and reset it.
-- [ ] **P6-KEY1-V2 — Resize and hand off.** [Check the wide view](../development/p6-session-keyboard-focus.md#p6-key1-v2--resize-and-hand-off). Check focus during resize, selection and pointer input. Hand off both ways and verify no submission or preference file change.
+- [x] **P6-KEY1-V1 — Navigate compact preferences.** [Open the game](../development/p6-session-keyboard-focus.md#dedicated-game). Check Tab and Shift+Tab, scrolling and visible focus. Toggle the phase by keyboard and reset it.
+- [x] **P6-KEY1-V2 — Resize and hand off.** [Check the wide view](../development/p6-session-keyboard-focus.md#p6-key1-v2--resize-and-hand-off). Check focus during resize, selection and pointer input. Hand off both ways and verify no submission or preference file change.
 
 Codex runs [both checks](../development/p6-session-keyboard-focus.md) in one packaged window for up to ten minutes. Record UTC, tester, source, package, Core version, results, private evidence and host cleanup before merge. No owner retest is required. Windows x64 in one disposable deployment on the default 49.3.0 host. Broader keyboard navigation, high contrast and Linux verification remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,015,388,422 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6key1\23fdee0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P6-KEY1-V1 and P6-KEY1-V2 passed](evidence/2026-12-23-p6key1-visible.json) using Computer Use from 2026-12-23 08:19:56 to 2026-12-23 08:23:13 UTC. Codex launched the Windows x64 copy built from `23fdee0` at checkpoint `8dcca19` with a separate Core 49.3.0 host. V1 passed. In the compact window Tab reached all three grid buttons, zones, both display switches, Reset, Import, Export and Save. Each focused button had a complete gold outline. Shift+Tab returned through the same controls. Neither switch changed until Enter hid the phase and Enter on Reset restored it. V2 passed. Focus reversed between Reset and Import at both widths. The desktop tool rejected an outward drag beyond the window edge, so Codex used Maximize and Restore. Navigation was observed one keystroke at a time. Two changes within a single Slate frame were not measured. Pointer clicks toggled zones without moving the form. Wheel scrolling, read-only ID selection and reverse navigation to Save worked. Both privacy screens hid the board. B waited with no stale Session focus. A returned to the original three choices with five placed, nine unplaced and no submission. No preferences file was created. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 52 screenshots. No owner retest is required.
 
 ## P4-TACTICAL-HOLDS495 — Hold A’s three units after keeping the first Tactical hand
 
