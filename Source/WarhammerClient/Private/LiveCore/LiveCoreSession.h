@@ -1274,6 +1274,8 @@ struct FLiveCoreState
     int32 OpeningScoutAttack = 0;
     // A destroyed Scout remains on Core's public card, never as a token.
     FString OpeningDestroyedScoutId;
+    // Keep the formatted public casualty message alive while Slate reads the prompt.
+    FString OpeningScoutPrompt;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
@@ -1615,6 +1617,8 @@ private:
         FString RemainingRifles;
         bool bPendingSave = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
+        // B's consumed first request, only at B's verified second allocation.
+        FString FirstAllocationRequest = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
