@@ -185,6 +185,8 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 Check each of A’s Movement decisions before confirming it. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
 
+[Automated checks](../plans/evidence/2026-12-24-p5scoutturn495-native.json) and [P5-SCOUT-TURN495-V1 and V2](../plans/evidence/2026-12-24-p5scoutturn495-visible.json) passed. Reproduction is optional.
+
 ## P5-SCOUT-TURN495-V1 — First rifle group
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
@@ -265,7 +267,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5scoutturn495-client-executable
 43. Confirm Strategic Reserves once. Wait for HTTP 200. Inspect the vehicle at (7, 57, 0°). Expect one additional model on the board with none in reserve and no change to the previous placements, surviving Scouts, wounds, four missions, 3 CP or 0 VP per player. Refresh A, pass to B, refresh B and return. Verify that only B has a free decline and that all 3 CP remain.
 44. Press Enter in terminal 3. Wait for confirmation of the arrival in both histories. Hand off to B. Decline Fire Overwatch once. Expect HTTP 200 with 3 CP each. Refresh B and hand off to A. Check that A can end Shooting, skipping Deep Strike, the Scouts and the vehicle. No other unit should appear.
 45. Press Enter in terminal 3. Wait for both histories to confirm the free decline. Refresh A, pass to B and return. Verify that B cannot act. As A end Shooting once and wait for HTTP 200. Check round two, B’s turn and Movement. Verify 4 CP and 0 VP each, all four Fixed cards, the vehicle, survivors, wounds and no remaining reserve.
-46. Refresh A. Hand off to B, refresh and return. Verify both views show B’s pending Movement choice with no submit action. Press Enter in terminal 3 and require a final PASS for both histories. Record dice, assignments, casualties, vehicle pose, any rejection, the decline, the three skipped units and the unanswered request. Close the client, check host health and stop the host in terminal 1.
+46. Refresh A. Hand off to B, refresh and return. Verify that B’s Movement choice remains pending. A must have no submit control. If B lost a Scout or took a wound, expect a read-only stop for both players on this build. After reopening with all Scouts intact and verified, B can still see the existing Fixed unit selector. Leave it unanswered in either case. Press Enter in terminal 3 and require a final PASS for both histories. Record dice, assignments, casualties, vehicle pose, any rejection, the decline, the three skipped units and the unanswered request. Close the client, check host health and stop the host in terminal 1.
 
 ## P5-SCOUT-TURN495-V2 — Last rifle group
 
@@ -315,4 +317,4 @@ if ($LASTEXITCODE) { throw 'Check both histories for the Deep Strike first deplo
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 ```
 
-Codex runs both checks in sequence, one game window for up to twenty minutes at a time. Keep the actual dice results. Identify any outcome covered only by synthetic tests. If a response is uncertain, stop and preserve the evidence. No owner retest is required.
+Codex runs both checks in sequence, one game window for up to twenty minutes at a time. In the recorded V2 with all Scouts intact, Codex closed the game after both histories confirmed the free decline at step 45. To reproduce this split, keep the host and verifier running. Reopen the same game as A in a second window for up to five minutes. Check that the revision and three-unit skip list are unchanged before continuing with the refresh in step 45. Do not repeat the decline. Keep the actual dice results. Identify any outcome covered only by synthetic tests. If a response is uncertain, stop and preserve the evidence. No owner retest is required.
