@@ -1036,6 +1036,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     DeepTypePending,
     DeepTypeUnverified,
     ScoutMovementPending,
+    ScoutIngressPending,
     ScoutOverwatchPending,
     ScoutShootingBPending,
     ScoutBraveryPending,
@@ -1347,8 +1348,10 @@ enum class EScoutStop : uint8
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
     SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
-    // Read-only after B's skip or when reopening with surviving, damaged Scouts.
-    RoundTwoA
+    // RoundTwoA alone identifies a fresh, read-only damaged board.
+    RoundTwoA,
+    // Only B's verified skip starts this ordered sequence. Ingress stays unanswered.
+    SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA
 };
 
 struct FOutcome
