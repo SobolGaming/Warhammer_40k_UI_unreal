@@ -7879,7 +7879,14 @@ static void ShotCards(const TSharedPtr<FJsonObject>& View)
     {
         const auto Unit = MakeShared<FJsonObject>(*Units->GetObjectField(MoveVehicle));
         Unit->SetStringField(TEXT("unit_instance_id"), Id);
-        if (FString(Id) != MoveDeep) { Unit->SetStringField(TEXT("datasheet_id"), TEXT("core-intercessor-like-infantry")); }
+        if (FString(Id) != MoveDeep)
+        {
+            Unit->SetStringField(TEXT("datasheet_id"), TEXT("core-intercessor-like-infantry"));
+            Unit->SetArrayField(TEXT("keywords"), {MakeShared<FJsonValueString>(TEXT("BATTLELINE")),
+                MakeShared<FJsonValueString>(TEXT("CORE INTERCESSOR-LIKE INFANTRY")), MakeShared<FJsonValueString>(TEXT("INFANTRY")),
+                MakeShared<FJsonValueString>(TEXT("REDEPLOY")), MakeShared<FJsonValueString>(TEXT("SCOUTS"))});
+            Unit->SetArrayField(TEXT("faction_keywords"), {MakeShared<FJsonValueString>(TEXT("CORE MARINES"))});
+        }
         TArray<TSharedPtr<FJsonValue>> Members;
         for (const auto& Pair : Models->Values)
         {
@@ -7893,6 +7900,8 @@ static void ShotCards(const TSharedPtr<FJsonObject>& View)
             if (FString(Id) != MoveDeep)
             {
                 Detail->SetField(TEXT("datasheet_id"), Unit->TryGetField(TEXT("datasheet_id")));
+                Detail->SetField(TEXT("keywords"), Unit->TryGetField(TEXT("keywords")));
+                Detail->SetField(TEXT("faction_keywords"), Unit->TryGetField(TEXT("faction_keywords")));
             }
             Detail->SetNumberField(TEXT("starting_wounds"), 2);
             Detail->SetNumberField(TEXT("wounds_remaining"), 2);
@@ -10752,7 +10761,7 @@ namespace Profile495Tests
 // Script the remaining selections with the existing public projection shapes.
 // Damage is a fixture snapshot, independent of the scripted dice. The first
 // N Scouts are destroyed, followed by at most one wounded survivor.
-enum class ELoopStep { Groups, Hit, Wound, Save, Allocate };
+enum class ELoopStep { Groups, Hit, Wound, Save, Allocate, Finished };
 
 struct FLoopStep
 {
@@ -10761,6 +10770,7 @@ struct FLoopStep
     int32 Pool = 0, Attack = 1, Face = 6;
     bool bAfterForced = false;
     int32 Boundary = INDEX_NONE;
+    bool bFirstBatch = false;
 
     FString Id(bool bViewerB) const
     {
@@ -10773,7 +10783,8 @@ struct FLoopStep
         const bool bDefence = Kind == ELoopStep::Save || Kind == ELoopStep::Allocate;
         FString Result = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
             false, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"), bDefence ? TEXT("player-b") : TEXT("player-a"),
-            ShotDecision(Kind == ELoopStep::Groups ? EScoutShot::Groups : EScoutShot::Hit), *Id(bViewerB));
+            ShotDecision(Kind == ELoopStep::Groups ? EScoutShot::Groups :
+                Kind == ELoopStep::Finished ? EScoutShot::Remaining : EScoutShot::Hit), *Id(bViewerB));
         if (Kind == ELoopStep::Allocate) { Result.ReplaceInline(TEXT("use_stratagem"), AllocateScout); }
         if (!Command.IsEmpty()) { return Result; }
         TSharedPtr<FJsonObject> Receipt;
@@ -10811,6 +10822,9 @@ struct FLoopStep
         case ELoopStep::Allocate:
             Body = AllocationView(Test, Control, Revision, bViewerB, Attack, Face, Attack == 2);
             break;
+        case ELoopStep::Finished:
+            Body = ShotProjection(Test, Control, EScoutShot::Remaining, Revision, bViewerB, true);
+            break;
         }
         const int32 Lost = Damage / 2;
         const int32 PriorLost = Lost - (bAfterForced ? 1 : 0);
@@ -10827,6 +10841,7 @@ struct FLoopStep
         Wire::FReadError Error;
         if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
+        if (Kind == ELoopStep::Finished) { ShotCards(Data); }
         PlacedGrants(Data, 1);
         const auto Field = Data->GetObjectField(TEXT("battlefield_view"));
         const auto Board = Field->GetObjectField(TEXT("interaction"));
@@ -10838,10 +10853,16 @@ struct FLoopStep
             Data->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Model)->
                 SetNumberField(TEXT("wounds_remaining"), I < Lost ? 0 : 1);
         }
+        if (Lost == 5)
+        {
+            const auto Target = Data->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(BetaScouts);
+            Target->SetArrayField(TEXT("keywords"), {});
+            Target->SetArrayField(TEXT("faction_keywords"), {});
+        }
         const auto Request = Data->GetObjectField(TEXT("pending_decision"));
         Request->SetStringField(TEXT("request_id"), Id(bViewerB));
         Board->SetStringField(TEXT("request_id"), Id(bViewerB));
-        if (Kind == ELoopStep::Groups) { return DrawJson(Root); }
+        if (Kind == ELoopStep::Groups || Kind == ELoopStep::Finished) { return DrawJson(Root); }
         const auto Payload = Request->GetObjectField(TEXT("payload"));
         if (Kind == ELoopStep::Allocate)
         {
@@ -10868,6 +10889,7 @@ struct FLoopStep
             const auto Save = Payload->GetObjectField(TEXT("save_die"));
             Save->SetObjectField(TEXT("attack_context"), AttackRow);
             BindRoll(Save, ELoopStep::Save);
+            if (bFirstBatch) { return DrawJson(Root); }
 
             const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
             auto Original = Group->GetArrayField(TEXT("model_ids"));
@@ -10936,6 +10958,7 @@ static bool FollowLoop(FAutomationTestBase& Test, const FControl& Control, FLive
     if (!State.HasAvailableOption(Option)) { return false; }
     const auto Before = State.ProjectionRevision;
     const auto Request = State.RequestId;
+    const bool bFirstOfLast = State.OpeningScoutGroupCount == 1;
     Client.SubmitOption(Option, State.HasOpeningScoutDie() ? State.FixedShootingOffer : nullptr);
     const auto Body = Access::PendingBody(Client);
     Wire::FReadError Error;
@@ -10951,14 +10974,23 @@ static bool FollowLoop(FAutomationTestBase& Test, const FControl& Control, FLive
             Client.CanBeginPlayerHandoff() || !NoActions(State)) { return false; }
         Client.ReconcileUnknown();
         if (Access::PendingBody(Client) != Body) { return false; }
-        if (Next.Kind == ELoopStep::Hit && (bB || Option == KeepHit))
+        if ((Next.Kind == ELoopStep::Hit && (bB || Option == KeepHit)) || Next.Kind == ELoopStep::Finished)
         {
             // The final transition cannot stop at a one-option group request.
-            const auto Groups = Status.Replace(ShotDecision(EScoutShot::Hit), ShotDecision(EScoutShot::Groups));
+            const auto Groups = Status.Replace(ShotDecision(Next.Kind == ELoopStep::Finished ?
+                EScoutShot::Remaining : EScoutShot::Hit), ShotDecision(EScoutShot::Groups));
             if (Groups == Status || !Access::Respond(Client, 200, Groups) || !State.bUnknown ||
                 !State.bCanReconcile || !NoActions(State)) { return false; }
             Client.ReconcileUnknown();
             if (Access::PendingBody(Client) != Body) { return false; }
+            if (bFirstOfLast)
+            {
+                const auto Premature = Status.Replace(ShotDecision(EScoutShot::Hit), ShotDecision(EScoutShot::Remaining));
+                if (!Access::Respond(Client, 200, Premature) || !State.bUnknown || !State.bCanReconcile || !NoActions(State))
+                { return false; }
+                Client.ReconcileUnknown();
+                if (Access::PendingBody(Client) != Body) { return false; }
+            }
         }
     }
     if (!Access::Respond(Client, 200, Status) || !Access::RetiredForCurrentViewer(Client, Request)) { return false; }
@@ -11431,8 +11463,12 @@ namespace Profile495Tests
 static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& Stop)
 {
     const auto Prompt = State.SetupPrompt(true, false);
-    return State.Error.IsEmpty() && NoActions(State) && !State.WeaponGroups && State.BattleTurn &&
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending &&
+    return State.Error.IsEmpty() && !State.WeaponGroups && State.BattleTurn &&
+        (bB ? NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending :
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.FixedShootingOffer &&
+            State.RequestId == Stop.Id(false) && State.RequestType == ShotDecision(EScoutShot::Hit) &&
+            State.Options.Num() == 1 && State.HasAvailableOption(KeepHit) && !State.HasAvailableOption(PaidHit) &&
+            State.FiniteOptionLabel(0) == TEXT("Keep hit die (free)")) &&
         State.OpeningScoutGroupCount == 1 && State.OpeningScoutAttack == (bB ? 0 : 1) &&
         (bB ? !State.HasOpeningScoutDie() : State.OpeningScoutHit && *State.OpeningScoutHit == Stop.Face) &&
         !State.OpeningScoutWound && !State.OpeningScoutSave && !State.ScoutAttackRoll && !State.HitRoll &&
@@ -11443,7 +11479,29 @@ static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& 
         State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 && Prompt &&
         FString(Prompt->Title) == TEXT("Scout hit rolls") && FString(Prompt->Detail) ==
-            TEXT("Core selected the last Scout rifle. Player A's first hit die is unanswered. The preview stops here.");
+            (bB ? TEXT("Core selected the last Scout rifle. Hand off to Player A for the first hit die.") :
+                TEXT("Core selected the last Scout rifle. Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview."));
+}
+
+static bool VolleyStop(const FLiveCoreState& State, bool bB, const FLoopStep& Stop)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    const int32 Lost = Stop.Damage / 2;
+    const auto* Survivor = State.Models.FindByPredicate([&](const auto& Model)
+        { return Model.Id == FString::Printf(TEXT("%s:%d"), BetaScouts, Lost + 1); });
+    return State.Error.IsEmpty() && NoActions(State) && State.BattleTurn &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending &&
+        !State.OpeningScoutGroupCount && State.OpeningScoutPrompt.IsEmpty() && !State.HasOpeningScoutDie() &&
+        !State.OpeningScoutAttack && !State.WeaponGroups && !State.ShootingDie && !State.AttackDice && !State.AttackOutcome &&
+        State.PlayerHeader() == (bB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A") :
+            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A")) &&
+        State.ProjectionRevision == Stop.Revision && State.Models.Num() == 13 - Lost &&
+        State.OpeningDestroyedScoutIds.Num() == Lost && State.UnplacedModelCount == 1 + Lost &&
+        (Lost == 5 ? !Survivor : Survivor && Survivor->Wounds && Survivor->Wounds->Remaining == 2 - Stop.Damage % 2) &&
+        State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 &&
+        Prompt && FString(Prompt->Title) == TEXT("Shooting") &&
+        FString(Prompt->Detail) == TEXT("The preview stops before Player A chooses Deep Strike or ends Shooting.");
 }
 
 static bool ReachFinalPair(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client)
@@ -11477,6 +11535,28 @@ static bool LaterArmour(FAutomationTestBase& Test, const FControl& Control, FLiv
         FollowLoop(Test, Control, Client, KeepHit, {K::Save, A + 40, Damage, Pool, 1, 1}) &&
         LoopHandoff(Test, Control, Client, true, {K::Save, B, Damage, Pool, 1, 1}) &&
         (!bBoth || FollowLoop(Test, Control, Client, KeepHit, {K::Save, B + 10, Damage, Pool, 2, 1}));
+}
+
+// Six wounds leave a choice, seven leave a wounded Scout and one healthy
+// Scout, and eight leave just one healthy Scout.
+static bool FourthDefence(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client, int32 Damage,
+    bool bBothSaves = false)
+{
+    using K = ELoopStep;
+    const auto& State = Client.GetState();
+    const int32 Before = Damage == 6 ? 5 : 6;
+    return ReachLaterSaves(Test, Control, Client, {1, 1, 1, 1, 0}, true) &&
+        FollowLoop(Test, Control, Client, KeepHit, {K::Allocate, 170, 2, 0, 1, 1}) &&
+        FollowLoop(Test, Control, Client, TEXT("army-beta:scout-redeploy-unit:2"), {K::Groups, 180, 4}) &&
+        LoopHandoff(Test, Control, Client, false, {K::Groups, 260, 4}) &&
+        LaterArmour(Test, Control, Client, 4, Damage != 6, false) &&
+        FollowLoop(Test, Control, Client, KeepHit, {K::Allocate, 210, 4, 4, 1, 1}) &&
+        FollowLoop(Test, Control, Client, TEXT("army-beta:scout-redeploy-unit:3"), {K::Groups, 220, Before, 4}) &&
+        RemainingChoice(State, true, 2, true) &&
+        LoopHandoff(Test, Control, Client, false, {K::Groups, 330, Before, 4},
+            {FLoopStep{K::Groups, 330, Before, 4}.View(Test, Control, false).Replace(PairRifleOne, ThirdRifle)}) &&
+        RemainingChoice(State, false, 2, true) &&
+        LaterArmour(Test, Control, Client, Before, Damage == 8 || bBothSaves, true);
 }
 }
 
@@ -11514,7 +11594,7 @@ bool FLiveCoreScoutAutoHit495Test::RunTest(const FString&)
                 State.HasAvailableOption(KeepHit))) { return false; }
         }
         const auto Old = State.FixedShootingOffer;
-        const FLoopStep Stop{K::Hit, 260, 0, Last, 1, 3};
+        const FLoopStep Stop{K::Hit, 260, 0, Last, 1, Wounds ? 3 : 1};
         const auto View = Stop.View(*this, Control, false);
         TArray<FString> Invalid{
             FLoopStep{K::Hit, 260, 0, Pool}.View(*this, Control, false),
@@ -11536,14 +11616,53 @@ bool FLiveCoreScoutAutoHit495Test::RunTest(const FString&)
         Client->SubmitOption(PaidHit);
         Client->SubmitOption(PairRifleOne);
         Client->SubmitOption(PairRifleTwo);
-        const FLoopStep Waiting{K::Hit, 180, 0, Last, 1, 3};
-        if (!TestTrue(TEXT("The automatic hit is unanswered through refresh and both handoffs"),
+        const FLoopStep Waiting{K::Hit, 180, 0, Last, 1, Stop.Face};
+        if (!TestTrue(TEXT("Only A's current offer can answer the automatic hit through refresh and both handoffs"),
             Attempts.IsEmpty() && LoopHandoff(*this, Control, Client.Get(), true, Waiting,
                 {FLoopStep{K::Hit, 180, 0, Last, 1, 5}.View(*this, Control, true)}) &&
             LastHitReady(State, true, Waiting) && LoopHandoff(*this, Control, Client.Get(), false, Stop, {}, true) &&
             LastHitReady(State, false, Stop) &&
             !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation || Item.bAdministrator; })))
         { return false; }
+        const auto First = State.FixedShootingOffer;
+        const FLoopStep Second{K::Hit, 270, 0, Last, 2, Wounds == 2 ? 6 : 1};
+        if (!TestTrue(TEXT("A can only keep the first die into attack two of this same rifle"),
+            FollowLoop(*this, Control, Client.Get(), KeepHit, Second,
+                {FLoopStep{K::Hit, 270, 0, Pool, 2}.View(*this, Control, false),
+                 FLoopStep{K::Hit, 270, 0, Last, 1}.View(*this, Control, false),
+                 Second.View(*this, Control, false).Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:other-"))}, true) &&
+            State.OpeningScoutGroupCount == 0 && State.OpeningScoutAttack == 2 && State.OpeningScoutHit &&
+            State.Options.Num() == 1 && State.HasAvailableOption(KeepHit))) { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(KeepHit, First);
+        Client->SubmitOption(PaidHit, State.FixedShootingOffer);
+        if (!TestTrue(TEXT("A stale hit or paid re-roll cannot submit"), Attempts.IsEmpty())) { return false; }
+        for (int32 I = 1; I <= Wounds; ++I)
+        {
+            if (!TestTrue(TEXT("Keep only the wound issued by Core"),
+                FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Wound, 270 + 10 * I, 0, Last, I, 1}) &&
+                State.OpeningScoutWound && State.OpeningScoutAttack == I && !State.OpeningScoutGroupCount))
+            { return false; }
+        }
+        const FLoopStep EndA{K::Finished, 300, 0};
+        const FLoopStep EndB{K::Finished, 210, 0};
+        const auto Done = EndA.View(*this, Control, false);
+        if (!TestTrue(TEXT("Both misses and kept wounds can return A to the exact remaining shooter"),
+            FollowLoop(*this, Control, Client.Get(), KeepHit, EndA,
+                {Done.Replace(EndShooting, TEXT("unsupported-completion")),
+                 FLoopStep{K::Finished, 300, 1}.View(*this, Control, false),
+                 FLoopStep{K::Groups, 300, 0, 4}.View(*this, Control, false)}, true) &&
+            VolleyStop(State, false, EndA) &&
+            LoopHandoff(*this, Control, Client.Get(), true, EndB,
+                {FLoopStep{K::Finished, 210, 1}.View(*this, Control, true)}) &&
+            VolleyStop(State, true, EndB) &&
+            LoopHandoff(*this, Control, Client.Get(), false, EndA, {}, true) && VolleyStop(State, false, EndA)))
+        { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(MoveDeep);
+        Client->SubmitOption(EndShooting);
+        Client->SubmitOption(KeepHit, First);
+        if (!TestTrue(TEXT("The remaining shooter has no enabled action"), Attempts.IsEmpty())) { return false; }
         Client->Shutdown();
     }
     return true;
@@ -11631,18 +11750,7 @@ bool FLiveCoreScoutAutoDefence495Test::RunTest(const FString&)
         const int32 Before = bForced ? 5 : 6;
         const int32 After = bForced ? 6 : 8;
         if (!TestTrue(TEXT("A recovers both issued rows after B changes the surviving defenders"),
-            ReachLaterSaves(*this, Control, Client.Get(), {1, 1, 1, 1, 0}, true) &&
-            FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Allocate, 170, 2, 0, 1, 1}) &&
-            FollowLoop(*this, Control, Client.Get(), TEXT("army-beta:scout-redeploy-unit:2"), {K::Groups, 180, 4}) &&
-            LoopHandoff(*this, Control, Client.Get(), false, {K::Groups, 260, 4}) &&
-            LaterArmour(*this, Control, Client.Get(), 4, !bForced, false) &&
-            FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Allocate, 210, 4, 4, 1, 1}) &&
-            FollowLoop(*this, Control, Client.Get(), TEXT("army-beta:scout-redeploy-unit:3"), {K::Groups, 220, Before, 4}) &&
-            RemainingChoice(State, true, 2, true) &&
-            LoopHandoff(*this, Control, Client.Get(), false, {K::Groups, 330, Before, 4},
-                {FLoopStep{K::Groups, 330, Before, 4}.View(*this, Control, false).Replace(PairRifleOne, ThirdRifle)}) &&
-            RemainingChoice(State, false, 2, true) &&
-            LaterArmour(*this, Control, Client.Get(), Before, !bForced || Scenario.bInterrupted, true))) { return false; }
+            FourthDefence(*this, Control, Client.Get(), After, Scenario.bInterrupted))) { return false; }
         if (Scenario.bInterrupted)
         {
             if (!TestTrue(TEXT("The last rifle can lose its target after seven or eight damage"),
@@ -11702,6 +11810,186 @@ bool FLiveCoreScoutAutoDefence495Test::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutLast495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutLast495", CreationFlags)
+bool FLiveCoreScoutLast495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using K = ELoopStep;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    auto& State = Access::MutableState(Client.Get());
+    const FLoopStep First{K::Hit, 240, 0, 2};
+    if (!TestTrue(TEXT("The fourth rifle can continue directly to the fifth without a selection or handoff"),
+        ReachFinalPair(*this, Control, Client.Get()) &&
+        FollowLoop(*this, Control, Client.Get(), PairRifleOne, {K::Hit, 220, 0, 1, 1, 1}) &&
+        FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Hit, 230, 0, 1, 2, 1}) &&
+        FollowLoop(*this, Control, Client.Get(), KeepHit, First) && LastHitReady(State, false, First))) { return false; }
+    Attempts.Reset();
+    State.OpeningScoutGroupCount = 0;
+    Client->SubmitOption(KeepHit, State.FixedShootingOffer);
+    State.OpeningScoutGroupCount = 1;
+    if (!TestTrue(TEXT("A changed automatic hit cannot submit"), Attempts.IsEmpty())) { return false; }
+    const FLoopStep Choice{K::Allocate, 210, 0, 2, 1, 1, false, INDEX_NONE, true};
+    if (!TestTrue(TEXT("The fifth rifle can also issue the first allocation of this entire shooting sequence"),
+        FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Hit, 250, 0, 2, 2, 1}, {}, true) &&
+        FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Wound, 260, 0, 2, 1, 5}) &&
+        FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Save, 270, 0, 2, 1, 1}) &&
+        LoopHandoff(*this, Control, Client.Get(), true, {K::Save, 200, 0, 2, 1, 1}) &&
+        FollowLoop(*this, Control, Client.Get(), KeepHit, Choice,
+            {FLoopStep{K::Allocate, 210, 0, 2, 1, 1}.View(*this, Control, true)}) &&
+        AllocationReady(State, 1, 1, *Choice.Id(true)))) { return false; }
+    const FLoopStep End{K::Finished, 220, 1};
+    if (!TestTrue(TEXT("One explicit allocation cannot remove a healthy model"),
+        FollowLoop(*this, Control, Client.Get(), TEXT("army-beta:scout-redeploy-unit:1"), End,
+            {FLoopStep{K::Finished, 220, 2}.View(*this, Control, true)}, true) && VolleyStop(State, true, End)))
+    { return false; }
+    Client->Shutdown();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutLastDefence495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutLastDefence495", CreationFlags)
+bool FLiveCoreScoutLastDefence495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using K = ELoopStep;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    const FString Fourth = TEXT("army-beta:scout-redeploy-unit:4");
+    const FString Fifth = TEXT("army-beta:scout-redeploy-unit:5");
+    struct FCase { int32 Before, After, Saves, Face; };
+    for (const auto& Script : {FCase{6, 8, 2, 1}, FCase{6, 6, 2, 6}, FCase{7, 9, 2, 1}, FCase{7, 8, 1, 1},
+        FCase{8, 10, 2, 1}, FCase{8, 8, 2, 6}, FCase{8, 9, 1, 1}})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        const int32 D = Script.Before;
+        const bool bBoth = Script.Saves == 2;
+        const int32 Attack = bBoth ? 1 : 2;
+        const FLoopStep First{K::Hit, 400, D, 2, 1, bBoth ? 6 : 1};
+        const FLoopStep Waiting{K::Hit, 270, D, 2, 1, First.Face};
+        if (!TestTrue(TEXT("Only the exact last rifle survives B's fourth defence"),
+            FourthDefence(*this, Control, Client.Get(), D) &&
+            (D == 6 || FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Allocate, 260, 6, 1, 1, 1})) &&
+            FollowLoop(*this, Control, Client.Get(), D == 6 ? FString(KeepHit) : Fourth, Waiting) &&
+            LastHitReady(State, true, Waiting) && LoopHandoff(*this, Control, Client.Get(), false, First) &&
+            LastHitReady(State, false, First))) { return false; }
+
+        const FLoopStep SaveA{K::Save, 440, D, 2, Attack, Script.Face};
+        const FLoopStep SaveB{K::Save, 310, D, 2, Attack, Script.Face};
+        if (!TestTrue(TEXT("A keeps exactly the issued fifth-rifle hits and wounds, then B alone can keep a save"),
+            FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Hit, 410, D, 2, 2, 6}) &&
+            FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Wound, 420, D, 2, Attack, 5}) &&
+            (!bBoth || FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Wound, 430, D, 2, 2, 5})) &&
+            FollowLoop(*this, Control, Client.Get(), KeepHit, SaveA,
+                {FLoopStep{K::Save, 440, D, 1, Attack, Script.Face}.View(*this, Control, false)}) &&
+            NoActions(State) && !State.HasOpeningScoutDie() && !State.OpeningScoutGroupCount &&
+            LoopHandoff(*this, Control, Client.Get(), true, SaveB,
+                {FLoopStep{K::Save, 310, D, 2, Attack, 3}.View(*this, Control, true)}) &&
+            State.OpeningScoutSave && State.OpeningScoutAttack == Attack && State.Options.Num() == 1 &&
+            State.HasAvailableOption(KeepHit) && !State.OpeningScoutGroupCount)) { return false; }
+        const auto FirstSave = State.FixedShootingOffer;
+        if (bBoth)
+        {
+            const FLoopStep Second{K::Save, 320, D, 2, 2, Script.Face};
+            TArray<FString> InvalidSaves{
+                FLoopStep{K::Save, 320, D, 2, 1, Script.Face}.View(*this, Control, true),
+                FLoopStep{K::Save, 320, D - 1, 2, 2, Script.Face}.View(*this, Control, true)};
+            if (D == 8)
+            {
+                TSharedPtr<FJsonObject> Root;
+                Wire::FReadError Error;
+                if (!Wire::ParseObject(Second.View(*this, Control, true), Root, Error)) { return false; }
+                const auto Target = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("unit_display_by_id"))->
+                    GetObjectField(BetaScouts);
+                Target->SetArrayField(TEXT("keywords"), {});
+                Target->SetArrayField(TEXT("faction_keywords"), {});
+                InvalidSaves.Add(DrawJson(Root));
+            }
+            if (!TestTrue(TEXT("The second save must follow the same batch without a premature casualty"),
+                FollowLoop(*this, Control, Client.Get(), KeepHit, Second, InvalidSaves))) { return false; }
+        }
+
+        FString Option = KeepHit;
+        if (D == 6)
+        {
+            const FLoopStep Choice{K::Allocate, 330, D, 2, 1, Script.Face};
+            if (!TestTrue(TEXT("Both healthy defenders remain available only on B's actual allocation request"),
+                FollowLoop(*this, Control, Client.Get(), KeepHit, Choice,
+                    {FLoopStep{K::Allocate, 330, D, 2, 2, Script.Face}.View(*this, Control, true)}) &&
+                State.Options.Num() == 2 && State.HasAvailableOption(Fourth) && State.HasAvailableOption(Fifth) &&
+                LoopHandoff(*this, Control, Client.Get(), false, {K::Allocate, 450, D, 2, 1, Script.Face}) &&
+                NoActions(State) && LoopHandoff(*this, Control, Client.Get(), true, Choice, {}, true) &&
+                State.Options.Num() == 2 && State.OpeningScoutAttack == 1)) { return false; }
+            if (Script.After == 6 && !TestTrue(TEXT("A separate second request is bound to the remaining original die"),
+                FollowLoop(*this, Control, Client.Get(), Fifth, {K::Allocate, 340, D, 2, 2, Script.Face}) &&
+                State.OpeningScoutAttack == 2 && State.Options.Num() == 2)) { return false; }
+            Option = Fourth;
+        }
+        Attempts.Reset();
+        Client->SubmitOption(Fifth, D == 6 ? FirstSave : State.FixedShootingOffer);
+        Client->SubmitOption(PaidHit, State.FixedShootingOffer);
+        if (!TestTrue(TEXT("Never synthesize a forced choice or submit a paid re-roll"), Attempts.IsEmpty())) { return false; }
+
+        const FLoopStep EndB{K::Finished, 350, Script.After};
+        const FLoopStep EndA{K::Finished, 470, Script.After};
+        const auto Done = EndB.View(*this, Control, true);
+        TArray<FString> Invalid{
+            Done.Replace(TEXT("CORE Deep Strike Unit"), TEXT("unsupported shooter")),
+            FLoopStep{K::Finished, 350, D - 1}.View(*this, Control, true),
+            FLoopStep{K::Hit, 350, D, 2}.View(*this, Control, true)};
+        if (Script.After == 10)
+        {
+            TSharedPtr<FJsonObject> Root;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Done, Root, Error)) { return false; }
+            const auto View = Root->GetObjectField(TEXT("projection"));
+            const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+            const auto Target = Units->GetObjectField(BetaScouts);
+            const auto Last = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Fifth);
+            for (const TCHAR* Key : {TEXT("keywords"), TEXT("faction_keywords")})
+            {
+                Target->SetField(Key, Last->TryGetField(Key));
+                Invalid.Add(DrawJson(Root));
+                Target->RemoveField(Key);
+                Invalid.Add(DrawJson(Root));
+                Target->SetArrayField(Key, {});
+            }
+            const auto Keywords = Last->TryGetField(TEXT("keywords"));
+            Last->SetArrayField(TEXT("keywords"), {});
+            Invalid.Add(DrawJson(Root));
+            Last->SetField(TEXT("keywords"), Keywords);
+            Units->GetObjectField(MoveScouts)->SetArrayField(TEXT("faction_keywords"), {});
+            Invalid.Add(DrawJson(Root));
+        }
+        if (D < 8 || !bBoth) { Invalid.Add(FLoopStep{K::Finished, 350, 10}.View(*this, Control, true)); }
+        if (D == 7 && !bBoth) { Invalid.Add(FLoopStep{K::Finished, 350, 9}.View(*this, Control, true)); }
+        if (D == 6 && Script.After == 6) { Invalid.Add(FLoopStep{K::Finished, 350, 8}.View(*this, Control, true)); }
+        if (!TestTrue(TEXT("Recover the final receipt, check all casualties, and stop on the exact Deep Strike inventory"),
+            FollowLoop(*this, Control, Client.Get(), Option, EndB, Invalid, true) && VolleyStop(State, true, EndB) &&
+            LoopHandoff(*this, Control, Client.Get(), false, EndA,
+                {FLoopStep{K::Finished, 470, Script.After == 10 ? 9 : Script.After + 1}.View(*this, Control, false)}) &&
+            VolleyStop(State, false, EndA) &&
+            LoopHandoff(*this, Control, Client.Get(), true, EndB, {}, true) && VolleyStop(State, true, EndB)))
+        { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(MoveDeep);
+        Client->SubmitOption(EndShooting);
+        Client->SubmitOption(KeepHit, FirstSave);
+        if (!TestTrue(TEXT("B cannot act for A or restore a retired save"), Attempts.IsEmpty())) { return false; }
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAutoReopen495Test,
     "Warhammer.LiveCore.Unit.Profile.ScoutAutoReopen495", CreationFlags)
 bool FLiveCoreScoutAutoReopen495Test::RunTest(const FString&)
@@ -11711,7 +11999,9 @@ bool FLiveCoreScoutAutoReopen495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    for (const FLoopStep Step : {FLoopStep{K::Groups, 330, 6, 4}, FLoopStep{K::Hit, 400, 8, 2}})
+    for (const FLoopStep Step : {FLoopStep{K::Groups, 330, 6, 4}, FLoopStep{K::Hit, 400, 8, 2},
+        FLoopStep{K::Hit, 410, 8, 2, 2}, FLoopStep{K::Wound, 420, 8, 2}, FLoopStep{K::Save, 440, 8, 2},
+        FLoopStep{K::Finished, 470, 10}})
     {
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -11719,20 +12009,42 @@ bool FLiveCoreScoutAutoReopen495Test::RunTest(const FString&)
         const auto& State = Client->GetState();
         Client->OpenExistingSession(Endpoint, Control.Id);
         if (!Access::Respond(Client.Get(), 200, Step.Status(Control, false))) { return false; }
-        auto Invalid = Step;
-        ++Invalid.Damage;
-        if (!TestTrue(TEXT("Reject damage beyond the rifles completed at this step"),
-            Access::Respond(Client.Get(), 200, Invalid.View(*this, Control, false)) &&
+        const auto Good = Step.View(*this, Control, false);
+        FString Bad;
+        if (Step.Kind == K::Finished)
+        {
+            TSharedPtr<FJsonObject> Root;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Good, Root, Error)) { return false; }
+            Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("unit_display_by_id"))->
+                GetObjectField(BetaScouts)->SetStringField(TEXT("visible_status"), TEXT("hidden"));
+            Bad = DrawJson(Root);
+        }
+        else
+        {
+            auto Invalid = Step;
+            ++Invalid.Damage;
+            Bad = Invalid.View(*this, Control, false);
+        }
+        if (!TestTrue(TEXT("Reject excessive damage or a missing wiped Scout card"),
+            !Bad.IsEmpty() && Bad != Good && Access::Respond(Client.Get(), 200, Bad) &&
             !State.Error.IsEmpty() && NoActions(State) && !State.BattleTurn)) { return false; }
         Client->Refresh();
-        if (!TestTrue(TEXT("A fresh open cannot prove the last selection or enable either choice"),
-            Access::Respond(Client.Get(), 200, Step.View(*this, Control, false)) && State.Error.IsEmpty() &&
-            State.BattleTurn && NoActions(State) && (Step.Kind == K::Groups ? RemainingChoice(State, false, 2, false) :
-                State.OpeningScoutGroupCount == 0 && State.OpeningScoutHit && State.OpeningScoutAttack == 1 &&
-                State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending))) { return false; }
+        if (!TestTrue(TEXT("A fresh open supplies no rifle, armour or next-shooter action"),
+            Access::Respond(Client.Get(), 200, Good) && State.Error.IsEmpty() && State.BattleTurn && NoActions(State) &&
+            (Step.Kind == K::Groups ? RemainingChoice(State, false, 2, false) :
+                Step.Kind == K::Finished ? VolleyStop(State, false, Step) :
+                !State.OpeningScoutGroupCount && (Step.Kind == K::Hit ?
+                    State.OpeningScoutHit && State.OpeningScoutAttack == Step.Attack &&
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending :
+                    !State.HasOpeningScoutDie() && State.DecisionPresentation == (Step.Kind == K::Save ?
+                        ELiveCoreDecisionPresentation::ScoutArmourPending : ELiveCoreDecisionPresentation::ScoutWoundPending)))))
+        { return false; }
         Client->SubmitOption(PairRifleOne);
         Client->SubmitOption(PairRifleTwo);
         Client->SubmitOption(KeepHit);
+        Client->SubmitOption(MoveDeep);
+        Client->SubmitOption(EndShooting);
         if (!TestTrue(TEXT("No mutations on reopen"),
             !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }))) { return false; }
         Client->Shutdown();

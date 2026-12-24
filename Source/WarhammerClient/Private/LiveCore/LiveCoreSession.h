@@ -1343,7 +1343,7 @@ struct FOutcome
     FString PlacementRequest, PlacementHash, PlacementCursor;
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
-    bool bOpeningNextRifle = false;
+    bool bOpeningRifleAdvance = false;
     bool bOpeningTargetReplacement = false;
     bool bOpeningArmour = false;
     FString AfterDrawDecision;
@@ -1618,8 +1618,10 @@ private:
         TArray<FString> MovementInventory = {};
         // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;
-        // Neither B's pending save nor the unanswered final hit can advance on handoff.
+        // Pin the actor's pending dice and both completed views. A waiting
+        // viewer can advance only after the automatic first hit is answered.
         bool bPinnedRifleDecision = false;
+        bool bWaitingAutomaticHit = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
         // B's consumed first request, only at B's verified second allocation.
         FString FirstAllocationRequest = {};

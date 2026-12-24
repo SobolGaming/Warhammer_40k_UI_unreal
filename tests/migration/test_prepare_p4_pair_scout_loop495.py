@@ -106,7 +106,7 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
 
     # Each new offer reverses the remaining displayed order independently
     # of group_ids. B's order differs from A's throughout.
-    pool = ((1, 3, 0, 4) if deep else (3, 1, 4, 0))[number - 1]
+    pool = ((1, 3, 0, 4, 2) if deep else (3, 1, 4, 0, 2))[number - 1]
     if wrong_group == number:
         pool = 2
     attacks, faces, passed = spec
@@ -126,8 +126,9 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
         body["allocation_context"].update(alive_model_ids=alive, wounded_model_ids=injured,
                                           already_allocated_model_ids=alive if n or allocated else [])
         order = alive[1:] + alive[:1] if not chosen else alive[2:] + alive[:2]
-        if injured:
-            model, = injured
+        forced = injured or (alive if len(alive) == 1 else [])
+        if forced:
+            model, = forced
         else:
             pos = -1 if deep != bool(chosen) else 0
             if wrong_choice == (number, chosen):
@@ -138,7 +139,7 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
                    for m in (order if viewer == B else reversed(order))]
         asked = dict(request_id=alias("request"), actor_id=B, decision_type=probe.ALLOCATE_MODEL,
                      options=options, payload=body)
-        if not injured:
+        if not forced:
             request(asked)
             events.extend(departure)
             departure.clear()
@@ -150,7 +151,7 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
         with patch.dict(first.BASE, {viewer: first.BASE[viewer] + number * 10000 + n * 2000}):
             single = (MISS, WOUND) if index else (WOUND, MISS)
             tail = prior.tail(viewer, source, deep, single, (face,), (passed[n],), MODELS.index(model))
-        events.extend(tail[2]["events"][int(bool(injured)):-2])
+        events.extend(tail[2]["events"][int(bool(forced)):-2])
         if not chosen and events[-1]["event_type"] == "primary_battlefield_departure_recorded":
             departure.append(events.pop())
         after = tail[1]["projection"]

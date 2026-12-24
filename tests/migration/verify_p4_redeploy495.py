@@ -128,6 +128,12 @@ At the fourth prompt choose and resolve one more rifle in the same order.
 Core selects the last group automatically and rolls both hits. Press Enter
 with A's first Command Re-roll for that fifth rifle unanswered.
 
+For P5-SCOUT-LAST495 use --verify-pair-scout-last-scout-first or
+--verify-pair-scout-last-deep-first with the original range receipt.
+Follow the four prompts above. After the fifth prompt resolve the
+automatic rifle with the same declines and allocation order. Press Enter
+at A's next Shooting choice. Leave Deep Strike and End Shooting unanswered.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -272,6 +278,10 @@ PAIR_SCOUT_LOOP_STOPS = {
 PAIR_SCOUT_AUTO_STOPS = {
     "--verify-pair-scout-auto-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
     "--verify-pair-scout-auto-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
+}
+PAIR_SCOUT_LAST_STOPS = {
+    "--verify-pair-scout-last-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
+    "--verify-pair-scout-last-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
 }
 RANGE_START = {
     SCOUT[B]: ((1, 17), (1, 15.2), (1, 13.4), (2.8, 17), (2.8, 15.2)),
@@ -1933,7 +1943,7 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     check_points(view, turn_index(turn) + 1)
     layout = allocation_board(view, old, row) if allocating else view
     poses, groups, first_group = board(layout, moved=True, arrived=number >= 2,
-                                       in_range=kind in (GROUP, HIT_OFFER, ALLOCATE_MODEL))
+                                       in_range=allocating or kind in (GROUP, HIT_OFFER, ALLOCATE_MODEL))
     if after_saves and not allocating:
         cards = view.get("model_display_by_id")
         require(isinstance(cards, dict), "missing Scout model cards")
@@ -2306,10 +2316,14 @@ def kept_scout_die(take, unique, request, scope, state, shot, sequence, index, k
     return (successful, critical, target), roll
 
 
-def remaining_scout_groups(take, turn, issued, result, shot, *, automatic=False):
+def scout_rifle_completed(take, turn, issued, shot):
     completed = dict(turn, attack_phase="shooting", sequence_id=issued["payload"]["sequence_id"],
                      attacking_unit_instance_id=SCOUT[A], model_instance_ids=[shot["attacker_model_instance_id"]])
     require(digest(take("attack_sequence_models_attacked")) == digest(completed), "wrong completed Scout rifle")
+
+
+def remaining_scout_groups(take, turn, issued, result, shot, *, automatic=False):
+    scout_rifle_completed(take, turn, issued, shot)
     following = take("decision_requested")
     check_scout_target(following)
     remaining = {o["option_id"]: o for o in issued["options"] if o["option_id"] != result["selected_option_id"]}
@@ -2338,8 +2352,8 @@ def automatic_scout_group(take, unique, turn, issued, player, view):
     # Its receipt can advance the boundary without changing the first die's anchor.
     phase = dict(turn, phase="shooting")
     scout_pending_departure(take, unique, phase, player)
-    request, _, _, _ = scout_die_offer(take, unique, phase, dice[0], player["catalog_id"], player["authorities"])
-    unique(request["request_id"], "request")
+    request, _, scope, state = scout_die_offer(take, unique, phase, dice[0], player["catalog_id"], player["authorities"])
+    player["automatic"] = issued, result, dice, scope, state
     hit_checks().armour.check_interaction(view["pending_decision"])
     return request, facts
 
@@ -2448,14 +2462,18 @@ def scout_save_batch(take, unique, turn, row, result, attacks, catalog_id, autho
     return None, facts, detail, states
 
 
-def scout_hits(take, unique, issued, result, dice, row, *, keep):
+def scout_hits(take, unique, issued, result, dice, row, *, keep, resume=None):
     shot, = result["payload"]["gathered_group"]["contributions"]
     sequence = issued["payload"]["sequence_id"]
     turn = dict(game_id=issued["payload"]["game_id"], battle_round=1, phase="shooting", active_player_id=A)
     effects, wounds, hit_rolls = [], [], {}
     catalog_id, authorities = row.get("catalog_id"), row.get("authorities", set())
     for index, event in enumerate(dice, 1):
-        request, catalog_id, scope, state = scout_die_offer(take, unique, turn, event, catalog_id, authorities)
+        if resume is not None and index == 1:
+            # The previous page already verified the two dice and this offer.
+            request, scope, state = resume
+        else:
+            request, catalog_id, scope, state = scout_die_offer(take, unique, turn, event, catalog_id, authorities)
         effect, hit_rolls[index] = kept_scout_die(take, unique, request, scope, state, shot, sequence, index, "hit")
         effects.append(effect)
 
@@ -2491,8 +2509,13 @@ def scout_hits(take, unique, issued, result, dice, row, *, keep):
                 row["batch"] = detail, attacks, states
             elif keep == "loop":
                 outcomes["allocations"] = scout_damage_batch(take, unique, turn, row, result, detail, attacks, states)
-        if following is None:
-            # Only AUTO495 continues from a two-group checkpoint.
+        if resume is not None:
+            scout_rifle_completed(take, turn, issued, shot)
+            completion = dict(sequence_id=sequence, attacker_player_id=A, attacking_unit_instance_id=SCOUT[A])
+            require(digest(take("attack_sequence_completed")) == digest(completion), "wrong Scout sequence completion")
+            scout_pending_departure(take, unique, turn, row)
+            following = take("decision_requested")
+        elif following is None:
             automatic = keep == "loop" and len(issued["options"]) == 2
             following = remaining_scout_groups(take, turn, issued, result, shot, automatic=automatic)
             if keep == "loop" and not automatic:
@@ -2589,7 +2612,7 @@ def verify_pair_shooting(saved, route, *, declare, group_position=None, keep=Non
 
 
 def scout_removal(take, turn, shot, step, model, pose, damage_id):
-    removed = take("model_destroyed")
+    event_id, removed = take("model_destroyed", with_id=True)
     point = {axis: pose["position"][axis + "_inches"] for axis in "xyz"}
     placement = dict(army_id=fresh.ARMY[B], player_id=B, unit_instance_id=SCOUT[B], model_instance_id=model,
                      pose=dict(position=point, facing=dict(degrees=pose["facing_degrees"])))
@@ -2606,9 +2629,10 @@ def scout_removal(take, turn, shot, step, model, pose, damage_id):
     require(fields(removed, expected) and fields(origin, dict(destruction_source_kind="attack", attack_kind="ranged",
             attack_context_id=step["attack_context_id"])) and origin["source_weapon_profile"]["profile_id"]
             == shot["weapon_profile_id"], "wrong Scout removal, placement or damage event")
+    return event_id, removed
 
 
-def scout_departure(take, unique, turn, model):
+def scout_departure(take, unique, turn, model, *, wiped=False):
     # Core records a Primary departure even when the unit still has models.
     # Its source and occurrence embed event identities, redacted per viewer.
     receipt = take("primary_battlefield_departure_recorded")
@@ -2618,7 +2642,7 @@ def scout_departure(take, unique, turn, model):
     unique(edge["source_id"], "derived")
     expected = dict(turn, departure_id=key, occurrence_id=edge["occurrence_id"], source_id=edge["source_id"],
                     owner_player_id=B, rules_unit_instance_id=SCOUT[B], component_unit_instance_ids=[SCOUT[B]],
-                    affected_component_unit_instance_ids=[SCOUT[B]], departed_component_unit_instance_ids=[],
+                    affected_component_unit_instance_ids=[SCOUT[B]], departed_component_unit_instance_ids=[SCOUT[B]] if wiped else [],
                     removed_model_instance_ids=[model], removal_kind="destroyed")
     require(re.fullmatch("primary-battlefield-departure:" + fresh.SHA, key)
             and digest(receipt) == digest(dict(turn, primary_battlefield_departure_state=expected)),
@@ -2659,19 +2683,49 @@ def scout_save_result(take, turn, shot, step, group, state, model, pose, left):
         left -= 1
     effect = dict(weapon_profile_id=profile, saving_throw=throw, damage_application=application, feel_no_pain=mitigation)
     require(digest(damage) == digest(dict(step, step="damage", payload=effect)), "unmatched Scout damage")
-    if not left:
-        scout_removal(take, turn, shot, step, model, pose, damage_id)
-    return left, (step["attack_index"] + 1, passed, rule, final, option["target_number"], option["cover_applied"])
+    removal = None if left else scout_removal(take, turn, shot, step, model, pose, damage_id)
+    outcome = step["attack_index"] + 1, passed, rule, final, option["target_number"], option["cover_applied"]
+    return left, outcome, removal
+
+
+def scout_unit_destroyed(take, turn, row, removal, source):
+    event_id, removed = removal
+    receipt = take("primary_unit_destruction_recorded")
+    key = receipt["primary_unit_destruction_state"]["destruction_id"]
+    membership, = [unit for unit in row["turn_start"]["rules_unit_memberships"]
+                   if unit["rules_unit_instance_id"] == SCOUT[B]]
+    component, = membership["component_memberships"]
+    markers = [witness["objective_marker_id"] for witness in component["objective_marker_witnesses"]]
+    attribution = {k: removed[k] for k in ("destroying_player_id", "source_rules_unit_instance_id",
+                   "source_model_instance_id", "attacking_unit_instance_id", "attacking_model_instance_id",
+                   "destruction_provenance")}
+    witness = removed["source_rules_unit_objective_proximity_witness"]
+    expected = dict(turn, destruction_id=key, destroying_player_id=A, destroyed_player_id=B, source_id=source,
+                    destroyed_unit_instance_id=SCOUT[B], source_model_destroyed_event_id=event_id,
+                    destruction_attribution=attribution, source_battlefield_departure_ids=sorted(row["departures"].values()),
+                    source_rules_unit_objective_proximity_witness=witness, unattributed_cause=None, source_mutation_id=None,
+                    started_turn_terrain_feature_ids=component["logical_terrain_area_ids"],
+                    started_turn_objective_marker_ids=markers)
+    require(re.fullmatch("primary-unit-destruction:" + fresh.SHA, key)
+            and row["defenders"].keys() == row["departures"].keys()
+            and fields(witness, dict(rules_unit_instance_id=SCOUT[A], component_unit_instance_ids=[SCOUT[A]]))
+            and digest(receipt) == digest(dict(turn, source_model_destroyed_event_id=event_id,
+                                                primary_unit_destruction_state=expected)),
+            "wrong Scout unit destruction evidence")
 
 
 def scout_pending_departure(take, unique, turn, row):
     if "casualty" in row:
-        model = row.pop("casualty")
-        edge = scout_departure(take, unique, turn, model)
+        removal = row.pop("casualty")
+        model = removal[1]["model_instance_id"]
+        wiped = not any(row["defenders"].values())
+        edge = scout_departure(take, unique, turn, model, wiped=wiped)
         departures = row.setdefault("departures", {})
         require(model not in departures and edge["departure_id"] not in departures.values(),
                 "repeated Scout departure")
         departures[model] = edge["departure_id"]
+        if wiped:
+            scout_unit_destroyed(take, turn, row, removal, edge["source_id"])
 
 
 def scout_damage_batch(take, unique, turn, row, result, detail, attacks, states):
@@ -2681,10 +2735,10 @@ def scout_damage_batch(take, unique, turn, row, result, detail, attacks, states)
     resolved = []
     for index in sorted(states, key=lambda i: (states[i]["current_total"], i)):
         context = scout_damage_context(row)
-        injured = context["wounded_model_ids"]
-        if injured:
-            require(len(injured) == 1, "ambiguous wounded Scout")
-            model, = injured
+        legal = context["wounded_model_ids"] or context["alive_model_ids"]
+        require(legal and len(context["wounded_model_ids"]) <= 1, "ambiguous Scout allocation")
+        if len(legal) == 1:
+            model, = legal
         else:
             # B's first explicit choice may follow an automatic casualty.
             # Retain the original batch and recheck the live choice separately.
@@ -2696,16 +2750,16 @@ def scout_damage_batch(take, unique, turn, row, result, detail, attacks, states)
             position = -1 if position == 0 else 0
         step = dict(sequence_id=sequence, pool_index=pool, attack_index=index - 1,
                     attack_context_id=f"{sequence}:pool-{pool + 1:03d}:attack-{index:03d}")
-        left, outcome = scout_save_result(take, turn, shot, step, detail["allocation_group"], states[index],
-                                          model, row["poses"][model], row["defenders"][model])
+        left, outcome, removal = scout_save_result(take, turn, shot, step, detail["allocation_group"], states[index],
+                                                   model, row["poses"][model], row["defenders"][model])
         row["defenders"][model] = left
         row["allocated"] = True
-        resolved.append(dict(model=model, chosen=not injured, outcome=outcome, remaining=left))
+        resolved.append(dict(model=model, chosen=len(legal) > 1, outcome=outcome, remaining=left))
         if not left:
             # An allocation answer returns to the lifecycle before the next
             # rifle. A wholly automatic loss during the save decline reaches
             # the next request first, then the lifecycle records the departure.
-            row["casualty"] = model
+            row["casualty"] = removal
             if any(item["chosen"] for item in resolved):
                 scout_pending_departure(take, unique, turn, row)
     return resolved
@@ -2733,7 +2787,7 @@ def scout_allocation_history(take, unique, turn, old, position):
         # model without a second player choice, even when that die succeeds.
         step = dict(sequence_id=sequence, pool_index=pool, attack_index=index - 1,
                     attack_context_id=f"{sequence}:pool-{pool + 1:03d}:attack-{index:03d}")
-        left, outcome = scout_save_result(take, turn, shot, step, group, states[index], model, old["poses"][model], left)
+        left, outcome, _ = scout_save_result(take, turn, shot, step, group, states[index], model, old["poses"][model], left)
         if not left:
             scout_departure(take, unique, turn, model)
         resolved.append(outcome)
@@ -2828,7 +2882,12 @@ def verify_pair_scout_auto(saved, mode):
     return verify_scout_rifles(saved, *PAIR_SCOUT_AUTO_STOPS[mode], automatic=True)
 
 
-def verify_scout_rifles(saved, route, position, *, automatic):
+def verify_pair_scout_last(saved, mode):
+    require(mode in PAIR_SCOUT_LAST_STOPS, "wrong last Scout rifle mode")
+    return verify_scout_rifles(saved, *PAIR_SCOUT_LAST_STOPS[mode], automatic=True, complete=True)
+
+
+def verify_scout_rifles(saved, route, position, *, automatic, complete=False):
     checkpoints = {}
     # Consume both prefixes before any rifle, while both original cursors
     # are still valid. Each later delta spans just one resolved rifle.
@@ -2837,40 +2896,56 @@ def verify_scout_rifles(saved, route, position, *, automatic):
     turn = dict(game_id=session.removeprefix("session-"), active_player_id=A, battle_round=1)
     players, anchors = {}, {}
     for viewer, (row, _) in checkpoints.items():
-        players[viewer] = dict(viewer=viewer, position=position, poses=row["poses"], defenders=row["wounds"].copy())
+        players[viewer] = dict(viewer=viewer, position=position, poses=row["poses"], defenders=row["wounds"].copy(),
+                               turn_start=row["turn"][0])
         anchors[viewer] = {(key, point[key]) for point in (saved["baseline"][viewer], row)
                            for key in ("cursor", "projection")}
     side, opposite = ("first", "last") if position == 0 else ("last", "first")
     shots = []
-    for remaining in ((4, 3, 2, 1) if automatic else (4, 3, 2)):
-        last = remaining == 1
-        stop = ("Core selects the fifth rifle automatically. Press Enter with A's first hit re-roll unanswered."
-                if last else f"Press Enter with A's {remaining} remaining groups unanswered.")
-        print(f"Both views checked. As A choose the {side} displayed rifle. Decline every Command Re-roll for this rifle. "
+    checkpoints_left = (4, 3, 2, 1, 0) if complete else (4, 3, 2, 1) if automatic else (4, 3, 2)
+    for remaining in checkpoints_left:
+        final = remaining == 0
+        stop = f"Press Enter with A's {remaining} remaining groups unanswered."
+        action = f"As A choose the {side} displayed rifle."
+        if remaining == 1:
+            stop = "Core selects the fifth rifle automatically. Press Enter with A's first hit re-roll unanswered."
+        if final:
+            action = "Resolve the automatic fifth rifle."
+            stop = "Press Enter with A's Deep Strike or End Shooting choice unanswered."
+        print(f"Both views checked. {action} Decline every Command Re-roll for this rifle. "
               f"If asked, B chooses the {side} displayed Scout, then the {opposite} if asked again for this rifle. "
               f"{stop}", flush=True)
         require(input() == "", "expected an empty line at the checkpoint")
         observed = {}
         for viewer in PLAYERS:
             old, seen = checkpoints[viewer]
-            row, _ = pair_end_snapshot(session, old, turn, HIT_OFFER if last else GROUP, route[0], allocating=True)
+            kind = SHOOTING if final else HIT_OFFER if remaining == 1 else GROUP
+            row, _ = pair_end_snapshot(session, old, turn, kind, route[0], allocating=True, scouts_complete=final)
             anchor = {(key, row[key]) for key in ("cursor", "projection")}
             require(row["limits"] == old["limits"] and anchors[viewer].isdisjoint(anchor),
                     "repeated or changed player checkpoint")
             lengths = range(1, min(128, *row["limits"].values()) + 1)
             stream, take, unique = viewer_stream(session, old, row, lengths, seen=seen)
             player = players[viewer]
-            following, observed[viewer] = scout_group(take, unique, old["request"], player, position, keep="loop")
-            require(row["wounds"] == player["defenders"], "Scout wounds disagree with damage")
-            require(len(following["options"]) == remaining, "wrong number of remaining rifle groups")
-            if last:
-                following, observed[viewer]["automatic"] = automatic_scout_group(
-                    take, unique, turn, following, player, row["hit_view"])
+            if final:
+                issued, result, dice, scope, state = player.pop("automatic")
+                following, outcomes = scout_hits(take, unique, issued, result, dice, player, keep="loop",
+                                                  resume=(old["request"], scope, state))
+                observed[viewer] = dict(player["fifth"], **outcomes)
+                unique(following["request_id"], "request")
             else:
+                following, observed[viewer] = scout_group(take, unique, old["request"], player, position, keep="loop")
+                require(len(following["options"]) == remaining, "wrong number of remaining rifle groups")
+                if remaining == 1:
+                    following, player["fifth"] = automatic_scout_group(
+                        take, unique, turn, following, player, row["hit_view"])
+                    observed[viewer]["automatic"] = player["fifth"]
                 # Consume the next alias only with its answer on the next page.
                 require(following["request_id"] not in seen, "repeated viewer alias")
+            require(row["wounds"] == player["defenders"], "Scout wounds disagree with damage")
             require(digest(following) == digest(row["request"]) and next(stream, None) is None,
-                    "wrong or answered fifth rifle hit" if last else "wrong or answered remaining rifle groups")
+                    "wrong or answered Deep Strike Shooting choice" if final else
+                    "wrong or answered fifth rifle hit" if remaining == 1 else "wrong or answered remaining rifle groups")
             anchors[viewer].update(anchor)
             checkpoints[viewer] = row, seen
         require(observed[A] == observed[B], "players disagree on Scout rifle, dice, allocations or damage")
@@ -3374,7 +3449,7 @@ def run(argv):
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
-                 *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS)
+                 *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -3416,19 +3491,25 @@ def run(argv):
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
                 return
-            if argv[0] in PAIR_SCOUT_LOOP_STOPS or argv[0] in PAIR_SCOUT_AUTO_STOPS:
-                automatic = argv[0] in PAIR_SCOUT_AUTO_STOPS
-                verifier = verify_pair_scout_auto if automatic else verify_pair_scout_loop
-                stops = PAIR_SCOUT_AUTO_STOPS if automatic else PAIR_SCOUT_LOOP_STOPS
+            if argv[0] in (*PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS):
+                if argv[0] in PAIR_SCOUT_LAST_STOPS:
+                    verifier, stops = verify_pair_scout_last, PAIR_SCOUT_LAST_STOPS
+                    stop = ("Core selected the fifth rifle automatically. All ten hit dice kept. "
+                            "A's Deep Strike or End Shooting choice unanswered.")
+                elif argv[0] in PAIR_SCOUT_AUTO_STOPS:
+                    verifier, stops = verify_pair_scout_auto, PAIR_SCOUT_AUTO_STOPS
+                    stop = ("Core selected the fifth rifle automatically and rolled both hits. "
+                            "A's first hit re-roll unanswered.")
+                else:
+                    verifier, stops = verify_pair_scout_loop, PAIR_SCOUT_LOOP_STOPS
+                    stop = "A's two remaining groups unanswered."
                 shots = verifier(json.loads(path.read_bytes()), argv[0])
                 allocations = [item for shot in shots for item in shot["allocations"]]
                 selected = sum(item["chosen"] for item in allocations)
                 destroyed = sum(item["remaining"] == 0 for item in allocations)
                 declines = sum(2 + len(shot["wounds"]) + len(shot["saves"]) for shot in shots)
                 side = "first" if stops[argv[0]][1] == 0 else "last"
-                count = "four" if automatic else "three"
-                stop = ("Core selected the fifth rifle automatically and rolled both hits. A's first hit re-roll unanswered."
-                        if automatic else "A's two remaining groups unanswered.")
+                count = "three" if stops is PAIR_SCOUT_LOOP_STOPS else "four"
                 print(f"PASS - both histories confirm five Normal rifles. A chose the {side} displayed group "
                       f"{count} times. The players declined {declines} Command Re-rolls for free. B made {selected} "
                       f"allocation choice{'s' if selected != 1 else ''}. Core handled {len(allocations) - selected} automatically. "
