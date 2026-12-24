@@ -6933,6 +6933,13 @@ bool PaidSnapEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
         PaidSnapUse(Projection, Command, TEXT("player-a"), TEXT("army-alpha:scout-redeploy-unit"));
 }
 
+static bool StandardScoutKeywords(const TSharedPtr<FJsonObject>& Card)
+{
+    return ExactStrings(Card, TEXT("keywords"), {TEXT("BATTLELINE"), TEXT("CORE INTERCESSOR-LIKE INFANTRY"),
+        TEXT("INFANTRY"), TEXT("REDEPLOY"), TEXT("SCOUTS")}) &&
+        ExactStrings(Card, TEXT("faction_keywords"), {TEXT("CORE MARINES")});
+}
+
 // The other units may be on the battlefield or in reserve. Bind only
 // the two participating squads to their placed models and public cards.
 bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
@@ -6968,12 +6975,6 @@ bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TShar
         // Standard 49.5.0 uses one public Scout profile. Check it independently
         // for each viewer, including a fresh open without an allocation receipt.
         // Core aggregates the unit lists from survivors only.
-        const auto StandardScoutKeywords = [](const TSharedPtr<FJsonObject>& Card)
-        {
-            return ExactStrings(Card, TEXT("keywords"), {TEXT("BATTLELINE"), TEXT("CORE INTERCESSOR-LIKE INFANTRY"),
-                TEXT("INFANTRY"), TEXT("REDEPLOY"), TEXT("SCOUTS")}) &&
-                ExactStrings(Card, TEXT("faction_keywords"), {TEXT("CORE MARINES")});
-        };
         if (bVolleyComplete && BetaCount && !StandardScoutKeywords(Object(Cards, *TargetId))) { return false; }
         // Without a token the ordinary placed-unit pass did not visit this
         // card. Check its complete visible membership in both directions.
@@ -15282,6 +15283,24 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
     return true;
 }
 
+// A fresh snapshot can look intact if a display field was omitted. Require
+// both Scout profiles at placement and the immediate reaction. This route
+// permits damage to B only. A's five Scouts have taken no attacks.
+static bool ArrivalScoutEvidence(const FObject& View, const FObject& Models, const FLiveCoreState& State)
+{
+    constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
+    if (!InPhaseScoutEvidence(View, Models, State, Scouts, true, 3, true) ||
+        !StandardScoutKeywords(Object(Object(View, TEXT("unit_display_by_id")), Alpha))) { return false; }
+    const auto Details = Object(View, TEXT("model_display_by_id"));
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.PlacedUnitId, Alpha)) { continue; }
+        if (!Model.Wounds || Model.Wounds->Starting != 2 || Model.Wounds->Remaining != 2 ||
+            !StandardScoutKeywords(Object(Details, *Model.Id))) { return false; }
+    }
+    return true;
+}
+
 // Ordinary Ingress is an unpaid Movement action. Core issues the placement
 // separately, with the selecting action and result in this viewer's namespace.
 static bool OpeningArrival(const FObject& View, const FObject& Request, const FObject& Models, const FObject& Board,
@@ -15291,7 +15310,8 @@ static bool OpeningArrival(const FObject& View, const FObject& Request, const FO
     const auto Context = Object(Proposal, TEXT("context"));
     const auto UI = Object(Request, TEXT("interaction"));
     const auto Variant = LiveCoreAttackOutcome::OnlyObject(UI, TEXT("submission_variants"));
-    if (!String(Request, TEXT("actor_id"), Delivery->Actor) || !Exact(Delivery->Actor, TEXT("player-a")) ||
+    if (!ArrivalScoutEvidence(View, Models, State) ||
+        !String(Request, TEXT("actor_id"), Delivery->Actor) || !Exact(Delivery->Actor, TEXT("player-a")) ||
         !IsString(LiveCoreAttackOutcome::OnlyObject(Request, TEXT("options")), TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Object(UI, TEXT("display_hints")), TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
@@ -17569,7 +17589,8 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
     {
         // At the arrival reaction, missing Scout details cannot establish
         // the intact Fixed route and unlock a decline for B.
-        if (Round == 2 && !bTurnB && !Delivery->bAfterScoutShooting && !IntactDefendingScouts(State)) { return false; }
+        if (Round == 2 && !bTurnB && (!ArrivalScoutEvidence(View, Models, State) ||
+            (!Delivery->bAfterScoutShooting && !IntactDefendingScouts(State)))) { return false; }
         return Exact(Decision, Overwatch) && OpeningReaction(View, Request, State, Delivery);
     }
     if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("actor_id"), *Owner)) { return false; }

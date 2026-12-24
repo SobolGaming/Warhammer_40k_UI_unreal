@@ -14500,6 +14500,49 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
             if (!Attempts.IsEmpty()) { return false; }
         }
     }
+    if (!Selected.Damage && !bRetry)
+    {
+        // No local command history distinguishes an intact battle from a
+        // volley with no injury. Prove both Scout profiles before enabling
+        // the ordinary placement or decline, even if the token counts match.
+        for (const auto Step : {S::Place, S::Reaction})
+        {
+            const bool bB = Step == S::Reaction;
+            const auto Body = Projection(Step, bB, 0);
+            const auto CheckOpen = [&](const FString& Snapshot, bool bComplete)
+            {
+                TArray<FOpenRequestAttempt> Reads;
+                const auto Opened = MakeShared<FLiveCoreSession>(Selection);
+                Access::HoldRequests(Opened.Get(), Reads);
+                Opened->OpenExistingSession(Endpoint, Control.Id, bB ? TEXT("player-b") : TEXT("player-a"));
+                const auto& Fresh = Opened->GetState();
+                const bool bRead = Access::Respond(Opened.Get(), 200, Status(Step, bB)) &&
+                    Access::Respond(Opened.Get(), 200, Snapshot);
+                const bool bMatches = bRead && (bComplete ?
+                    Fresh.Error.IsEmpty() && (bB ? Fresh.Overwatch && Fresh.CurrentDecline() == Fresh.Overwatch :
+                        Fresh.Deployment && Fresh.Deployment->IsStrategicReserves()) :
+                    !Fresh.Error.IsEmpty() && NoActions(Fresh) && !Fresh.Deployment && !Fresh.CurrentDecline());
+                Opened->Shutdown();
+                return bMatches;
+            };
+            if (!Test.TestTrue(TEXT("An intact fresh board preserves its original Fixed action"),
+                CheckOpen(Body, true))) { return false; }
+            for (const auto* Unit : {MoveScouts, BetaScouts})
+            for (const auto* Key : {TEXT("wounds_remaining"), TEXT("starting_wounds"), TEXT("datasheet_id"),
+                TEXT("keywords"), TEXT("faction_keywords")})
+            {
+                TSharedPtr<FJsonObject> Root;
+                if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+                const auto Cards = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"));
+                const auto Detail = Cards->GetObjectField(FString(Unit) + TEXT(":1"));
+                if (!Detail->HasField(Key)) { return false; }
+                Detail->RemoveField(Key);
+                if (!Test.TestTrue(FString::Printf(TEXT("Fresh %s rejects %s without %s"),
+                    bB ? TEXT("reaction") : TEXT("placement"), Unit, Key),
+                    CheckOpen(DrawJson(Root), false))) { return false; }
+            }
+        }
+    }
     if (Selected.Damage)
     {
         // Open the initial and corrected placement without the local Ingress
