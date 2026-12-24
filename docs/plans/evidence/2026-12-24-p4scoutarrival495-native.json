@@ -1,0 +1,397 @@
+{
+  "dateUtc": "2026-12-24",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2f81c13a18963037d0bc03ab2fcd3c8caa8256d0",
+  "criteria": "d282c37dfd8a964b6d9e9d4510647b9ef31b6a2c",
+  "runtimeSource": "cd71569cde40e7876fd398b2925661e58047c820",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1019126534,
+    "executableSha256": "8bb179269a26f143e2f06ee144b849e170985901c188f35466bd62281a292ab7",
+    "inventory": {
+      "privatePath": ".local/development/p4scoutarrival495-outside-copy.json",
+      "sha256": "4a1708a2fd11f019fa7ca928a76e48f4bcbbc186d34cedcd48970176d3ecac01"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scoutarrival495-package-result.json",
+      "sha256": "c198513d6a04b2af814369bd86bac08d54b3ece2db17969b3b7a628049a71b36"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261224T160429Z-0057dc39/uat-stdout.log",
+      "sha256": "c5436d6fd0bd1d70f2184cbd9123509f7dede5dba4daecf23acedcd6cbfe3a52"
+    },
+    "startedUtc": "2026-12-24T16:04:29.4616987Z",
+    "finishedUtc": "2026-12-24T16:06:04.2283872Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 46,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4scoutarrival495-offline.json",
+    "sha256": "763fde804f7d29798b3e475b635eb5e287a900f7a17c7f67734004c32aa6207f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261224T161139Z-e1b3da790ba54d8fbe5fe25e9d655e83/result.json",
+        "sha256": "e8443d05c78dc8ef4c3efe2a40c0fde3e14406798abf21b97c23a575a35cba41"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261224T161156Z-bfc0e4d040ae40c3b19c8b3c2d44a7d6/result.json",
+        "sha256": "0af0a5cc7d46b5581807f6bef76391f7ce56476fa99198b6f4c59d80d500a183"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T161157Z-e008557e578f4b02b8ffcc7354673794/receipt.json",
+        "sha256": "301ec6c33f8748706208fb7ebd377221670de1f1945f1db2f0d90d6066e4d339"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 468,
+      "report": {
+        "privatePath": ".local/development/p4scoutarrival495-unit-20261224T160608Z/result.json",
+        "sha256": "317ca140d1738f299bda66b5a6154cb06ecc169ae86c2a16f141a7b13b217790"
+      },
+      "log": {
+        "privatePath": ".local/development/p4scoutarrival495-unit-20261224T160608Z/native.log",
+        "sha256": "9eb52c34589190c1bc34bb648f75bcc5101c1bbc32755c3a1ed3e65e6d5ad615"
+      },
+      "isolation": "Home Screen disabled for this Editor test process only with -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0. No warning filter."
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261224T161252Z-1ba6b716587243b19ea7bdc03c189466/result.json",
+        "sha256": "5823bd98872af8d43c5f5a7a3353056a9dcec5427cb880902de0be1a79e62368"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4scoutarrival495-attach-result.json",
+        "sha256": "3b2ded84ec1cc7f952346822242c9534ec4dae5afdec979b9bce22e04b983359"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T161241Z-47b6739db22c49a78e26ffb3fc67a34c/receipt.json",
+        "sha256": "d2689cefbf30fba872b383f061a545a1b58c180e7f689c37add5245697237147"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261224T161349Z-12cd725f1c4b422d9af0a04975dd03b8/result.json",
+        "sha256": "f0bd9234de23ed1b38e0c745a9aebb45bbd52126d2ff18e12abd4fae5817ebcc"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T161350Z-e1398e85263c4013a3079b486c845fdc/receipt.json",
+        "sha256": "eb1edd240168bd4cb9e6c676845472e14b783dc53fd845fe6d237e71d8bb34a3"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261224T161313Z-4e20cfd072644995ba8e0357614cc456/result.json",
+        "sha256": "1da54840235847fcbb39d44d812eae7a6a816cc7f5b719709147feea71d3c545"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T161313Z-89fbab7a3b024db29892740c058b906b/receipt.json",
+        "sha256": "41117d51268f98dfd7aad6d7050f1f161d4ea09486311a3cb236511ada00a1cb"
+      }
+    },
+    "PairScoutArrivalDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scoutarrival495-pairdeep.json",
+        "sha256": "6f630bfc93b08d34e6d3393f35b4694e5ce68f5161deda4c41f9d4a147369349"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-4c91625b986a4f549ca233413aa55485/report/index.json",
+        "sha256": "1359badf3bdaac0a7e7c5192e41f75af8a71fb7a395d7b0e0fd87a3d20d7b5d6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T161430Z-1793cabe5d3d48d1abb8107ae45a2644/receipt.json",
+        "sha256": "9a4a837da2e564cc5a4e8837bd23c338026df8b3d48e50b735a2f77f94056dd3"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-4c91625b986a4f549ca233413aa55485/editor.log",
+        "sha256": "a10d41af091153fd1df6d2b532285d126201efb20a64f2264e8e97e87d71a1c2"
+      },
+      "allocated": 0,
+      "automatic": 0,
+      "destroyed": 0,
+      "wounded": 0,
+      "savesKept": 0,
+      "woundsKept": 4,
+      "defended": 0,
+      "unanswered": "fire-overwatch-b-unanswered",
+      "outcome": "P4-SCOUT-ARRIVAL495 order=deep-first moved=5 holds=deep,vehicle declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=last attacks=10 hits-kept=10 wounds-kept=4 saves-kept=0 allocations=0 automatic=0 defended-rifles=0 deep=normal deep-attacks=0 shooting-ends=1 skipped=b-scouts b-selected=scouts holds-b=scouts survivors=5 accepted=58 next=fire-overwatch-b-unanswered round-two-holds=scouts,deep vehicle=arrived rejected-arrival=1 round=2 turn=A actor=B placed=14 reserve=0 destroyed=0 wounded=0 cp-each=3 vp-each=0 commands=60 player-posts=61 handoffs=122 projection-reads=353",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261224T161430Z-1793cabe5d3d48d1abb8107ae45a2644/stderr.log",
+        "sha256": "904babcb62c36696b756649361e7e1f49de0d781fa49f1e742f6e53536ef0f16"
+      },
+      "post200": 59,
+      "post201": 1,
+      "post422": 3
+    },
+    "PairScoutArrivalScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scoutarrival495-pairscout.json",
+        "sha256": "b482ecdca6a49ce5a40bebfc6b088ff4fc4508e4ac82af2582894c6105dc43ec"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-80c140b4d370415ba5183c8bc9556c2a/report/index.json",
+        "sha256": "4ad5f38f3543e9924341f06d14c2bd00cd0d3980f7ea28a7ac7ae3bca47d0fe2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T162639Z-a1e0cb075712435cb8ab1f0815138920/receipt.json",
+        "sha256": "98062d7ae7f1d32acbe94e08c4838d64cd625f1c843283cd96377f62a2f0d4d9"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-80c140b4d370415ba5183c8bc9556c2a/editor.log",
+        "sha256": "36d924d45a20911430771a682e93b0d158130e1622f751b86974fd2b7c657edf"
+      },
+      "allocated": 1,
+      "automatic": 0,
+      "destroyed": 0,
+      "wounded": 0,
+      "savesKept": 1,
+      "woundsKept": 5,
+      "defended": 1,
+      "unanswered": "fire-overwatch-b-unanswered",
+      "outcome": "P4-SCOUT-ARRIVAL495 order=scout-first moved=5 holds=vehicle,deep declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=first attacks=10 hits-kept=10 wounds-kept=5 saves-kept=1 allocations=1 automatic=0 defended-rifles=1 deep=normal deep-attacks=0 shooting-ends=1 skipped=b-scouts b-selected=scouts holds-b=scouts survivors=5 accepted=59 next=fire-overwatch-b-unanswered round-two-holds=scouts,deep vehicle=arrived rejected-arrival=0 round=2 turn=A actor=B placed=14 reserve=0 destroyed=0 wounded=0 cp-each=3 vp-each=0 commands=60 player-posts=61 handoffs=124 projection-reads=357",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261224T162639Z-a1e0cb075712435cb8ab1f0815138920/stderr.log",
+        "sha256": "9598871ba77f20865b5cd1fb17dac7e5de2cfe0824eb04adc3c0bf5443444749"
+      },
+      "post200": 60,
+      "post201": 1,
+      "post422": 2
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scoutarrival495-fixedscout.json",
+        "sha256": "94924fbdeb358c6d665194ebade812c50a57522352cc95edb2007cf0419bf980"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-896898627da24021b3341571b503e745/report/index.json",
+        "sha256": "e68d9f15b01526666005d309a18e9798129bb3155b06a90b7e214c70722252f0"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T162408Z-394a1e0fb2b34850814a65b636bed30c/receipt.json",
+        "sha256": "265b843fdd8d48b51d60c10abccf7adf14bb76872e85c9784dec18b229dc4ffd"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-896898627da24021b3341571b503e745/editor.log",
+        "sha256": "4e32c0ccc87956c268f28e99192e38e9ffe54fd24178da13493694c7dce840e6"
+      },
+      "next": "public-tempting-target-a",
+      "outcome": "P5-KEEP495 player=B order=scout-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=2 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261224T162408Z-394a1e0fb2b34850814a65b636bed30c/stderr.log",
+        "sha256": "755e9581602b89d7505f4dd6980f08ed2b32906e52dca20c0680f5337610a983"
+      },
+      "post200": 27,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scoutarrival495-drawadeep.json",
+        "sha256": "a0147887f0048837c93616491fef893a39db4b7d588aac5270e896dbda24309e"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-702d5002884048429e4d486df16e2735/report/index.json",
+        "sha256": "4b5ddec631f97ccf7c978549e95f74b11d21ca85e09d599eeeb151f5f53ca1b2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261224T163438Z-3c46b2cebf4e4b5da191a48c9b7b55a9/receipt.json",
+        "sha256": "5c83dcde129e7a635bfc7ebae3ceeaf904f889267d31e78bd50e9bfd38efc20c"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-702d5002884048429e4d486df16e2735/editor.log",
+        "sha256": "3c657ec6235f9827f895f6b9c57015539bae1bb576b6276cfe7672248ba2bc03"
+      },
+      "next": "public-new-orders-a",
+      "outcome": "P5-KEEP495 player=A order=deep-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "movement": "P4-TACTICAL-HOLDS495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261224T163438Z-3c46b2cebf4e4b5da191a48c9b7b55a9/stderr.log",
+        "sha256": "e22d5f14f8ca95fd11eb1b93e1f5bfb5f6f58e9c50b8ef10603ee58dc6621070"
+      },
+      "post200": 24,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1682,
+    "report": {
+      "privatePath": ".local/development/p4scoutarrival495-verifier.json",
+      "sha256": "75ba87572bec113dc7130171fb16e495bd59dfb0f29591731e6b6331a272526c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2469,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4scoutarrival495-code.md",
+      "sha256": "024b1d703df73a6e721d764a78600f3ab788a4baa5c043013df6eb008b69ff85"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4scoutarrival495-req.md",
+      "sha256": "2f2f3162d3815db6196ec4533233f128391029ab76708c22c8ff43416e10ffa6"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-scout-arrival-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with both players on Fixed missions on Core 49.5.0. The Overwatch response on this route, a return volley, paid reactions, earlier intervening choices and native Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261224T161157Z-e008557e578f4b02b8ffcc7354673794/stderr.log",
+        "sha256": "ae2459a427d2b09e6197c682132a0649e2b8a2f8d4327efb1b73bb180b425fb1"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261224T161241Z-47b6739db22c49a78e26ffb3fc67a34c/stderr.log",
+        "sha256": "33fd7762775c3669fd2c885aeaf95ec7cca60022573d18859367c1b28af75d0b"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261224T161350Z-e1398e85263c4013a3079b486c845fdc/stderr.log",
+        "sha256": "0c28e0ea781768e8a3ec7fc02d758d4cea5e16c6d9cde0792c62a9367e73267f"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261224T161313Z-89fbab7a3b024db29892740c058b906b/stderr.log",
+        "sha256": "f863fa80c5caf6407a6d2e138554a05faa2f11817121fa776a209fc620f7d891"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Degrees in LiveCoreSession.cpp, X in LiveCoreSession.cpp, Y in LiveCoreSession.cpp, Z in LiveCoreSession.cpp.",
+  "superseded": {
+    "source": "cd3710ed4733ce3bfe24a3f982d123bf46a48bae",
+    "code": {
+      "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-code.md",
+      "sha256": "fe3876e61a0eb823a72a9de89e128eced50095611f2611c969b7d917bbc64244"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-req.md",
+      "sha256": "f085085d61a7a7975f7428283028434c3691dc9c413d73fc08e21e2f503f3edd"
+    },
+    "result": "CHANGES_REQUESTED. Missing Scout health or profile fields on fresh, apparently intact boards could unlock placement or a reaction. The first package, offline, Unit, Camera and Resources checks passed. Stopped before live gameplay. No automated credit carried over.",
+    "priorChecks": [
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-package-result.json",
+        "sha256": "31f53b42564713e5229233fd50d3e2c7b2e2aebacf47acb2202f22ba339aacdc"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-verifier.json",
+        "sha256": "101ea5c20e9654f92a3c3293096e78c5ce9163537065fe6bdd90eca3ed700db1"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-unit-summary.json",
+        "sha256": "85fc8595374429a5779add5c26026a5eb0d6bbe041aeba5fde5158105c0f81df"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-resource-result.json",
+        "sha256": "afd77bcb3c898b676a78a48fa1155e0073e08c377e69558f9ffc381bdafc8ebe"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-cd3710e/p4scoutarrival495-offline.json",
+        "sha256": "57e16d558c5bcbf070ee5d58ee85342f0479609c45a92734501eb9ca65ea19b6"
+      }
+    ],
+    "failure": {
+      "privatePath": ".local/development/arrival229-check-20261224T155224Z/report/index.json",
+      "sha256": "d1afa92ea1b9227ff0a718b75546c5e6691531ca355af77f8dd6014f734a5b4d"
+    },
+    "focusedRetestBeforeCommit": {
+      "privatePath": ".local/development/arrival229-check-20261224T155331Z/report/index.json",
+      "sha256": "9ea0f6f2df2db364e4fd205276b5228d1e147ee343e605aa02fd012657bfbef4"
+    }
+  },
+  "profileIdRepair": {
+    "source": "92c8a402913b1cb7a413e224a6f982c909a13f26",
+    "code": {
+      "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-code.md",
+      "sha256": "33a739185570b5add0988129b492dfc63f8626ac8dc0752dbae701ddad7db085"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-req.md",
+      "sha256": "33f3a66e5e27e1c10db0202df920e1ff050e8d3fdd2725720a2f4f4313167d21"
+    },
+    "result": "CHANGES_REQUESTED. The requirements review passed. The code reviewer found missing profile IDs could still unlock actions. Two regression tests failed on an intact and a damaged board. The package, offline, Unit, Camera and Resources checks passed. Stopped before live gameplay. No automated credit carried over.",
+    "priorChecks": [
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-package-result.json",
+        "sha256": "a8e875f88adb64986c05edf24fcf5bdf19572122ae3637809ab9ae6d249b22b4"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-verifier.json",
+        "sha256": "ac673de89060db7c28d90ccec7724726666c9d427d84662f8fcc24718f0bd35d"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-unit-summary.json",
+        "sha256": "990dcfce40229c51fc3ffb121d0f69c0c6066e752bb6a622d7e4c4b54759db0a"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-resource-result.json",
+        "sha256": "a62a1e927a7e4b1d8b43ce5616af75bab85ca9b4333c9ddf48b38113e6907c07"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-initial-92c8a40/p4scoutarrival495-offline.json",
+        "sha256": "9a9aeb7194833b1c82b2395b5c7c0f0c8b62e3e1212ee764dd36cdfe07c460b9"
+      }
+    ],
+    "failure": {
+      "privatePath": ".local/development/arrival229-check-20261224T160217Z/report/index.json",
+      "sha256": "0c410dc497f915387c10c8cc7788cbb43d46806769377bc4c339307053f8137b"
+    },
+    "focusedRetestBeforeCommit": {
+      "privatePath": ".local/development/arrival229-check-20261224T160319Z/report/index.json",
+      "sha256": "c8b6146f869c40f27231bb997a68ba631df3d6daf94edaa0df48f92658d467d1"
+    }
+  }
+}
