@@ -287,6 +287,7 @@ struct FLiveCoreRapidCheckpoint;
 struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
 struct FLiveCoreOpeningRifle;
+struct FLiveCoreRifleHistory;
 
 // Retained only within one authenticated viewer's history. Never a playable offer.
 struct FLiveCoreOpeningHandHistory
@@ -1029,6 +1030,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutWoundPending,
     ScoutArmourPending,
     ScoutAllocationPending,
+    ScoutTargetReplacementPending,
     ScoutGroupsRemaining,
     DeepShooterPending,
     OpeningNewOrders,
@@ -1272,9 +1274,9 @@ struct FLiveCoreState
     TOptional<int32> OpeningScoutWound;
     TOptional<int32> OpeningScoutSave;
     int32 OpeningScoutAttack = 0;
-    // A destroyed Scout remains on Core's public card, never as a token.
-    FString OpeningDestroyedScoutId;
-    // Keep the formatted public casualty message alive while Slate reads the prompt.
+    // Declaration-time sight can still name fallen defenders. Never draw them as live tokens.
+    TArray<FString> OpeningDestroyedScoutIds;
+    int32 OpeningScoutGroupCount = 0;
     FString OpeningScoutPrompt;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
@@ -1342,6 +1344,7 @@ struct FOutcome
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
     bool bOpeningRemainingGroups = false;
+    bool bOpeningTargetReplacement = false;
     bool bOpeningArmour = false;
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
@@ -1613,12 +1616,13 @@ private:
         FLiveCoreOpeningHandHistory Hand;
         FString FailedArrival;
         TArray<FString> MovementInventory = {};
-        // Only A's own view can authenticate the four remaining option aliases.
+        // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;
-        bool bPendingSave = false;
+        bool bPinnedRifleDecision = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
         // B's consumed first request, only at B's verified second allocation.
         FString FirstAllocationRequest = {};
+        TSharedPtr<const FLiveCoreRifleHistory> RifleHistory = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
