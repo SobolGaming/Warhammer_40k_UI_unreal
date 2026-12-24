@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 826, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 827, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When B’s surviving Scouts remain stationary, let only A decline the issued Fire Overwatch opportunity for free. Preserve the exact command on uncertain delivery. Never spend CP or invent a target.
-- [ ] Verify both views stop at B’s first Shooting choice with the Scouts as sole shooter and the option to skip only them. Show no control for that choice. Preserve positions, destroyed models, remaining wounds, one reserve, four Fixed missions, B’s turn and 2 CP and 0 VP per player.
-- [ ] Test stale actions, refresh, privacy, handoff and recovery. Keep the verified route distinct even at zero damage. On a fresh open leave damaged boards read-only and preserve the older intact route. Check both histories for one free decline, the end of Movement and B’s new request.
+- [x] When B’s surviving Scouts remain stationary, let only A decline the issued Fire Overwatch opportunity for free. Preserve the exact command on uncertain delivery. Never spend CP or invent a target.
+- [x] Verify both views stop at B’s first Shooting choice with the Scouts as sole shooter and the option to skip only them. Show no control for that choice. Preserve positions, destroyed models, remaining wounds, one reserve, four Fixed missions, B’s turn and 2 CP and 0 VP per player.
+- [x] Test stale actions, refresh, privacy, handoff and recovery. Keep the verified route distinct even at zero damage. On a fresh open leave damaged boards read-only and preserve the older intact route. Check both histories for one free decline, the end of Movement and B’s new request.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-a-overwatch-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-a-overwatch-495.md#dedicated-setup-tests).
 - [ ] **P5-A-OW495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-a-overwatch-495.md#p5-a-ow495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle. Select Deep Strike, refresh, check both views and choose Normal Shooting. As B select the Scouts and keep them stationary. As A decline Fire Overwatch for free. Check both views of the unanswered Shooting choice.
 - [ ] **P5-A-OW495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-a-overwatch-495.md#p5-a-ow495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Select Deep Strike and choose Normal Shooting after the last rifle. As B select the survivors and keep them stationary. Pass to A and decline Fire Overwatch. Verify both histories, B’s unanswered Shooting choice and shutdown.
 
 Codex uses the public player commands to prepare through the fifth rifle, verifying both histories at each step. The visible checks begin at A’s unanswered choice of Deep Strike or End Shooting. Codex runs the [packaged checks](../development/p5-a-overwatch-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Paid reactions, B’s next shot, intervening choices and native Linux verification remain open.
+
+### Review and regression
+
+The first CODE review of `f85aa67` found that a missing model card could hide a wound when B reopened the game. The requirements review passed. The original offline, Unit, Camera and package resource suites passed before the new regressions were added. Live sessions were held for the repair. Both new assertions failed against the original client in `ScoutShootingBReopen495`. One case removed a Deep Strike card, the other the wounded Scout’s remaining health. The earlier Fixed route now requires all five Scouts with two wounds each. The client checks again before submitting End Shooting. All ten targeted Editor tests passed after the repair. The recorded total below excludes preliminary and diagnostic runs. The final CODE review suggested naming the Scouts and skip scope in the read-only message. The next B Shooting increment will cover that wording.
+
+### Windows verification
+
+[PR #225](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/225) uses runtime `5fbb4a6e08d8e036b515a95071363d5e511c11c4` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Both Fixed games reached B’s unanswered Shooting choice with 12 models placed, one Scout removed and 2 CP each. Each game kept ten hit rolls and seven wound rolls. With Scouts first B kept four saves, chose two defenders and Core assigned two automatically. No survivor was wounded. With Deep Strike first B kept three saves and chose two defenders. Core assigned one automatically and one wounded Scout survived. Neither live game reached coherency, Insane Bravery, target replacement or elimination. Synthetic tests cover these alternatives. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A selected Deep Strike and chose Normal Shooting. Core completed the phase with no targets for that unit and no shooters skipped. B selected the surviving Scouts and chose Remain Stationary. A declined Fire Overwatch for free. Both games ended verification at B’s unanswered Shooting choice. Both kept one reserve and 0 VP each. Codex verified [all 2444 automated checks and both independent reviews](evidence/2026-12-24-p5aow495-native.json) on 2026-12-24 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Degrees in LiveCoreSession.cpp, X in LiveCoreSession.cpp, Y in LiveCoreSession.cpp, Z in LiveCoreSession.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,018,887,430 bytes. The executable SHA-256 is `f9bd80d797eb5a527febf7906ca734e6e9135a60e66e311cebfb8cd34e966a90`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-a-overwatch-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5aow495\5fbb4a6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-B-HOLD495 — Let B select the surviving Scouts and remain stationary
 
