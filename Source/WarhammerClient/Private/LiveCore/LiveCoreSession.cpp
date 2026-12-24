@@ -17313,7 +17313,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
 // While Fixed A is playing these fields are public for either viewer.
 // Compare the visible step, bounds and models, never request aliases, reactions'
 // proposal identities, projection hashes or revisions across players.
-static FString FixedStep(const FObject& View, const FObject& Models)
+static FString FixedStep(const FObject& View, const FObject& Models, const FLiveCoreScoutCheckpoint& Checkpoint)
 {
     const auto Request = Object(View, TEXT("pending_decision"));
     const auto UI = Object(Request, TEXT("interaction"));
@@ -17387,10 +17387,19 @@ static FString FixedStep(const FObject& View, const FObject& Models)
         // card values as well as the battlefield on the first handoff.
         auto Wounds = MakeShared<FJsonObject>();
         const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
-        // At the first hit of the last rifle, four two-attack rifles may
-        // have resolved. A fresh open can see that die without its history.
-        const int32 Completed = IsString(Request, TEXT("decision_type"), ScoutGroups) &&
-            Array(Request, TEXT("options"), Rows) ? 5 - Rows->Num() : bFirstHit ? 4 : 3;
+        // A fresh open can see the fifth rifle's first hit without its history.
+        int32 Completed = bFirstHit ? 4 : 3;
+        if (IsString(Request, TEXT("decision_type"), ScoutGroups) && Array(Request, TEXT("options"), Rows))
+        {
+            Completed = 5 - Rows->Num();
+        }
+        else if (IsString(Request, TEXT("decision_type"), ScoutTargetReplacement))
+        {
+            // Core can interrupt before it gathers the sole remaining rifle.
+            // Count fired pools from the saved declaration, not the decline option.
+            if (!Checkpoint.FirstSave || Checkpoint.FirstSave->UnusedPools.IsEmpty()) { return {}; }
+            Completed = 5 - Checkpoint.FirstSave->UnusedPools.Num();
+        }
         int32 Lost = 0, Injured = 0;
         const auto Details = Object(View, TEXT("model_display_by_id"));
         for (const auto& Pair : Models->Values)
@@ -18729,7 +18738,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 (Pair == EOpeningFixedPair::AssassinationBringItDownForA &&
                     (IsString(P, TEXT("active_player_id"), TEXT("player-a")) || !Scout->PublicFixedStep.IsEmpty())))
             {
-                const FString PublicStep = Opening495::FixedStep(P, Models);
+                const FString PublicStep = Opening495::FixedStep(P, Models, *Scout);
                 if (PublicStep.IsEmpty() || (!Scout->PublicFixedStep.IsEmpty() && !Exact(PublicStep, Scout->PublicFixedStep)))
                 { OutError = TEXT("The public Fixed mission turn, decision or battlefield changed during handoff."); return false; }
                 if (Scout->Sent && Scout->Sent->KeepsWound() && Scout->bArmour)

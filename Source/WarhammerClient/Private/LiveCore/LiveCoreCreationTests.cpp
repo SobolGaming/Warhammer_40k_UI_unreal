@@ -11162,7 +11162,7 @@ static bool ReplacementStop(const FLiveCoreState& State, bool bB, int32 Damage)
         State.UnplacedModelCount != 1 + Lost || State.OpeningDestroyedScoutIds.Num() != Lost ||
         !Prompt || FString(Prompt->Title) != TEXT("Scout target replacement") ||
         !FString(Prompt->Detail).Contains(TEXT("destroyed")) || !FString(Prompt->Detail).Contains(TEXT("read-only")) ||
-        FString(Prompt->Detail).Contains(TEXT("1 of 2 wounds left")) != (Damage == 3)) { return false; }
+        FString(Prompt->Detail).Contains(TEXT("1 of 2 wounds left")) != (Damage % 2 == 1)) { return false; }
     for (int32 I = 1; I <= 5; ++I)
     {
         const auto Id = FString::Printf(TEXT("%s:%d"), BetaScouts, I);
@@ -11549,6 +11549,66 @@ bool FLiveCoreScoutAutoHit495Test::RunTest(const FString&)
     return true;
 }
 
+namespace Profile495Tests
+{
+static bool CheckFourthInterruption(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    TArray<FOpenRequestAttempt>& Attempts, bool bWounded)
+{
+    using K = ELoopStep;
+    const auto& State = Client.GetState();
+    // Starting at five damage, Core removes the wounded third Scout before
+    // asking B about attack two. At six it offers attack one and handles
+    // the second automatically. The sole unused pool loses its target.
+    const int32 Damage = bWounded ? 7 : 8;
+    if (!FollowLoop(Test, Control, Client, KeepHit, {K::Allocate, 260, 6, 1, bWounded ? 2 : 1, 1, bWounded}) ||
+        State.Options.Num() != 2 || !State.HasAvailableOption(TEXT("army-beta:scout-redeploy-unit:4"))) { return false; }
+    const auto Old = State.FixedShootingOffer;
+    const auto Revision = State.ProjectionRevision;
+    const auto Request = State.RequestId;
+    const FString Choice = TEXT("army-beta:scout-redeploy-unit:4");
+    Attempts.Reset();
+    Client.SubmitOption(Choice, Old);
+    const auto Body = Access::PendingBody(Client);
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (Attempts.Num() != 1 || !Attempts[0].bMutation || !Access::UsesPlayerBCredential(Client) ||
+        !Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) ||
+        Body != LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Revision, Request, Choice)) { return false; }
+    bool bReceipt = true;
+    for (const bool bB : {true, false, true})
+    {
+        const FLoopStep End{K::Groups, bB ? 270 : 400, Damage, 4};
+        const auto View = ReplacementView(Test, Control, End, bB);
+        const auto Status = End.Status(Control, bB, bReceipt ? Command.CommandId : FString())
+            .Replace(ShotDecision(EScoutShot::Groups), ReplacementDecision);
+        if (!bReceipt)
+        {
+            if (!Client.BeginPlayerHandoff() || !NoActions(State) || !State.Models.IsEmpty()) { return false; }
+            Client.ContinuePlayerHandoff();
+        }
+        if (View.IsEmpty() || !Access::Respond(Client, 200, Status)) { return false; }
+        if (bReceipt)
+        {
+            // The pool just fired cannot be offered in place of the last.
+            const auto Used = View.Replace(TEXT("weapons:2"), TEXT("weapons:1"));
+            if (Used == View || !Access::Respond(Client, 200, Used) || State.Error.IsEmpty() ||
+                !NoActions(State) || State.BattleTurn) { return false; }
+            Client.Refresh();
+            bReceipt = false;
+        }
+        if (!Test.TestTrue(TEXT("Show the fourth-rifle casualty without answering the replacement"),
+            Access::Respond(Client, 200, View) && ReplacementStop(State, bB, Damage))) { return false; }
+        Attempts.Reset();
+        Client.SubmitOption(ReplacementDecline);
+        Client.SubmitOption(Choice, Old);
+        Client.Refresh();
+        if (Attempts.Num() != 1 || Attempts[0].bMutation || !Access::Respond(Client, 200, View) ||
+            !ReplacementStop(State, bB, Damage)) { return false; }
+    }
+    return true;
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAutoDefence495Test,
     "Warhammer.LiveCore.Unit.Profile.ScoutAutoDefence495", CreationFlags)
 bool FLiveCoreScoutAutoDefence495Test::RunTest(const FString&)
@@ -11558,8 +11618,12 @@ bool FLiveCoreScoutAutoDefence495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    for (const bool bForced : {false, true})
+    struct FCase { bool bForced, bInterrupted; };
+    for (const auto& Scenario : {FCase{false, false}, FCase{true, false}, FCase{false, true}, FCase{true, true}})
     {
+        const bool bForced = Scenario.bForced;
+        Control.InterruptedPool = Scenario.bInterrupted ? 2 : INDEX_NONE;
+        Control.LoneScoutWitness = FString::Printf(TEXT("%s:%d"), BetaScouts, bForced ? 3 : 4);
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(Selection);
         Access::HoldRequests(Client.Get(), Attempts);
@@ -11578,7 +11642,14 @@ bool FLiveCoreScoutAutoDefence495Test::RunTest(const FString&)
             LoopHandoff(*this, Control, Client.Get(), false, {K::Groups, 330, Before, 4},
                 {FLoopStep{K::Groups, 330, Before, 4}.View(*this, Control, false).Replace(PairRifleOne, ThirdRifle)}) &&
             RemainingChoice(State, false, 2, true) &&
-            LaterArmour(*this, Control, Client.Get(), Before, !bForced, true))) { return false; }
+            LaterArmour(*this, Control, Client.Get(), Before, !bForced || Scenario.bInterrupted, true))) { return false; }
+        if (Scenario.bInterrupted)
+        {
+            if (!TestTrue(TEXT("The last rifle can lose its target after seven or eight damage"),
+                CheckFourthInterruption(*this, Control, Client.Get(), Attempts, bForced))) { return false; }
+            Client->Shutdown();
+            continue;
+        }
         if (!bForced && !TestTrue(TEXT("B can allocate the fourth rifle to either surviving Scout"),
             FollowLoop(*this, Control, Client.Get(), KeepHit, {K::Allocate, 260, Before, 1, 1, 1}) &&
             State.Options.Num() == 2 && State.HasAvailableOption(TEXT("army-beta:scout-redeploy-unit:4")) &&
