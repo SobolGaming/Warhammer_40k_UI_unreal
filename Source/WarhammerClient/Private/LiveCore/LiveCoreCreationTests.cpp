@@ -14528,6 +14528,12 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         TArray<FString> Uncertain{FString(), bReject ? Receipt.Replace(ArrivalVehicleId, TEXT("another-member")) :
             Receipt.Replace(Request(Step, false), *Before.RequestId)};
         if (bReject) { Uncertain.Add(Receipt.Replace(TEXT("neighbor_count"), TEXT("unsupported"))); }
+        if (bReject && Failures == 2)
+        {
+            // A distinct request must not recycle the first failed result.
+            Uncertain.Add(Receipt.Replace(*(TEXT("view-result-") + FString::ChrN(64, TEXT('7'))),
+                *(TEXT("view-result-") + FString::ChrN(64, TEXT('b')))));
+        }
         for (const auto& Bad : Uncertain)
         {
             Attempts.Reset();

@@ -2987,8 +2987,10 @@ public:
             Session->CreateAndStart(Endpoint);
             return false;
         }
-        // Mixed games can include extra Tactical decisions and a rejected detour.
-        const double Limit = CompletesGame() ? 2400.0 : (MixedMove() || PlaysScoutLoop()) ? 600.0 : PlacesVehicle() ? 330.0 : 240.0;
+        // Two-view checks through the second turn can require more than
+        // 400 steps. This bounds the whole test, not an individual request.
+        const double Limit = CompletesGame() ? 2400.0 : PlaysScoutTurn() ? 1200.0 :
+            (MixedMove() || PlaysScoutLoop()) ? 600.0 : PlacesVehicle() ? 330.0 : 240.0;
         if (FPlatformTime::Seconds() - Started > Limit)
         { return Finish(TEXT("Timeout. Discard this disposable game without retrying.")); }
         const auto& View = Session->GetState();

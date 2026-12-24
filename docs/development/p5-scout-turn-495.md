@@ -83,7 +83,7 @@ try {
 
 Start with the compiled Editor from the build above and a free port. Run each test in a fresh terminal, one at a time. Let the server stop before the next run. Replace the exact test name in the command below for each subsequent run. Keep reports and logs private.
 
-Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once.
+Run four fresh games. Each starts at creation. Allow 20 minutes for each Scout Turn test and 25 minutes for the whole Editor process including startup and shutdown. Preserve the report and discard the session if either limit expires. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once.
 
 1. `Warhammer.LiveCore.Setup.PairScoutTurnScoutFirst495` with Scouts first and a direct Scout move into range.
 2. `Warhammer.LiveCore.Setup.PairScoutTurnDeepFirst495` with Deep Strike deployed first and a direct Scout move.
@@ -120,7 +120,7 @@ try {
     $quoted = ($options | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $client = Start-Process -FilePath $editor -ArgumentList $quoted -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru
     try {
-        if (!$client.WaitForExit(825000)) {
+        if (!$client.WaitForExit(1500000)) {
             if (!$client.HasExited) { $client.Kill($true) }
             throw 'Owned Editor timed out. Retain private logs and discard the game without retrying.'
         }
