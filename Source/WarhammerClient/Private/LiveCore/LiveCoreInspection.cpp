@@ -47,6 +47,22 @@ static const FLiveCorePublicPoints* CurrentPublicPoints(const FLiveCoreState& St
     return &Points;
 }
 
+FString FinalResultDetails(const FLiveCoreState& State)
+{
+    FString Summary = FinalResultSummary(State);
+    // Completed 49.5 openings retain their verified pair of mission choices.
+    // Keep the header and older profiles on the compact outcome alone.
+    if (Summary.IsEmpty() || !State.OpeningChoices) { return Summary; }
+    const auto* Points = CurrentPublicPoints(State);
+    if (Points && Points->VictoryA == State.FinalResult->RawVictoryA &&
+        Points->VictoryB == State.FinalResult->RawVictoryB)
+    {
+        Summary.Appendf(TEXT("\nRound %lld    /    A %d CP    B %d CP"),
+            static_cast<long long>(State.FinalResult->BattleRound), Points->CommandA, Points->CommandB);
+    }
+    return Summary;
+}
+
 FString PublicPointsSummary(const FLiveCoreState& State)
 {
     if (State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete) { return FinalResultSummary(State); }
