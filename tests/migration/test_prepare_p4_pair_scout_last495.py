@@ -183,7 +183,7 @@ class PairScoutLast495(unittest.TestCase):
                         self.verify(mode)
 
     def test_sole_healthy_scout_is_forced_even_if_both_saves_pass(self):
-        for spec, remaining in ((LOSS, [1, 0]), (PASS, [2, 2])):
+        for spec, remaining in ((LOSS, [1, 0]), (PASS, [2, 2]), (loop.HANDOFF, [1, 1])):
             self.stage(specs=(LOSS,) * 4 + (spec,))
             results = self.verify()[-1]["allocations"]
             self.assertEqual([r["remaining"] for r in results], remaining)
@@ -195,6 +195,17 @@ class PairScoutLast495(unittest.TestCase):
                                      e["payload"]["decision_type"] == probe.ALLOCATE_MODEL for e in events))
                 self.assertEqual(sum(e["event_type"] == "primary_unit_destruction_recorded" for e in events),
                                  int(spec == LOSS))
+
+    def test_last_survivor_saves_after_the_wounded_scout_falls(self):
+        for deep, mode in ORDERS:
+            self.stage(deep, (LOSS,) * 3 + (INJURY, loop.HANDOFF))
+            shots = self.verify(mode)
+            earlier, = shots[3]["allocations"]
+            lost, survivor = shots[4]["allocations"]
+            self.assertEqual(lost["model"], earlier["model"])
+            self.assertNotEqual(lost["model"], survivor["model"])
+            self.assertEqual((lost["remaining"], survivor["remaining"]), (0, 2))
+            self.assertFalse(lost["chosen"] or survivor["chosen"])
 
     def test_scout_keywords_are_verified_at_declaration_and_between_rifles(self):
         self.stage(specs=(LOSS,) * 5)

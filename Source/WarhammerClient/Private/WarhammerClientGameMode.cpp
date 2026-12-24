@@ -3123,12 +3123,12 @@ public:
                 continue;
             }
             TSharedPtr<SButton> OptionButton;
-            const TWeakPtr<const FLiveCoreOpeningOffer> DieOffer =
-                State().HasOpeningScoutDie() ? State().FixedShootingOffer : nullptr;
+            const TWeakPtr<const FLiveCoreOpeningOffer> ButtonOffer =
+                (State().HasOpeningScoutDie() || State().HasOpeningScoutEnd()) ? State().FixedShootingOffer : nullptr;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
-                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, DieOffer)
+                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, ButtonOffer)
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
@@ -3178,13 +3178,13 @@ public:
         return FReply::Handled();
     }
 
-    FReply SubmitOption(int32 Index, uint64 Version, TWeakPtr<const FLiveCoreOpeningOffer> DieOffer)
+    FReply SubmitOption(int32 Index, uint64 Version, TWeakPtr<const FLiveCoreOpeningOffer> ButtonOffer)
     {
         if (Scene && Scene->Session.IsValid() && Version == EditorVersion && State().Options.IsValidIndex(Index))
         {
             // Dispatch can synchronously invalidate the option list.
             const FString Id = State().Options[Index].Id;
-            Scene->Session->SelectOfferedOption(Id, DieOffer.Pin());
+            Scene->Session->SelectOfferedOption(Id, ButtonOffer.Pin());
         }
         return FReply::Handled();
     }
