@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 839, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 840, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-TURN495 — Decline Overwatch and end Shooting after the vehicle arrives
+
+[PR #229](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/229) merged at 2026-12-24 17:24:03 UTC as `6b699b9b623813185600b9adda79916ea3bd7e70`. Branch `codex/p5-scout-turn-495` starts there. Continue from [A’s vehicle arrival](../development/p4-scout-arrival-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] On B’s issued Fire Overwatch offer following the arrival, allow only B to decline for free. Verify 3 CP each and the three shooters, with only End Shooting available to A. Show exactly which units the action will skip. Keep paid reactions and firing out of scope.
+- [ ] After A confirms once, verify both histories, the complete skip list and B’s unanswered Movement choice. Preserve the vehicle at its accepted pose, other positions, wounds, survivors, destroyed models and four Fixed missions. Require no reserve, 4 CP and 0 VP each at the stop.
+- [ ] Exercise refresh, private handoff, stale offers and original-command recovery. In synthetic tests, reject two placements while B misses the intermediate attempt. Neither rejected result may authorize the corrected Ingress. Retain prior modes. A fresh open without the arrival history must keep damaged boards read-only. Preserve intact-board controls only with verified evidence.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-turn-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-TURN495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-turn-495.md#p5-scout-turn495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle. Select Deep Strike, refresh, check both views and choose Normal Shooting. As B select the Scouts and keep them stationary. As A decline Fire Overwatch for free. End Shooting as B. As A in round two select the Scouts, keep them stationary, select Deep Strike, keep it stationary and select the vehicle. Check both histories. Choose Ingress, review (7, 57, 0°), check draft privacy, re-enter, review and confirm. Check that B alone can decline Fire Overwatch. Decline for free and have A end Shooting. Inspect B’s unanswered Movement choice in both views.
+- [ ] **P5-SCOUT-TURN495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-turn-495.md#p5-scout-turn495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Select Deep Strike and choose Normal Shooting after the last rifle. As B select the survivors and keep them stationary. Pass to A and decline Fire Overwatch. End Shooting as B. In round two as A hold the Scouts then Deep Strike, then select the reserve vehicle. Check both histories. Choose Ingress and confirm (7, 55, 0°) once. Verify the recorded HTTP 422, reselect the vehicle, choose Ingress again and confirm (7, 57, 0°). Have B decline Fire Overwatch for free and A skip all three shooters. Verify both histories at B’s unanswered Movement choice, then shut down.
+
+Codex uses the public player commands to prepare through the fifth rifle, verifying both histories at each step. The visible checks begin at A’s unanswered choice of Deep Strike or End Shooting. Codex runs the [packaged checks](../development/p5-scout-turn-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. B’s second turn on this route, paid reactions, a return volley, intervening decisions and native Linux verification remain open.
 
 ## P4-SCOUT-ARRIVAL495 — Place A’s reserve vehicle and preserve Scout damage
 
