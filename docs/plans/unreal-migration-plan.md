@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 819, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 820, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-DEEP495 — Activate Deep Strike and choose Normal Shooting after the Scouts
+
+[PR #222](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/222) merged at 2026-12-24 09:45:16 UTC as `d6edb3d089305757a1c31f28f8e1d8ba95e879ad`. Branch `codex/p5-scout-deep-shooting-495` starts there. Extend [the remaining Shooting choice](../development/p5-scout-end-shooting-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] After A’s Scouts finish without a target or resolve all five rifles, let A select Deep Strike or keep the existing End Shooting choice. Display the three Deep Strike models and bind each button to the current request. Let only A choose Normal Shooting on the subsequent offer. A fresh open at the single remaining unit allows a selection. If the game opens at the shooting type without evidence of that selection, keep it read-only. The current board alone cannot show which unit went first.
+- [ ] Follow Core when Deep Strike has no available attack. Verify that Core ends the phase with no skipped units. Preserve Scout wounds, removals, surviving positions and the reserved vehicle. Stop at the first subsequent prompt. Do not answer it or infer range or visibility.
+- [ ] Check refresh, private handoff and exact-command recovery, including stale Scout Normal and End Shooting controls. Verify both histories through the new selection, type and no-target completion. Test intact and damaged boards and keep earlier routes available. Model Core’s survivor-only placements and full policy in the synthetic coherency example.
+
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-deep-shooting-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-DEEP495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-deep-shooting-495.md#p5-scout-deep495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle. Select Deep Strike, refresh, check both views and choose Normal Shooting. Inspect the next request.
+- [ ] **P5-SCOUT-DEEP495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-deep-shooting-495.md#p5-scout-deep495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Select Deep Strike and choose Normal Shooting after the last rifle. Verify both histories, the next prompt and shutdown.
+
+Codex uses the public player commands to prepare through the fifth rifle, verifying both histories at each step. The visible checks begin at A’s unanswered choice of Deep Strike or End Shooting. Codex runs the [packaged checks](../development/p5-scout-deep-shooting-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. New targets, paying for re-rolls, responding to the next prompt and native Linux verification remain open.
 
 ## P5-SCOUT-END495 — End Shooting with only Deep Strike left to activate
 
