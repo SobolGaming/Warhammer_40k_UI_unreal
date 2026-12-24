@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 822, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 823, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-B-HOLD495 — Let B select the surviving Scouts and remain stationary
+
+[PR #223](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/223) merged at 2026-12-24 10:41:24 UTC as `1929a912c2fc38c0c2ee8587723222b803379af2`. Branch `codex/p4-b-hold-495` starts there. Extend [A’s last activation](../development/p5-scout-deep-shooting-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] When Core advances from A’s final Shooting choice to B’s Movement, let B select the surviving Scouts and choose Remain Stationary. Support A’s End Shooting and targetless Deep Strike Normal completion, including when the Scouts had no shots. Only act on Core’s issued choices. Do not choose or submit automatically.
+- [ ] Preserve positions, remaining wounds, removed models, reserve status, four Fixed missions, turn and scores. Require evidence of both commands and end at A’s unanswered Fire Overwatch. Preserve earlier no-attack and skip routes. Leave intervening coherency and bravery decisions and a wipeout’s round-two route alone.
+- [ ] Verify refresh and private handoff before and after both actions, including stale input rejection and exact-command recovery. Check intact and damaged boards. Compare both public histories through both choices, the completed phase and A’s unanswered offer.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-b-hold-495.md#dedicated-setup-tests).
+- [ ] **P4-B-HOLD495-V1 — First rifle group.** [Deploy the Scouts first](../development/p4-b-hold-495.md#p4-b-hold495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle. Select Deep Strike, refresh, check both views and choose Normal Shooting. As B select the Scouts and keep them stationary. Inspect A’s Fire Overwatch.
+- [ ] **P4-B-HOLD495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p4-b-hold-495.md#p4-b-hold495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Select Deep Strike and choose Normal Shooting after the last rifle. As B select the survivors and keep them stationary. Verify both histories, A’s unanswered Fire Overwatch and shutdown.
+
+Codex uses the public player commands to prepare through the fifth rifle, verifying both histories at each step. The visible checks begin at A’s unanswered choice of Deep Strike or End Shooting. Codex runs the [packaged checks](../development/p4-b-hold-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Other Movement actions, intervening decisions, the new Overwatch response and native Linux verification remain open.
 
 ## P5-SCOUT-DEEP495 — Activate Deep Strike and choose Normal Shooting after the Scouts
 
