@@ -15289,9 +15289,23 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
 static bool ArrivalScoutEvidence(const FObject& View, const FObject& Models, const FLiveCoreState& State)
 {
     constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
+    const auto Cards = Object(View, TEXT("unit_display_by_id"));
     if (!InPhaseScoutEvidence(View, Models, State, Scouts, true, 3, true) ||
-        !StandardScoutKeywords(Object(Object(View, TEXT("unit_display_by_id")), Alpha))) { return false; }
+        !StandardScoutKeywords(Object(Cards, Alpha))) { return false; }
     const auto Details = Object(View, TEXT("model_display_by_id"));
+    // Join through both full membership lists so a missing profile on a
+    // previously removed defender cannot be hidden by its missing token.
+    for (const auto* Unit : {Alpha, Scouts})
+    {
+        TArray<FString> Members;
+        if (!StringIds(Object(Cards, Unit), TEXT("model_instance_ids"), Members) || Members.Num() != 5)
+        { return false; }
+        for (const auto& Id : Members)
+        {
+            if (!IsString(Object(Details, *Id), TEXT("model_profile_id"), TEXT("core-intercessor-like")))
+            { return false; }
+        }
+    }
     for (const auto& Model : State.Models)
     {
         if (!Exact(Model.PlacedUnitId, Alpha)) { continue; }

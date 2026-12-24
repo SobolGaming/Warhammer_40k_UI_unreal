@@ -7905,6 +7905,7 @@ static void ShotCards(const TSharedPtr<FJsonObject>& View)
             if (FString(Id) != MoveDeep)
             {
                 Detail->SetField(TEXT("datasheet_id"), Unit->TryGetField(TEXT("datasheet_id")));
+                Detail->SetStringField(TEXT("model_profile_id"), TEXT("core-intercessor-like"));
                 Detail->SetField(TEXT("keywords"), Unit->TryGetField(TEXT("keywords")));
                 Detail->SetField(TEXT("faction_keywords"), Unit->TryGetField(TEXT("faction_keywords")));
             }
@@ -14456,6 +14457,21 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         }
         else if (bReject) { BadViews.Add(Good.Replace(Request(Step, false), *Before.RequestId)); }
         else { BadViews.Add(Good.Replace(TEXT("model_movements"), TEXT("missing"))); }
+        if (Selected.Damage >= 2 && (Step == S::Place || Step == S::Correct || Step == S::Reaction))
+        {
+            // A removed member has no board token. Its public card still
+            // has to identify the same Scout as the original squad.
+            TSharedPtr<FJsonObject> Changed;
+            if (!Wire::ParseObject(Good, Changed, Error)) { return false; }
+            const auto Cards = Changed->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"));
+            const auto Removed = Cards->GetObjectField(FString(BetaScouts) + TEXT(":1"));
+            if (!Removed->HasField(TEXT("model_profile_id")) || Removed->GetNumberField(TEXT("wounds_remaining")) != 0)
+            { return false; }
+            Removed->RemoveField(TEXT("model_profile_id"));
+            BadViews.Add(DrawJson(Changed));
+            Removed->SetStringField(TEXT("model_profile_id"), TEXT("core-deep-strike-model"));
+            BadViews.Add(DrawJson(Changed));
+        }
         for (const auto& Bad : BadViews)
         {
             if (!Test.TestTrue(TEXT("Reject changed health, bounds, inventory, aliases or reaction"),
@@ -14529,7 +14545,7 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 CheckOpen(Body, true))) { return false; }
             for (const auto* Unit : {MoveScouts, BetaScouts})
             for (const auto* Key : {TEXT("wounds_remaining"), TEXT("starting_wounds"), TEXT("datasheet_id"),
-                TEXT("keywords"), TEXT("faction_keywords")})
+                TEXT("keywords"), TEXT("faction_keywords"), TEXT("model_profile_id")})
             {
                 TSharedPtr<FJsonObject> Root;
                 if (!Wire::ParseObject(Body, Root, Error)) { return false; }
@@ -14540,6 +14556,12 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 if (!Test.TestTrue(FString::Printf(TEXT("Fresh %s rejects %s without %s"),
                     bB ? TEXT("reaction") : TEXT("placement"), Unit, Key),
                     CheckOpen(DrawJson(Root), false))) { return false; }
+                if (FString(Key) == TEXT("model_profile_id"))
+                {
+                    Detail->SetStringField(Key, TEXT("core-deep-strike-model"));
+                    if (!Test.TestTrue(TEXT("A swapped Scout profile cannot establish an intact board"),
+                        CheckOpen(DrawJson(Root), false))) { return false; }
+                }
             }
         }
     }
