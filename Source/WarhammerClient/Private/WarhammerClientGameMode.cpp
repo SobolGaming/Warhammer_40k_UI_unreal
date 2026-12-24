@@ -2388,14 +2388,15 @@ public:
             ConsumeDoubleClicks(*Confirm);
             return;
         }
+        const TWeakPtr<const FLiveCoreOpeningOffer> ButtonOffer = State().OpeningButtonOffer();
         TSharedPtr<SButton> Submit;
         Buttons->AddSlot().FillWidth(1)
         [SAssignNew(Submit, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
             .IsEnabled(Option.bAvailable && !State().bBusy && !State().bUnknown)
-            .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, TWeakPtr<const FLiveCoreOpeningOffer>())
+            .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion, ButtonOffer)
             [Label(TEXT("Submit now"), 10, Ink, true)]];
         // A fast Command or Heroic Intervention receipt can put this choice under the second press on Confirm.
-        if (State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+        if (State().HasOpeningScoutEnd() || State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
             State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) || State().CurrentBlessings())
         { ConsumeDoubleClicks(*Submit); }
     }
@@ -3123,8 +3124,7 @@ public:
                 continue;
             }
             TSharedPtr<SButton> OptionButton;
-            const TWeakPtr<const FLiveCoreOpeningOffer> ButtonOffer =
-                (State().HasOpeningScoutDie() || State().HasOpeningScoutEnd()) ? State().FixedShootingOffer : nullptr;
+            const TWeakPtr<const FLiveCoreOpeningOffer> ButtonOffer = State().OpeningButtonOffer();
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })

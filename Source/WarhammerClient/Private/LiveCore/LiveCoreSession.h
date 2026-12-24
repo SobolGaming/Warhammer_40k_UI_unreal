@@ -1033,6 +1033,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutTargetReplacementPending,
     ScoutGroupsRemaining,
     DeepShooterPending,
+    DeepTypePending,
+    DeepTypeUnverified,
     ScoutMovementPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
@@ -1289,6 +1291,11 @@ struct FLiveCoreState
     const FLiveCoreBlessings* CurrentBlessings() const;
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasOpeningScoutEnd() const;
+    bool HasOpeningDeepType() const;
+    TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
+    {
+        return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningDeepType() ? FixedShootingOffer : nullptr;
+    }
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
@@ -1507,7 +1514,7 @@ public:
     bool CanBeginPlayerHandoff() const;
     bool BeginPlayerHandoff();
     void ContinuePlayerHandoff();
-    // Roll declines, model IDs and the End Shooting ID can recur. Require the
+    // Roll declines, models, units and shooting options can recur. Require the
     // immutable offer from the button that the player actually clicked.
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
     void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {})
@@ -1634,6 +1641,7 @@ private:
         FString FirstAllocationRequest = {};
         TSharedPtr<const FLiveCoreRifleHistory> RifleHistory = {};
         bool bWaitingScoutEnd = false;
+        bool bWaitingDeepType = false;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
