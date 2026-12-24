@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 807, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 808, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-LOOP495 — Continue Scout shooting through the second and third rifle groups
+
+[PR #218](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/218) merged at 2026-12-24 05:09:57 UTC as `a37e2c61ca75714764050fb8f190fa557c460e6b`. Branch `codex/p5-scout-rifle-groups-495` starts there. Continue [the first rifle group](../development/p5-scout-second-allocation-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] Let A choose a rifle from the four, then three remaining groups. Bind the selection to the original rifle, target, pool and bearing model even when the offer order changes. Remove exactly the selected group. Keep two remaining groups unanswered. If Core issues a replacement decision before another rifle because a defender was removed, validate the interrupted attack and show the public prompt read-only. Check both views and malformed requests in native fixtures. Leave the decline unanswered.
+- [ ] Reuse the hit, wound, armour and allocation controls for each rifle. Carry forward Core’s confirmed wounds and removals. Respect forced assignments, survivor positions, one reserve, four Fixed missions and 1 CP and 0 VP each. Reject inconsistent results.
+- [ ] Preserve viewer ownership, privacy, refresh, handoff and exact-command recovery. Verify both player histories from declaration through each rifle before the history window expires. Record actual rolls and any branches covered only in synthetic tests.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-rifle-groups-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-LOOP495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-rifle-groups-495.md#p5-scout-loop495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle.
+- [ ] **P5-SCOUT-LOOP495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-rifle-groups-495.md#p5-scout-loop495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Verify both histories, the two unanswered groups and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-rifle-groups-495.md) on fresh hosts, one game at a time for up to fifteen minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on the Core 49.5.0 preview. Spending CP, the last two rifles, other targets and native Linux verification remain open.
 
 ## P5-SCOUT-SECOND495 — Let B assign a second armour die when Core requests a defender
 
