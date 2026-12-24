@@ -155,6 +155,12 @@ prompt select B's surviving Scouts as B. Press Enter before choosing an action.
 At the ninth prompt choose Remain Stationary as B. Press Enter with A's
 Fire Overwatch unanswered. Never decline it on this route.
 
+For P5-A-OW495 use --verify-pair-a-overwatch-scout-first or
+--verify-pair-a-overwatch-deep-first with the same --prepare-pair-range receipt.
+Follow all nine B hold prompts above. Only at the tenth prompt, decline
+Fire Overwatch for free as A. Press Enter with B's choice between the
+surviving Scout unit and End Shooting unanswered.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -317,6 +323,10 @@ PAIR_SCOUT_DEEP_STOPS = {
 PAIR_B_HOLD_STOPS = {
     "--verify-pair-b-hold-scout-first": PAIR_SCOUT_DEEP_STOPS["--verify-pair-scout-deep-scout-first"],
     "--verify-pair-b-hold-deep-first": PAIR_SCOUT_DEEP_STOPS["--verify-pair-scout-deep-deep-first"],
+}
+PAIR_A_OVERWATCH_STOPS = {
+    "--verify-pair-a-overwatch-scout-first": PAIR_B_HOLD_STOPS["--verify-pair-b-hold-scout-first"],
+    "--verify-pair-a-overwatch-deep-first": PAIR_B_HOLD_STOPS["--verify-pair-b-hold-deep-first"],
 }
 SHOOTING_TYPE = "select_shooting_type"
 COHERENCY = "select_coherency_casualty"
@@ -2087,6 +2097,11 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                 and pending.get("actor_id") == (B if kind == ACTION else A)
                 and (kind != REACTION or isinstance(view["pending_proposal"], dict)),
                 "P4-B-HOLD495 incomplete. Leave the unexpected request unanswered.")
+    b_shooting = allocating and kind == SHOOTING and turn["active_player_id"] == B
+    if b_shooting:
+        pending = view["pending_decision"]
+        require(isinstance(pending, dict) and pending.get("decision_type") == SHOOTING and pending.get("actor_id") == B,
+                "P5-A-OW495 incomplete. Leave the unexpected request unanswered.")
     if allocating:
         check_scout_target(view["pending_decision"])
     after_saves = kind == AFTER_SCOUT_SAVES
@@ -2133,7 +2148,7 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     if terminal:
         row["result"] = terminal_result(meta, view)
     else:
-        if ending or kind == SHOOTING_TYPE or (allocating and kind in (ACTION, REACTION)):
+        if ending or kind == SHOOTING_TYPE or (allocating and kind in (ACTION, REACTION)) or b_shooting:
             require(row["wounds"] == old["wounds"], "changed Scout wounds after the last rifle")
         row["request"] = pair_end_offer(meta, view, owner, kind, scouts_complete=scouts_complete,
                                         keep_wounds=keep_wounds, ending=(row, groups) if ending else None)
@@ -3088,8 +3103,16 @@ def verify_pair_b_hold(saved, mode):
     return verify_scout_rifles(saved, *PAIR_B_HOLD_STOPS[mode], automatic=True, complete=True, finish="b_hold")
 
 
+def verify_pair_a_overwatch(saved, mode):
+    require(mode in PAIR_A_OVERWATCH_STOPS, "wrong A Fire Overwatch mode")
+    return verify_scout_rifles(saved, *PAIR_A_OVERWATCH_STOPS[mode], automatic=True, complete=True,
+                               finish="a_overwatch")
+
+
 def rifle_snapshot(session, old, anchors, turn, kind, first):
-    row, groups = pair_end_snapshot(session, old, turn, kind, first, allocating=True, scouts_complete=kind == SHOOTING)
+    # A's Scouts finished shooting. B's surviving Scouts have yet to shoot.
+    complete = kind == SHOOTING and turn["active_player_id"] == A
+    row, groups = pair_end_snapshot(session, old, turn, kind, first, allocating=True, scouts_complete=complete)
     row["catalog"] = old["catalog"]
     anchor = {(key, row[key]) for key in ("cursor", "projection")}
     require(row["limits"] == old["limits"] and anchors.isdisjoint(anchor), "repeated or changed player checkpoint")
@@ -3180,7 +3203,7 @@ def scout_end_prompt(stop):
                   "A's first round-two Movement choice"}[stop["kind"]]
 
 
-def scout_end_checkpoint(session, checkpoints, anchors, first, *, deep, hold):
+def scout_end_checkpoint(session, checkpoints, anchors, first, *, deep, continuation):
     choice = "Normal Shooting for Deep Strike" if deep else "End Shooting, skipping Deep Strike alone"
     print(f"Both views checked. As A choose {choice}. Press Enter with Core's next decision unanswered.", flush=True)
     require(input() == "", "expected an empty line at the checkpoint")
@@ -3188,53 +3211,68 @@ def scout_end_checkpoint(session, checkpoints, anchors, first, *, deep, hold):
     for viewer in PLAYERS:
         old, seen = checkpoints[viewer]
         row, groups = rifle_snapshot(session, old, anchors[viewer], None, AFTER_SCOUT_END, first)
-        observed[viewer] = scout_end_history(session, old, row, groups, seen, hold=hold)
+        observed[viewer] = scout_end_history(session, old, row, groups, seen, hold=bool(continuation))
         checkpoints[viewer] = row, seen
     route = "Deep Strike Normal Shooting" if deep else "Scout End Shooting"
     require(matches(observed[A], observed[B]), f"players disagree after {route}")
     stop = observed[A]["stop"]
-    if hold and (stop["kind"] != UNIT or stop["actor"] != B):
-        raise SystemExit(f"P4-B-HOLD495 incomplete - leave {scout_end_prompt(stop)} unanswered.")
+    if continuation and (stop["kind"] != UNIT or stop["actor"] != B):
+        raise SystemExit(f"{continuation} incomplete - leave {scout_end_prompt(stop)} unanswered.")
     return stop
 
 
-def b_hold_checkpoints(session, checkpoints, anchors, first):
-    for kind, choice, count in (
-        (ACTION, "select the surviving Scouts. Press Enter with their Movement action unanswered.", 3),
-        (REACTION, "choose Remain Stationary. Press Enter with Core's next decision unanswered.", 7),
-    ):
-        print(f"Both views checked. As B {choice}", flush=True)
+def b_turn_checkpoints(session, checkpoints, anchors, first, *, decline):
+    steps = [
+        (ACTION, "As B select the surviving Scouts. Press Enter with their Movement action unanswered.", 3),
+        (REACTION, "As B choose Remain Stationary. Press Enter with Core's next decision unanswered.", 7),
+    ]
+    if decline:
+        prompt = "As A decline Fire Overwatch for free. Press Enter with B's Shooting choice unanswered."
+        steps.append((SHOOTING, prompt, 9))
+    for kind, choice, count in steps:
+        print(f"Both views checked. {choice}", flush=True)
         require(input() == "", "expected an empty line at the checkpoint")
         observed = {}
         for viewer in PLAYERS:
             old, seen = checkpoints[viewer]
             turn = old["scope"]
             row, _ = rifle_snapshot(session, old, anchors[viewer], turn, kind, first)
+            if decline:
+                require(row["model_keywords"] == old["model_keywords"] == dict.fromkeys(row["wounds"], SCOUT_KEYWORDS)
+                        and row["unit_keywords"] == old["unit_keywords"] == SCOUT_KEYWORDS,
+                        "changed Scout keywords on B's turn")
             stream, take, unique = viewer_stream(session, old, row, (count,), seen=seen)
-            # The prior projection and event already agree on the complete
-            # living membership or action list. Bind the answer to that offer.
-            select = kind == ACTION
-            result = finite_answer(take, unique, old["request"], required=SCOUT[B] if select else HOLD)
-            movement_effect(take, turn["game_id"], 4 if select else 5, result, battle_round=1)
-            if select:
-                pending = take("decision_requested")
-                require(pending["request_id"] not in seen, "repeated viewer alias")
+            if kind == SHOOTING:
+                pending = after_overwatch(take, unique, turn, old["request"], old["window"])
             else:
-                pending, _, _ = overwatch_window(take, unique, turn["game_id"], B,
-                                                  catalog_id=row["catalog"], battle_round=1)
+                select = kind == ACTION
+                result = finite_answer(take, unique, old["request"], required=SCOUT[B] if select else HOLD)
+                movement_effect(take, turn["game_id"], 4 if select else 5, result, battle_round=1)
+                if select:
+                    pending = take("decision_requested")
+                else:
+                    pending, row["window"], _ = overwatch_window(take, unique, turn["game_id"], B,
+                                                                 catalog_id=row["catalog"], battle_round=1)
+            if kind == steps[-1][0]:
                 unique(pending["request_id"], "request")
+            else:
+                # Consume continuing aliases once, with the answer on the next page.
+                require(pending["request_id"] not in seen, "repeated viewer alias")
             require(digest(pending) == digest(row["request"]) and next(stream, None) is None,
+                    "wrong or answered B Shooting choice" if kind == SHOOTING else
                     "wrong or answered Scout Movement action or Fire Overwatch")
             row["scope"] = turn
             checkpoints[viewer] = row, seen
             # Compare public outcomes only. Each catalog, timing window and
             # request alias was checked against the issuing viewer's history.
             stop = dict(owner=turn["active_player_id"], actor=pending["actor_id"], kind=pending["decision_type"],
-                        phase="movement", battle_round=turn["battle_round"], cp=row["cp"][0]["command_points"],
+                        phase="shooting" if kind == SHOOTING else "movement", battle_round=turn["battle_round"],
+                        cp=row["cp"][0]["command_points"],
                         survivors=sum(left > 0 for left in row["wounds"].values()))
             observed[viewer] = dict(stop=stop, wounds=row["wounds"], poses=row["poses"], cp=row["cp"],
                                     options=pending["options"])
-        require(matches(observed[A], observed[B]), "players disagree on B's Scout Movement")
+        require(matches(observed[A], observed[B]), "players disagree on B's Shooting choice" if kind == SHOOTING else
+                "players disagree on B's Scout Movement")
     return observed[A]["stop"]
 
 
@@ -3309,13 +3347,14 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
             checkpoints[viewer] = row, seen
         require(observed[A] == observed[B], "players disagree on Scout rifle, dice, allocations or damage")
         shots.append(observed[A])
-    deep, hold = finish in ("deep", "b_hold"), finish == "b_hold"
+    continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495"}.get(finish)
+    deep = finish == "deep" or bool(continuation)
     if deep:
         scout_deep_checkpoint(session, checkpoints, anchors, turn, route[0])
     if finish:
-        stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, hold=hold)
-        if hold:
-            stop = b_hold_checkpoints(session, checkpoints, anchors, route[0])
+        stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, continuation=continuation)
+        if continuation:
+            stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], decline=finish == "a_overwatch")
         return shots, stop
     return shots
 
@@ -3812,12 +3851,16 @@ def run(argv):
                          "--prepare-pair", "--prepare-pair-range")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
         keep_modes = ("--verify-keep", "--verify-fixed-keep", "--verify-tactical-holds")
+        after_rifles = {mode: (stops, verify_route) for stops, verify_route in (
+            (PAIR_SCOUT_END_STOPS, verify_pair_scout_end), (PAIR_SCOUT_DEEP_STOPS, verify_pair_scout_deep),
+            (PAIR_B_HOLD_STOPS, verify_pair_b_hold), (PAIR_A_OVERWATCH_STOPS, verify_pair_a_overwatch),
+        ) for mode in stops}
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
                  *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS,
-                 *PAIR_SCOUT_END_STOPS, *PAIR_SCOUT_DEEP_STOPS, *PAIR_B_HOLD_STOPS)
+                 *after_rifles)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -3859,26 +3902,22 @@ def run(argv):
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
                 return
-            if argv[0] in (*PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS,
-                           *PAIR_SCOUT_END_STOPS, *PAIR_SCOUT_DEEP_STOPS, *PAIR_B_HOLD_STOPS):
+            if argv[0] in (*PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS, *after_rifles):
                 saved = json.loads(path.read_bytes())
                 points = 1
-                if argv[0] in (*PAIR_SCOUT_END_STOPS, *PAIR_SCOUT_DEEP_STOPS, *PAIR_B_HOLD_STOPS):
-                    hold = argv[0] in PAIR_B_HOLD_STOPS
-                    if hold or argv[0] in PAIR_SCOUT_DEEP_STOPS:
-                        stops = PAIR_B_HOLD_STOPS if hold else PAIR_SCOUT_DEEP_STOPS
-                        verifier = verify_pair_b_hold if hold else verify_pair_scout_deep
-                        shots, endpoint = verifier(saved, argv[0])
-                        outcome = "Deep Strike completed Normal Shooting without attacks. No units skipped."
-                    else:
-                        stops = PAIR_SCOUT_END_STOPS
-                        shots, endpoint = verify_pair_scout_end(saved, argv[0])
-                        outcome = "A ended Shooting once, skipping only Deep Strike."
+                if argv[0] in after_rifles:
+                    stops, verifier = after_rifles[argv[0]]
+                    shots, endpoint = verifier(saved, argv[0])
+                    outcome = ("A ended Shooting once, skipping only Deep Strike." if stops is PAIR_SCOUT_END_STOPS else
+                               "Deep Strike completed Normal Shooting without attacks. No units skipped.")
                     points = endpoint["cp"]
-                    if hold:
+                    if stops is PAIR_B_HOLD_STOPS or stops is PAIR_A_OVERWATCH_STOPS:
                         outcome += (f" B selected {endpoint['survivors']} surviving Scouts and chose Remain Stationary. "
                                     "All wounds, positions and the reserve stayed unchanged.")
                         prompt = "A's Fire Overwatch"
+                        if stops is PAIR_A_OVERWATCH_STOPS:
+                            outcome += " A declined Fire Overwatch once for free."
+                            prompt = "B's choice between the surviving Scout unit and End Shooting"
                     else:
                         prompt = scout_end_prompt(endpoint)
                     stop = f"All ten hit dice kept. {outcome} {prompt} unanswered."

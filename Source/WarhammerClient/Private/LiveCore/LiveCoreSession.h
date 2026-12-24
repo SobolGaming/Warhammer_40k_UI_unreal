@@ -1037,6 +1037,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     DeepTypeUnverified,
     ScoutMovementPending,
     ScoutOverwatchPending,
+    ScoutShootingBPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
     OpeningNewOrders,
@@ -1343,7 +1344,7 @@ enum class EScoutStop : uint8
 {
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
-    SelectScoutsB, HoldScoutsB, OverwatchA
+    SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB
 };
 
 struct FOutcome
