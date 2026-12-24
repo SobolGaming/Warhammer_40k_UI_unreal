@@ -12978,7 +12978,7 @@ bool FLiveCoreScoutHold495Test::RunTest(const FString&)
     return true;
 }
 
-enum class EScoutArrivalTest { Ingress, Direct, Retry, Turn, TurnRetry };
+enum class EScoutArrivalTest { Ingress, Direct, Retry, Turn, TurnRetry, Finish };
 
 static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
     FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FScoutEnd& Selected,
@@ -13235,6 +13235,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutTurnRetry495Test,
 bool FLiveCoreScoutTurnRetry495Test::RunTest(const FString&)
 {
     return RunScoutRoundTwo(*this, EScoutArrivalTest::TurnRetry);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutFinish495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutFinish495", CreationFlags)
+bool FLiveCoreScoutFinish495Test::RunTest(const FString&)
+{
+    return RunScoutRoundTwo(*this, EScoutArrivalTest::Finish);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutShootingBReopen495Test,
@@ -14129,7 +14136,8 @@ static void PlacedGrants(const TSharedPtr<FJsonObject>& View, int32 Count)
 }
 
 static FString PlacedView(FAutomationTestBase& Test, const FControl& Control, const FPairStage& Step,
-    int32 Revision, bool bViewerB, bool bMoved, double Facing = 0, const TCHAR* Held = nullptr)
+    int32 Revision, bool bViewerB, bool bMoved, double Facing = 0, const TCHAR* Held = nullptr,
+    const TCHAR* SecondHeld = nullptr)
 {
     TSharedPtr<FJsonObject> Root, Pose;
     Wire::FReadError Error;
@@ -14179,9 +14187,10 @@ static FString PlacedView(FAutomationTestBase& Test, const FControl& Control, co
         else if (!Step.bTurnB && Step.Shape == EHold::FirstUnit)
         {
             Options[2]->AsObject()->GetObjectField(TEXT("payload"))->SetStringField(TEXT("unit_location"), TEXT("battlefield"));
-            if (Held)
+            for (const auto* Removed : {Held, SecondHeld})
             {
-                const int32 Index = Ids.IndexOfByPredicate([&](const auto& Id) { return Id->AsString() == Held; });
+                if (!Removed) { continue; }
+                const int32 Index = Ids.IndexOfByPredicate([&](const auto& Id) { return Id->AsString() == Removed; });
                 if (Index == INDEX_NONE) { return {}; }
                 Options.RemoveAt(Index);
                 Refs.RemoveAt(Index);
@@ -14268,6 +14277,331 @@ static bool Arrived(const FLiveCoreState& State, bool bViewerB)
 }
 }
 
+namespace Profile495Tests
+{
+// Overlay the issued request and vehicle pose onto the post-rifle cards
+// and board. Only B's unit row contains the surviving Scout inventory.
+static FString ScoutBoardView(FAutomationTestBase& Test, const FControl& Control, const FLoopStep& Board,
+    bool bB, const FString& Issued, int32 Grants, bool bPlaced, bool bSurvivors)
+{
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Root, Template;
+    if (!Wire::ParseObject(Board.View(Test, Control, bB), Root, Error) ||
+        !Wire::ParseObject(Issued, Template, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Source = Template->GetObjectField(TEXT("projection"));
+    const auto Field = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Example = Source->GetObjectField(TEXT("battlefield_view"));
+    for (const auto* Key : {TEXT("battle_round"), TEXT("current_battle_phase"), TEXT("active_player_id"),
+        TEXT("pending_decision"), TEXT("pending_proposal")})
+    { View->SetField(Key, Source->TryGetField(Key)); }
+    Field->SetObjectField(TEXT("interaction"), Example->GetObjectField(TEXT("interaction")));
+    PlacedGrants(View, Grants);
+    if (bSurvivors)
+    {
+        TArray<TSharedPtr<FJsonValue>> Survivors;
+        for (int32 I = Board.Damage / 2 + 1; I <= 5; ++I)
+        { Survivors.Add(MakeShared<FJsonValueString>(FString::Printf(TEXT("%s:%d"), BetaScouts, I))); }
+        View->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"))[0]->AsObject()->
+            GetObjectField(TEXT("payload"))->SetArrayField(TEXT("model_instance_ids"), MoveTemp(Survivors));
+    }
+    if (bPlaced)
+    {
+        const auto Vehicle = Field->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"))->
+            GetObjectField(ArrivalVehicleId);
+        Vehicle->SetStringField(TEXT("state"), TEXT("placed"));
+        Vehicle->SetObjectField(TEXT("pose"), Example->GetObjectField(TEXT("authoritative"))->
+            GetObjectField(TEXT("models_by_id"))->GetObjectField(ArrivalVehicleId)->GetObjectField(TEXT("pose")));
+    }
+    return DrawJson(Root);
+}
+
+static FString FixedFinalStatus(const FControl& Control, const FPairStage& Last, int32 Revision, bool bB,
+    const FString& Command = {})
+{
+    const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-finish")) : Command, false,
+        Revision, bB ? TEXT("player-b") : TEXT("player-a"), Last.Actor(), HoldDecision(Last.Shape), Last.Request(bB));
+    TSharedPtr<FJsonObject> Root, Status, Reason;
+    Wire::FReadError Error;
+    const auto Body = FString::Printf(TEXT(R"({
+        "status_kind":"terminal","stage":"complete","actor_id":null,"decision_type":null,
+        "pending_request_id":null,"message":"Game complete.","payload":{
+            "game_id":"%s","battle_round":5,"game_length_battle_rounds":5,
+            "result_id":"synthetic-game-result","winner_player_ids":["player-a","player-b"],"is_draw":true,
+            "final_scores":[{"player_id":"player-a","victory_points":0},{"player_id":"player-b","victory_points":0}],
+            "scoring_audit":{"player_scores":[
+                {"player_id":"player-a","raw_victory_points":0,"victory_points":0},
+                {"player_id":"player-b","raw_victory_points":0,"victory_points":0}]}}})"), *Control.Game);
+    if (!Wire::ParseObject(Receipt, Root, Error) || !Wire::ParseObject(Body, Status, Error) ||
+        !Wire::ParseObject(TEXT(R"({"code":"game_complete","message":"Game complete."})"), Reason, Error)) { return {}; }
+    const auto Meta = Root->GetObjectField(TEXT("session"));
+    Meta->SetStringField(TEXT("session_state"), TEXT("terminal"));
+    Meta->SetObjectField(TEXT("terminal_reason"), Reason);
+    Meta->SetObjectField(TEXT("lifecycle_status"), Status);
+    return Command.IsEmpty() ? DrawJson(Meta) : DrawJson(Root);
+}
+
+static FString FixedFinalBoard(const FString& Body)
+{
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("stage"), TEXT("complete"));
+    for (const auto* Field : {TEXT("active_player_id"), TEXT("current_battle_phase"), TEXT("pending_decision")})
+    { View->SetField(Field, MakeShared<FJsonValueNull>()); }
+    const auto UI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    UI->SetField(TEXT("request_id"), MakeShared<FJsonValueNull>());
+    UI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    return DrawJson(Root);
+}
+}
+
+// Start at the previous test's unanswered B2 row, retaining both aliases
+// and both players' actual session history. Four B turns and three A turns.
+static bool FollowScoutFinish(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
+    FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, int32 Damage, int32 StartA, int32 StartB)
+{
+    using namespace Profile495Tests;
+    using EView = ELiveCoreDecisionPresentation;
+    struct FStep
+    {
+        FPairStage Stage;
+        const TCHAR* Option;
+        const TCHAR* Held;
+        const TCHAR* SecondHeld;
+    };
+    TArray<FStep> Steps;
+    TArray<FString> AliasesA, AliasesB;
+    const auto Revision = [&](int32 I, bool bB) { return bB ? StartB + I * 4 : StartA + I * 7; };
+    for (int32 I = 0; I < 40; ++I)
+    {
+        AliasesA.Add(FLoopStep{ELoopStep::Finished, Revision(I, false), Damage}.Id(false));
+        AliasesB.Add(FLoopStep{ELoopStep::Finished, Revision(I, true), Damage}.Id(true));
+    }
+    for (int32 CP = 4; CP <= 10; ++CP)
+    {
+        const bool bTurnB = CP % 2 == 0;
+        const auto Add = [&](EHold Shape, const TCHAR* Option, const TCHAR* Held = nullptr, const TCHAR* Second = nullptr)
+        {
+            const int32 I = Steps.Num();
+            Steps.Add(FStep{{Shape, bTurnB, *AliasesA[I], *AliasesB[I], CP}, Option, Held, Second});
+        };
+        Add(EHold::FirstUnit, bTurnB ? BetaScouts : MoveScouts);
+        Add(EHold::ScoutAction, HoldScouts);
+        if (!bTurnB)
+        {
+            Add(EHold::FirstUnit, MoveDeep, MoveScouts);
+            Add(EHold::ScoutAction, HoldScouts, MoveDeep);
+            Add(EHold::FirstUnit, MoveVehicle, MoveScouts, MoveDeep);
+            Add(EHold::ScoutAction, HoldScouts, MoveVehicle);
+        }
+        Add(EHold::Overwatch, nullptr);
+        Add(EHold::Shooting, EndShooting);
+    }
+    const int32 End = Steps.Num();
+    if (!Test.TestEqual(TEXT("Explicit choices from B's second Movement"), End, 40)) { return false; }
+    const auto Status = [&](int32 I, bool bB, const FString& Command = {})
+    {
+        return I == End ? FixedFinalStatus(Control, Steps.Last().Stage, Revision(I, bB), bB, Command) :
+            PairStatus(Control, Steps[I].Stage, Revision(I, bB), bB, Command);
+    };
+    const auto Projection = [&](int32 I, bool bB, int32 Health)
+    {
+        const auto& Step = Steps[I == End ? End - 1 : I];
+        const auto& Stage = Step.Stage;
+        const FLoopStep Board{ELoopStep::Finished, Revision(I, bB), Health};
+        const auto Issued = PlacedView(Test, Control, Stage, Board.Revision, bB, false, 0, Step.Held, Step.SecondHeld);
+        const auto Body = ScoutBoardView(Test, Control, Board, bB, Issued, Stage.CP, true,
+            Stage.bTurnB && Stage.Shape == EHold::FirstUnit);
+        return I == End ? FixedFinalBoard(Body) : Body;
+    };
+    const auto Matches = [&](const FLiveCoreState& View, int32 I, bool bB)
+    {
+        const auto& Stage = Steps[I == End ? End - 1 : I].Stage;
+        const auto* Survivor = View.Models.FindByPredicate([&](const auto& Model)
+        { return Model.Id == FString::Printf(TEXT("%s:%d"), BetaScouts, Damage / 2 + 1); });
+        if (!View.Error.IsEmpty() || View.ProjectionRevision != Revision(I, bB) ||
+            View.ViewerPlayerId != (bB ? TEXT("player-b") : TEXT("player-a")) ||
+            View.Models.Num() != 14 - Damage / 2 || View.UnplacedModelCount != Damage / 2 ||
+            View.OpeningDestroyedScoutIds.Num() != Damage / 2 || !Survivor || !Survivor->Wounds ||
+            Survivor->Wounds->Remaining != 2 - Damage % 2 || !View.PublicPoints ||
+            View.PublicPoints->CommandA != Stage.CP || View.PublicPoints->CommandB != Stage.CP ||
+            View.PublicPoints->VictoryA || View.PublicPoints->VictoryB || !View.OpeningChoices) { return false; }
+        for (int32 Lost = 1; Lost <= Damage / 2; ++Lost)
+        {
+            if (!View.OpeningDestroyedScoutIds.Contains(FString::Printf(TEXT("%s:%d"), BetaScouts, Lost))) { return false; }
+        }
+        if (I == End)
+        {
+            return NoActions(View) && !View.BattleTurn && View.DecisionPresentation == EView::GameComplete &&
+                View.FinalResult && View.FinalResult->bDraw && View.FinalResult->BattleRound == 5 &&
+                View.FinalResult->ViewerPlayerId == View.ViewerPlayerId && !View.FinalResult->VictoryA && !View.FinalResult->VictoryB;
+        }
+        if (!View.BattleTurn || View.FinalResult ||
+            View.PlayerHeader() != FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
+                bB ? TEXT("B") : TEXT("A"), (Stage.CP + 1) / 2, Stage.bTurnB ? TEXT("B") : TEXT("A"),
+                Stage.ActorB() ? TEXT("B") : TEXT("A"))) { return false; }
+        if (Stage.ActorB() != bB) { return NoActions(View) && !View.OpeningButtonOffer() && View.RequestId.IsEmpty(); }
+        if (View.RequestId != Stage.Request(bB)) { return false; }
+        if (Stage.IsReaction()) { return View.Overwatch && View.Overwatch == View.CurrentDecline() && !View.OpeningButtonOffer(); }
+        if (!View.HasAvailableOption(Steps[I].Option)) { return false; }
+        if (Stage.Shape == EHold::Shooting)
+        {
+            return (bB ? View.HasOpeningScoutEndB() : View.HasOpeningScoutEndA()) &&
+                View.OpeningButtonOffer() == View.FixedShootingOffer && View.Options.Num() == 1 &&
+                View.Options[0].SkippedShootingUnitIds.Num() == (bB ? 1 : 3);
+        }
+        return View.HasOpeningScoutMovement() && View.OpeningButtonOffer() == View.FixedMovementOffer &&
+            View.Options.Num() == (Stage.Shape == EHold::ScoutAction || bB || Steps[I].SecondHeld ? 1 : Steps[I].Held ? 2 : 3);
+    };
+    auto& State = Access::MutableState(Client);
+    const auto Switch = [&](int32 I, bool bB)
+    {
+        if (!Client.BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !State.OpeningDestroyedScoutIds.IsEmpty())
+        { return false; }
+        Client.ContinuePlayerHandoff();
+        if (I == 1 && !bB)
+        {
+            // B has consumed the selection, so A cannot receive the same
+            // alias with a later revision in place of the action.
+            const auto Stale = Status(I, bB).Replace(Steps[I].Stage.Request(bB), Steps[I - 1].Stage.Request(bB));
+            if (!Access::Respond(Client, 200, Stale) || State.Error.IsEmpty() ||
+                !State.bHandoffPending || !NoActions(State)) { return false; }
+            Client.ContinuePlayerHandoff();
+        }
+        if (I == End || I == 2)
+        {
+            if (!Access::Respond(Client, 200, Status(I, bB)) ||
+                !Access::Respond(Client, 200, Projection(I, bB, Damage ^ 1)) ||
+                State.Error.IsEmpty() || !State.bHandoffPending || !NoActions(State) || State.FinalResult) { return false; }
+            Client.ContinuePlayerHandoff();
+        }
+        return Access::Respond(Client, 200, Status(I, bB)) && Access::Respond(Client, 200, Projection(I, bB, Damage)) &&
+            Matches(State, I, bB);
+    };
+    for (int32 I = 0; I < End; ++I)
+    {
+        const auto& Step = Steps[I];
+        const auto& Stage = Step.Stage;
+        const bool bB = Stage.ActorB();
+        if (!Test.TestTrue(TEXT("The verified survivor route keeps the actor's offer"), Matches(State, I, bB))) { return false; }
+        if (I == 1 || I == 7)
+        {
+            if (!Test.TestTrue(TEXT("A handback restores only the selecting player's inventory"),
+                Switch(I, !bB) && Switch(I, bB))) { return false; }
+        }
+        const auto Old = State;
+        Client.Refresh();
+        if (!NoActions(State) || !Access::Respond(Client, 200, Projection(I, bB, Damage)) || !Matches(State, I, bB)) { return false; }
+        const auto Good = State;
+        const auto Send = [&](const FLiveCoreState& Source)
+        {
+            if (Stage.IsReaction()) { Client.DeclineStratagem(*Source.Overwatch); }
+            else { Client.SubmitOption(Step.Option, Source.OpeningButtonOffer()); }
+        };
+        Attempts.Reset();
+        Send(Old);
+        if (!Stage.IsReaction()) { Client.SubmitOption(Step.Option); }
+        if (Stage.Shape == EHold::FirstUnit)
+        {
+            if (!State.Options[0].OfferedUnit || State.Options[0].OfferedUnit->ModelIds.IsEmpty()) { return false; }
+            State.Options[0].OfferedUnit->ModelIds[0] = TEXT("changed-member");
+            Send(Good);
+            State = Good;
+        }
+        if (!Test.TestTrue(TEXT("A stale, unbound or changed unit cannot be submitted"), Attempts.IsEmpty())) { return false; }
+        Send(Good);
+        Send(Good);
+        Wire::FReadError Error;
+        Wire::FCommandEnvelope Command;
+        const auto Body = Access::PendingBody(Client);
+        if (!Test.TestTrue(TEXT("Only one exact issued command under the acting viewer"),
+            Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            (bB ? Access::UsesPlayerBCredential(Client) : Access::UsesPlayerACredential(Client)) &&
+            Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+            Body.Equals(Stage.IsReaction() ? LiveCoreProtocol::MakeStratagemDecline(Good, *Good.Overwatch, Command.CommandId) :
+                LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Revision(I, bB), Stage.Request(bB), Step.Option),
+                ESearchCase::CaseSensitive))) { return false; }
+        const auto Receipt = Status(I + 1, bB, Command.CommandId);
+        if (I < 4 || I + 1 == End)
+        {
+            const auto Wrong = I + 1 == End ? Receipt.Replace(TEXT("final_scores"), TEXT("missing_scores")) :
+                Receipt.Replace(HoldDecision(Steps[I + 1].Stage.Shape), TEXT("unexpected_decision"));
+            for (const auto& Bad : {FString(), Wrong})
+            {
+                Attempts.Reset();
+                if (Bad == Receipt || !Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) ||
+                    !State.bUnknown || !State.bCanReconcile || !NoActions(State) || Client.CanBeginPlayerHandoff() ||
+                    Client.CanRefresh() || !Attempts.IsEmpty()) { return false; }
+                Client.ReconcileUnknown();
+                if (Attempts.Num() != 1 || !Access::PendingBody(Client).Equals(Body, ESearchCase::CaseSensitive)) { return false; }
+            }
+        }
+        if (!Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted || !NoActions(State)) { return false; }
+        if (I == 1 || I + 1 == End)
+        {
+            if (!Test.TestTrue(TEXT("A changed wound blocks the next decision or result"),
+                Access::Respond(Client, 200, Projection(I + 1, bB, Damage ^ 1)) && !State.Error.IsEmpty() &&
+                NoActions(State) && !State.FinalResult && !Client.CanBeginPlayerHandoff())) { return false; }
+            Client.Refresh();
+            if (I + 1 == End && !Access::Respond(Client, 200, Status(End, bB))) { return false; }
+        }
+        if (!Test.TestTrue(TEXT("The issuing player sees the verified next turn or the terminal draw"),
+            Access::Respond(Client, 200, Projection(I + 1, bB, Damage)) && Matches(State, I + 1, bB))) { return false; }
+        if ((I + 1 == End || Steps[I + 1].Stage.ActorB() != bB) && !Switch(I + 1, !bB)) { return false; }
+    }
+    if (!Switch(End, true)) { return false; }
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        const auto Invalid = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Invalid.Get(), Reads);
+        Invalid->OpenExistingSession(Endpoint, Control.Id, TEXT("player-a"));
+        TSharedPtr<FJsonObject> Meta;
+        Wire::FReadError Error;
+        if (!Wire::ParseObject(Status(End, false), Meta, Error)) { return false; }
+        Meta->GetObjectField(TEXT("lifecycle_status"))->GetObjectField(TEXT("payload"))->
+            GetObjectField(TEXT("scoring_audit"))->GetArrayField(TEXT("player_scores"))[0]->AsObject()->
+            SetNumberField(TEXT("raw_victory_points"), 1);
+        const auto& View = Invalid->GetState();
+        if (!Test.TestTrue(TEXT("A draw with a raw score different from the projection cannot be shown"),
+            Access::Respond(Invalid.Get(), 200, DrawJson(Meta)) &&
+            Access::Respond(Invalid.Get(), 200, Projection(End, false, Damage)) &&
+            !View.Error.IsEmpty() && !View.FinalResult && NoActions(View) && !Invalid->CanBeginPlayerHandoff())) { return false; }
+        Invalid->Shutdown();
+    }
+    if (Damage)
+    {
+        for (const int32 I : {5, 10, 11, 12})
+        {
+            const bool bB = Steps[I].Stage.ActorB();
+            TArray<FOpenRequestAttempt> Reads;
+            const auto Inspect = MakeShared<FLiveCoreSession>(Selection);
+            Access::HoldRequests(Inspect.Get(), Reads);
+            Inspect->OpenExistingSession(Endpoint, Control.Id, Steps[I].Stage.Actor());
+            const auto& View = Inspect->GetState();
+            if (!Test.TestTrue(TEXT("Late damaged choices without the Scout history are inspection only"),
+                Access::Respond(Inspect.Get(), 200, Status(I, bB)) &&
+                Access::Respond(Inspect.Get(), 200, Projection(I, bB, Damage)) &&
+                View.Error.IsEmpty() && View.BattleTurn && View.Models.Num() == 14 - Damage / 2 &&
+                NoActions(View) && !View.OpeningButtonOffer())) { return false; }
+            Inspect->Shutdown();
+        }
+    }
+    for (const bool bB : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        const auto Fresh = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Fresh.Get(), Reads);
+        Fresh->OpenExistingSession(Endpoint, Control.Id, bB ? TEXT("player-b") : TEXT("player-a"));
+        if (!Test.TestTrue(TEXT("Either player may inspect the terminal game without a receipt"),
+            Access::Respond(Fresh.Get(), 200, Status(End, bB)) &&
+            Access::Respond(Fresh.Get(), 200, Projection(End, bB, Damage)) && Matches(Fresh->GetState(), End, bB))) { return false; }
+        Fresh->Shutdown();
+    }
+    return true;
+}
+
 // Continue from a verified Scout turn. Use the ordinary Core placement
 // contract on the surviving board, with separate request aliases per player.
 static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
@@ -14323,6 +14657,12 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         if (Step == S::Reselect)
         {
             auto Body = RejectedArrival(Control, Rev, bB, Command);
+            // Deliberately use different result aliases for each viewer.
+            if (bB)
+            {
+                Body.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, TEXT('b'))),
+                    *(TEXT("view-result-") + FString::ChrN(64, Failures == 2 ? TEXT('5') : TEXT('6'))));
+            }
             if (Failures == 2)
             {
                 Body.ReplaceInline(Earlier(S::Place, bB), Earlier(S::Correct, bB));
@@ -14368,36 +14708,7 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
             Issued = PairRoundView(Test, Control, SecondMovement[Step == S::Reselect ? 4 : 5], Rev, bB);
             if (Failures == 2) { Issued.ReplaceInline(Earlier(Step, bB), Request(Step, bB)); }
         }
-        Wire::FReadError Error;
-        TSharedPtr<FJsonObject> Root, Template;
-        if (!Wire::ParseObject(Board.View(Test, Control, bB), Root, Error) ||
-            !Wire::ParseObject(Issued, Template, Error)) { return {}; }
-        const auto View = Root->GetObjectField(TEXT("projection"));
-        const auto Source = Template->GetObjectField(TEXT("projection"));
-        const auto Field = View->GetObjectField(TEXT("battlefield_view"));
-        const auto Example = Source->GetObjectField(TEXT("battlefield_view"));
-        for (const auto* Key : {TEXT("battle_round"), TEXT("current_battle_phase"), TEXT("active_player_id"),
-            TEXT("pending_decision"), TEXT("pending_proposal")})
-        { View->SetField(Key, Source->TryGetField(Key)); }
-        Field->SetObjectField(TEXT("interaction"), Example->GetObjectField(TEXT("interaction")));
-        PlacedGrants(View, Step == S::Movement ? 4 : 3);
-        if (Step == S::Movement)
-        {
-            TArray<TSharedPtr<FJsonValue>> Survivors;
-            for (int32 I = Damage / 2 + 1; I <= 5; ++I)
-            { Survivors.Add(MakeShared<FJsonValueString>(FString::Printf(TEXT("%s:%d"), BetaScouts, I))); }
-            View->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"))[0]->AsObject()->
-                GetObjectField(TEXT("payload"))->SetArrayField(TEXT("model_instance_ids"), MoveTemp(Survivors));
-        }
-        if (Step >= S::Reaction)
-        {
-            const auto Vehicle = Field->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"))->
-                GetObjectField(ArrivalVehicleId);
-            Vehicle->SetStringField(TEXT("state"), TEXT("placed"));
-            Vehicle->SetObjectField(TEXT("pose"), Example->GetObjectField(TEXT("authoritative"))->
-                GetObjectField(TEXT("models_by_id"))->GetObjectField(ArrivalVehicleId)->GetObjectField(TEXT("pose")));
-        }
-        return DrawJson(Root);
+        return ScoutBoardView(Test, Control, Board, bB, Issued, Step == S::Movement ? 4 : 3, Step >= S::Reaction, Step == S::Movement);
     };
     const auto Matches = [&](S Step, bool bB)
     {
@@ -14427,12 +14738,15 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         if (bArrived)
         {
             if (Vehicle->PositionInches != FVector(7, 57, 0) || Vehicle->FacingDegrees != 0 ||
-                State.FixedMovementOffer || State.Deployment) { return false; }
+                State.FixedMovementOffer.IsValid() != (Step == S::Movement && bB) || State.Deployment) { return false; }
             if (Step == S::Movement)
             {
-                return NoActions(State) && !State.OpeningButtonOffer() && State.DecisionPresentation == EView::ScoutMovementPending &&
-                    Prompt && FString(Prompt->Title) == TEXT("Movement") &&
-                    FString(Prompt->Detail) == TEXT("Player B's round two Movement choice is unanswered.");
+                if (!bB) { return NoActions(State) && !State.OpeningButtonOffer() && State.DecisionPresentation == EView::OtherActor; }
+                return State.HasOpeningScoutMovement() && State.OpeningButtonOffer() == State.FixedMovementOffer &&
+                    State.RequestId == MoveB && State.DecisionPresentation == EView::FiniteOptions &&
+                    State.Options.Num() == 1 && State.HasAvailableOption(BetaScouts) && State.Options[0].OfferedUnit &&
+                    State.Options[0].OfferedUnit->ModelIds.Num() == 5 - Selected.Damage / 2 &&
+                    Prompt && FString(Prompt->Title) == TEXT("Select the Scouts");
             }
             if (Step == S::Shooting)
             {
@@ -14628,6 +14942,23 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 if (!Access::Respond(Client, 200, Meta) ||
                     !Access::Respond(Client, 200, Projection(Step, true, Selected.Damage ^ 1)) ||
                     !State.bHandoffPending || !NoActions(State) || State.Error.IsEmpty()) { return false; }
+                Client.ContinuePlayerHandoff();
+            }
+            if (bB && Step == S::Correct && Selected.Damage)
+            {
+                // B sees only the second rejection in the double retry.
+                // The rejected result is never the source of an Ingress,
+                // even though B has no editor and cannot submit the pose.
+                const auto FailedB = TEXT("view-result-") + FString::ChrN(64, Failures == 2 ? TEXT('5') : TEXT('6'));
+                const auto FailedA = TEXT("view-result-") + FString::ChrN(64, Failures == 2 ? TEXT('7') : TEXT('b'));
+                const auto Current = Projection(Step, true, Selected.Damage);
+                const auto Stale = Current.Replace(*Result(true), *FailedB);
+                if (!Test.TestTrue(TEXT("B's corrected placement cannot reuse B's rejected result"),
+                    Stale != Current && Access::RetiredForCurrentViewer(Client, FailedB) &&
+                    !Access::RetiredForCurrentViewer(Client, FailedA) &&
+                    Access::Respond(Client, 200, Meta) && Access::Respond(Client, 200, Stale) &&
+                    State.bHandoffPending && NoActions(State) && State.Models.IsEmpty() && !State.Error.IsEmpty()))
+                { return false; }
                 Client.ContinuePlayerHandoff();
             }
             if (!bB && bReject)
@@ -14992,9 +15323,11 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         if (Client.DeclineStratagem(*Decline) || !Attempts.IsEmpty()) { return false; }
     }
     Client.Refresh();
-    return Test.TestTrue(TEXT("Both players stop at the same unanswered Movement request"),
+    if (!Test.TestTrue(TEXT("Both players reach the same unanswered Movement request and only B can select"),
         NoActions(State) && Access::Respond(Client, 200, Projection(S::Movement, true, Selected.Damage)) &&
-        Matches(S::Movement, true) && Handoff(S::Movement, false) && Handoff(S::Movement, true));
+        Matches(S::Movement, true) && Handoff(S::Movement, false) && Handoff(S::Movement, true))) { return false; }
+    return Stop != EScoutArrivalTest::Finish || FollowScoutFinish(Test, Control, Client, Attempts, Selected.Damage,
+        Revision(S::Movement, false), Revision(S::Movement, true));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedPairContinuation495Test,
@@ -15130,42 +15463,13 @@ bool FLiveCoreFixedPairFinish495Test::RunTest(const FString&)
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
     constexpr FPairStage Last{EHold::Shooting, true, ARequest, BRequest, 10};
-    const auto FinalStatus = [&](bool bB, const FString& Command = {}) -> FString
+    const auto FinalStatus = [&](bool bB, const FString& Command = {})
     {
-        const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-finish")) : Command, false,
-            bB ? 125 : 171, bB ? TEXT("player-b") : TEXT("player-a"), Last.Actor(), HoldDecision(Last.Shape), Last.Request(bB));
-        TSharedPtr<FJsonObject> Root, Status, Reason;
-        Wire::FReadError Error;
-        const auto Body = FString::Printf(TEXT(R"({
-            "status_kind":"terminal","stage":"complete","actor_id":null,"decision_type":null,
-            "pending_request_id":null,"message":"Game complete.","payload":{
-                "game_id":"%s","battle_round":5,"game_length_battle_rounds":5,
-                "result_id":"synthetic-game-result","winner_player_ids":["player-a","player-b"],"is_draw":true,
-                "final_scores":[{"player_id":"player-a","victory_points":0},{"player_id":"player-b","victory_points":0}],
-                "scoring_audit":{"player_scores":[
-                    {"player_id":"player-a","raw_victory_points":0,"victory_points":0},
-                    {"player_id":"player-b","raw_victory_points":0,"victory_points":0}]}}})"), *Control.Game);
-        if (!Wire::ParseObject(Receipt, Root, Error) || !Wire::ParseObject(Body, Status, Error) ||
-            !Wire::ParseObject(TEXT(R"({"code":"game_complete","message":"Game complete."})"), Reason, Error)) { return {}; }
-        const auto Meta = Root->GetObjectField(TEXT("session"));
-        Meta->SetStringField(TEXT("session_state"), TEXT("terminal"));
-        Meta->SetObjectField(TEXT("terminal_reason"), Reason);
-        Meta->SetObjectField(TEXT("lifecycle_status"), Status);
-        return Command.IsEmpty() ? DrawJson(Meta) : DrawJson(Root);
+        return FixedFinalStatus(Control, Last, bB ? 125 : 171, bB, Command);
     };
-    const auto Board = [&](bool bB, double Facing = 0) -> FString
+    const auto Board = [&](bool bB, double Facing = 0)
     {
-        TSharedPtr<FJsonObject> Root;
-        Wire::FReadError Error;
-        if (!Wire::ParseObject(PlacedView(*this, Control, Last, bB ? 125 : 171, bB, true, Facing), Root, Error)) { return {}; }
-        const auto View = Root->GetObjectField(TEXT("projection"));
-        View->SetStringField(TEXT("stage"), TEXT("complete"));
-        for (const auto* Field : {TEXT("active_player_id"), TEXT("current_battle_phase"), TEXT("pending_decision")})
-        { View->SetField(Field, MakeShared<FJsonValueNull>()); }
-        const auto UI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-        UI->SetField(TEXT("request_id"), MakeShared<FJsonValueNull>());
-        UI->SetArrayField(TEXT("legal_candidate_refs"), {});
-        return DrawJson(Root);
+        return FixedFinalBoard(PlacedView(*this, Control, Last, bB ? 125 : 171, bB, true, Facing));
     };
     const auto Complete = [](const FLiveCoreState& State, bool bB)
     {

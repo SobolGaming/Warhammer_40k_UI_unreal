@@ -187,6 +187,21 @@ with A's Shooting choice unanswered. At the fifteenth prompt choose End
 Shooting as A, skipping Deep Strike, the Scouts and the vehicle. Press Enter
 before B selects the surviving Scouts in round-two Movement.
 
+For P5-SCOUT-FINISH495 use --verify-pair-scout-finish-scout-first or
+--verify-pair-scout-finish-deep-first with the same --prepare-pair-range
+receipt. Follow the fifteen prompts above. From B's Movement in round two
+select and hold B's surviving Scouts each turn. On A's turns select and
+hold the Scouts, Deep Strike and vehicle in that order. Press Enter before
+each opponent declines Fire Overwatch for free. End Shooting, skipping all
+issued shooters. Pause before B ends Shooting in round five and again at
+completion. Wait for both views to be checked at every prompt.
+
+For the shorter Scouts-first check use --verify-pair-scout-finish-v1 to
+stop before B declines Fire Overwatch in round three. For a completed
+Editor game use --verify-pair-scout-terminal-snapshot alone. Enter the
+private game or session ID at the hidden prompt. This checks only both
+terminal player views and cannot establish how the game was played.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -370,6 +385,13 @@ PAIR_SCOUT_TURN_STOPS = {
     "--verify-pair-scout-turn-scout-first": PAIR_SCOUT_ARRIVAL_STOPS["--verify-pair-scout-arrival-scout-first"],
     "--verify-pair-scout-turn-deep-first": PAIR_SCOUT_ARRIVAL_STOPS["--verify-pair-scout-arrival-deep-first"],
 }
+SCOUT_FINISH_V1 = "--verify-pair-scout-finish-v1"
+SCOUT_TERMINAL_SNAPSHOT = "--verify-pair-scout-terminal-snapshot"
+PAIR_SCOUT_FINISH_STOPS = {
+    "--verify-pair-scout-finish-scout-first": PAIR_SCOUT_TURN_STOPS["--verify-pair-scout-turn-scout-first"],
+    "--verify-pair-scout-finish-deep-first": PAIR_SCOUT_TURN_STOPS["--verify-pair-scout-turn-deep-first"],
+    SCOUT_FINISH_V1: PAIR_SCOUT_TURN_STOPS["--verify-pair-scout-turn-scout-first"],
+}
 SHOOTING_TYPE = "select_shooting_type"
 COHERENCY = "select_coherency_casualty"
 AFTER_SCOUT_END = (COHERENCY, REACTION, UNIT)
@@ -442,13 +464,15 @@ def fields(data, expected):
     return matches({key: data[key] for key in expected}, expected)
 
 
-def range_board(rows, groups, moved):
+def range_board(rows, groups, moved, destroyed):
     # Both runs have identical positions. The earlier deployment order is
     # checked in the Editor. Here we can prove the subsequent hold order.
     normalized = rows.copy()
     for unit, starts in RANGE_START.items():
         points = RANGE_END if unit == SCOUT[A] and moved else starts
         for model, (x, y), (sx, sy) in zip(groups[unit], points, starts, strict=True):
+            if model in destroyed:
+                continue  # A standalone terminal view has no original pose to compare.
             position = dict(x_inches=x, y_inches=y, z_inches=0)
             pose = dict(position=position, facing_degrees=180 if unit == SCOUT[B] else 0)
             require(matches(rows[model]["pose"], pose), "wrong rifle range position")
@@ -460,7 +484,7 @@ def range_board(rows, groups, moved):
     return digest(normalized), groups, PAIR_RANGE
 
 
-def board(view, *, moved=False, arrived=False, in_range=False):
+def board(view, *, moved=False, arrived=False, in_range=False, destroyed=()):
     # This fixture has one profile per unit. Check positions in issued model order.
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     groups = {}
@@ -480,9 +504,10 @@ def board(view, *, moved=False, arrived=False, in_range=False):
         context = dict(transport_unit_instance_id=None, reserve_kind=STRATEGIC if unit == VEHICLE else None)
         for key in members:
             row = rows[key]
+            state = "destroyed" if key in destroyed else "reserves" if reserve else "placed"
             require(fields(row, dict(model_instance_id=key, entity_kind="model", rules_unit_instance_id=unit,
-                    owner_player_id=owner, state_context=context, state="reserves" if reserve else "placed"))
-                    and "split_origin" not in row and (row["pose"] is None) == reserve, "wrong model or reserve")
+                    owner_player_id=owner, state_context=context, state=state))
+                    and "split_origin" not in row and (row["pose"] is None) == (state != "placed"), "wrong model or reserve")
     require(len(rows) == 14, "unexpected model count")
     if arrived:
         vehicle, = groups[VEHICLE]
@@ -491,7 +516,7 @@ def board(view, *, moved=False, arrived=False, in_range=False):
         # Keep every field but state and pose for comparison with this viewer's original reserve.
         rows = {**rows, vehicle: dict(rows[vehicle], state="reserves", pose=None)}
     if in_range:
-        return range_board(rows, groups, moved)
+        return range_board(rows, groups, moved, destroyed)
     scout_y = rows[groups[SCOUT[A]][0]]["pose"]["position"]["y_inches"]
     require(scout_y in (44, 50), "unexpected A Scout start")
     deep_y = 44 if scout_y == 50 else 50
@@ -1068,6 +1093,11 @@ def battle_start(take, unique, game, current, groups, *, full_round):
     return turn
 
 
+def command_gain(player, number, active):
+    return dict(player_id=player, battle_round=number, source_kind="command_phase_start",
+                source_id=f"gw-11e-core-rules:command-phase:gain-core-cp:round-{number:02d}:active-{active}")
+
+
 def command_start(take, turn, ledgers):
     phase = dict(turn, phase="command")
     active = turn["active_player_id"]
@@ -1079,8 +1109,7 @@ def command_start(take, turn, ledgers):
     gains = [take("command_points_gained") for _ in PLAYERS]
     for player, ledger, gain in zip(PLAYERS, ledgers, gains, strict=True):
         tx = ledger["transactions"][index]
-        source = dict(player_id=player, battle_round=number, source_kind="command_phase_start",
-                      source_id=f"gw-11e-core-rules:command-phase:gain-core-cp:round-{number:02d}:active-{active}")
+        source = command_gain(player, number, active)
         expected = dict(source, transaction_id=tx["transaction_id"], amount=1, cap_exempt=True)
         require(tx["transaction_id"].strip() and digest(tx) == digest(expected)
                 and digest(gain) == digest(dict(source, requested_amount=1, applied_amount=1, status="applied",
@@ -1391,7 +1420,7 @@ def shooting_boundaries(take, unique, turn, viewer, current, groups, *, scout_mo
             # Turn-end control is distinct from Fight-end control. Only the owner sees this commit.
             control = end_control(take, unique, game, "fight", battle_round=battle_round)
             opened = open_window(take, unique, turn, "end_turn")
-            if survivors is not None and current["request"]["decision_type"] == COHERENCY:
+            if survivors is not None and "result" not in current and current["request"]["decision_type"] == COHERENCY:
                 # Core suspends this boundary before the owner's mission commit.
                 return None
             if viewer == owner:
@@ -2109,7 +2138,7 @@ def allocation_board(view, old, row):
             profiles = [dict(model_profile_id=profile, model_count=count)]
             require(digest(selection["model_profile_selections"]) == digest(profiles), "wrong public model counts")
     row.update(rosters=digest(rosters), poses={}, wounds={}, model_keywords={})
-    if "rosters" in old:
+    if old is not None and "rosters" in old:
         require(row["rosters"] == old["rosters"], "changed public roster")
     normalized = models.copy()
     for unit, card in units.items():
@@ -2126,7 +2155,7 @@ def allocation_board(view, old, row):
             left = display["wounds_remaining"]
             require(fields(display, dict(model_instance_id=model, unit_instance_id=unit, visible_status="visible"))
                     and type(display["starting_wounds"]) is type(left) is int and display["starting_wounds"] == start
-                    and (0 <= left <= start if owner == B and "poses" in old else left == start),
+                    and (0 <= left <= start if owner == B and (old is None or "poses" in old) else left == start),
                     "wrong public model wounds")
             if owner == B:
                 row["wounds"][model] = left
@@ -2134,6 +2163,8 @@ def allocation_board(view, old, row):
                 row["model_keywords"][model] = display.get("keywords"), display.get("faction_keywords")
             if left == 0:
                 require(item["state"] == "destroyed" and item["pose"] is None, "wrong destroyed Scout state")
+                if old is None:
+                    continue
                 # Keep the prior verified pose for comparisons on later pages.
                 row["poses"][model] = old["poses"][model]
                 normalized[model] = dict(item, state="placed", pose=row["poses"][model])
@@ -2151,12 +2182,14 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     view = data["projection"]
     vehicle = allocating and kind == ACTION and turn["active_player_id"] == A
     arrived = allocating and kind == REACTION and turn["active_player_id"] == A
+    later = allocating and turn is not None and turn_index(turn) >= 3
     if allocating and kind in (ACTION, REACTION):
         pending = view["pending_decision"]
         actor = turn["active_player_id"] if kind == ACTION else B if arrived else A
         require(isinstance(pending, dict) and pending.get("decision_type") == kind
                 and pending.get("actor_id") == actor
                 and (kind != REACTION or isinstance(view["pending_proposal"], dict)),
+                "P5-SCOUT-FINISH495 incomplete. Leave the unexpected request unanswered." if later else
                 "P4-SCOUT-ARRIVAL495 incomplete. Leave the unexpected request unanswered." if arrived else
                 "P4-SCOUT-ROUND-TWO495 incomplete. Leave the unexpected request unanswered." if vehicle else
                 "P4-B-HOLD495 incomplete. Leave the unexpected request unanswered.")
@@ -2165,6 +2198,7 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
         pending = view["pending_decision"]
         require(isinstance(pending, dict) and pending.get("decision_type") == SHOOTING
                 and pending.get("actor_id") == turn["active_player_id"],
+                "P5-SCOUT-FINISH495 incomplete. Leave the unexpected request unanswered." if later else
                 "P5-SCOUT-TURN495 incomplete. Leave the unexpected request unanswered." if turn["battle_round"] == 2 else
                 "P5-A-OW495 incomplete. Leave the unexpected request unanswered.")
     # Both explicit handoffs lead to round-two Movement. The earlier
@@ -2177,7 +2211,7 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                 and pending.get("actor_id") == next_owner,
                 "P5-SCOUT-TURN495 incomplete. Leave the unexpected request unanswered." if next_owner == B else
                 "P5-B-END495 incomplete. Leave the unexpected request unanswered.")
-    if allocating:
+    if allocating and not terminal:
         check_scout_target(view["pending_decision"])
     after_saves = kind == AFTER_SCOUT_SAVES
     if after_saves or kind == AFTER_SCOUT_HITS:
@@ -3211,6 +3245,12 @@ def verify_pair_scout_turn(saved, mode):
     return verify_scout_rifles(saved, *PAIR_SCOUT_TURN_STOPS[mode], automatic=True, complete=True, finish="turn")
 
 
+def verify_pair_scout_finish(saved, mode):
+    require(mode in PAIR_SCOUT_FINISH_STOPS, "wrong Scout finish mode")
+    return verify_scout_rifles(saved, *PAIR_SCOUT_FINISH_STOPS[mode], automatic=True, complete=True,
+                               finish="v1" if mode == SCOUT_FINISH_V1 else "finish")
+
+
 def scout_arrival_retry(route):
     # The two rifle layouts share identical positions. Distinguish the
     # correction run by the verified round-one order after the Scouts moved.
@@ -3329,7 +3369,7 @@ def scout_end_checkpoint(session, checkpoints, anchors, first, *, deep, continua
     return stop
 
 
-def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=False):
+def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=False, continuing=False):
     steps = [
         (ACTION, "As B select the surviving Scouts. Press Enter with their Movement action unanswered.", 3),
         (REACTION, "As B choose Remain Stationary. Press Enter with Core's next decision unanswered.", 7),
@@ -3409,7 +3449,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
                 else:
                     pending, row["window"], _ = overwatch_window(take, unique, turn["game_id"], B,
                                                                  catalog_id=row["catalog"], battle_round=1)
-            if step == len(steps):
+            if step == len(steps) and not continuing:
                 unique(pending["request_id"], "request")
             else:
                 # Consume continuing aliases once, with the answer on the next page.
@@ -3513,22 +3553,26 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
             checkpoints[viewer] = row, seen
         require(observed[A] == observed[B], "players disagree on Scout rifle, dice, allocations or damage")
         shots.append(observed[A])
+    continuing = finish in ("v1", "finish")
     continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495", "b_end": "P5-B-END495",
                     "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495",
-                    "turn": "P5-SCOUT-TURN495"}.get(finish)
+                    "turn": "P5-SCOUT-TURN495", "v1": "P5-SCOUT-FINISH495", "finish": "P5-SCOUT-FINISH495"}.get(finish)
     deep = finish == "deep" or bool(continuation)
     if deep:
         scout_deep_checkpoint(session, checkpoints, anchors, turn, route[0])
     if finish:
         stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, continuation=continuation)
         if continuation:
-            stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish=finish,
-                                      retry=finish in ("arrival", "turn") and scout_arrival_retry(route))
+            stage = "turn" if continuing else finish
+            stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish=stage, continuing=continuing,
+                                      retry=stage in ("arrival", "turn") and scout_arrival_retry(route))
+            if continuing:
+                stop = scout_finish_checkpoints(session, checkpoints, anchors, route[0], short=finish == "v1")
         return shots, stop
     return shots
 
 
-def pair_end_history(session, old, row, groups, turn, kind, order, seen):
+def pair_end_history(session, old, row, groups, turn, kind, order, seen, *, survivors=None):
     # Contract 49.5 retains 128 visible events per player on this host. Consume
     # exactly one page per checkpoint and keep only the next receipt in memory.
     limit = min(128, *row["limits"].values())
@@ -3536,6 +3580,10 @@ def pair_end_history(session, old, row, groups, turn, kind, order, seen):
     game, viewer = turn["game_id"], row["viewer"]
     if "turn" not in old:
         request = setup_history(take, unique, game, old, row, groups, 4, fixed=True, full_round=True)
+    elif survivors is not None and old["request"]["decision_type"] == UNIT:
+        # The rifle route has already reached B's round-two Movement offer.
+        require(turn == old["scope"] and turn_index(turn) == 3 and kind == REACTION, "wrong Scout continuation")
+        request = old["request"]
     else:
         prior = old["scope"]
         shooting = old["request"]
@@ -3546,15 +3594,17 @@ def pair_end_history(session, old, row, groups, turn, kind, order, seen):
         else:
             following = after_shooting(take, unique, game, viewer, shooting, row, groups,
                                        owner=prior["active_player_id"], battle_round=prior["battle_round"],
-                                       scout_moved=turn_index(prior) == 0)
+                                       scout_moved=turn_index(prior) == 0, survivors=survivors)
             if kind == TERMINAL:
                 require(following is None and next(stream, None) is None, "events after completion")
                 return
             require(following == turn, "wrong next turn")
-            command_end(take, unique, turn, viewer, full_round=True)
+            command_end(take, unique, turn, viewer, full_round=True,
+                        defenders=5 if survivors is None else len(survivors))
             request = take("decision_requested")
     if kind == REACTION:
-        pair_movement(take, unique, turn, groups, request, row, order)
+        living = groups if survivors is None else {**groups, SCOUT[B]: survivors}
+        pair_movement(take, unique, turn, living, request, row, order)
         request, row["window"], row["catalog"] = overwatch_window(
             take, unique, game, turn["active_player_id"], catalog_id=old.get("catalog"),
             battle_round=turn["battle_round"])
@@ -3571,6 +3621,84 @@ def pair_end_stops():
     # for each viewer. Both players must checkpoint B's last unanswered offer.
     yield 5, B, SHOOTING
     yield 5, B, TERMINAL
+
+
+def scout_survivors(row):
+    survivors = sorted(m for m, left in row["wounds"].items() if left)
+    require(3 <= len(survivors) <= 5 and row["unit_keywords"] == SCOUT_KEYWORDS
+            and row["model_keywords"] == dict.fromkeys(row["wounds"], SCOUT_KEYWORDS),
+            "wrong surviving Scouts or keywords")
+    return survivors
+
+
+def scout_finish_checkpoints(session, checkpoints, anchors, first, *, short):
+    # Reuse the Fixed game's windows, keeping each player's original alias
+    # set, ledger, casualties and cursor through the last Shooting offer.
+    for number, owner, kind in pair_end_stops():
+        turn = dict(game_id=session.removeprefix("session-"), active_player_id=owner, battle_round=number)
+        if turn_index(turn) < 3:
+            continue
+        wait_for_checkpoint(number, owner, kind)
+        public = {}
+        for viewer in PLAYERS:
+            old, seen = checkpoints[viewer]
+            row, groups = rifle_snapshot(session, old, anchors[viewer], turn, kind, first)
+            require(row["wounds"] == old["wounds"], "changed Scout wounds after arrival")
+            survivors = scout_survivors(row)
+            pair_end_history(session, old, row, groups, turn, kind, SECOND_UNITS, seen, survivors=survivors)
+            checkpoints[viewer] = row, seen
+            public[viewer] = dict(wounds=row["wounds"], poses=row["poses"], cp=row["cp"],
+                                  positions=row["turn"][-1]["rules_unit_memberships"])
+        require(matches(public[A], public[B]), "players disagree after Scout Movement")
+        if short and number == 3 or kind == TERMINAL:
+            return dict(owner=owner if short else None, actor=B if short else None, kind=kind,
+                        phase="movement" if short else None, battle_round=number,
+                        cp=row["cp"][0]["command_points"], survivors=len(survivors))
+
+
+def scout_terminal_view(session, viewer):
+    """Inspect a completed Editor game without a receipt or earlier event cursor."""
+    meta, data, row = player_projection(session, viewer, terminal=True)
+    view = data["projection"]
+    require(meta["last_activity_at"] is None and fields(view, dict(stage="complete", current_setup_step=None,
+            active_player_id=None, battle_round=5, current_battle_phase=None)), "wrong final Scout view")
+    public_missions(view, fixed=True, draw=False, pair=True, battle=True)
+    check_points(view, 10)
+    result = terminal_result(meta, view)
+    windows = [w["window_id"] for w in result["scoring_audit"]["scoring_windows"]]
+    require(re.fullmatch("view-result-" + fresh.SHA, result["result_id"])
+            and len(set(windows)) == len(windows) and all(re.fullmatch("view-window-" + fresh.SHA, w) for w in windows),
+            "wrong terminal aliases")
+
+    layout = allocation_board(view, None, row)
+    survivors = scout_survivors(row)
+    destroyed = set(row["wounds"]) - set(survivors)
+    poses, groups, _ = board(layout, moved=True, arrived=True, in_range=True, destroyed=destroyed)
+    row.update(turn=view["primary_rules_unit_turn_start_snapshots"], cp=view["public_command_point_ledgers"])
+    pair_turns({}, row, dict(game_id=meta["game_id"], active_player_id=B, battle_round=5))
+    for ledger in row["cp"]:
+        for i, tx in enumerate(ledger["transactions"]):
+            expected = command_gain(ledger["player_id"], i // 2 + 1, PLAYERS[i % 2])
+            require(digest(tx) == digest(dict(expected, transaction_id=tx["transaction_id"], amount=1,
+                    cap_exempt=True)), "wrong terminal Command ledger")
+    living = {**groups, SCOUT[B]: survivors}
+    positions = row["turn"][3]["rules_unit_memberships"]
+    require(sorted(r["rules_unit_instance_id"] for r in positions) == sorted(living)
+            and all(matches(s["rules_unit_memberships"], positions) for s in row["turn"][4:]),
+            "wrong terminal turn-start positions")
+    stationary_rows(positions, living, changed=None, arrived=True)
+    return dict(poses=poses, wounds=row["wounds"], positions=positions, survivors=len(survivors))
+
+
+def verify_pair_scout_terminal_snapshot():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        game = getpass.getpass("Completed disposable Unreal game ID (hidden) ")
+    session = "session-" + game.removeprefix("session-")
+    require(re.fullmatch(fresh.SESSION, session), "expected a disposable Unreal game")
+    a, b = (scout_terminal_view(session, viewer) for viewer in PLAYERS)
+    require(matches(a, b), "players disagree on the final Scout board")
+    return a["survivors"]
 
 
 def wait_for_checkpoint(number, owner, kind):
@@ -4014,8 +4142,21 @@ def verify_draw(saved, *, fixed=True, keep=False, holds=False):
     require(observed[A] == observed[B], "players disagree on public draw, follow-up or Movement order")
 
 
+def player_credentials():
+    for name in fresh.TOKENS.values():
+        token = os.environ.get(name, "")
+        require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid player credentials")
+
+
 def run(argv):
     try:
+        if argv == [SCOUT_TERMINAL_SNAPSHOT]:
+            player_credentials()
+            survivors = verify_pair_scout_terminal_snapshot()
+            print(f"PASS - terminal snapshots only. Both players show {survivors} surviving Scouts, "
+                  f"{9 + survivors} models placed, no reserves, four Fixed cards, 10 CP each and a 0-0 draw "
+                  "in round five. No event history checked.")
+            return
         prepare_modes = ("--prepare", "--prepare-fixed", "--prepare-draw", "--prepare-fixed-draw",
                          "--prepare-pair", "--prepare-pair-range")
         draw_modes = ("--verify-draw", "--verify-fixed-draw")
@@ -4031,14 +4172,12 @@ def run(argv):
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
                  *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS,
-                 *after_rifles)
+                 *after_rifles, *PAIR_SCOUT_FINISH_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
                 and path.parent == LOCAL == LOCAL.resolve() and path.resolve() == path, "invalid private receipt path")
-        for name in fresh.TOKENS.values():
-            token = os.environ.get(name, "")
-            require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid player credentials")
+        player_credentials()
         if argv[0] in prepare_modes:
             require(not path.exists(), "receipt already exists")
             draw = argv[0] in ("--prepare-draw", "--prepare-fixed-draw")
@@ -4051,6 +4190,16 @@ def run(argv):
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+            if argv[0] in PAIR_SCOUT_FINISH_STOPS:
+                _, stop = verify_pair_scout_finish(json.loads(path.read_bytes()), argv[0])
+                survivors = stop["survivors"]
+                outcome = ("B's round-three Fire Overwatch unanswered." if argv[0] == SCOUT_FINISH_V1 else
+                           "Seven more free Fire Overwatch declines and seven skipped Shooting phases "
+                           "after A's second turn. Core confirmed a 0-0 draw in round five.")
+                print(f"PASS - both histories confirm five Scout rifles, Ingress, {survivors} surviving Scouts, "
+                      f"{9 + survivors} models placed, no reserves, four Fixed cards, {stop['cp']} CP and 0 VP each. "
+                      f"{outcome}")
+                return
             if argv[0] in MIXED_MOVE_STOPS:
                 verify_mixed_move(json.loads(path.read_bytes()), argv[0])
                 fixed, _, _, route = MIXED_MOVE_STOPS[argv[0]]

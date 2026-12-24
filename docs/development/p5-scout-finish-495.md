@@ -81,6 +81,8 @@ try {
 
 ## Dedicated setup tests
 
+Allow up to 75 minutes inside each full five-round Scout test and 80 minutes for its Editor process including startup and shutdown. Earlier games needed up to 36 minutes even without resolving five rifle groups. An individual request still has its existing 120-second limit. The mixed controls retain their earlier limits.
+
 Start with the compiled Editor from the build above and a free port. Run each test in a fresh terminal, one at a time. Let the server stop before the next run. Replace the exact test name in the command below for each subsequent run. Keep reports and logs private.
 
 Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once.
@@ -120,7 +122,8 @@ try {
     $quoted = ($options | ForEach-Object { '"' + $_ + '"' }) -join ' '
     $client = Start-Process -FilePath $editor -ArgumentList $quoted -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru
     try {
-        if (!$client.WaitForExit(2700000)) {
+        $budgetMs = if ($name -like 'Warhammer.LiveCore.Setup.PairScoutFinish*') { 4800000 } else { 2700000 }
+        if (!$client.WaitForExit($budgetMs)) {
             if (!$client.HasExited) { $client.Kill($true) }
             throw 'Owned Editor timed out. Retain private logs and discard the game without retrying.'
         }

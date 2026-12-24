@@ -1353,9 +1353,10 @@ enum class EScoutStop : uint8
     // RoundTwoA alone identifies a fresh, read-only damaged board.
     RoundTwoA,
     // Only B's verified skip starts this sequence. A recorded rejection
-    // returns to SelectVehicleA. RoundTwoB is read-only for both players.
+    // returns to SelectVehicleA. From B's second Movement onward, Finish
+    // retains this route while the placed-board reader checks each receipt.
     SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA, PlaceVehicleA,
-    OverwatchB, ShootingA, RoundTwoB
+    OverwatchB, ShootingA, Finish
 };
 
 struct FOutcome
@@ -1665,6 +1666,8 @@ private:
         bool bWaitingDeepType = false;
         LiveCoreProtocol::EScoutStop WaitingScoutMovement = LiveCoreProtocol::EScoutStop::None;
         uint64 ScoutArrivalFailures = 0;
+        // A new alias alone cannot advance a waiting player on the repeated turns.
+        FString WaitingFinishStep = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
