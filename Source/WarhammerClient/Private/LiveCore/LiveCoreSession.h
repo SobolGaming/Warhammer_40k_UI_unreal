@@ -1036,6 +1036,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     DeepTypePending,
     DeepTypeUnverified,
     ScoutMovementPending,
+    ScoutOverwatchPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
     OpeningNewOrders,
@@ -1292,8 +1293,10 @@ struct FLiveCoreState
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasOpeningScoutEnd() const;
     bool HasOpeningDeepType() const;
+    bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
+        if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningDeepType() ? FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
@@ -1336,7 +1339,12 @@ struct FReturnedViolation
 };
 
 // Only the issued next decision identifies which public stop to verify.
-enum class EScoutStop : uint8 { None, MovementB, Bravery, Coherency, MovementA };
+enum class EScoutStop : uint8
+{
+    None, MovementB, Bravery, Coherency, MovementA,
+    // Only a verified last Shooting receipt can start this sequence.
+    SelectScoutsB, HoldScoutsB, OverwatchA
+};
 
 struct FOutcome
 {
@@ -1642,6 +1650,7 @@ private:
         TSharedPtr<const FLiveCoreRifleHistory> RifleHistory = {};
         bool bWaitingScoutEnd = false;
         bool bWaitingDeepType = false;
+        LiveCoreProtocol::EScoutStop WaitingScoutMovement = LiveCoreProtocol::EScoutStop::None;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but

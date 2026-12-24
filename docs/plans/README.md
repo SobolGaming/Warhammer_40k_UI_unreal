@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-B-HOLD495** in [PR #224](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/224) covers [Keep B’s surviving Scouts stationary on Core 49.5.0](../development/p4-b-hold-495.md). [2436 automated checks](evidence/2026-12-24-p4bhold495-native.json) and [both screen checks](evidence/2026-12-24-p4bhold495-visible.json) passed.
+
 **P5-SCOUT-DEEP495** in [PR #223](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/223) covers [Choose Deep Strike after the Scouts on Core 49.5.0](../development/p5-scout-deep-shooting-495.md). [2426 automated checks](evidence/2026-12-24-p5scoutdeep495-native.json) and [both screen checks](evidence/2026-12-24-p5scoutdeep495-visible.json) passed.
 
 **P5-SCOUT-END495** in [PR #222](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/222) covers [End Shooting after the Scout attack on Core 49.5.0](../development/p5-scout-end-shooting-495.md). [2417 automated checks](evidence/2026-12-24-p5scoutend495-native.json) and [both screen checks](evidence/2026-12-24-p5scoutend495-visible.json) passed.
