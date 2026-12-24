@@ -1343,7 +1343,7 @@ struct FOutcome
     FString PlacementRequest, PlacementHash, PlacementCursor;
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
-    bool bOpeningRemainingGroups = false;
+    bool bOpeningNextRifle = false;
     bool bOpeningTargetReplacement = false;
     bool bOpeningArmour = false;
     FString AfterDrawDecision;
@@ -1618,6 +1618,7 @@ private:
         TArray<FString> MovementInventory = {};
         // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;
+        // Neither B's pending save nor the unanswered final hit can advance on handoff.
         bool bPinnedRifleDecision = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
         // B's consumed first request, only at B's verified second allocation.

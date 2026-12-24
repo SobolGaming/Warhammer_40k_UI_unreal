@@ -122,6 +122,12 @@ requests a replacement target, leave it unanswered and press Enter to
 report the incomplete run. Wait for the next prompt before playing again.
 Leave both last groups unanswered.
 
+For P5-SCOUT-AUTO495 use --verify-pair-scout-auto-scout-first or
+--verify-pair-scout-auto-deep-first instead. Follow the same three prompts.
+At the fourth prompt choose and resolve one more rifle in the same order.
+Core selects the last group automatically and rolls both hits. Press Enter
+with A's first Command Re-roll for that fifth rifle unanswered.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -262,6 +268,10 @@ PAIR_SCOUT_SECOND_STOPS = {
 PAIR_SCOUT_LOOP_STOPS = {
     "--verify-pair-scout-loop-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
     "--verify-pair-scout-loop-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
+}
+PAIR_SCOUT_AUTO_STOPS = {
+    "--verify-pair-scout-auto-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
+    "--verify-pair-scout-auto-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
 }
 RANGE_START = {
     SCOUT[B]: ((1, 17), (1, 15.2), (1, 13.4), (2.8, 17), (2.8, 15.2)),
@@ -2173,13 +2183,7 @@ def scout_hit_catalog(unique, options, catalog_id=None, *, actor=A):
     return catalog["record_id"]
 
 
-def scout_group(take, unique, issued, row, position, *, keep=None):
-    # A chooses by displayed option order. B may see a different order and
-    # different aliases. Join the histories below by physical bearer and pool.
-    required = issued["options"][position]["option_id"] if row["viewer"] == A else None
-    result = finite_answer(take, unique, issued, required=required)
-    if keep == "save":
-        row["rifle"] = issued, result
+def scout_hit_dice(take, unique, result):
     shot, = result["payload"]["gathered_group"]["contributions"]
     hits = hit_checks()
     dice, faces = [], []
@@ -2188,14 +2192,24 @@ def scout_group(take, unique, issued, row, position, *, keep=None):
         die = event["payload"]
         unique(die["roll_id"], "roll")
         require(set(die) == {"roll_id", "source", "spec", "total", "values"}, "wrong Scout hit record")
-        faces.append(hits.hit_roll(event, issued["payload"]["sequence_id"], shot, index))
+        faces.append(hits.hit_roll(event, result["payload"]["sequence_id"], shot, index))
         dice.append(event)
-    facts = dict(bearer=shot["attacker_model_instance_id"], pool=shot["pool_index"], faces=faces)
+    return dice, dict(bearer=shot["attacker_model_instance_id"], pool=shot["pool_index"], faces=faces)
+
+
+def scout_group(take, unique, issued, row, position, *, keep=None):
+    # A chooses by displayed option order. B may see a different order and
+    # different aliases. Join the histories below by physical bearer and pool.
+    required = issued["options"][position]["option_id"] if row["viewer"] == A else None
+    result = finite_answer(take, unique, issued, required=required)
+    if keep == "save":
+        row["rifle"] = issued, result
+    dice, facts = scout_hit_dice(take, unique, result)
     if keep:
         following, outcomes = scout_hits(take, unique, issued, result, dice, row, keep=keep)
         return following, dict(facts, **outcomes)
     asked = take("decision_requested")
-    hits.hit_offer(row["hit_view"], asked, dice[0])
+    hit_checks().hit_offer(row["hit_view"], asked, dice[0])
     payload = asked["payload"]
     window = payload["opportunity_window"]
     unique(window["window_id"], "window")
@@ -2292,7 +2306,7 @@ def kept_scout_die(take, unique, request, scope, state, shot, sequence, index, k
     return (successful, critical, target), roll
 
 
-def remaining_scout_groups(take, turn, issued, result, shot):
+def remaining_scout_groups(take, turn, issued, result, shot, *, automatic=False):
     completed = dict(turn, attack_phase="shooting", sequence_id=issued["payload"]["sequence_id"],
                      attacking_unit_instance_id=SCOUT[A], model_instance_ids=[shot["attacker_model_instance_id"]])
     require(digest(take("attack_sequence_models_attacked")) == digest(completed), "wrong completed Scout rifle")
@@ -2301,13 +2315,33 @@ def remaining_scout_groups(take, turn, issued, result, shot):
     remaining = {o["option_id"]: o for o in issued["options"] if o["option_id"] != result["selected_option_id"]}
     options, ids = following["options"], following["payload"]["group_ids"]
     # The original declaration indices survive. Neither list is a new pool order.
-    require(isinstance(options, list) and isinstance(ids, list) and len(remaining) in (2, 3, 4)
+    counts = (1,) if automatic else (2, 3, 4)
+    require(isinstance(options, list) and isinstance(ids, list) and len(remaining) in counts
             and len(options) == len(ids) == len(remaining)
             and set(ids) == remaining.keys() and digest({o["option_id"]: o for o in options}) == digest(remaining)
             and digest(following) == digest(dict(issued, request_id=following["request_id"], options=options,
                                                   payload=dict(issued["payload"], group_ids=ids))),
             "wrong remaining Scout groups")
     return following
+
+
+def automatic_scout_group(take, unique, turn, issued, player, view):
+    # The fourth completion left this viewer exactly one original group.
+    # Core records its answer and a separate automatic-selection event.
+    require(len(issued["options"]) == 1, "expected one automatic Scout group")
+    result = finite_answer(take, unique, issued)
+    evidence = {key: result[key] for key in ("request_id", "result_id", "decision_type", "selected_option_id")}
+    require(digest(take("attack_sequence_auto_selection_recorded")) == digest(evidence),
+            "wrong automatic Scout group record")
+    dice, facts = scout_hit_dice(take, unique, result)
+    # Core records any automatic casualty before the new opportunity.
+    # Its receipt can advance the boundary without changing the first die's anchor.
+    phase = dict(turn, phase="shooting")
+    scout_pending_departure(take, unique, phase, player)
+    request, _, _, _ = scout_die_offer(take, unique, phase, dice[0], player["catalog_id"], player["authorities"])
+    unique(request["request_id"], "request")
+    hit_checks().armour.check_interaction(view["pending_decision"])
+    return request, facts
 
 
 def scout_roll(take, unique, actor, kind, reason):
@@ -2458,8 +2492,10 @@ def scout_hits(take, unique, issued, result, dice, row, *, keep):
             elif keep == "loop":
                 outcomes["allocations"] = scout_damage_batch(take, unique, turn, row, result, detail, attacks, states)
         if following is None:
-            following = remaining_scout_groups(take, turn, issued, result, shot)
-            if keep == "loop":
+            # Only AUTO495 continues from a two-group checkpoint.
+            automatic = keep == "loop" and len(issued["options"]) == 2
+            following = remaining_scout_groups(take, turn, issued, result, shot, automatic=automatic)
+            if keep == "loop" and not automatic:
                 scout_pending_departure(take, unique, turn, row)
     elif wounds:
         following, _, _, _ = scout_die_offer(take, unique, turn, wounds[0][1], catalog_id, authorities)
@@ -2784,7 +2820,15 @@ def verify_scout_allocations(saved, route, position, *, complete):
 
 def verify_pair_scout_loop(saved, mode):
     require(mode in PAIR_SCOUT_LOOP_STOPS, "wrong Scout loop mode")
-    route, position = PAIR_SCOUT_LOOP_STOPS[mode]
+    return verify_scout_rifles(saved, *PAIR_SCOUT_LOOP_STOPS[mode], automatic=False)
+
+
+def verify_pair_scout_auto(saved, mode):
+    require(mode in PAIR_SCOUT_AUTO_STOPS, "wrong Scout automatic selection mode")
+    return verify_scout_rifles(saved, *PAIR_SCOUT_AUTO_STOPS[mode], automatic=True)
+
+
+def verify_scout_rifles(saved, route, position, *, automatic):
     checkpoints = {}
     # Consume both prefixes before any rifle, while both original cursors
     # are still valid. Each later delta spans just one resolved rifle.
@@ -2798,15 +2842,18 @@ def verify_pair_scout_loop(saved, mode):
                            for key in ("cursor", "projection")}
     side, opposite = ("first", "last") if position == 0 else ("last", "first")
     shots = []
-    for remaining in (4, 3, 2):
-        print(f"Both views checked. As A choose the {side} displayed rifle. Decline every Command Re-roll. "
+    for remaining in ((4, 3, 2, 1) if automatic else (4, 3, 2)):
+        last = remaining == 1
+        stop = ("Core selects the fifth rifle automatically. Press Enter with A's first hit re-roll unanswered."
+                if last else f"Press Enter with A's {remaining} remaining groups unanswered.")
+        print(f"Both views checked. As A choose the {side} displayed rifle. Decline every Command Re-roll for this rifle. "
               f"If asked, B chooses the {side} displayed Scout, then the {opposite} if asked again for this rifle. "
-              f"Press Enter with A's {remaining} remaining groups unanswered.", flush=True)
+              f"{stop}", flush=True)
         require(input() == "", "expected an empty line at the checkpoint")
         observed = {}
         for viewer in PLAYERS:
             old, seen = checkpoints[viewer]
-            row, _ = pair_end_snapshot(session, old, turn, GROUP, route[0], allocating=True)
+            row, _ = pair_end_snapshot(session, old, turn, HIT_OFFER if last else GROUP, route[0], allocating=True)
             anchor = {(key, row[key]) for key in ("cursor", "projection")}
             require(row["limits"] == old["limits"] and anchors[viewer].isdisjoint(anchor),
                     "repeated or changed player checkpoint")
@@ -2815,10 +2862,15 @@ def verify_pair_scout_loop(saved, mode):
             player = players[viewer]
             following, observed[viewer] = scout_group(take, unique, old["request"], player, position, keep="loop")
             require(row["wounds"] == player["defenders"], "Scout wounds disagree with damage")
-            require(len(following["options"]) == remaining and digest(following) == digest(row["request"])
-                    and next(stream, None) is None, "wrong or answered remaining rifle groups")
-            # Consume the next alias only with its answer on the next page.
-            require(following["request_id"] not in seen, "repeated viewer alias")
+            require(len(following["options"]) == remaining, "wrong number of remaining rifle groups")
+            if last:
+                following, observed[viewer]["automatic"] = automatic_scout_group(
+                    take, unique, turn, following, player, row["hit_view"])
+            else:
+                # Consume the next alias only with its answer on the next page.
+                require(following["request_id"] not in seen, "repeated viewer alias")
+            require(digest(following) == digest(row["request"]) and next(stream, None) is None,
+                    "wrong or answered fifth rifle hit" if last else "wrong or answered remaining rifle groups")
             anchors[viewer].update(anchor)
             checkpoints[viewer] = row, seen
         require(observed[A] == observed[B], "players disagree on Scout rifle, dice, allocations or damage")
@@ -3322,7 +3374,7 @@ def run(argv):
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
-                 *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS)
+                 *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -3364,18 +3416,24 @@ def run(argv):
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
                 return
-            if argv[0] in PAIR_SCOUT_LOOP_STOPS:
-                shots = verify_pair_scout_loop(json.loads(path.read_bytes()), argv[0])
+            if argv[0] in PAIR_SCOUT_LOOP_STOPS or argv[0] in PAIR_SCOUT_AUTO_STOPS:
+                automatic = argv[0] in PAIR_SCOUT_AUTO_STOPS
+                verifier = verify_pair_scout_auto if automatic else verify_pair_scout_loop
+                stops = PAIR_SCOUT_AUTO_STOPS if automatic else PAIR_SCOUT_LOOP_STOPS
+                shots = verifier(json.loads(path.read_bytes()), argv[0])
                 allocations = [item for shot in shots for item in shot["allocations"]]
                 selected = sum(item["chosen"] for item in allocations)
                 destroyed = sum(item["remaining"] == 0 for item in allocations)
                 declines = sum(2 + len(shot["wounds"]) + len(shot["saves"]) for shot in shots)
-                side = "first" if PAIR_SCOUT_LOOP_STOPS[argv[0]][1] == 0 else "last"
+                side = "first" if stops[argv[0]][1] == 0 else "last"
+                count = "four" if automatic else "three"
+                stop = ("Core selected the fifth rifle automatically and rolled both hits. A's first hit re-roll unanswered."
+                        if automatic else "A's two remaining groups unanswered.")
                 print(f"PASS - both histories confirm five Normal rifles. A chose the {side} displayed group "
-                      f"three times. The players declined {declines} Command Re-rolls for free. B made {selected} "
+                      f"{count} times. The players declined {declines} Command Re-rolls for free. B made {selected} "
                       f"allocation choice{'s' if selected != 1 else ''}. Core handled {len(allocations) - selected} automatically. "
                       f"B lost {destroyed} Scout{'s' if destroyed != 1 else ''}. Four Fixed cards, 1 CP and 0 VP each. "
-                      "A's two remaining groups unanswered.")
+                      f"{stop}")
                 return
             if argv[0] in PAIR_ALLOCATE_STOPS or argv[0] in PAIR_SCOUT_SECOND_STOPS:
                 complete = argv[0] in PAIR_SCOUT_SECOND_STOPS

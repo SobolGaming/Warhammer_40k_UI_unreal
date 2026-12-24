@@ -106,7 +106,7 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
 
     # Each new offer reverses the remaining displayed order independently
     # of group_ids. B's order differs from A's throughout.
-    pool = ((1, 3, 0) if deep else (3, 1, 4))[number - 1]
+    pool = ((1, 3, 0, 4) if deep else (3, 1, 4, 0))[number - 1]
     if wrong_group == number:
         pool = 2
     attacks, faces, passed = spec
