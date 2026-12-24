@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 804, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 805, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-SECOND495 — Let B assign a second armour die when Core requests a defender
+
+[PR #217](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/217) merged at 2026-12-24 04:24:21 UTC as `f820b81ceb1da54fbcc6b3f3b904f08f2e548b97`. Branch `codex/p5-scout-second-allocation-495` starts there. Continue [the defending Scout choice](../development/p5-scout-allocation-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] Let B choose a Scout by position for a second armour die only when Core issues another allocation after the first save passes. Use the verified group, die, defender and fresh request. Keep A active. Preserve privacy, refresh, handoff, exact-command recovery and read-only reopen without the roll history.
+- [ ] Accept Core’s automatic resolution when it provides no further allocation. Check the surviving models, any casualty, one reserve, four Fixed missions and the original targets. Stop before A chooses another rifle group.
+- [ ] Check both histories before and after each selection. Exercise the two-choice route, automatic assignment, damage and mismatched responses in tests. Record actual outcomes for both deployment orders. Report any branch missing from live coverage explicitly.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-second-allocation-495.md#dedicated-setup-tests).
+- [ ] **P5-SCOUT-SECOND495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-second-allocation-495.md#p5-scout-second495-v1--first-rifle-group). Choose the first rifle group. Start the history check before allocation. When prompted choose the first Scout, then the last if offered a second choice. Check the result and privacy.
+- [ ] **P5-SCOUT-SECOND495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-second-allocation-495.md#p5-scout-second495-v2--last-rifle-group). Use the last group. When prompted choose the last Scout, then the first if offered a second choice. Check both views, the four remaining groups, histories and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-second-allocation-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on the Core 49.5.0 preview. Spending CP, selecting another rifle group, other targets and Linux verification remain open.
 
 ## P5-SCOUT-ALLOCATE495 — Choose a defending Scout for the first armour die
 
