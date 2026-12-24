@@ -1,0 +1,243 @@
+{
+  "dateUtc": "2026-12-24",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2f81c13a18963037d0bc03ab2fcd3c8caa8256d0",
+  "criteria": "d282c37dfd8a964b6d9e9d4510647b9ef31b6a2c",
+  "runtimeSource": "cd71569cde40e7876fd398b2925661e58047c820",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1019126534,
+    "executableSha256": "8bb179269a26f143e2f06ee144b849e170985901c188f35466bd62281a292ab7",
+    "inventory": {
+      "privatePath": ".local/development/p4scoutarrival495-outside-copy.json",
+      "sha256": "4a1708a2fd11f019fa7ca928a76e48f4bcbbc186d34cedcd48970176d3ecac01"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scoutarrival495-package-result.json",
+      "sha256": "c198513d6a04b2af814369bd86bac08d54b3ece2db17969b3b7a628049a71b36"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "90782fe7cda7e60acf67b5da04ec0a3410700990",
+  "captures": {
+    "count": 266,
+    "index": {
+      "privatePath": ".local/development/p4scoutarrival495-visible-captures/index.json",
+      "sha256": "07fc7d4011bc3a75f4eff6193a855f675178a3de075f523c05d714d6d0aa0c73"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-one/probe-five-groups-scout-first.json",
+      "sha256": "7939430de6376ddbec1f1a80cd27932b697ab7e5a553c5717f171f19bfbb2790"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261224T163800Z-9b72cd0852c54fc6bca17fb9da5c2e0c/report/index.json",
+      "sha256": "f7655a8dbbc06cda2c2483ce111876fac88b86a385a1de4615a5d63beee6960c"
+    },
+    "successCommands": 64,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-one/verify.json",
+      "sha256": "18a6cfe4976d53db7b3da52b8ba19e1e1cd124b6251b4315f486b20c387a61c2"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261224T163800Z-9b72cd0852c54fc6bca17fb9da5c2e0c/stderr.log",
+      "sha256": "90d4ba9252c921cc178b7b8a8f1009762e05609bf24463fcc7d72c6b480d4804"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4scoutarrival495-visible-20261224T164517Z-4b1775413bb04bff840aeb879a49cce3/result.json",
+      "sha256": "5cfdcfccc23e6454f9a2d3ad9092dedb16a35c7bcc2a7994c858bb79b6d8fc5a"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261224T163800Z-9b72cd0852c54fc6bca17fb9da5c2e0c/receipt.json",
+      "sha256": "b0b2a1809b3aa6b9503849309931eb19006f94bd463fabbb11880fe7572154e4"
+    },
+    "log": {
+      "privatePath": ".local/development/p4scoutarrival495-visible-20261224T164517Z-4b1775413bb04bff840aeb879a49cce3/native.log",
+      "sha256": "ff514919349c5157127eedba215e5941b210658fc8ecce3fa119edc852bdd7d9"
+    },
+    "observation": {
+      "startedUtc": "2026-12-24T16:45:17.4434193Z",
+      "finishedUtc": "2026-12-24T16:59:04.8238094Z",
+      "gameLifetimeSeconds": 824.9795363,
+      "maximumVisibleSeconds": 1200,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "riflePreparation": [
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/prepare.py",
+        "sha256": "5f7df72ffd809be3ebdef26151b7b6154e6ab40c6149a666062af3178b5cdbb4"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/test_prepare.py",
+        "sha256": "65c938f6963c7a3175539ea9e414dab7f539a3a3fd244f83b9487e012b6c0a77"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/rifle.py",
+        "sha256": "0465f388ccf6b83344b37debe4f23c8692826502c00f3917770e9a07dcf2c8b3"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/test_rifle.py",
+        "sha256": "443b07653bd1d6982e263a343f2fb64a9b7af90f256629a0c8dcd3314a74309b"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-one/rifle-5.json",
+        "sha256": "d21cb2d44055fa8b1884759d0755ede9496c26ed5a1588733a430bc6f7783698"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-one/rifle-4.json",
+        "sha256": "01521e35f8526308c948b01dc463223e480ea161604e4206096722684a9f5d4e"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-one/rifle-3.json",
+        "sha256": "0e88b7bda3f20fce0891776212f00d4dc43af7578de89a97fa0930d43e4efb31"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-one/rifle-2.json",
+        "sha256": "57e8638cc98b95de280f5119b9a90225cbef9bd8c0b47d57b2b46fd1450c90bf"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-one/rifle-1.json",
+        "sha256": "918b93b57a266500144759e258f1f8fbd3e2532f58b49959452eca0c6e9b1e9d"
+      }
+    ],
+    "woundsKept": 7,
+    "savesKept": 2,
+    "allocations": 2
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-two/probe-five-groups-deep-first.json",
+      "sha256": "f3cc07c512ba3ed73208a80010388c3b3952e3c9b5021fb1f70f565b90057adb"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261224T165927Z-b6018f28ac9448d7a1352a7093ea4b08/report/index.json",
+      "sha256": "8d6146c44702c2f0008e18a0c3cb028499e5d150d8096e5fbe43e3c080e44c9b"
+    },
+    "successCommands": 57,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-two/verify.json",
+      "sha256": "ae73a307bb4c361cf8a868df469befcc9eaa1e86f6f841c20e659dc89d6db36b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4scoutarrival495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261224T165927Z-b6018f28ac9448d7a1352a7093ea4b08/stderr.log",
+      "sha256": "52e361d9e27b167d7078b1399e2b4616177aee5b0aa7ed48f71e80b5b9f92077"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4scoutarrival495-visible-20261224T170615Z-4423857760e54073a7aa1727694e44d4/result.json",
+      "sha256": "f8b2210a34cbf801fd00e830e78026c441bc594f443304db81940dfe3010b6cb"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261224T165927Z-b6018f28ac9448d7a1352a7093ea4b08/receipt.json",
+      "sha256": "a97702385b30a75e2daf72c81e3eb4f4f9c1d42ae0facc344dfcfe3807426ffb"
+    },
+    "log": {
+      "privatePath": ".local/development/p4scoutarrival495-visible-20261224T170615Z-4423857760e54073a7aa1727694e44d4/native.log",
+      "sha256": "841af6560601fed6a39cd84dc7ec1900ad5c1d427b760548c5582549afa4dac7"
+    },
+    "observation": {
+      "startedUtc": "2026-12-24T17:06:15.4406868Z",
+      "finishedUtc": "2026-12-24T17:23:12.5824501Z",
+      "gameLifetimeSeconds": 1014.6428369,
+      "maximumVisibleSeconds": 1200,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "riflePreparation": [
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/prepare.py",
+        "sha256": "5f7df72ffd809be3ebdef26151b7b6154e6ab40c6149a666062af3178b5cdbb4"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/test_prepare.py",
+        "sha256": "65c938f6963c7a3175539ea9e414dab7f539a3a3fd244f83b9487e012b6c0a77"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/rifle.py",
+        "sha256": "0465f388ccf6b83344b37debe4f23c8692826502c00f3917770e9a07dcf2c8b3"
+      },
+      {
+        "privatePath": ".local/development/ending-draft/five-229-cd71569/test_rifle.py",
+        "sha256": "443b07653bd1d6982e263a343f2fb64a9b7af90f256629a0c8dcd3314a74309b"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-two/rifle-5.json",
+        "sha256": "05598b3dd18f557e662bc0d70c2ea289b20b978dd3d2a88c5ce602cb3768f096"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-two/rifle-4.json",
+        "sha256": "cf73f028f01b71afa85cf9a6bb172314b01662ad998ad0ad15c4239c3392fbbf"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-two/rifle-3.json",
+        "sha256": "9e7a8ff2b86dc16bbd736cdbda90d9967e527debf29cc6b4a62ba2de064504ad"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-two/rifle-2.json",
+        "sha256": "bd2284816ae55d5a1724b4947598f6d617b92aea43372becb10d798a885c1431"
+      },
+      {
+        "privatePath": ".local/development/p4scoutarrival495-separate-two/rifle-1.json",
+        "sha256": "91a801c68e3a9e63ad197c8e2c67f0fd046082e0371b9ed2066cd693651b88ec"
+      }
+    ],
+    "woundsKept": 2,
+    "savesKept": 0,
+    "allocations": 0
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/five-229-cd71569/prepare.py",
+    "sha256": "5f7df72ffd809be3ebdef26151b7b6154e6ab40c6149a666062af3178b5cdbb4"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P4-SCOUT-ARRIVAL495-V1": "V1 passed with Scouts first. Hits 2/1, 4/4, 4/3, 6/4 and 6/5. Wounds none, 1/3, 3, 6/5 and 3/1. After 19 free declines and two allocations by B (001 and 005, saves 5 and 5), both inspected at 2/2. No automatic allocation or loss. A highlighted all three Deep Strike models and completed Normal Shooting without targets. B held five Scouts, A declined for free and B skipped only the Scouts. A held both units, selected the vehicle and chose Ingress. Handing off cleared A’s pink draft and fields and kept B out of the editor. A re-entered, reviewed, edited, reviewed and confirmed once. All 13 visible commands returned HTTP 200. Inspector showed (7, 57, 0°) and 12/12. Both histories, refresh and private handoffs agreed on 14 placed, none in reserve, four Fixed cards, 3 CP and 0 VP each and no controls for B’s unanswered offer.",
+  "P4-SCOUT-ARRIVAL495-V2": "V2 passed with Deep Strike first. Hits 3/1, 2/3, 3/3, 1/3 and 1/1. Wound rolls 3 on the first and fourth rifles. Twelve free declines, no armour save, allocation, injury or loss. All three Deep Strike models highlighted and Normal Shooting completed without targets. B held five Scouts. A declined for free. B skipped only the Scouts and A held both units in round two. Both histories verified all five choices before Ingress. A reviewed and confirmed (7, 55, 0°) once. The action panel showed HTTP 422 proposal_invalid and strategic_reserves_edge_distance. The footer’s HTTP 200 reflected the successful refresh. Both views kept 13 placed and one unplaced. B had no controls. After reselection and fresh Ingress, all draft fields were empty. Core accepted (7, 57, 0°) once, confirmed at 12/12 in the inspector. Fifteen visible commands returned HTTP 200. Refresh and handoff preserved 14 placed, no reserves, four Fixed cards, 3 CP and 0 VP each with B’s Fire Overwatch unanswered and no controls. Wounded and removed Scout arrivals on this candidate had synthetic coverage only.",
+  "limits": "Windows x64 with both players on Fixed missions on Core 49.5.0. The Overwatch response on this route, a return volley, paid reactions, earlier intervening choices and native Linux verification remain open."
+}
