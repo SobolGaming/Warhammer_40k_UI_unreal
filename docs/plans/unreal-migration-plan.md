@@ -1,12 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 831, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 832, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P1-LINUX-GAME — Build and copy the Linux Game with AutomationTool
+
+[PR #226](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/226) merged at 2026-12-24 14:05:13 UTC as `f30e46adc8991a2ed3a811ddcf0efec4f9a2a690`. Branch `codex/p1-linux-game` starts there. This change covers the remaining P1 Linux package instructions and build helper. Native Linux execution is deferred until a suitable host is available. Keep the Windows build and the existing Python launcher unchanged.
+
+### Implementation
+
+- [ ] Provide a native x86-64 Linux Development Game build command. Use the existing Game target, the installed Editor, a fresh stage and archive, Entry, Pak and IoStore. Retain the build logs and fail if AutomationTool or a required package check fails.
+- [ ] Copy the whole bundle to a new destination outside the engine and repository. Preserve links and executable modes. Reject an existing destination and links that would escape the package.
+- [ ] [Separate the first build from ordinary startup](../development/p1-linux-game.md). Launch the copied wrapper with the existing foreground Core and Python Attach route. Keep 49.3.0 as default.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews, run the offline package tests and launcher regressions, check links, command syntax and guidance. These checks block this PR.
+- [ ] **P1-LINUX-GAME-V1 — Native package and display.** Deferred under [HV-06](#outstanding-visible-and-human-verification) until a native Linux x86-64 graphics host, UE 5.8.3 toolchain and Python 3.14 are available. A tester on that host should [build, copy, launch and exercise the standalone client](../development/p1-linux-game.md) from this PR’s recorded source with the pinned 49.3.0 Core. Verify Vulkan rendering, real input, creation, a Fixed choice, refresh, normal close and server survival. Record the tester, UTC, build, packaging and runtime evidence privately. This blocks full native acceptance and cutover. It does not block this recipe PR.
+
+No owner action is due for this PR. Offline test doubles cannot establish native Linux operation.
 
 ## P5-B-END495 — End B’s Shooting and inspect round two after the Scout attack
 
