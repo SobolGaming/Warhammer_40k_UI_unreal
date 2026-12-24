@@ -2777,8 +2777,9 @@ struct FAfterDeploymentView
         if (Stage == EView::RoundTwoVehicle || Stage == EView::ReselectVehicle)
         {
             return Groups.MatchesUnit(Row, MoveVehicle) && Same(Prompt.Title, TEXT("Select the vehicle")) &&
-                (Groups.bInRange ? Prompt.Detail.Contains(TEXT("Strategic Reserves")) :
-                    Same(Prompt.Detail, TEXT("Submit now selects the vehicle in Strategic Reserves. Choose Ingress next.")));
+                Same(Prompt.Detail, Groups.bInRange
+                    ? TEXT("Submit now selects the vehicle in Strategic Reserves. Ingress will remain unanswered.")
+                    : TEXT("Submit now selects the vehicle in Strategic Reserves. Choose Ingress next."));
         }
         if (!Same(Prompt.Detail, TEXT("Submit now selects this unit. Only Remain Stationary is available in this preview.")))
         { return false; }

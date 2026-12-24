@@ -15340,7 +15340,9 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
     const auto* Step = ScoutRoundTwo(Delivery->RoundTwoStep);
     if (Step)
     {
-        if (!bRoundTwo || Step->bSelect == bAction ||
+        // This route stops at an optional arrival. A forced Ingress on
+        // another route still follows the ordinary MovementActions rules.
+        if (!bRoundTwo || Step->bSelect == bAction || (bIngress && Options.Num() != 2) ||
             (bAction ? !Exact(Delivery->Unit, Step->Unit) : Options.Num() != Step->Inventory)) { return false; }
         if (!bAction)
         {
@@ -17355,7 +17357,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
         return ScoutStopView(View, Models, Request, Options, Game, bParameterized, State, *Delivery, *Checkpoint,
             ScoutSuccessor(Request, Delivery->DestroyedScouts.Num()));
     }
-    if (bPair && (bTurnB || MatchesInteger(View, TEXT("battle_round"), 2)) && !IntactDefendingScouts(State)) { return false; }
+    else if (bPair && (bTurnB || MatchesInteger(View, TEXT("battle_round"), 2)) && !IntactDefendingScouts(State)) { return false; }
     if (!bPair && (bDrawA || bTurnB) && !IsString(Request, TEXT("decision_type"), Draw))
     {
         return DrawResult(View, Request, Object(Object(View, TEXT("battlefield_view")),

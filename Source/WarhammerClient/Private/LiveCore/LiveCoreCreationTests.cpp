@@ -13155,6 +13155,22 @@ bool FLiveCoreScoutRoundTwo495Test::RunTest(const FString&)
             auto Changed = Next;
             Changed.Damage ^= 1;
             const auto Body = Next.Projection(*this, Control, false);
+            if (Next.Movement == EHold::VehicleAction)
+            {
+                TSharedPtr<FJsonObject> Root;
+                if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+                const auto Request = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+                const auto Limits = Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+                const auto Options = Request->GetArrayField(TEXT("options"));
+                const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+                if (Options.Num() != 2 || Ids.Num() != 2) { return false; }
+                Request->SetArrayField(TEXT("options"), {Options[0]});
+                Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+                if (!TestTrue(TEXT("A forced Ingress cannot replace the expected optional vehicle action"),
+                    Access::Respond(Client.Get(), 200, DrawJson(Root)) && !State.Error.IsEmpty() &&
+                    NoActions(State) && State.Models.IsEmpty() && !Client->CanBeginPlayerHandoff())) { return false; }
+                Client->Refresh();
+            }
             const auto Broken = Next.Movement == EHold::VehicleAction ? Body.Replace(TEXT("reserve_origin"), TEXT("missing")) :
                 HoldAction(Next.Movement) ? Body.Replace(TEXT("movement_mode"), TEXT("missing")) :
                 Body.Replace(TEXT("component_unit_instance_ids"), TEXT("missing"));
