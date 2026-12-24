@@ -13203,11 +13203,14 @@ bool FLiveCoreScoutShootingBReopen495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    for (const bool bSecond : {false, true})
+    for (const auto Stage : {EHold::Shooting, EHold::FirstUnit, EHold::ScoutAction, EHold::Pair,
+        EHold::DeepAction, EHold::VehicleOnly, EHold::VehicleAction})
     for (const int32 Damage : {0, 1, 2, 5})
     {
+        const bool bSecond = Stage != EHold::Shooting;
+        if (!Damage && bSecond && Stage != EHold::FirstUnit) { continue; }
         const FScoutEnd Pending{Damage, bSecond ? EView::ScoutMovementPending : EView::ScoutShootingBPending,
-            false, bSecond ? EHold::FirstUnit : EHold::Shooting, bSecond};
+            false, Stage, bSecond};
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(Selection);
         Access::HoldRequests(Client.Get(), Attempts);
@@ -13221,8 +13224,10 @@ bool FLiveCoreScoutShootingBReopen495Test::RunTest(const FString&)
                 Client->ContinuePlayerHandoff();
             }
             const auto Body = Pending.Projection(*this, Control, bB);
-            if (!Access::Respond(Client.Get(), 200, Pending.Status(Control, bB)) ||
-                !Access::Respond(Client.Get(), 200, Body) || !State.Error.IsEmpty()) { return false; }
+            if (!TestTrue(FString::Printf(TEXT("Reopen stage %d with %d damage as viewer %s"),
+                static_cast<int32>(Stage), Damage, bB ? TEXT("B") : TEXT("A")),
+                Access::Respond(Client.Get(), 200, Pending.Status(Control, bB)) &&
+                Access::Respond(Client.Get(), 200, Body) && State.Error.IsEmpty())) { return false; }
             if (Damage == 0)
             {
                 const bool bActing = bB != bSecond;
@@ -13248,6 +13253,10 @@ bool FLiveCoreScoutShootingBReopen495Test::RunTest(const FString&)
             Attempts.Reset();
             Client->SubmitOption(EndShooting);
             Client->SubmitOption(MoveScouts);
+            Client->SubmitOption(MoveDeep);
+            Client->SubmitOption(MoveVehicle);
+            Client->SubmitOption(HoldScouts);
+            Client->SubmitOption(TEXT("ingress"));
             if (!Attempts.IsEmpty()) { return false; }
             Client->Refresh();
             if (!TestTrue(TEXT("A damaged open stays read-only, even with all five Scouts still present"),

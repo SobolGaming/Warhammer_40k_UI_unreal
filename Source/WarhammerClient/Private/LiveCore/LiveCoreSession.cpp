@@ -17109,8 +17109,12 @@ static bool DrawResult(const FObject& View, const FObject& Request, const FObjec
 
 // The command receipt and each authenticated view must identify the same
 // unanswered choice. Never infer a prompt by resolving wounds or geometry.
-static EScoutStop ScoutSuccessor(const FObject& Issued, int32 Removed)
+static EScoutStop ScoutSuccessor(const FObject& Issued, int32 Removed, bool bInspect = false)
 {
+    // A fresh client can inspect the current action. A command receipt
+    // for B ending Shooting must still point to the opening unit list.
+    if (bInspect && Removed <= 2 && IsString(Issued, TEXT("actor_id"), TEXT("player-a")) &&
+        IsString(Issued, TEXT("decision_type"), MovementAction)) { return EScoutStop::RoundTwoA; }
     const bool bB = IsString(Issued, TEXT("actor_id"), TEXT("player-b"));
     if (IsString(Issued, TEXT("decision_type"), Movement))
     {
@@ -17268,8 +17272,26 @@ static bool ScoutStopView(const FObject& View, const FObject& Models, const FObj
     {
         if (!Null(View, TEXT("pending_proposal")) || !IsString(Payload, TEXT("game_id"), *Game) ||
             !MatchesInteger(Payload, TEXT("battle_round"), bSecond ? 2 : 1) ||
-            !IsString(Payload, TEXT("phase"), Phase) || Options.Num() != (bSecond ? 3 : 1) ||
-            !MovementUnits(Request, Board, Models, Options, State, !bSecond, false, true)) { return false; }
+            !IsString(Payload, TEXT("phase"), Phase)) { return false; }
+        const bool bInspect = Stop == EScoutStop::RoundTwoA && !Checkpoint.Sent;
+        if (bInspect && Exact(State.RequestType, MovementAction))
+        {
+            FString Unit;
+            if (!MovementActions(View, Request, Board, Options, Game, Actor, State, Unit, 2) ||
+                (Exact(Unit, Vehicle) && Options.Num() != 2)) { return false; }
+        }
+        else
+        {
+            if (!Exact(State.RequestType, Movement) || (!bInspect && Options.Num() != (bSecond ? 3 : 1)) ||
+                !MovementUnits(Request, Board, Models, Options, State, !bSecond, false, true)) { return false; }
+            if (bInspect)
+            {
+                TArray<FString> Reserved;
+                if (!Exact(State.Options.Last().Id, Vehicle) ||
+                    !StringIds(Object(Options.Last()->AsObject(), TEXT("payload")), TEXT("model_instance_ids"), Reserved) ||
+                    !FReserveCards(View).Matches(Vehicle, Actor, Reserved)) { return false; }
+            }
+        }
         State.Options.Reset();
         State.DecisionPresentation = ELiveCoreDecisionPresentation::ScoutMovementPending;
     }
@@ -17355,7 +17377,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
         (bCasualties && !IsString(View, TEXT("current_battle_phase"), TEXT("shooting")))))
     {
         return ScoutStopView(View, Models, Request, Options, Game, bParameterized, State, *Delivery, *Checkpoint,
-            ScoutSuccessor(Request, Delivery->DestroyedScouts.Num()));
+            ScoutSuccessor(Request, Delivery->DestroyedScouts.Num(), !Checkpoint->Sent));
     }
     else if (bPair && (bTurnB || MatchesInteger(View, TEXT("battle_round"), 2)) && !IntactDefendingScouts(State)) { return false; }
     if (!bPair && (bDrawA || bTurnB) && !IsString(Request, TEXT("decision_type"), Draw))
@@ -17660,7 +17682,10 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
             IsString(Request, TEXT("decision_type"), ScoutChoice::Decision) ||
             (bPair && IsString(Request, TEXT("decision_type"), ShootType) && IsString(Payload, TEXT("unit_instance_id"), Deep)) ||
             (bPair && IsString(Request, TEXT("decision_type"), FirstShooting) && Options->Num() == 2));
-    const bool bAfterScouts = bPair && (IsString(Request, TEXT("decision_type"), Movement) ||
+    const bool bInspectSecondAction = Checkpoint && !Checkpoint->Sent && !Parameterized &&
+        MatchesInteger(View, TEXT("battle_round"), 2) && IsString(View, TEXT("active_player_id"), TEXT("player-a")) &&
+        IsString(Request, TEXT("decision_type"), MovementAction);
+    const bool bAfterScouts = bPair && (bInspectSecondAction || IsString(Request, TEXT("decision_type"), Movement) ||
         (Checkpoint && (AfterScoutShooting(Checkpoint->ScoutStop) || ScoutRoundTwo(Checkpoint->ScoutStop))) ||
         (!Parameterized && IsString(View, TEXT("active_player_id"), TEXT("player-b")) &&
             MatchesInteger(View, TEXT("battle_round"), 1) && IsString(Request, TEXT("decision_type"), FirstShooting)) ||
@@ -19326,7 +19351,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (bStopped)
                 {
                     Scout->ScoutStop = Opening495::ScoutSuccessor(Object(P, TEXT("pending_decision")),
-                        Candidate.OpeningDestroyedScoutIds.Num());
+                        Candidate.OpeningDestroyedScoutIds.Num(), !Scout->Sent);
                 }
                 if (Scout->Sent && Scout->Sent->KeepsWound() && Scout->bArmour)
                 {
