@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P1-LINUX-GAME** on `codex/p1-linux-game` from PR #226 merge `f30e46a`. Follow [Prepare the native Linux Development Game package](docs/development/p1-linux-game.md). Keep native Linux execution unverified until P8 evidence exists.
+Completed **[P1-LINUX-GAME / PR #227](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/227)** for the offline recipe on `codex/p1-linux-game` from PR #226 merge `f30e46a`. Follow [Prepare the native Linux Development Game package](docs/development/p1-linux-game.md). Keep native Linux execution unverified until P8 evidence exists.
 
 Completed **[P5-B-END495 / PR #226](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/226)** on `codex/p5-b-end-shooting-495` from PR #225 merge `4236ef2`. Follow [Finish the first round after the Scout attack on Core 49.5.0](docs/development/p5-b-end-shooting-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at A’s unanswered round-two Movement choice after B skips the surviving Scouts. [2452 checks](docs/plans/evidence/2026-12-24-p5bend495-native.json) and [both graphical checks](docs/plans/evidence/2026-12-24-p5bend495-visible.json) passed. No owner retest is required.
 

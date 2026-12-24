@@ -1,0 +1,111 @@
+{
+  "source": "e000950ea3b038fc3a3b7451e8d510b437a4b66b",
+  "status": "PASS",
+  "executed": "Windows x64 offline only",
+  "python": "3.12.6",
+  "automatedPassed": 50,
+  "parsedBashBlocks": 9,
+  "commands": [
+    {
+      "name": "-I -B -m unittest discover -s tests/migration -p test_linux_client_package.py",
+      "exitCode": 0,
+      "report": {
+        "privatePath": ".local/development/p1linuxgame-e000950/result-0.txt",
+        "sha256": "cc1da1630dc902e2ee708f907aeea4b92b57717db5f5104400ab9919578d2d9c"
+      },
+      "passed": 19
+    },
+    {
+      "name": "-B -m unittest discover -s tests/migration -p test_start_client.py",
+      "exitCode": 0,
+      "report": {
+        "privatePath": ".local/development/p1linuxgame-e000950/result-1.txt",
+        "sha256": "eed1ce155eb7546243383bcdad6dcfb43fc1c86f43ec50533a5eda3d39508268"
+      },
+      "passed": 31
+    },
+    {
+      "name": "-I -B scripts/Build-LinuxClientPackage.py --help",
+      "exitCode": 0,
+      "report": {
+        "privatePath": ".local/development/p1linuxgame-e000950/result-2.txt",
+        "sha256": "8a4bab50b7bf842e740db24dd15df0ff745426c0c0c06fcc6da4ca19508db317"
+      }
+    },
+    {
+      "name": "-I -B scripts/Build-LinuxClientPackage.py --engine-root unused --destination unused",
+      "exitCode": 1,
+      "report": {
+        "privatePath": ".local/development/p1linuxgame-e000950/result-3.txt",
+        "sha256": "12660470b7a4b2731d68cbf801fc8622c68d1e33a125e0f393ba6e292a725508"
+      }
+    },
+    {
+      "name": "README.md block 1 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "README.md block 2 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "README.md block 3 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "p1-linux-game.md block 1 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "p1-linux-game.md block 2 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "p1-linux-game.md block 3 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "core-startup.md block 1 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "core-startup.md block 2 bash -n",
+      "exitCode": 0
+    },
+    {
+      "name": "core-startup.md block 3 bash -n",
+      "exitCode": 0
+    }
+  ],
+  "finishedUtc": "2026-12-24T14:10:30.982971+00:00",
+  "code": {
+    "privatePath": ".local/development/p1linuxgame-code.md",
+    "sha256": "810d7121e1c4cd95c6a8d7e20153c2a2d6025a730768f5d18b94e194a73e1998"
+  },
+  "req": {
+    "privatePath": ".local/development/p1linuxgame-req.md",
+    "sha256": "6b9bbec0fdc586f262bb5a95ec3eda491e2b691cd5b77387cc0e96e99fd66603"
+  },
+  "superseded": {
+    "source": "ba69f82e27a83ea75b554639c33dd1bb1042a3e9",
+    "reason": "The initial check accepted a missing global.ucas. The updated fixture reproduced the error before the fix. Both the missing and empty cases passed after repair.",
+    "code": {
+      "privatePath": ".local/development/p1linuxgame-initial-ba69f82/p1linuxgame-code.md",
+      "sha256": "dd28df8e7b66a99e07d8e44b61e13ce8fabc1ebaaf402816c100a7faf3a8195e"
+    },
+    "req": {
+      "privatePath": ".local/development/p1linuxgame-initial-ba69f82/p1linuxgame-req.md",
+      "sha256": "a4dde51a81fca27ba7e795adcb894deccd93f9e7d95ce7738e56ea3af55276cf"
+    },
+    "offline": {
+      "privatePath": ".local/development/p1linuxgame-initial-ba69f82/p1linuxgame-tests.json",
+      "sha256": "d30e51a3e5232ecef081d388352fa59315cfae08f8574bea1970eb602f192f2b"
+    }
+  },
+  "originalCriteria": "54f6da02cff2b476bbc90e254b579f1a173216c6",
+  "reviews": "Two fresh independent read-only Codex subagents reviewed the source against the original scope. Both were instructed to avoid memory, delegation and approval requests. No operating-system isolation claimed.",
+  "scope": "P1-LINUX-GAME",
+  "limits": "Offline tests on Windows. Native Linux packaging, startup and graphics await an x86-64 host. No gameplay change.",
+  "nativeLinux": "NOT RUN",
+  "reproduction": "docs/development/p1-linux-game.md"
+}

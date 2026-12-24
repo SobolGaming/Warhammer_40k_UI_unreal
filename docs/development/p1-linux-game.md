@@ -2,6 +2,8 @@
 
 This route is untested on Linux. Use a native x86-64 host with a working UE 5.8.3 Editor and its Linux toolchain, a Vulkan SM6 GPU and driver, Python 3.14, Git and Bash. Use a clean checkout of the source revision being tested. Keep the engine and the checkout separate. Run every block from the Unreal repository root. Change `UE_ROOT` to point at the native engine installation. Keep private logs outside Git.
 
+[Offline results](../plans/evidence/2026-12-24-p1linuxgame-offline.json) apply to `e000950ea3b038fc3a3b7451e8d510b437a4b66b`. Use that revision to reproduce this milestone. P1-LINUX-GAME-V1 remains deferred.
+
 ## Build and copy
 
 First [prepare a separate Linux Core environment](../development/core-startup.md#prepare-native-linux-core--untested) for the default 49.3.0 client. That procedure checks the source, interpreter and 3,480 runtime resources. Packaging itself does not start Core.
@@ -39,7 +41,7 @@ task_build="$HOME/WarhammerPackages/$(git rev-parse HEAD)/Linux"
 
 ### P1-LINUX-GAME-V1 — Native package and display
 
-1. A tester with native Linux desktop access records UTC time, tester, source SHA, distribution, architecture, GPU, driver, Vulkan, Editor and toolchain versions, Core identity and private log location. Follow the build and startup commands above. Retain the archive and copy. Record hashes of the wrapper, Game binary and cooked files in both locations.
+1. A tester with native Linux desktop access records UTC time, tester, source SHA, distribution, architecture, GPU, driver, Vulkan, Editor and toolchain versions, Core identity and private log location. Follow the build and startup commands above. Retain the archive and copy. Record hashes of the wrapper, Game binary and cooked files in both locations. Compare executable modes and relative link targets in the archive and the standalone copy. If there are no links, record that link preservation remains untested on this host.
 2. Confirm a standalone Game window renders the board and the controls. Check the application uses the copied Game and a Vulkan renderer. Create a local game as A. Choose a Fixed mission offered by Core, wait for HTTP 200 and refresh. Check the accepted choice and the next request survive refresh. Record the actual prompt and the model counts. Orbit and frame the board and confirm the UI keeps input while interacting with it.
 3. Close the client normally. Confirm terminal 2 returns success and the foreground server is still running in terminal 1. Stop that server with Ctrl+C. Keep logs and images private. Record failures and the last successful step. A passing smoke test would still leave the full error, performance and release criteria in HV-06 and P8 open.
 
