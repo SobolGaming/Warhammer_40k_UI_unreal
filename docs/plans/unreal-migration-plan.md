@@ -1,12 +1,55 @@
 # Unreal client migration and development plan
 
-**Revision 816, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 819, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-END495 — End Shooting with only Deep Strike left to activate
+
+[PR #221](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/221) merged at 2026-12-24 08:38:24 UTC as `dec7880590cb65e0dfc230155417a244bc59d5cc`. Branch `codex/p5-scout-end-shooting-495` starts there. Continue [the final Scout rifle](../development/p5-scout-final-rifle-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [x] Let A explicitly end Shooting only when Core offers to skip Deep Strike as the sole remaining shooter. Support both an intact no-target activation and a completed Scout volley. Bind the exact issued choice. Keep Deep Strike selection unavailable and retain the earlier two-unit skip.
+- [x] Carry Core’s surviving Scouts, wounds, board positions and reserve into the next prompt. Include mixed save outcomes for one survivor and for a survivor after a wounded Scout falls. Check points and active player for the actual transition. Cover coherency, Battle-shock, normal Movement and elimination with synthetic controls wherever real rolls do not exercise them.
+- [x] Preserve player privacy, refresh, handoff and recovery of the original command. Check both histories before and after ending Shooting. Never answer the next decision or infer a previous attack when reopening an intact board.
+
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-end-shooting-495.md#dedicated-setup-tests).
+- [x] **P5-SCOUT-END495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-end-shooting-495.md#p5-scout-end495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle, end Shooting and check both views of the next request.
+- [x] **P5-SCOUT-END495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-end-shooting-495.md#p5-scout-end495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. End Shooting after the last rifle. Verify both histories, the next prompt and shutdown.
+
+Codex runs the [packaged checks](../development/p5-scout-end-shooting-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Activating Deep Strike, answering subsequent prompts, spending CP, other targets and native Linux verification remain open.
+
+### Windows verification
+
+[PR #222](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/222) uses runtime `e34302a025f367ed197e5a5bb4bf4ec647bdbefe` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Both Fixed games reached B’s unanswered Movement request in round one with 2 CP each. With Scouts first A kept ten hit rolls and seven wound rolls. B kept five saves, chose four defenders and Core assigned one automatically. One Scout was removed, leaving 12 models placed. With Deep Strike first A kept ten hits and six wound rolls. B kept four saves, chose two defenders and Core assigned two automatically. Two Scouts were removed, leaving 11 models placed. Neither game left a wounded survivor or reached coherency, Insane Bravery, elimination or target replacement. Those branches have synthetic coverage. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A ended Shooting by skipping Deep Strike alone. Each game stopped before answering the next request. Both kept one reserve and 0 VP each. Codex verified [all 2417 automated checks and both independent reviews](evidence/2026-12-24-p5scoutend495-native.json) on 2026-12-24 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp, Degrees in LiveCoreSession.cpp, X in LiveCoreSession.cpp, Y in LiveCoreSession.cpp, Z in LiveCoreSession.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,018,610,438 bytes. The executable SHA-256 is `db762fdeacf1d03765355e70f2494a042d2013fe55b8186fea74eec3fc94d02b`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-end-shooting-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutend495\e34302a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-SCOUT-END495-V1 and P5-SCOUT-END495-V2 passed](evidence/2026-12-24-p5scoutend495-visible.json) using Computer Use from 2026-12-24 09:14:47 to 2026-12-24 09:44:13 UTC. Codex launched the Windows x64 copy built from `e34302a` at checkpoint `a890f09` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification.
+
+V1 passed. A chose the first displayed rifle four times. In order, the shooters at (1, 37.2), (1, 39), (2.8, 40.8), (2.8, 39) and finally (1, 40.8) rolled hit pairs 4/6, 1/1, 5/1, 3/1 and 2/2. Core selected the last rifle. The first rifle rolled 4/3 to wound. B assigned the first attack’s armour roll of 6 to the first Scout at (1, 17). The third rifle rolled 3 to wound on attack one. All five defenders survived unharmed. A ended Shooting once, skipping only Deep Strike. Both histories confirmed B’s unanswered round one Movement choice, four Fixed cards, 2 CP and 0 VP each.
+
+V2 passed. A chose the last displayed rifle four times. The shooters at (1, 40.8), (2.8, 39), (2.8, 40.8), (1, 39) and finally (1, 37.2) rolled hit pairs 3/3, 4/2, 1/4, 6/4 and 2/4. Core selected the last rifle. Wound rolls were 6/1, 3 on attack one, 1 on attack two, 3/6 and 2 on attack two. B assigned both armour rolls of 5 to the last Scout at (2.8, 15.2), first for rifle one’s first attack and then for rifle four’s second attack. A ended Shooting once, skipping only Deep Strike. Both histories confirmed the same unanswered Movement choice with 2 CP and 0 VP each. Both screen checks kept all 13 placed models and one reserve. The Editor games covered removals and automatic assignments. Coherency, Insane Bravery, elimination and target replacement had synthetic coverage only.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 242 screenshots. No owner retest is required.
 
 ## P5-SCOUT-LAST495 — Finish the Scout attack and inspect the remaining Shooting choice
 

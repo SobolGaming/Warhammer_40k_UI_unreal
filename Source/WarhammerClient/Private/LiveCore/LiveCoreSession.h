@@ -1033,6 +1033,9 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutTargetReplacementPending,
     ScoutGroupsRemaining,
     DeepShooterPending,
+    ScoutMovementPending,
+    ScoutBraveryPending,
+    ScoutCoherencyPending,
     OpeningNewOrders,
     OpeningTemptingTarget,
     OpeningPrivateChoice,
@@ -1285,6 +1288,7 @@ struct FLiveCoreState
     FString ReserveMovementSummary() const;
     const FLiveCoreBlessings* CurrentBlessings() const;
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
+    bool HasOpeningScoutEnd() const;
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
@@ -1324,6 +1328,9 @@ struct FReturnedViolation
     TOptional<FString> Field;
 };
 
+// Only the issued next decision identifies which public stop to verify.
+enum class EScoutStop : uint8 { None, MovementB, Bravery, Coherency, MovementA };
+
 struct FOutcome
 {
     bool bError = false;
@@ -1346,6 +1353,7 @@ struct FOutcome
     bool bOpeningRifleAdvance = false;
     bool bOpeningTargetReplacement = false;
     bool bOpeningArmour = false;
+    EScoutStop ScoutStop = EScoutStop::None;
     FString AfterDrawDecision;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
@@ -1499,11 +1507,11 @@ public:
     bool CanBeginPlayerHandoff() const;
     bool BeginPlayerHandoff();
     void ContinuePlayerHandoff();
-    // Roll declines and model IDs can recur on the next die. Require the
+    // Roll declines, model IDs and the End Shooting ID can recur. Require the
     // immutable offer from the button that the player actually clicked.
-    void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {});
-    void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {})
-    { SelectOfferedOption(OptionId, MoveTemp(DieOffer)); }
+    void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
+    void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {})
+    { SelectOfferedOption(OptionId, MoveTemp(ButtonOffer)); }
     bool SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer);
     bool SubmitResolveTarget(const FLiveCoreResolveTargets& Offer, int32 OptionIndex);
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
@@ -1618,14 +1626,14 @@ private:
         TArray<FString> MovementInventory = {};
         // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;
-        // Pin the actor's pending dice and both completed views. A waiting
-        // viewer can advance only after the automatic first hit is answered.
+        // Pin the actor's controls and the first unanswered follow-up.
         bool bPinnedRifleDecision = false;
         bool bWaitingAutomaticHit = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
         // B's consumed first request, only at B's verified second allocation.
         FString FirstAllocationRequest = {};
         TSharedPtr<const FLiveCoreRifleHistory> RifleHistory = {};
+        bool bWaitingScoutEnd = false;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
