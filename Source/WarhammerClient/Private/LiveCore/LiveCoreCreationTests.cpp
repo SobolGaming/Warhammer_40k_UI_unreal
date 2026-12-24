@@ -4740,7 +4740,7 @@ static bool CheckOpeningRefusal(FAutomationTestBase& Test, FLiveCoreSession& Cli
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     const auto& State = Client.GetState();
     const int32 Before = State.AcceptedActionCount;
-    const auto ButtonOffer = (State.HasOpeningScoutDie() || State.HasOpeningScoutEnd()) ? State.FixedShootingOffer : nullptr;
+    const auto ButtonOffer = State.OpeningButtonOffer();
     if (!Test.TestTrue(TEXT("A fresh open has no accepted choices"), ButtonOffer || Before == 0)) { return false; }
     Attempts.Reset();
     Client.SubmitOption(Option, ButtonOffer);
@@ -8136,15 +8136,23 @@ static bool ScoutEndChoice(const FLiveCoreState& State, bool bViewerB, const FSt
     {
         return NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending &&
             FString(Prompt->Title) == TEXT("Shooting") &&
-            FString(Prompt->Detail) == TEXT("Hand off to Player A to end Shooting and skip Deep Strike.");
+            FString(Prompt->Detail) == TEXT("Hand off to Player A to select Deep Strike or end Shooting.");
     }
+    const auto Focus = Warhammer::LiveCore::FocusMembers(State, 0);
     return State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
-        State.RequestId == Alias && State.RequestType == TEXT("select_shooting_unit") && State.Options.Num() == 1 &&
-        State.HasAvailableOption(EndShooting) && !State.HasAvailableOption(MoveDeep) && !State.Options[0].OfferedUnit &&
-        State.Options[0].SkippedShootingUnitIds == TArray<FString>{MoveDeep} &&
-        State.FiniteOptionLabel(0) == FString(TEXT("End Shooting and skip 1 unit\n")) + MoveDeep &&
-        FString(Prompt->Title) == TEXT("End Shooting") &&
-        FString(Prompt->Detail) == TEXT("Submit now skips Deep Strike, the only remaining unit.");
+        State.RequestId == Alias && State.RequestType == TEXT("select_shooting_unit") && State.Options.Num() == 2 &&
+        State.OpeningButtonOffer() == State.FixedShootingOffer && State.HasAvailableOption(MoveDeep) &&
+        State.Options[0].Id == MoveDeep && State.Options[0].OfferedUnit && State.Options[0].bShowShootingUnitId &&
+        State.Options[0].SkippedShootingUnitIds.IsEmpty() && Focus.Num() == 3 && !Focus.ContainsByPredicate([&](int32 Index)
+        {
+            return !State.Models.IsValidIndex(Index) || State.Models[Index].PlacedUnitId != MoveDeep ||
+                Warhammer::LiveCore::FocusForModel(State, Index) != 0;
+        }) && State.FiniteOptionLabel(0) == FString(TEXT("CORE Deep Strike Unit\n")) + MoveDeep &&
+        State.HasAvailableOption(EndShooting) && State.Options[1].Id == EndShooting && !State.Options[1].OfferedUnit &&
+        State.Options[1].SkippedShootingUnitIds == TArray<FString>{MoveDeep} &&
+        State.FiniteOptionLabel(1) == FString(TEXT("End Shooting and skip 1 unit\n")) + MoveDeep &&
+        FString(Prompt->Title) == TEXT("Shooting") &&
+        FString(Prompt->Detail) == TEXT("Select Deep Strike to choose a shooting type, or end Shooting and skip it.");
 }
 
 static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewerB, bool bFive = false)
@@ -8160,7 +8168,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         State.WeaponGroups.IsSet() != (Step == EScoutShot::Groups && !bViewerB) ||
         State.OpeningScoutWound || State.OpeningScoutHit.IsSet() != (Step == EScoutShot::Hit && !bViewerB) ||
         State.Overwatch || State.FixedMovementOffer || !State.TacticalCards.IsEmpty() ||
-        !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty()) { return false; }
+        (Step != EScoutShot::Remaining && !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty())) { return false; }
     if (Step == EScoutShot::Declaration && bFive && !bViewerB)
     {
         const auto& Offer = State.Shooting;
@@ -10780,7 +10788,7 @@ namespace Profile495Tests
 // Script the remaining selections with the existing public projection shapes.
 // Damage is a fixture snapshot, independent of the scripted dice. The first
 // N Scouts are destroyed, followed by at most one wounded survivor.
-enum class ELoopStep { Groups, Hit, Wound, Save, Allocate, Finished };
+enum class ELoopStep { Groups, Hit, Wound, Save, Allocate, Finished, DeepType };
 
 struct FLoopStep
 {
@@ -10790,6 +10798,7 @@ struct FLoopStep
     bool bAfterForced = false;
     int32 Boundary = INDEX_NONE;
     bool bFirstBatch = false;
+    FString DeepSource = {};
 
     FString Id(bool bViewerB) const
     {
@@ -10802,7 +10811,7 @@ struct FLoopStep
         const bool bDefence = Kind == ELoopStep::Save || Kind == ELoopStep::Allocate;
         FString Result = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
             false, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"), bDefence ? TEXT("player-b") : TEXT("player-a"),
-            ShotDecision(Kind == ELoopStep::Groups ? EScoutShot::Groups :
+            ShotDecision(Kind == ELoopStep::DeepType ? EScoutShot::Type : Kind == ELoopStep::Groups ? EScoutShot::Groups :
                 Kind == ELoopStep::Finished ? EScoutShot::Remaining : EScoutShot::Hit), *Id(bViewerB));
         if (Kind == ELoopStep::Allocate) { Result.ReplaceInline(TEXT("use_stratagem"), AllocateScout); }
         if (!Command.IsEmpty()) { return Result; }
@@ -10844,6 +10853,9 @@ struct FLoopStep
         case ELoopStep::Finished:
             Body = ShotProjection(Test, Control, EScoutShot::Remaining, Revision, bViewerB, true);
             break;
+        case ELoopStep::DeepType:
+            Body = ShotProjection(Test, Control, EScoutShot::Type, Revision, bViewerB, true);
+            break;
         }
         const int32 Lost = Damage / 2;
         const int32 PriorLost = Lost - (bAfterForced ? 1 : 0);
@@ -10860,6 +10872,7 @@ struct FLoopStep
         Wire::FReadError Error;
         if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
+        if (Kind == ELoopStep::DeepType) { ShotCards(Data); }
         PlacedGrants(Data, 1);
         const auto Field = Data->GetObjectField(TEXT("battlefield_view"));
         const auto Board = Field->GetObjectField(TEXT("interaction"));
@@ -10880,6 +10893,22 @@ struct FLoopStep
         const auto Request = Data->GetObjectField(TEXT("pending_decision"));
         Request->SetStringField(TEXT("request_id"), Id(bViewerB));
         Board->SetStringField(TEXT("request_id"), Id(bViewerB));
+        if (Kind == ELoopStep::DeepType)
+        {
+            const auto Shooter = MakeShared<FJsonValueString>(MoveDeep);
+            Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {Shooter});
+            Request->GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_entity_ids"), {Shooter});
+            const auto Option = Request->GetArrayField(TEXT("options"))[0]->AsObject();
+            for (const auto& Row : {Request, Option})
+            {
+                const auto Context = Row->GetObjectField(TEXT("payload"));
+                Context->SetStringField(TEXT("unit_instance_id"), MoveDeep);
+                Context->SetStringField(TEXT("source_decision_request_id"), DeepSource);
+                Context->SetStringField(TEXT("source_decision_result_id"),
+                    TEXT("view-result-") + FString::ChrN(64, bViewerB ? TEXT('7') : TEXT('8')));
+            }
+            return DrawJson(Root);
+        }
         if (Kind == ELoopStep::Groups || Kind == ELoopStep::Finished) { return DrawJson(Root); }
         const auto Payload = Request->GetObjectField(TEXT("payload"));
         if (Kind == ELoopStep::Allocate)
@@ -11501,12 +11530,31 @@ static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& 
                 TEXT("Core selected the last Scout rifle. Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview."));
 }
 
+static bool DeepTypeChoice(const FLiveCoreState& State, bool bB, const FString& Alias)
+{
+    const auto Prompt = State.SetupPrompt(true, false);
+    if (!Prompt || FString(Prompt->Title) != TEXT("Deep Strike shooting") || State.Shooting || State.HasOpeningScoutEnd() ||
+        State.HasOpeningDeepType() == bB || !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty()) { return false; }
+    if (bB)
+    {
+        return NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepTypePending &&
+            FString(Prompt->Detail) == TEXT("Hand off to Player A to choose a shooting type.");
+    }
+    return State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.RequestId == Alias && State.RequestType == ShotDecision(EScoutShot::Type) &&
+        State.OpeningButtonOffer() == State.FixedShootingOffer && State.Options.Num() == 1 &&
+        State.HasAvailableOption(TEXT("normal")) && State.FiniteOptionLabel(0) == TEXT("Normal Shooting") &&
+        !State.Options[0].OfferedUnit && State.Options[0].SkippedShootingUnitIds.IsEmpty() &&
+        FString(Prompt->Detail) == TEXT("Choose Normal Shooting. Core will offer targets if any are available.");
+}
+
 static bool VolleyStop(const FLiveCoreState& State, bool bB, const FLoopStep& Stop)
 {
     const int32 Lost = Stop.Damage / 2;
     const auto* Survivor = State.Models.FindByPredicate([&](const auto& Model)
         { return Model.Id == FString::Printf(TEXT("%s:%d"), BetaScouts, Lost + 1); });
-    return State.Error.IsEmpty() && ScoutEndChoice(State, bB, Stop.Id(bB)) &&
+    return State.Error.IsEmpty() && (Stop.Kind == ELoopStep::DeepType ?
+        DeepTypeChoice(State, bB, Stop.Id(bB)) : ScoutEndChoice(State, bB, Stop.Id(bB))) &&
         !State.OpeningScoutGroupCount && State.OpeningScoutPrompt.IsEmpty() && !State.HasOpeningScoutDie() &&
         !State.OpeningScoutAttack && !State.WeaponGroups && !State.ShootingDie && !State.AttackDice && !State.AttackOutcome &&
         State.PlayerHeader() == (bB ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT A") :
@@ -11676,7 +11724,7 @@ bool FLiveCoreScoutAutoHit495Test::RunTest(const FString&)
         Client->SubmitOption(MoveDeep);
         Client->SubmitOption(EndShooting);
         Client->SubmitOption(KeepHit, First);
-        if (!TestTrue(TEXT("Remaining shooter requires the current completion offer"), Attempts.IsEmpty())) { return false; }
+        if (!TestTrue(TEXT("Remaining shooter requires the current offer"), Attempts.IsEmpty())) { return false; }
         Client->Shutdown();
     }
     return true;
@@ -12104,6 +12152,90 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 
 namespace Profile495Tests
 {
+static bool SelectDeep(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
+    TArray<FOpenRequestAttempt>& Attempts, int32 Damage, bool bVisitedB)
+{
+    const auto& State = Client.GetState();
+    const auto Offer = State.FixedShootingOffer;
+    FLoopStep Type{ELoopStep::DeepType, 480, Damage};
+    Type.DeepSource = State.RequestId;
+    Attempts.Reset();
+    Client.SubmitOption(MoveDeep);
+    Client.SubmitOption(TEXT("normal"), Offer);
+    Client.SubmitOption(MoveScouts, Offer);
+    if (!Test.TestTrue(TEXT("Deep Strike needs its own issued unit row and current offer"), Attempts.IsEmpty())) { return false; }
+    Client.SubmitOption(MoveDeep, Offer);
+    Client.SubmitOption(EndShooting, Offer);
+    Client.SubmitOption(MoveDeep, Offer);
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    const auto Original = Access::PendingBody(Client);
+    if (!Test.TestTrue(TEXT("A selects the last shooter exactly once without also selecting a type"),
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && NoActions(State) &&
+        Access::UsesPlayerACredential(Client) &&
+        Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+        Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, 470, Type.DeepSource, MoveDeep),
+            ESearchCase::CaseSensitive))) { return false; }
+    const auto Receipt = Type.Status(Control, false, Command.CommandId);
+    for (const auto& Bad : {FString(), Receipt.Replace(*Type.Id(false), *Type.DeepSource),
+        Receipt.Replace(ShotDecision(EScoutShot::Type), ShotDecision(EScoutShot::Declaration)),
+        Receipt.Replace(Rules, Hash)})
+    {
+        Attempts.Reset();
+        if (!Test.TestTrue(TEXT("An uncertain Deep Strike selection cannot start another action"),
+            Bad != Receipt && Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) && State.bUnknown && State.bCanReconcile &&
+            NoActions(State) && !Client.CanRefresh() && !Client.CanBeginPlayerHandoff() && Attempts.IsEmpty())) { return false; }
+        Client.ReconcileUnknown();
+        if (!Test.TestTrue(TEXT("Reconcile with the original unit command only"), Attempts.Num() == 1 &&
+            Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    }
+    if (!Access::Respond(Client, 200, Receipt) || !Access::RetiredForCurrentViewer(Client, Type.DeepSource) ||
+        !NoActions(State)) { return false; }
+    const auto Body = Type.View(Test, Control, false);
+    auto Different = Type;
+    Different.Damage = Damage == 10 ? 9 : Damage + 1;
+    const auto Scouts = ShotProjection(Test, Control, EScoutShot::Type, 480, false, true)
+        .Replace(ShotAlias(EScoutShot::Type, false), *Type.Id(false)).Replace(PairStages[1].Request(false), *Type.DeepSource);
+    for (const auto& Bad : {Body.Replace(*Type.DeepSource, LastPlace), Different.View(Test, Control, false), Scouts})
+    {
+        if (!Test.TestTrue(TEXT("A different source, wound count or shooting unit fails closed"),
+            !Bad.IsEmpty() && Bad != Body && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+            !State.BattleTurn && State.Models.IsEmpty() && NoActions(State) && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.Refresh();
+    }
+    if (!Test.TestTrue(TEXT("Only the verified Deep Strike request offers Normal Shooting"),
+        Access::Respond(Client, 200, Body) && VolleyStop(State, false, Type))) { return false; }
+    const auto Before = State.FixedShootingOffer;
+    if (bVisitedB)
+    {
+        FLoopStep Waiting{ELoopStep::DeepType, 360, Damage};
+        Waiting.DeepSource = FLoopStep{ELoopStep::Finished, 350, Damage}.Id(true);
+        const auto OtherView = Waiting.View(Test, Control, true);
+        Different.Revision = Waiting.Revision;
+        Different.DeepSource = Waiting.DeepSource;
+        if (!Test.TestTrue(TEXT("B advances from the unit to a read-only type with B's own selection alias"),
+            LoopHandoff(Test, Control, Client, true, Waiting,
+                {OtherView.Replace(*Waiting.DeepSource, *Type.DeepSource), Different.View(Test, Control, true)}) &&
+            VolleyStop(State, true, Waiting))) { return false; }
+        Attempts.Reset();
+        Client.SubmitOption(TEXT("normal"), Before);
+        Client.SubmitOption(TEXT("normal"));
+        if (!Test.TestTrue(TEXT("B cannot submit or advance A's type and handback restores only A's offer"),
+            Attempts.IsEmpty() && LoopHandoff(Test, Control, Client, false, Type, {Body.Replace(*Type.DeepSource, LastPlace)}, true) &&
+            VolleyStop(State, false, Type))) { return false; }
+    }
+    Client.Refresh();
+    if (!Test.TestTrue(TEXT("Refresh issues a new button even on the same type request"),
+        Access::Respond(Client, 200, Body) && VolleyStop(State, false, Type) && State.FixedShootingOffer != Before)) { return false; }
+    Attempts.Reset();
+    Client.SubmitOption(TEXT("normal"), Before);
+    Client.SubmitOption(TEXT("normal"), Offer);
+    Client.SubmitOption(TEXT("normal"));
+    for (const auto* Invalid : {MoveDeep, MoveScouts, EndShooting, TEXT("Normal"), TEXT("assault")})
+    { Client.SubmitOption(Invalid, State.FixedShootingOffer); }
+    return Test.TestTrue(TEXT("Stale buttons and unsupported type IDs cannot submit"), Attempts.IsEmpty());
+}
+
 // Use the same surviving squad for different Core decisions. No range,
 // coherence or attack calculation is needed to exercise the transition.
 struct FScoutEnd
@@ -12149,12 +12281,28 @@ struct FScoutEnd
         Result->SetStringField(TEXT("status"), TEXT("broken"));
         Result->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
         Result->SetStringField(TEXT("unit_instance_id"), BetaScouts);
-        Result->SetObjectField(TEXT("coherency_policy"), MakeShared<FJsonObject>());
+        auto Policy = MakeShared<FJsonObject>();
+        Policy->SetStringField(TEXT("policy_kind"), TEXT("neighbor_count"));
+        Policy->SetNumberField(TEXT("required_neighbors_small_unit"), 1);
+        Policy->SetField(TEXT("required_neighbors_large_unit"), MakeShared<FJsonValueNull>());
+        Policy->SetField(TEXT("large_unit_model_count_threshold"), MakeShared<FJsonValueNull>());
+        Policy->SetNumberField(TEXT("max_horizontal_inches"), 2);
+        Policy->SetNumberField(TEXT("max_vertical_inches"), 5);
+        Policy->SetField(TEXT("max_all_models_distance_inches"), MakeShared<FJsonValueNull>());
+        Policy->SetNumberField(TEXT("max_unit_span_inches"), 9);
+        Result->SetObjectField(TEXT("coherency_policy"), Policy);
         Result->SetArrayField(TEXT("model_instance_ids"), Survivors);
         Result->SetArrayField(TEXT("offending_model_instance_ids"), {Survivors[0]});
         auto Violation = MakeShared<FJsonObject>();
         Violation->SetField(TEXT("model_instance_id"), Survivors[0]);
-        Violation->SetStringField(TEXT("violation_code"), TEXT("insufficient_neighbors"));
+        Violation->SetStringField(TEXT("violation_code"), TEXT("insufficient_coherency_neighbors"));
+        Violation->SetNumberField(TEXT("neighbor_count"), 0);
+        Violation->SetNumberField(TEXT("required_neighbor_count"), 1);
+        Violation->SetNumberField(TEXT("max_horizontal_inches"), 2);
+        Violation->SetNumberField(TEXT("max_vertical_inches"), 5);
+        Violation->SetField(TEXT("max_all_models_distance_inches"), MakeShared<FJsonValueNull>());
+        Violation->SetField(TEXT("max_unit_span_inches"), MakeShared<FJsonValueNull>());
+        Violation->SetArrayField(TEXT("related_model_instance_ids"), {});
         Result->SetArrayField(TEXT("violations"), {MakeShared<FJsonValueObject>(Violation)});
         Unit->SetObjectField(TEXT("coherency"), Result);
         auto Placement = MakeShared<FJsonObject>();
@@ -12166,6 +12314,8 @@ struct FScoutEnd
         {
             const FString Id = FString::Printf(TEXT("%s:%d"), BetaScouts, I);
             Details.Add(View->GetObjectField(TEXT("model_display_by_id"))->TryGetField(Id));
+            // Context includes the full unit. Only survivors have a current placement.
+            if (I <= Damage / 2) { continue; }
             const auto Visible = Models->GetObjectField(Id)->GetObjectField(TEXT("pose"));
             const auto Source = Visible->GetObjectField(TEXT("position"));
             auto Pose = MakeShared<FJsonObject>();
@@ -12287,6 +12437,7 @@ bool FLiveCoreScoutEnd495Test::RunTest(const FString&)
         {2, EView::ScoutMovementPending}, {5, EView::ScoutMovementPending}, {5, EView::ScoutCoherencyPending},
         {6, EView::ScoutCoherencyPending}, {6, EView::ScoutBraveryPending}, {9, EView::ScoutBraveryPending},
         {10, EView::ScoutMovementPending}};
+    for (const bool bChooseDeep : {false, true})
     for (const auto& Next : Cases)
     {
         TArray<FOpenRequestAttempt> Attempts;
@@ -12313,7 +12464,7 @@ bool FLiveCoreScoutEnd495Test::RunTest(const FString&)
             Client->SubmitOption(TEXT("normal"));
             Wire::FCommandEnvelope Normal;
             Wire::FReadError Parse;
-            if (!TestTrue(TEXT("Normal Shooting without targets returns just the explicit Deep Strike skip"),
+            if (!TestTrue(TEXT("Scout shooting without targets returns the last shooter and the explicit skip"),
                 Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Normal, Parse, Wire::EWireProfile::Contract49) &&
                 Access::Respond(Client.Get(), 200, ShotStatus(Control, EScoutShot::Remaining, 470, false, Normal.CommandId)) &&
                 Access::Respond(Client.Get(), 200, ShotProjection(*this, Control, EScoutShot::Remaining, 470, false, true)) &&
@@ -12328,34 +12479,43 @@ bool FLiveCoreScoutEnd495Test::RunTest(const FString&)
                 LoopHandoff(*this, Control, Client.Get(), true, EndB) && VolleyStop(State, true, EndB) &&
                 LoopHandoff(*this, Control, Client.Get(), false, EndA) && VolleyStop(State, false, EndA))) { return false; }
         }
+        const auto UnitRequest = State.RequestId;
+        if (bChooseDeep && !SelectDeep(*this, Client.Get(), Control, Attempts, Next.Damage, Next.Damage > 0)) { return false; }
         const auto Offer = State.FixedShootingOffer;
         const auto Request = State.RequestId;
+        const TCHAR* Option = bChooseDeep ? TEXT("normal") : EndShooting;
         Attempts.Reset();
-        Client->SubmitOption(MoveDeep, Offer);
-        Client->SubmitOption(EndShooting);
-        Client->SubmitOption(EndShooting, Offer);
-        Client->SubmitOption(EndShooting, Offer);
+        Client->SubmitOption(MoveDeep);
+        Client->SubmitOption(Option);
+        Client->SubmitOption(Option, Offer);
+        Client->SubmitOption(Option, Offer);
         Wire::FCommandEnvelope Command;
         Wire::FReadError Error;
         const auto Original = Access::PendingBody(Client.Get());
-        if (!TestTrue(TEXT("Exactly one completion under A with the current revision and no payload"),
+        if (!TestTrue(TEXT("Exactly one last shooting choice under A with the current revision and no payload"),
             Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && NoActions(State) &&
             Access::UsesPlayerACredential(Client.Get()) &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
-            Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, 470, Request, EndShooting),
+            Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, bChooseDeep ? 480 : 470, Request, Option),
                 ESearchCase::CaseSensitive))) { return false; }
         const auto Receipt = Next.Status(Control, false, Command.CommandId);
         const auto Id = Next.Step(false).Id(false);
-        for (const auto& Bad : {FString(), Receipt.Replace(*Id, *Request), Receipt.Replace(Next.Decision(), TEXT("use_stratagem")),
-            Receipt.Replace(Rules, Hash)})
+        TArray<FString> BadReceipts{FString(), Receipt.Replace(*Id, *Request), Receipt.Replace(Next.Decision(), TEXT("use_stratagem")),
+            Receipt.Replace(Rules, Hash)};
+        if (bChooseDeep)
+        {
+            BadReceipts.Add(Receipt.Replace(*Id, *UnitRequest));
+            BadReceipts.Add(Receipt.Replace(Next.Decision(), ShotDecision(EScoutShot::Declaration)));
+        }
+        for (const auto& Bad : BadReceipts)
         {
             Attempts.Reset();
-            if (!TestTrue(TEXT("A missing, stale or inconsistent End Shooting receipt requires reconciliation"),
+            if (!TestTrue(TEXT("A missing, stale or inconsistent final shooting receipt requires reconciliation"),
                 Bad != Receipt && Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) &&
                 State.bUnknown && State.bCanReconcile && NoActions(State) && !Client->CanBeginPlayerHandoff() &&
                 !Client->CanRefresh() && Attempts.IsEmpty())) { return false; }
             Client->ReconcileUnknown();
-            if (!TestTrue(TEXT("Only the original End Shooting command can be sent again"),
+            if (!TestTrue(TEXT("Only the original last shooting command can be sent again"),
                 Attempts.Num() == 1 && Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive)))
             { return false; }
         }
@@ -12399,11 +12559,11 @@ bool FLiveCoreScoutEnd495Test::RunTest(const FString&)
             if (!TestTrue(TEXT("Refresh cannot turn the stop into a movement or reaction control"),
                 Access::Respond(Client.Get(), 200, Body) && Next.Unanswered(State, bB))) { return false; }
             Attempts.Reset();
-            Client->SubmitOption(EndShooting, Offer);
+            Client->SubmitOption(Option, Offer);
             for (const auto* Invalid : {BetaScouts, MoveScouts, MoveDeep, EndShooting, KeepHit,
                 TEXT("submit_parameterized_payload"), TEXT("army-beta:scout-redeploy-unit:5")})
             { Client->SubmitOption(Invalid); }
-            if (!TestTrue(TEXT("No second command after End Shooting"), Attempts.IsEmpty() && Next.Unanswered(State, bB)))
+            if (!TestTrue(TEXT("No second command after Shooting"), Attempts.IsEmpty() && Next.Unanswered(State, bB)))
             { return false; }
         }
         Client->Shutdown();
@@ -12426,7 +12586,7 @@ bool FLiveCoreScoutEndGuards495Test::RunTest(const FString&)
     const FLoopStep End{ELoopStep::Finished, 470, 5};
     const auto Body = End.View(*this, Control, false);
     Client->OpenExistingSession(Endpoint, Control.Id);
-    if (!TestTrue(TEXT("Load only the last completion"),
+    if (!TestTrue(TEXT("Load the last shooter and completion"),
         Access::Respond(Client.Get(), 200, End.Status(Control, false)) &&
         Access::Respond(Client.Get(), 200, Body) && VolleyStop(State, false, End))) { return false; }
     const auto Old = State.FixedShootingOffer;
@@ -12440,8 +12600,14 @@ bool FLiveCoreScoutEndGuards495Test::RunTest(const FString&)
     { return false; }
     const auto Good = State;
     Attempts.Reset();
+    Client->SubmitOption(MoveDeep, Old);
     Client->SubmitOption(EndShooting, Old);
-    State.Options[0].SkippedShootingUnitIds.Add(MoveScouts);
+    State.Options[0].OfferedUnit->ModelIds.Swap(0, 1);
+    Client->SubmitOption(MoveDeep, Good.FixedShootingOffer);
+    Client->SubmitOption(EndShooting, Good.FixedShootingOffer);
+    State = Good;
+    State.Options[1].SkippedShootingUnitIds.Add(MoveScouts);
+    Client->SubmitOption(MoveDeep, Good.FixedShootingOffer);
     Client->SubmitOption(EndShooting, Good.FixedShootingOffer);
     State = Good;
     State.BoardBoundsInches.Max.X += 1;
@@ -12459,6 +12625,104 @@ bool FLiveCoreScoutEndGuards495Test::RunTest(const FString&)
     if (!TestTrue(TEXT("Stale buttons, changed skipped units, wounds and casualties cannot submit"), Attempts.IsEmpty()) ||
         !CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, 470, EndShooting, TEXT("Shooting"))) { return false; }
     Client->Shutdown();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutDeepGuards495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutDeepGuards495", CreationFlags)
+bool FLiveCoreScoutDeepGuards495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (const int32 Damage : {0, 5})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        FLoopStep Stage{ELoopStep::DeepType, 480, Damage};
+        Stage.DeepSource = FLoopStep{ELoopStep::Finished, 470, Stage.Damage}.Id(false);
+        const auto Body = Stage.View(*this, Control, false);
+        Client->OpenExistingSession(Endpoint, Control.Id);
+        if (!Access::Respond(Client.Get(), 200, Stage.Status(Control, false))) { return false; }
+        if (Damage)
+        {
+            TSharedPtr<FJsonObject> Root;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+            const auto View = Root->GetObjectField(TEXT("projection"));
+            const auto Option = View->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"))[0]->AsObject();
+            const auto Payload = Option->GetObjectField(TEXT("payload"));
+            Payload->SetStringField(TEXT("unit_instance_id"), MoveScouts);
+            const auto WrongUnit = DrawJson(Root);
+            Payload->SetStringField(TEXT("unit_instance_id"), MoveDeep);
+            Payload->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('3')));
+            for (const auto& Bad : {WrongUnit, DrawJson(Root), Body.Replace(*Stage.DeepSource, *Stage.Id(false)),
+                Body.Replace(TEXT("normal"), TEXT("assault")), Body.Replace(TEXT("command_phase_start"), TEXT("other")),
+                Body.Replace(TEXT("selected_or_acting_entity_ids"), TEXT("other"))})
+            {
+                if (!TestTrue(TEXT("Unverified Deep Strike sources, grants, unit and type data never expose a button"),
+                    Bad != Body && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() &&
+                    NoActions(State) && State.Models.IsEmpty())) { return false; }
+                Client->Refresh();
+            }
+        }
+        if (!Access::Respond(Client.Get(), 200, Body)) { return false; }
+        auto Waiting = Stage;
+        Waiting.Revision = 360;
+        Waiting.DeepSource = FLoopStep{ELoopStep::Finished, 350, Stage.Damage}.Id(true);
+        for (int32 Visit = 0; Visit < 3; ++Visit)
+        {
+            if (Visit == 1 && !LoopHandoff(*this, Control, Client.Get(), true, Waiting)) { return false; }
+            if (Visit == 2 && !LoopHandoff(*this, Control, Client.Get(), false, Stage, {}, true)) { return false; }
+            const auto Prompt = State.SetupPrompt(true, false);
+            Attempts.Reset();
+            Client->SubmitOption(TEXT("normal"));
+            if (!TestTrue(TEXT("A fresh type cannot prove the previous singleton selection, even after handback"),
+                State.Error.IsEmpty() && Attempts.IsEmpty() && NoActions(State) && State.BattleTurn && Prompt &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepTypeUnverified &&
+                FString(Prompt->Title) == TEXT("Deep Strike shooting") &&
+                FString(Prompt->Detail) == TEXT("The prior Deep Strike selection is unverified. Normal Shooting remains unanswered.")))
+            { return false; }
+        }
+        Client->Shutdown();
+    }
+    for (const bool bType : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        const FLoopStep Stage{ELoopStep::Finished, 470, 5};
+        Client->OpenExistingSession(Endpoint, Control.Id);
+        if (!TestTrue(TEXT("A can reopen the exact singleton and explicitly select Deep Strike"),
+            Access::Respond(Client.Get(), 200, Stage.Status(Control, false)) &&
+            Access::Respond(Client.Get(), 200, Stage.View(*this, Control, false)) && VolleyStop(State, false, Stage) &&
+            (!bType || SelectDeep(*this, Client.Get(), Control, Attempts, 5, false)))) { return false; }
+        const auto Good = State;
+        const TCHAR* Option = bType ? TEXT("normal") : MoveDeep;
+        Attempts.Reset();
+        State.BoardBoundsInches.Max.Y += 1;
+        Client->SubmitOption(Option, Good.FixedShootingOffer);
+        State = Good;
+        State.OpeningDestroyedScoutIds.Reset();
+        Client->SubmitOption(Option, Good.FixedShootingOffer);
+        State = Good;
+        auto* Survivor = State.Models.FindByPredicate([](const auto& Model)
+            { return Model.Wounds && Model.Wounds->Remaining == 1; });
+        if (!Survivor) { return false; }
+        Survivor->Wounds->Remaining = 2;
+        Client->SubmitOption(Option, Good.FixedShootingOffer);
+        State = Good;
+        State.Options[0].Label = TEXT("other");
+        Client->SubmitOption(Option, Good.FixedShootingOffer);
+        State = Good;
+        if (!TestTrue(TEXT("Changed bounds, casualties, wounds and labels cannot submit"), Attempts.IsEmpty()) ||
+            !CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, false, bType ? 480 : 470, Option, TEXT("Shooting"))) { return false; }
+        Client->Shutdown();
+    }
     return true;
 }
 
