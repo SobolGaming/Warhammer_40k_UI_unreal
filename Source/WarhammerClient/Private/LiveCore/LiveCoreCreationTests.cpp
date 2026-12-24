@@ -7663,6 +7663,8 @@ static FString PairStatus(const FControl& Control, const FPairStage& Step, int32
     return DrawJson(Root->GetObjectField(TEXT("session")));
 }
 
+static void ShotCards(const TSharedPtr<FJsonObject>& View);
+
 static FString PairRoundView(FAutomationTestBase& Test, const FControl& Control, const FPairStage& Step,
     int32 Revision, bool bViewerB, bool bMoved = false)
 {
@@ -7684,6 +7686,7 @@ static FString PairRoundView(FAutomationTestBase& Test, const FControl& Control,
         Payload->SetNumberField(TEXT("battle_round"), 2);
     }
     if (!Step.bTurnB) { return DrawJson(Root); }
+    ShotCards(View);
     View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
     if (Step.IsReaction())
     {
@@ -12923,6 +12926,17 @@ bool FLiveCoreScoutShootingBReopen495Test::RunTest(const FString&)
                 if (!TestTrue(TEXT("A healthy reopen keeps the previously supported no-volley route"),
                     bB ? State.FixedShootingOffer && State.Options.Num() == 1 && State.HasAvailableOption(EndShooting) :
                     NoActions(State) && State.DecisionPresentation == EView::FixedShooting)) { return false; }
+                if (bB)
+                {
+                    auto& Models = Access::MutableState(Client.Get()).Models;
+                    auto* Scout = Models.FindByPredicate([](const auto& Model) { return Model.PlacedUnitId == BetaScouts; });
+                    if (!Scout || !Scout->Wounds) { return false; }
+                    Attempts.Reset();
+                    Scout->Wounds->Remaining = 1;
+                    Client->SubmitOption(EndShooting);
+                    if (!TestTrue(TEXT("A newly wounded Scout invalidates the older completion"), Attempts.IsEmpty())) { return false; }
+                    Scout->Wounds->Remaining = 2;
+                }
                 continue;
             }
             if (!Pending.Matches(State, bB)) { return false; }
@@ -12930,6 +12944,37 @@ bool FLiveCoreScoutShootingBReopen495Test::RunTest(const FString&)
             if (!TestTrue(TEXT("A damaged open stays read-only, even with all five Scouts still present"),
                 Access::Respond(Client.Get(), 200, Body) && Pending.Matches(State, bB))) { return false; }
         }
+        Client->Shutdown();
+    }
+    for (const bool bMissingCard : {true, false})
+    {
+        const FScoutEnd Injured{1, EView::ScoutShootingBPending, false, EHold::Shooting};
+        TSharedPtr<FJsonObject> Root;
+        Wire::FReadError Error;
+        if (!Wire::ParseObject(Injured.Projection(*this, Control, true), Root, Error)) { return false; }
+        const auto Cards = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"));
+        if (bMissingCard)
+        {
+            // One unrelated missing row invalidates the whole placed-unit join.
+            const FString Id = FString(MoveDeep) + TEXT(":1");
+            if (!Cards->HasField(Id)) { return false; }
+            Cards->RemoveField(Id);
+        }
+        else
+        {
+            Cards->GetObjectField(FString(BetaScouts) + TEXT(":1"))->RemoveField(TEXT("wounds_remaining"));
+        }
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-b"));
+        if (!Access::Respond(Client.Get(), 200, Injured.Status(Control, true)) ||
+            !Access::Respond(Client.Get(), 200, DrawJson(Root))) { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(EndShooting);
+        TestTrue(bMissingCard ? TEXT("A missing Deep Strike card cannot hide a wounded Scout and unlock End Shooting") :
+            TEXT("Missing Scout health cannot authorize End Shooting"),
+            !Client->GetState().Error.IsEmpty() && NoActions(Client->GetState()) && Attempts.IsEmpty());
         Client->Shutdown();
     }
     return true;

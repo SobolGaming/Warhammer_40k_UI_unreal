@@ -17223,6 +17223,21 @@ static bool AfterScoutShooting(EScoutStop Step)
         Step == EScoutStop::OverwatchA || Step == EScoutStop::ShootingB;
 }
 
+// A failed display join clears all unit IDs. Absence of an identified
+// wounded Scout is not evidence that the intact Fixed route is safe.
+static bool IntactDefendingScouts(const FLiveCoreState& State)
+{
+    int32 Count = 0;
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.PlacedUnitId, Scouts)) { continue; }
+        if (!Exact(Model.OwnerPlayerId, TEXT("player-b")) || !Model.Wounds ||
+            Model.Wounds->Starting != 2 || Model.Wounds->Remaining != 2) { return false; }
+        ++Count;
+    }
+    return Count == 5 && State.OpeningDestroyedScoutIds.IsEmpty();
+}
+
 static bool FirstBattle(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, bool bParameterized, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery,
     const FLiveCoreScoutCheckpoint* Checkpoint)
@@ -17267,6 +17282,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
         return ScoutStopView(View, Models, Request, Options, Game, bParameterized, State, *Delivery, *Checkpoint,
             ScoutSuccessor(Request, Delivery->DestroyedScouts.Num()));
     }
+    if (bPair && bTurnB && !IntactDefendingScouts(State)) { return false; }
     if (!bPair && (bDrawA || bTurnB) && !IsString(Request, TEXT("decision_type"), Draw))
     {
         return DrawResult(View, Request, Object(Object(View, TEXT("battlefield_view")),
@@ -18103,6 +18119,7 @@ static bool CurrentShooting(const FLiveCoreState& State, const FLiveCoreScoutDel
             SameInventory(Row.OfferedUnit->ModelIds, Delivery.UnitMembers);
     }
     if (!Exact(State.RequestType, FirstShooting) || State.Options.Num() != (bOpeningA ? 2 : 1) ||
+        (bPlayerB && !Delivery.PlacedRound && !Delivery.bAfterScoutShooting && !IntactDefendingScouts(State)) ||
         (!Delivery.PlacedRound && !MatchesShooters(Delivery.SkippedUnits, bPlayerB))) { return false; }
     if (Delivery.EndsShooting())
     {
