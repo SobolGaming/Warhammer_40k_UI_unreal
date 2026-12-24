@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 833, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 834, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-SCOUT-ROUND-TWO495 — Keep both units stationary and select A’s reserve vehicle after the Scout attack
+
+[PR #227](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/227) merged at 2026-12-24 14:12:40 UTC as `7510715c3def50f5bae55afa2eca2b7dbb0b1446`. Branch `codex/p4-scout-round-two-495` starts there. Continue [A’s round-two Movement after B ends Shooting](../development/p5-b-end-shooting-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Preserve earlier choices, the no-target route, mixed assignments and earlier versions.
+
+### Implementation
+
+- [ ] After B skips the surviving Scouts on the verified route, let A select the Scouts and choose Remain Stationary, then select Deep Strike and choose Remain Stationary, then select the vehicle. Check Core’s complete offers before showing each permitted choice.
+- [ ] Stop at A’s unanswered Ingress or Remain Stationary choice for the vehicle. Neither player can submit another answer on this route. Keep the existing Fixed arrival workflow available on its original route.
+- [ ] Check refresh, handoff, stale offers, exact-command recovery and both histories. Preserve three to five surviving defenders, positions, wounds including wound-only damage, removed Scouts, one reserve, four Fixed missions, 3 CP and 0 VP each. Keep damaged fresh opens read-only. Never infer a past attack from an intact board.
+
+Include the two extra checks from PR #226. Reject B’s End Shooting command explicitly and verify that reopening a damaged game with a missing model card or missing health cannot unlock round-two Movement.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p4-scout-round-two-495.md#dedicated-setup-tests).
+- [ ] **P4-SCOUT-ROUND-TWO495-V1 — First rifle group.** [Deploy the Scouts first](../development/p4-scout-round-two-495.md#p4-scout-round-two495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the last rifle. Select Deep Strike, refresh, check both views and choose Normal Shooting. As B select the Scouts and keep them stationary. As A decline Fire Overwatch for free. End Shooting as B. As A in round two select the Scouts, keep them stationary, select Deep Strike, keep it stationary and select the vehicle. Verify both histories before answering Ingress.
+- [ ] **P4-SCOUT-ROUND-TWO495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p4-scout-round-two-495.md#p4-scout-round-two495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Select Deep Strike and choose Normal Shooting after the last rifle. As B select the survivors and keep them stationary. Pass to A and decline Fire Overwatch. End Shooting as B. In round two as A hold the Scouts then Deep Strike, then select the reserve vehicle. Verify both histories and the unanswered vehicle action, then shut down.
+
+Codex uses the public player commands to prepare through the fifth rifle, verifying both histories at each step. The visible checks begin at A’s unanswered choice of Deep Strike or End Shooting. Codex runs the [packaged checks](../development/p4-scout-round-two-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Vehicle arrival after combat, a return volley, paid reactions, earlier intervening choices and native Linux verification remain open.
 
 ## P1-LINUX-GAME — Build and copy the Linux Game with AutomationTool
 
