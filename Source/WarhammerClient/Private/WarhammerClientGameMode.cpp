@@ -764,7 +764,7 @@ public:
                         switch (Value.DecisionPresentation)
                         {
                         case ELiveCoreDecisionPresentation::GameComplete:
-                            return FText::FromString(Warhammer::LiveCore::FinalResultSummary(Value) +
+                            return FText::FromString(Warhammer::LiveCore::FinalResultDetails(Value) +
                                 TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
                         case ELiveCoreDecisionPresentation::NoPending:
                             return FText::FromString(TEXT("Core reports no pending decision."));

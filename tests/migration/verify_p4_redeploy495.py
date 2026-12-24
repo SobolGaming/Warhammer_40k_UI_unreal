@@ -3672,6 +3672,7 @@ def scout_terminal_view(session, viewer):
 
     layout = allocation_board(view, None, row)
     survivors = scout_survivors(row)
+    require(sum(left == 1 for left in row["wounds"].values()) <= 1, "multiple wounded Scouts in the final view")
     destroyed = set(row["wounds"]) - set(survivors)
     poses, groups, _ = board(layout, moved=True, arrived=True, in_range=True, destroyed=destroyed)
     row.update(turn=view["primary_rules_unit_turn_start_snapshots"], cp=view["public_command_point_ledgers"])

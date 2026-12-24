@@ -2115,7 +2115,9 @@ struct FAfterDeploymentView
             !Result->WinnerPlayerIds.ContainsByPredicate([](const FString& Id) { return Same(Id, A); }) ||
             !Result->WinnerPlayerIds.ContainsByPredicate([](const FString& Id) { return Same(Id, B); }) ||
             Result->RawVictoryA != 0 || Result->RawVictoryB != 0 || Result->VictoryA != 0 || Result->VictoryB != 0 ||
-            !Same(Warhammer::LiveCore::PublicPointsSummary(View), TEXT("Draw    /    Final VP    A 0    B 0"))) { return false; }
+            !Same(Warhammer::LiveCore::PublicPointsSummary(View), TEXT("Draw    /    Final VP    A 0    B 0")) ||
+            !Same(Warhammer::LiveCore::FinalResultDetails(View),
+                TEXT("Draw    /    Final VP    A 0    B 0\nRound 5    /    A 10 CP    B 10 CP"))) { return false; }
         if (Stage == EView::GameComplete)
         { return Revision == View.ProjectionRevision && Same(FinalHash, Result->ProjectionHash); }
         if (Stage != EView::ShootingB || View.ProjectionRevision <= Revision) { return false; }

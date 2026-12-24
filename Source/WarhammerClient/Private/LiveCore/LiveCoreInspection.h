@@ -50,6 +50,7 @@ FModelOwnerCue ModelOwnerCue(const FLiveCoreState& State, int32 Index);
 
 bool CanInspect(const FLiveCoreState& State);
 FString FinalResultSummary(const FLiveCoreState& State);
+FString FinalResultDetails(const FLiveCoreState& State);
 FString PublicPointsSummary(const FLiveCoreState& State);
 FString TurnEndAwardsSummary(const FLiveCoreState& State);
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,

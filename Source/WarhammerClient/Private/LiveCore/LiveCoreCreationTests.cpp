@@ -14436,7 +14436,9 @@ static bool FollowScoutFinish(FAutomationTestBase& Test, const Profile495Tests::
         {
             return NoActions(View) && !View.BattleTurn && View.DecisionPresentation == EView::GameComplete &&
                 View.FinalResult && View.FinalResult->bDraw && View.FinalResult->BattleRound == 5 &&
-                View.FinalResult->ViewerPlayerId == View.ViewerPlayerId && !View.FinalResult->VictoryA && !View.FinalResult->VictoryB;
+                View.FinalResult->ViewerPlayerId == View.ViewerPlayerId && !View.FinalResult->VictoryA && !View.FinalResult->VictoryB &&
+                Warhammer::LiveCore::FinalResultDetails(View) ==
+                    TEXT("Draw    /    Final VP    A 0    B 0\nRound 5    /    A 10 CP    B 10 CP");
         }
         if (!View.BattleTurn || View.FinalResult ||
             View.PlayerHeader() != FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
@@ -14597,6 +14599,33 @@ static bool FollowScoutFinish(FAutomationTestBase& Test, const Profile495Tests::
         if (!Test.TestTrue(TEXT("Either player may inspect the terminal game without a receipt"),
             Access::Respond(Fresh.Get(), 200, Status(End, bB)) &&
             Access::Respond(Fresh.Get(), 200, Projection(End, bB, Damage)) && Matches(Fresh->GetState(), End, bB))) { return false; }
+        auto& Terminal = Access::MutableState(Fresh.Get());
+        Fresh->Refresh();
+        if (!Test.TestTrue(TEXT("Final balances clear until this viewer's refresh completes"),
+            Warhammer::LiveCore::FinalResultDetails(Terminal).IsEmpty() &&
+            Access::Respond(Fresh.Get(), 200, Status(End, bB)) &&
+            Access::Respond(Fresh.Get(), 200, Projection(End, bB, Damage)) && Matches(Terminal, End, bB))) { return false; }
+        const auto Original = Terminal.PublicPoints.GetValue();
+        Terminal.PublicPoints->CommandB = 7;
+        if (!Test.TestTrue(TEXT("Balances come from the current public ledger"),
+            Warhammer::LiveCore::FinalResultDetails(Terminal).EndsWith(TEXT("A 10 CP    B 7 CP")))) { return false; }
+        for (int32 Invalid = 0; Invalid < 5; ++Invalid)
+        {
+            Terminal.PublicPoints = Original;
+            auto& Points = Terminal.PublicPoints.GetValue();
+            if (Invalid == 0) { Points.ViewerPlayerId = bB ? TEXT("player-a") : TEXT("player-b"); }
+            if (Invalid == 1) { ++Points.ProjectionVersion; }
+            if (Invalid == 2) { --Points.Revision; }
+            if (Invalid == 3) { Points.SessionId += TEXT("-other"); }
+            if (Invalid == 4) { ++Points.VictoryA; }
+            if (!Test.TestTrue(TEXT("An unrelated ledger cannot supply the final CP line"),
+                Warhammer::LiveCore::FinalResultDetails(Terminal) == Warhammer::LiveCore::FinalResultSummary(Terminal)))
+            { return false; }
+        }
+        Terminal.PublicPoints = Original;
+        ++Terminal.FinalResult->ProjectionVersion;
+        if (!Test.TestTrue(TEXT("A stale result hides both lines"),
+            Warhammer::LiveCore::FinalResultDetails(Terminal).IsEmpty())) { return false; }
         Fresh->Shutdown();
     }
     return true;

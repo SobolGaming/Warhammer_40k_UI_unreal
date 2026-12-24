@@ -228,6 +228,15 @@ class PairScoutFinish495(unittest.TestCase):
     def test_snapshot_rejects_wrong_scope_aliases_ledgers_board_and_unconfirmed_results(self):
         self.stage()
         self.index = 24
+        # Matching snapshots still cannot show two partially wounded Scouts.
+        for viewer in (A, B):
+            cards = self.pages[viewer][-1][1]["projection"]["model_display_by_id"]
+            healthy = next(model for model in end.MODELS if cards[model]["wounds_remaining"] == 2)
+            cards[healthy]["wounds_remaining"] = 1
+        with self.assertRaisesRegex(SystemExit, "multiple wounded Scouts"):
+            probe.verify_pair_scout_terminal_snapshot()
+        self.stage()
+        self.index = 24
         for viewer, other in ((A, B), (B, A)):
             meta, data, _ = self.pages[viewer][-1]
             view = data["projection"]
