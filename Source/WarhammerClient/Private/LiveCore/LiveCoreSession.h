@@ -1272,6 +1272,8 @@ struct FLiveCoreState
     TOptional<int32> OpeningScoutWound;
     TOptional<int32> OpeningScoutSave;
     int32 OpeningScoutAttack = 0;
+    // A destroyed Scout remains on Core's public card, never as a token.
+    FString OpeningDestroyedScoutId;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
@@ -1492,7 +1494,7 @@ public:
     bool CanBeginPlayerHandoff() const;
     bool BeginPlayerHandoff();
     void ContinuePlayerHandoff();
-    // The same decline ID recurs on hit and wound rolls. Require the
+    // Roll declines and model IDs can recur on the next die. Require the
     // immutable offer from the button that the player actually clicked.
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {});
     void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> DieOffer = {})
@@ -1609,6 +1611,8 @@ private:
         FLiveCoreOpeningHandHistory Hand;
         FString FailedArrival;
         TArray<FString> MovementInventory = {};
+        // Only A's own view can authenticate the four remaining option aliases.
+        FString RemainingRifles;
         bool bPendingSave = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
     };
