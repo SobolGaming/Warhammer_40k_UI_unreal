@@ -174,7 +174,7 @@ export UE_ROOT=/absolute/path/to/native/UE_5.8
   --engine-root "$UE_ROOT" --core-root .local/core-source-49.3.0 --endpoint http://127.0.0.1:8765
 ```
 
-The Python helper verifies installed identity, optional clean source and native executable selection. It copies credentials to the client environment, runs the client and leaves Core alone; it does not health-check/own it. Close the client and Ctrl+C foreground Core when finished. `--client-executable /absolute/path/to/native/Game` selects a future native package instead of Editor; no native Game package is verified here.
+The Python helper verifies installed identity, optional clean source and native executable selection. It copies credentials to the client environment, runs the client and leaves Core alone; it does not health-check/own it. Close the client and Ctrl+C foreground Core when finished. Use [the Linux Game recipe](p1-linux-game.md) to prepare and launch the copied `WarhammerClient.sh` with `--client-executable`. Native packaging and startup remain unverified.
 
 ## Credentials, endpoint and manual launcher options
 

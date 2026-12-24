@@ -403,7 +403,7 @@ task_project="$PWD/WarhammerClient.uproject"
   WarhammerClientEditor Linux Development "-Project=$task_project" -WaitMutex -NoUBA
 ```
 
-This command is documented for the future native host; it has not been executed here. Do not use the Windows engine directory or Windows compiled project modules on Linux. After a successful native build, use the two-terminal Linux routine above.
+This command is documented for the future native host; it has not been executed here. Do not use the Windows engine directory or Windows compiled project modules on Linux. After a successful native build use the two-terminal Linux routine above for the Editor, or [build and start the standalone Linux Game](docs/development/p1-linux-game.md) with the foreground Core.
 
 ## Troubleshooting
 
@@ -418,7 +418,7 @@ This command is documented for the future native host; it has not been executed 
 | Sessions disappear after Core restarts | This development server has in-memory state. Confirm the restart and begin a fresh client/session; durable save/resume is not provided. |
 | **Reconcile unknown command** appears | The client retains one uncertain command envelope/ID in memory and blocks new actions. Reconcile that same command; do not submit a replacement/new ID. Restart recovery and injected response loss remain unverified. Unknown session creation cannot be retried safely. |
 
-Additional startup/authentication details and **Python Core installation** recipes are in [Core development startup](docs/development/core-startup.md). Windows Game packaging is documented above. Native Linux Game packaging commands and execution remain future P1/P8 work.
+Additional startup/authentication details and **Python Core installation** recipes are in [Core development startup](docs/development/core-startup.md). Windows Game packaging is documented above. The [Linux Game package recipe](docs/development/p1-linux-game.md) and native execution remain untested on Linux.
 
 ## Related projects
 
