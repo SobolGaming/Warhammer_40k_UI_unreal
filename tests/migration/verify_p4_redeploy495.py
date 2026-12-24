@@ -179,6 +179,14 @@ Ingress. Only for Deep Strike deployed first, submit (7, 55, 0) once and
 after the recorded rejection select the vehicle and Ingress again. In both
 cases submit (7, 57, 0) and press Enter before B answers Fire Overwatch.
 
+For P5-SCOUT-TURN495 start --verify-pair-scout-turn-scout-first or
+--verify-pair-scout-turn-deep-first with the same --prepare-pair-range
+receipt before selecting the first rifle. Follow all thirteen prompts above.
+At the fourteenth prompt decline Fire Overwatch for free as B. Press Enter
+with A's Shooting choice unanswered. At the fifteenth prompt choose End
+Shooting as A, skipping Deep Strike, the Scouts and the vehicle. Press Enter
+before B selects the surviving Scouts in round-two Movement.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -357,6 +365,10 @@ PAIR_SCOUT_ROUND_TWO_STOPS = {
 PAIR_SCOUT_ARRIVAL_STOPS = {
     "--verify-pair-scout-arrival-scout-first": PAIR_SCOUT_ROUND_TWO_STOPS["--verify-pair-scout-round-two-scout-first"],
     "--verify-pair-scout-arrival-deep-first": PAIR_SCOUT_ROUND_TWO_STOPS["--verify-pair-scout-round-two-deep-first"],
+}
+PAIR_SCOUT_TURN_STOPS = {
+    "--verify-pair-scout-turn-scout-first": PAIR_SCOUT_ARRIVAL_STOPS["--verify-pair-scout-arrival-scout-first"],
+    "--verify-pair-scout-turn-deep-first": PAIR_SCOUT_ARRIVAL_STOPS["--verify-pair-scout-arrival-deep-first"],
 }
 SHOOTING_TYPE = "select_shooting_type"
 COHERENCY = "select_coherency_casualty"
@@ -1334,9 +1346,12 @@ def turn_start_evidence(take, unique, turn, current, groups, *, scout_moved=Fals
     if scout_moved or turn_index(turn) == 3:
         require(not scout_moved or turn_index(turn) == 1, "unexpected Scout move")
         changed = SCOUT[A] if scout_moved else VEHICLE
-        losses = living[SCOUT[B]] != groups[SCOUT[B]]
+        # Casualties change B's membership only on the first handoff. At
+        # vehicle arrival both snapshots must contain the same survivors.
+        before = groups if scout_moved else living
+        losses = living[SCOUT[B]] != before[SCOUT[B]]
         require(matches(stationary_rows(memberships, living, changed=changed, arrived=arrived, losses=losses),
-                        stationary_rows(previous, groups, changed=changed, losses=losses)), "changed stationary units")
+                        stationary_rows(previous, before, changed=changed, losses=losses)), "changed stationary units")
         return
     require(matches(memberships, previous), "changed turn-start units")
     for row in memberships:
@@ -1349,9 +1364,9 @@ def turn_start_evidence(take, unique, turn, current, groups, *, scout_moved=Fals
 
 def after_shooting(take, unique, game, viewer, request, current, groups, *, owner, scout_moved=False, battle_round=1,
                    survivors=None):
-    # A's Scouts fired. B's survivors are still eligible when B ends Shooting.
+    # A's Scouts fired only in round one. All three units can be skipped after arrival.
     choice = shooting_offer(request, game, owner=owner, battle_round=battle_round,
-                            scouts_complete=owner == A and survivors is not None)
+                            scouts_complete=owner == A and battle_round == 1 and survivors is not None)
     finite_answer(take, unique, request, required=choice["option_id"])
     done = dict(choice["payload"])
     del done["submission_kind"]
@@ -2145,17 +2160,22 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                 "P4-SCOUT-ARRIVAL495 incomplete. Leave the unexpected request unanswered." if arrived else
                 "P4-SCOUT-ROUND-TWO495 incomplete. Leave the unexpected request unanswered." if vehicle else
                 "P4-B-HOLD495 incomplete. Leave the unexpected request unanswered.")
-    b_shooting = allocating and kind == SHOOTING and turn["active_player_id"] == B
-    if b_shooting:
+    after_decline = allocating and kind == SHOOTING and (turn["active_player_id"] == B or turn["battle_round"] == 2)
+    if after_decline:
         pending = view["pending_decision"]
-        require(isinstance(pending, dict) and pending.get("decision_type") == SHOOTING and pending.get("actor_id") == B,
+        require(isinstance(pending, dict) and pending.get("decision_type") == SHOOTING
+                and pending.get("actor_id") == turn["active_player_id"],
+                "P5-SCOUT-TURN495 incomplete. Leave the unexpected request unanswered." if turn["battle_round"] == 2 else
                 "P5-A-OW495 incomplete. Leave the unexpected request unanswered.")
-    # This explicit Movement stop precedes the vehicle arrival. The earlier
-    # AFTER_SCOUT_END route may also resolve to Movement after a wipeout.
-    b_end = allocating and kind == UNIT
-    if b_end:
+    # Both explicit handoffs lead to round-two Movement. The earlier
+    # AFTER_SCOUT_END route can also resolve to Movement after a wipeout.
+    handoff = allocating and kind == UNIT
+    if handoff:
+        next_owner = B if turn["active_player_id"] == A else A
         pending = view["pending_decision"]
-        require(isinstance(pending, dict) and pending.get("decision_type") == UNIT and pending.get("actor_id") == A,
+        require(isinstance(pending, dict) and pending.get("decision_type") == UNIT
+                and pending.get("actor_id") == next_owner,
+                "P5-SCOUT-TURN495 incomplete. Leave the unexpected request unanswered." if next_owner == B else
                 "P5-B-END495 incomplete. Leave the unexpected request unanswered.")
     if allocating:
         check_scout_target(view["pending_decision"])
@@ -2166,13 +2186,13 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
         kind = view["pending_decision"]["decision_type"]
         require(kind in allowed, "wrong decision after keeping armour dice" if after_saves else
                 "wrong decision after keeping both hits")
-    ending = kind == AFTER_SCOUT_END or b_end
+    ending = kind == AFTER_SCOUT_END or handoff
     if ending:
         kind = view["pending_decision"]["decision_type"]
         row["survivors"] = sorted(m for m, left in old["wounds"].items() if left)
-        if b_end:
-            require(3 <= len(row["survivors"]) <= 5, "unexpected survivor count after B ended Shooting")
-            turn, phase = dict(game_id=meta["game_id"], active_player_id=A, battle_round=2), "movement"
+        if handoff:
+            require(3 <= len(row["survivors"]) <= 5, "unexpected survivor count after Shooting")
+            turn, phase = dict(game_id=meta["game_id"], active_player_id=next_owner, battle_round=2), "movement"
         else:
             turn, phase = scout_end_scope(meta["game_id"], kind, row["survivors"])
         row.update(scope=turn, phase=phase)
@@ -2185,7 +2205,8 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     public_missions(view, fixed=True, draw=False, pair=True, battle=True)
     check_points(view, turn_index(turn) + 1)
     layout = allocation_board(view, old, row) if allocating else view
-    poses, groups, first_group = board(layout, moved=True, arrived=number >= 2 and not ending and not vehicle,
+    on_board = number >= 2 and (not ending or owner == B) and not vehicle
+    poses, groups, first_group = board(layout, moved=True, arrived=on_board,
                                        in_range=allocating or kind in (GROUP, HIT_OFFER, ALLOCATE_MODEL))
     if after_saves and not allocating:
         cards = view.get("model_display_by_id")
@@ -2207,7 +2228,7 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     if terminal:
         row["result"] = terminal_result(meta, view)
     else:
-        if ending or kind == SHOOTING_TYPE or (allocating and kind in (ACTION, REACTION)) or b_shooting:
+        if ending or kind == SHOOTING_TYPE or (allocating and kind in (ACTION, REACTION)) or after_decline:
             require(row["wounds"] == old["wounds"], "changed Scout wounds after the last rifle")
         row["request"] = pair_end_offer(meta, view, owner, kind, scouts_complete=scouts_complete,
                                         keep_wounds=keep_wounds, ending=(row, groups) if ending else None)
@@ -3185,6 +3206,11 @@ def verify_pair_scout_arrival(saved, mode):
                                finish="arrival")
 
 
+def verify_pair_scout_turn(saved, mode):
+    require(mode in PAIR_SCOUT_TURN_STOPS, "wrong Scout turn mode")
+    return verify_scout_rifles(saved, *PAIR_SCOUT_TURN_STOPS[mode], automatic=True, complete=True, finish="turn")
+
+
 def scout_arrival_retry(route):
     # The two rifle layouts share identical positions. Distinguish the
     # correction run by the verified round-one order after the Scouts moved.
@@ -3193,8 +3219,7 @@ def scout_arrival_retry(route):
 
 
 def rifle_snapshot(session, old, anchors, turn, kind, first):
-    # A's Scouts finished shooting. B's surviving Scouts have yet to shoot.
-    complete = kind == SHOOTING and turn["active_player_id"] == A
+    complete = kind == SHOOTING and turn["active_player_id"] == A and turn["battle_round"] == 1
     row, groups = pair_end_snapshot(session, old, turn, kind, first, allocating=True, scouts_complete=complete)
     row["catalog"] = old["catalog"]
     anchor = {(key, row[key]) for key in ("cursor", "projection")}
@@ -3309,7 +3334,8 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
         (ACTION, "As B select the surviving Scouts. Press Enter with their Movement action unanswered.", 3),
         (REACTION, "As B choose Remain Stationary. Press Enter with Core's next decision unanswered.", 7),
     ]
-    round_two = finish in ("round_two", "arrival")
+    arrival = finish in ("arrival", "turn")
+    round_two = finish == "round_two" or arrival
     b_end = finish == "b_end" or round_two
     decline = finish == "a_overwatch" or b_end
     if decline:
@@ -3323,13 +3349,20 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
         prompt = ("As A select the Scouts, choose Remain Stationary, select Deep Strike, choose Remain Stationary "
                   "and select the reserve vehicle. Press Enter with Ingress unanswered.")
         steps.append((ACTION, prompt, 15))
-    if finish == "arrival":
+    if arrival:
         prompt = "As A choose Ingress. "
         if retry:
             prompt += ("Submit (7, 55, 0) once. After the recorded rejection select the vehicle "
                        "and choose Ingress again. ")
         prompt += "Submit (7, 57, 0). Press Enter with B's round-two Fire Overwatch unanswered."
         steps.append((REACTION, prompt, 22 if retry else 11))
+    if finish == "turn":
+        prompt = "As B decline Fire Overwatch for free. Press Enter with A's round-two Shooting choice unanswered."
+        steps.append((SHOOTING, prompt, 9))
+        prompt = ("As A choose End Shooting, skipping Deep Strike, the Scouts and the vehicle. "
+                  "Press Enter with B's round-two Movement choice unanswered.")
+        # Each viewer sees one scoring commit, A at turn end and B in Command.
+        steps.append((UNIT, prompt, 53))
     for step, (kind, choice, count) in enumerate(steps, 1):
         print(f"Both views checked. {choice}", flush=True)
         require(input() == "", "expected an empty line at the checkpoint")
@@ -3337,22 +3370,23 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
         for viewer in PLAYERS:
             old, seen = checkpoints[viewer]
             turn = old["scope"]
-            vehicle = kind == ACTION and turn["active_player_id"] == A
-            arrived = kind == REACTION and turn["active_player_id"] == A
+            owner, number = turn["active_player_id"], turn["battle_round"]
+            vehicle = kind == ACTION and owner == A
+            arrived = kind == REACTION and owner == A
             row, groups = rifle_snapshot(session, old, anchors[viewer], turn, kind, first)
             if decline:
                 require(row["model_keywords"] == old["model_keywords"] == dict.fromkeys(row["wounds"], SCOUT_KEYWORDS)
                         and row["unit_keywords"] == old["unit_keywords"] == SCOUT_KEYWORDS,
-                        "changed Scout keywords in round two" if vehicle or arrived else
+                        "changed Scout keywords in round two" if number == 2 else
                         "changed Scout keywords on B's turn")
             stream, take, unique = viewer_stream(session, old, row, (count,), seen=seen)
-            if vehicle or arrived:
+            if number == 2 and kind != UNIT:
                 require(digest(row["cp"]) == digest(old["cp"]), "changed round-two Command ledger")
             if arrived:
                 vehicle_arrival(take, unique, turn["game_id"], groups, old["request"], row,
                                 selection=old["selection"], retry=retry)
-                pending, _, _ = overwatch_window(take, unique, turn["game_id"], A,
-                                                  catalog_id=row["catalog"], battle_round=2)
+                pending, row["window"], _ = overwatch_window(take, unique, turn["game_id"], A,
+                                                             catalog_id=row["catalog"], battle_round=2)
             elif vehicle:
                 request, units = movement_choices(take, unique, turn["game_id"], groups, old["request"], 4,
                                                    owner=A, battle_round=2)
@@ -3360,9 +3394,9 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
                 row["selection"], pending = vehicle_selection(take, unique, turn["game_id"], groups, request)
             elif kind == UNIT:
                 turn = after_shooting(take, unique, turn["game_id"], viewer, old["request"], row, groups,
-                                      owner=B, survivors=row["survivors"])
-                require(turn == row["scope"], "wrong turn after B ended Shooting")
-                command_end(take, unique, turn, viewer, full_round=True)
+                                      owner=owner, battle_round=number, survivors=row["survivors"])
+                require(turn == row["scope"], "wrong turn after Shooting")
+                command_end(take, unique, turn, viewer, full_round=True, defenders=len(row["survivors"]))
                 pending = take("decision_requested")
             elif kind == SHOOTING:
                 pending = after_overwatch(take, unique, turn, old["request"], old["window"])
@@ -3384,6 +3418,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
                     "wrong or answered round-two Fire Overwatch" if arrived else
                     "wrong or answered reserve vehicle action" if vehicle else
                     "wrong or answered round-two Movement choice" if kind == UNIT else
+                    "wrong or answered round-two Shooting choice" if kind == SHOOTING and number == 2 else
                     "wrong or answered B Shooting choice" if kind == SHOOTING else
                     "wrong or answered Scout Movement action or Fire Overwatch")
             row["scope"] = turn
@@ -3400,6 +3435,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
                 observed[viewer]["positions"] = row["turn"][-1]["rules_unit_memberships"]
         require(matches(observed[A], observed[B]), "players disagree after vehicle arrival" if arrived else
                 "players disagree at the reserve vehicle" if vehicle else
+                "players disagree at the round-two handoff" if number == 2 else
                 "players disagree after B ended Shooting" if kind == UNIT else
                 "players disagree on B's Shooting choice" if kind == SHOOTING else
                 "players disagree on B's Scout Movement")
@@ -3478,7 +3514,8 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         require(observed[A] == observed[B], "players disagree on Scout rifle, dice, allocations or damage")
         shots.append(observed[A])
     continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495", "b_end": "P5-B-END495",
-                    "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495"}.get(finish)
+                    "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495",
+                    "turn": "P5-SCOUT-TURN495"}.get(finish)
     deep = finish == "deep" or bool(continuation)
     if deep:
         scout_deep_checkpoint(session, checkpoints, anchors, turn, route[0])
@@ -3486,7 +3523,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, continuation=continuation)
         if continuation:
             stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish=finish,
-                                      retry=finish == "arrival" and scout_arrival_retry(route))
+                                      retry=finish in ("arrival", "turn") and scout_arrival_retry(route))
         return shots, stop
     return shots
 
@@ -3987,7 +4024,7 @@ def run(argv):
             (PAIR_SCOUT_END_STOPS, verify_pair_scout_end), (PAIR_SCOUT_DEEP_STOPS, verify_pair_scout_deep),
             (PAIR_B_HOLD_STOPS, verify_pair_b_hold), (PAIR_A_OVERWATCH_STOPS, verify_pair_a_overwatch),
             (PAIR_B_END_STOPS, verify_pair_b_end), (PAIR_SCOUT_ROUND_TWO_STOPS, verify_pair_scout_round_two),
-            (PAIR_SCOUT_ARRIVAL_STOPS, verify_pair_scout_arrival),
+            (PAIR_SCOUT_ARRIVAL_STOPS, verify_pair_scout_arrival), (PAIR_SCOUT_TURN_STOPS, verify_pair_scout_turn),
         ) for mode in stops}
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
@@ -4042,7 +4079,9 @@ def run(argv):
                 if argv[0] in after_rifles:
                     stops, verifier = after_rifles[argv[0]]
                     shots, endpoint = verifier(saved, argv[0])
-                    b_ended = stops in (PAIR_B_END_STOPS, PAIR_SCOUT_ROUND_TWO_STOPS, PAIR_SCOUT_ARRIVAL_STOPS)
+                    arrived = stops in (PAIR_SCOUT_ARRIVAL_STOPS, PAIR_SCOUT_TURN_STOPS)
+                    round_two = stops is PAIR_SCOUT_ROUND_TWO_STOPS or arrived
+                    b_ended = stops is PAIR_B_END_STOPS or round_two
                     if stops is PAIR_SCOUT_END_STOPS:
                         outcome = "A ended Shooting once, skipping only Deep Strike."
                     else:
@@ -4058,16 +4097,22 @@ def run(argv):
                             prompt = "B's choice between the surviving Scout unit and End Shooting"
                         if b_ended:
                             outcome += " B ended Shooting once, skipping only B's Scouts."
-                            if stops in (PAIR_SCOUT_ROUND_TWO_STOPS, PAIR_SCOUT_ARRIVAL_STOPS):
+                            if round_two:
                                 outcome += " In round two A held the Scouts and Deep Strike and selected the reserve vehicle."
                                 prompt = "A's choice between Ingress and Remain Stationary"
-                                if stops is PAIR_SCOUT_ARRIVAL_STOPS:
+                                if arrived:
                                     retry = scout_arrival_retry(stops[argv[0]][0])
                                     path_kind = ("reselection after a recorded rejection" if retry
                                                  else "direct placement")
                                     outcome += (f" A chose Ingress ({path_kind}). The vehicle arrived at (7, 57, 0). "
                                                 "No reserves remain. Scout wounds and positions stayed unchanged.")
                                     prompt = "B's round-two Fire Overwatch"
+                                    if stops is PAIR_SCOUT_TURN_STOPS:
+                                        outcome += (" B declined Fire Overwatch for free. A ended Shooting, skipping "
+                                                    "Deep Strike, the Scouts and the vehicle. Each player kept 3 CP "
+                                                    "through Shooting and gained 1 CP in B's Command phase. "
+                                                    f"{9 + endpoint['survivors']} models remain placed.")
+                                        prompt = "B's round-two Movement choice"
                             else:
                                 prompt = scout_end_prompt(endpoint)
                     else:
