@@ -57,7 +57,8 @@ class LinuxPackageTests(unittest.TestCase):
         self.setup = file(self.uat.parent / "Linux/SetupEnvironment.sh")
         self.editor = file(self.engine / "Engine/Binaries/Linux/UnrealEditor")
         self.paks = {
-            "global.utoc": b"global",
+            "global.utoc": b"global index",
+            "global.ucas": b"global data",
             "WarhammerClient-Linux.pak": b"assets",
             "WarhammerClient-Linux.utoc": b"index",
             "WarhammerClient-Linux.ucas": b"data",

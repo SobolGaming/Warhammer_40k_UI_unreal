@@ -43,7 +43,10 @@ def check_bundle(folder: Path) -> Path:
     require_executable(game / "Binaries/Linux/WarhammerClient")
     paks = game / "Content/Paks"
     # The current Game uses a single, unchunked IoStore container.
-    for name in ("global.utoc", "WarhammerClient-Linux.pak", "WarhammerClient-Linux.utoc", "WarhammerClient-Linux.ucas"):
+    for name in (
+        "global.utoc", "global.ucas",
+        "WarhammerClient-Linux.pak", "WarhammerClient-Linux.utoc", "WarhammerClient-Linux.ucas",
+    ):
         if not nonempty_file(paks / name):
             raise PackageError(f"Missing or empty cooked Game file: {paks / name}")
     return launcher
