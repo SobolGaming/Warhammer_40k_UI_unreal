@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 812, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 813, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-automatic-rifle-495.md#dedicated-setup-tests).
-- [ ] **P5-SCOUT-AUTO495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-automatic-rifle-495.md#p5-scout-auto495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the automatic fifth selection.
-- [ ] **P5-SCOUT-AUTO495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-automatic-rifle-495.md#p5-scout-auto495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Verify both histories, the last unanswered hit and shutdown.
+- [x] **P5-SCOUT-AUTO495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-automatic-rifle-495.md#p5-scout-auto495-v1--first-rifle-group). Start both history checks after declaration. Choose the first of each set of rifles. Keep the dice. On each rifle choose the first Scout when prompted and the last if a second choice appears. Check privacy and wounds after each rifle. Verify the automatic fifth selection.
+- [x] **P5-SCOUT-AUTO495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-automatic-rifle-495.md#p5-scout-auto495-v2--last-rifle-group). Start the history checks before choosing the last of each set of rifles. Choose the last defending Scout first, then the first if asked again. Verify both histories, the last unanswered hit and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-automatic-rifle-495.md) on fresh hosts, one game at a time for up to twenty minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. The fifth rifle’s resolution, spending CP, other targets and native Linux verification remain open.
 
@@ -39,6 +39,16 @@ The whole Windows x64 Development package has 50 files and 1,018,233,606 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutauto495\699eda5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-AUTO495-V1 and P5-SCOUT-AUTO495-V2 passed](evidence/2026-12-24-p5scoutauto495-visible.json) using Computer Use from 2026-12-24 06:52:59 to 2026-12-24 07:17:15 UTC. Codex launched the Windows x64 copy built from `699eda5` at checkpoint `f6a21d9` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification.
+
+V1 passed. With Scouts deployed first, A chose the first displayed rifle four times. At (1, 37.2) the hit rolls were 1 and 4, with wound 1 on attack two. At (1, 39) they were 1 and 3, with wound 1 on attack two. At (2.8, 40.8) they were 6 and 1, with wound 3 on attack one. At (2.8, 39) they were 1 and 4, with wound 2 on attack two. All 12 free keeps returned HTTP 200. B had no saves or assignments. All 13 placed models stayed in position and the vehicle remained in reserve. Both histories confirmed the remaining groups and the automatic selection of (1, 40.8). The verifier returned two hit rolls of 1. Only A saw the first die, including after refresh and handoff. Neither player could submit. Both Fixed pairs stayed intact at 1 CP and 0 VP each.
+
+V2 passed. With Deep Strike deployed first, A chose the last displayed rifle four times. At (1, 40.8) the hits were 5 and 6 and wounds 2 and 2. At (2.8, 39) the hits were 6 and 6 and wounds 3 and 2. At (2.8, 40.8) the hits were 6 and 5 and wounds 4 and 3. Only B could assign the armour roll of 5 to the last Scout at (2.8, 15.2). The save succeeded. At (1, 39) both hits were 1 and no wounds followed. All 15 free keeps and the assignment returned HTTP 200. No defender lost a wound. All 13 models stayed placed, with one vehicle in reserve. Both histories confirmed Core selected (1, 37.2) and rolled 6 and 4. Only A saw the first die of 6, unchanged across refresh and handoff. Neither view offered an action. Both Fixed pairs remained at 1 CP and 0 VP each. Neither packaged game reached automatic damage allocation, a casualty or target replacement.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 187 screenshots. No owner retest is required.
 
 ## P5-SCOUT-LOOP495 — Continue Scout shooting through the second and third rifle groups
 
