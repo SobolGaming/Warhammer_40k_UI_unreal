@@ -57,7 +57,10 @@ def casualty(view, alive, alias):
                      related_model_instance_ids=alive[:1])
     result = dict(unit_instance_id=TARGET, status="broken", ruleset_descriptor_hash=first.prior.RULES,
                   model_instance_ids=alive, offending_model_instance_ids=alive[:1], violations=[violation],
-                  coherency_policy=dict(policy_kind="neighbor_count"))
+                  coherency_policy=dict(policy_kind="neighbor_count", required_neighbors_small_unit=1,
+                                        required_neighbors_large_unit=None, large_unit_model_count_threshold=None,
+                                        max_horizontal_inches=2, max_vertical_inches=5,
+                                        max_all_models_distance_inches=None, max_unit_span_inches=9))
     models = [dict(model_instance_id=m, model_profile_id="core-intercessor-like", starting_wounds=2,
                    wounds_remaining=view["model_display_by_id"][m]["wounds_remaining"]) for m in MODELS]
     owner = dict(player_id=B, unit_instance_id=TARGET, army_id="army-beta")
