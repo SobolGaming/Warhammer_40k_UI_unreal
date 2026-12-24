@@ -15728,6 +15728,12 @@ static bool PendingScoutGroups(const FObject& View, const FObject& Models, const
     if (!State.BattleTurn) { return false; }
     if (!bActing || bRemaining)
     {
+        if (bRemaining && !State.OpeningDestroyedScoutId.IsEmpty())
+        {
+            State.OpeningScoutPrompt = FString::Printf(
+                TEXT("Four rifle groups remain. Player B's Scout %s was destroyed. The next group is read-only."),
+                *State.OpeningDestroyedScoutId);
+        }
         State.RequestId.Reset();
         State.RequestType.Reset();
         return true;
@@ -18178,6 +18184,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OpeningScoutSave.Reset();
     Candidate.OpeningScoutAttack = 0;
     Candidate.OpeningDestroyedScoutId.Reset();
+    Candidate.OpeningScoutPrompt.Reset();
     Candidate.OpeningDrawOffer.Reset();
     Candidate.OpeningKeepOffer.Reset();
     Candidate.bOpeningDeployment = false;
@@ -19203,6 +19210,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OpeningScoutSave.Reset();
     State.OpeningScoutAttack = 0;
     State.OpeningDestroyedScoutId.Reset();
+    State.OpeningScoutPrompt.Reset();
     State.OpeningDrawOffer.Reset();
     State.OpeningKeepOffer.Reset();
     State.BattleTurn.Reset();
@@ -20793,8 +20801,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         if (!OpeningDestroyedScoutId.IsEmpty())
         {
-            return FLiveCoreActionPrompt{TEXT("Scout shooting"),
-                TEXT("Four rifle groups remain. One of Player B's Scouts was destroyed. The next group is read-only.")};
+            return FLiveCoreActionPrompt{TEXT("Scout shooting"), *OpeningScoutPrompt};
         }
         if (Models.ContainsByPredicate([](const auto& Model)
             { return Exact(Model.PlacedUnitId, LiveCoreProtocol::Opening495::Scouts) && Model.Wounds && Model.Wounds->Remaining == 1; }))

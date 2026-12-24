@@ -10286,6 +10286,7 @@ static bool AllocationResult(const FLiveCoreState& State, bool bB, const FScoutB
     const int32 Lost = Batch.Remaining ? 0 : 1;
     if (!Prompt || !FString(Prompt->Detail).Contains(TEXT("Four rifle groups remain")) ||
         FString(Prompt->Detail).Contains(TEXT("destroyed")) != (Lost == 1) ||
+        (Lost && !FString(Prompt->Detail).Contains(Batch.Model() + TEXT(" was destroyed."), ESearchCase::CaseSensitive)) ||
         FString(Prompt->Detail).Contains(TEXT("1 of 2 wounds left")) != (Batch.Remaining == 1) ||
         State.DecisionPresentation != ELiveCoreDecisionPresentation::ScoutGroupsRemaining ||
         !State.Error.IsEmpty() || !NoActions(State) || State.HasOpeningScoutDie() || State.OpeningScoutAttack ||
@@ -10423,7 +10424,8 @@ bool FLiveCoreScoutAllocate495Test::RunTest(const FString&)
             State.AcceptedActionCount == Before + 1)) { return false; }
         for (const bool bB : {false, true})
         {
-            if (!Client->BeginPlayerHandoff() || !NoActions(State) || !State.OpeningDestroyedScoutId.IsEmpty()) { return false; }
+            if (!Client->BeginPlayerHandoff() || !NoActions(State) || !State.OpeningDestroyedScoutId.IsEmpty() ||
+                !State.OpeningScoutPrompt.IsEmpty()) { return false; }
             Client->ContinuePlayerHandoff();
             const auto Status = AfterAllocationStatus(Control, bB, Batch.bNextDie);
             const auto View = AfterAllocationView(*this, Control, bB, Batch);
@@ -10547,9 +10549,12 @@ bool FLiveCoreScoutSecondAllocation495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    // Exercise reversed order and a tie. B may choose the same model again.
-    for (const auto Batch : {FScoutBatch{1, 6, 5, 2, 2, true}, FScoutBatch{1, 5, 5, 4, 2, true}})
+    // Exercise reversed order, ties, reselecting the same Scout and damage to a different Scout.
+    struct FSecondSaveCase { FScoutBatch FirstSave; int32 NextDefender, WoundsLeft; };
+    for (const auto& Example : {FSecondSaveCase{{1, 6, 5, 2, 2, true}, 5, 2},
+        FSecondSaveCase{{1, 5, 5, 4, 2, true}, 4, 2}, FSecondSaveCase{{1, 3, 3, 1, 2, true}, 5, 1}})
     {
+        const auto& Batch = Example.FirstSave;
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(Selection);
         Access::HoldRequests(Client.Get(), Attempts);
@@ -10585,7 +10590,8 @@ bool FLiveCoreScoutSecondAllocation495Test::RunTest(const FString&)
         }
         auto Result = Batch;
         Result.bNextDie = false;
-        if (Batch.LowerSecond()) { Result.Defender = 5; }
+        Result.Defender = Example.NextDefender;
+        Result.Remaining = Example.WoundsLeft;
         const auto Offer = State.FixedShootingOffer;
         const int32 Before = State.AcceptedActionCount;
         Attempts.Reset();

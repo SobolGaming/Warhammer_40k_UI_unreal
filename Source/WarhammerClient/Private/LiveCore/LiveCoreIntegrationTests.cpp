@@ -2098,9 +2098,14 @@ struct FAfterDeploymentView
         { return false; }
         if (!Allocations || SelectedWounds.Last() == 2)
         { return Same(Prompt.Detail, TEXT("Four rifle groups remain. The preview stops before Player A chooses the next group.")); }
-        return Same(Prompt.Detail, SelectedWounds.Last() == 1 ?
-            TEXT("Four rifle groups remain. One of Player B's Scouts has 1 of 2 wounds left. The next group is read-only.") :
-            TEXT("Four rifle groups remain. One of Player B's Scouts was destroyed. The next group is read-only."));
+        if (SelectedWounds.Last() == 1)
+        {
+            return Same(Prompt.Detail,
+                TEXT("Four rifle groups remain. One of Player B's Scouts has 1 of 2 wounds left. The next group is read-only."));
+        }
+        return !View.OpeningDestroyedScoutId.IsEmpty() && Same(Prompt.Detail, FString::Printf(
+            TEXT("Four rifle groups remain. Player B's Scout %s was destroyed. The next group is read-only."),
+            *View.OpeningDestroyedScoutId));
     }
 
     bool MatchesBattle(const FLiveCoreState& View, const TOptional<FLiveCoreActionPrompt>& Setup,

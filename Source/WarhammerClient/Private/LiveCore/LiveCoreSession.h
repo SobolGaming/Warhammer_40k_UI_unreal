@@ -1274,6 +1274,8 @@ struct FLiveCoreState
     int32 OpeningScoutAttack = 0;
     // A destroyed Scout remains on Core's public card, never as a token.
     FString OpeningDestroyedScoutId;
+    // Keep the formatted public casualty message alive while Slate reads the prompt.
+    FString OpeningScoutPrompt;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
