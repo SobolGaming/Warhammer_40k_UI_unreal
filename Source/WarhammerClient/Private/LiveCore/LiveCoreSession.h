@@ -1038,6 +1038,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutMovementPending,
     ScoutOverwatchPending,
     ScoutShootingBPending,
+    ScoutShootingAPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
     OpeningNewOrders,
@@ -1294,12 +1295,14 @@ struct FLiveCoreState
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasOpeningScoutEnd() const;
     bool HasOpeningScoutEndB() const;
+    bool HasOpeningScoutEndA() const;
     bool HasOpeningDeepType() const;
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
-        return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningDeepType() ?
+        return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
+            HasOpeningDeepType() ?
             FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
@@ -1350,8 +1353,9 @@ enum class EScoutStop : uint8
     // RoundTwoA alone identifies a fresh, read-only damaged board.
     RoundTwoA,
     // Only B's verified skip starts this sequence. A recorded rejection
-    // returns to SelectVehicleA. OverwatchB is read-only for both players.
-    SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA, PlaceVehicleA, OverwatchB
+    // returns to SelectVehicleA. RoundTwoB is read-only for both players.
+    SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA, PlaceVehicleA,
+    OverwatchB, ShootingA, RoundTwoB
 };
 
 struct FOutcome
@@ -1371,6 +1375,7 @@ struct FOutcome
     TOptional<LiveCoreAttackOutcome::FRange> EventRange;
     // Used by the actor's 49.4 arrival and 49.5 Scout checkpoints.
     FString PlacementRequest, PlacementHash, PlacementCursor;
+    FString FailedArrivalResult;
     bool bOpeningOverwatch = false;
     bool bOpeningDeclaration = false;
     bool bOpeningRifleAdvance = false;
@@ -1645,7 +1650,7 @@ private:
         int32 MovementUnitCount = 0;
         FString HiddenRemainder, ReplacementTitle, RetainedCards;
         FLiveCoreOpeningHandHistory Hand;
-        FString FailedArrival;
+        FString FailedArrival, FailedArrivalResult;
         TArray<FString> MovementInventory = {};
         // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;
