@@ -37,7 +37,7 @@ struct FLiveCoreSessionIntegrationTestAccess
         TSet<FString> Accepted, PlacementSources;
         TSet<FString> ShootingRequests, ScoutRoundTwoRequests;
         int32 Placements = 0;
-        FString ObservedFailure;
+        FString ObservedFailure, FailedResult;
         int64 Revision = -1;
         FString Request, ProjectionHash, Digest, Ruleset;
     };
@@ -52,11 +52,22 @@ struct FLiveCoreSessionIntegrationTestAccess
         // request. B observed the failure without answering it.
         const bool bObserver = bReselect && View.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive);
         if (bObserver && Journal.ObservedFailure.IsEmpty()) { Journal.ObservedFailure = Journal.Request; }
+        // The live retry route has one recorded rejection. Both viewers
+        // retire its result separately from A's original Ingress result.
+        if (bReselect)
+        {
+            if (!Known || !Known->FailedArrivalResult.StartsWith(TEXT("view-result-"), ESearchCase::CaseSensitive) ||
+                Journal.PlacementSources.Contains(Known->FailedArrivalResult)) { return false; }
+            if (Journal.FailedResult.IsEmpty()) { Journal.FailedResult = Known->FailedArrivalResult; }
+            if (!Known->FailedArrivalResult.Equals(Journal.FailedResult, ESearchCase::CaseSensitive)) { return false; }
+        }
+        const int32 Failures = Journal.FailedResult.IsEmpty() ? 0 : 1;
         const int32 Observed = Journal.ObservedFailure.IsEmpty() ? 0 : 1;
         if (!View.OpeningChoices || Client.VerifiedOpeningChoices.IsEmpty() ||
             !Client.ExpectedViewerPlayerId.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive) ||
             !Client.AcceptedScout || Client.PendingCommand || !Accepted ||
-            Accepted->Num() != Journal.Accepted.Num() + Journal.Placements + Observed ||
+            Accepted->Num() != Journal.Accepted.Num() + Journal.Placements + Observed + Failures ||
+            (Failures && !Client.AlreadyAcceptedSetup(Journal.FailedResult)) ||
             (Observed && !Client.AlreadyAcceptedSetup(Journal.ObservedFailure)) ||
             !Known || Known->Revision != View.ProjectionRevision || View.SessionRevision != View.ProjectionRevision ||
             Known->MovementUnitCount != SelectedFrom || Known->Ruleset.IsEmpty() || Known->Digest.IsEmpty() ||
@@ -80,7 +91,8 @@ struct FLiveCoreSessionIntegrationTestAccess
         }
         for (const auto& Id : *Accepted)
         {
-            if (Id.StartsWith(TEXT("view-result-"), ESearchCase::CaseSensitive)) { Journal.PlacementSources.Add(Id); }
+            if (Id.StartsWith(TEXT("view-result-"), ESearchCase::CaseSensitive) &&
+                !Id.Equals(Journal.FailedResult, ESearchCase::CaseSensitive)) { Journal.PlacementSources.Add(Id); }
         }
         if (Journal.PlacementSources.Num() != Journal.Placements) { return false; }
         if (Missions.IsEmpty()) { Missions = Client.VerifiedOpeningChoices; }

@@ -15291,13 +15291,14 @@ static bool OpeningNormal(const FObject& View, const FObject& Request, const FOb
 }
 
 // A fresh snapshot can look intact if a display field was omitted. Require
-// both Scout profiles at placement and the immediate reaction. This route
-// permits damage to B only. A's five Scouts have taken no attacks.
-static bool ArrivalScoutEvidence(const FObject& View, const FObject& Models, const FLiveCoreState& State)
+// both Scout profiles and intact A models through the turn change.
+// Only B's Scouts can have taken damage along this route.
+static bool ArrivalScoutEvidence(const FObject& View, const FObject& Models, const FLiveCoreState& State,
+    int32 ExpectedCP = 3)
 {
     constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
     const auto Cards = Object(View, TEXT("unit_display_by_id"));
-    if (!InPhaseScoutEvidence(View, Models, State, Scouts, true, 3, true) ||
+    if (!InPhaseScoutEvidence(View, Models, State, Scouts, true, ExpectedCP, true) ||
         !StandardScoutKeywords(Object(Cards, Alpha))) { return false; }
     const auto Details = Object(View, TEXT("model_display_by_id"));
     // Join through both full membership lists so a missing profile on a
@@ -15315,9 +15316,10 @@ static bool ArrivalScoutEvidence(const FObject& View, const FObject& Models, con
     }
     for (const auto& Model : State.Models)
     {
-        if (!Exact(Model.PlacedUnitId, Alpha)) { continue; }
-        if (!Model.Wounds || Model.Wounds->Starting != 2 || Model.Wounds->Remaining != 2 ||
-            !StandardScoutKeywords(Object(Details, *Model.Id))) { return false; }
+        if (Exact(Model.PlacedUnitId, Scouts)) { continue; }
+        const int32 Full = Exact(Model.PlacedUnitId, Vehicle) ? 12 : 2;
+        if (!Model.Wounds || Model.Wounds->Starting != Full || Model.Wounds->Remaining != Full ||
+            (Exact(Model.PlacedUnitId, Alpha) && !StandardScoutKeywords(Object(Details, *Model.Id)))) { return false; }
     }
     return true;
 }
@@ -17608,12 +17610,12 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
     const bool bShooting = Exact(Decision, FirstShooting);
     if (!PlacedCards(View, State, GrantCount(Delivery->PlacedRound, bTurnB)) ||
         !IsString(View, TEXT("current_battle_phase"), bShooting ? TEXT("shooting") : TEXT("movement"))) { return false; }
+    // Without a volley receipt the same three stops also admit the
+    // ordinary Fixed route. Verify all cards before exposing those controls.
+    if (Round == 2 && (!bTurnB || Exact(Decision, Movement)) &&
+        !ArrivalScoutEvidence(View, Models, State, bTurnB ? 4 : 3)) { return false; }
     if (bParameterized)
     {
-        // At the arrival reaction, missing Scout details cannot establish
-        // the intact Fixed route and unlock a decline for B.
-        if (Round == 2 && !bTurnB && (!ArrivalScoutEvidence(View, Models, State) ||
-            (!Delivery->bAfterScoutShooting && !IntactDefendingScouts(State)))) { return false; }
         return Exact(Decision, Overwatch) && OpeningReaction(View, Request, State, Delivery);
     }
     if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("actor_id"), *Owner)) { return false; }
@@ -17697,8 +17699,7 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
             const bool bMovementB = IsString(Decision, TEXT("decision_type"), Movement);
             if ((Expected && !IsString(Decision, TEXT("decision_type"), Expected)) ||
                 Removed > 2 || !MatchesInteger(View, TEXT("battle_round"), 2) ||
-                !IsString(View, TEXT("active_player_id"), bMovementB ? TEXT("player-b") : TEXT("player-a")) ||
-                !InPhaseScoutEvidence(View, Models, State, Scouts, true, bMovementB ? 4 : 3, true)) { return false; }
+                !IsString(View, TEXT("active_player_id"), bMovementB ? TEXT("player-b") : TEXT("player-a"))) { return false; }
             Delivery->bAfterScoutShooting = true;
             Delivery->RemainingBounds = State.BoardBoundsInches;
             Delivery->RoundTwoStep = Step;
@@ -21668,7 +21669,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     ((Prior->bWaitingDeepType || (Prior->bWaitingScoutEnd && !bDeepAdvance)) &&
                         Next->ScoutStop == LiveCoreProtocol::EScoutStop::None)) &&
                     Metadata.Revision != Prior->Revision) ||
-                (Metadata.Revision == Prior->Revision && !Exact(Next->FailedArrival, Prior->FailedArrival)) ||
+                (Metadata.Revision == Prior->Revision && (!Exact(Next->FailedArrival, Prior->FailedArrival) ||
+                    !Exact(Next->FailedArrivalResult, Prior->FailedArrivalResult))) ||
                 (Metadata.Revision > Prior->Revision && Exact(Next->NextRequestId, Prior->Request)))
             { Fail(TEXT("Handoff does not identify a current request for this player.")); return; }
             // Where B saw both adjacent steps, bind the source or the
@@ -24075,7 +24077,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
             Checkpoint.MovementDigest, Count, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.HiddenRemainder : FString(),
             {}, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.RetainedCards : FString(), Checkpoint.Hand,
-            Checkpoint.FailedArrival, bSelection ? Checkpoint.Sent->MovementInventory : Checkpoint.ReopenedInventory,
+            Checkpoint.FailedArrival, Checkpoint.FailedArrivalResult,
+            bSelection ? Checkpoint.Sent->MovementInventory : Checkpoint.ReopenedInventory,
             Checkpoint.RemainingRifles, (Candidate.HasOpeningScoutDie() && Candidate.FixedShootingOffer) ||
                 Candidate.HasOpeningScoutEnd() || Candidate.HasOpeningDeepType() ||
                 Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutTargetReplacementPending ||

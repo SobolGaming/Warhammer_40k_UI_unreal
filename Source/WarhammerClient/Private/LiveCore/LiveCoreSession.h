@@ -1650,7 +1650,7 @@ private:
         int32 MovementUnitCount = 0;
         FString HiddenRemainder, ReplacementTitle, RetainedCards;
         FLiveCoreOpeningHandHistory Hand;
-        FString FailedArrival;
+        FString FailedArrival, FailedArrivalResult;
         TArray<FString> MovementInventory = {};
         // Only A's own view can authenticate the remaining option aliases.
         FString RemainingRifles;

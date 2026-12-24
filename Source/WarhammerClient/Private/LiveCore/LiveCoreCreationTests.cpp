@@ -14624,6 +14624,15 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                     !State.bHandoffPending || !NoActions(State) || State.Error.IsEmpty()) { return false; }
                 Client.ContinuePlayerHandoff();
             }
+            if (!bB && bReject)
+            {
+                const auto Changed = Meta.Replace(Failures == 2 ? TEXT("view-result-7777") : TEXT("view-result-bbbb"),
+                    TEXT("view-result-5555"));
+                if (!Test.TestTrue(TEXT("The same rejection must keep this viewer's failed result identity"),
+                    Changed != Meta && Access::Respond(Client, 200, Changed) && State.bHandoffPending &&
+                    NoActions(State) && !State.Error.IsEmpty())) { return false; }
+                Client.ContinuePlayerHandoff();
+            }
             if (!Test.TestTrue(TEXT("Each viewer verifies the same casualties and only the actor receives controls"),
                 Access::Respond(Client, 200, Meta) && Access::Respond(Client, 200, Projection(Step, bB, Selected.Damage)) &&
                 Matches(Step, bB) && State.RecordedCommandError.IsEmpty())) { return false; }
@@ -14774,6 +14783,40 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
     {
         const bool bActorB = Step != S::Shooting;
         const auto Body = Projection(Step, bActorB, Selected.Damage);
+        if (!Selected.Damage && !bRetry && Step != S::Reaction)
+        {
+            // Keep every roster and board join intact. A single changed
+            // health field or profile must still prevent ordinary controls.
+            for (const auto* Unit : {MoveScouts, BetaScouts, MoveDeep, MoveVehicle})
+            {
+                const bool bScout = FString(Unit) == MoveScouts || FString(Unit) == BetaScouts;
+                for (int32 Change = 0; Change < (bScout ? 4 : 2); ++Change)
+                {
+                    TSharedPtr<FJsonObject> Altered;
+                    if (!Wire::ParseObject(Body, Altered, Error)) { return false; }
+                    const auto Card = Altered->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"))->
+                        GetObjectField(FString(Unit) + TEXT(":1"));
+                    if (Change == 0) { Card->RemoveField(TEXT("wounds_remaining")); }
+                    else if (Change == 1) { Card->SetNumberField(TEXT("wounds_remaining"), 1); }
+                    else if (Change == 2) { Card->RemoveField(TEXT("model_profile_id")); }
+                    else { Card->SetStringField(TEXT("model_profile_id"), TEXT("core-deep-strike-model")); }
+                    const auto Opened = MakeShared<FLiveCoreSession>(Selection);
+                    TArray<FOpenRequestAttempt> Checks;
+                    Access::HoldRequests(Opened.Get(), Checks);
+                    Opened->OpenExistingSession(Endpoint, Control.Id, bActorB ? TEXT("player-b") : TEXT("player-a"));
+                    const auto& FreshView = Opened->GetState();
+                    const bool bRead = Access::Respond(Opened.Get(), 200, Status(Step, bActorB)) &&
+                        Access::Respond(Opened.Get(), 200, DrawJson(Altered));
+                    // A real B wound is a valid inspection, never a fresh ordinary action.
+                    const bool bInspection = Change == 1 && FString(Unit) == BetaScouts;
+                    Test.TestTrue(FString::Printf(TEXT("Fresh %s refuses ordinary controls after %s change %d"),
+                        bActorB ? TEXT("Movement") : TEXT("Shooting"), Unit, Change),
+                        bRead && NoActions(FreshView) && !FreshView.OpeningButtonOffer() &&
+                        (bInspection ? FreshView.Error.IsEmpty() : !FreshView.Error.IsEmpty()));
+                    Opened->Shutdown();
+                }
+            }
+        }
         TSharedPtr<FJsonObject> Partial;
         if (!Wire::ParseObject(Body, Partial, Error)) { return false; }
         Partial->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"))->
