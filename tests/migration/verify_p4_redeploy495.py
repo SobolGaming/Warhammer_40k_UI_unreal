@@ -102,6 +102,12 @@ with the original range receipt. Wait for the prompt before B chooses the
 first or last displayed Scout respectively. Submit just that choice. Press
 Enter before answering the next model or weapon group request. Without a
 wound the check ends at the four remaining groups without prompting.
+For P5-SCOUT-SECOND495, start --verify-pair-scout-second-scout-first or
+--verify-pair-scout-second-deep-first instead at the same post-armour stop.
+Use the original range receipt and follow the same first prompt. Only if
+Core offers B a new allocation after a successful save, wait for the second
+prompt, choose the opposite end of B's current list (last or first respectively)
+and press Enter again. Always leave A's four remaining rifles unanswered.
 
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
@@ -235,6 +241,10 @@ PAIR_SAVE_STOPS = {
 PAIR_ALLOCATE_STOPS = {
     "--verify-pair-scout-allocate-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
     "--verify-pair-scout-allocate-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
+}
+PAIR_SCOUT_SECOND_STOPS = {
+    "--verify-pair-scout-second-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
+    "--verify-pair-scout-second-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
 }
 RANGE_START = {
     SCOUT[B]: ((1, 17), (1, 15.2), (1, 13.4), (2.8, 17), (2.8, 15.2)),
@@ -2600,9 +2610,65 @@ def scout_allocation_history(take, unique, turn, old, position):
     return following, dict(model=model, remaining=left, resolved=resolved, pending_attack=pending)
 
 
+def scout_allocation_checkpoint(saved, route, position, checkpoints, *, second=False):
+    label = "first" if position == 0 else "last"
+    if second:
+        print(f"Both views confirm a passed save and a second choice. As B choose the {label} displayed Scout "
+              "on this new offer once. Press Enter with A's four remaining groups unanswered.", flush=True)
+    else:
+        print(f"Both views checked. As B choose the {label} displayed Scout once. "
+              "Press Enter at the next unanswered model or weapon group choice.", flush=True)
+    require(input() == "", "expected an empty line at the checkpoint")
+    session = saved["session_id"]
+    turn = dict(game_id=session.removeprefix("session-"), active_player_id=A, battle_round=1)
+    observed = {}
+    for viewer in PLAYERS:
+        old, seen = checkpoints[viewer]
+        stop = GROUP if second else AFTER_SCOUT_SAVES
+        row, _ = pair_end_snapshot(session, old, turn, stop, route[0], allocating=True)
+        previous = [saved["baseline"][viewer]]
+        if second:
+            previous.append(old["prefix"])
+        require(all(row[k] != prior[k] for prior in previous for k in ("cursor", "projection"))
+                and row["limits"] == old["limits"], "repeated or changed player checkpoint")
+        # One recorded choice, one or two save/damage pairs, optional
+        # removal with departure, rifle completion and one fresh request.
+        lengths = (5,) if second else (4, 5, 7, 9)
+        stream, take, unique = viewer_stream(session, old, row, lengths, seen=seen)
+        following, outcome = scout_allocation_history(take, unique, dict(turn, phase="shooting"), old, position)
+        require(digest(following) == digest(row["request"]) and next(stream, None) is None,
+                "wrong or answered decision after Scout allocation")
+        pending = outcome["pending_attack"]
+        if pending is None:
+            unique(following["request_id"], "request")
+        else:
+            # The next finite_answer consumes this viewer's fresh alias.
+            # Carry only the outstanding die from the original armour batch.
+            require(not second and following["request_id"] not in seen, "missing or repeated viewer alias")
+            detail, attacks, states = old["batch"]
+            row["batch"] = detail, attacks, {pending: states[pending]}
+            row["rifle"] = old["rifle"]
+            row["prefix"] = {k: old[k] for k in ("cursor", "projection")}
+            checkpoints[viewer] = row, seen
+        wounds = old["wounds"].copy()
+        wounds[outcome["model"]] = outcome["remaining"]
+        require(wounds == row["wounds"], "Scout wounds disagree with damage")
+        observed[viewer] = outcome
+    require(observed[A] == observed[B], "players disagree on Scout allocation or damage")
+    return observed[A]
+
+
 def verify_pair_allocate(saved, mode):
     require(mode in PAIR_ALLOCATE_STOPS, "wrong Scout allocation mode")
-    route, position = PAIR_ALLOCATE_STOPS[mode]
+    return verify_scout_allocations(saved, *PAIR_ALLOCATE_STOPS[mode], complete=False)
+
+
+def verify_pair_second_allocate(saved, mode):
+    require(mode in PAIR_SCOUT_SECOND_STOPS, "wrong second Scout allocation mode")
+    return verify_scout_allocations(saved, *PAIR_SCOUT_SECOND_STOPS[mode], complete=True)
+
+
+def verify_scout_allocations(saved, route, position, *, complete):
     # At 126 visible events the original cursor can expire on the very
     # next choice. Validate both prefixes now and retain only their bindings.
     checkpoints = {}
@@ -2610,32 +2676,13 @@ def verify_pair_allocate(saved, mode):
                                 checkpoints=checkpoints)
     if not shot["saves"]:
         return dict(shot, model=None, remaining=None, resolved=[], pending_attack=None)
-    label = "first" if position == 0 else "last"
-    print(f"Both views checked. As B choose the {label} displayed Scout once. "
-          "Press Enter at the next unanswered model or weapon group choice.", flush=True)
-    require(input() == "", "expected an empty line at the checkpoint")
-    session = saved["session_id"]
-    turn = dict(game_id=session.removeprefix("session-"), active_player_id=A, battle_round=1)
-    observed = {}
-    for viewer in PLAYERS:
-        old, seen = checkpoints[viewer]
-        row, _ = pair_end_snapshot(session, old, turn, AFTER_SCOUT_SAVES, route[0], allocating=True)
-        baseline = saved["baseline"][viewer]
-        require(all(row[k] != baseline[k] for k in ("cursor", "projection"))
-                and row["limits"] == old["limits"], "repeated or changed player checkpoint")
-        # One recorded choice, one or two save/damage pairs, optional
-        # removal with departure, rifle completion and one fresh request.
-        stream, take, unique = viewer_stream(session, old, row, (4, 5, 7, 9), seen=seen)
-        following, outcome = scout_allocation_history(take, unique, dict(turn, phase="shooting"), old, position)
-        unique(following["request_id"], "request")
-        require(digest(following) == digest(row["request"]) and next(stream, None) is None,
-                "wrong or answered decision after Scout allocation")
-        wounds = old["wounds"].copy()
-        wounds[outcome["model"]] = outcome["remaining"]
-        require(wounds == row["wounds"], "Scout wounds disagree with damage")
-        observed[viewer] = outcome
-    require(observed[A] == observed[B], "players disagree on Scout allocation or damage")
-    return dict(shot, **observed[A])
+    first = scout_allocation_checkpoint(saved, route, position, checkpoints)
+    if not complete or first["pending_attack"] is None:
+        return dict(shot, **first)
+    opposite = -1 if position == 0 else 0
+    second = scout_allocation_checkpoint(saved, route, opposite, checkpoints, second=True)
+    return dict(shot, model=first["model"], remaining=first["remaining"], second_model=second["model"],
+                second_remaining=second["remaining"], resolved=first["resolved"] + second["resolved"], pending_attack=None)
 
 
 def pair_end_history(session, old, row, groups, turn, kind, order, seen):
@@ -3133,7 +3180,8 @@ def run(argv):
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
-                 *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS)
+                 *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
+                 *PAIR_SCOUT_SECOND_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -3175,18 +3223,25 @@ def run(argv):
                       f"({PAIR_NORMAL_HOLDS_STOPS[argv[0]][2]}), five verified Scout paths, eight unchanged poses, "
                       "the reserved vehicle, four Fixed cards, 1 CP and 0 VP each and B's unanswered Fire Overwatch.")
                 return
-            if argv[0] in PAIR_ALLOCATE_STOPS:
-                shot = verify_pair_allocate(json.loads(path.read_bytes()), argv[0])
+            if argv[0] in PAIR_ALLOCATE_STOPS or argv[0] in PAIR_SCOUT_SECOND_STOPS:
+                complete = argv[0] in PAIR_SCOUT_SECOND_STOPS
+                verifier = verify_pair_second_allocate if complete else verify_pair_allocate
+                stops = PAIR_SCOUT_SECOND_STOPS if complete else PAIR_ALLOCATE_STOPS
+                shot = verifier(json.loads(path.read_bytes()), argv[0])
                 prefix = "PASS - both histories confirm five Normal rifles, four Fixed cards, 1 CP and 0 VP each. "
                 stop = "A's four remaining groups"
                 detail = "No armour dice rolled. B made no allocation"
                 if shot["saves"]:
-                    side = "first" if PAIR_ALLOCATE_STOPS[argv[0]][1] == 0 else "last"
+                    side = "first" if stops[argv[0]][1] == 0 else "last"
                     result = ("Core destroyed that Scout", "One wound remains", "Both wounds remain")[shot["remaining"]]
                     detail = (f"B kept all armour dice and chose the {side} displayed Scout for attack "
                               f"{shot['allocation_attack']}. {result}")
                     if shot["pending_attack"] is not None:
                         stop = f"B's next five-model allocation for attack {shot['pending_attack']}"
+                    elif "second_model" in shot:
+                        other = "last" if side == "first" else "first"
+                        result = "One wound remains" if shot["second_remaining"] == 1 else "Both wounds remain"
+                        detail += f". B then chose the {other} displayed Scout for attack {shot['resolved'][1][0]}. {result}"
                 print(f"{prefix}{detail}. {stop} unanswered.")
                 return
             if argv[0] in PAIR_WOUND_STOPS or argv[0] in PAIR_SAVE_STOPS:

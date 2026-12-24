@@ -1615,6 +1615,8 @@ private:
         FString RemainingRifles;
         bool bPendingSave = false;
         TSharedPtr<const FLiveCoreOpeningRifle> Rifle = {};
+        // B's consumed first request, only at B's verified second allocation.
+        FString FirstAllocationRequest = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
