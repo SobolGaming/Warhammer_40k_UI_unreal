@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SCOUT-LAST495** covers [Resolve the last Scout rifle on Core 49.5.0](../development/p5-scout-final-rifle-495.md).
+**P5-SCOUT-LAST495** in [PR #221](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/221) covers [Resolve the last Scout rifle on Core 49.5.0](../development/p5-scout-final-rifle-495.md). [2403 automated checks](evidence/2026-12-24-p5scoutlast495-native.json) passed.
 
 **P5-SCOUT-AUTO495** in [PR #220](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/220) covers [Check automatic selection of the last Scout rifle on Core 49.5.0](../development/p5-scout-automatic-rifle-495.md). [2389 automated checks](evidence/2026-12-24-p5scoutauto495-native.json) and [both screen checks](evidence/2026-12-24-p5scoutauto495-visible.json) passed.
 
