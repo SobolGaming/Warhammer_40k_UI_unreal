@@ -7913,6 +7913,11 @@ static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const
     Request->SetStringField(TEXT("request_id"), ShotAlias(EScoutShot::Groups, bViewerB));
     const auto Payload = Request->GetObjectField(TEXT("payload"));
     Payload->SetStringField(TEXT("game_id"), Control.Game);
+    // Keep the attack sequence in the same viewer scope as the hit, save and allocation fixtures.
+    if (bViewerB)
+    {
+        Payload->SetStringField(TEXT("sequence_id"), TEXT("attack-sequence:view-result-") + FString::ChrN(64, TEXT('b')));
+    }
     const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     const auto& Targets = Proposal->GetArrayField(TEXT("target_candidates"));
     auto Rows = Request->GetArrayField(TEXT("options"));
@@ -7921,6 +7926,7 @@ static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const
     for (const auto& Value : Rows)
     {
         const auto Row = Value->AsObject();
+        Row->GetObjectField(TEXT("payload"))->SetField(TEXT("sequence_id"), Payload->TryGetField(TEXT("sequence_id")));
         const auto Group = Row->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
         const auto Contribution = Group->GetArrayField(TEXT("contributions"))[0]->AsObject();
         const int32 Index = Contribution->GetIntegerField(TEXT("pool_index"));
@@ -10260,14 +10266,9 @@ static FString AfterAllocationView(FAutomationTestBase& Test, const FControl& Co
     const auto Step = AllocationStep(bB, bAfterSecond);
     const int32 Revision = Step.Revision;
     const bool bFirstLeft = Batch.LowerSecond();
-    FString Input = Batch.bNextDie ?
+    const FString Input = Batch.bNextDie ?
         AllocationView(Test, Control, Revision, bB, bFirstLeft ? 1 : 2, bFirstLeft ? Batch.First : Batch.Second, !bFirstLeft) :
         FourRifles(Test, Control, Revision, bB, Omit);
-    if (bB && !Batch.bNextDie)
-    {
-        Input.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, TEXT('e'))),
-            *(TEXT("view-result-") + FString::ChrN(64, TEXT('b'))));
-    }
     if (!Wire::ParseObject(Input, Root, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     PlacedGrants(View, 1);
@@ -11326,10 +11327,13 @@ bool FLiveCoreScoutForcedSave495Test::RunTest(const FString&)
     Attempts.Reset();
     Client->SubmitOption(Defender, Old);
     Client->SubmitOption(First.Model(), State.FixedShootingOffer);
+    const auto OtherSequence = FLoopStep{K::Groups, 180, 3}.View(*this, Control, true).Replace(
+        *(TEXT("attack-sequence:view-result-") + FString::ChrN(64, TEXT('b'))),
+        *(TEXT("attack-sequence:view-result-") + FString::ChrN(64, TEXT('e'))));
     if (!TestTrue(TEXT("The removed Scout cannot be chosen or restored"),
         Attempts.IsEmpty() &&
         FollowLoop(*this, Control, Client.Get(), Defender, {K::Groups, 180, 3},
-            {FLoopStep{K::Groups, 180, 1}.View(*this, Control, true)}) &&
+            {OtherSequence, FLoopStep{K::Groups, 180, 1}.View(*this, Control, true)}) &&
         RemainingChoice(State, true, 3, true) && State.OpeningScoutPrompt.Contains(TEXT("destroyed")) &&
         State.OpeningScoutPrompt.Contains(TEXT("1 of 2 wounds left")) &&
         LoopHandoff(*this, Control, Client.Get(), false, {K::Groups, 260, 3}) && RemainingChoice(State, false, 3, true)))
