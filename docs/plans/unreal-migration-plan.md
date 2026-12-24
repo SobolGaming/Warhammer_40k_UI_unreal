@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 805, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 806, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let B choose a Scout by position for a second armour die only when Core issues another allocation after the first save passes. Use the verified group, die, defender and fresh request. Keep A active. Preserve privacy, refresh, handoff, exact-command recovery and read-only reopen without the roll history.
-- [ ] Accept Core’s automatic resolution when it provides no further allocation. Check the surviving models, any casualty, one reserve, four Fixed missions and the original targets. Stop before A chooses another rifle group.
-- [ ] Check both histories before and after each selection. Exercise the two-choice route, automatic assignment, damage and mismatched responses in tests. Record actual outcomes for both deployment orders. Report any branch missing from live coverage explicitly.
+- [x] Let B choose a Scout by position for a second armour die only when Core issues another allocation after the first save passes. Use the verified group, die, defender and fresh request. Keep A active. Preserve privacy, refresh, handoff, exact-command recovery and read-only reopen without the roll history.
+- [x] Accept Core’s automatic resolution when it provides no further allocation. Check the surviving models, any casualty, one reserve, four Fixed missions and the original targets. Stop before A chooses another rifle group.
+- [x] Check both histories before and after each selection. Exercise the two-choice route, automatic assignment, damage and mismatched responses in tests. Record actual outcomes for both deployment orders. Report any branch missing from live coverage explicitly.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-second-allocation-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and the [dedicated Editor games](../development/p5-scout-second-allocation-495.md#dedicated-setup-tests).
 - [ ] **P5-SCOUT-SECOND495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-second-allocation-495.md#p5-scout-second495-v1--first-rifle-group). Choose the first rifle group. Start the history check before allocation. When prompted choose the first Scout, then the last if offered a second choice. Check the result and privacy.
 - [ ] **P5-SCOUT-SECOND495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-second-allocation-495.md#p5-scout-second495-v2--last-rifle-group). Use the last group. When prompted choose the last Scout, then the first if offered a second choice. Check both views, the four remaining groups, histories and shutdown.
 
 Codex runs the [packaged checks](../development/p5-scout-second-allocation-495.md) on fresh hosts, one game at a time for up to ten minutes each. Record UTC, source, tester, package, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on the Core 49.5.0 preview. Spending CP, selecting another rifle group, other targets and Linux verification remain open.
+
+### Windows verification
+
+[PR #218](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/218) uses runtime `5359fecdd71ffc253d1da3143031a10f5fa6a00f` on Windows x64 with UE 5.8.3. At `88c8687` the requirements review found that the action panel reported a casualty without identifying the Scout. The [original review and checks](evidence/2026-12-24-p5scoutsecond495-native.json) are recorded separately. The replacement names the Scout using Core’s public model ID, clears the message on handoff and adds a native test for a wound on the second defender.
+
+Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected the first issued group in V1 and the last in V2. A declined both hit re-rolls separately and kept each wound die Core offered. In the Scouts-first game A kept one wound die. B kept one armour die and chose the first Scout. Core left that Scout on one of two wounds. In the Deep Strike-first game A kept one wound die and Core issued no armour roll. Both games reached four remaining groups with 13 models placed. Neither Editor run reached two manual choices, forced assignment of a second die or removal. Fixtures cover those branches, including equal armour dice with different cover outcomes. Both games stopped before A selected another group with one reserve and 1 CP and 0 VP each.
+
+Codex verified [all 2363 automated checks and both independent reviews](evidence/2026-12-24-p5scoutsecond495-native.json) on 2026-12-24 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,017,813,254 bytes. The executable SHA-256 is `1ac4927f3291049a37279c3cab355ed58819dddf42c5fcec0fb03837b7226180`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-second-allocation-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutsecond495\5359fec\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-ALLOCATE495 — Choose a defending Scout for the first armour die
 
