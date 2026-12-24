@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 842, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 843, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-FINISH495 — Carry the surviving Scouts to the final result
+
+[PR #230](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/230) merged at 2026-12-24 19:41:19 UTC as `dd6676eea13e7da077c0ea6aee429eff8497930e`. Branch `codex/p5-scout-finish-495` starts there. Continue from [B’s second turn](../development/p5-scout-turn-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] Complete the stationary route after A’s five-rifle volley. Let B select and hold the surviving Scouts in rounds two through five. In rounds three through five let A select and hold each placed unit. Only the opposing player may decline Fire Overwatch for free. Let the active player skip exactly the current shooters. Use issued choices, retain the original command after uncertain delivery and stop on any intervening decision.
+- [ ] Carry the accepted vehicle position, surviving Scouts, remaining wounds, removed models and Fixed cards through the last turn. Preserve both views through refresh and private handoff. Confirm Core’s final score, draw, battle round, command points and no pending actions. Reopen the completed game read-only as either player.
+- [ ] Test stale or inconsistent views, earlier routes and intact, wounded and reduced units. Reject a corrected placement that reuses a failure result observed by B, even though only A can submit it. Check a complete game in each deployment order and both history verifiers. Preserve earlier clients and their stops, including cases where a fresh client lacks the game history needed to act.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-finish-495.md#dedicated-setup-tests). Verify the 40 further decisions from B’s turn in round two through the end of play in both Fixed games.
+- [ ] **P5-SCOUT-FINISH495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-finish-495.md#p5-scout-finish495-v1--first-rifle-group). Choose first groups, keep the rolls, finish A’s first turn, hold B’s Scouts and skip Shooting. In round two hold A’s infantry, place the vehicle at (7, 57, 0°), decline Overwatch and skip all three shooters. Hold B’s surviving Scouts, decline as A and skip only B’s Scouts. In round three hold all three A units. Check both histories, refresh and private handoffs. Leave B’s Fire Overwatch unanswered with 5 CP and 0 VP each.
+- [ ] **P5-SCOUT-FINISH495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-finish-495.md#p5-scout-finish495-v2--last-rifle-group). Use the last groups, keep the rolls and correct the rejected vehicle placement. Complete play without further attacks. Verify both final projections. Open as A in the packaged game, refresh, hand off and return. Reopen as B from start. Check both players’ read-only round-five draw, 10 CP and 0 VP each, no reserve and the same survivors and damage.
+
+For V1 Codex uses public player commands through rifle resolution and checks both histories before opening the package. For V2 the Editor plays the full game with Core before the package reopens it. The final snapshot check covers both views and does not replay earlier history. The [guide](../development/p5-scout-finish-495.md) includes the full interactive route and its separate history checks. Run one packaged window at a time on separate hosts for up to 25 minutes each. Record UTC, source, tester, package, outcomes and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. A return volley, paid reactions, intervening choices, recovery of a new client in midgame and native Linux verification remain open.
 
 ## P5-SCOUT-TURN495 — Decline Overwatch and end Shooting after the vehicle arrives
 
