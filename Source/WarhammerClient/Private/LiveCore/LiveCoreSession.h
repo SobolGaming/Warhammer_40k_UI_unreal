@@ -1036,7 +1036,6 @@ enum class ELiveCoreDecisionPresentation : uint8
     DeepTypePending,
     DeepTypeUnverified,
     ScoutMovementPending,
-    ScoutIngressPending,
     ScoutOverwatchPending,
     ScoutShootingBPending,
     ScoutBraveryPending,
@@ -1350,8 +1349,9 @@ enum class EScoutStop : uint8
     SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
     // RoundTwoA alone identifies a fresh, read-only damaged board.
     RoundTwoA,
-    // Only B's verified skip starts this ordered sequence. Ingress stays unanswered.
-    SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA
+    // Only B's verified skip starts this sequence. A recorded rejection
+    // returns to SelectVehicleA. OverwatchB is read-only for both players.
+    SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA, PlaceVehicleA, OverwatchB
 };
 
 struct FOutcome
@@ -1659,6 +1659,7 @@ private:
         bool bWaitingScoutEnd = false;
         bool bWaitingDeepType = false;
         LiveCoreProtocol::EScoutStop WaitingScoutMovement = LiveCoreProtocol::EScoutStop::None;
+        uint64 ScoutArrivalFailures = 0;
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but

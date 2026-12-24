@@ -327,6 +327,9 @@ struct FLiveCoreScoutCheckpoint
     bool bNormalComplete = false;
     // Order 101 reports the failed proposal but the new selection lives in the projection.
     FString FailedArrival = {}, FailedMember = {}, PreviousRequest = {};
+    // Only a recorded rejection can revisit earlier steps of A's Movement.
+    // Count verified failures locally. Never compare two players' revisions.
+    uint64 ScoutArrivalFailures = 0;
     // A verified terminal status has no pending request. Keep the last
     // receipt until its board has been authenticated, including on GET retry.
     bool bTerminal = false;
@@ -12082,6 +12085,8 @@ static bool FailedArrival(const TSharedPtr<FJsonObject>& Status, const FString& 
     const TArray<TSharedPtr<FJsonValue>>* Violations = nullptr;
     FString Result;
     const auto Coherency = Object(Payload, TEXT("coherency_result"));
+    const auto Policy = Object(Coherency, TEXT("coherency_policy"));
+    double Horizontal, Vertical, Span;
     TArray<FString> Members;
     if (!IsString(Status, TEXT("stage"), TEXT("battle")) || !IsString(Status, TEXT("status_kind"), TEXT("invalid")) ||
         !Null(Status, TEXT("actor_id")) || !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("pending_request_id")) ||
@@ -12095,7 +12100,14 @@ static bool FailedArrival(const TSharedPtr<FJsonObject>& Status, const FString& 
         !String(Payload, TEXT("result_id"), Result) || !ScoringAlias(Result, TEXT("view-result-")) ||
         Exact(Result, SourceResult) || !IsString(Coherency, TEXT("status"), TEXT("coherent")) ||
         Coherency->Values.Num() != 7 || !IsString(Coherency, TEXT("ruleset_descriptor_hash"), *Ruleset) ||
-        !IsString(Coherency, TEXT("unit_instance_id"), Vehicle) || !Object(Coherency, TEXT("coherency_policy")) ||
+        !IsString(Coherency, TEXT("unit_instance_id"), Vehicle) ||
+        !IsString(Policy, TEXT("policy_kind"), TEXT("neighbor_count")) || Policy->Values.Num() != 8 ||
+        !MatchesInteger(Policy, TEXT("required_neighbors_small_unit"), 1) ||
+        !Null(Policy, TEXT("required_neighbors_large_unit")) || !Null(Policy, TEXT("large_unit_model_count_threshold")) ||
+        !Number(Policy, TEXT("max_horizontal_inches"), Horizontal) || Horizontal != 2 ||
+        !Number(Policy, TEXT("max_vertical_inches"), Vertical) || Vertical != 5 ||
+        !Null(Policy, TEXT("max_all_models_distance_inches")) ||
+        !Number(Policy, TEXT("max_unit_span_inches"), Span) || Span != 9 ||
         !StringIds(Coherency, TEXT("model_instance_ids"), Members) || Members.Num() != 1 || !SafeId(Members[0]) ||
         !ExactStrings(Coherency, TEXT("offending_model_instance_ids"), {}) || !ExactStrings(Coherency, TEXT("violations"), {}) ||
         !Array(Payload, TEXT("violations"), Violations) || Violations->IsEmpty()) { return false; }
@@ -15054,10 +15066,20 @@ static const FScoutRoundTwoStep* ScoutRoundTwo(EScoutStop Stop)
         {EScoutStop::SelectDeepA, Deep, 2, true, EScoutStop::HoldDeepA},
         {EScoutStop::HoldDeepA, Deep, 2, false, EScoutStop::SelectVehicleA},
         {EScoutStop::SelectVehicleA, Vehicle, 1, true, EScoutStop::IngressA},
-        {EScoutStop::IngressA, Vehicle, 1, false, EScoutStop::None}
+        {EScoutStop::IngressA, Vehicle, 1, false, EScoutStop::PlaceVehicleA}
     };
     for (const auto& Step : Steps) { if (Step.Stop == Stop) { return &Step; } }
     return nullptr;
+}
+
+// Movement rows, placement proposals and the unanswered reaction all
+// continue the same verified Scout board, including when nobody was injured.
+static const TCHAR* ScoutRoundTwoDecision(EScoutStop Stop)
+{
+    if (Stop == EScoutStop::PlaceVehicleA) { return ReservePlacement; }
+    if (Stop == EScoutStop::OverwatchB) { return Overwatch; }
+    const auto* Step = ScoutRoundTwo(Stop);
+    return Step ? (Step->bSelect ? Movement : MovementAction) : nullptr;
 }
 
 static bool MovementUnits(const FObject& Request, const FObject& Board, const FObject& Models,
@@ -15283,12 +15305,16 @@ static bool OpeningArrival(const FObject& View, const FObject& Request, const FO
         !ExactStrings(Board, TEXT("legal_candidate_refs"), {})) { return false; }
     State.RequestId = Delivery->RequestId;
     State.RequestType = ReservePlacement;
-    const bool bActor = Exact(State.ViewerPlayerId, Delivery->Actor);
-    State.DecisionPresentation = bActor ? ELiveCoreDecisionPresentation::Deployment : ELiveCoreDecisionPresentation::OtherActor;
+    const bool bInspect = Delivery->RoundTwoStep == EScoutStop::RoundTwoA;
+    const bool bActor = !bInspect && Exact(State.ViewerPlayerId, Delivery->Actor);
+    State.DecisionPresentation = bInspect ? ELiveCoreDecisionPresentation::ScoutMovementPending :
+        bActor ? ELiveCoreDecisionPresentation::Deployment : ELiveCoreDecisionPresentation::OtherActor;
     State.BattleTurn = ReadBattleTurn(View, State, Delivery->Actor, true, ECoreProfile::Core495, Delivery->FixedPair);
     auto Offer = DeploymentOffer(View, Request, Models, State.SessionId, State, Delivery->Actor, false);
     if (!State.BattleTurn || !Offer || !Offer->IsStrategicReserves() || Offer->Members.Num() != 1 ||
         Offer->ArrivalMethods || Offer->RapidPlacement) { return false; }
+    if (Delivery->bAfterScoutShooting &&
+        !MatchesInteger(Object(Context, TEXT("reserve_state")), TEXT("points_contribution"), 300)) { return false; }
     if (!bActor)
     {
         State.RequestId.Reset();
@@ -15344,22 +15370,15 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
         // another route still follows the ordinary MovementActions rules.
         if (!bRoundTwo || Step->bSelect == bAction || (bIngress && Options.Num() != 2) ||
             (bAction ? !Exact(Delivery->Unit, Step->Unit) : Options.Num() != Step->Inventory)) { return false; }
-        if (!bAction)
-        {
-            // MovementUnits already verified the final vehicle row and its
-            // location. Join its full card before either viewer sees a subset.
-            TArray<FString> Reserved;
-            if (!StringIds(Object(Options.Last()->AsObject(), TEXT("payload")), TEXT("model_instance_ids"), Reserved) ||
-                !FReserveCards(View).Matches(Vehicle, Actor, Reserved)) { return false; }
-        }
+        // FirstBattle checked the reserve card even on a movement action.
+        // MovementUnits checked the original rows against that same board.
         Delivery->MovementUnitCount = Step->Inventory;
     }
-    const bool bStop = Step && bIngress;
-    State.DecisionPresentation = bStop ? ELiveCoreDecisionPresentation::ScoutIngressPending :
-        bActing ? ELiveCoreDecisionPresentation::FiniteOptions : ELiveCoreDecisionPresentation::OtherActor;
+    State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::FiniteOptions :
+        ELiveCoreDecisionPresentation::OtherActor;
     State.BattleTurn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core495, Delivery->FixedPair);
     if (!State.BattleTurn) { return false; }
-    if (!bActing || bStop)
+    if (!bActing)
     {
         State.RequestId.Reset();
         State.RequestType.Reset();
@@ -15503,7 +15522,8 @@ static bool OpeningReaction(const FObject& View, const FObject& Request, FLiveCo
     const int32 Round = Delivery->PlacedRound ? Delivery->PlacedRound : 1;
     const bool bSupported = State.OpeningTacticalOwner.IsEmpty() && SupportsOverwatch(Delivery->FixedPair);
     if (bSupported && !ActiveFixedCards(View, Delivery->FixedPair)) { return false; }
-    const bool bActing = bSupported && Exact(State.ViewerPlayerId, Actor);
+    const bool bActing = bSupported && Delivery->RoundTwoStep != EScoutStop::OverwatchB &&
+        Exact(State.ViewerPlayerId, Actor);
     State.DecisionPresentation = bActing ? ELiveCoreDecisionPresentation::Overwatch :
         Delivery->bAfterScoutShooting ? ELiveCoreDecisionPresentation::ScoutOverwatchPending :
         ELiveCoreDecisionPresentation::FixedMovementComplete;
@@ -17114,7 +17134,8 @@ static EScoutStop ScoutSuccessor(const FObject& Issued, int32 Removed, bool bIns
     // A fresh client can inspect the current action. A command receipt
     // for B ending Shooting must still point to the opening unit list.
     if (bInspect && Removed <= 2 && IsString(Issued, TEXT("actor_id"), TEXT("player-a")) &&
-        IsString(Issued, TEXT("decision_type"), MovementAction)) { return EScoutStop::RoundTwoA; }
+        (IsString(Issued, TEXT("decision_type"), MovementAction) || IsString(Issued, TEXT("decision_type"), ReservePlacement)))
+    { return EScoutStop::RoundTwoA; }
     const bool bB = IsString(Issued, TEXT("actor_id"), TEXT("player-b"));
     if (IsString(Issued, TEXT("decision_type"), Movement))
     {
@@ -17322,6 +17343,12 @@ static bool IntactDefendingScouts(const FLiveCoreState& State)
     return Count == 5 && State.OpeningDestroyedScoutIds.IsEmpty();
 }
 
+static bool HasScoutDamage(const FLiveCoreState& State)
+{
+    return !State.OpeningDestroyedScoutIds.IsEmpty() || State.Models.ContainsByPredicate([](const auto& Model)
+        { return Exact(Model.PlacedUnitId, Scouts) && Model.Wounds && Model.Wounds->Remaining == 1; });
+}
+
 static bool FirstBattle(const FObject& View, const FObject& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, bool bParameterized, FLiveCoreState& State, const TSharedRef<FLiveCoreScoutDelivery>& Delivery,
     const FLiveCoreScoutCheckpoint* Checkpoint)
@@ -17330,8 +17357,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     const bool bDrawA = RevealedTactical(View, TEXT("player-a"));
     const bool bPair = Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth;
     const bool bTurnB = IsString(View, TEXT("active_player_id"), TEXT("player-b"));
-    const bool bCasualties = !Delivery->DestroyedScouts.IsEmpty() || State.Models.ContainsByPredicate([](const auto& Model)
-        { return Exact(Model.PlacedUnitId, Scouts) && Model.Wounds && Model.Wounds->Remaining == 1; });
+    const bool bCasualties = HasScoutDamage(State);
     // A damaged board opened at B's Shooting choice can be inspected without
     // the receipt. A healthy board alone cannot distinguish the two routes.
     const bool bInspect = Checkpoint && Checkpoint->ScoutStop == EScoutStop::None && bTurnB && bCasualties &&
@@ -17364,14 +17390,27 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     }
     // A fresh open lacks B's completion receipt. A damaged board stays
     // read-only there, while an intact one retains the ordinary Fixed path.
-    if (Checkpoint && ScoutRoundTwo(Checkpoint->ScoutStop))
+    const auto Step = Checkpoint ? Checkpoint->ScoutStop : EScoutStop::None;
+    const bool bInspectArrival = Checkpoint && !Checkpoint->Sent && bCasualties && bParameterized &&
+        (Step == EScoutStop::None || Step == EScoutStop::RoundTwoA) && IsString(Request, TEXT("decision_type"), ReservePlacement);
+    if (const auto* Decision = bInspectArrival ? ReservePlacement : ScoutRoundTwoDecision(Step))
     {
-        if (!bPair || bTurnB || bParameterized || !MatchesInteger(View, TEXT("battle_round"), 2) ||
+        const bool bPlacement = bInspectArrival || Step == EScoutStop::PlaceVehicleA;
+        const bool bRetry = Step == EScoutStop::SelectVehicleA && Checkpoint->ScoutArrivalFailures > 0;
+        TArray<FString> Reserved;
+        if (!bPair || bTurnB || bParameterized != bPlacement || bRetry != !Checkpoint->FailedArrival.IsEmpty() ||
+            !StringIds(Object(Object(View, TEXT("unit_display_by_id")), Vehicle), TEXT("model_instance_ids"), Reserved) ||
+            Reserved.Num() != 1 || !IsString(Object(Models, *Reserved[0]), TEXT("unit_instance_id"), Vehicle) ||
+            !FReserveCards(View).Matches(Vehicle, TEXT("player-a"), Reserved) ||
+            !IsString(Request, TEXT("decision_type"), Decision) ||
+            (bPlacement && !Checkpoint->PreviousRequest.IsEmpty() &&
+                !IsString(Object(View, TEXT("pending_proposal")), TEXT("source_decision_request_id"), *Checkpoint->PreviousRequest)) ||
+            !MatchesInteger(View, TEXT("battle_round"), 2) ||
             Delivery->DestroyedScouts.Num() > 2 || !PlacedCards(View, State, 3) ||
             !InPhaseScoutEvidence(View, Models, State, Scouts, true, 3, true)) { return false; }
         Delivery->bAfterScoutShooting = true;
         Delivery->RemainingBounds = State.BoardBoundsInches;
-        Delivery->RoundTwoStep = Checkpoint->ScoutStop;
+        Delivery->RoundTwoStep = bInspectArrival ? EScoutStop::RoundTwoA : Step;
     }
     else if (bPair && Checkpoint && (Checkpoint->ScoutStop != EScoutStop::None ||
         (bCasualties && !IsString(View, TEXT("current_battle_phase"), TEXT("shooting")))))
@@ -17528,6 +17567,9 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
         !IsString(View, TEXT("current_battle_phase"), bShooting ? TEXT("shooting") : TEXT("movement"))) { return false; }
     if (bParameterized)
     {
+        // At the arrival reaction, missing Scout details cannot establish
+        // the intact Fixed route and unlock a decline for B.
+        if (Round == 2 && !bTurnB && !Delivery->bAfterScoutShooting && !IntactDefendingScouts(State)) { return false; }
         return Exact(Decision, Overwatch) && OpeningReaction(View, Request, State, Delivery);
     }
     if (!Null(View, TEXT("pending_proposal")) || !IsString(Request, TEXT("actor_id"), *Owner)) { return false; }
@@ -17581,8 +17623,22 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     if (IsString(View, TEXT("stage"), TEXT("battle")))
     {
         const int32 Removed = State.OpeningDestroyedScoutIds.Num();
-        if (Placed.Num() != (bArrived ? 4 : 3) || !Undeployed.IsEmpty() || State.Models.Num() != (bArrived ? 14 : 13 - Removed) ||
-            State.UnplacedModelCount != (bArrived ? 0 : 1 + Removed) || (Removed && bArrived)) { return false; }
+        if (Placed.Num() != (bArrived ? 4 : 3) || !Undeployed.IsEmpty() ||
+            State.Models.Num() != (bArrived ? 14 : 13) - Removed ||
+            State.UnplacedModelCount != (bArrived ? 0 : 1) + Removed) { return false; }
+        if (bArrived && Checkpoint && (Checkpoint->ScoutStop == EScoutStop::OverwatchB ||
+            (Checkpoint->ScoutStop == EScoutStop::None && !Checkpoint->Sent && HasScoutDamage(State))))
+        {
+            // A fresh damaged board can only be inspected. The ordinary
+            // Fixed continuation has neither wounds nor casualties.
+            if (!bParameterized || Removed > 2 || !MatchesInteger(View, TEXT("battle_round"), 2) ||
+                !IsString(View, TEXT("active_player_id"), TEXT("player-a")) ||
+                !InPhaseScoutEvidence(View, Models, State, Scouts, true, 3, true)) { return false; }
+            Delivery->bAfterScoutShooting = true;
+            Delivery->RoundTwoStep = EScoutStop::OverwatchB;
+        }
+        else if (bArrived && (HasScoutDamage(State) || (Checkpoint && Checkpoint->ScoutStop != EScoutStop::None)))
+        { return false; }
         return bArrived ? PlacedBattle(View, Models, Options, Game, bParameterized, State, Delivery) :
             FirstBattle(View, Models, Options, Game, bParameterized, State, Delivery, Checkpoint);
     }
@@ -17682,15 +17738,16 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
             IsString(Request, TEXT("decision_type"), ScoutChoice::Decision) ||
             (bPair && IsString(Request, TEXT("decision_type"), ShootType) && IsString(Payload, TEXT("unit_instance_id"), Deep)) ||
             (bPair && IsString(Request, TEXT("decision_type"), FirstShooting) && Options->Num() == 2));
-    const bool bInspectSecondAction = Checkpoint && !Checkpoint->Sent && !Parameterized &&
+    const bool bInspectSecondAction = Checkpoint && !Checkpoint->Sent &&
         MatchesInteger(View, TEXT("battle_round"), 2) && IsString(View, TEXT("active_player_id"), TEXT("player-a")) &&
-        IsString(Request, TEXT("decision_type"), MovementAction);
+        IsString(Request, TEXT("decision_type"), Parameterized ? ReservePlacement : MovementAction);
     const bool bAfterScouts = bPair && (bInspectSecondAction || IsString(Request, TEXT("decision_type"), Movement) ||
-        (Checkpoint && (AfterScoutShooting(Checkpoint->ScoutStop) || ScoutRoundTwo(Checkpoint->ScoutStop))) ||
+        (Checkpoint && (AfterScoutShooting(Checkpoint->ScoutStop) || ScoutRoundTwoDecision(Checkpoint->ScoutStop))) ||
         (!Parameterized && IsString(View, TEXT("active_player_id"), TEXT("player-b")) &&
             MatchesInteger(View, TEXT("battle_round"), 1) && IsString(Request, TEXT("decision_type"), FirstShooting)) ||
         IsString(Request, TEXT("decision_type"), CoherencyCasualty) ||
-        (IsString(Request, TEXT("decision_type"), Overwatch) && IsString(View, TEXT("current_battle_phase"), TEXT("command"))));
+        (IsString(Request, TEXT("decision_type"), Overwatch) &&
+            (IsString(View, TEXT("current_battle_phase"), TEXT("command")) || MatchesInteger(View, TEXT("battle_round"), 2))));
     if (!StandardBoard(Models, State.ViewerPlayerId, bDeployment, Undeployed, Placed,
         bVolley || bAfterScouts ? &State.OpeningDestroyedScoutIds : nullptr)) { return false; }
     State.OpeningDestroyedScoutIds.Sort();
@@ -17845,6 +17902,12 @@ static FString FixedStep(const FObject& View, const FObject& Models, const FLive
     {
         // Include all public rows, even those withheld from the controls.
         Step->SetField(TEXT("movement"), Field(Request, TEXT("options")));
+    }
+    if (bVolleyComplete && IsString(Request, TEXT("decision_type"), ReservePlacement))
+    {
+        // The reserve state and ordered members are public. Request and
+        // result aliases are validated only against the receiving viewer.
+        Step->SetObjectField(TEXT("arrival"), Object(Object(View, TEXT("pending_proposal")), TEXT("context")));
     }
     if (Checkpoint.ScoutStop == EScoutStop::SelectScoutsB)
     {
@@ -18272,7 +18335,8 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
     }
     else if (Delivery.bAfterScoutShooting && (!bPlayerB || !bScouts)) { return false; }
     if (Delivery.bAfterScoutShooting && (Delivery.PlacedRound ||
-        (!bUnit && Delivery.Movement != EMovement::RemainStationary) ||
+        (bIngress != (Delivery.RoundTwoStep == EScoutStop::IngressA)) ||
+        (!bUnit && !bIngress && Delivery.Movement != EMovement::RemainStationary) ||
         !State.HasOpeningScoutMovement() || !State.BoardBoundsInches.bIsValid || !State.DeploymentZones ||
         State.BoardBoundsInches.Min != Delivery.RemainingBounds.Min || State.BoardBoundsInches.Max != Delivery.RemainingBounds.Max ||
         State.HasOpeningScoutDie() || State.OpeningScoutAttack || State.OpeningScoutGroupCount ||
@@ -18398,6 +18462,10 @@ static bool CurrentPlacement(const FLiveCoreState& State, const FLiveCoreDeploym
     if (Delivery->IsMovementProposal())
     {
         const bool bArrival = Delivery->Movement == EMovement::VehiclePlacement;
+        if (Delivery->bAfterScoutShooting && (!bArrival || Delivery->RoundTwoStep != EScoutStop::PlaceVehicleA ||
+            State.BoardBoundsInches.Min != Delivery->RemainingBounds.Min ||
+            State.BoardBoundsInches.Max != Delivery->RemainingBounds.Max || State.HasOpeningScoutDie() ||
+            State.OpeningScoutAttack || State.OpeningScoutGroupCount || State.InsaneBravery)) { return false; }
         return CurrentTurn(State, *Delivery) &&
             (bArrival ? Delivery->Turn->Round == 2 && Exact(Delivery->Unit, Vehicle) && Offer.IsStrategicReserves() &&
                 !Offer.ArrivalMethods && !Offer.RapidPlacement && Offer.Members.Num() == 1 :
@@ -18583,6 +18651,9 @@ static bool MatchesArrival(const FLiveCoreScoutCheckpoint& Expected, const FObje
     const auto& Sent = *Expected.Sent;
     if (!State.BattleTurn || State.BattleTurn->Round != 2 || !Exact(State.BattleTurn->TurnPlayerId, Sent.Actor) ||
         !Exact(State.MissionSummary, Sent.FixedMissions) || !OpeningPoints(State, 3)) { return false; }
+    if (Sent.bAfterScoutShooting && Expected.ScoutStop != (Sent.Movement == EMovement::Ingress ?
+        EScoutStop::PlaceVehicleA : Expected.FailedArrival.IsEmpty() ? EScoutStop::OverwatchB : EScoutStop::SelectVehicleA))
+    { return false; }
     if (Sent.Movement == EMovement::Ingress)
     {
         if (!State.Deployment || !State.Deployment->ScoutDelivery || !PriorBoard(Sent, State)) { return false; }
@@ -18602,8 +18673,11 @@ static bool MatchesArrival(const FLiveCoreScoutCheckpoint& Expected, const FObje
     const auto& Pose = Expected.Poses[0];
     if (!Exact(Pose.ModelId, Sent.Members[0].ModelId) || !Expected.bOverwatch || !PriorBoard(Sent, State, 1) ||
         !Exact(Sent.ArrivalBoardDigest, Rapid::StableBoard(View, Pose.ModelId)) ||
-        State.DecisionPresentation != ELiveCoreDecisionPresentation::FixedMovementComplete ||
-        !Exact(State.BattleTurn->ActorId, TEXT("player-b")) || State.Overwatch || State.Deployment) { return false; }
+        State.DecisionPresentation != (Sent.bAfterScoutShooting ? ELiveCoreDecisionPresentation::ScoutOverwatchPending :
+            ELiveCoreDecisionPresentation::FixedMovementComplete) ||
+        !Exact(State.BattleTurn->ActorId, TEXT("player-b")) || State.Overwatch || State.Deployment ||
+        State.FixedMovementOffer || State.FixedShootingOffer || !State.RequestId.IsEmpty() ||
+        !State.RequestType.IsEmpty() || !State.Options.IsEmpty()) { return false; }
     const auto* VehicleModel = State.Models.FindByPredicate([&](const auto& Model) { return Exact(Model.Id, Pose.ModelId); });
     return VehicleModel && Exact(VehicleModel->OwnerPlayerId, Sent.Actor) &&
         VehicleModel->PositionInches == FVector(Pose.PositionInches, 0) && VehicleModel->FacingDegrees == Pose.FacingDegrees;
@@ -18961,14 +19035,8 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
         }
         if (!Sent.PlacedRound && Next.Round == 2 && Sent.Movement == EMovement::SelectUnit && Exact(Sent.Unit, Vehicle))
         {
-            if (Sent.bAfterScoutShooting)
-            {
-                return Expected.ScoutStop == EScoutStop::IngressA && Sent.MovementUnitCount == 1 &&
-                    State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutIngressPending &&
-                    !State.FixedMovementOffer && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
-                    State.RequestType.IsEmpty();
-            }
-            return Sent.MovementUnitCount == 1 && State.FixedMovementOffer &&
+            return (!Sent.bAfterScoutShooting || (Expected.ScoutStop == EScoutStop::IngressA &&
+                State.HasOpeningScoutMovement())) && Sent.MovementUnitCount == 1 && State.FixedMovementOffer &&
                 Exact(State.RequestId, Expected.NextRequestId) && Exact(State.RequestType, MovementAction) &&
                 State.Options.Num() == 1 && State.HasAvailableOption(IngressAction) &&
                 IsString(Object(Request, TEXT("payload")), TEXT("unit_instance_id"), Vehicle);
@@ -19342,9 +19410,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     (!Opening495::PlacedCards(P, Candidate, 1) ||
                     !InPhaseScoutEvidence(P, Models, Candidate, Opening495::Scouts, true, 1, true))))
                 { OutError = TEXT("The final Scout cards or remaining shooter changed."); return false; }
+                if (Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutOverwatchPending &&
+                    Candidate.BattleTurn && Candidate.BattleTurn->Round == 2)
+                { Scout->ScoutStop = EScoutStop::OverwatchB; }
                 const FString PublicStep = Opening495::FixedStep(P, Models, *Scout,
                     bRemaining || bDeepType || bStopped || Opening495::AfterScoutShooting(Scout->ScoutStop) ||
-                    Opening495::ScoutRoundTwo(Scout->ScoutStop) ||
+                    Opening495::ScoutRoundTwoDecision(Scout->ScoutStop) ||
                     Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutShootingBPending);
                 if (PublicStep.IsEmpty() || (!Scout->PublicFixedStep.IsEmpty() && !Exact(PublicStep, Scout->PublicFixedStep)))
                 { OutError = TEXT("The public Fixed mission turn, decision or battlefield changed during handoff."); return false; }
@@ -20379,6 +20450,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 !Opening495::FailedArrival(Lifecycle, Candidate.GameId, Scout->RulesetHash, Rejected, Member, Scout->SourceResultId) ||
                 !Exact(Rejected, Scout->RequestId) || Scout->Members.Num() != 1 || !Exact(Member, Scout->Members[0].ModelId))
             { OutError = TEXT("The recorded placement failure does not match the vehicle proposal."); return false; }
+            if (Scout->RoundTwoStep == EScoutStop::PlaceVehicleA) { Candidate.ScoutStop = EScoutStop::SelectVehicleA; }
         }
         if (bNormalPath && Candidate.bCommitted && !Candidate.bAccepted)
         {
@@ -20464,6 +20536,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             else if (const auto* Step = Opening495::ScoutRoundTwo(Scout->RoundTwoStep))
             {
                 Candidate.ScoutStop = Step->Next;
+            }
+            else if (Scout->RoundTwoStep == EScoutStop::PlaceVehicleA)
+            {
+                Candidate.ScoutStop = EScoutStop::OverwatchB;
             }
             else if (Scout->bAfterScoutShooting)
             {
@@ -21341,6 +21417,7 @@ bool FLiveCoreSession::BeginPlayerHandoff()
         Revealed->bVolleyComplete = AcceptedScout->bVolleyComplete;
         Revealed->bSelectedDeepLast = AcceptedScout->bSelectedDeepLast;
         Revealed->ScoutStop = AcceptedScout->ScoutStop;
+        Revealed->ScoutArrivalFailures = AcceptedScout->ScoutArrivalFailures;
         Revealed->PublicFixedStep = AcceptedScout->PublicFixedStep;
         Revealed->PublicDraw = AcceptedScout->PublicDraw;
         Revealed->SharedDrawSource = AcceptedScout->SharedDrawSource;
@@ -21448,6 +21525,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             Metadata.FirstBattle->bVolleyComplete = AcceptedScout->bVolleyComplete;
             Metadata.FirstBattle->bSelectedDeepLast = AcceptedScout->bSelectedDeepLast;
             Metadata.FirstBattle->ScoutStop = AcceptedScout->ScoutStop;
+            Metadata.FirstBattle->ScoutArrivalFailures = AcceptedScout->ScoutArrivalFailures;
             Metadata.FirstBattle->PublicFixedStep = AcceptedScout->PublicFixedStep;
             Metadata.FirstBattle->PublicDraw = AcceptedScout->PublicDraw;
             Metadata.FirstBattle->SharedDrawSource = AcceptedScout->SharedDrawSource;
@@ -21464,7 +21542,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             // action, using the waiting viewer's own later revision and alias.
             using EStop = LiveCoreProtocol::EScoutStop;
             const bool bWaitingForUnit = Prior->WaitingScoutMovement == EStop::SelectScoutsB;
-            const auto* RoundTwo = Next ? LiveCoreProtocol::Opening495::ScoutRoundTwo(Next->ScoutStop) : nullptr;
+            const auto* RoundTwo = Next ? LiveCoreProtocol::Opening495::ScoutRoundTwoDecision(Next->ScoutStop) : nullptr;
+            const bool bLaterAttempt = Next && Next->ScoutArrivalFailures > Prior->ScoutArrivalFailures;
             const bool bScoutAdvance = Next && Metadata.Revision > Prior->Revision &&
                 ((bWaitingForUnit && Next->ScoutStop == EStop::HoldScoutsB &&
                     Exact(Next->ReopenedActor, TEXT("player-b")) &&
@@ -21478,13 +21557,15 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 (Prior->WaitingScoutMovement == EStop::ShootingB && Next->ScoutStop == EStop::SelectScoutsA &&
                     Exact(Next->ReopenedActor, TEXT("player-a")) &&
                     Exact(Next->ReopenedDecision, LiveCoreProtocol::Opening495::Movement)) ||
-                // B may inspect any later verified step, even when A has held
-                // both units without pausing. A's own checkpoint stays pinned.
-                (RoundTwo && LiveCoreProtocol::Opening495::ScoutRoundTwo(Prior->WaitingScoutMovement) &&
-                    Next->ScoutStop > Prior->WaitingScoutMovement && Exact(ExpectedViewerPlayerId, TEXT("player-b")) &&
-                    Exact(Next->ReopenedActor, TEXT("player-a")) &&
-                    Exact(Next->ReopenedDecision, RoundTwo->bSelect ? LiveCoreProtocol::Opening495::Movement :
-                        LiveCoreProtocol::Opening495::MovementAction)));
+                // B can miss intermediate steps. A verified rejection can even
+                // return B to the same step on a new attempt. The unanswered
+                // reaction and A's own checkpoint remain pinned.
+                (RoundTwo && LiveCoreProtocol::Opening495::ScoutRoundTwoDecision(Prior->WaitingScoutMovement) &&
+                    Prior->WaitingScoutMovement != EStop::OverwatchB &&
+                    (bLaterAttempt || Next->ScoutStop > Prior->WaitingScoutMovement) &&
+                    Exact(ExpectedViewerPlayerId, TEXT("player-b")) &&
+                    Exact(Next->ReopenedActor, Next->ScoutStop == EStop::OverwatchB ? TEXT("player-b") : TEXT("player-a")) &&
+                    Exact(Next->ReopenedDecision, RoundTwo)));
             if (!Next || Metadata.Revision < Prior->Revision ||
                 !Exact(Next->ReopenedRuleset, Prior->Ruleset) || AlreadyAcceptedSetup(Next->NextRequestId) ||
                 (((Prior->bPinnedRifleDecision && !bScoutAdvance) || (Prior->bWaitingAutomaticHit && Next->AutomaticRifle) ||
@@ -21494,6 +21575,15 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 (Metadata.Revision == Prior->Revision && !Exact(Next->FailedArrival, Prior->FailedArrival)) ||
                 (Metadata.Revision > Prior->Revision && Exact(Next->NextRequestId, Prior->Request)))
             { Fail(TEXT("Handoff does not identify a current request for this player.")); return; }
+            // Where B saw both adjacent steps, bind the source or the
+            // rejected placement to B's own earlier request.
+            if (bScoutAdvance && Prior->WaitingScoutMovement == EStop::IngressA &&
+                Next->ScoutStop == EStop::PlaceVehicleA && !bLaterAttempt)
+            { Next->PreviousRequest = Prior->Request; }
+            if (bScoutAdvance && Prior->WaitingScoutMovement == EStop::PlaceVehicleA &&
+                Next->ScoutStop == EStop::SelectVehicleA && Next->ScoutArrivalFailures == Prior->ScoutArrivalFailures + 1 &&
+                !Exact(Next->FailedArrival, Prior->Request))
+            { Fail(TEXT("The recorded failure does not identify this player's previous placement.")); return; }
             if (bDeepAdvance) { Next->ReopenedDeepSource = Prior->Request; }
             if (!Next->FailedArrival.IsEmpty())
             {
@@ -21854,7 +21944,8 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutOverwatchPending)
     {
-        return FLiveCoreActionPrompt{TEXT("Fire Overwatch"), TEXT("Player A's Fire Overwatch decision is unanswered.")};
+        return FLiveCoreActionPrompt{TEXT("Fire Overwatch"), BattleTurn && BattleTurn->Round == 2 ?
+            TEXT("Player B's Fire Overwatch decision is unanswered.") : TEXT("Player A's Fire Overwatch decision is unanswered.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutShootingBPending)
     {
@@ -21864,10 +21955,6 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         return FLiveCoreActionPrompt{TEXT("Movement"), BattleTurn && BattleTurn->Round == 2 ?
             TEXT("Player A's round two Movement choice is unanswered.") : TEXT("Player B's round one Movement choice is unanswered.")};
-    }
-    if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutIngressPending)
-    {
-        return FLiveCoreActionPrompt{TEXT("Ingress"), TEXT("Player A's reserve vehicle Ingress decision is unanswered.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutBraveryPending)
     {
@@ -22056,9 +22143,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                 if (Exact(First->Unit, LiveCoreProtocol::Opening495::Vehicle))
                 {
                     return FLiveCoreActionPrompt{TEXT("Select the vehicle"),
-                        First->bAfterScoutShooting ?
-                            TEXT("Submit now selects the vehicle in Strategic Reserves. Ingress will remain unanswered.") :
-                            TEXT("Submit now selects the vehicle in Strategic Reserves. Choose Ingress next.")};
+                        TEXT("Submit now selects the vehicle in Strategic Reserves. Choose Ingress next.")};
                 }
             }
             if (!Exact(First->Unit, LiveCoreProtocol::Opening495::Squad) &&
@@ -23373,6 +23458,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
             !Exact(AcceptedScout->MovementDigest, Command.Scout->PlacementViewDigest) ||
             !Exact(AcceptedScout->ProjectionHash, Command.Scout->PlacementHash) ||
             !AcceptedScout->PublicPair || *AcceptedScout->PublicPair != Command.Scout->FixedPair ||
+            (Command.Scout->bAfterScoutShooting && AcceptedScout->ScoutStop != LiveCoreProtocol::EScoutStop::PlaceVehicleA) ||
             AlreadyAcceptedSetup(Offer.RequestId)) { return false; }
         auto Bound = MakeShared<FLiveCoreScoutDelivery>(*Command.Scout);
         const auto& Previous = AcceptedScout->Sent;
@@ -23682,6 +23768,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         { Retired.Add(Retained.Scout->SourceResultId); }
         if (!Retained.ScoutPoses.IsEmpty()) { PendingPlacementViews.Remove(ExpectedViewerPlayerId); }
         const auto PriorHistory = AcceptedScout ? AcceptedScout->RifleHistory : nullptr;
+        const uint64 PriorFailures = AcceptedScout ? AcceptedScout->ScoutArrivalFailures : 0;
         AcceptedScout = MakeShared<FLiveCoreScoutCheckpoint>(FLiveCoreScoutCheckpoint{
             Retained.Scout, Outcome.PlacementRequest, Outcome.PlacementHash, Outcome.Revision, Retained.ScoutPoses});
         if (Retained.Scout->Rifle)
@@ -23712,6 +23799,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         AcceptedScout->bTargetReplacement = Outcome.bOpeningTargetReplacement;
         if (Outcome.bOpeningTargetReplacement) { AcceptedScout->FirstSave = Retained.Scout->Rifle->Source; }
         AcceptedScout->ScoutStop = Outcome.ScoutStop;
+        if (LiveCoreProtocol::Opening495::ScoutRoundTwoDecision(Outcome.ScoutStop))
+        { AcceptedScout->ScoutArrivalFailures = PriorFailures + (bRecordedRetry ? 1 : 0); }
         if (Outcome.FinalResult)
         {
             AcceptedScout->bTerminal = true;
@@ -23851,7 +23940,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             (Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutOverwatchPending &&
                 Exact(ExpectedViewerPlayerId, TEXT("player-b"))) ||
             (Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
-                LiveCoreProtocol::Opening495::ScoutRoundTwo(Checkpoint.ScoutStop) &&
+                LiveCoreProtocol::Opening495::ScoutRoundTwoDecision(Checkpoint.ScoutStop) &&
                 Exact(ExpectedViewerPlayerId, TEXT("player-b")));
         MovementViews.Add(ExpectedViewerPlayerId, FMovementView{Checkpoint.Revision, Checkpoint.NextRequestId,
             Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
@@ -23869,7 +23958,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 Checkpoint.PriorRifle() : nullptr, Checkpoint.FirstAllocationRequest, Checkpoint.RifleHistory,
                 Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending,
             Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::DeepTypePending,
-            bWaitingForScoutAction ? Checkpoint.ScoutStop : LiveCoreProtocol::EScoutStop::None});
+            bWaitingForScoutAction ? Checkpoint.ScoutStop : LiveCoreProtocol::EScoutStop::None,
+            Checkpoint.ScoutArrivalFailures});
         // MatchesHandCheckpoint has verified the retained card and the
         // owner's receipt. Carry only the new public title to the waiting
         // player's checkpoint. A successful handoff consumes the exception.
