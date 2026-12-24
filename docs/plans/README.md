@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-SCOUT-ROUND-TWO495** in [PR #228](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/228) covers [Move in round two after the Scout attack on Core 49.5.0](../development/p4-scout-round-two-495.md). [2460 automated checks](evidence/2026-12-24-p4scoutroundtwo495-native.json) passed.
+**P4-SCOUT-ROUND-TWO495** in [PR #228](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/228) covers [Move in round two after the Scout attack on Core 49.5.0](../development/p4-scout-round-two-495.md). [2460 automated checks](evidence/2026-12-24-p4scoutroundtwo495-native.json) and [both screen checks](evidence/2026-12-24-p4scoutroundtwo495-visible.json) passed.
 
 **P1-LINUX-GAME** in [PR #227](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/227) has [50 offline checks](evidence/2026-12-24-p1linuxgame-offline.json) and covers [Prepare the native Linux Development Game package](../development/p1-linux-game.md). Native Linux execution is deferred.
 
