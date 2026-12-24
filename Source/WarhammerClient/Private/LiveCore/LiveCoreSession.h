@@ -1293,12 +1293,14 @@ struct FLiveCoreState
     const FLiveCoreBlessings* CurrentBlessings() const;
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasOpeningScoutEnd() const;
+    bool HasOpeningScoutEndB() const;
     bool HasOpeningDeepType() const;
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
-        return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningDeepType() ? FixedShootingOffer : nullptr;
+        return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningDeepType() ?
+            FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
@@ -1344,7 +1346,9 @@ enum class EScoutStop : uint8
 {
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
-    SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB
+    SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
+    // Read-only after B's skip or when reopening with surviving, damaged Scouts.
+    RoundTwoA
 };
 
 struct FOutcome
