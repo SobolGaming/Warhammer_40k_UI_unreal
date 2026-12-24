@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 845, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 846, 2026-12-24 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RETURN495 — Select the surviving Scouts and inspect B’s Normal Shooting targets
+
+[PR #231](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/231) merged at 2026-12-24 23:30:50 UTC as `54a67c23aa71ef8832de4238d6b6fbd21a3c60a8`. Branch `codex/p5-scout-return-495` starts there. Branch from [the first Shooting choice for B](../development/p5-a-overwatch-495.md) after A’s five rifles, B’s stationary move and A’s free decline. Keep the existing [End Shooting route](../development/p5-scout-finish-495.md) available on the [49.5.0 preview](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] Let B select the surviving Scouts or skip just that unit. After selecting, let only B choose Normal Shooting. Require each current offer, use B’s own unit selection as the source for both later requests and keep the original command for reconciliation. Preserve prior gameplay routes and viewer isolation.
+- [ ] Check B’s surviving models and the current Core evidence for every weapon and target. Summarize the legal Normal Shooting targets for B and leave the declaration unanswered. When Core completes without attacks, check the completion, no skipped units and A’s unanswered Movement choice. Never infer eligibility from A’s earlier attack.
+- [ ] Preserve the positions, removed Scouts, remaining wounds, one reserve and four Fixed missions in both views. Exercise refresh, handoff, fresh opens, stale commands, invalid evidence, three to five survivors and both possible outcomes. Require 0 VP each and 2 CP each in round one, 3 CP each if round two begins. Extend the previous final snapshot check to require both players to report the same ruleset and source hashes.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-return-495.md#dedicated-setup-tests). Record the actual target evidence and any alternatives covered only by synthetic checks.
+- [ ] **P5-RETURN495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-return-495.md#p5-return495-v1--first-rifle-group). Select each first rifle, keep all dice and choose the first defender when prompted, then the last if asked again. Finish Deep Strike, hold B’s Scouts and decline A’s Overwatch for free. Select B’s Scouts, choose Normal Shooting and verify both histories and the read-only stop.
+- [ ] **P5-RETURN495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-return-495.md#p5-return495-v2--last-rifle-group). Choose the last groups and last defender first. Repeat the turn change and B’s selection and Normal Shooting. Verify both views before and after refresh and handoff. Stop before submitting any return shot or moving in round two.
+
+Codex uses public player commands through A’s declaration and starts the history verifier before selecting any group. Each [packaged check](../development/p5-scout-return-495.md) opens with five unanswered groups on a separate host. Keep the same client through the attack, handoffs and B’s decisions. Run one window at a time for up to 30 minutes. Record tester, UTC, source, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Submitting B’s declaration, resolving return fire, paid reactions, earlier intervening choices and native Linux verification remain open.
 
 ## P5-SCOUT-FINISH495 — Carry the surviving Scouts to the final result
 
