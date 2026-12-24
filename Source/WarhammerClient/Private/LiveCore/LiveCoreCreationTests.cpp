@@ -11852,6 +11852,21 @@ bool FLiveCoreScoutLast495Test::RunTest(const FString&)
     return true;
 }
 
+namespace Profile495Tests
+{
+static FString ChangedScoutKeywords(const FString& View, int32 Model, const TCHAR* Key, bool bRemove)
+{
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(View, Root, Error)) { return {}; }
+    const auto Member = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"))->
+        GetObjectField(FString::Printf(TEXT("%s:%d"), BetaScouts, Model));
+    if (bRemove) { Member->RemoveField(Key); }
+    else { Member->SetArrayField(Key, {MakeShared<FJsonValueString>(TEXT("UNEXPECTED"))}); }
+    return DrawJson(Root);
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutLastDefence495Test,
     "Warhammer.LiveCore.Unit.Profile.ScoutLastDefence495", CreationFlags)
 bool FLiveCoreScoutLastDefence495Test::RunTest(const FString&)
@@ -11973,10 +11988,17 @@ bool FLiveCoreScoutLastDefence495Test::RunTest(const FString&)
         if (D < 8 || !bBoth) { Invalid.Add(FLoopStep{K::Finished, 350, 10}.View(*this, Control, true)); }
         if (D == 7 && !bBoth) { Invalid.Add(FLoopStep{K::Finished, 350, 9}.View(*this, Control, true)); }
         if (D == 6 && Script.After == 6) { Invalid.Add(FLoopStep{K::Finished, 350, 8}.View(*this, Control, true)); }
+        TArray<FString> InvalidHandoff{
+            FLoopStep{K::Finished, 470, Script.After == 10 ? 9 : Script.After + 1}.View(*this, Control, false)};
+        if (Script.After == 10)
+        {
+            const FString FinalA = EndA.View(*this, Control, false);
+            InvalidHandoff.Add(ChangedScoutKeywords(FinalA, 1, TEXT("keywords"), false));
+            InvalidHandoff.Add(ChangedScoutKeywords(FinalA, 5, TEXT("faction_keywords"), true));
+        }
         if (!TestTrue(TEXT("Recover the final receipt, check all casualties, and stop on the exact Deep Strike inventory"),
             FollowLoop(*this, Control, Client.Get(), Option, EndB, Invalid, true) && VolleyStop(State, true, EndB) &&
-            LoopHandoff(*this, Control, Client.Get(), false, EndA,
-                {FLoopStep{K::Finished, 470, Script.After == 10 ? 9 : Script.After + 1}.View(*this, Control, false)}) &&
+            LoopHandoff(*this, Control, Client.Get(), false, EndA, InvalidHandoff) &&
             VolleyStop(State, false, EndA) &&
             LoopHandoff(*this, Control, Client.Get(), true, EndB, {}, true) && VolleyStop(State, true, EndB)))
         { return false; }
@@ -12013,6 +12035,14 @@ bool FLiveCoreScoutAutoReopen495Test::RunTest(const FString&)
         FString Bad;
         if (Step.Kind == K::Finished)
         {
+            for (const auto& Changed : {ChangedScoutKeywords(Good, 3, TEXT("keywords"), true),
+                ChangedScoutKeywords(Good, 5, TEXT("faction_keywords"), false)})
+            {
+                if (!TestTrue(TEXT("A fresh view of the defeated unit must retain every model's keywords"),
+                    !Changed.IsEmpty() && Changed != Good && Access::Respond(Client.Get(), 200, Changed) &&
+                    !State.Error.IsEmpty() && NoActions(State) && !State.BattleTurn)) { return false; }
+                Client->Refresh();
+            }
             TSharedPtr<FJsonObject> Root;
             Wire::FReadError Error;
             if (!Wire::ParseObject(Good, Root, Error)) { return false; }

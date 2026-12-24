@@ -185,6 +185,8 @@ LAYOUT = "take-and-hold-vs-purge-the-foe-layout-3"
 MISSION = dict(mission_pack_id="11e-warhammer-event-companion-2026-07", terrain_layout_id=LAYOUT,
                deployment_map_id=LAYOUT + "-deployment")
 ABILITY = "datasheet:core-intercessor-like-infantry:ability:setup-smoke-scouts-6"
+# Standard 49.5.0 scout-redeploy-unit, including the two setup keywords.
+SCOUT_KEYWORDS = (["BATTLELINE", "CORE INTERCESSOR-LIKE INFANTRY", "INFANTRY", "REDEPLOY", "SCOUTS"], ["CORE MARINES"])
 REDEPLOY, PREBATTLE = "redeploy_units", "resolve_prebattle_actions"
 SELECT, NEXT = "select_redeploy_unit", "select_prebattle_action"
 PASS = "complete_redeploys"
@@ -1887,7 +1889,7 @@ def allocation_board(view, old, row):
                 unit, ("core-intercessor-like", 5))
             profiles = [dict(model_profile_id=profile, model_count=count)]
             require(digest(selection["model_profile_selections"]) == digest(profiles), "wrong public model counts")
-    row.update(rosters=digest(rosters), poses={}, wounds={})
+    row.update(rosters=digest(rosters), poses={}, wounds={}, model_keywords={})
     if "rosters" in old:
         require(row["rosters"] == old["rosters"], "changed public roster")
     normalized = models.copy()
@@ -1897,6 +1899,8 @@ def allocation_board(view, old, row):
         require(fields(card, dict(unit_instance_id=unit, visible_status="visible", owner_player_id=owner))
                 and isinstance(card["model_instance_ids"], list) and sorted(card["model_instance_ids"]) == ids,
                 "wrong Scout roster membership")
+        if owner == B:
+            row["unit_keywords"] = card.get("keywords"), card.get("faction_keywords")
         for model in ids:
             item, display = models[model], cards[model]
             start = 12 if unit == VEHICLE else 2
@@ -1908,6 +1912,7 @@ def allocation_board(view, old, row):
             if owner == B:
                 row["wounds"][model] = left
                 row["poses"][model] = item["pose"]
+                row["model_keywords"][model] = display.get("keywords"), display.get("faction_keywords")
             if left == 0:
                 require(item["state"] == "destroyed" and item["pose"] is None, "wrong destroyed Scout state")
                 # Keep the prior verified pose for comparisons on later pages.
@@ -2898,6 +2903,11 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False):
     for viewer, (row, _) in checkpoints.items():
         players[viewer] = dict(viewer=viewer, position=position, poses=row["poses"], defenders=row["wounds"].copy(),
                                turn_start=row["turn"][0])
+        if complete:
+            require(row["unit_keywords"] == SCOUT_KEYWORDS
+                    and row["model_keywords"] == dict.fromkeys(row["wounds"], SCOUT_KEYWORDS),
+                    "wrong Scout declaration keywords")
+            players[viewer]["model_keywords"] = row["model_keywords"]
         anchors[viewer] = {(key, point[key]) for point in (saved["baseline"][viewer], row)
                            for key in ("cursor", "projection")}
     side, opposite = ("first", "last") if position == 0 else ("last", "first")
@@ -2943,6 +2953,11 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False):
                 # Consume the next alias only with its answer on the next page.
                 require(following["request_id"] not in seen, "repeated viewer alias")
             require(row["wounds"] == player["defenders"], "Scout wounds disagree with damage")
+            if complete:
+                # Even removed models keep their own lists. Only the unit loses both on a wipeout.
+                require(row["model_keywords"] == player["model_keywords"], "changed Scout model keywords")
+                expected = SCOUT_KEYWORDS if any(player["defenders"].values()) else ([], [])
+                require(row["unit_keywords"] == expected, "wrong Scout unit keywords")
             require(digest(following) == digest(row["request"]) and next(stream, None) is None,
                     "wrong or answered Deep Strike Shooting choice" if final else
                     "wrong or answered fifth rifle hit" if remaining == 1 else "wrong or answered remaining rifle groups")

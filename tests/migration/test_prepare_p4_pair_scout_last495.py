@@ -21,6 +21,7 @@ EMPTY, LOSS, PASS, INJURY = loop.EMPTY, loop.LOSS, loop.PASS, loop.INJURY
 DEFAULT = EMPTY, PASS, EMPTY, INJURY, LOSS
 TARGET, UNIT = loop.declare.TARGET, loop.declare.SCOUT
 DEPARTURE = "primary_battlefield_departure_recorded"
+KEYWORDS = ["BATTLELINE", "CORE INTERCESSOR-LIKE INFANTRY", "INFANTRY", "REDEPLOY", "SCOUTS"]
 
 
 def wipeout(pages, view, events, add):
@@ -106,7 +107,16 @@ def pages(viewer, deep, specs, wrong_choice=None):
     view["pending_decision"] = template["projection"]["pending_decision"]
     view["battlefield_view"]["interaction"] = template["projection"]["battlefield_view"]["interaction"]
     add("decision_requested", deepcopy(probe.fresh.decision(view["pending_decision"])))
-    return [*history, auto.finish(meta, data, delta)]
+    history.append(auto.finish(meta, data, delta))
+    for _, snapshot, _ in history:
+        board = snapshot["projection"]
+        cards = board["model_display_by_id"]
+        for model in loop.MODELS:
+            cards[model].update(keywords=KEYWORDS[:], faction_keywords=["CORE MARINES"])
+        alive = any(cards[m]["wounds_remaining"] for m in loop.MODELS)
+        board["unit_display_by_id"][TARGET].update(keywords=KEYWORDS[:] if alive else [],
+                                                   faction_keywords=["CORE MARINES"] if alive else [])
+    return history
 
 
 class PairScoutLast495(unittest.TestCase):
@@ -185,6 +195,58 @@ class PairScoutLast495(unittest.TestCase):
                                      e["payload"]["decision_type"] == probe.ALLOCATE_MODEL for e in events))
                 self.assertEqual(sum(e["event_type"] == "primary_unit_destruction_recorded" for e in events),
                                  int(spec == LOSS))
+
+    def test_scout_keywords_are_verified_at_declaration_and_between_rifles(self):
+        self.stage(specs=(LOSS,) * 5)
+        for viewer in (A, B):
+            views = [data["projection"] for _, data, _ in self.pages[viewer]]
+            for index, field in ((0, "keywords"), (2, "faction_keywords"), (4, "keywords")):
+                view = views[index]
+                for card in (view["unit_display_by_id"][TARGET], view["model_display_by_id"][loop.MODELS[0]]):
+                    with self.subTest(viewer=viewer, index=index, field=field), patch.dict(card):
+                        del card[field]
+                        with self.assertRaisesRegex(SystemExit, "Scout .*keywords"):
+                            self.verify()
+                        self.assertEqual(self.index, index)
+        # A consistent but incorrect declaration cannot become the reference.
+        for history in self.pages.values():
+            view = history[0][1]["projection"]
+            for card in [view["unit_display_by_id"][TARGET], *(view["model_display_by_id"][m] for m in loop.MODELS)]:
+                card["keywords"] = KEYWORDS[:-1]
+        with self.assertRaisesRegex(SystemExit, "Scout .*keywords"):
+            self.verify()
+        self.assertEqual(self.index, 0)
+
+    def test_each_scout_keeps_both_keyword_lists_after_wipeout(self):
+        self.stage(specs=(LOSS,) * 5)
+        for viewer in (A, B):
+            cards = self.pages[viewer][-1][1]["projection"]["model_display_by_id"]
+            for model in loop.MODELS:
+                for field in ("keywords", "faction_keywords"):
+                    for wrong in ([], ["changed"]):
+                        with self.subTest(viewer=viewer, model=model, field=field, wrong=wrong), \
+                                patch.dict(cards[model], {field: wrong}), \
+                                self.assertRaisesRegex(SystemExit, "Scout model keywords"):
+                            self.verify()
+
+    def test_only_a_wiped_out_unit_clears_both_keyword_lists(self):
+        for final in (PASS, LOSS):
+            self.stage(specs=(LOSS,) * 4 + (final,))
+            for viewer in (A, B):
+                view = self.pages[viewer][-1][1]["projection"]
+                unit = view["unit_display_by_id"][TARGET]
+                cards = view["model_display_by_id"]
+                for field, expected in (("keywords", KEYWORDS), ("faction_keywords", ["CORE MARINES"])):
+                    for wrong in ((expected, None) if final == LOSS else ([], ["changed"])):
+                        with self.subTest(viewer=viewer, final=final, field=field, wrong=wrong), \
+                                patch.dict(unit, {field: wrong}), \
+                                self.assertRaisesRegex(SystemExit, "Scout unit keywords"):
+                            self.verify()
+                    if final == PASS:
+                        survivor, = [cards[m] for m in loop.MODELS if cards[m]["wounds_remaining"]]
+                        with self.subTest(viewer=viewer, field=field), patch.dict(survivor, {field: []}), \
+                                self.assertRaisesRegex(SystemExit, "Scout model keywords"):
+                            self.verify()
 
     def test_fifth_allocations_restart_at_the_correct_end_and_match_both_histories(self):
         specs = (EMPTY,) * 4 + (PASS,)

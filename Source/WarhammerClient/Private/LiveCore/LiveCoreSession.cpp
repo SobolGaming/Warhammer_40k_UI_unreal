@@ -6949,6 +6949,16 @@ bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TShar
         TArray<FString> Members;
         if ((!BetaCount && !bVolleyComplete) || !StringIds(Object(Cards, *TargetId), TEXT("model_instance_ids"), Members) ||
             Members.Num() != 5) { return false; }
+        // Standard 49.5.0 uses one public Scout profile. Check it independently
+        // for each viewer, including a fresh open without an allocation receipt.
+        // Core aggregates the unit lists from survivors only.
+        const auto StandardScoutKeywords = [](const TSharedPtr<FJsonObject>& Card)
+        {
+            return ExactStrings(Card, TEXT("keywords"), {TEXT("BATTLELINE"), TEXT("CORE INTERCESSOR-LIKE INFANTRY"),
+                TEXT("INFANTRY"), TEXT("REDEPLOY"), TEXT("SCOUTS")}) &&
+                ExactStrings(Card, TEXT("faction_keywords"), {TEXT("CORE MARINES")});
+        };
+        if (bVolleyComplete && BetaCount && !StandardScoutKeywords(Object(Cards, *TargetId))) { return false; }
         // Without a token the ordinary placed-unit pass did not visit this
         // card. Check its complete visible membership in both directions.
         if (!BetaCount && (!IsString(Object(Cards, *TargetId), TEXT("datasheet_id"), Sheet) ||
@@ -6962,7 +6972,8 @@ bool InPhaseScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TShar
             const auto Detail = Object(Details, *Id);
             const bool bDestroyed = IsString(Row, TEXT("state"), TEXT("destroyed"));
             const auto Wounds = InspectorWounds(Detail, bDestroyed);
-            if (!IsString(Detail, TEXT("datasheet_id"), Sheet) || !Wounds || Wounds->Starting != 2 ||
+            if ((bVolleyComplete && !StandardScoutKeywords(Detail)) ||
+                !IsString(Detail, TEXT("datasheet_id"), Sheet) || !Wounds || Wounds->Starting != 2 ||
                 (!bDestroyed && !IsString(Row, TEXT("state"), TEXT("placed")))) { return false; }
             if (bDestroyed) { ++Destroyed; }
         }
