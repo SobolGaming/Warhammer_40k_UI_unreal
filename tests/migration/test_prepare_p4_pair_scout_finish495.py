@@ -121,6 +121,16 @@ class PairScoutFinish495(unittest.TestCase):
             self.assertEqual(probe.verify_pair_scout_terminal_snapshot(), survivors)
             self.assertEqual(self.calls, [A, A, B, B])
 
+        # Both projections can be individually valid but describe different rules or data.
+        meta, data, _ = self.pages[B][-1]
+        for key in ("ruleset_descriptor_hash", "source_hash"):
+            changed = "f" * 64 if meta[key] != "f" * 64 else "e" * 64
+            catalog_change = dict(source_hash=changed) if key == "source_hash" else {}
+            with self.subTest(key=key), patch.dict(meta, {key: changed}), \
+                    patch.dict(data["projection"]["rules_catalog"], catalog_change), \
+                    self.assertRaisesRegex(SystemExit, "players disagree on the final Scout board"):
+                probe.verify_pair_scout_terminal_snapshot()
+
     def test_short_mode_stops_at_b_reaction_and_requires_both_movement_pages(self):
         self.stage(specs=end.volley(2))
         with self.assertRaisesRegex(SystemExit, "Scout finish mode"):
