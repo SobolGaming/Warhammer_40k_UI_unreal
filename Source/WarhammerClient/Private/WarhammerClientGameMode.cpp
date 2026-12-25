@@ -874,6 +874,12 @@ public:
                         {
                             if (!LiveCoreProtocol::CanDeclineInsaneBravery(Value)) { return FText::GetEmpty(); }
                             const auto& Offer = *Value.InsaneBravery;
+                            if (Offer.Opening)
+                            {
+                                return FText::FromString(Value.OpeningScoutPrompt + (ReviewingStratagem.Matches(Value)
+                                    ? TEXT("\nDecline Insane Bravery for 0 CP? Core resolves Battle-shock. Cancel to go back.")
+                                    : TEXT("\nOnly the free decline is available. Core will resolve Battle-shock.")));
+                            }
                             const FString Leader = FString::Printf(TEXT("%s    /    %d of %d wounds remaining\n"),
                                 *Offer.UnitName, Offer.Wounds.Remaining, Offer.Wounds.Starting);
                             if (ReviewingStratagem.MatchesInsaneBravery(Value))

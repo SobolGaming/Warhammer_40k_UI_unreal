@@ -12254,6 +12254,7 @@ struct FScoutEnd
     bool bVerifiedVolley = false;
     int32 CleanupCount = 0;
     bool bKeepThirdWounded = false;
+    TOptional<bool> Shock = {};
     bool Fight() const { return Stop == EView::ScoutCoherencyPending; }
     bool Bravery() const { return Stop == EView::ScoutBraveryPending; }
     bool Second() const { return bAfterB || Damage == 10; }
@@ -12277,13 +12278,13 @@ struct FScoutEnd
     {
         const int32 Delta = CleanupCount ? CleanupCount * (bB ? 7 : 11) : bAfterB ? 48 + SecondIndex() * (bB ? 4 : 7) :
             ShootingB() ? 32 : Reaction() ? 23 : Movement == EHold::ScoutAction ? 8 : 0;
-        return {ELoopStep::Finished, (bB ? 370 : 500) + Delta, Damage};
+        return {ELoopStep::Finished, (bB ? 370 : 500) + Delta + (Shock.IsSet() ? (bB ? 17 : 19) : 0), Damage};
     }
     FString Status(const FControl& Control, bool bB, const FString& Command = {}) const
     {
         const auto Next = Step(bB);
         const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
-            ShootingB(), Next.Revision, bB ? TEXT("player-b") : TEXT("player-a"),
+            ShootingB() || Shock.IsSet(), Next.Revision, bB ? TEXT("player-b") : TEXT("player-a"),
             Second() || Reaction() ? TEXT("player-a") : TEXT("player-b"), Decision(), *Next.Id(bB));
         if (!Command.IsEmpty()) { return Receipt; }
         TSharedPtr<FJsonObject> Root;
@@ -12397,6 +12398,43 @@ struct FScoutEnd
         Limits->SetArrayField(TEXT("entity_kinds"), {MakeShared<FJsonValueString>(TEXT("model"))});
     }
 
+    bool ScoutCards(const TSharedPtr<FJsonObject>& View) const
+    {
+        const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+        Wire::FReadError Error;
+        TSharedPtr<FJsonObject> Normal, Suppressed, Trace;
+        if (!Wire::ParseObject(TEXT(R"({"characteristic":"objective_control","label":"OC","value_kind":"numeric",
+            "raw":2,"base":2,"final":2,"display_value":"2","applied_modifier_ids":[],"redaction":{"hidden":false,"reason":null}})"),
+            Normal, Error) ||
+            !Wire::ParseObject(TEXT(R"({"characteristic":"objective_control","label":"OC","value_kind":"replacement_dash",
+            "raw":0,"base":0,"final":0,"display_value":"-","applied_modifier_ids":["battle_shock"],
+            "redaction":{"hidden":false,"reason":null}})"), Suppressed, Error)) { return false; }
+        for (int32 I = 1; I <= 5; ++I)
+        {
+            const auto Id = FString::Printf(TEXT("%s:%d"), BetaScouts, I);
+            const auto Card = Cards->GetObjectField(Id);
+            const auto Base = MakeShared<FJsonObject>();
+            const auto Current = MakeShared<FJsonObject>();
+            const bool bShocked = Shock.IsSet() && Shock.GetValue();
+            Base->SetObjectField(TEXT("OC"), Normal);
+            Current->SetObjectField(TEXT("OC"), bShocked ? Suppressed : Normal);
+            Card->SetObjectField(TEXT("base_characteristics"), Base);
+            Card->SetObjectField(TEXT("current_characteristics"), Current);
+            TArray<TSharedPtr<FJsonValue>> Traces;
+            if (bShocked)
+            {
+                if (!Wire::ParseObject(TEXT(R"({"modifier_id":"battle_shock","source_kind":"engine_resolved_characteristic",
+                    "source_id":"battle_shock","target":{"target_kind":"model_characteristic","characteristic":"objective_control",
+                    "characteristic_label":"OC"},"applies_status":"applied","public_label":"battle_shock",
+                    "operation_text":"Engine-resolved modifier battle_shock applies to OC."})"), Trace, Error)) { return false; }
+                Trace->GetObjectField(TEXT("target"))->SetStringField(TEXT("model_instance_id"), Id);
+                Traces.Add(MakeShared<FJsonValueObject>(Trace));
+            }
+            Card->SetArrayField(TEXT("visible_modifiers"), MoveTemp(Traces));
+        }
+        return true;
+    }
+
     FString Projection(FAutomationTestBase& Test, const FControl& Control, bool bB, const FPairStage* Alternate = nullptr) const
     {
         const auto Next = Step(bB);
@@ -12424,6 +12462,7 @@ struct FScoutEnd
         Board->SetStringField(TEXT("request_id"), Next.Id(bB));
         const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->
             GetObjectField(TEXT("models_by_id"));
+        if ((Fight() || Bravery() || CleanupCount || Shock.IsSet()) && !ScoutCards(View)) { return {}; }
         if (bKeepThirdWounded && Damage % 2)
         {
             // B chose healthy Scouts while the wounded third model survived.
@@ -12498,13 +12537,33 @@ struct FScoutEnd
         const auto Header = FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
             bB ? TEXT("B") : TEXT("A"), Second() ? 2 : 1, Fight() || Second() ? TEXT("A") : TEXT("B"),
             Second() || Reaction() ? TEXT("A") : TEXT("B"));
+        const bool bOffer = Bravery() && bB && bVerifiedVolley && !bReopen;
         if (!State.Error.IsEmpty() || !State.BattleTurn || State.PlayerHeader() != Header ||
-            State.HasOpeningScoutEnd() || State.HasOpeningScoutDie() || State.InsaneBravery ||
+            State.HasOpeningScoutEnd() || State.HasOpeningScoutDie() || State.InsaneBravery.IsValid() != bOffer ||
+            State.OpeningScoutsBattleShocked.IsSet() != Shock.IsSet() ||
             State.HasOpeningScoutEndB() != (ShootingB() && bB && !bReopen) ||
             State.ProjectionRevision != Step(bB).Revision || State.Models.Num() != 13 - Damage / 2 ||
             State.OpeningDestroyedScoutIds.Num() != Damage / 2 || State.UnplacedModelCount != 1 + Damage / 2 ||
             !State.PublicPoints || State.PublicPoints->CommandA != Grants() || State.PublicPoints->CommandB != Grants() ||
             State.PublicPoints->VictoryA || State.PublicPoints->VictoryB) { return false; }
+        if (bOffer)
+        {
+            const auto& Offer = State.InsaneBravery;
+            return !Prompt && State.DecisionPresentation == EView::InsaneBravery && State.CurrentDecline().Get() == Offer.Get() &&
+                Offer->Opening && Offer->BaseCost == 1 && !Offer->Binding && !Offer->AutoPass && !Offer->bDiagnostic &&
+                Offer->UnitId == BetaScouts && Offer->ModelId.IsEmpty() && State.RequiresDeclineReview() &&
+                LiveCoreProtocol::CanDeclineInsaneBravery(State) && !LiveCoreProtocol::ReviewableInsaneBravery(State) &&
+                !LiveCoreProtocol::ReviewableStratagem(State) && State.RequestId == Step(true).Id(true) &&
+                State.RequestType == Decision() && State.Options.IsEmpty() && !State.Overwatch && !State.OpeningButtonOffer();
+        }
+        if (Shock.IsSet())
+        {
+            return Prompt && NoActions(State) && State.DecisionPresentation == EView::ScoutMovementPending &&
+                State.OpeningScoutsBattleShocked.GetValue() == Shock.GetValue() && FString(Prompt->Title) == TEXT("Movement") &&
+                FString(Prompt->Detail) == (Shock.GetValue() ?
+                    TEXT("B's Scouts are Battle-shocked. Player B's round one Movement choice is unanswered.") :
+                    TEXT("B's Scouts passed Battle-shock. Player B's round one Movement choice is unanswered."));
+        }
         if (Reaction() && !bB)
         {
             return !Prompt && State.DecisionPresentation == EView::Overwatch && State.Overwatch &&
@@ -15307,11 +15366,183 @@ static bool RunScoutCoherency(FAutomationTestBase& Test, ELiveCoreDecisionPresen
     return true;
 }
 
+// Start with B's own verified Command delivery. The same test is used
+// immediately after a removal and after an independent Ready projection.
+static bool CheckScoutBravery(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
+    FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FScoutEnd& Window,
+    bool bShocked, bool bRefusal = false, bool bStayB = false)
+{
+    using namespace Profile495Tests;
+    auto& State = Access::MutableState(Client);
+    const auto Switch = [&](const FScoutEnd& Step, bool bB)
+    {
+        if (!Client.BeginPlayerHandoff() || !NoActions(State) || State.OpeningScoutsBattleShocked.IsSet() ||
+            !State.Models.IsEmpty() || !State.OpeningScoutPrompt.IsEmpty()) { return false; }
+        Client.ContinuePlayerHandoff();
+        return Access::Respond(Client, 200, Step.Status(Control, bB)) &&
+            Access::Respond(Client, 200, Step.Projection(Test, Control, bB)) && Step.Matches(State, bB);
+    };
+    if (!Window.Matches(State, true)) { return false; }
+    const auto First = State.InsaneBravery;
+    FLiveCoreStratagemReview Review;
+    Attempts.Reset();
+    if (!Test.TestTrue(TEXT("B can only review a free decline. Cancel is local"),
+        !Client.DeclineStratagem(*First) && !Access::TryStratagemUse(Client, *First) &&
+        !Review.BeginInsaneBravery(State) && Review.Begin(State) && Review.Matches(State) &&
+        !Review.MatchesInsaneBravery(State) && Attempts.IsEmpty())) { return false; }
+    Review.Cancel();
+    if (Review.Confirm(Client) || !Review.Begin(State) || !Attempts.IsEmpty()) { return false; }
+    const auto Body = Window.Projection(Test, Control, true);
+    Client.Refresh();
+    if (!Test.TestTrue(TEXT("Refresh retires the reviewed offer even with identical aliases"),
+        NoActions(State) && !Review.Matches(State) && Access::Respond(Client, 200, Body) &&
+        Window.Matches(State, true) && First != State.InsaneBravery && !Review.Confirm(Client) &&
+        LiveCoreProtocol::MakeStratagemDecline(State, *First, TEXT("stale")).IsEmpty())) { return false; }
+    Review.Cancel();
+    if (!bStayB)
+    {
+        const auto Prior = State.InsaneBravery;
+        if (!Test.TestTrue(TEXT("Handoff revokes review. A cannot see or submit B's offer"),
+            Review.Begin(State) && Switch(Window, false) && NoActions(State) && !State.InsaneBravery &&
+            State.OpeningScoutPrompt.IsEmpty() && !Review.Confirm(Client) && !Client.DeclineStratagem(*Prior) &&
+            Switch(Window, true) && State.InsaneBravery != Prior && !Review.Confirm(Client))) { return false; }
+        Review.Cancel();
+    }
+    Attempts.Reset();
+    const auto Good = State;
+    const auto Offer = State.InsaneBravery;
+    Client.SubmitOption(TEXT("submit_parameterized_payload"));
+    Client.SubmitOption(BetaScouts);
+    State.BoardBoundsInches.Min.Y += 1;
+    if (Review.Begin(State)) { return false; }
+    State = Good;
+    State.OpeningDestroyedScoutIds.Pop();
+    if (Review.Begin(State)) { return false; }
+    State = Good;
+    auto* Survivor = State.Models.FindByPredicate([](const auto& Model) { return Model.PlacedUnitId == BetaScouts; });
+    if (!Survivor || !Survivor->Wounds) { return false; }
+    Survivor->Wounds->Remaining = 3 - Survivor->Wounds->Remaining;
+    if (Review.Begin(State) || !Attempts.IsEmpty()) { return false; }
+    State = Good;
+    if (!Test.TestTrue(TEXT("Only the new review can send one decline"),
+        Review.Begin(State) && Review.Confirm(Client) && !Review.Confirm(Client) && !Client.DeclineStratagem(*Offer) &&
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Access::UsesPlayerBCredential(Client) &&
+        NoActions(State) && State.Models.IsEmpty())) { return false; }
+    const auto Original = Access::PendingBody(Client);
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Sent;
+    if (!Wire::ReadCommandEnvelope(Original, Sent, Error, Wire::EWireProfile::Contract49)) { return false; }
+    const auto Payload = Sent.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    if (!Test.TestTrue(TEXT("Use B's exact request and revision without a target or payment"),
+        Sent.RequestId && *Sent.RequestId == Good.RequestId && Sent.ExpectedSessionRevision == Good.ProjectionRevision &&
+        Sent.SubmissionKind == TEXT("parameterized_payload") && Payload->Values.Num() == 1 &&
+        Payload->GetStringField(TEXT("submission_kind")) == TEXT("decline_stratagem_window"))) { return false; }
+
+    auto Next = Window;
+    Next.Stop = ELiveCoreDecisionPresentation::ScoutMovementPending;
+    Next.Shock = bShocked;
+    const auto Receipt = Next.Status(Control, true, Sent.CommandId);
+    const auto Alias = Next.Step(true).Id(true);
+    const auto WrongActor = SetupReceipt(Control, Sent.CommandId, true, Next.Step(true).Revision,
+        TEXT("player-b"), TEXT("player-a"), Next.Decision(), *Alias);
+    for (const auto& Bad : {FString(), WrongActor, Receipt.Replace(*Alias, *Good.RequestId),
+        Receipt.Replace(Rules, Hash), Receipt.Replace(Next.Decision(), Window.Decision()),
+        SetupReceipt(Control, Sent.CommandId, true, Window.Step(true).Revision,
+            TEXT("player-b"), TEXT("player-b"), Next.Decision(), *Alias)})
+    {
+        Attempts.Reset();
+        if (!Test.TestTrue(TEXT("A lost or mismatched receipt locks both players until original-command recovery"),
+            Bad != Receipt && Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) &&
+            State.bUnknown && State.bCanReconcile && NoActions(State) && !Client.CanBeginPlayerHandoff() &&
+            !Client.CanRefresh() && Attempts.IsEmpty())) { return false; }
+        Client.ReconcileUnknown();
+        if (Attempts.Num() != 1 || !Attempts[0].bMutation || !Access::UsesPlayerBCredential(Client) ||
+            !Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive)) { return false; }
+    }
+    Attempts.Reset();
+    if (bRefusal)
+    {
+        TSharedPtr<FJsonObject> Refused;
+        if (!Wire::ParseObject(Identity(Control.Receipt(Sent.CommandId, false, TEXT("player-b"),
+            Window.Step(true).Revision, false, false)), Refused, Error)) { return false; }
+        Refused->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
+        Refused->GetObjectField(TEXT("session"))->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
+        if (!Access::Respond(Client, 422, DrawJson(Refused))) { return false; }
+        Client.ReconcileUnknown();
+        Client.Refresh();
+        return Test.TestTrue(TEXT("A bound refusal neither advances nor replays the decline"),
+            State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+            !State.bUnknown && !State.bCanReconcile && State.Status.Contains(TEXT("Insane Bravery")) &&
+            State.Error.Contains(TEXT("proposal_invalid")) && State.AcceptedActionCount == Good.AcceptedActionCount &&
+            !Review.Confirm(Client) && !Client.DeclineStratagem(*Offer) && NoActions(State) && Attempts.IsEmpty());
+    }
+    if (!Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
+        !NoActions(State) || !Access::RetiredForCurrentViewer(Client, Good.RequestId)) { return false; }
+    const auto Movement = Next.Projection(Test, Control, true);
+    auto Drift = Next;
+    Drift.Damage ^= 1;
+    TArray<FString> BadViews{Movement.Replace(*Alias, *Good.RequestId), Drift.Projection(Test, Control, true),
+        Movement.Replace(TEXT("current_characteristics"), TEXT("missing")),
+        Movement.Replace(TEXT("command_phase_start"), TEXT("wrong_grant")),
+        Movement.Replace(TEXT("component_unit_instance_ids"), TEXT("missing")),
+        Movement.Replace(TEXT("assassination"), TEXT("cleanse"))};
+    TSharedPtr<FJsonObject> Changed;
+    if (!Wire::ParseObject(Movement, Changed, Error)) { return false; }
+    const auto ChangedView = Changed->GetObjectField(TEXT("projection"));
+    const auto Reserve = ChangedView->GetObjectField(TEXT("model_display_by_id"))->
+        GetObjectField(TEXT("army-alpha:strategic-reserve-unit:1"));
+    Reserve->SetNumberField(TEXT("starting_wounds"), 11);
+    Reserve->SetNumberField(TEXT("wounds_remaining"), 11);
+    BadViews.Add(DrawJson(Changed));
+    Reserve->SetNumberField(TEXT("starting_wounds"), 12);
+    Reserve->SetNumberField(TEXT("wounds_remaining"), 12);
+    const auto Position = ChangedView->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->
+        GetObjectField(TEXT("models_by_id"))->GetObjectField(Good.Models[0].Id)->GetObjectField(TEXT("pose"))->
+        GetObjectField(TEXT("position"));
+    Position->SetNumberField(TEXT("x_inches"), Position->GetNumberField(TEXT("x_inches")) + 0.25);
+    BadViews.Add(DrawJson(Changed));
+    if (bShocked)
+    {
+        BadViews.Add(Movement.Replace(TEXT("engine_resolved_characteristic"), TEXT("wrong_source")));
+        BadViews.Add(Movement.Replace(TEXT("replacement_dash"), TEXT("numeric")));
+    }
+    for (const auto& Bad : BadViews)
+    {
+        if (!Test.TestTrue(TEXT("Movement must preserve the public board and report consistent Battle-shock evidence"),
+            Bad != Movement && !Bad.IsEmpty() && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+            NoActions(State) && !State.OpeningScoutsBattleShocked.IsSet() && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.Refresh();
+    }
+    if (!Test.TestTrue(TEXT("The only post-decline stop is B's unanswered Movement decision"),
+        Access::Respond(Client, 200, Movement) && Next.Matches(State, true) &&
+        State.AcceptedActionCount == Good.AcceptedActionCount + 1 && State.MissionSummary == Good.MissionSummary &&
+        State.OpeningDestroyedScoutIds == Good.OpeningDestroyedScoutIds && Client.BeginPlayerHandoff())) { return false; }
+    Client.ContinuePlayerHandoff();
+    Drift = Next;
+    Drift.Shock = !bShocked;
+    if (!Test.TestTrue(TEXT("A's public result must agree with B even when the request aliases differ"),
+        Access::Respond(Client, 200, Next.Status(Control, false)) &&
+        Access::Respond(Client, 200, Drift.Projection(Test, Control, false)) &&
+        State.bHandoffPending && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+    Client.ContinuePlayerHandoff();
+    if (!Access::Respond(Client, 200, Next.Status(Control, false)) ||
+        !Access::Respond(Client, 200, Next.Projection(Test, Control, false)) || !Next.Matches(State, false) ||
+        (!bStayB && !Access::RetiredForCurrentViewer(Client, Window.Step(false).Id(false))) ||
+        Access::RetiredForCurrentViewer(Client, Good.RequestId) || !Switch(Next, true)) { return false; }
+    Client.Refresh();
+    if (State.OpeningScoutsBattleShocked.IsSet() || !Access::Respond(Client, 200, Movement)) { return false; }
+    Attempts.Reset();
+    Client.ReconcileUnknown();
+    Client.SubmitOption(BetaScouts);
+    return Test.TestTrue(TEXT("A refresh or handback cannot enable Movement or another decline"),
+        Next.Matches(State, true) && !Client.DeclineStratagem(*Offer) && !Review.Begin(State) && Attempts.IsEmpty());
+}
+
 enum class EScoutRepeat { Direct, Handoff, Wounded, Refused };
 
 // Issue a separate synthetic request for every decision. The same first
 // removal leads to either Movement (above) or another Fight choice here.
-static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
+static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario, int32 DeclineAfter = 0)
 {
     using namespace Profile495Tests;
     using V = ELiveCoreDecisionPresentation;
@@ -15356,7 +15587,7 @@ static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
     if (!Switch(First, true)) { return false; }
     auto Current = First;
     FString LastCommand;
-    const int32 Choices = bWounded ? 2 : 3;
+    const int32 Choices = DeclineAfter ? DeclineAfter : bWounded ? 2 : 3;
     for (int32 I = 1; I <= Choices; ++I)
     {
         const auto Offer = State.OpeningButtonOffer();
@@ -15385,6 +15616,7 @@ static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
         LastCommand = Sent.CommandId;
         FScoutEnd Next{Current.Damage + 2, I == Choices ? V::ScoutBraveryPending : V::ScoutCoherencyPending};
         Next.CleanupCount = I;
+        Next.bVerifiedVolley = true;
         Next.bKeepThirdWounded = bWounded;
         const auto Receipt = Next.Status(Control, true, Sent.CommandId);
         const auto NextAlias = Next.Step(true).Id(true);
@@ -15468,6 +15700,12 @@ static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
         Client->SubmitOption(Survivor);
         Client->SubmitOption(Chosen, Fresh);
         if (!Test.TestTrue(TEXT("Even a still-eligible Scout cannot use an old button"), Attempts.IsEmpty())) { return false; }
+        if (DeclineAfter && !Next.Fight())
+        {
+            const bool bPassed = CheckScoutBravery(Test, Control, Client.Get(), Attempts, Next, true, false, true);
+            Client->Shutdown();
+            return bPassed;
+        }
         if (bSwitch || !Next.Fight())
         {
             if (!Switch(Next, false)) { return false; }
@@ -15481,7 +15719,7 @@ static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
             if (!Switch(Next, true)) { return false; }
             const auto Handback = State.OpeningButtonOffer();
             Client->Refresh();
-            if (!Test.TestTrue(TEXT("Handback and refresh replace B's buttons and preserve a read-only Insane Bravery stop"),
+            if (!Test.TestTrue(TEXT("Handback and refresh replace B's current casualty or free Bravery offer"),
                 NoActions(State) && Access::Respond(Client.Get(), 200, Body) &&
                 (Next.Fight() ? Next.HasCasualtyOffer(State) && Handback != Fresh && State.OpeningButtonOffer() != Handback :
                     Next.Matches(State, true) && !State.OpeningButtonOffer()))) { return false; }
@@ -15511,9 +15749,85 @@ static bool RunScoutRepeat(FAutomationTestBase& Test, EScoutRepeat Scenario)
     const auto* LastScout = State.Models.FindByPredicate([](const auto& Row) { return Row.PlacedUnitId == BetaScouts; });
     const bool bOK = Test.TestTrue(TEXT("One survivor retains its original wounds on B's turn"),
         LastScout && LastScout->Wounds && LastScout->Wounds->Remaining == (bWounded ? 1 : 2) &&
-        State.OpeningDestroyedScoutIds.Num() == 4 && NoActions(State) && !State.InsaneBravery);
+        State.OpeningDestroyedScoutIds.Num() == 4 && Current.Matches(State, true) && State.InsaneBravery);
     Client->Shutdown();
     return bOK;
+}
+
+static bool RunScoutBravery(FAutomationTestBase& Test, bool bRefusal)
+{
+    using namespace Profile495Tests;
+    using K = ELoopStep;
+    FControl Control;
+    if (!Control.Load(Test)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    const auto& State = Client->GetState();
+    const FLoopStep End{K::Finished, 470, 6};
+    FScoutEnd Window{6, ELiveCoreDecisionPresentation::ScoutBraveryPending};
+    Window.bVerifiedVolley = true;
+    if (!Test.TestTrue(TEXT("The last rifle misses both shots. B has two survivors and A skips Deep Strike"),
+        FourthDefence(Test, Control, Client.Get(), 6) &&
+        FollowLoop(Test, Control, Client.Get(), KeepHit, {K::Hit, 270, 6, 2, 1, 1}) &&
+        LoopHandoff(Test, Control, Client.Get(), false, {K::Hit, 400, 6, 2, 1, 1}) &&
+        FollowLoop(Test, Control, Client.Get(), KeepHit, {K::Hit, 410, 6, 2, 2, 1}) &&
+        FollowLoop(Test, Control, Client.Get(), KeepHit, End) && VolleyStop(State, false, End))) { return false; }
+    Client->SubmitOption(EndShooting, State.OpeningButtonOffer());
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Sent;
+    if (!Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Sent, Error, Wire::EWireProfile::Contract49) ||
+        !Access::Respond(Client.Get(), 200, Window.Status(Control, false, Sent.CommandId)) ||
+        !Access::Respond(Client.Get(), 200, Window.Projection(Test, Control, false)) || !Window.Matches(State, false) ||
+        !Client->BeginPlayerHandoff()) { return false; }
+    const auto Body = Window.Projection(Test, Control, true);
+    TSharedPtr<FJsonObject> Root;
+    if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+    const auto Data = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+        GetObjectField(TEXT("payload"));
+    Data->SetBoolField(TEXT("declinable"), false);
+    TArray<FString> Invalid{DrawJson(Root), Body.Replace(TEXT("core:insane-bravery"), TEXT("core:rapid-ingress")),
+        Body.Replace(TEXT("stratagem_target_submission"), TEXT("stratagem_target_binding")),
+        Body.Replace(TEXT("start_phase"), TEXT("end_phase")), Body.Replace(TEXT("base_characteristics"), TEXT("missing"))};
+    Data->SetBoolField(TEXT("declinable"), true);
+    Data->GetObjectField(TEXT("proposal_request"))->GetObjectField(TEXT("context"))->
+        SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('f')));
+    Invalid.Add(DrawJson(Root));
+    for (const auto& Bad : Invalid)
+    {
+        Client->ContinuePlayerHandoff();
+        if (!Test.TestTrue(TEXT("A malformed or mismatched Insane Bravery request cannot offer a decline"),
+            Bad != Body && Access::Respond(Client.Get(), 200, Window.Status(Control, true)) &&
+            Access::Respond(Client.Get(), 200, Bad) && State.bHandoffPending && !State.Error.IsEmpty() &&
+            NoActions(State) && State.Models.IsEmpty())) { return false; }
+    }
+    Client->ContinuePlayerHandoff();
+    const bool bPassed = Access::Respond(Client.Get(), 200, Window.Status(Control, true)) &&
+        Access::Respond(Client.Get(), 200, Body) && CheckScoutBravery(Test, Control, Client.Get(), Attempts, Window, false, bRefusal);
+    Client->Shutdown();
+    return bPassed;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutBravery495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutBravery495", CreationFlags)
+bool FLiveCoreScoutBravery495Test::RunTest(const FString&)
+{
+    return RunScoutBravery(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutBraveryRefusal495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutBraveryRefusal495", CreationFlags)
+bool FLiveCoreScoutBraveryRefusal495Test::RunTest(const FString&)
+{
+    return RunScoutBravery(*this, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutBraveryAfterCleanup495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutBraveryAfterCleanup495", CreationFlags)
+bool FLiveCoreScoutBraveryAfterCleanup495Test::RunTest(const FString&)
+{
+    return RunScoutRepeat(*this, EScoutRepeat::Wounded, 1) && RunScoutRepeat(*this, EScoutRepeat::Wounded, 2);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutRepeatDirect495Test,
@@ -15603,6 +15917,17 @@ static bool CheckScoutCoherencyReopen(FAutomationTestBase& Test, const Profile49
     }
     Client->Shutdown();
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutBraveryReopen495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutBraveryReopen495", CreationFlags)
+bool FLiveCoreScoutBraveryReopen495Test::RunTest(const FString&)
+{
+    using V = ELiveCoreDecisionPresentation;
+    Profile495Tests::FScoutEnd After{9, V::ScoutMovementPending};
+    After.Shock = true;
+    return CheckScoutCoherencyReopen(*this, {6, V::ScoutBraveryPending}) &&
+        CheckScoutCoherencyReopen(*this, {9, V::ScoutBraveryPending}) && CheckScoutCoherencyReopen(*this, After);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutCoherencyReopen495Test,
