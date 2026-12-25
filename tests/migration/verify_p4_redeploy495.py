@@ -3910,6 +3910,8 @@ def return_rifle_history(session, old, row, seen, groups, player, number, remain
         require(following is None, "unexpected choice after the last return rifle")
         following = return_volley_boundary(take, unique, turn, row, groups)
     elif following["decision_type"] == REPLACE_TARGET:
+        require(any(item["remaining"] == 0 for item in outcomes["allocations"]),
+                "return replacement without a new casualty")
         outcomes["replacement"] = return_replacement(following, issued, result, old["return_pools"], groups[DEEP])
     elif remaining == 1:
         require("hit_view" in row, "missing automatic return hit")

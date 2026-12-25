@@ -364,7 +364,8 @@ class PairReturnVolley495(unittest.TestCase):
         for deep, mode in ORDERS:
             for number, alternative in ((1, False), (2, True), (3, False)):
                 with self.subTest(deep=deep, number=number):
-                    specs = (INJURY, INJURY, EMPTY) if number == 2 else (INJURY, INJURY, PASS, EMPTY)
+                    specs = {1: (LOSS, EMPTY, EMPTY, EMPTY), 2: (INJURY, INJURY, EMPTY),
+                             3: (INJURY, INJURY, LOSS, EMPTY)}[number]
                     self.stage(deep, specs, replace=(number, alternative))
                     stop = self.verify(mode)
                     self.assertEqual((stop["kind"], stop["actor"], stop["cp"], stop["phase"], len(stop["volley"])),
@@ -372,6 +373,14 @@ class PairReturnVolley495(unittest.TestCase):
                     self.assertEqual(bool(stop["outcomes"]["replacement"]["alternative"]), alternative)
                     self.assertNotIn("automatic", stop["outcomes"])
                     self.assertEqual(self.index, 14 + number)
+
+    def test_replacement_requires_a_new_casualty_from_the_current_rifle(self):
+        for deep, mode in ORDERS:
+            # A wound alone, or a casualty on an earlier rifle, is insufficient.
+            for number in (1, 3):
+                self.stage(deep, DEFAULT, replace=(number, False))
+                with self.assertRaisesRegex(SystemExit, "without a new casualty"):
+                    self.verify(mode)
 
     def test_first_rifle_mode_unchanged_and_route_mismatch_stops_before_play(self):
         self.stage()
@@ -435,7 +444,7 @@ class PairReturnVolley495(unittest.TestCase):
                     patch.dict(delta["events"][-1], payload=probe.fresh.decision(stale)), \
                     self.assertRaisesRegex(SystemExit, "replacement pool"):
                 self.verify()
-        self.stage(replace=(3, True))
+        self.stage(specs=(INJURY, INJURY, LOSS, EMPTY), replace=(3, True))
         for viewer in (A, B):
             _, data, delta = self.pages[viewer][-1]
             pending = data["projection"]["pending_decision"]
@@ -564,7 +573,7 @@ class PairReturnVolley495(unittest.TestCase):
             (True, (LOSS,) * 3, {}, "A's Insane Bravery in round-two Command", 3),
             (False, DEFAULT, dict(broken=True), "A's coherency choice in B's Fight phase", 2),
             (True, DEFAULT, dict(replace=(2, True)), "B's read-only target replacement", 2),
-            (False, DEFAULT, dict(replace=(3, False)), "B's read-only target replacement", 2),
+            (False, (INJURY, INJURY, LOSS, EMPTY), dict(replace=(3, False)), "B's read-only target replacement", 2),
         ):
             self.stage(deep, specs, **options)
             with redirect_stdout(io.StringIO()) as output:

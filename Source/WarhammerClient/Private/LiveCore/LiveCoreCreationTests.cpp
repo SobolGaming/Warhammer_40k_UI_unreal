@@ -14301,7 +14301,7 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
 enum class EScoutArrivalTest
 {
     Ingress, Direct, Retry, Turn, TurnRetry, Finish, ReturnShot, NoAttacks, ReturnSkip, ReturnDeclare, ReturnSingle, ReturnGroup,
-    ReturnRifle, ReturnMiss, ReturnReplace, ReturnVolley, ReturnWipe, ReturnBreak, ReturnBravery, ReturnLaterReplace
+    ReturnRifle, ReturnMiss, ReturnReplace, ReturnRefusal, ReturnVolley, ReturnWipe, ReturnBreak, ReturnBravery, ReturnLaterReplace
 };
 
 // Synthetic outcomes exercise the same finite submissions as the first
@@ -14544,6 +14544,16 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
             bGroup ? TEXT("attack-group:") + FString::ChrN(16, static_cast<TCHAR>(TEXT('1') + Step.Pool())) : FString(KeepHit);
         const auto Offer = State.OpeningButtonOffer();
         if (!Offer || !State.HasAvailableOption(Pick)) { return false; }
+        // Run separate games for a rejection of B's first hit and A's first save.
+        // A bound refusal ends this attempt. Only an ambiguous reply can be reconciled.
+        if (Scenario == EScoutArrivalTest::ReturnRefusal && (Count == 5 || !bActorB))
+        {
+            return Test.TestTrue(TEXT("Reject the acting player's return die without replay"),
+                (Count == 5 ? bActorB && State.OpeningScoutHit : Count == 3 && !bActorB && State.OpeningScoutSave) &&
+                !bChoosing && !bGroup && Pick == KeepHit && State.OpeningScoutAttack == 1 &&
+                CheckOpeningRefusal(Test, Client, Control, Attempts, bActorB,
+                    static_cast<int32>(State.ProjectionRevision), *Pick, TEXT("Shooting")));
+        }
         const auto Good = State;
         Attempts.Reset();
         Client.SubmitOption(Pick);
@@ -14682,6 +14692,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
     for (const auto* Pick : {KeepHit, ReplacementDecline, EndShooting, MoveScouts, TEXT("target:army-alpha:deep-strike-unit")})
     { Client.SubmitOption(Pick); }
     if (!Attempts.IsEmpty()) { return false; }
+    if (Scenario == EScoutArrivalTest::ReturnRefusal) { return false; }
     if (!bSeries && Scenario != EScoutArrivalTest::ReturnReplace)
     {
         return Test.TestTrue(TEXT("Only B can continue from the first group"),
@@ -14706,6 +14717,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
     {
         if ((Stop == EScoutArrivalTest::ReturnMiss && Damage != 1 && Damage != 5) ||
             (Stop == EScoutArrivalTest::ReturnReplace && Damage != 1)) { continue; }
+        if (Stop == EScoutArrivalTest::ReturnRefusal && Damage != 0 && Damage != 1) { continue; }
         if (Stop == EScoutArrivalTest::ReturnSingle && Damage != 5) { continue; }
         if (Stop == EScoutArrivalTest::ReturnBreak && Damage != 1) { continue; }
         if ((Stop == EScoutArrivalTest::ReturnWipe || Stop == EScoutArrivalTest::ReturnBravery ||
@@ -14721,7 +14733,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
         const FScoutEnd Action{Damage, Unit.Stop, false, EHold::ScoutAction};
         const FScoutEnd Reaction{Damage, Unit.Stop, false, EHold::Overwatch};
         const bool bResolve = Stop == EScoutArrivalTest::ReturnRifle || Stop == EScoutArrivalTest::ReturnMiss ||
-            Stop == EScoutArrivalTest::ReturnReplace || Stop >= EScoutArrivalTest::ReturnVolley;
+            Stop == EScoutArrivalTest::ReturnReplace || Stop >= EScoutArrivalTest::ReturnRefusal;
         const bool bChooseGroup = Stop == EScoutArrivalTest::ReturnGroup || bResolve;
         const bool bReturn = bChooseGroup || Stop == EScoutArrivalTest::ReturnShot || Stop == EScoutArrivalTest::NoAttacks ||
             Stop == EScoutArrivalTest::ReturnSkip || Stop == EScoutArrivalTest::ReturnDeclare || Stop == EScoutArrivalTest::ReturnSingle;
@@ -14978,6 +14990,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnRifle495Test,
 bool FLiveCoreScoutReturnRifle495Test::RunTest(const FString&)
 {
     return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnRifle);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnRefusal495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutReturnRefusal495", CreationFlags)
+bool FLiveCoreScoutReturnRefusal495Test::RunTest(const FString&)
+{
+    return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnRefusal);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnMiss495Test,
