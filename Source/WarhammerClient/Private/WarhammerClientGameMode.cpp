@@ -3141,7 +3141,7 @@ public:
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
             // Protect the first pass button after placement and the other finite controls below.
             if (State().RedeployOffer || State().PrebattleOffer || State().FixedMovementOffer || State().FixedShootingOffer ||
-                State().OpeningDrawOffer || State().OpeningKeepOffer ||
+                State().ScoutCoherencyOffer || State().OpeningDrawOffer || State().OpeningKeepOffer ||
                 State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) ||

@@ -88,6 +88,11 @@ def batch(viewer, deep, pool, attacks, faces, issued, revision, number, alive, i
     return events
 
 
+def allocation_order(alive, chosen, deep):
+    order = alive[1:] + alive[:1] if not chosen else alive[2:] + alive[:2]
+    return order, -1 if deep != bool(chosen) else 0
+
+
 def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_choice):
     meta, data, delta = deepcopy(previous)
     view = data["projection"]
@@ -125,12 +130,11 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
         body = prior.saves.allocation(events, state, index, alive)
         body["allocation_context"].update(alive_model_ids=alive, wounded_model_ids=injured,
                                           already_allocated_model_ids=alive if n or allocated else [])
-        order = alive[1:] + alive[:1] if not chosen else alive[2:] + alive[:2]
+        order, pos = allocation_order(alive, chosen, deep)
         forced = injured or (alive if len(alive) == 1 else [])
         if forced:
             model, = forced
         else:
-            pos = -1 if deep != bool(chosen) else 0
             if wrong_choice == (number, chosen):
                 pos = -1 - pos
             model = order[pos]

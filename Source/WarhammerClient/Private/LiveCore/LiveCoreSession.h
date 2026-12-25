@@ -1191,6 +1191,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOpeningOffer> PrebattleOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedMovementOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> FixedShootingOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> ScoutCoherencyOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningDrawOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningKeepOffer;
     bool bOpeningDeployment = false; // Also retire public tokens while a 49.5 opening read is pending.
@@ -1313,6 +1314,7 @@ struct FLiveCoreState
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
+        if (ScoutCoherencyOffer) { return ScoutCoherencyOffer; }
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
             HasOpeningReturnType() || HasOpeningReturnGroups() || HasOpeningDeepType() ?
