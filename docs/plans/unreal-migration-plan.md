@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 856, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 857, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-repeat-495.md#dedicated-setup-tests). Report the actual rolls. If either game issues fewer than two casualty requests, record its repeat behavior as untested. Identify synthetic-only outcomes.
-- [ ] **P5-SCOUT-REPEAT495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use the first rifle groups, prefer the fifth defender and keep the dice. Skip Deep Strike. For each coherency request prefer the first Scout other than the third at (2.8, 12.2). Verify both histories and the next unanswered decision.
-- [ ] **P5-SCOUT-REPEAT495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v2--last-rifle-group). Use the last groups with the same defender preference. Skip Deep Strike. Repeat the V1 casualty preference until the next phase. Verify the board, refresh and both handoffs and leave the next decision unanswered.
+- [x] **P5-SCOUT-REPEAT495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use the first rifle groups, prefer the fifth defender and keep the dice. Skip Deep Strike. For each coherency request prefer the first Scout other than the third at (2.8, 12.2). Verify both histories and the next unanswered decision.
+- [x] **P5-SCOUT-REPEAT495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v2--last-rifle-group). Use the last groups with the same defender preference. Skip Deep Strike. Repeat the V1 casualty preference until the next phase. Verify the board, refresh and both handoffs and leave the next decision unanswered.
 
 Codex verifies both packaged games on Windows x64 with two Fixed players and a fresh 49.5.0 host per game. Start the history checks before selecting any rifle group. Both graphical checks block this PR. Use one window for up to 30 minutes at a time. Record UTC, revision, build, results, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Insane Bravery, paid reactions, repeated casualties after Deep Strike shoots and native Linux testing remain open.
 
@@ -39,6 +39,16 @@ The whole Windows x64 Development package has 50 files and 1,020,630,790 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutrepeat495\eeb2082\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-REPEAT495-V1 and P5-SCOUT-REPEAT495-V2 passed](evidence/2026-12-25-p5scoutrepeat495-visible.json) using Computer Use from 2026-12-25 21:27:53 to 2026-12-25 21:57:13 UTC. Codex launched the Windows x64 copy built from `eeb2082` at checkpoint `9d4eee6` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification.
+
+V1 passed after the user dismissed Windows Security. A chose the first displayed rifle four times and Core selected the last. Hits were 5/3, 3/4, 4/2, 2/5 and 3/1. Wounds were 1/1, 2/3, 3, 2 (attack two) and 1. No saves, allocations or losses. A skipped only Deep Strike. Both histories verified all five defenders at B’s unanswered Movement choice with 13 placed, one reserve, four Fixed cards, 2 CP and 0 VP each. No live coherency selection in V1.
+
+V2 passed. A chose the last displayed rifle four times and Core selected the last. Hits were 5/1, 2/1, 1/4, 2/2 and 6/4. Wounds were 3 on rifle one, 4 on rifle three’s second attack and 2/1 on rifle five. B assigned armour 3 to (2.8, 15.2), leaving one wound. A skipped only Deep Strike. Both histories confirmed all five Scouts survived, 13 placed, one reserve, four Fixed cards, 2 CP and 0 VP each at B’s unanswered Movement choice. Neither packaged run exercised the repeat casualty controls. Both live Editor runs exercised three consecutive choices.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 116 screenshots. No owner retest is required.
 
 ## P5-RETURN-VOLLEY495 — Resolve B’s Scout volley through Core’s next decision
 
