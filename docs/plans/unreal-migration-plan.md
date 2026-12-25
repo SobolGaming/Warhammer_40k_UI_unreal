@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 858, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 859, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Only after the verified volley and any required coherency removals, offer B a free decline when Core issues Insane Bravery. Bind the current player, phase, window, roster, points and catalog. Preserve the exact issued request, aliases and command. Reject duplicate violation codes for the same model and report losses to Shooting separately from coherency removals. Keep fresh opens and A read-only.
-- [ ] Require review and confirmation for the decline. Discard stale reviews, reconcile ambiguous results against the original command, and verify the automatic Battle-shock outcome in each history. Show the public result and stop before B chooses a unit. Preserve positions, wounds, removals, one reserve, four Fixed missions and 2 CP and 0 VP each.
-- [ ] Cover pass and failure, changed evidence, stale or wrong viewer, no offer, uncertain completion, refresh and private handoff. Keep earlier routes including B’s direct Movement choice when Core issued no interruption.
+- [x] Only after the verified volley and any required coherency removals, offer B a free decline when Core issues Insane Bravery. Bind the current player, phase, window, roster, points and catalog. Preserve the exact issued request, aliases and command. Reject duplicate violation codes for the same model and report losses to Shooting separately from coherency removals. Keep fresh opens and A read-only.
+- [x] Require review and confirmation for the decline. Discard stale reviews, reconcile ambiguous results against the original command, and verify the automatic Battle-shock outcome in each history. Show the public result and stop before B chooses a unit. Preserve positions, wounds, removals, one reserve, four Fixed missions and 2 CP and 0 VP each.
+- [x] Cover pass and failure, changed evidence, stale or wrong viewer, no offer, uncertain completion, refresh and private handoff. Keep earlier routes including B’s direct Movement choice when Core issued no interruption.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-bravery-495.md#dedicated-setup-tests). Report the actual rolls. If Core issues no Insane Bravery offer, report that limitation. Identify synthetic-only outcomes.
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-bravery-495.md#dedicated-setup-tests). Report the actual rolls. If Core issues no Insane Bravery offer, report that limitation. Identify synthetic-only outcomes.
 - [ ] **P5-SCOUT-BRAVERY495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-scout-bravery-495.md#p5-scout-bravery495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use the first rifle groups, prefer the fifth defender and keep the dice. Skip Deep Strike. For each coherency request prefer the first Scout other than the third at (2.8, 12.2). If B can decline Insane Bravery, cancel review, then review and confirm the free decline. Verify both histories, the Battle-shock result and B’s unanswered Movement choice.
 - [ ] **P5-SCOUT-BRAVERY495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-bravery-495.md#p5-scout-bravery495-v2--last-rifle-group). Use the last groups with the same defender preference. Skip Deep Strike. Repeat the V1 casualty preference until the next phase. Hand off during review of any Insane Bravery offer. Verify privacy, review again and confirm as B. Check both histories and the next Movement choice without answering.
 
 Codex verifies both packaged games on Windows x64 with two Fixed players and a fresh 49.5.0 host per game. Start the history checks before selecting any rifle group. Both graphical checks block this PR. Use one window for up to 30 minutes at a time. Record UTC, revision, build, results, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 for two Fixed players. Paid Insane Bravery, A’s corresponding decision, continuing after a Battle-shock test and native Linux execution remain open.
+
+### Windows verification
+
+[PR #236](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/236) uses runtime `abc13bc12c0f2e478973d083dc1c146ca949ca26` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Both Fixed games went straight to B’s unanswered Movement choice with all five defenders at full health, 13 models placed, one reserve, 2 CP and 0 VP each. The Scouts-first game had ten hit rolls, five wound rolls, two saves and two defender choices. The Deep Strike-first game had ten hit rolls, three wound rolls, one save and one defender choice. The Editor summaries count the dice without recording individual faces. Neither run produced coherency losses or an Insane Bravery request. At this checkpoint the decline and both Battle-shock outcomes have only synthetic coverage. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A ended Shooting by skipping only Deep Strike. Both histories preserved B’s surviving Scouts, one reserve and 0 VP each. Codex verified [all 2603 automated checks and both independent reviews](evidence/2026-12-25-p5scoutbravery495-native.json) on 2026-12-25 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,020,772,102 bytes. The executable SHA-256 is `017056324f03956072ff63b2fb66958a197404a6ef0827c75e99cd184428e49d`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-bravery-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scoutbravery495\abc13bc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-REPEAT495 — Choose a Scout for each issued coherency request
 
