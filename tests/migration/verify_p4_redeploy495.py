@@ -210,6 +210,12 @@ Shooting. Only at the twelfth prompt choose Normal Shooting as B. Press
 Enter with B's declaration or A's round-two Movement request unanswered.
 Leave any other intervening request unanswered. Never declare a return shot.
 
+For P5-RETURN-DECLARE495 use --verify-pair-return-declare-scout-first or
+--verify-pair-return-declare-deep-first instead. Follow the same twelve
+prompts. Wait for the thirteenth prompt before selecting every eligible
+rifle against A's Scouts as B. Review and confirm once. Press Enter with
+B's weapon group choice unanswered. Leave any other request unanswered.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -380,6 +386,10 @@ PAIR_A_OVERWATCH_STOPS = {
 PAIR_RETURN_STOPS = {
     "--verify-pair-return-scout-first": PAIR_A_OVERWATCH_STOPS["--verify-pair-a-overwatch-scout-first"],
     "--verify-pair-return-deep-first": PAIR_A_OVERWATCH_STOPS["--verify-pair-a-overwatch-deep-first"],
+}
+PAIR_RETURN_DECLARE_STOPS = {
+    "--verify-pair-return-declare-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
+    "--verify-pair-return-declare-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
 }
 AFTER_RETURN = (DECLARE, UNIT)
 PAIR_B_END_STOPS = {
@@ -2054,7 +2064,7 @@ def pair_end_offer(meta, view, owner, kind, *, scouts_complete=False, keep_wound
             living = {**groups, SCOUT[B]: row["survivors"]}
             movement_offer(request, meta["game_id"], living, 4, [], owner=owner, battle_round=view["battle_round"])
     elif kind in (GROUP, HIT_OFFER, ALLOCATE_MODEL):
-        actor = B if kind == ALLOCATE_MODEL or (keep_wounds and kind == HIT_OFFER) else A
+        actor = owner if kind == GROUP else B if kind == ALLOCATE_MODEL or keep_wounds else A
         require(view["pending_proposal"] is None and request["actor_id"] == actor and request["decision_type"] == kind,
                 "wrong finite Scout decision")
     elif kind == SHOOTING_TYPE:
@@ -2081,7 +2091,9 @@ def pair_end_offer(meta, view, owner, kind, *, scouts_complete=False, keep_wound
                        scouts_complete=scouts_complete)
     ids = [option["option_id"] for option in request["options"]]
     if kind in (GROUP, DECLARE):
-        group_interaction(pending["interaction"], ids, declaration=kind == DECLARE)
+        # The declaration selects its shooter. Group selection focuses the declared target.
+        selected = SCOUT[A] if kind == GROUP and owner == B else SCOUT[B]
+        group_interaction(pending["interaction"], ids, selected, declaration=kind == DECLARE)
     elif kind in (SHOOTING_TYPE, ACTION):
         shooter = DEEP if owner == A else SCOUT[B]
         selected = [shooter if kind == SHOOTING_TYPE else request["payload"]["unit_instance_id"]]
@@ -2096,7 +2108,7 @@ def pair_end_offer(meta, view, owner, kind, *, scouts_complete=False, keep_wound
     interaction = dict(request_id=key, selected_or_acting_entity_ids=[], measurement_overlays=[], path_overlays=[],
                        legal_candidate_refs=[dict(reference_kind="decision_option", reference_id=i) for i in ids])
     if kind in (GROUP, DECLARE):
-        interaction.update(selected_or_acting_entity_ids=[SCOUT[B]], legal_candidate_refs=[])
+        interaction.update(selected_or_acting_entity_ids=[selected], legal_candidate_refs=[])
     elif kind in (SHOOTING_TYPE, ACTION):
         interaction.update(selected_or_acting_entity_ids=selected, legal_candidate_refs=[])
     elif kind == HIT_OFFER:
@@ -2236,6 +2248,11 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                 and pending.get("actor_id") == next_owner,
                 "P5-SCOUT-TURN495 incomplete. Leave the unexpected request unanswered." if next_owner == B else
                 "P5-B-END495 incomplete. Leave the unexpected request unanswered.")
+    returning = allocating and kind == GROUP and turn["active_player_id"] == B
+    if returning:
+        pending = view["pending_decision"]
+        require(isinstance(pending, dict) and pending.get("decision_type") == GROUP and pending.get("actor_id") == B,
+                "P5-RETURN-DECLARE495 incomplete. Leave the unexpected request unanswered.")
     if allocating and not terminal:
         check_scout_target(view["pending_decision"])
     after_saves = kind == AFTER_SCOUT_SAVES
@@ -2287,7 +2304,8 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     if terminal:
         row["result"] = terminal_result(meta, view)
     else:
-        if ending or kind in (SHOOTING_TYPE, DECLARE) or (allocating and kind in (ACTION, REACTION)) or after_decline:
+        if (ending or returning or kind in (SHOOTING_TYPE, DECLARE) or after_decline
+                or allocating and kind in (ACTION, REACTION)):
             require(row["wounds"] == old["wounds"], "changed Scout wounds after the last rifle")
         row["request"] = pair_end_offer(meta, view, owner, kind, scouts_complete=scouts_complete,
                                         keep_wounds=keep_wounds, ending=(row, groups) if ending else None)
@@ -2371,7 +2389,7 @@ def rifle_checks():
     return SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("prepare_p5_normal_squad494.py"))))
 
 
-def group_interaction(interaction, ids, *, declaration=False):
+def group_interaction(interaction, ids, selected, *, declaration=False):
     kind = "weapon_allocation_matrix"
     inputs = ["weapon_allocations", "target_allocations"]
     entities = ["attacking_model", "weapon_instance", "target_unit"] if declaration else ["weapon_group"]
@@ -2387,7 +2405,7 @@ def group_interaction(interaction, ids, *, declaration=False):
                    proposal_schema_ref=schema, display_label="Submit Allocations")
     expected = dict(schema_version="interaction-descriptor-v2-variants", interaction_kind=kind,
                     required_inputs=inputs, submission_kind=submission, proposal_kind=proposal, constraints=limits,
-                    selected_entity_ids=[SCOUT[B]], submission_variants=[variant],
+                    selected_entity_ids=[selected], submission_variants=[variant],
                     display_hints=dict(confirm_label="Submit Allocations", decline_label=None))
     require(digest(interaction) == digest(expected), "wrong declaration interaction" if declaration else
             "wrong finite weapon group interaction")
@@ -2425,12 +2443,14 @@ def rifle_inventory(proposal, groups):
     return shots
 
 
-def rifle_groups(issued, context, shots, pools):
+def rifle_groups(issued, context, shots, pools, *, target=SCOUT[B]):
     squad = rifle_checks()
     ids = [o["option_id"] for o in issued["options"]]
     groups = issued["payload"]["group_ids"]
-    expected = dict(context, submission_kind=GROUP, target_unit_instance_id=SCOUT[B], group_ids=groups)
-    require(isinstance(groups, list) and len(ids) == len(set(ids)) == len(groups) == 5 and set(ids) == set(groups)
+    expected = dict(context, submission_kind=GROUP, target_unit_instance_id=target, group_ids=groups)
+    count = len(shots)
+    require(isinstance(groups, list) and len(ids) == len(set(ids)) == len(groups) == count == len(pools)
+            and 2 <= count <= 5 and set(ids) == set(groups)
             and all(key.strip() for key in ids) and digest(issued["payload"]) == digest(expected),
             "wrong weapon group inventory or sequence")
     observed = {}
@@ -2439,14 +2459,14 @@ def rifle_groups(issued, context, shots, pools):
         group = option["payload"]["gathered_group"]
         indices = group["pool_indices"]
         require(isinstance(indices, list) and len(indices) == 1 and type(indices[0]) is int
-                and 0 <= indices[0] < 5 and indices[0] not in observed, "missing or repeated rifle pool")
+                and 0 <= indices[0] < count and indices[0] not in observed, "missing or repeated rifle pool")
         index = indices[0]
         pool = pools[index]
         signature = squad.signature(pool)
-        expected_group = dict(group_id=key, target_unit_instance_id=SCOUT[B], target_has_character=False,
+        expected_group = dict(group_id=key, target_unit_instance_id=target, target_has_character=False,
                               pool_indices=[index], total_attacks=2, signature=signature,
                               contributions=[squad.snap.contribution(shots[index], index)])
-        selection = dict(sequence_id=context["sequence_id"], submission_kind=GROUP, target_unit_instance_id=SCOUT[B],
+        selection = dict(sequence_id=context["sequence_id"], submission_kind=GROUP, target_unit_instance_id=target,
                          gathered_group=expected_group)
         require(digest(option) == digest(dict(option_id=key, label=key, payload=selection)),
                 "wrong rifle group or contribution")
@@ -3269,6 +3289,12 @@ def verify_pair_return(saved, mode):
     return verify_scout_rifles(saved, *PAIR_RETURN_STOPS[mode], automatic=True, complete=True, finish="return")
 
 
+def verify_pair_return_declare(saved, mode):
+    require(mode in PAIR_RETURN_DECLARE_STOPS, "wrong return declaration mode")
+    return verify_scout_rifles(saved, *PAIR_RETURN_DECLARE_STOPS[mode], automatic=True, complete=True,
+                               finish="return_declare")
+
+
 def verify_pair_b_end(saved, mode):
     require(mode in PAIR_B_END_STOPS, "wrong B End Shooting mode")
     return verify_scout_rifles(saved, *PAIR_B_END_STOPS[mode], automatic=True, complete=True, finish="b_end")
@@ -3415,7 +3441,27 @@ def scout_end_checkpoint(session, checkpoints, anchors, first, *, deep, continua
     return stop
 
 
-def return_targets(proposal, groups, survivors):
+def return_sight(witness, contexts, legal):
+    fingerprint = witness.get("context_fingerprint")
+    require(isinstance(fingerprint, str) and re.fullmatch(fresh.SHA, fingerprint)
+            and fingerprint not in contexts and bool(witness["visible_model_ids"]) == legal
+            and all(fields(r["evidence"], dict(model_visible=r["model_visible"],
+                    model_fully_visible=r["model_fully_visible"])) for r in witness["model_records"]),
+            "inconsistent return sight evidence")
+    contexts.add(fingerprint)
+    if "rng_compatibility_projection" in witness:
+        projection = witness["rng_compatibility_projection"]
+        pairs = projection["pairs"]
+        require(len(witness) == 11 and len(projection) == 3 and projection["version"] == "unchanged-scalar-los-rng:1"
+                and re.fullmatch(fresh.SHA, projection["context_fingerprint"]) and isinstance(pairs, list)
+                and [p["target_model_id"] for p in pairs] == witness["target_model_ids"]
+                and all(len(p) == 2 and re.fullmatch(fresh.SHA, p["input_fingerprint"]) for p in pairs),
+                "wrong return sight projection")
+    else:
+        require(len(witness) == 10, "wrong return sight fields")
+
+
+def return_targets(proposal, groups, survivors, *, declare=False):
     # Both placed enemies occur for every copy, even when a row is illegal.
     # Only Core supplies eligibility. Do not derive it from board distances.
     targets = sorted((SCOUT[A], DEEP))
@@ -3430,6 +3476,7 @@ def return_targets(proposal, groups, survivors):
             "missing, duplicate or foreign return target")
     snap = rifle_checks().snap
     evidence = {}
+    contexts = set()
     counts = dict.fromkeys(targets, 0)
     for weapon in weapons:
         model, key, profile = weapon["model_instance_id"], weapon["weapon_instance_id"], weapon["weapon_profile"]
@@ -3438,6 +3485,10 @@ def return_targets(proposal, groups, survivors):
         expected = dict(profile_id=snap.RIFLE, attack_profile=dict(fixed_attacks=2, dice_expression=None),
                         range_profile=dict(kind="distance", distance_inches=24))
         require(key.strip() and matches(weapon, rifle) and fields(profile, expected), "wrong surviving Scout rifle")
+        if declare:
+            require(re.fullmatch("weapon-instance:" + fresh.SHA, key) and profile.get("name") == "Core bolt rifle"
+                    and re.fullmatch(r"los:[0-9a-f]{16}", proposal["visibility_cache_key"])
+                    and digest(profile) == digest(weapons[0]["weapon_profile"]), "inconsistent return rifle profile")
         profiles = [dict(target_unit_instance_id=t, weapon_profile=profile) for t in targets]
         binding = dict(source_request_id=proposal["request_id"], weapon_instance_id=key, target_profiles=profiles)
         for target in targets:
@@ -3463,26 +3514,127 @@ def return_targets(proposal, groups, survivors):
                 counts[target] += 1
             else:
                 require(candidate["shooting_types"] == [] and visible == rules == []
-                        and code in ("out_of_range", "not_visible", "outside_detection_range")
+                        and code in ("out_of_range", "not_visible")
                         and isinstance(candidate["message"], str) and candidate["message"].strip()
                         and bool(ranged) == (code != "out_of_range"), "wrong excluded return assignment")
             witness = candidate["line_of_sight_witness"]
-            if witness is None:
-                require(not legal and candidate["observer_model_id"] is None, "missing return sight evidence")
+            if declare:
+                require(digest(candidate["weapon_ability_selection_context"]) == digest(binding),
+                        "changed return weapon binding")
+            # Only out-of-range exclusions omit the observer and witness.
+            # Both the summary and the editor require consistent model evidence.
+            if code == "out_of_range":
+                require(witness is None and candidate["observer_model_id"] is None, "unexpected return sight evidence")
             else:
-                require((legal or code == "not_visible") and candidate["observer_model_id"] == model,
-                        "wrong return observer")
+                require(isinstance(witness, dict) and candidate["observer_model_id"] == model,
+                        "missing return sight evidence or wrong return observer")
+                return_sight(witness, contexts, legal)
                 # Visibility and range can be witnessed by different models in this unit.
                 snap.sight(proposal, model, candidate, groups[target], (len(visible), len(ranged)),
-                           visible=legal or bool(witness["visible_model_ids"]))
+                           visible=legal)
             # Compare by public bearer and target, independent of copy IDs and row order.
             evidence[model, target] = dict(legal=legal, reason=code, visible=sorted(visible),
                                            ranged=sorted(ranged), rules=rules, profile=profile)
+            if declare and witness is not None:
+                evidence[model, target].update(sight=witness["context_fingerprint"],
+                                               seen=sorted(witness["visible_model_ids"]),
+                                               full=sorted(witness["fully_visible_model_ids"]))
     require(any(counts.values()), "declaration without a legal Normal assignment")
     return counts, evidence
 
 
-def return_checkpoints(session, checkpoints, anchors, first):
+def return_rifles(proposal):
+    # The full matrix has been checked. Compact the eligible Scout pairs in
+    # issued weapon order, even when Deep Strike is also legal on the same copy.
+    candidates = {(c["weapon_instance_id"], c["target_unit_instance_id"]): c for c in proposal["target_candidates"]}
+    rifles = {}
+    for weapon in proposal["available_weapons"]:
+        key, model = weapon["weapon_instance_id"], weapon["model_instance_id"]
+        candidate = candidates[key, SCOUT[A]]
+        if not candidate["is_legal"]:
+            continue
+        shot = dict(weapon_instance_id=key, attacker_model_instance_id=model, wargear_id=weapon["wargear_id"],
+                    weapon_profile_id=weapon["weapon_profile_id"], target_unit_instance_id=SCOUT[A],
+                    shooting_type="normal", selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None,
+                    firing_deck_source_model_instance_id=None)
+        fields = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier", "targeting_rule_ids")
+        pool = dict(shot, **{k: candidate[k] for k in fields}, attacks=2, weapon_profile=weapon["weapon_profile"],
+                    weapon_selection_context=candidate["weapon_ability_selection_context"])
+        rifles[model] = shot, pool
+    return rifles
+
+
+def return_declaration(take, unique, old, order):
+    # Compare each viewer's own issued copy and aliases in the public bearer
+    # order of B's submission. The declaration request was consumed on page 12.
+    request = old["request"]
+    proposal = request["payload"]["proposal_request"]
+    rifles = old["return_rifles"]
+    require(set(rifles) == set(order), "different eligible return rifles")
+    shots = [rifles[model][0] for model in order]
+    pools = [rifles[model][1] for model in order]
+    record = take("decision_recorded")
+    unique(record["record_id"], "record")
+    unique(record["result"]["result_id"], "result")
+    ids = dict(request_id=request["request_id"], result_id=record["result"]["result_id"])
+    keys = ("proposal_kind", "battle_round", "unit_instance_id", "source_decision_request_id",
+            "source_decision_result_id", "visibility_cache_key")
+    body = dict({k: proposal[k] for k in keys}, proposal_request_id=request["request_id"], player_id=B,
+                firing_deck_selection=None, declarations=shots)
+    result = dict(ids, selected_option_id=fresh.SUBMIT, actor_id=B, decision_type=DECLARE, payload=body)
+    require(digest(record) == digest(dict(record_id=record["record_id"], request=request, result=result)),
+            "wrong B declaration, target or issued rifle order")
+    unit = dict(ids, active_player_id=B, battle_round=1, phase="shooting", unit_instance_id=SCOUT[B])
+    accepted = dict(unit, game_id=proposal["game_id"], phase_body_status="declaration_accepted",
+                    proposal_request_id=request["request_id"], visibility_cache_key=body["visibility_cache_key"],
+                    ranged_attack_history_record=dict(unit, player_id=B), one_shot_weapon_use_records=[],
+                    ineligible_unit_instance_ids=[], attack_pools=pools)
+    require(digest(take("shooting_declaration_accepted")) == digest(accepted),
+            "wrong B attack history or accepted rifle pools")
+
+    choice = take("decision_requested")
+    resolve = rifle_checks().snap.RESOLVE
+    sequence = choice["payload"]["sequence_id"]
+    context = dict(game_id=proposal["game_id"], battle_round=1, phase="shooting", sequence_id=sequence,
+                   attacker_player_id=B, attacking_unit_instance_id=SCOUT[B])
+    payload = dict(context, submission_kind=resolve, target_unit_instance_ids=[SCOUT[A]])
+    selected = dict(sequence_id=sequence, submission_kind=resolve, target_unit_instance_id=SCOUT[A])
+    option = dict(option_id=choice["options"][0]["option_id"], label=SCOUT[A], payload=selected)
+    expected = dict(request_id=choice["request_id"], actor_id=B, decision_type=resolve,
+                    payload=payload, options=[option])
+    require(sequence.strip() and option["option_id"].strip() and digest(choice) == digest(expected),
+            "wrong automatic return target")
+    answer = finite_answer(take, unique, choice)
+    evidence = {k: answer[k] for k in ("request_id", "result_id", "decision_type", "selected_option_id")}
+    require(digest(take("attack_sequence_auto_selection_recorded")) == digest(evidence),
+            "wrong automatic return target evidence")
+    issued = take("decision_requested")
+    unique(issued["request_id"], "request")
+    return issued, rifle_groups(issued, context, shots, pools, target=SCOUT[A])
+
+
+def return_declaration_checkpoint(session, checkpoints, anchors, first, stop):
+    require(stop["kind"] == DECLARE and stop["scout_assignments"] >= 2,
+            "P5-RETURN-DECLARE495 incomplete. Leave the current request unanswered.")
+    order = list(checkpoints[B][0]["return_rifles"])
+    print(f"Both views checked. As B select all {len(order)} eligible rifles against A's Scouts only. "
+          "Review and confirm once. Press Enter with B's weapon group choice unanswered.", flush=True)
+    require(input() == "", "expected an empty line at the checkpoint")
+    observed = {}
+    for viewer in PLAYERS:
+        old, seen = checkpoints[viewer]
+        row, _ = rifle_snapshot(session, old, anchors[viewer], old["scope"], GROUP, first)
+        scout_survivors(row)
+        stream, take, unique = viewer_stream(session, old, row, (6,), seen=seen)
+        issued, groups = return_declaration(take, unique, old, order)
+        require(digest(issued) == digest(row["request"]) and next(stream, None) is None,
+                "wrong or answered B weapon group choice")
+        observed[viewer] = dict(groups=groups, wounds=row["wounds"], poses=row["poses"], cp=row["cp"])
+    require(matches(observed[A], observed[B]), "players disagree on B's return rifle groups")
+    return dict(stop, kind=GROUP)
+
+
+def return_checkpoints(session, checkpoints, anchors, first, *, declare=False):
     for selecting, choice in (
         (True, "As B select the surviving Scouts to shoot. Press Enter with Normal Shooting unanswered."),
         (False, "As B choose Normal Shooting. Press Enter with Core's next decision unanswered."),
@@ -3520,7 +3672,10 @@ def return_checkpoints(session, checkpoints, anchors, first):
                     unique(issued["request_id"], "request")
                 else:
                     issued = scout_declaration_request(take, unique, source, row, rifles=len(survivors), targets=2)
-                    counts, evidence = return_targets(issued["payload"]["proposal_request"], groups, survivors)
+                    proposal = issued["payload"]["proposal_request"]
+                    counts, evidence = return_targets(proposal, groups, survivors, declare=declare)
+                    if declare:
+                        row.update(return_rifles=return_rifles(proposal), scope=turn)
             require(digest(issued) == digest(pending) and next(stream, None) is None,
                     "wrong or answered decision after B's Shooting choice")
             stop = dict(owner=turn["active_player_id"], actor=pending["actor_id"], kind=pending["decision_type"],
@@ -3532,6 +3687,8 @@ def return_checkpoints(session, checkpoints, anchors, first):
                                     positions=row["turn"][-1]["rules_unit_memberships"], assignments=evidence)
             checkpoints[viewer] = row, seen
         require(matches(observed[A], observed[B]), "players disagree on B's return Shooting")
+    if declare:
+        return return_declaration_checkpoint(session, checkpoints, anchors, first, observed[A]["stop"])
     return observed[A]["stop"]
 
 
@@ -3721,7 +3878,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         shots.append(observed[A])
     continuing = finish in ("v1", "finish")
     continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495", "b_end": "P5-B-END495",
-                    "return": "P5-RETURN495",
+                    "return": "P5-RETURN495", "return_declare": "P5-RETURN-DECLARE495",
                     "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495",
                     "turn": "P5-SCOUT-TURN495", "v1": "P5-SCOUT-FINISH495", "finish": "P5-SCOUT-FINISH495"}.get(finish)
     deep = finish == "deep" or bool(continuation)
@@ -3730,12 +3887,13 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
     if finish:
         stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, continuation=continuation)
         if continuation:
-            stage = "turn" if continuing else "a_overwatch" if finish == "return" else finish
+            returning = finish in ("return", "return_declare")
+            stage = "turn" if continuing else "a_overwatch" if returning else finish
             stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish=stage,
-                                      continuing=continuing or finish == "return",
+                                      continuing=continuing or returning,
                                       retry=stage in ("arrival", "turn") and scout_arrival_retry(route))
-            if finish == "return":
-                stop = return_checkpoints(session, checkpoints, anchors, route[0])
+            if returning:
+                stop = return_checkpoints(session, checkpoints, anchors, route[0], declare=finish == "return_declare")
             elif continuing:
                 stop = scout_finish_checkpoints(session, checkpoints, anchors, route[0], short=finish == "v1")
         return shots, stop
@@ -4336,7 +4494,7 @@ def run(argv):
         after_rifles = {mode: (stops, verify_route) for stops, verify_route in (
             (PAIR_SCOUT_END_STOPS, verify_pair_scout_end), (PAIR_SCOUT_DEEP_STOPS, verify_pair_scout_deep),
             (PAIR_B_HOLD_STOPS, verify_pair_b_hold), (PAIR_A_OVERWATCH_STOPS, verify_pair_a_overwatch),
-            (PAIR_RETURN_STOPS, verify_pair_return),
+            (PAIR_RETURN_STOPS, verify_pair_return), (PAIR_RETURN_DECLARE_STOPS, verify_pair_return_declare),
             (PAIR_B_END_STOPS, verify_pair_b_end), (PAIR_SCOUT_ROUND_TWO_STOPS, verify_pair_scout_round_two),
             (PAIR_SCOUT_ARRIVAL_STOPS, verify_pair_scout_arrival), (PAIR_SCOUT_TURN_STOPS, verify_pair_scout_turn),
         ) for mode in stops}
@@ -4410,17 +4568,22 @@ def run(argv):
                         outcome = "Deep Strike completed Normal Shooting without attacks."
                         outcome += " A skipped no units." if b_ended else " No units skipped."
                     points = endpoint["cp"]
-                    if stops in (PAIR_B_HOLD_STOPS, PAIR_A_OVERWATCH_STOPS, PAIR_RETURN_STOPS) or b_ended:
+                    returning = stops in (PAIR_RETURN_STOPS, PAIR_RETURN_DECLARE_STOPS)
+                    if stops in (PAIR_B_HOLD_STOPS, PAIR_A_OVERWATCH_STOPS) or returning or b_ended:
                         outcome += (f" B selected {endpoint['survivors']} surviving Scouts and chose Remain Stationary. "
                                     "All wounds, positions and the reserve stayed unchanged.")
                         prompt = "A's Fire Overwatch"
-                        if stops in (PAIR_A_OVERWATCH_STOPS, PAIR_RETURN_STOPS) or b_ended:
+                        if stops is PAIR_A_OVERWATCH_STOPS or returning or b_ended:
                             outcome += " A declined Fire Overwatch once for free."
                             prompt = "B's choice between the surviving Scout unit and End Shooting"
-                        if stops is PAIR_RETURN_STOPS:
+                        if returning:
                             outcome += " B selected the surviving Scouts and chose Normal Shooting."
-                            if endpoint["kind"] == DECLARE:
-                                outcome += (f" The read-only target summary shows {endpoint['scout_assignments']} "
+                            if stops is PAIR_RETURN_DECLARE_STOPS:
+                                outcome += (f" B declared all {endpoint['scout_assignments']} eligible rifles against "
+                                            "A's Scouts. Core accepted the pools and selected A's Scouts automatically.")
+                                prompt = "B's weapon group choice"
+                            elif endpoint["kind"] == DECLARE:
+                                outcome += (f" Both histories confirm {endpoint['scout_assignments']} "
                                             f"legal rifle assignments against A's Scouts and "
                                             f"{endpoint['deep_assignments']} against Deep Strike.")
                                 prompt = "B's declaration"

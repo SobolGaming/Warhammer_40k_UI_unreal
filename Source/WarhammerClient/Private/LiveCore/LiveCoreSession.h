@@ -738,7 +738,7 @@ struct FLiveCoreShootingOffer
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
     bool bReserveShooter = false;
-    // Only the paired Fixed opening on 49.5.0 uses this five-rifle review.
+    // In the paired Fixed opening, review every eligible rifle against the opposing Scouts.
     bool bOpeningScoutDeclaration = false;
     TSharedPtr<const FLiveCoreScoutDelivery> Opening;
     using EInPhaseSquad = ELiveCoreInPhaseSquad;
@@ -746,7 +746,7 @@ struct FLiveCoreShootingOffer
     FString SnapGameId;
     FString SquadGameId;
     TArray<FLiveCoreShot> Weapons;
-    // Only B's second-round Normal reply can offer two eligible enemy units.
+    // Only B's second-round Normal reply can expose two targets in the editor.
     FString SecondTargetUnitId;
     struct FPlacedMember
     {
@@ -1040,6 +1040,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutShootingBPending,
     ReturnTypePending,
     ReturnDeclarationPending,
+    ReturnGroupsPending,
     ScoutShootingAPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
@@ -1356,7 +1357,7 @@ enum class EScoutStop : uint8
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
     SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
-    ReturnTypeB, ReturnDeclarationB,
+    ReturnTypeB, ReturnDeclarationB, ReturnGroupsB,
     // RoundTwoA is read-only on reopen or after Normal Shooting without attacks.
     RoundTwoA,
     // Only B's verified skip starts this sequence. A recorded rejection
@@ -1675,7 +1676,7 @@ private:
         uint64 ScoutArrivalFailures = 0;
         // A new alias alone cannot advance a waiting player on the repeated turns.
         FString WaitingFinishStep = {};
-        // Only the same waiting viewer can compare these with the later declaration.
+        // Only the same viewer can compare these with the later declaration.
         FString ReturnSelection = {}, ReturnResult = {};
     };
     TMap<FString, FMovementView> MovementViews;
