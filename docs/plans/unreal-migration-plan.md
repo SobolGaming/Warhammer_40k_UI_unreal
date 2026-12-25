@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 847, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 848, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-return-495.md#dedicated-setup-tests). Record the actual target evidence and any alternatives covered only by synthetic checks.
-- [ ] **P5-RETURN495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-return-495.md#p5-return495-v1--first-rifle-group). Select each first rifle, keep all dice and choose the first defender when prompted, then the last if asked again. Finish Deep Strike, hold B’s Scouts and decline A’s Overwatch for free. Select B’s Scouts, choose Normal Shooting and verify both histories and the read-only stop.
-- [ ] **P5-RETURN495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-return-495.md#p5-return495-v2--last-rifle-group). Choose the last groups and last defender first. Repeat the turn change and B’s selection and Normal Shooting. Verify both views before and after refresh and handoff. Stop before submitting any return shot or moving in round two.
+- [x] **P5-RETURN495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-scout-return-495.md#p5-return495-v1--first-rifle-group). Select each first rifle, keep all dice and choose the first defender when prompted, then the last if asked again. Finish Deep Strike, hold B’s Scouts and decline A’s Overwatch for free. Select B’s Scouts, choose Normal Shooting and verify both histories and the read-only stop.
+- [x] **P5-RETURN495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-return-495.md#p5-return495-v2--last-rifle-group). Choose the last groups and last defender first. Repeat the turn change and B’s selection and Normal Shooting. Verify both views before and after refresh and handoff. Stop before submitting any return shot or moving in round two.
 
 Codex uses public player commands through A’s declaration and starts the history verifier before selecting any group. Each [packaged check](../development/p5-scout-return-495.md) opens with five unanswered groups on a separate host. Keep the same client through the attack, handoffs and B’s decisions. Run one window at a time for up to 30 minutes. Record tester, UTC, source, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Submitting B’s declaration, resolving return fire, paid reactions, earlier intervening choices and native Linux verification remain open.
 
@@ -45,6 +45,16 @@ The whole Windows x64 Development package has 50 files and 1,019,681,030 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5return495\d9390e4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-RETURN495-V1 and P5-RETURN495-V2 passed](evidence/2026-12-25-p5return495-visible.json) using Computer Use from 2026-12-25 00:17:37 to 2026-12-25 01:02:32 UTC. Codex launched the Windows x64 copy built from `d9390e4` at checkpoint `1fb0198` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification.
+
+V1 passed with Scouts first. A kept hits 1/2, 1/3, 6/6, 3/6 and 6/3 and wound dice 2, 4/4, 6 and 1/6. B kept armour dice 5/5, 1 and 2. Three choices and one automatic allocation took the Scout at (1, 17) from full to one wound and then removed it. Four healthy Scouts remained in place with 12 models placed and two unplaced including the reserved vehicle. B could see four rifle assignments against A’s Scouts and none against Deep Strike. A saw only the pending declaration. Both histories agreed and neither player submitted the declaration.
+
+V2 passed with Deep Strike first. A kept hits 2/4, 4/6, 3/6, 2/5 and 2/5 and wound dice 1, 6/6, 2, 1 and 3. B kept armour dice 5 and 6 and chose the last defender and then the first. All five Scouts showed two wounds each in the inspector. Thirteen models remained placed and one vehicle remained in reserve. Both histories confirmed five assignments against A’s Scouts and none against Deep Strike. Refresh and handoff preserved B’s private target summary. A saw only the pending declaration. Neither player could submit it.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 381 screenshots. No owner retest is required.
 
 ## P5-SCOUT-FINISH495 — Carry the surviving Scouts to the final result
 
