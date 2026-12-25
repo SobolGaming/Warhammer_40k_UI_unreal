@@ -312,6 +312,9 @@ class PairReturn495(unittest.TestCase):
             (binding, dict(source_request_id=proposal["source_decision_request_id"])),
             (binding, dict(weapon_instance_id="other")), (binding, dict(target_profiles=binding["target_profiles"][:1])),
             (excluded, dict(shooting_types=["normal"])), (excluded, dict(violation_code=None)),
+            (excluded, dict(violation_code="not_visible", target_in_range_model_ids=groups[excluded["target_unit_instance_id"]])),
+            (excluded, dict(violation_code="outside_detection_range",
+                            target_in_range_model_ids=groups[excluded["target_unit_instance_id"]])),
             (excluded, dict(observer_model_id=survivors[0])), (excluded, dict(target_in_range_model_ids=groups[DEEP])),
         ):
             with self.subTest(field=next(iter(change))), patch.dict(row, change), self.assertRaises(SystemExit):

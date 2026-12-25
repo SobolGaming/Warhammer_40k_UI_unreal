@@ -779,6 +779,12 @@ public:
                             {
                                 if (Value.Shooting->bOpeningScoutDeclaration)
                                 {
+                                    if (Value.Shooting->ViewerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive))
+                                    {
+                                        return FText::FromString(FString::Printf(
+                                            TEXT("Normal shooting   /   Select all eligible rifles to target Player A's Scouts. Selected %d of %d."),
+                                            SelectedShots.Num(), Value.Shooting->EligibleCount));
+                                    }
                                     return FText::FromString(FString::Printf(
                                         TEXT("Normal shooting   /   Select all five rifles to target Player B's Scouts. Selected %d of 5."),
                                         SelectedShots.Num()));
@@ -2621,7 +2627,7 @@ public:
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SAssignNew(SendButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .IsEnabled(Offer.bOpeningScoutDeclaration ? SelectionCount == 5 : bHolding || SelectionCount > 0)
+            .IsEnabled(Offer.bOpeningScoutDeclaration ? SelectionCount == Offer.EligibleCount : bHolding || SelectionCount > 0)
             .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
