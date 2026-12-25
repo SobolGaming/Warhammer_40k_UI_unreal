@@ -1,0 +1,192 @@
+{
+  "dateUtc": "2026-12-25",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "027b88c9cb47e4edd0b6b3cacd681ec7739727e4",
+  "criteria": "e3327a3af1849544f735dedd6ec7ea920104475d",
+  "runtimeSource": "b46f1c3c17b6c5a83126c5293dae6249eb1bad5a",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1020370694,
+    "executableSha256": "4220e77c9be940201ecfa73469b6a750dd8c23515baa0f6c889642a23b17f973",
+    "inventory": {
+      "privatePath": ".local/development/p5returnvolley495-outside-copy.json",
+      "sha256": "1aed5f719c58ad426ff8b30dc86e68ab84d0fadb8a74e64fdb9492a8f0e5cc55"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5returnvolley495-package-result.json",
+      "sha256": "c975ae5a5d4e4260ac4a4fbcb653e4249161905a0bfb6f0bdc9076441247d34e"
+    }
+  },
+  "blockedAttempt": {
+    "launch": {
+      "privatePath": ".local/development/p5returnvolley495-blocked-20261225T062453Z/p5returnvolley495-visible-20261225T062453Z-8a96d4a7019d40fdb2ddd6e17b00715d/result.json",
+      "sha256": "c0bf6b0c90b22c64da19797787068c7aff91d763797ade8c42e4cc9fa75f3546"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5returnvolley495-blocked-20261225T062453Z/p5returnvolley495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "captures": {
+      "privatePath": ".local/development/p5returnvolley495-blocked-20261225T062453Z/p5returnvolley495-visible-captures/index.json",
+      "sha256": "2e04d5d60ed020b9864d0a8132f731c82c1369aea91206065119f1334f12d2f0"
+    },
+    "outcome": "Windows Security prompt at startup. The window reached its 45-minute limit and required forced cleanup. The separate Core host stopped normally. Neither gameplay nor shutdown acceptance credited."
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "1a239a53e08c42d37ff11c71baf179655fd86e8c",
+  "captures": {
+    "count": 368,
+    "index": {
+      "privatePath": ".local/development/p5returnvolley495-visible-captures/index.json",
+      "sha256": "21132adfa7028369d1756d87eb78eee3bc33f4cdecca18f8696e6f9eb1efd211"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5returnvolley495-separate-one/probe-five-groups-scout-first.json",
+      "sha256": "bab50d0ed23f9c15cd0b68ef7014be46cff1ca0793f050bd8be53c5d1ef7c887"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261225T182301Z-0d5dc63b14f54dc4872b2d776aa6ddf4/report/index.json",
+      "sha256": "d6215b4b066c64fad632a4f10d58b96a73f211be429ba454352779107725850f"
+    },
+    "successCommands": 74,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5returnvolley495-separate-one/verify.json",
+      "sha256": "fb4570a3f02b0ab70912702ac7e6c2c6bb3b002eaaf185cbc758d3ee5241ae1b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5returnvolley495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261225T182301Z-0d5dc63b14f54dc4872b2d776aa6ddf4/stderr.log",
+      "sha256": "bcba8fde98930b88254b638beddeaa169ea248d78cadc88f112b628bd1a94724"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5returnvolley495-visible-20261225T182730Z-52a5f26a7a2a4879a6a3a3b4536e01f2/result.json",
+      "sha256": "9eb08da40d08f0ec87c6b7c1959c0aad6e89e5daa9460c730bcc5a1f8427bd0c"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261225T182301Z-0d5dc63b14f54dc4872b2d776aa6ddf4/receipt.json",
+      "sha256": "cf592c5a8954c93593f40de6a86dfa198bc52f37e2f6efd568ab0cf37ad24b4c"
+    },
+    "log": {
+      "privatePath": ".local/development/p5returnvolley495-visible-20261225T182730Z-52a5f26a7a2a4879a6a3a3b4536e01f2/native.log",
+      "sha256": "53b5a047638022fc781bd14e301c9ccf7f9368911e1d4e47dacf2dd1127f24d0"
+    },
+    "observation": {
+      "startedUtc": "2026-12-25T18:27:30.1010137Z",
+      "finishedUtc": "2026-12-25T18:51:32.6775298Z",
+      "gameLifetimeSeconds": 1440.0008534,
+      "maximumVisibleSeconds": 2700,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "returnPicks": 2,
+    "returnResolved": 2,
+    "returnWoundsKept": 3,
+    "returnSavesKept": 3,
+    "returnAllocations": 2,
+    "woundsKept": 6,
+    "savesKept": 4,
+    "allocations": 2
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5returnvolley495-separate-two/probe-five-groups-deep-first.json",
+      "sha256": "bcc1c1ea370224c737849c4927de46eef7db117057e84d7ebed0bbee56b46e16"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261225T185204Z-ca76d66d9bf1422fae0a4ba4e2ceabb0/report/index.json",
+      "sha256": "4809f76977233e6eb8c9ea5739378a1cc655b649ecd303a9d07fa4a29c02cf29"
+    },
+    "successCommands": 81,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5returnvolley495-separate-two/verify.json",
+      "sha256": "3a87959bd6554f893b46d01f395d8e4133dca5a2be22c970f9f81438188a675f"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5returnvolley495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261225T185204Z-ca76d66d9bf1422fae0a4ba4e2ceabb0/stderr.log",
+      "sha256": "829e2de2f5b474b44a82f23a1e3aa5355cad632a5a7a6ec570d047a1e45a3d3a"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5returnvolley495-visible-20261225T185545Z-aec2afe1c26e45f18f9fa4ff934981a9/result.json",
+      "sha256": "c527f3a2310422cc76cf7b06a770fb3fc9497520668dde1560cf0176991da398"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261225T185204Z-ca76d66d9bf1422fae0a4ba4e2ceabb0/receipt.json",
+      "sha256": "919f1e1fc05ab7ca8b8f064de32e97f9f5491820c223b531406265fb03d2e272"
+    },
+    "log": {
+      "privatePath": ".local/development/p5returnvolley495-visible-20261225T185545Z-aec2afe1c26e45f18f9fa4ff934981a9/native.log",
+      "sha256": "aad9d581ec7382a9aad0261f1f69ff689405609d53d1564ee08848196c46dc56"
+    },
+    "observation": {
+      "startedUtc": "2026-12-25T18:55:45.5851725Z",
+      "finishedUtc": "2026-12-25T19:23:01.9847921Z",
+      "gameLifetimeSeconds": 1634.0295801,
+      "maximumVisibleSeconds": 2700,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "returnPicks": 3,
+    "returnResolved": 4,
+    "returnWoundsKept": 6,
+    "returnSavesKept": 4,
+    "returnAllocations": 3,
+    "woundsKept": 6,
+    "savesKept": 2,
+    "allocations": 1
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/five-234-b46f1c3/prepare.py",
+    "sha256": "d7817968007ffdfd68b9e9c67203a28250e723a30a83bd87e9e1b815c063fbb7"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-RETURN-VOLLEY495-V1": "V1 passed at a target replacement interruption with the Scouts deployed first. A chose the first group each time, kept six wound rolls and left B with three Scouts after four saves and two explicit assignments. B selected three rifles in reverse order. Review was disabled at two. Cancelling and refreshing cleared the draft. After confirmation B’s first hit die stayed at six across refresh and handoff, hidden from A. A’s saves stayed private. B chose the first group twice and kept three wound rolls. A kept three armour dice, chose two defenders and lost the Scout at (1, 37.2) after the inspector first showed one wound remaining. Core assigned the other die. Ten models remained placed. The final rifle could no longer reach that Scout. Both histories confirmed only a decline was offered, with no Deep Strike option and 2 CP each. Both screens stayed read-only. Two of three rifles resolved. This was an interrupted volley.",
+  "P5-RETURN-VOLLEY495-V2": "V2 passed with Deep Strike deployed first. A chose the last group four times and kept six wound rolls. B kept two saves and lost one Scout after one explicit and one automatic assignment. With four rifles eligible, B could not review at three. Passing control during review hid the draft from A and cleared it for B. B rebuilt it in display order, confirmed once and chose the last group three times. The first hit die stayed at two across refresh and handoff. Only the deciding player saw each pending die. B kept eight hits and six wound rolls. A kept four armour rolls and chose three defenders. The inspector showed one wound left at (2.8, 40.8) before Core assigned the failed save there and removed that Scout. The successful save went to a survivor at (2.8, 39) with both wounds intact. Core selected the final rifle automatically. The final save retained the Attack 2 label. Both histories confirmed four of four rifles resolved, no skips, 11 models placed, one vehicle in reserve, four Fixed cards, 3 CP and 0 VP each. A’s round-two Movement decision remained unanswered and read-only for both players.",
+  "limits": "Windows x64 with two Fixed players and two to five eligible return rifles on Core 49.5.0. Replacing a target, paid reactions, actions after the volley and native Linux verification remain open."
+}

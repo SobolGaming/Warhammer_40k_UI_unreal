@@ -1,0 +1,378 @@
+{
+  "dateUtc": "2026-12-25",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "027b88c9cb47e4edd0b6b3cacd681ec7739727e4",
+  "criteria": "e3327a3af1849544f735dedd6ec7ea920104475d",
+  "runtimeSource": "b46f1c3c17b6c5a83126c5293dae6249eb1bad5a",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1020370694,
+    "executableSha256": "4220e77c9be940201ecfa73469b6a750dd8c23515baa0f6c889642a23b17f973",
+    "inventory": {
+      "privatePath": ".local/development/p5returnvolley495-outside-copy.json",
+      "sha256": "1aed5f719c58ad426ff8b30dc86e68ab84d0fadb8a74e64fdb9492a8f0e5cc55"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5returnvolley495-package-result.json",
+      "sha256": "c975ae5a5d4e4260ac4a4fbcb653e4249161905a0bfb6f0bdc9076441247d34e"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261225T052127Z-23ac90af/uat-stdout.log",
+      "sha256": "813f6aafa6a2d13576a88b687b80452bc7a9d6cc5c86a5f01f4831593ffead29"
+    },
+    "startedUtc": "2026-12-25T05:21:27.9597565Z",
+    "finishedUtc": "2026-12-25T05:22:33.5254188Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 46,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5returnvolley495-offline.json",
+    "sha256": "7019ef2b32369091874eeb8e9246c66ce53e82aa497d2d9f4d195b0faa120aa9"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261225T054140Z-d1db0cfe3b6a4cd18d3bf4da497fca8d/result.json",
+        "sha256": "5cf53564ad4b44527efdd08e25a49ed3ea9da456a793353a5ebf010f3967b9b3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261225T054156Z-081d5596d08643ca880127be252d6b4b/result.json",
+        "sha256": "62482db4168304ae11edbffdecb541d10f182de72dfc4880a5a37e55e69a158e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T054156Z-6dff33b428284008937e12c4adf99e50/receipt.json",
+        "sha256": "fd564c22fa6e4b590921994eeffb280847d4ee4a9583dc52f1518a9c79e5dbbe"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 491,
+      "report": {
+        "privatePath": ".local/development/p5returnvolley495-unit-20261225T052237Z/result.json",
+        "sha256": "1aaa5fcfd6cda23738eaf8660c76471e296bc9fb530bc072107cbd7b7f080464"
+      },
+      "log": {
+        "privatePath": ".local/development/p5returnvolley495-unit-20261225T052237Z/native.log",
+        "sha256": "62ab84db117267300d82a4854768f74ffb7f58c411d5312017f9ada5032ea05b"
+      },
+      "isolation": "Home Screen disabled for this Editor test process only with -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0. Usage reporting disabled for this process using -ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False. No warning filter."
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261225T054310Z-8e2328adacb1497c9ab04d44a73d6fd5/result.json",
+        "sha256": "c3bfbe52135eb75e27a241e27f8f7bac541bab80a2cadc3949071795d938d125"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5returnvolley495-attach-result.json",
+        "sha256": "1639d29807f288a90df601ab61c0f7ce7bb90349559c367f8f2466a8a443e9c0"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T054254Z-b64dcd52de884d4f9928d3a46a3b46d1/receipt.json",
+        "sha256": "d277e8109ded8e96b9251c4d14982a20a9c793a8ca547fe666cdbe05ae1f5e73"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261225T054427Z-afafbe46b30343928d757b9d9d3af14b/result.json",
+        "sha256": "3cfe4a5b21b1485d1b4621860d540c616f1c19911d053990e57013aa49619ae6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T054427Z-1393e93817f34e4aa8b2779f4ff10088/receipt.json",
+        "sha256": "5b84c47245e26711ea832ec97183fb3879a8d2cb7ec42ef613f30177f047440c"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261225T054338Z-068ebb6350f84b68a3a6d633202121e5/result.json",
+        "sha256": "b1ec2706526e344cf7e5b40d760a0d3bb85bf321782a2832596bdd833784f3f0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T054338Z-7879b7775c924bbd8d2f7c40d499dee7/receipt.json",
+        "sha256": "93d8fd7c94b91bf8aa0cc2de8566a7c070caec1412970eb556c146e47db689b3"
+      }
+    },
+    "PairReturnVolleyDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5returnvolley495-pairdeep.json",
+        "sha256": "47419359503615f156d840ebb8a811775688e21e4b26de23d11ac5b42374bf85"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-f15e3fd55ed941948d810788f8b2a8ab/report/index.json",
+        "sha256": "ec4ed2c7aee9a16d141420261c7bc78134e32fdb37513a3d60d0484beae360c4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T054517Z-a40fa2b704c040b098c413fce6231fca/receipt.json",
+        "sha256": "7a477273d74fcce542665678ce2efc91f10d0282d534165ef2836e5ac92574a2"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-f15e3fd55ed941948d810788f8b2a8ab/editor.log",
+        "sha256": "3ed8d00f3df6f67aca09086a9ae8c2211648b85bc9aee15829045deb75200e74"
+      },
+      "resolved": 4,
+      "picks": 3,
+      "defendedReturn": 2,
+      "lastDefended": 0,
+      "completed": 1,
+      "replacementDeep": 0,
+      "allocated": 2,
+      "automatic": 3,
+      "destroyed": 1,
+      "wounded": 0,
+      "savesKept": 5,
+      "woundsKept": 6,
+      "defended": 5,
+      "unanswered": "movement-a-unanswered",
+      "returned": 4,
+      "returnGroups": 4,
+      "returnWounds": 4,
+      "returnSaves": 3,
+      "returnAllocations": 1,
+      "returnAutomatic": 2,
+      "remaining": 0,
+      "alphaDestroyed": 1,
+      "alphaWounded": 0,
+      "outcome": "P5-RETURN-VOLLEY495 order=deep-first moved=5 holds=deep,vehicle declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=last attacks=10 hits-kept=10 wounds-kept=6 saves-kept=5 allocations=2 automatic=3 defended-rifles=5 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=A-scouts return-rifles=4 return-declarations=1 return-groups=4 return-selected=last return-attacks=8 return-hits-kept=8 return-wounds-kept=4 return-saves-kept=3 return-allocations=1 return-automatic=2 return-remaining=0 a-destroyed=1 a-wounded=0 return-resolved=4 return-group-answers=3 return-defended-rifles=2 return-last=automatic return-last-defended=0 return-complete=1 replacement-deep=0 read-only=both b-selected=scouts holds-b=scouts survivors=4 accepted=79 next=movement-a-unanswered round=2 turn=A actor=A placed=11 reserve=1 destroyed=1 wounded=0 cp-each=3 vp-each=0 commands=80 player-posts=81 handoffs=176 projection-reads=501",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261225T054517Z-a40fa2b704c040b098c413fce6231fca/stderr.log",
+        "sha256": "4d9f298062e0418f0a173c183164c94a4678ffd1f90c8e873fb4ba23cea8c8de"
+      },
+      "post200": 80,
+      "post201": 1,
+      "post422": 2
+    },
+    "PairReturnVolleyScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5returnvolley495-pairscout.json",
+        "sha256": "1107415b84c1eafce61a2f4340c24542c0e5ebea6c4a192082abc9d6b56e05e7"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-d0a312377f8e4cb0ace07e8cf54826b3/report/index.json",
+        "sha256": "1d6dfa0dbefd9e9cde0b5bdcef989d2ab8b07de7a27950cdd5031ff9175033ab"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T060219Z-64d74df9dd8a4bac87c45be69153325e/receipt.json",
+        "sha256": "cda7fd6c7498cb0b0e448ba8292fc2f3e3b3b5730f5001ce8749af645d8d3e90"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-d0a312377f8e4cb0ace07e8cf54826b3/editor.log",
+        "sha256": "acf37f2efdf724835bacf41eb7b9425c1c3401d22c7856e6d9dc3c7f62483ec8"
+      },
+      "resolved": 4,
+      "picks": 3,
+      "defendedReturn": 2,
+      "lastDefended": 1,
+      "completed": 1,
+      "replacementDeep": 0,
+      "allocated": 1,
+      "automatic": 4,
+      "destroyed": 1,
+      "wounded": 0,
+      "savesKept": 5,
+      "woundsKept": 8,
+      "defended": 4,
+      "unanswered": "movement-a-unanswered",
+      "returned": 4,
+      "returnGroups": 4,
+      "returnWounds": 6,
+      "returnSaves": 2,
+      "returnAllocations": 2,
+      "returnAutomatic": 0,
+      "remaining": 0,
+      "alphaDestroyed": 0,
+      "alphaWounded": 1,
+      "outcome": "P5-RETURN-VOLLEY495 order=scout-first moved=5 holds=vehicle,deep declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=first attacks=10 hits-kept=10 wounds-kept=8 saves-kept=5 allocations=1 automatic=4 defended-rifles=4 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=A-scouts return-rifles=4 return-declarations=1 return-groups=4 return-selected=first return-attacks=8 return-hits-kept=8 return-wounds-kept=6 return-saves-kept=2 return-allocations=2 return-automatic=0 return-remaining=0 a-destroyed=0 a-wounded=1 return-resolved=4 return-group-answers=3 return-defended-rifles=2 return-last=automatic return-last-defended=1 return-complete=1 replacement-deep=0 read-only=both b-selected=scouts holds-b=scouts survivors=4 accepted=82 next=movement-a-unanswered round=2 turn=A actor=A placed=12 reserve=1 destroyed=1 wounded=0 cp-each=3 vp-each=0 commands=83 player-posts=84 handoffs=178 projection-reads=511",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261225T060219Z-64d74df9dd8a4bac87c45be69153325e/stderr.log",
+        "sha256": "d1bc295d30a8528b5120deeff573d7743a75c8fcf3fbd4416b9678fa47eb7765"
+      },
+      "post200": 83,
+      "post201": 1,
+      "post422": 2
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5returnvolley495-fixedscout.json",
+        "sha256": "e9b57920ec99fd52cbdda519cf67a8ef514eb6b503c6bfd3ccb9ee422b8ca33d"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-58f08bee236d4ff195f7b5bbb179a834/report/index.json",
+        "sha256": "b721d6b193fddf529fa52cf26ae3458d019e562dce0da395adf3dadc193ed4c7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T055932Z-433c24b989ed4111a5ebe0a98c3d4f0f/receipt.json",
+        "sha256": "97d1800fc92f20b935eea77af13f558ae32b30624db284bce8dfd3ef8f6857a4"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-58f08bee236d4ff195f7b5bbb179a834/editor.log",
+        "sha256": "40f60122a9865e010723c52f3df9d9dc4c19fedaf3a1bf90cbe109ea092d4290"
+      },
+      "next": "private-b",
+      "outcome": "P5-KEEP495 player=B order=scout-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=2 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261225T055932Z-433c24b989ed4111a5ebe0a98c3d4f0f/stderr.log",
+        "sha256": "c902bd49daae2c2f8b2a5e3f7983dcce6e819ddd2beafa024559958c37b1e37a"
+      },
+      "post200": 27,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5returnvolley495-drawadeep.json",
+        "sha256": "8a68f27fbb6a2b48bceb61000ff45a54b526a620b143e24c044b834b2aa178d0"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-2c84aa382c224be8bcfaba68770b6dac/report/index.json",
+        "sha256": "e143d0d5ed4349cfeee6eb965f206b388d19de1956f1adc71f02b3f31e656a53"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261225T061717Z-202dcc6a7da94d23a7e08c19d112ab90/receipt.json",
+        "sha256": "ba67637a5edf5af4787a3df1da873d7dd3942ceb3347762432a1ad7a7d6a47e4"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-2c84aa382c224be8bcfaba68770b6dac/editor.log",
+        "sha256": "e365a43511fe76dbac727d1229c28cd4d2988dbdfb2eaef3702663cc35fb7a97"
+      },
+      "next": "private-a",
+      "outcome": "P5-KEEP495 player=A order=deep-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "movement": "P4-TACTICAL-HOLDS495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261225T061717Z-202dcc6a7da94d23a7e08c19d112ab90/stderr.log",
+        "sha256": "3f57183879dd136d793b92c933180b69b107a3f056ec9e8165590f20129557db"
+      },
+      "post200": 25,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1754,
+    "report": {
+      "privatePath": ".local/development/p5returnvolley495-verifier.json",
+      "sha256": "db0ff3ea659a1a6f3567e453422980faa3d5cc44f660f0bdb755f0522b94cbaf"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2564,
+  "priorCandidate": {
+    "revision": "1e2094e66c31140f13f1530a268391a4adc3f015",
+    "result": "CHANGES_REQUESTED",
+    "code": {
+      "privatePath": ".local/development/p5returnvolley495-initial-1e2094e/p5returnvolley495-code.md",
+      "sha256": "af377d7959443250b540cd1065ca6db72dbd5318f5551e397603e89b1bc6bbc3"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5returnvolley495-initial-1e2094e/p5returnvolley495-req.md",
+      "sha256": "4b4383ff5c69378f493059da4e78b25ed60484fdd030514013a5a42ae9123e77"
+    },
+    "changes": "Added explicit refusal tests for B’s first return hit and A’s first save. A new regression reproduced a replacement offer with no casualty from the current rifle. The verifier now checks the current allocations and rejects the offer."
+  },
+  "secondCandidate": {
+    "revision": "a84de1b57456782a774000b1787fbbaecfefbf22",
+    "result": "CHANGES_REQUESTED",
+    "code": {
+      "privatePath": ".local/development/p5returnvolley495-initial-a84de1b/p5returnvolley495-code.md",
+      "sha256": "f24336df0cd74cbb31a7ccda9fc7cd8b1caf79b24010f5dcb97cdedf0b89a08c"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5returnvolley495-initial-a84de1b/p5returnvolley495-req.md",
+      "sha256": "34632d7d50d6a55c6deb83a47cd51a5dc84d50af37e8b587940ee63dcc0b4a5a"
+    },
+    "changes": "Bind target replacement options by ID, retain request order for interaction validation and test both the decline-only offer and the two-option offer in Core order.",
+    "unit": {
+      "privatePath": ".local/development/p5returnvolley495-initial-a84de1b/p5returnvolley495-unit-summary.json",
+      "sha256": "2b0700e747275c88155707f32b86be5e5fb00689405f9363d3d408d5c80c774b"
+    },
+    "unitReport": {
+      "privatePath": ".local/development/p5returnvolley495-unit-20261225T050021Z/report/index.json",
+      "sha256": "fdc6f06b20224614a4ffc4f7d02fd1dffd4658ec48c0ad12555b940f2e825ef1"
+    },
+    "reason": "490 clean and one test with Epic analytics HTTP warnings. Failed zero-warning gate. No live or rendered credit."
+  },
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5returnvolley495-code.md",
+      "sha256": "389e76a21085757d8e03ff1c7cad811a18abe82f61a01632d2df4bb6d61c76f6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5returnvolley495-req.md",
+      "sha256": "c85206097cfb796eb5d15d33376e87da5f6059a79900787b627c6365321f8419"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-return-volley-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with two Fixed players and two to five eligible return rifles on Core 49.5.0. Replacing a target, paid reactions, actions after the volley and native Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261225T054156Z-6dff33b428284008937e12c4adf99e50/stderr.log",
+        "sha256": "3d903a845de60503742ab702d167476560efbd5ee5afcf67f47136fa90251f68"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261225T054254Z-b64dcd52de884d4f9928d3a46a3b46d1/stderr.log",
+        "sha256": "047bacb88076b5b586dd3f5c7c87e0c13dc2c07bc0f065acf88cc075dd51e866"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261225T054427Z-1393e93817f34e4aa8b2779f4ff10088/stderr.log",
+        "sha256": "cdc9ef1188920f64a99b652292573363d56e4d4991b21289bfaa80ea6f53478b"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261225T054338Z-7879b7775c924bbd8d2f7c40d499dee7/stderr.log",
+        "sha256": "c0c9d4252836b686d59b479daa92a1bbccc5d8dc9ce9c37160b6bb8b6020a3b7"
+      }
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

@@ -288,6 +288,7 @@ struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
 struct FLiveCoreOpeningRifle;
 struct FLiveCoreRifleHistory;
+struct FLiveCoreReturnView;
 
 // Retained only within one authenticated viewer's history. Never a playable offer.
 struct FLiveCoreOpeningHandHistory
@@ -1041,6 +1042,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ReturnTypePending,
     ReturnDeclarationPending,
     ReturnGroupsPending,
+    ReturnHitPending,
+    ScoutReturnComplete,
     ScoutShootingAPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
@@ -1287,6 +1290,8 @@ struct FLiveCoreState
     int32 OpeningScoutAttack = 0;
     // Declaration-time sight can still name fallen defenders. Never draw them as live tokens.
     TArray<FString> OpeningDestroyedScoutIds;
+    // B's return fire may remove an A token without changing B's survivors.
+    TArray<FString> OpeningDestroyedAlphaScoutIds;
     int32 OpeningScoutGroupCount = 0;
     FString OpeningScoutPrompt;
     // Read-only summary of B's issued matrix. No copy or decision aliases.
@@ -1302,6 +1307,7 @@ struct FLiveCoreState
     bool HasOpeningScoutEnd() const;
     bool HasOpeningScoutEndB() const;
     bool HasOpeningReturnType() const;
+    bool HasOpeningReturnGroups() const;
     bool HasOpeningScoutEndA() const;
     bool HasOpeningDeepType() const;
     bool HasOpeningScoutMovement() const;
@@ -1309,7 +1315,7 @@ struct FLiveCoreState
     {
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
-            HasOpeningReturnType() || HasOpeningDeepType() ?
+            HasOpeningReturnType() || HasOpeningReturnGroups() || HasOpeningDeepType() ?
             FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
@@ -1357,7 +1363,9 @@ enum class EScoutStop : uint8
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
     SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
-    ReturnTypeB, ReturnDeclarationB, ReturnGroupsB,
+    ReturnTypeB, ReturnDeclarationB, ReturnGroupsB, ReturnHitB,
+    ReturnArmourA, ReturnAllocateA, ReturnRemainingB, ReturnLastB, ReturnReplacementB,
+    ReturnMovementA, ReturnBraveryA, ReturnCoherencyA,
     // RoundTwoA is read-only on reopen or after Normal Shooting without attacks.
     RoundTwoA,
     // Only B's verified skip starts this sequence. A recorded rejection
@@ -1678,6 +1686,8 @@ private:
         FString WaitingFinishStep = {};
         // Only the same viewer can compare these with the later declaration.
         FString ReturnSelection = {}, ReturnResult = {};
+        // A may have observed the groups before B chose one.
+        TSharedPtr<const FLiveCoreReturnView> ReturnView = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
