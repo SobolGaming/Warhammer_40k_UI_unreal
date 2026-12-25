@@ -12306,7 +12306,8 @@ struct FScoutEnd
         Unit->SetArrayField(TEXT("components"), {MakeShared<FJsonValueString>(Defenders)});
         auto Result = MakeShared<FJsonObject>();
         Result->SetStringField(TEXT("status"), TEXT("broken"));
-        Result->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
+        Result->SetStringField(TEXT("ruleset_descriptor_hash"),
+            TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"));
         Result->SetStringField(TEXT("unit_instance_id"), Defenders);
         auto Policy = MakeShared<FJsonObject>();
         Policy->SetStringField(TEXT("policy_kind"), TEXT("neighbor_count"));
@@ -15110,6 +15111,10 @@ static bool RunScoutCoherency(FAutomationTestBase& Test, ELiveCoreDecisionPresen
         TArray<FString> Invalid{DrawJson(Incoming)};
         Request->SetArrayField(TEXT("options"), Choices);
         const auto Coherency = Unit->GetObjectField(TEXT("coherency"));
+        const auto PolicyHash = Coherency->GetStringField(TEXT("ruleset_descriptor_hash"));
+        Coherency->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
+        Invalid.Add(DrawJson(Incoming));
+        Coherency->SetStringField(TEXT("ruleset_descriptor_hash"), PolicyHash);
         const auto Policy = Coherency->GetObjectField(TEXT("coherency_policy"));
         Coherency->SetObjectField(TEXT("coherency_policy"), MakeShared<FJsonObject>());
         Invalid.Add(DrawJson(Incoming));
@@ -15124,7 +15129,13 @@ static bool RunScoutCoherency(FAutomationTestBase& Test, ELiveCoreDecisionPresen
         Physical.Last()->AsObject()->SetStringField(TEXT("model_profile_id"), TEXT("core-deep-strike-model"));
         Invalid.Add(DrawJson(Incoming));
         Physical.Last()->AsObject()->SetStringField(TEXT("model_profile_id"), TEXT("core-intercessor-like"));
-        const auto Violation = Coherency->GetArrayField(TEXT("violations"))[0]->AsObject();
+        const auto IssuedViolations = Coherency->GetArrayField(TEXT("violations"));
+        auto Repeated = IssuedViolations;
+        Repeated.Add(IssuedViolations[0]);
+        Coherency->SetArrayField(TEXT("violations"), Repeated);
+        Invalid.Add(DrawJson(Incoming));
+        Coherency->SetArrayField(TEXT("violations"), IssuedViolations);
+        const auto Violation = IssuedViolations[0]->AsObject();
         Violation->SetStringField(TEXT("violation_code"), TEXT("  "));
         Invalid.Add(DrawJson(Incoming));
         Violation->SetStringField(TEXT("violation_code"), TEXT("insufficient_coherency_neighbors"));

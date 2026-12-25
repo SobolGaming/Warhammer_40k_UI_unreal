@@ -17776,8 +17776,13 @@ static bool ScoutBravery(const FObject& View, const FObject& Request, const FStr
         StratagemInteraction(View, Request, ECoreProfile::Core495, false, bComplete) && bComplete;
 }
 
+// The 49.5.0 setup fixture uses a custom descriptor. For end-turn cleanup,
+// Core rebuilds the 2026-27 Chapter Approved policy from the mission pack
+// with no overlays. Session metadata and receipts retain the setup hash.
+constexpr TCHAR ScoutCleanupPolicyHash[] = TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465");
+
 static bool ScoutCoherency(const FObject& Request, const FObject& Board, const FObject& Models,
-    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FString& Ruleset,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game,
     const FLiveCoreState& State, bool bReturn)
 {
     const auto Payload = Object(Request, TEXT("payload"));
@@ -17805,7 +17810,7 @@ static bool ScoutCoherency(const FObject& Request, const FObject& Board, const F
         !IsString(Placement, TEXT("army_id"), Army) || !Array(Placement, TEXT("model_placements"), Poses) ||
         (!bReturn && Poses->Num() != Candidates.Num()) ||
         !IsString(Result, TEXT("status"), TEXT("broken")) || !IsString(Result, TEXT("unit_instance_id"), Defenders) ||
-        !IsString(Result, TEXT("ruleset_descriptor_hash"), *Ruleset) || !StandardCoherencyPolicy(Result) ||
+        !IsString(Result, TEXT("ruleset_descriptor_hash"), ScoutCleanupPolicyHash) || !StandardCoherencyPolicy(Result) ||
         !StringIds(Result, TEXT("model_instance_ids"), Members) || !SameInventory(Members, Candidates) ||
         !StringIds(Result, TEXT("offending_model_instance_ids"), Offending) || Offending.IsEmpty() ||
         !Array(Result, TEXT("violations"), Violations) || Violations->IsEmpty() || Result->Values.Num() != 7)
@@ -17846,6 +17851,7 @@ static bool ScoutCoherency(const FObject& Request, const FObject& Board, const F
     {
         return Ids.ContainsByPredicate([&](const FString& Entry) { return Exact(Entry, Id); });
     };
+    TMap<FString, TArray<FString>> CodesByModel;
     for (const auto& Item : *Violations)
     {
         const auto Row = Item->Type == EJson::Object ? Item->AsObject() : nullptr;
@@ -17859,6 +17865,9 @@ static bool ScoutCoherency(const FObject& Request, const FObject& Board, const F
         {
             if (!ContainsExact(Candidates, Other)) { return false; }
         }
+        auto& Codes = CodesByModel.FindOrAdd(Id);
+        if (ContainsExact(Codes, Code)) { return false; }
+        Codes.Add(MoveTemp(Code));
         Violators.Add(Id);
     }
     if (Violators.Num() != Offending.Num()) { return false; }
@@ -17967,9 +17976,8 @@ static bool ScoutStopView(const FObject& View, const FObject& Models, const FObj
     }
     else if (bFight)
     {
-        const auto& Ruleset = Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset;
         if (!Null(View, TEXT("pending_proposal")) ||
-            !ScoutCoherency(Request, Board, Models, Options, Game, Ruleset, State, bReturn)) { return false; }
+            !ScoutCoherency(Request, Board, Models, Options, Game, State, bReturn)) { return false; }
         if (!bReturn && Checkpoint.CanChooseScoutCasualty() && Exact(State.ViewerPlayerId, Actor))
         { return OfferScoutCasualties(View, Options, Game, State, Delivery); }
         State.DecisionPresentation = ELiveCoreDecisionPresentation::ScoutCoherencyPending;

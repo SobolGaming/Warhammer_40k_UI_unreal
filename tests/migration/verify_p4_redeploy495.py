@@ -486,6 +486,9 @@ PAIR_SCOUT_FINISH_STOPS = {
 }
 SHOOTING_TYPE = "select_shooting_type"
 COHERENCY = "select_coherency_casualty"
+# Core 49.5.0 resolves the Event Companion mission to Chapter Approved
+# 2026-27 with no overlays during cleanup. Session receipts use the setup hash.
+CLEANUP_POLICY_HASH = "da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"
 AFTER_SCOUT_END = (COHERENCY, REACTION, UNIT)
 RANGE_START = {
     SCOUT[B]: ((1, 17), (1, 15.2), (1, 13.4), (2.8, 17), (2.8, 15.2)),
@@ -2097,10 +2100,11 @@ def scout_coherency_offer(request, game, row, survivors, *, defender=B):
     violations = result["violations"]
     offending = sorted({v["model_instance_id"] for v in violations})
     require(offending and set(offending) <= set(survivors)
+            and len({(v["model_instance_id"], v["violation_code"]) for v in violations}) == len(violations)
             and all(v["violation_code"].strip() and isinstance(v["related_model_instance_ids"], list)
                     and set(v["related_model_instance_ids"]) <= set(survivors)
                     for v in violations)
-            and fields(result, dict(status="broken", unit_instance_id=unit, ruleset_descriptor_hash=row["rules"],
+            and fields(result, dict(status="broken", unit_instance_id=unit, ruleset_descriptor_hash=CLEANUP_POLICY_HASH,
                                     model_instance_ids=survivors, offending_model_instance_ids=offending))
             and result["coherency_policy"]["policy_kind"] == "neighbor_count", "wrong Scout coherency evidence")
     require(sorted(m["model_instance_id"] for m in models) == sorted(wounds)
@@ -5257,7 +5261,7 @@ def run(argv):
                 print(f"PASS - both histories confirm five Normal rifles. A chose the {side} displayed group "
                       f"{count} times. The players declined {declines} Command Re-rolls for free. B made {selected} "
                       f"allocation choice{'s' if selected != 1 else ''}. Core handled {len(allocations) - selected} automatically. "
-                      f"B lost {destroyed} Scout{'s' if destroyed != 1 else ''}. Four Fixed cards, {points} CP and 0 VP each. "
+                      f"During Shooting, B lost {destroyed} Scout{'s' if destroyed != 1 else ''}. Four Fixed cards, {points} CP and 0 VP each. "
                       f"{stop}")
                 return
             if argv[0] in PAIR_ALLOCATE_STOPS or argv[0] in PAIR_SCOUT_SECOND_STOPS:

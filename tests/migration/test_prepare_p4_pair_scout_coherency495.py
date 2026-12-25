@@ -211,6 +211,7 @@ class PairScoutCoherency495(unittest.TestCase):
                          (pending, dict(options=[*options, options[-1]])),
                          (options[0]["payload"], dict(model_instance_id=MODELS[4])),
                          (group, dict(components=[probe.SCOUT[A]])), (group["coherency"], dict(status="coherent")),
+                         (group["coherency"], dict(violations=group["coherency"]["violations"] * 2)),
                          (group["coherency"]["coherency_policy"], dict(max_horizontal_inches=3)),
                          (group["placements"][0]["model_placements"][2]["pose"]["position"], dict(y=13.4)),
                          (group["models"][0], dict(wounds_remaining=2)),
@@ -455,6 +456,7 @@ class PairScoutRepeat495(unittest.TestCase):
                 self.assertEqual(self.index, 6 + len(removed))
                 self.assertEqual(report.count("first offered Scout other than (2.8, 12.2)"), len(removed))
                 self.assertEqual(report.count("PASS - both histories"), 1)
+                self.assertIn("During Shooting, B lost ", report)
                 self.assertIn(f"B made {len(removed)} coherency choice", report)
                 self.assertEqual("Repeated selection untested" in report, len(removed) < 2)
                 prompt = "B's Insane Bravery offer in Command" if removed else "B's first Movement choice"

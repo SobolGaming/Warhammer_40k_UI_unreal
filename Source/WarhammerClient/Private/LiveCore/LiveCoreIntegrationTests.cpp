@@ -3736,7 +3736,7 @@ public:
         // Two-view checks through five rounds include long Core responses and over
         // 400 steps. This bounds the whole test, not an individual request.
         const double Limit = PlaysReturnVolley() ? 2200.0 : FinishesScoutGame() ? 4500.0 : CompletesGame() ? 2400.0 :
-            (PlaysScoutTurn() || ChoosesReturnType()) ? 1200.0 :
+            (PlaysScoutTurn() || ChoosesReturnType() || PlaysScoutCoherency()) ? 1200.0 :
             (MixedMove() || PlaysScoutLoop()) ? 600.0 : PlacesVehicle() ? 330.0 : 240.0;
         if (FPlatformTime::Seconds() - Started > Limit)
         { return Finish(TEXT("Timeout. Discard this disposable game without retrying.")); }
@@ -3777,6 +3777,15 @@ public:
         {
             if (!Locked(View, true)) { return Finish(TEXT("Expected one unbound proposal_invalid and a locked placement.")); }
             Diagnostic = View.Error;
+        }
+        else if (CoherencyStage(Step.View) && !View.Error.IsEmpty())
+        {
+            // Keep private payloads and error details out of the test report.
+            if (View.Error.Contains(TEXT("Unsupported Core 49.5.0 opening")))
+            { return Finish(TEXT("Core returned an unsupported projection after Shooting or a coherency choice.")); }
+            if (View.Error.Contains(TEXT("verified opening checkpoint")))
+            { return Finish(TEXT("The post-Shooting projection disagreed with the verified opening checkpoint.")); }
+            return Finish(TEXT("The post-Shooting response failed validation before board checks."));
         }
         else if (AfterDraw(Step.View) && !View.Error.IsEmpty())
         {
