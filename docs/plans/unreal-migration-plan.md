@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 854, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 855, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-REPEAT495 — Choose a Scout for each issued coherency request
+
+[PR #234](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/234) merged at 2026-12-25 19:24:17 UTC as `42664798466df6d2e97a4e957a100993db32ef4c`. Branch `codex/p5-scout-repeat-495` starts there. Handle B’s coherency decisions after [A’s five-rifle attack](../development/p5-scout-end-shooting-495.md) on [49.5.0](../development/p10-core495-runtime.md). This branch of play skips Deep Strike before B’s first turn.
+
+### Implementation
+
+- [ ] If Core asks B for a coherency casualty after A’s first Shooting phase, show B every issued living Scout with its position and health. Preserve all earlier choices and stop on other decisions. Require the confirmed attack history. Keep A and fresh opens read-only at the casualty request.
+- [ ] Submit one current issued choice per request. On a further request require fresh choices and the same Fight boundary. Preserve the original command for reconciliation. Verify exactly the chosen removal, the other positions, wounds, reserve, four Fixed missions and public points. Check both histories after each removal and leave B’s Movement or Insane Bravery unanswered.
+- [ ] Test invalid options, stale or unrelated requests, mistaken removals, missing models, handoffs and refresh. Cover successive casualties with and without passing the device and confirm the Command or Movement transition. Limit the path after Deep Strike shoots to one casualty. Preserve regular deployments, return fire and earlier versions.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-repeat-495.md#dedicated-setup-tests). Report the actual rolls. If either game issues fewer than two casualty requests, record its repeat behavior as untested. Identify synthetic-only outcomes.
+- [ ] **P5-SCOUT-REPEAT495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use the first rifle groups, prefer the fifth defender and keep the dice. Skip Deep Strike. For each coherency request prefer the first Scout other than the third at (2.8, 12.2). Verify both histories and the next unanswered decision.
+- [ ] **P5-SCOUT-REPEAT495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-repeat-495.md#p5-scout-repeat495-v2--last-rifle-group). Use the last groups with the same defender preference. Skip Deep Strike. Repeat the V1 casualty preference until the next phase. Verify the board, refresh and both handoffs and leave the next decision unanswered.
+
+Codex verifies both packaged games on Windows x64 with two Fixed players and a fresh 49.5.0 host per game. Start the history checks before selecting any rifle group. Both graphical checks block this PR. Use one window for up to 30 minutes at a time. Record UTC, revision, build, results, cleanup and private evidence. No owner retest is required. Windows x64 with both players on Fixed missions on Core 49.5.0. Insane Bravery, paid reactions, repeated casualties after Deep Strike shoots and native Linux testing remain open.
 
 ## P5-RETURN-VOLLEY495 — Resolve B’s Scout volley through Core’s next decision
 
