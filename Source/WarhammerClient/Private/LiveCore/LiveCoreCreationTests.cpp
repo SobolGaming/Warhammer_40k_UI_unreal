@@ -13679,10 +13679,11 @@ struct FReturnStep
                 Option->SetField(TEXT("option_id"), Entry->TryGetField(TEXT("option_id")));
                 Option->SetField(TEXT("label"), Entry->TryGetField(TEXT("label")));
                 Option->SetObjectField(TEXT("payload"), Payload);
-                Request->SetArrayField(TEXT("options"), {MakeShared<FJsonValueObject>(Option), Decline});
+                // Core sorts DecisionRequest options by ID, including the decline.
+                Request->SetArrayField(TEXT("options"), {Decline, MakeShared<FJsonValueObject>(Option)});
                 Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->
-                    SetArrayField(TEXT("candidate_option_ids"), {Option->TryGetField(TEXT("option_id")),
-                        Decline->AsObject()->TryGetField(TEXT("option_id"))});
+                    SetArrayField(TEXT("candidate_option_ids"), {Decline->AsObject()->TryGetField(TEXT("option_id")),
+                        Option->TryGetField(TEXT("option_id"))});
             }
             return DrawJson(Root);
         }
@@ -14449,6 +14450,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
     using V = ELiveCoreDecisionPresentation;
     const int32 Count = Groups.ScoutCount();
     const bool bSeries = Scenario >= EScoutArrivalTest::ReturnVolley;
+    const bool bAlternative = Scenario != EScoutArrivalTest::ReturnLaterReplace;
     const FReturnHit First{Groups, ReturnPool(Count), ReturnFace(Count)};
     auto& State = Access::MutableState(Client);
     auto Pass = [&](bool bB, const FString& Status, const FString& Body)
@@ -14515,7 +14517,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
             return NoActions(State) && !State.HasOpeningScoutDie() &&
                 State.OpeningScoutGroupCount == (Step.Kind == K::Finished ? 0 : Step.GroupsLeft()) &&
                 State.DecisionPresentation == (Step.Kind == K::Finished ? V::ScoutTargetReplacementPending : V::ReturnGroupsPending) &&
-                (Step.Kind != K::Finished || State.OpeningScoutPrompt.Contains(TEXT("Deep Strike"))) &&
+                (Step.Kind != K::Finished || State.OpeningScoutPrompt.Contains(TEXT("offered Deep Strike")) == bAlternative) &&
                 (!Step.AlphaDamage || State.OpeningScoutPrompt.Contains(TEXT("Player A's Scout")));
         }
         if (bB != Step.ActingB())
@@ -14596,7 +14598,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
                 if (Attempts.Num() != 1 || !Attempts[0].bMutation || Access::PendingBody(Client) != Body) { return false; }
             }
         }
-        const auto View = Step.View(Test, Control, bActorB);
+        const auto View = Step.View(Test, Control, bActorB, bAlternative);
         Attempts.Reset();
         if (View.IsEmpty() || !Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || !Access::RetiredForCurrentViewer(Client, Good.RequestId) ||
@@ -14649,7 +14651,23 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         if (Step.Kind == K::Finished && !Step.Successor)
         {
             if (!bSeries) { BadViews.Add(View.Replace(TEXT("weapons:1"), TEXT("weapons:0"))); }
-            BadViews.Add(View.Replace(TEXT("target:army-alpha:"), TEXT("target:army-beta:")));
+            BadViews.Add(View.Replace(TEXT("decline_target_replacement"), TEXT("invalid_decline")));
+            if (bAlternative)
+            {
+                BadViews.Add(View.Replace(TEXT("target:army-alpha:"), TEXT("target:army-beta:")));
+                TSharedPtr<FJsonObject> Drift;
+                if (!Wire::ParseObject(View, Drift, Error)) { return false; }
+                const auto Request = Drift->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+                const auto& Options = Request->GetArrayField(TEXT("options"));
+                if (Options.Num() != 2) { return false; }
+                // Reject an interaction in a different order even with the same IDs.
+                Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->
+                    SetArrayField(TEXT("candidate_option_ids"), {Options[1]->AsObject()->TryGetField(TEXT("option_id")),
+                        Options[0]->AsObject()->TryGetField(TEXT("option_id"))});
+                BadViews.Add(DrawJson(Drift));
+                Request->SetArrayField(TEXT("options"), {Options[0], Options[0]});
+                BadViews.Add(DrawJson(Drift));
+            }
         }
         if (Step.AlphaDamage)
         {
@@ -14684,7 +14702,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         {
             bActorB = !bActorB;
             if (!Test.TestTrue(TEXT("Public evidence agrees across different viewer aliases and revisions"),
-                Pass(bActorB, Step.Status(Control, bActorB), Step.View(Test, Control, bActorB)) && Check(Step, bActorB)))
+                Pass(bActorB, Step.Status(Control, bActorB), Step.View(Test, Control, bActorB, bAlternative)) && Check(Step, bActorB)))
             { return false; }
         }
     }

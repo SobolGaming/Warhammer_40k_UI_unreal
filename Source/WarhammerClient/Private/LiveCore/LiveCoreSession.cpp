@@ -16608,23 +16608,28 @@ static bool PendingReturnReplacement(const FObject& View, const FObject& Request
         if (Exact(Selection, FString::Printf(TEXT("weapons:%d"), I))) { Pool = I; break; }
     }
     if (Pool == INDEX_NONE || (Selected && (Pool == Selected->Pool || !Selected->Bearers.Contains(Pool)))) { return false; }
+    // Request options include the decline. The context contains only replacement
+    // plans, so bind by option ID and keep request order for the interaction.
     TArray<FLiveCoreOption> Rows;
-    for (int32 I = 0; I < Options->Num(); ++I)
+    bool bSawDecline = false;
+    for (const auto& Value : *Options)
     {
-        const auto Choice = (*Options)[I]->Type == EJson::Object ? (*Options)[I]->AsObject() : nullptr;
+        const auto Choice = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
         const auto Data = Object(Choice, TEXT("payload"));
         const auto Context = Object(Data, TEXT("context"));
         FLiveCoreOption Row;
         if (!String(Choice, TEXT("option_id"), Row.Id) || !String(Choice, TEXT("label"), Row.Label) ||
             Choice->Values.Num() != 3 || !Context || !Exact(OfferDigest(Payload), OfferDigest(Context))) { return false; }
-        if (I == Plans->Num())
+        if (Exact(Row.Id, TEXT("decline_target_replacement")))
         {
-            if (!Exact(Row.Id, TEXT("decline_target_replacement")) || !Exact(Row.Label, TEXT("Decline replacement")) ||
+            if (bSawDecline || !Exact(Row.Label, TEXT("Decline replacement")) ||
                 !Null(Data, TEXT("target_ids")) || Data->Values.Num() != 2) { return false; }
+            bSawDecline = true;
         }
         else
         {
-            const auto Plan = (*Plans)[I]->Type == EJson::Object ? (*Plans)[I]->AsObject() : nullptr;
+            if (Plans->Num() != 1) { return false; }
+            const auto Plan = (*Plans)[0]->Type == EJson::Object ? (*Plans)[0]->AsObject() : nullptr;
             const auto SelectedPlan = Object(Plan, TEXT("selection_payload"));
             const auto Alternative = LiveCoreAttackOutcome::OnlyObject(SelectedPlan, TEXT("replacement_pools"));
             const auto Rifle = Object(Alternative, TEXT("attack_pool"));
@@ -16666,7 +16671,7 @@ static bool PendingReturnReplacement(const FObject& View, const FObject& Request
         }
         Rows.Add(MoveTemp(Row));
     }
-    if (!CommandInteraction(Request, Rows, false, false)) { return false; }
+    if (!bSawDecline || !CommandInteraction(Request, Rows, false, false)) { return false; }
     State.RequestId = Delivery.RequestId;
     State.RequestType = ScoutTargetReplacement;
     State.DecisionPresentation = ELiveCoreDecisionPresentation::ScoutTargetReplacementPending;
