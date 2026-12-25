@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SCOUT-REPEAT495** covers [Resolve repeated Scout coherency choices on Core 49.5.0](../development/p5-scout-repeat-495.md).
+**P5-SCOUT-REPEAT495** in [PR #235](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/235) covers [Resolve repeated Scout coherency choices on Core 49.5.0](../development/p5-scout-repeat-495.md). [2590 automated checks](evidence/2026-12-25-p5scoutrepeat495-native.json) passed.
 
 **P5-RETURN-VOLLEY495** in [PR #234](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/234) covers [Finish B’s declared Scout attacks on Core 49.5.0](../development/p5-return-volley-495.md). [2564 automated checks](evidence/2026-12-25-p5returnvolley495-native.json) and [both screen checks](evidence/2026-12-25-p5returnvolley495-visible.json) passed.
 
