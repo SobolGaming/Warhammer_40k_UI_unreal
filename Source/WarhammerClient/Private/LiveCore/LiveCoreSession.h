@@ -1038,6 +1038,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ScoutMovementPending,
     ScoutOverwatchPending,
     ScoutShootingBPending,
+    ReturnTypePending,
+    ReturnDeclarationPending,
     ScoutShootingAPending,
     ScoutBraveryPending,
     ScoutCoherencyPending,
@@ -1286,6 +1288,9 @@ struct FLiveCoreState
     TArray<FString> OpeningDestroyedScoutIds;
     int32 OpeningScoutGroupCount = 0;
     FString OpeningScoutPrompt;
+    // Read-only summary of B's issued matrix. No copy or decision aliases.
+    int32 OpeningReturnRifles = 0;
+    TArray<FString> OpeningReturnTargets;
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
@@ -1295,6 +1300,7 @@ struct FLiveCoreState
     bool HasOpeningScoutDie() const { return OpeningScoutHit || OpeningScoutWound || OpeningScoutSave; }
     bool HasOpeningScoutEnd() const;
     bool HasOpeningScoutEndB() const;
+    bool HasOpeningReturnType() const;
     bool HasOpeningScoutEndA() const;
     bool HasOpeningDeepType() const;
     bool HasOpeningScoutMovement() const;
@@ -1302,7 +1308,7 @@ struct FLiveCoreState
     {
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
-            HasOpeningDeepType() ?
+            HasOpeningReturnType() || HasOpeningDeepType() ?
             FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
@@ -1350,7 +1356,8 @@ enum class EScoutStop : uint8
     None, MovementB, Bravery, Coherency, MovementA,
     // Only a verified last Shooting receipt can start this sequence.
     SelectScoutsB, HoldScoutsB, OverwatchA, ShootingB,
-    // RoundTwoA alone identifies a fresh, read-only damaged board.
+    ReturnTypeB, ReturnDeclarationB,
+    // RoundTwoA is read-only on reopen or after Normal Shooting without attacks.
     RoundTwoA,
     // Only B's verified skip starts this sequence. A recorded rejection
     // returns to SelectVehicleA. From B's second Movement onward, Finish
@@ -1668,6 +1675,8 @@ private:
         uint64 ScoutArrivalFailures = 0;
         // A new alias alone cannot advance a waiting player on the repeated turns.
         FString WaitingFinishStep = {};
+        // Only the same waiting viewer can compare these with the later declaration.
+        FString ReturnSelection = {}, ReturnResult = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
