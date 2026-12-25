@@ -329,11 +329,21 @@ class PairScoutCoherency495(unittest.TestCase):
 
 class PairScoutRepeat495(unittest.TestCase):
     get = PairScoutCoherency495.get
-    setUp = PairScoutCoherency495.setUp
     advance = PairScoutCoherency495.advance
 
+    def setUp(self):
+        PairScoutCoherency495.setUp(self)
+
+        def repeat_order(alive, chosen, deep):
+            return allocation_order(alive, 0, deep)
+
+        self.enterContext(patch.dict(loop.rifle.__globals__, allocation_order=repeat_order))
+        # The shared fixture caches do not key on the allocation policy.
+        for fixture in (loop, end.last.auto, end.last, end):
+            self.enterContext(patch.object(fixture, "pages", cache(fixture.pages.__wrapped__)))
+
     def stage(self, deep=False, specs=WOUNDED, removals=(0, 1, 3)):
-        self.pages = {v: deepcopy(pages(v, deep, specs, removals)) for v in (A, B)}
+        self.pages = {v: deepcopy(pages.__wrapped__(v, deep, specs, removals)) for v in (A, B)}
         self.index = 0
         self.calls.clear()
 
@@ -364,6 +374,24 @@ class PairScoutRepeat495(unittest.TestCase):
                                                 phase="command" if kind == end.BRAVERY else "movement",
                                                 survivors=survivors, coherency_answers=len(removed)))
                     self.assertEqual((self.saved, self.pages), before)
+
+    def test_each_new_allocation_prefers_the_fifth_scout_even_after_a_save(self):
+        for deep, mode in REPEAT_ORDERS:
+            with self.subTest(deep=deep):
+                self.stage(deep)
+                events = self.pages[B][1][2]["events"]
+                answers = [e["payload"] for e in events if e["event_type"] == "decision_recorded"
+                           and e["payload"]["request"]["decision_type"] == probe.ALLOCATE_MODEL]
+                first, second = answers
+                self.assertNotEqual(first["request"]["request_id"], second["request"]["request_id"])
+                self.assertEqual(first["request"]["options"], second["request"]["options"])
+                self.assertEqual([r["result"]["selected_option_id"] for r in answers], [MODELS[4], MODELS[4]])
+                self.verify(mode)
+                other = second["request"]["options"][0]
+                with patch.dict(second["result"], selected_option_id=other["option_id"], payload=other["payload"]), \
+                        self.assertRaisesRegex(SystemExit, "unexpected finite answer"):
+                    self.verify(mode)
+                self.assertEqual(self.index, 1)
 
     def test_priority_uses_the_original_third_scout_and_current_offer(self):
         for wrong in ((1,), (0, 3), (0, 1, 2)):
@@ -454,6 +482,7 @@ class PairScoutRepeat495(unittest.TestCase):
                     probe.run([mode, str(receipt)])
                 report = output.getvalue()
                 self.assertEqual(self.index, 6 + len(removed))
+                self.assertEqual(report.count("even if chosen for the previous die"), 5)
                 self.assertEqual(report.count("first offered Scout other than (2.8, 12.2)"), len(removed))
                 self.assertEqual(report.count("PASS - both histories"), 1)
                 self.assertIn("During Shooting, B lost ", report)

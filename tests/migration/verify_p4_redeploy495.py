@@ -154,8 +154,10 @@ offer the check stops after prompt six.
 
 For P5-SCOUT-REPEAT495 use --verify-pair-scout-repeat-scout-first or
 --verify-pair-scout-repeat-deep-first with the same --prepare-pair-coherency
-receipt, deployment and six prompts. At each further prompt B chooses the
-first offered Scout other than (2.8, 12.2), or the first offer if necessary.
+receipt, deployment and six prompts. On every allocation B chooses (2.8, 15.2)
+if offered, even twice for one rifle. Otherwise choose the first offered
+Scout other than (2.8, 12.2) if possible. At each further prompt B chooses
+the first offered Scout other than (2.8, 12.2), or the first offer if necessary.
 Press Enter after each removal with the new decision unanswered. Stop at
 B's Movement or Insane Bravery offer. Fewer than two choices leave repeat
 coverage untested.
@@ -3305,7 +3307,7 @@ def scout_pending_departure(take, unique, turn, row):
 def coherency_allocation(request, row, resolved):
     # Check only the path played by B. A's display order can differ.
     preferred, last = row["allocation_order"]
-    used = {item["model"] for item in resolved if item["chosen"]}
+    used = {item["model"] for item in resolved if item["chosen"]} if row["distinct_allocations"] else set()
     fresh_options = [option["option_id"] for option in request["options"] if option["option_id"] not in used]
     require(fresh_options, "missing fresh allocation option")
     if preferred in fresh_options:
@@ -4352,6 +4354,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         if coherency:
             defenders = sorted(row["wounds"])
             players[viewer]["allocation_order"] = defenders[4], defenders[2]
+            players[viewer]["distinct_allocations"] = finish == "coherency"
         if complete:
             require(row["unit_keywords"] == SCOUT_KEYWORDS
                     and row["model_keywords"] == dict.fromkeys(row["wounds"], SCOUT_KEYWORDS),
@@ -4361,7 +4364,10 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
                            for key in ("cursor", "projection")}
     side, opposite = ("first", "last") if position == 0 else ("last", "first")
     allocation = (f"If asked, B chooses the {side} displayed Scout, then the {opposite} if asked again for this rifle.")
-    if coherency:
+    if finish == "repeat":
+        allocation = ("Each time B is asked, choose (2.8, 15.2) if offered, even if chosen for the previous die. "
+                      "Otherwise choose the first offered Scout except (2.8, 12.2) unless it is the only choice.")
+    elif coherency:
         allocation = ("If asked, B chooses (2.8, 15.2) if offered, then the first other issued Scout. "
                       "Use a new choice for each die on this rifle. Leave (2.8, 12.2) for last.")
     shots = []

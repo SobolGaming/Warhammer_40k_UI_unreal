@@ -2293,7 +2293,7 @@ bool DeepOnly(const FLiveCoreState& View)
 // wounded or lone defender may take a save without a player decision.
 bool MatchesScoutDamage(TArray<int32> Expected, const TArray<int32>& Health,
     const TArray<FLiveCoreDeploymentMember>& Members, const TArray<FString>& Chosen,
-    int32 Saves, bool bAwaiting, int32& Last)
+    int32 Saves, bool bAwaiting, int32& Last, bool bFirstChoiceUnhurt = false)
 {
     if (Expected.Num() != 5 || Health.Num() != 5 || Members.Num() != 5) { return false; }
     // The batch of saves must finish before allocation starts.
@@ -2324,6 +2324,16 @@ bool MatchesScoutDamage(TArray<int32> Expected, const TArray<int32>& Health,
     }
     const int32 Choices = Chosen.Num();
     if (Choices > ToWalk) { return false; }
+    // Two distinct allocation requests may name the same model. Only the
+    // second die can change its health if the first choice left it unhurt.
+    if (Choices == 2 && Same(Chosen[0], Chosen[1]))
+    {
+        if (!bFirstChoiceUnhurt || ToWalk != 2 || bAwaiting) { return false; }
+        Last = Members.IndexOfByPredicate([&](const auto& Member) { return Same(Member.ModelId, Chosen[0]); });
+        if (Last == INDEX_NONE || Expected[Last] != 2 || Health[Last] < 1 || Health[Last] > 2) { return false; }
+        Expected[Last] = Health[Last];
+        return Expected == Health;
+    }
     bool bNeedsChoice = ToWalk > 0;
     Last = INDEX_NONE;
     for (const auto& Choice : Chosen)
@@ -4696,10 +4706,11 @@ public:
                 // formation prefers the fifth Scout across successive rifles.
                 const int32 Position = PlaysScoutCoherency() ? CoherencyDefender(View) :
                     DeepFirst() != (Allocations == 1) ? Living - 1 : 0;
-                if (!View.Options.IsValidIndex(Position)) { return Finish(TEXT("Expected an unchosen issued defender.")); }
+                if (!View.Options.IsValidIndex(Position)) { return Finish(TEXT("Expected an issued defender.")); }
                 const auto& IdOffered = View.Options[Position].Id;
-                if (!Same(IdOffered, AfterDeploymentB.AllocationIds[Position]) || ChosenScouts.Contains(IdOffered))
-                { return Finish(TEXT("Expected a different Scout from B's issued list.")); }
+                if (!Same(IdOffered, AfterDeploymentB.AllocationIds[Position]) ||
+                    (!RepeatsScoutCoherency() && ChosenScouts.Contains(IdOffered)))
+                { return Finish(TEXT("Expected the selected Scout from B's current issued list.")); }
                 ChosenScouts.Add(IdOffered);
                 Expected = *ChosenScouts.Last();
             }
@@ -4782,7 +4793,8 @@ private:
         for (int32 I = 0; I < View.Options.Num(); ++I)
         {
             const auto& Candidate = View.Options[I].Id;
-            if (ChosenScouts.Contains(Candidate)) { continue; }
+            // In the repeat route, apply the same preference to every fresh offer.
+            if (!RepeatsScoutCoherency() && ChosenScouts.Contains(Candidate)) { continue; }
             if (Same(Candidate, BMembers[4].ModelId)) { return I; }
             if (Same(Candidate, BMembers[2].ModelId)) { Rear = I; }
             else if (First == INDEX_NONE) { First = I; }
@@ -5923,7 +5935,9 @@ private:
             Same(View.RequestType, AllocateModel);
         int32 Last = INDEX_NONE;
         if (!MatchesScoutDamage(History.BeforeRifle, Health, BMembers, ChosenScouts,
-            bSave ? 0 : SavesKept(Step.View), bAwaiting, Last)) { return false; }
+            bSave ? 0 : SavesKept(Step.View), bAwaiting, Last,
+            RepeatsScoutCoherency() && History.SelectedWounds.IsValidIndex(0) && History.SelectedWounds[0] == 2))
+        { return false; }
         const int32 Choices = ChosenScouts.Num();
         if (Choices)
         {
@@ -6918,6 +6932,27 @@ bool StartSetup495(FAutomationTestBase* Test, EStop Stop)
     ADD_LATENT_AUTOMATION_COMMAND(FFormationsCheck(Test, Valid, Stop));
     return true;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutRepeatAllocation495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutRepeatAllocation495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreScoutRepeatAllocation495Test::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    TArray<FLiveCoreDeploymentMember> Members;
+    for (int32 I = 0; I < 5; ++I) { Members.AddDefaulted_GetRef().ModelId = FString::FromInt(I + 1); }
+    const TArray<int32> Full{2, 2, 2, 2, 2};
+    const TArray<FString> Twice{Members[4].ModelId, Members[4].ModelId};
+    int32 Last = INDEX_NONE;
+    return TestTrue(TEXT("Two fresh choices may both resolve on the fifth Scout"),
+        MatchesScoutDamage(Full, Full, Members, Twice, 2, false, Last, true) && Last == 4 &&
+        MatchesScoutDamage(Full, {2, 2, 2, 2, 1}, Members, Twice, 2, false, Last, true) && Last == 4) &&
+        TestTrue(TEXT("Require an unhurt first result and damage only to the chosen Scout"),
+            !MatchesScoutDamage(Full, Full, Members, Twice, 2, false, Last) &&
+            !MatchesScoutDamage(Full, Full, Members, Twice, 1, false, Last, true) &&
+            !MatchesScoutDamage(Full, Full, Members, Twice, 2, true, Last, true) &&
+            !MatchesScoutDamage(Full, {1, 2, 2, 2, 2}, Members, Twice, 2, false, Last, true) &&
+            !MatchesScoutDamage(Full, {2, 2, 2, 2, 0}, Members, Twice, 2, false, Last, true));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFormations495RealTest,
