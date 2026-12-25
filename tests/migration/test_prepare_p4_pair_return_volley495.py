@@ -122,7 +122,7 @@ def coherency(view, pending, alive, alias):
     cleanup = dict(cleanup_id=f"end-turn-cleanup:{first.GAME}:round-01:{B}", phase="fight")
     violation = dict(model_instance_id=alive[0], violation_code="unit_coherency_not_single_group",
                      related_model_instance_ids=alive[:1])
-    result = dict(unit_instance_id=SCOUTS, status="broken", ruleset_descriptor_hash=first.prior.RULES,
+    result = dict(unit_instance_id=SCOUTS, status="broken", ruleset_descriptor_hash=probe.CLEANUP_POLICY_HASH,
                   model_instance_ids=alive, offending_model_instance_ids=alive[:1], violations=[violation],
                   coherency_policy=dict(policy_kind="neighbor_count"))
     models = [dict(model_instance_id=m, model_profile_id="core-intercessor-like", starting_wounds=2,

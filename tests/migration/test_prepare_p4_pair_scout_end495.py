@@ -55,7 +55,7 @@ def casualty(view, alive, alias):
     cleanup = dict(cleanup_id=f"end-turn-cleanup:{first.GAME}:round-01:{A}", phase="fight")
     violation = dict(model_instance_id=alive[0], violation_code="unit_coherency_not_single_group",
                      related_model_instance_ids=alive[:1])
-    result = dict(unit_instance_id=TARGET, status="broken", ruleset_descriptor_hash=first.prior.RULES,
+    result = dict(unit_instance_id=TARGET, status="broken", ruleset_descriptor_hash=probe.CLEANUP_POLICY_HASH,
                   model_instance_ids=alive, offending_model_instance_ids=alive[:1], violations=[violation],
                   coherency_policy=dict(policy_kind="neighbor_count", required_neighbors_small_unit=1,
                                         required_neighbors_large_unit=None, large_unit_model_count_threshold=None,
@@ -384,6 +384,7 @@ class PairScoutEnd495(unittest.TestCase):
                 (view, dict(active_player_id=B)), (pending, dict(actor_id=A)),
                 (pending, dict(options=pending["options"][:-1])), (group, dict(components=[first.SCOUT])),
                 (group, dict(cleanup_id="other")), (group["coherency"], dict(status="coherent")),
+                (group["coherency"], dict(ruleset_descriptor_hash=first.prior.RULES)),
                 (group["coherency"], dict(ruleset_descriptor_hash="f" * 64)),
                 (group["coherency"], dict(model_instance_ids=MODELS)),
                 (group["coherency"], dict(violations=[])), (group["models"][0], dict(wounds_remaining=1)),
