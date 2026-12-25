@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 857, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 858, 2026-12-25 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-BRAVERY495 — Decline Insane Bravery after the opening Scout volley
+
+[PR #235](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/235) merged at 2026-12-25 21:58:12 UTC as `967376cb40dbb5fac2b6294f31725cd6ce8bef80`. Branch `codex/p5-scout-bravery-495` starts there. Continue from [B’s coherency checks](../development/p5-scout-repeat-495.md) after A fires five Scout rifles and skips Deep Strike in the [49.5.0 preview](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] Only after the verified volley and any required coherency removals, offer B a free decline when Core issues Insane Bravery. Bind the current player, phase, window, roster, points and catalog. Preserve the exact issued request, aliases and command. Reject duplicate violation codes for the same model and report losses to Shooting separately from coherency removals. Keep fresh opens and A read-only.
+- [ ] Require review and confirmation for the decline. Discard stale reviews, reconcile ambiguous results against the original command, and verify the automatic Battle-shock outcome in each history. Show the public result and stop before B chooses a unit. Preserve positions, wounds, removals, one reserve, four Fixed missions and 2 CP and 0 VP each.
+- [ ] Cover pass and failure, changed evidence, stale or wrong viewer, no offer, uncertain completion, refresh and private handoff. Keep earlier routes including B’s direct Movement choice when Core issued no interruption.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-scout-bravery-495.md#dedicated-setup-tests). Report the actual rolls. If Core issues no Insane Bravery offer, report that limitation. Identify synthetic-only outcomes.
+- [ ] **P5-SCOUT-BRAVERY495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-scout-bravery-495.md#p5-scout-bravery495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use the first rifle groups, prefer the fifth defender and keep the dice. Skip Deep Strike. For each coherency request prefer the first Scout other than the third at (2.8, 12.2). If B can decline Insane Bravery, cancel review, then review and confirm the free decline. Verify both histories, the Battle-shock result and B’s unanswered Movement choice.
+- [ ] **P5-SCOUT-BRAVERY495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-scout-bravery-495.md#p5-scout-bravery495-v2--last-rifle-group). Use the last groups with the same defender preference. Skip Deep Strike. Repeat the V1 casualty preference until the next phase. Hand off during review of any Insane Bravery offer. Verify privacy, review again and confirm as B. Check both histories and the next Movement choice without answering.
+
+Codex verifies both packaged games on Windows x64 with two Fixed players and a fresh 49.5.0 host per game. Start the history checks before selecting any rifle group. Both graphical checks block this PR. Use one window for up to 30 minutes at a time. Record UTC, revision, build, results, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 for two Fixed players. Paid Insane Bravery, A’s corresponding decision, continuing after a Battle-shock test and native Linux execution remain open.
 
 ## P5-SCOUT-REPEAT495 — Choose a Scout for each issued coherency request
 
