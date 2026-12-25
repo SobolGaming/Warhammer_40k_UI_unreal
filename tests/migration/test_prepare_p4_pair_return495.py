@@ -38,8 +38,10 @@ def declaration(viewer, survivors, source, key, matrix):
             models = end.loop.declare.UNITS[target]
             visible = models[:2] if legal else []
             ranged = models[-1:] if legal else []
-            records = [dict(target_model_id=m, model_visible=m in visible, model_fully_visible=False) for m in models]
-            sight = dict(observer_model_id=model, unit_visible=True, unit_fully_visible=False, los_cache_key="visibility",
+            records = [dict(target_model_id=m, model_visible=m in visible, model_fully_visible=False,
+                            evidence=dict(model_visible=m in visible, model_fully_visible=False)) for m in models]
+            sight = dict(context_fingerprint=f"{2 * index + int(target == SCOUTS):064x}",
+                         observer_model_id=model, unit_visible=True, unit_fully_visible=False, los_cache_key="visibility",
                          ruleset_descriptor_hash=first.prior.RULES, target_model_ids=models[:], model_records=records,
                          visible_model_ids=visible[:], fully_visible_model_ids=[])
             profiles = [dict(target_unit_instance_id=t, weapon_profile=deepcopy(profile)) for t in (DEEP, SCOUTS)]
@@ -319,6 +321,22 @@ class PairReturn495(unittest.TestCase):
         ):
             with self.subTest(field=next(iter(change))), patch.dict(row, change), self.assertRaises(SystemExit):
                 probe.return_targets(proposal, groups, survivors)
+        # A filtered candidate can have no visible models, but a blocked
+        # witness cannot simultaneously report that it saw a model.
+        witness = deepcopy(legal["line_of_sight_witness"])
+        witness["unit_visible"] = False
+        with patch.dict(legal, is_legal=False, shooting_types=[], violation_code="not_visible",
+                        message="Blocked.", target_visible_model_ids=[], line_of_sight_witness=witness):
+            with self.assertRaisesRegex(SystemExit, "inconsistent return sight evidence"):
+                probe.return_targets(proposal, groups, survivors)
+            witness["visible_model_ids"] = []
+            for record in witness["model_records"]:
+                record["model_visible"] = False
+                record["evidence"]["model_visible"] = False
+            counts, _ = probe.return_targets(proposal, groups, survivors)
+            self.assertEqual(counts[SCOUTS], 2)
+            with patch.dict(witness["model_records"][0]["evidence"], model_visible=True),                     self.assertRaisesRegex(SystemExit, "inconsistent return sight evidence"):
+                probe.return_targets(proposal, groups, survivors)
         for candidate in candidates:
             candidate.update(is_legal=False, shooting_types=[], violation_code="out_of_range", message="Unavailable",
                              observer_model_id=None, target_in_range_model_ids=[], target_visible_model_ids=[],
@@ -413,7 +431,8 @@ class PairReturn495(unittest.TestCase):
         self.assertNotIn("As B choose End Shooting", report)
         self.assertIn("2 CP and 0 VP each.", report)
         self.assertIn("3 CP and 0 VP each.", report)
-        self.assertIn("3 legal rifle assignments against A's Scouts and 0 against Deep Strike. "
+        self.assertNotIn("B sees", report)
+        self.assertIn("Both histories confirm 3 legal rifle assignments against A's Scouts and 0 against Deep Strike. "
                       "B's declaration unanswered.", report)
         self.assertIn("B completed Shooting without attacks. A's first round-two Movement choice unanswered.", report)
         for private in ("view-", first.SESSION, SCOUTS, SHOOTER, str(root), "player-b-return"):

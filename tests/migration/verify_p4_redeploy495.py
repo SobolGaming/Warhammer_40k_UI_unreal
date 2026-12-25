@@ -3514,24 +3514,21 @@ def return_targets(proposal, groups, survivors, *, declare=False):
                 counts[target] += 1
             else:
                 require(candidate["shooting_types"] == [] and visible == rules == []
-                        and code in ("out_of_range", "not_visible", "outside_detection_range")
+                        and code in ("out_of_range", "not_visible")
                         and isinstance(candidate["message"], str) and candidate["message"].strip()
                         and bool(ranged) == (code != "out_of_range"), "wrong excluded return assignment")
             witness = candidate["line_of_sight_witness"]
-            # Match the native reader in both the summary and declaration.
-            # Out of range has no sight evidence. Blocked sight still needs the observer and witness.
-            require(legal or code == "out_of_range" or code == "not_visible" and witness is not None,
-                    "unsupported return rifle exclusion")
             if declare:
                 require(digest(candidate["weapon_ability_selection_context"]) == digest(binding),
                         "changed return weapon binding")
-                if witness is not None:
-                    return_sight(witness, contexts, legal)
-            if witness is None:
-                require(not legal and candidate["observer_model_id"] is None, "missing return sight evidence")
+            # Only out-of-range exclusions omit the observer and witness.
+            # Both the summary and the editor require consistent model evidence.
+            if code == "out_of_range":
+                require(witness is None and candidate["observer_model_id"] is None, "unexpected return sight evidence")
             else:
-                require((legal or code == "not_visible") and candidate["observer_model_id"] == model,
-                        "wrong return observer")
+                require(isinstance(witness, dict) and candidate["observer_model_id"] == model,
+                        "missing return sight evidence or wrong return observer")
+                return_sight(witness, contexts, legal)
                 # Visibility and range can be witnessed by different models in this unit.
                 snap.sight(proposal, model, candidate, groups[target], (len(visible), len(ranged)),
                            visible=legal)
@@ -4586,7 +4583,7 @@ def run(argv):
                                             "A's Scouts. Core accepted the pools and selected A's Scouts automatically.")
                                 prompt = "B's weapon group choice"
                             elif endpoint["kind"] == DECLARE:
-                                outcome += (f" B sees the rifle count and eligible target names. Both histories confirm {endpoint['scout_assignments']} "
+                                outcome += (f" Both histories confirm {endpoint['scout_assignments']} "
                                             f"legal rifle assignments against A's Scouts and "
                                             f"{endpoint['deep_assignments']} against Deep Strike.")
                                 prompt = "B's declaration"
