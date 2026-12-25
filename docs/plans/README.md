@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-RETURN-DECLARE495** covers [Declare B’s return volley on Core 49.5.0](../development/p5-return-declare-495.md).
+
 **P5-RETURN495** in [PR #232](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/232) covers [Inspect B’s return fire options on Core 49.5.0](../development/p5-scout-return-495.md). [2502 automated checks](evidence/2026-12-25-p5return495-native.json) and [both screen checks](evidence/2026-12-25-p5return495-visible.json) passed.
 
 **P5-SCOUT-FINISH495** in [PR #231](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/231) covers [Finish a game after the Scout attack on Core 49.5.0](../development/p5-scout-finish-495.md). [2488 automated checks](evidence/2026-12-24-p5scoutfinish495-native.json) and [both screen checks](evidence/2026-12-24-p5scoutfinish495-visible.json) passed.
