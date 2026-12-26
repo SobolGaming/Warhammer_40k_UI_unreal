@@ -9,6 +9,7 @@
 #if WITH_EDITOR
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreShootingReview.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -65,7 +66,7 @@ struct FLiveCoreSessionIntegrationTestAccess
         }
         const int32 Failures = Journal.FailedResult.IsEmpty() ? 0 : 1;
         const int32 Observed = Journal.ObservedFailure.IsEmpty() ? 0 : 1;
-        // A retires each observed cleanup alias without issuing a command.
+        // A retires each observed casualty or Bravery alias without issuing a command.
         const bool bObservesCleanup = CleanupAnswers >= 0 &&
             View.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive);
         const int32 RetiredCleanup = bObservesCleanup ? CleanupAnswers : 0;
@@ -87,12 +88,13 @@ struct FLiveCoreSessionIntegrationTestAccess
                 if (!Journal.CoherencyRequests.IsValidIndex(I) ||
                     !Client.AlreadyAcceptedSetup(Journal.CoherencyRequests[I])) { return false; }
             }
-            const bool bWaiting = View.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutCoherencyPending;
-            if (bWaiting || View.ScoutCoherencyOffer)
+            const bool bBravery = View.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutBraveryPending;
+            const bool bWaiting = bBravery || View.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutCoherencyPending;
+            if (bWaiting || View.ScoutCoherencyOffer || View.InsaneBravery)
             {
                 using EStop = LiveCoreProtocol::EScoutStop;
                 if (bObservesCleanup != bWaiting || !Known->bPinnedRifleDecision ||
-                    Known->WaitingScoutMovement != (bWaiting ? EStop::Coherency : EStop::None) ||
+                    Known->WaitingScoutMovement != (bBravery ? EStop::Bravery : bWaiting ? EStop::Coherency : EStop::None) ||
                     Known->WaitingFinishStep.IsEmpty() == bWaiting) { return false; }
                 if (bWaiting)
                 {
@@ -290,12 +292,13 @@ struct FLiveCoreSessionIntegrationTestAccess
         return true;
     }
 
-    static bool PendingOverwatchDecline(const FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer,
-        TSet<FString>& Commands)
+    static bool PendingOpeningDecline(const FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer,
+        TSet<FString>& Commands, bool bBravery)
     {
         const auto& Pending = Client.PendingCommand;
         if (!Pending || !Pending->Scout || !Pending->bStratagemDecline || Pending->bOverwatchUse || Pending->bCounterUse ||
-            Pending->bRapidIngressDecline || Pending->bHeroicDecline || Pending->bInsaneBraveryDecline ||
+            Pending->bRapidIngressDecline || Pending->bHeroicDecline || Pending->bInsaneBraveryDecline != bBravery ||
+            Pending->bInsaneBraveryUse ||
             Pending->Deployment || !Pending->ScoutPoses.IsEmpty() || Pending->Id.IsEmpty() || Commands.Contains(Pending->Id) ||
             Pending->Credential != FLiveCoreSession::ECredential::Player || Pending->ExpectedRevision != Offer.Revision ||
             !Pending->ViewerPlayerId.Equals(Offer.ViewerId, ESearchCase::CaseSensitive) ||
@@ -1100,6 +1103,7 @@ enum class EStop
     PairScoutEndDeepFirst, PairScoutEndScoutFirst,
     PairScoutCoherencyDeepFirst, PairScoutCoherencyScoutFirst,
     PairScoutRepeatDeepFirst, PairScoutRepeatScoutFirst,
+    PairScoutBraveryDeepFirst, PairScoutBraveryScoutFirst,
     PairScoutDeepDeepFirst, PairScoutDeepScoutFirst,
     PairBHoldDeepFirst, PairBHoldScoutFirst,
     PairAOverwatchDeepFirst, PairAOverwatchScoutFirst,
@@ -1131,7 +1135,7 @@ enum class EView
     AfterFirstWound, AfterSecondWound,
     AfterSaveFromOneWound, AfterSaveFromTwoWounds, AfterSecondSave,
     AfterAllocationOneWound, AfterAllocationTwoWounds, AfterAllocationTwoSaves, AfterSecondAllocation,
-    DeepType, AfterScoutEnd, AfterCoherency,
+    DeepType, AfterScoutEnd, AfterCoherency, AfterBravery,
     NormalPath, NormalCorrection,
     TacticalDrawB, AfterDrawB,
     MovementUnitB, MovementActionB, FireOverwatchA, ShootingB, ReturnType, AfterReturn, ReturnGroups, ReturnRifle,
@@ -1347,7 +1351,7 @@ bool CoherencyStage(EView Stage)
 
 bool AfterScoutShooting(EView Stage)
 {
-    return CoherencyStage(Stage) || AfterReturnType(Stage);
+    return CoherencyStage(Stage) || Stage == EView::AfterBravery || AfterReturnType(Stage);
 }
 
 bool Battle(EView Stage)
@@ -1783,7 +1787,8 @@ bool NoReactionControls(const FLiveCoreState& View)
 
 bool Retired(const FLiveCoreState& View)
 {
-    return NoChoice(View) && NoReactionControls(View) && View.DecisionPresentation == Presentation::Unavailable &&
+    return NoChoice(View) && NoReactionControls(View) && !View.OpeningScoutsBattleShocked.IsSet() &&
+        View.DecisionPresentation == Presentation::Unavailable &&
         !View.WeaponGroups &&
         !View.bOpeningDeployment && !View.bHasPublicArmyRosters && View.PublicArmyRosters.IsEmpty() && !View.DeploymentZones &&
         !View.PublicPoints && !View.BattleTurn && !View.OpeningChoices && !View.FinalResult &&
@@ -2162,6 +2167,7 @@ struct FAfterScoutEnd
     // Only the B hold route can play the issued unit and action that follow.
     bool StartsMovementB() const { return Same(Turn, B) && Same(Phase, TEXT("battle / movement")); }
     bool CoherencyB() const { return Same(Actor, B) && Same(Phase, TEXT("battle / fight")); }
+    bool BraveryB() const { return Same(Actor, B) && Same(Phase, TEXT("battle / command")); }
 
     static const FAfterScoutEnd* Read(const FLiveCoreState& View, EView Current)
     {
@@ -2198,6 +2204,16 @@ struct FAfterScoutEnd
         static constexpr FAfterScoutEnd RoundTwoB{TEXT("movement-b-unanswered"), TEXT("battle / movement"),
             nullptr, nullptr, 2, B, B, 4};
         const int32 Lost = View.OpeningDestroyedScoutIds.Num();
+        if (Current == EView::AfterBravery)
+        {
+            return (Lost == 3 || Lost == 4) && View.OpeningScoutsBattleShocked.IsSet() &&
+                View.DecisionPresentation == Presentation::ScoutMovementPending ? &InspectMovementB : nullptr;
+        }
+        if (CoherencyStage(Current) && View.InsaneBravery)
+        {
+            return (Lost == 3 || Lost == 4) && Same(View.ViewerPlayerId, B) &&
+                View.DecisionPresentation == Presentation::InsaneBravery ? &Bravery : nullptr;
+        }
         if (CoherencyStage(Current) && View.ScoutCoherencyOffer)
         {
             return Lost >= (Current == EView::AfterCoherency ? 2 : 1) && Lost <= 3 && Same(View.ViewerPlayerId, B) &&
@@ -3131,6 +3147,7 @@ struct FAfterDeploymentView
         const int32 Answers = RoundTwoAnswers(Stage, Groups.bDeepFirst);
         const bool bRoundTwo = Answers >= 0;
         const bool bAfterEnd = AfterScoutShooting(Stage);
+        const bool bBravery = CoherencyStage(Stage) && !bA && View.InsaneBravery.IsValid();
         const bool bTurnB = EndPrompt && !bLater ? Same(EndPrompt->Turn, B) : TurnB(Stage);
         const bool bCommandB = CommandB(Stage);
         const bool bCommand = DrawPending(Stage) ||
@@ -3181,8 +3198,9 @@ struct FAfterDeploymentView
                 (!bWound && !bSave && !bAllocation && View.OpeningScoutAttack != Attack))) ||
             View.ShootingDie || View.ShootingAllocation || View.AttackDice || View.AttackOutcome || View.ChargeTarget ||
             View.ChargeRoll || View.FightStart || View.FightStratagem || View.bEndTurnScoring ||
-            View.RapidPlacement || View.RequiresDeclineReview() || View.bDisplayDeclineSnapshot ||
-            LiveCoreProtocol::ReviewableStratagem(View) || LiveCoreProtocol::CanReviewDecline(View) ||
+            View.RapidPlacement || View.RequiresDeclineReview() != bBravery || View.bDisplayDeclineSnapshot ||
+            LiveCoreProtocol::ReviewableStratagem(View) || LiveCoreProtocol::CanReviewDecline(View) != bBravery ||
+            View.OpeningScoutsBattleShocked.IsSet() != (Stage == EView::AfterBravery) ||
             View.HasAvailableOption(Normal) != bCanMove || View.HasAvailableOption(TEXT("advance")) ||
             View.HasAvailableOption(Ingress) != (bA && VehicleAction(Stage))) { return false; }
 
@@ -3241,7 +3259,8 @@ struct FAfterDeploymentView
         if ((bReaction || bShooting || bCommandB || bRoundTwo || AfterReturnType(Stage)) &&
             MovementRequests.Num() != (bA ? 6 + Groups.PathSubmissions + NewRequests : RequestsB)) { return false; }
         if ((DrawPending(Stage) || AfterDraw(Stage)) && !bCommandB && !MovementRequests.IsEmpty()) { return false; }
-        if (Stage != EView::AfterCoherency && EndPrompt && (EndPrompt->StartsMovementB() || bRoundTwo || AfterReturnType(Stage)))
+        if (Stage != EView::AfterCoherency && Stage != EView::AfterBravery &&
+            EndPrompt && (EndPrompt->StartsMovementB() || bRoundTwo || AfterReturnType(Stage)))
         {
             const bool bControls = bLater ? bActing && Movement(Stage) : bSelectB ? !bA :
                 bRoundTwo ? bA && !ArrivalEditor(Stage) && !VehicleArrived(Stage) :
@@ -3301,13 +3320,33 @@ struct FAfterDeploymentView
                 Same(View.RequestType, TEXT("submit_stratagem_target_proposal")) &&
                 Current->Revision == Revision && Current->ProjectionVersion == View.ProjectionVersion;
         }
-        if (!NoReactionControls(View)) { return false; }
+        if (!bBravery && !NoReactionControls(View)) { return false; }
         if (bAfterEnd)
         {
-            if (!EndPrompt || !Setup || View.ScoutAllocation || View.ScoutArmour || View.ScoutAttackRoll ||
+            if (!EndPrompt || View.ScoutAllocation || View.ScoutArmour || View.ScoutAttackRoll ||
                 View.OverwatchArmour || View.AttackCount || View.HitRoll || View.WoundRoll || View.SaveRoll ||
-                View.HitOutcome || View.WoundOutcome || View.SaveOutcome || View.InsaneBravery) { return false; }
+                View.HitOutcome || View.WoundOutcome || View.SaveOutcome) { return false; }
+            if (bBravery)
+            {
+                const auto& Current = View.InsaneBravery;
+                return EndPrompt->BraveryB() && !Setup && !View.OpeningButtonOffer() && View.Options.IsEmpty() &&
+                    !View.Overwatch && View.CurrentDecline() == Current && Current->Opening && !Current->AutoPass &&
+                    !Current->Binding && !Current->bDiagnostic && Current->BaseCost == 1 && Same(Current->UnitId, MoveScoutsB) &&
+                    Same(Current->SessionId, View.SessionId) && Same(Current->ViewerId, B) && Same(Current->RequestId, Request) &&
+                    Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) && !MovementRequests.Contains(Request) &&
+                    Same(View.RequestType, TEXT("submit_stratagem_target_proposal")) && Current->Revision == Revision &&
+                    Current->ProjectionVersion == View.ProjectionVersion && LiveCoreProtocol::CanDeclineInsaneBravery(View) &&
+                    !LiveCoreProtocol::ReviewableInsaneBravery(View);
+            }
+            if (!Setup || View.InsaneBravery) { return false; }
             if (View.ScoutCoherencyOffer) { return MatchesCoherency(View, *Setup); }
+            if (Stage == EView::AfterBravery)
+            {
+                return NoChoice(View) && !View.OpeningButtonOffer() && Same(Setup->Title, EndPrompt->Title) &&
+                    Same(Setup->Detail, *View.OpeningScoutsBattleShocked ?
+                        TEXT("B's Scouts are Battle-shocked. Player B's round one Movement choice is unanswered.") :
+                        TEXT("B's Scouts passed Battle-shock. Player B's round one Movement choice is unanswered."));
+            }
             return NoChoice(View) && !View.OpeningButtonOffer() &&
                 Same(Setup->Title, EndPrompt->Title) && Same(Setup->Detail, EndPrompt->Detail);
         }
@@ -3588,7 +3627,12 @@ struct FAfterDeploymentView
         {
             const auto* Result = FAfterScoutEnd::Read(View, Current);
             if (!Result) { return false; }
-            if (Current == EView::AfterCoherency && (Stage != Current || CommandStep != Submitted))
+            if (Current == EView::AfterBravery && Stage != Current)
+            {
+                if (!CoherencyStage(Stage) || !EndPrompt || !EndPrompt->BraveryB() ||
+                    !Result->StartsMovementB() || Submitted != CommandStep + 1) { return false; }
+            }
+            else if (Current == EView::AfterCoherency && (Stage != Current || CommandStep != Submitted))
             {
                 if (!EndPrompt || !EndPrompt->CoherencyB() || Submitted < 1 || Submitted > 3 ||
                     Submitted != CommandStep + 1 || Stage != (Submitted == 1 ? EView::AfterScoutEnd : Current))
@@ -3619,7 +3663,8 @@ struct FAfterDeploymentView
             }
             else if (EndPrompt && EndPrompt != Result) { return false; }
             EndPrompt = Result;
-            if (!bAfterAEnd && Current != EView::AfterCoherency && Result->StartsMovementB()) { Current = EView::MovementUnitB; }
+            if (!bAfterAEnd && Current != EView::AfterCoherency && Current != EView::AfterBravery &&
+                Result->StartsMovementB()) { Current = EView::MovementUnitB; }
         }
         const int32 CommandPoints = Current == EView::GameComplete ? 10 :
             Groups.PlacedRound ? 2 * Groups.PlacedRound - (TurnB(Current) ? 0 : 1) :
@@ -3917,6 +3962,53 @@ public:
         if (PlaysScoutCoherency() && (View.ScoutCoherencyOffer || Step.View == EView::AfterCoherency) &&
             !CheckCoherencyOffer(View, Step))
         { return Finish(TEXT("Expected only B's fresh coherency offer after the Scout volley.")); }
+        if (PlaysScoutBravery() && CoherencyStage(Step.View) &&
+            (View.InsaneBravery || View.DecisionPresentation == Presentation::ScoutBraveryPending))
+        {
+            if (!CheckBraveryOffer(View, Step))
+            { return Finish(TEXT("Expected only B to review the current free Insane Bravery decline.")); }
+            if (Step.Action == EAction::Stop)
+            {
+                auto Totals = FinishedRifles;
+                Totals.Record(LastRifleStage);
+                const bool bDirect = Step.View == EView::AfterScoutEnd;
+                if (!Same(Step.Player, bDirect ? A : B) || !NoReceipt(View) || Index + 1 != Route.Num() ||
+                    AfterDeploymentA.Stage != Step.View || AfterDeploymentB.Stage != Step.View ||
+                    AfterDeploymentA.EndPrompt != AfterDeploymentB.EndPrompt || !ScoutMovementOffers.IsEmpty() ||
+                    BraveryOffers.Num() != (bDirect ? 2 : 4) ||
+                    !MatchesRifleTraffic(Totals, 1, CoherencyChoices.Num(), bDirect ? 0 : 1))
+                { return Finish(TEXT("Expected both refreshed views of B's unanswered Insane Bravery choice.")); }
+                // After a casualty B already has the fresh handback. Directly after A's skip, hand back to B first.
+                Step.Action = bDirect ? EAction::HandOff : EAction::Submit;
+                Route[Index] = Step;
+                if (bDirect)
+                {
+                    Route.Add(FStep{B, Step.View, EAction::Refresh});
+                    Route.Add(FStep{B, Step.View, EAction::Submit});
+                }
+                AppendCheckedChoice(Route, EView::AfterBravery, B, EAction::Stop);
+            }
+        }
+        if (Step.View == EView::AfterBravery)
+        {
+            const int32 Before = Seen;
+            if (!bDeclinedBravery || BraveryOffers.Num() != 4 || !View.OpeningScoutsBattleShocked.IsSet() ||
+                !NoChoice(View) || !NoReactionControls(View) || !ScoutMovementOffers.IsEmpty() ||
+                BraveryReview.Confirm(*Session) || Session->DeclineStratagem(*BraveryOffers.Last()) ||
+                !LiveCoreProtocol::MakeStratagemDecline(View, *BraveryOffers.Last(), TEXT("answered-bravery")).IsEmpty() ||
+                Seen != Before || View.bBusy || !View.Error.IsEmpty())
+            { return Finish(TEXT("The answered Insane Bravery offer must stay retired during B's Movement.")); }
+            if (!BattleShocked.IsSet()) { BattleShocked = View.OpeningScoutsBattleShocked; }
+            if (*BattleShocked != *View.OpeningScoutsBattleShocked)
+            { return Finish(TEXT("Expected the same public Battle-shock result after Refresh and handoff.")); }
+            if (Step.Action == EAction::Stop)
+            {
+                if (!Same(Step.Player, B) || !NoReceipt(View) || Index + 1 != Route.Num() ||
+                    AfterDeploymentA.Stage != Step.View || AfterDeploymentB.Stage != Step.View)
+                { return Finish(TEXT("Expected both refreshed players at B's unanswered Movement choice.")); }
+                return Finish(nullptr);
+            }
+        }
         if (Step.View == EView::AfterCoherency && Step.Action == EAction::Stop)
         {
             auto Totals = FinishedRifles;
@@ -4631,11 +4723,21 @@ public:
         else if (OverwatchStage(Step.View))
         {
             if (!LastDecline || LastDecline != View.Overwatch || !Session->DeclineStratagem(*LastDecline) ||
-                !Access::PendingOverwatchDecline(*Session, *LastDecline, Commands))
+                !Access::PendingOpeningDecline(*Session, *LastDecline, Commands, false))
             { return Finish(TEXT("Expected the reacting player's retained one-key decline without a target.")); }
             if (!bLater && PlaysScoutArrival() && Step.View == EView::FireOverwatch) { RoundOneDeclineB = LastDecline; }
             LastDecline.Reset();
             BeforeHandOff.Reset();
+        }
+        else if (View.InsaneBravery)
+        {
+            if (!PlaysScoutBravery() || bDeclinedBravery || !Same(Step.Player, B) || Step.Action != EAction::Submit ||
+                !NoReceipt(View) || BraveryOffers.Num() != 4 || BraveryOffers.Last() != View.InsaneBravery ||
+                !BraveryReview.Matches(View) || !BraveryReview.Confirm(*Session) ||
+                !Access::PendingOpeningDecline(*Session, *BraveryOffers.Last(), Commands, true) ||
+                BraveryReview.Confirm(*Session))
+            { return Finish(TEXT("Expected one confirmed Insane Bravery decline with no target or payment.")); }
+            bDeclinedBravery = true;
         }
         else if (Step.View == EView::ScoutDeclaration || Step.View == EView::AfterReturn)
         {
@@ -4802,6 +4904,34 @@ private:
         return First == INDEX_NONE ? Rear : First;
     }
 
+    bool CheckBraveryOffer(const FLiveCoreState& View, const FStep& Step)
+    {
+        const int32 Before = Seen;
+        // Keep a review from the previous delivery and try it again after Refresh and handoff.
+        if (bDeclinedBravery || BraveryReview.Matches(View) || BraveryReview.Confirm(*Session)) { return false; }
+        BraveryReview.Cancel();
+        const auto& Current = View.InsaneBravery;
+        for (const auto& Old : BraveryOffers)
+        {
+            if ((Current && (Old == Current || Old->Opening == Current->Opening || Old->Revision != Current->Revision ||
+                    !Same(Old->RequestId, Current->RequestId))) ||
+                !LiveCoreProtocol::MakeStratagemDecline(View, *Old, TEXT("stale-bravery")).IsEmpty()) { return false; }
+        }
+        if (Same(Step.Player, A))
+        {
+            return !Current && NoChoice(View) && NoReactionControls(View) && !BraveryReview.Begin(View) &&
+                Seen == Before && !View.bBusy && View.Error.IsEmpty();
+        }
+        if (!Current || BraveryOffers.Num() >= 4 || Session->DeclineStratagem(*Current) ||
+            BraveryReview.BeginInsaneBravery(View) || !BraveryReview.Begin(View) || !BraveryReview.Matches(View))
+        { return false; }
+        BraveryReview.Cancel();
+        if (BraveryReview.Confirm(*Session) || !BraveryReview.Begin(View) || BraveryReview.Begin(View) ||
+            Seen != Before || View.bBusy || !View.Error.IsEmpty()) { return false; }
+        BraveryOffers.Add(Current);
+        return true;
+    }
+
     bool CheckCoherencyOffer(const FLiveCoreState& View, const FStep& Step)
     {
         const auto Current = View.OpeningButtonOffer();
@@ -4811,9 +4941,11 @@ private:
         if (!View.ScoutCoherencyOffer)
         {
             // A handoff or the end of cleanup must leave the last button inert.
-            if (!Prior || !Offers.IsValidIndex(Prior - 1) || Current || !NoChoice(View)) { return false; }
+            const auto Bravery = View.InsaneBravery;
+            if (!Prior || !Offers.IsValidIndex(Prior - 1) || Current || (!Bravery && !NoChoice(View))) { return false; }
             Session->SubmitOption(CoherencyChoices.Last(), Offers[Prior - 1]);
-            return Seen == Before && !View.bBusy && View.Error.IsEmpty() && NoChoice(View);
+            return Seen == Before && !View.bBusy && View.Error.IsEmpty() &&
+                (Bravery ? View.InsaneBravery == Bravery : NoChoice(View));
         }
         const int32 DeliveryCount = Offers.Num() - Prior;
         if (!Same(Step.Player, B) || !CoherencyStage(Step.View) || !Current ||
@@ -5477,9 +5609,14 @@ private:
         return Stop == EStop::PairScoutDeepDeepFirst || Stop == EStop::PairScoutDeepScoutFirst || HoldsScoutsB();
     }
 
+    bool PlaysScoutBravery() const
+    {
+        return Stop == EStop::PairScoutBraveryDeepFirst || Stop == EStop::PairScoutBraveryScoutFirst;
+    }
+
     bool RepeatsScoutCoherency() const
     {
-        return Stop == EStop::PairScoutRepeatDeepFirst || Stop == EStop::PairScoutRepeatScoutFirst;
+        return Stop == EStop::PairScoutRepeatDeepFirst || Stop == EStop::PairScoutRepeatScoutFirst || PlaysScoutBravery();
     }
 
     bool PlaysScoutCoherency() const
@@ -5622,6 +5759,7 @@ private:
         case EView::AfterSecondAllocation:
         case EView::AfterScoutEnd:
         case EView::AfterCoherency:
+        case EView::AfterBravery:
         case EView::DeepShooter:
         case EView::DeepType:
         case EView::MovementUnitB:
@@ -5748,9 +5886,10 @@ private:
             { return false; }
         }
         const bool bReturn = ChecksReturn(Step);
-        const bool bCleanup = PlaysScoutCoherency() && CoherencyStage(Step.View);
+        const bool bCleanup = PlaysScoutCoherency() && (CoherencyStage(Step.View) || Step.View == EView::AfterBravery);
+        const int32 CleanupAnswers = CoherencyChoices.Num() + (bDeclinedBravery ? 1 : 0);
         if (!Access::PairAuthority(*Session, Journal, RevealedMissions, SelectedFrom,
-            Step.View == EView::ReselectVehicle, bScoutFinish, bReturn, bCleanup ? CoherencyChoices.Num() : INDEX_NONE))
+            Step.View == EView::ReselectVehicle, bScoutFinish, bReturn, bCleanup ? CleanupAnswers : INDEX_NONE))
         { return false; }
         if (bReturn)
         {
@@ -5788,10 +5927,10 @@ private:
         if (bCleanup)
         {
             // The last alias belongs to the unanswered successor. Even the
-            // masked player must see one fresh alias per confirmed removal.
+            // masked player must see a fresh alias per confirmed removal or free decline.
             Journal.CoherencyRequests.AddUnique(Journal.Request);
             return !Journal.ShootingRequests.Contains(Journal.Request) &&
-                Journal.CoherencyRequests.Num() == 1 + CoherencyChoices.Num();
+                Journal.CoherencyRequests.Num() == 1 + CleanupAnswers;
         }
         if (CoherencyStage(Step.View) || (HoldsScoutsB() && TurnB(Step.View)))
         { return !Journal.ShootingRequests.Contains(Journal.Request); }
@@ -5911,7 +6050,7 @@ private:
             Stop == EStop::PairScoutAutoDeepFirst || Stop == EStop::PairScoutLastDeepFirst ||
             Stop == EStop::PairScoutEndDeepFirst || Stop == EStop::PairScoutDeepDeepFirst ||
             Stop == EStop::PairScoutCoherencyDeepFirst || Stop == EStop::PairScoutCoherencyRangeDeepFirst ||
-            Stop == EStop::PairScoutRepeatDeepFirst ||
+            Stop == EStop::PairScoutRepeatDeepFirst || Stop == EStop::PairScoutBraveryDeepFirst ||
             Stop == EStop::PairBHoldDeepFirst || Stop == EStop::PairAOverwatchDeepFirst ||
             Stop == EStop::PairBEndDeepFirst || Stop == EStop::PairScoutRoundTwoDeepFirst ||
             Stop == EStop::PairScoutArrivalDeepFirst || Stop == EStop::PairScoutTurnDeepFirst ||
@@ -6066,7 +6205,7 @@ private:
             // for each destroyed Scout, even on the fresh terminal opens.
             if (AfterDeploymentA.Health != AfterDeploymentB.Health) { return false; }
             auto Expected = AfterDeploymentA.Health;
-            if (Step.View == EView::AfterCoherency)
+            if (Step.View == EView::AfterCoherency || (Step.View == EView::AfterBravery && !CoherencyChoices.IsEmpty()))
             {
                 if (!PlaysScoutCoherency() || CoherencyChoices.IsEmpty()) { return false; }
                 for (int32 I = 0; I < CoherencyChoices.Num(); ++I)
@@ -6300,6 +6439,7 @@ private:
                     FMovementGroups{Scouts, DeepStrike, BMembers, DeepFirst(), UsesFixedOpening(), BothFixed(), RangeBoard(),
                         CoherencyBoard(), PathSubmissions(Step), Step.PlacedRound},
                     Step.View == EView::ReturnRifle ? ReturnRifle.Answers() :
+                        Step.View == EView::AfterBravery ? CoherencyChoices.Num() + 1 :
                         CoherencyStage(Step.View) ? CoherencyChoices.Num() : Command.Submitted) &&
                     (!bHasCards || Command.Matches(View, Prompt, DrawsA()));
             }
@@ -6474,11 +6614,12 @@ private:
                     bDeclined ? 3 + ReturnRifle.ByA() : ShootsDeep() ? 2 : bEnded ? 1 : 0;
                 const int32 CoherencyAnswers = CoherencyChoices.Num();
                 const bool bRemoved = CoherencyAnswers > 0;
-                // The first cleanup answer needs an extra handoff and refresh.
+                // The first casualty or direct Bravery decline needs an extra handoff and refresh.
                 // Further answers stay with B after the usual two-view check.
-                const int32 BAnswers = bRemoved ? CoherencyAnswers : bFinal ? 19 : bSelected ? 5 + ReturnRifle.ByB() :
+                const int32 CleanupAnswers = CoherencyAnswers + (bDeclinedBravery ? 1 : 0);
+                const int32 BAnswers = CleanupAnswers ? CleanupAnswers : bFinal ? 19 : bSelected ? 5 + ReturnRifle.ByB() :
                     bDeclared ? 5 : (bTurn || bReturned) ? 4 : bSkippedB ? 3 : bHeld ? 2 : 0;
-                const int32 ActorChanges = bRemoved ? 1 : bFinal ? 27 : bTurn ? 7 : bSkippedB ? 4 :
+                const int32 ActorChanges = CleanupAnswers ? 1 : bFinal ? 27 : bTurn ? 7 : bSkippedB ? 4 :
                     bDeclined ? 3 + ReturnRifle.Changes(ReturnRifle.Next == EReturnPrompt::Complete) : bHeld ? 2 : 0;
                 // The committed 422 counts in traffic and retires the request, but Core rejected the placement.
                 const int32 RejectedArrival = bArrived && bDeep ? 1 : 0;
@@ -6501,7 +6642,8 @@ private:
                 if (bEnded)
                 {
                     const auto* Result = AfterDeploymentA.EndPrompt;
-                    const auto ExpectedStage = bRemoved ? EView::AfterCoherency : bSelected ? EView::ReturnRifle :
+                    const auto ExpectedStage = bDeclinedBravery ? EView::AfterBravery :
+                        bRemoved ? EView::AfterCoherency : bSelected ? EView::ReturnRifle :
                         bDeclared ? EView::ReturnGroups : bReturned ? EView::AfterReturn :
                         bFinal ? EView::GameComplete : bTurn ? EView::RoundTwoMovementB :
                         bArrived ? EView::ArrivalReaction :
@@ -6568,22 +6710,44 @@ private:
                             ++Destroyed;
                             if (AfterDeploymentA.Health[Removed] == 1) { --Wounded; }
                         }
-                        if (RepeatsScoutCoherency() && CoherencyAnswers < 2)
+                        FString BraverySummary;
+                        if (PlaysScoutBravery())
+                        {
+                            if (!Result->StartsMovementB() || Result->CommandPoints != 2 ||
+                                BraveryOffers.Num() != (bDeclinedBravery ? 4 : 0) ||
+                                BattleShocked.IsSet() != bDeclinedBravery ||
+                                (bDeclinedBravery ? Destroyed < 3 || Destroyed > 4 : Destroyed > 2) ||
+                                JournalA.CoherencyRequests.Num() != 1 + CleanupAnswers ||
+                                JournalB.CoherencyRequests.Num() != 1 + CleanupAnswers)
+                            {
+                                Test->AddError(TEXT("Expected B's unanswered Movement choice and one free decline only if offered."));
+                                return true;
+                            }
+                            if (!bDeclinedBravery)
+                            { Test->AddInfo(TEXT("Core did not offer Insane Bravery. The free decline was not exercised.")); }
+                            BraverySummary = bDeclinedBravery ?
+                                FString::Printf(TEXT("bravery-offered=1 bravery-declines=1 bravery=declined-free battle-shock=%s "),
+                                    *BattleShocked ? TEXT("failed") : TEXT("passed")) :
+                                TEXT("bravery-offered=0 bravery-declines=0 bravery=not-exercised battle-shock=not-exercised ");
+                        }
+                        else if (RepeatsScoutCoherency() && CoherencyAnswers < 2)
                         { Test->AddInfo(TEXT("Core issued fewer than two coherency choices. Repeated selection remains untested.")); }
                         Test->AddInfo(FString::Printf(TEXT("%s order=%s moved=5 holds=%s declines=1 ")
                             TEXT("scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=%s attacks=10 ")
                             TEXT("hits-kept=10 wounds-kept=%d saves-kept=%d allocations=%d automatic=%d defended-rifles=%d ")
                             TEXT("shooting-ends=1 skipped=deep attack-destroyed=%d offered=%d coherency-answers=%d ")
-                            TEXT("accepted=%d next=%s round=%d turn=%s actor=%s placed=%d reserve=1 destroyed=%d ")
+                            TEXT("%saccepted=%d next=%s round=%d turn=%s actor=%s placed=%d reserve=1 destroyed=%d ")
                             TEXT("survivors=%d wounded=%d cp-each=%d vp-each=0 read-only=%s ")
                             TEXT("commands=%d player-posts=%d handoffs=%d projection-reads=%d"),
-                            RepeatsScoutCoherency() ? TEXT("P5-SCOUT-REPEAT495") : TEXT("P5-SCOUT-COHERENCY495"),
+                            PlaysScoutBravery() ? TEXT("P5-SCOUT-BRAVERY495") :
+                                RepeatsScoutCoherency() ? TEXT("P5-SCOUT-REPEAT495") : TEXT("P5-SCOUT-COHERENCY495"),
                             Order, bDeep ? TEXT("deep,vehicle") : TEXT("vehicle,deep"), bDeep ? TEXT("last") : TEXT("first"),
                             Totals.Wounds, Totals.Saves, Totals.Allocations, Automatic, Totals.Defended,
-                            AttackLosses, Offered, CoherencyAnswers, Accepted, Result->Marker, Result->Round,
+                            AttackLosses, Offered, CoherencyAnswers, *BraverySummary, Accepted, Result->Marker, Result->Round,
                             Same(Result->Turn, B) ? TEXT("B") : TEXT("A"), Same(Result->Actor, B) ? TEXT("B") : TEXT("A"),
                             13 - Destroyed, Destroyed, 5 - Destroyed, Wounded, Result->CommandPoints,
-                            bPending || (!bRemoved && Result->StartsMovementB()) ? TEXT("A") : TEXT("both"),
+                            bPending || Result->BraveryB() || (!CleanupAnswers && Result->StartsMovementB()) ?
+                                TEXT("A") : TEXT("both"),
                             Commands.Num(), Posts, Metadata, Projections));
                         return true;
                     }
@@ -6891,6 +7055,10 @@ private:
     EView LastRifleStage = EView::Shooting;
     TArray<FString> ChosenScouts;
     TArray<FString> CoherencyChoices;
+    TArray<TSharedPtr<const FLiveCoreInsaneBraveryOffer>> BraveryOffers;
+    FLiveCoreStratagemReview BraveryReview;
+    TOptional<bool> BattleShocked;
+    bool bDeclinedBravery = false;
     FLiveCoreShootingReview RifleReview;
     TSharedPtr<const FLiveCoreShootingOffer> LastDeclaration;
     TArray<TSharedPtr<const FLiveCoreShootingOffer>> ReturnDeclarations;
@@ -7433,6 +7601,22 @@ bool FLiveCorePairScoutRepeatDeepFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairScoutRepeatDeepFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairScoutBraveryScoutFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairScoutBraveryScoutFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairScoutBraveryScoutFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairScoutBraveryScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairScoutBraveryDeepFirst495RealTest,
+    "Warhammer.LiveCore.Setup.PairScoutBraveryDeepFirst495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairScoutBraveryDeepFirst495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairScoutBraveryDeepFirst);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairScoutDeepScoutFirst495RealTest,

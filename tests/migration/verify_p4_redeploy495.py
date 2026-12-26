@@ -162,6 +162,12 @@ Press Enter after each removal with the new decision unanswered. Stop at
 B's Movement or Insane Bravery offer. Fewer than two choices leave repeat
 coverage untested.
 
+For P5-SCOUT-BRAVERY495 use --verify-pair-scout-bravery-scout-first or
+--verify-pair-scout-bravery-deep-first. Use the same --prepare-pair-coherency
+receipt and all P5-SCOUT-REPEAT495 prompts. Only if the verifier confirms
+the offer, decline Insane Bravery as B for free. Press Enter with B's first
+Movement choice unanswered. Without the offer, the decline remains untested.
+
 For P5-SCOUT-DEEP495 use --verify-pair-scout-deep-scout-first or
 --verify-pair-scout-deep-deep-first with the same --prepare-pair-range receipt.
 Follow the five rifle prompts above. At the sixth prompt select Deep Strike as
@@ -427,6 +433,10 @@ PAIR_SCOUT_REPEAT_STOPS = {
     "--verify-pair-scout-repeat-scout-first": PAIR_SCOUT_END_STOPS["--verify-pair-scout-end-scout-first"],
     "--verify-pair-scout-repeat-deep-first": PAIR_SCOUT_END_STOPS["--verify-pair-scout-end-deep-first"],
 }
+PAIR_SCOUT_BRAVERY_STOPS = {
+    "--verify-pair-scout-bravery-scout-first": PAIR_SCOUT_END_STOPS["--verify-pair-scout-end-scout-first"],
+    "--verify-pair-scout-bravery-deep-first": PAIR_SCOUT_END_STOPS["--verify-pair-scout-end-deep-first"],
+}
 PAIR_SCOUT_DEEP_STOPS = {
     "--verify-pair-scout-deep-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
     "--verify-pair-scout-deep-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
@@ -492,6 +502,7 @@ COHERENCY = "select_coherency_casualty"
 # 2026-27 with no overlays during cleanup. Session receipts use the setup hash.
 CLEANUP_POLICY_HASH = "da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"
 AFTER_SCOUT_END = (COHERENCY, REACTION, UNIT)
+AFTER_SCOUT_BRAVERY = "after_scout_bravery"
 RANGE_START = {
     SCOUT[B]: ((1, 17), (1, 15.2), (1, 13.4), (2.8, 17), (2.8, 15.2)),
     SCOUT[A]: ((1, 43), (1, 44.8), (1, 46.6), (2.8, 43), (2.8, 44.8)),
@@ -1257,6 +1268,11 @@ def battle_shock(take, phase, *, defenders=5, a_scouts=5):
 def command_end(take, unique, turn, viewer, *, full_round, check_record=True, defenders=5, a_scouts=5):
     phase = dict(turn, phase="command")
     battle_shock(take, phase, defenders=defenders, a_scouts=a_scouts)
+    command_to_movement(take, unique, turn, viewer, full_round=full_round, check_record=check_record)
+
+
+def command_to_movement(take, unique, turn, viewer, *, full_round, check_record=True):
+    phase = dict(turn, phase="command")
 
     def window(trigger, name):
         opened = open_window(take, unique, turn, trigger, name, check_descriptor=full_round)
@@ -2319,6 +2335,14 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     terminal = kind == TERMINAL
     meta, data, row = player_projection(session, old["viewer"], terminal=terminal)
     view = data["projection"]
+    bravery = kind == AFTER_SCOUT_BRAVERY
+    if bravery:
+        pending = view["pending_decision"]
+        require(allocating and first == PAIR_COHERENCY and old["request"]["decision_type"] == REACTION
+                and old["phase"] == "command" and turn["active_player_id"] == B
+                and turn["battle_round"] == 1 and len(old["survivors"]) in (1, 2)
+                and isinstance(pending, dict) and pending.get("decision_type") == UNIT and pending.get("actor_id") == B,
+                "P5-SCOUT-BRAVERY495 incomplete. Leave the unexpected request unanswered.")
     if allocating and (kind == AFTER_RETURN or kind == SHOOTING_TYPE and turn["active_player_id"] == B):
         pending = view["pending_decision"]
         allowed = AFTER_RETURN if kind == AFTER_RETURN else (SHOOTING_TYPE,)
@@ -2385,13 +2409,15 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                 "wrong decision after keeping both hits")
     layout = allocation_board(view, old, row, return_fire=return_fire) if allocating else view
     if first == PAIR_COHERENCY:
-        # Keep the entire public model display stable except for independently
-        # checked wound counts. Compare only within this viewer's history.
-        row["cards"] = digest({m: dict(card, wounds_remaining=None)
-                               for m, card in view["model_display_by_id"].items()})
+        # Check wound counts and any Battle-shock changes separately. All
+        # other card data must remain stable within this viewer's history.
+        cards = {m: dict(card, wounds_remaining=None) for m, card in view["model_display_by_id"].items()}
+        if bravery:
+            row["shocked"] = scout_shock_display(cards, old["wounds"])
+        row["cards"] = digest(cards)
         require("cards" not in old or row["cards"] == old["cards"], "changed Scout or other model card")
     cleanup = kind == AFTER_SCOUT_END and first == PAIR_COHERENCY and old["request"]["decision_type"] == COHERENCY
-    ending = kind == AFTER_SCOUT_END or handoff or volley_end
+    ending = kind == AFTER_SCOUT_END or handoff or volley_end or bravery
     if ending:
         kind = view["pending_decision"]["decision_type"]
         health = row["wounds"] if cleanup else old["wounds"]
@@ -2399,6 +2425,8 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
         if volley_end:
             row["a_survivors"] = sorted(m for m, left in row["a_wounds"].items() if left)
             turn, phase = scout_end_scope(meta["game_id"], kind, row["a_survivors"], defender=A)
+        elif bravery:
+            phase = "movement"
         elif handoff:
             require(3 <= len(row["survivors"]) <= 5, "unexpected survivor count after Shooting")
             turn, phase = dict(game_id=meta["game_id"], active_player_id=next_owner, battle_round=2), "movement"
@@ -3496,6 +3524,13 @@ def verify_pair_scout_repeat(saved, mode):
                                automatic=True, complete=True, finish="repeat")
 
 
+def verify_pair_scout_bravery(saved, mode):
+    require(mode in PAIR_SCOUT_BRAVERY_STOPS, "wrong Scout Insane Bravery mode")
+    (_, order, label), position = PAIR_SCOUT_BRAVERY_STOPS[mode]
+    return verify_scout_rifles(saved, (PAIR_COHERENCY, order, label), position,
+                               automatic=True, complete=True, finish="bravery")
+
+
 def verify_pair_scout_deep(saved, mode):
     require(mode in PAIR_SCOUT_DEEP_STOPS, "wrong Scout Deep Strike mode")
     return verify_scout_rifles(saved, *PAIR_SCOUT_DEEP_STOPS[mode], automatic=True, complete=True, finish="deep")
@@ -3768,6 +3803,125 @@ def coherency_checkpoint(session, checkpoints, anchors, position, *, repeat=Fals
         checkpoints[viewer] = row, seen
     require(matches(observed[A], observed[B]), "players disagree after the Scout coherency casualty")
     return observed[A]["stop"]
+
+
+def scout_shock_display(cards, defenders):
+    # Core renders Battle-shock on the whole rules unit, including the
+    # retained cards of removed models. Normalize only the verified change
+    # in these local copies so all other fields must match the previous view.
+    ordinary = dict(characteristic="objective_control", label="OC", value_kind="numeric", raw=2, base=2, final=2,
+                    display_value="2", applied_modifier_ids=[], redaction=dict(hidden=False, reason=None))
+    dash = dict(ordinary, value_kind="replacement_dash", raw=0, base=0, final=0, display_value="-",
+                applied_modifier_ids=["battle_shock"])
+    shocked = None
+    for model in defenders:
+        card = cards[model]
+        current = card["current_characteristics"]
+        if shocked is None:
+            shocked = current["OC"] == dash
+        target = dict(target_kind="model_characteristic", model_instance_id=model,
+                      characteristic="objective_control", characteristic_label="OC")
+        modifier = dict(modifier_id="battle_shock", source_kind="engine_resolved_characteristic",
+                        source_id="battle_shock", target=target, applies_status="applied", public_label="battle_shock",
+                        operation_text="Engine-resolved modifier battle_shock applies to OC.")
+        require(digest(card["base_characteristics"]["OC"]) == digest(ordinary)
+                and digest(current["OC"]) == digest(dash if shocked else ordinary)
+                and digest(card["visible_modifiers"]) == digest([modifier] if shocked else []),
+                "wrong Scout Objective Control after Battle-shock")
+        card.update(current_characteristics=dict(current, OC=ordinary), visible_modifiers=[])
+    return shocked
+
+
+def scout_battle_shock(take, unique, row):
+    turn = row["scope"]
+    phase = dict(turn, phase="command")
+    unit = SCOUT[B]
+    strength = dict(player_id=B, unit_instance_id=unit, starting_model_count=5,
+                    current_model_count=len(row["survivors"]), single_model_starting_wounds=None,
+                    single_model_wounds_remaining=None,
+                    is_below_starting_strength=True, is_at_half_strength=False, is_below_half_strength=True)
+    candidate = dict(unit_instance_id=unit, component_unit_instance_ids=[unit], is_battle_shocked=False,
+                     eligibility_reasons=["at_or_below_half_strength"], forced_test_applications=[],
+                     below_half_strength_context=strength)
+    snapshot = dict(phase, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=[candidate])
+    require(digest(take("battle_shock_step_snapshot_created")) == digest(snapshot),
+            "wrong Scout Battle-shock inventory")
+    tested = take("battle_shock_test_requested")
+    key = tested["battle_shock_test_request"]["request_id"]
+    unique(key, "request")
+    spec = dict(actor_id=unit, roll_type="battle_shock_roll", expression=dict(quantity=2, sides=6, modifier=0),
+                reason="Battle-shock test for " + unit, reroll_forbidden_rule_ids=[])
+    request = dict(request_id=key, game_id=turn["game_id"], battle_round=1, player_id=B,
+                   unit_instance_id=unit, leadership_target=6, reason="command_phase_required",
+                   below_half_strength_context=strength, spec=spec)
+    scope = dict(phase, source_kind="command_battle_shock")
+    require(digest(tested) == digest(dict(scope, battle_shock_test_request=request)), "wrong Scout Battle-shock test")
+    die = take("dice_rolled")
+    unique(die["roll_id"], "roll")
+    faces = die["values"]
+    require(isinstance(faces, list) and len(faces) == 2 and all(type(v) is int and 1 <= v <= 6 for v in faces),
+            "wrong Scout Battle-shock dice")
+    total = sum(faces)
+    modifiers = dict(tested, phase_start_battle_shocked_unit_ids=[], battle_shock_modifier_applications=[])
+    require(digest(die) == digest(dict(roll_id=die["roll_id"], spec=spec, source="rng", values=faces, total=total))
+            and digest(take("battle_shock_modifier_applications_recorded")) == digest(modifiers),
+            "wrong Scout Battle-shock roll or modifiers")
+    resolved = take("battle_shock_test_resolved")
+    result_id = resolved["battle_shock_result"]["result_id"]
+    unique(result_id, "result")
+    roll = dict(original_result=die, current_values=faces, current_total=total, rerolls=[], result_override=None)
+    raw = dict(roll_id=die["roll_id"], roll_type=spec["roll_type"], value=total, component_values=faces,
+               result_override=None)
+    modified = dict(unmodified=raw, intrinsic_offset=0, modifiers=[], unbounded_value=total,
+                    modified_value=total, final_value=total, applied_modifier_ids=[])
+    passed = total >= request["leadership_target"]
+    shock = dict(result_id=result_id, request=request, roll_state=roll, modified_roll=modified,
+                 passed=passed, total=total, leadership_target=request["leadership_target"])
+    expected = dict(scope, battle_shock_result=shock, auto_passed=False, cleared_battle_shocked_unit_ids=[],
+                    state_update="not_required" if passed else "recorded_battle_shocked")
+    done = dict(phase, battle_shock_test_count=1, battle_shock_results=[shock],
+                completed_battle_shock_test_request_ids=[key])
+    require(digest(resolved) == digest(expected) and row["shocked"] == (not passed)
+            and digest(take("battle_shock_step_completed")) == digest(done), "wrong Scout Battle-shock outcome")
+    return dict(dice=faces, total=total, passed=passed)
+
+
+def bravery_history(session, old, row, seen):
+    # Two decline events, six test events and the ten public events from
+    # Command's abilities window through B's unanswered Movement request.
+    stream, take, unique = viewer_stream(session, old, row, (18,), seen=seen)
+    request = old["request"]
+    # scout_end_stop already consumed this viewer's request, catalog and
+    # timing aliases. Check the complete original request again on its record.
+    record = take("decision_recorded")
+    unique(record["record_id"], "record")
+    result_id = record["result"]["result_id"]
+    unique(result_id, "result")
+    answer = dict(request_id=request["request_id"], decision_type=REACTION, result_id=result_id)
+    result = dict(answer, actor_id=B, selected_option_id=request["options"][0]["option_id"],
+                  payload=dict(submission_kind=DECLINE))
+    expected = dict(record_id=record["record_id"], request=request, result=result)
+    context = request["payload"]["proposal_request"]["context"]
+    require(digest(record) == digest(expected)
+            and digest(take("stratagem_window_declined")) == digest(dict(context, **answer)),
+            "expected one free decline of the issued Scout Insane Bravery offer")
+    shock = scout_battle_shock(take, unique, row)
+    turn = old["scope"]
+    command_to_movement(take, unique, turn, row["viewer"], full_round=True)
+    return dict(scout_end_stop(stream, take, unique, row, seen, turn), shock=shock)
+
+
+def bravery_checkpoint(session, checkpoints, anchors):
+    print("Both views checked. As B decline Insane Bravery for free. "
+          "Press Enter with B's first Movement choice unanswered.", flush=True)
+    require(input() == "", "expected an empty line at the checkpoint")
+    observed = {}
+    for viewer in PLAYERS:
+        old, seen = checkpoints[viewer]
+        row, _ = rifle_snapshot(session, old, anchors[viewer], old["scope"], AFTER_SCOUT_BRAVERY, PAIR_COHERENCY)
+        observed[viewer] = bravery_history(session, old, row, seen)
+    require(matches(observed[A], observed[B]), "players disagree after declining Insane Bravery")
+    return dict(observed[A]["stop"], shock=observed[A]["shock"])
 
 
 def return_sight(witness, contexts, legal):
@@ -4341,7 +4495,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
 
 def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None):
     checkpoints = {}
-    coherency = finish in ("coherency", "repeat")
+    coherency = finish in ("coherency", "repeat", "bravery")
     # Consume both prefixes before any rifle, while both original cursors
     # are still valid. Each later delta spans just one resolved rifle.
     verify_pair_shooting(saved, route, declare=True, checkpoints=checkpoints)
@@ -4364,7 +4518,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
                            for key in ("cursor", "projection")}
     side, opposite = ("first", "last") if position == 0 else ("last", "first")
     allocation = (f"If asked, B chooses the {side} displayed Scout, then the {opposite} if asked again for this rifle.")
-    if finish == "repeat":
+    if coherency and finish != "coherency":
         allocation = ("Each time B is asked, choose (2.8, 15.2) if offered, even if chosen for the previous die. "
                       "Otherwise choose the first offered Scout except (2.8, 12.2) unless it is the only choice.")
     elif coherency:
@@ -4433,7 +4587,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
     if finish:
         stop = scout_end_checkpoint(session, checkpoints, anchors, route[0], deep=deep, continuation=continuation)
         if coherency:
-            repeat = finish == "repeat"
+            repeat = finish in ("repeat", "bravery")
             count = 0
             # Every verified removal reduces the live roster by exactly one.
             while stop["kind"] == COHERENCY:
@@ -4443,7 +4597,14 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
                     break
             if repeat:
                 require(stop["actor"] == B and stop["kind"] in (UNIT, REACTION),
+                        "P5-SCOUT-BRAVERY495 incomplete. Insane Bravery untested. Leave the request unanswered."
+                        if finish == "bravery" else
                         "P5-SCOUT-REPEAT495 incomplete. Leave the unexpected request unanswered.")
+                if finish == "bravery":
+                    if stop["kind"] == REACTION:
+                        stop = bravery_checkpoint(session, checkpoints, anchors)
+                    else:
+                        stop["shock"] = None
                 stop["coherency_answers"] = count
             else:
                 stop["casualty_chosen"] = bool(count)
@@ -5087,6 +5248,7 @@ def run(argv):
             (PAIR_SCOUT_END_STOPS, verify_pair_scout_end), (PAIR_SCOUT_DEEP_STOPS, verify_pair_scout_deep),
             (PAIR_SCOUT_COHERENCY_STOPS, verify_pair_scout_coherency),
             (PAIR_SCOUT_REPEAT_STOPS, verify_pair_scout_repeat),
+            (PAIR_SCOUT_BRAVERY_STOPS, verify_pair_scout_bravery),
             (PAIR_B_HOLD_STOPS, verify_pair_b_hold), (PAIR_A_OVERWATCH_STOPS, verify_pair_a_overwatch),
             (PAIR_RETURN_STOPS, verify_pair_return), (PAIR_RETURN_DECLARE_STOPS, verify_pair_return_declare),
             (PAIR_RETURN_GROUP_STOPS, verify_pair_return_group),
@@ -5161,14 +5323,24 @@ def run(argv):
                     arrived = stops in (PAIR_SCOUT_ARRIVAL_STOPS, PAIR_SCOUT_TURN_STOPS)
                     round_two = stops is PAIR_SCOUT_ROUND_TWO_STOPS or arrived
                     b_ended = stops is PAIR_B_END_STOPS or round_two
-                    if stops in (PAIR_SCOUT_END_STOPS, PAIR_SCOUT_COHERENCY_STOPS, PAIR_SCOUT_REPEAT_STOPS):
+                    if stops in (PAIR_SCOUT_END_STOPS, PAIR_SCOUT_COHERENCY_STOPS, PAIR_SCOUT_REPEAT_STOPS,
+                                 PAIR_SCOUT_BRAVERY_STOPS):
                         outcome = "A ended Shooting once, skipping only Deep Strike."
-                        if stops is PAIR_SCOUT_REPEAT_STOPS:
+                        if stops in (PAIR_SCOUT_REPEAT_STOPS, PAIR_SCOUT_BRAVERY_STOPS):
                             answers = endpoint["coherency_answers"]
                             outcome += (f" B made {answers} coherency choice{'s' if answers != 1 else ''}."
                                         f" B has {endpoint['survivors']} surviving Scout{'s' if endpoint['survivors'] != 1 else ''}.")
                             if answers < 2:
                                 outcome += " Repeated selection untested."
+                        if stops is PAIR_SCOUT_BRAVERY_STOPS:
+                            shock = endpoint["shock"]
+                            if shock is None:
+                                outcome += " Core issued no Insane Bravery offer. Decline untested."
+                            else:
+                                result = "passed" if shock["passed"] else "failed"
+                                outcome += (" B declined Insane Bravery once for free. "
+                                            f"Core resolved Battle-shock and the Scouts {result} on {shock['total']}. "
+                                            "Wounds, positions and the reserve stayed unchanged.")
                         if stops is PAIR_SCOUT_COHERENCY_STOPS:
                             outcome += (" B chose one additional Scout for coherency. Core removed only that model."
                                         if endpoint["casualty_chosen"] else
