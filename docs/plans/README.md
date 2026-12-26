@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SCOUT-BRAVERY495** in [PR #236](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/236) covers [Check B’s free Insane Bravery decline on Core 49.5.0](../development/p5-scout-bravery-495.md). [2603 automated checks](evidence/2026-12-25-p5scoutbravery495-native.json) passed.
+**P5-SCOUT-BRAVERY495** in [PR #236](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/236) covers [Check B’s free Insane Bravery decline on Core 49.5.0](../development/p5-scout-bravery-495.md). [2603 automated checks](evidence/2026-12-25-p5scoutbravery495-native.json) and [both screen checks](evidence/2026-12-26-p5scoutbravery495-visible.json) passed.
 
 **P5-SCOUT-REPEAT495** in [PR #235](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/235) covers [Resolve repeated Scout coherency choices on Core 49.5.0](../development/p5-scout-repeat-495.md). [2590 automated checks](evidence/2026-12-25-p5scoutrepeat495-native.json) and [both screen checks](evidence/2026-12-25-p5scoutrepeat495-visible.json) passed.
 
