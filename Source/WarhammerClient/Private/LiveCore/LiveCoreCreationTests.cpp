@@ -13305,6 +13305,10 @@ struct FReturnShot
     // the existing all-eligible fixtures.
     TArray<int32> SelectedSlots = {};
 
+    static FString ReturnSequence(bool bB)
+    {
+        return TEXT("attack-sequence:view-result-") + FString::ChrN(64, bB ? TEXT('8') : TEXT('9'));
+    }
     int32 EligibleCount() const
     {
         return Eligible != INDEX_NONE ? Eligible : Choice.Damage == 2 ? 0 : 5 - Choice.Damage / 2;
@@ -13468,7 +13472,7 @@ struct FReturnShot
         Payload->SetStringField(TEXT("attacker_player_id"), TEXT("player-b"));
         Payload->SetStringField(TEXT("attacking_unit_instance_id"), BetaScouts);
         Payload->SetStringField(TEXT("target_unit_instance_id"), MoveScouts);
-        Payload->SetStringField(TEXT("sequence_id"), TEXT("attack-sequence:view-result-") + FString::ChrN(64, bB ? TEXT('8') : TEXT('9')));
+        Payload->SetStringField(TEXT("sequence_id"), ReturnSequence(bB));
         auto Rows = Request->GetArrayField(TEXT("options"));
         if (bB) { Rows.Swap(0, Rows.Num() - 1); }
         TArray<TSharedPtr<FJsonValue>> Ids;
@@ -13662,7 +13666,7 @@ struct FReturnHit
     {
         const auto Next = Step(bB);
         const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
-            false, Next.Revision, bB ? TEXT("player-b") : TEXT("player-a"), TEXT("player-b"),
+            Groups.ScoutCount() == 1, Next.Revision, bB ? TEXT("player-b") : TEXT("player-a"), TEXT("player-b"),
             ShotDecision(EScoutShot::Hit), *Next.Id(bB));
         if (!Command.IsEmpty()) { return Receipt; }
         TSharedPtr<FJsonObject> Root;
@@ -13686,7 +13690,7 @@ struct FReturnHit
         const int32 End = Request.Find(TEXT(":pool-"));
         if (Start == INDEX_NONE || End <= Start) { return {}; }
         const auto Sequence = Request.Mid(Start, End - Start);
-        Request.ReplaceInline(*Sequence, *(TEXT("attack-sequence:view-result-") + FString::ChrN(64, bB ? TEXT('8') : TEXT('9'))));
+        Request.ReplaceInline(*Sequence, *FReturnShot::ReturnSequence(bB));
         Request.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
         Request.ReplaceInline(MoveScouts, BetaScouts);
         const auto Key = FString::ChrN(56, bB ? TEXT('e') : TEXT('f'));
@@ -13700,6 +13704,9 @@ struct FReturnHit
     bool Matches(const FLiveCoreState& State, bool bB, bool bVerified = true) const
     {
         const auto Prompt = State.SetupPrompt(true, false);
+        const bool bOne = bVerified && Groups.ScoutCount() == 1;
+        if (State.OpeningScoutGroupCount != (bOne ? 1 : 0) ||
+            (bOne && !State.OpeningScoutPrompt.StartsWith(TEXT("Core selected the only")))) { return false; }
         if (bB && bVerified)
         {
             return State.Error.IsEmpty() && State.OpeningButtonOffer() && State.FixedShootingOffer &&
@@ -13716,8 +13723,8 @@ struct FReturnHit
         }
         return NoActions(State) && State.Error.IsEmpty() && !State.OpeningButtonOffer() && !State.WeaponGroups &&
             !State.ScoutAttackRoll && !State.ScoutArmour && !State.ShootingDie && !State.AttackDice && !State.HitRoll &&
-            !State.OpeningScoutSave && !State.OpeningScoutWound && !State.OpeningScoutGroupCount &&
-            State.OpeningScoutPrompt.IsEmpty() && State.OpeningScoutAttack == (bB ? 1 : 0) &&
+            !State.OpeningScoutSave && !State.OpeningScoutWound &&
+            (bOne || State.OpeningScoutPrompt.IsEmpty()) && State.OpeningScoutAttack == (bB ? 1 : 0) &&
             (bB ? State.OpeningScoutHit && *State.OpeningScoutHit == Face : !State.HasOpeningScoutDie()) &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ReturnHitPending &&
             State.ViewerPlayerId == (bB ? TEXT("player-b") : TEXT("player-a")) && State.BattleTurn &&
@@ -13734,7 +13741,10 @@ struct FReturnHit
 };
 
 static int32 ReturnPool(int32 Count) { return Count == 5 ? 2 : Count % 2 ? 0 : Count - 1; }
-static int32 ReturnFace(int32 Count) { return Count == 2 ? 1 : 6; }
+static int32 ReturnFace(const FReturnShot& Groups)
+{
+    return Groups.ScoutCount() == 2 || (Groups.ScoutCount() == 1 && Groups.Choice.Damage == 1) ? 1 : 6;
+}
 
 // Synthetic only. Reverse the two players on the public roll and allocation
 // fixtures, then rebind the rifle to the viewer's actual group inventory.
@@ -13800,9 +13810,14 @@ struct FReturnStep
         }
         TSharedPtr<FJsonObject> Root, Inventory;
         Wire::FReadError Error;
+        // One rifle has no group offer. Recover its synthetic contribution
+        // directly from the declaration, with this viewer's weapon alias.
+        auto SourceOffer = Origin.Groups;
+        const bool bOne = SourceOffer.ScoutCount() == 1;
+        if (bOne) { SourceOffer.bGroups = false; }
         if (!Wire::ParseObject(Kind == K::Finished && !Successor ? ReplacementView(Test, Control, Base, bB) :
             Base.View(Test, Control, bB), Root, Error) ||
-            !Wire::ParseObject(Origin.Groups.View(Test, Control, bB), Inventory, Error)) { return {}; }
+            !Wire::ParseObject(SourceOffer.View(Test, Control, bB), Inventory, Error)) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
         const auto Board = Data->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
         if (bSeries)
@@ -13819,7 +13834,7 @@ struct FReturnStep
             GetObjectField(TEXT("models_by_id"));
         const auto Declared = Inventory->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
         const auto Source = Declared->GetObjectField(TEXT("payload"));
-        const auto Sequence = Source->GetStringField(TEXT("sequence_id"));
+        const auto Sequence = bOne ? FReturnShot::ReturnSequence(bB) : Source->GetStringField(TEXT("sequence_id"));
         const int32 DamageB = Origin.Groups.Choice.Damage;
         const auto Damage = [&](const FString& Id, int32 Amount)
         {
@@ -13903,17 +13918,32 @@ struct FReturnStep
 
         TArray<TSharedPtr<FJsonValue>> Rows, Ids;
         TSharedPtr<FJsonObject> Chosen, Other;
-        for (const auto& Value : Declared->GetArrayField(TEXT("options")))
+        if (bOne)
         {
-            const auto Row = Value->AsObject();
-            const auto Physical = Row->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"))->
-                GetArrayField(TEXT("contributions"))[0]->AsObject();
-            if (Physical->GetIntegerField(TEXT("pool_index")) == Origin.Pool) { Chosen = Physical; continue; }
-            if (EarlierPools.Contains(Physical->GetIntegerField(TEXT("pool_index")))) { continue; }
-            Rows.Add(Value);
-            Ids.Add(Row->TryGetField(TEXT("option_id")));
-            if (!Other || Other->GetIntegerField(TEXT("pool_index")) > Physical->GetIntegerField(TEXT("pool_index")))
-            { Other = Physical; }
+            auto Copies = Source->GetObjectField(TEXT("proposal_request"))->GetArrayField(TEXT("available_weapons"));
+            if (SourceOffer.SelectedSlots.Num() != 1 || Copies.Num() < 2 ||
+                !Copies.IsValidIndex(SourceOffer.SelectedSlots[0])) { return {}; }
+            if (!bB) { Copies.Swap(0, 1); } // Undo the fixture's viewer-specific ordering.
+            const auto Copy = Copies[SourceOffer.SelectedSlots[0]]->AsObject();
+            Chosen = MakeShared<FJsonObject>();
+            Chosen->SetNumberField(TEXT("pool_index"), 0);
+            Chosen->SetField(TEXT("attacker_model_instance_id"), Copy->TryGetField(TEXT("model_instance_id")));
+            Chosen->SetField(TEXT("weapon_instance_id"), Copy->TryGetField(TEXT("weapon_instance_id")));
+        }
+        else
+        {
+            for (const auto& Value : Declared->GetArrayField(TEXT("options")))
+            {
+                const auto Row = Value->AsObject();
+                const auto Physical = Row->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"))->
+                    GetArrayField(TEXT("contributions"))[0]->AsObject();
+                if (Physical->GetIntegerField(TEXT("pool_index")) == Origin.Pool) { Chosen = Physical; continue; }
+                if (EarlierPools.Contains(Physical->GetIntegerField(TEXT("pool_index")))) { continue; }
+                Rows.Add(Value);
+                Ids.Add(Row->TryGetField(TEXT("option_id")));
+                if (!Other || Other->GetIntegerField(TEXT("pool_index")) > Physical->GetIntegerField(TEXT("pool_index")))
+                { Other = Physical; }
+            }
         }
         if (!Chosen || (!Other && (Kind == K::Groups || Kind == K::Finished))) { return {}; }
         if (Kind == K::Groups)
@@ -14194,7 +14224,7 @@ static bool FollowReturnHit(FAutomationTestBase& Test, const Profile495Tests::FC
         Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
         Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId,
             Good.ProjectionRevision, Good.RequestId, Id), ESearchCase::CaseSensitive))) { return false; }
-    const FReturnHit Hit{Groups, Pool, ReturnFace(Groups.ScoutCount())};
+    const FReturnHit Hit{Groups, Pool, ReturnFace(Groups)};
     const auto Next = Hit.Step(true);
     const auto Alias = Next.Id(true);
     const auto Receipt = Hit.Status(Control, true, Command.CommandId);
@@ -14287,7 +14317,7 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     auto& State = Access::MutableState(Client);
     const auto Offer = State.Shooting;
     if (!Offer || Offer->EligibleCount < 2 || Offer->Weapons.Num() > 5 ||
-        Offer->AllowsReturnSubset() != (bDeep && Offer->EligibleCount > 2)) { return false; }
+        Offer->AllowsReturnSubset() != bDeep) { return false; }
     FLiveCoreShootingReview Review;
     TArray<int32> Selected;
     Attempts.Reset();
@@ -14304,7 +14334,7 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
             Draft.Add(I);
             bBlocked = bBlocked || !Offer->Weapons[I].UnavailableReason.IsEmpty();
         }
-        const bool bValid = !bBlocked && (Draft.Num() == Offer->EligibleCount || (bDeep && Draft.Num() >= 2));
+        const bool bValid = !bBlocked && (Draft.Num() == Offer->EligibleCount || (bDeep && !Draft.IsEmpty()));
         const auto Encoded = LiveCoreProtocol::MakeShootingCommand(State, *Offer, TEXT("check-return-draft"), Draft);
         if (Review.Begin(Offer, Draft) != bValid || Encoded.IsEmpty() == bValid ||
             (!bValid && Client.SubmitShooting(*Offer, Draft))) { return false; }
@@ -14330,7 +14360,8 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     if (Slots.IsEmpty() ? Selected.Num() != Offer->EligibleCount :
         Selected.Num() != Slots.Num() || Omitted == INDEX_NONE || !Offer->AllowsReturnSubset()) { return false; }
     auto Wrong = Selected;
-    Wrong[0] = Excluded == INDEX_NONE ? Selected[1] : Excluded;
+    const bool bOne = Selected.Num() == 1;
+    Wrong[0] = Excluded != INDEX_NONE ? Excluded : bOne ? INDEX_NONE : Selected[1];
     auto ChangedOffer = MakeShared<FLiveCoreShootingOffer>(*Offer);
     ChangedOffer->TargetUnitId = MoveDeep;
     if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
@@ -14338,7 +14369,7 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     ChangedOffer->SourceResultId = Declaration.Result(false);
     if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
     ChangedOffer->SourceResultId = Offer->SourceResultId;
-    ChangedOffer->Weapons.Swap(Selected[0], Selected[1]);
+    ChangedOffer->Weapons.Swap(Selected[0], bOne ? Omitted : Selected[1]);
     if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
     ChangedOffer->Weapons = Offer->Weapons;
     ChangedOffer->Weapons[Omitted == INDEX_NONE ? Selected[0] : Omitted].WeaponId += TEXT("-changed");
@@ -14408,16 +14439,18 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     auto Groups = Declaration;
     Groups.bGroups = true;
     if (Groups.ScoutCount() != Rows.Num()) { return false; }
-    const auto Next = Groups.Step(true);
+    const FReturnHit Single{Groups, 0, ReturnFace(Groups)};
+    const auto Next = bOne ? Single.Step(true) : Groups.Step(true);
     const auto Alias = Next.Id(true);
-    const auto Receipt = Groups.Status(Control, true, Command.CommandId);
+    const auto Receipt = bOne ? Single.Status(Control, true, Command.CommandId) : Groups.Status(Control, true, Command.CommandId);
     const auto TypeId = FReturnShot{Declaration.Choice, false}.Step(true).Id(true);
     for (const auto& Bad : {FString(), Receipt.Replace(*Alias, *Offer->RequestId),
         Receipt.Replace(*Alias, *Offer->SourceRequestId), Receipt.Replace(*Alias, *TypeId),
-        Receipt.Replace(ShotDecision(EScoutShot::Groups), TEXT("use_stratagem")),
+        Receipt.Replace(ShotDecision(bOne ? EScoutShot::Hit : EScoutShot::Groups),
+            ShotDecision(bOne ? EScoutShot::Groups : EScoutShot::Hit)),
         Receipt.Replace(TEXT("submit_parameterized_decision"), TEXT("submit_finite_decision")),
         SetupReceipt(Control, Command.CommandId, true, Next.Revision, TEXT("player-b"), TEXT("player-a"),
-            ShotDecision(EScoutShot::Groups), *Alias)})
+            ShotDecision(bOne ? EScoutShot::Hit : EScoutShot::Groups), *Alias)})
     {
         Attempts.Reset();
         if (Bad == Receipt || !Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) || !State.bUnknown ||
@@ -14448,6 +14481,56 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     if (!Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
         !Access::RetiredForCurrentViewer(Client, Good.RequestId) || !NoActions(State) ||
         Attempts.Num() != 1 || Attempts[0].bMutation) { return false; }
+    if (bOne)
+    {
+        const auto First = Single.View(Test, Control, true);
+        TSharedPtr<FJsonObject> EarlyDamage;
+        if (!Wire::ParseObject(First, EarlyDamage, Error)) { return false; }
+        EarlyDamage->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("model_display_by_id"))->
+            GetObjectField(FString(MoveScouts) + TEXT(":1"))->SetNumberField(TEXT("wounds_remaining"), 1);
+        for (const auto& Bad : {DrawJson(EarlyDamage), First.Replace(*Alias, *Offer->RequestId),
+            Single.View(Test, Control, true, Declaration.Step(true).Revision),
+            First.Replace(TEXT("attack-001"), TEXT("attack-002")), First.Replace(TEXT(":pool-001:"), TEXT(":pool-002:")),
+            First.Replace(TEXT("Hit roll for"), TEXT("Wound roll for")),
+            First.Replace(TEXT("attack_sequence.hit"), TEXT("attack_sequence.save.armour")),
+            First.Replace(TEXT("use-stratagem:command-reroll:target:army-beta"),
+                TEXT("use-stratagem:command-reroll:target:army-alpha"))})
+        {
+            if (!Test.TestTrue(TEXT("No previous pool, attack, damage or stale opportunity before the only rifle"),
+                !Bad.IsEmpty() && Bad != First && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+                !State.HasOpeningScoutDie() && NoActions(State) && !Client.CanBeginPlayerHandoff())) { return false; }
+            Client.Refresh();
+        }
+        if (!Test.TestTrue(TEXT("The one-rifle declaration opens B's hit without a group submission"),
+            Access::Respond(Client, 200, First) && Single.Matches(State, true) &&
+            State.AcceptedActionCount == Good.AcceptedActionCount + 1 &&
+            !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }))) { return false; }
+        const auto Stale = State.OpeningButtonOffer();
+        Attempts.Reset();
+        Client.Refresh();
+        if (!Access::Respond(Client, 200, First) || !Single.Matches(State, true)) { return false; }
+        Client.SubmitOption(KeepHit, Stale);
+        Client.SubmitOption(TEXT("attack-group:1111111111111111"), State.OpeningButtonOffer());
+        if (Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }) || Review.Confirm(Client))
+        { return false; }
+        // Exercise both immediate submission and a round trip through A.
+        if (Declaration.Choice.Damage == 0) { return true; }
+        if (!Client.BeginPlayerHandoff() || !NoActions(State) || State.HasOpeningScoutDie()) { return false; }
+        auto Drift = Single;
+        Drift.Face = 2;
+        Client.ContinuePlayerHandoff();
+        if (!Access::Respond(Client, 200, Single.Status(Control, false)) ||
+            !Access::Respond(Client, 200, Drift.View(Test, Control, false)) ||
+            !State.bHandoffPending || State.Error.IsEmpty() || !NoActions(State)) { return false; }
+        Client.ContinuePlayerHandoff();
+        const auto Masked = Single.View(Test, Control, false);
+        if (!Access::Respond(Client, 200, Single.Status(Control, false)) ||
+            !Access::Respond(Client, 200, Masked) || !Single.Matches(State, false)) { return false; }
+        Client.Refresh();
+        return Test.TestTrue(TEXT("A sees the automatic selection without a private hit or controls"),
+            Access::Respond(Client, 200, Masked) && Single.Matches(State, false) &&
+            !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }));
+    }
     const FString Body = Groups.View(Test, Control, true);
     if (Body.IsEmpty()) { return false; }
     auto Changed = Groups;
@@ -14678,7 +14761,7 @@ enum class EScoutArrivalTest
 {
     Ingress, Direct, Retry, Turn, TurnRetry, Finish, ReturnShot, NoAttacks, ReturnSkip, ReturnDeclare, ReturnSingle, ReturnGroup,
     ReturnRifle, ReturnMiss, ReturnReplace, ReturnRefusal, ReturnVolley, ReturnWipe, ReturnBreak, ReturnBravery, ReturnLaterReplace,
-    TwoSquads, TwoSquadsRetry, ReturnSubset, ReturnSubsetReplace, ReturnSubsetRefusal
+    TwoSquads, TwoSquadsRetry, ReturnSubset, ReturnSubsetReplace, ReturnSubsetRefusal, ReturnOne, ReturnOneRefusal
 };
 
 // Synthetic outcomes exercise the same finite submissions as the first
@@ -14706,7 +14789,7 @@ static TArray<Profile495Tests::FReturnStep> ReturnVolleySteps(const Profile495Te
             Steps.Add(FReturnStep{Each, Kind, Steps.Num() + 1, Attack, Face, Damage, false,
                 bAutomatic && Kind == K::Hit && Attack == 1, Earlier, true});
         };
-        const bool bMiss = (Count == 2 && bAutomatic) ||
+        const bool bMiss = (Count == 1 && First.Groups.Choice.Damage == 1) || (Count == 2 && bAutomatic) ||
             (Count == 3 && bAutomatic && Scenario != EScoutArrivalTest::TwoSquadsRetry) ||
             (Count == 4 && Earlier.Num() == 2) ||
             (Count == 5 && Earlier.Num() == 3 && Scenario == EScoutArrivalTest::ReturnVolley) ||
@@ -14725,7 +14808,7 @@ static TArray<Profile495Tests::FReturnStep> ReturnVolleySteps(const Profile495Te
             {
                 Add(K::Wound, 1, 5);
                 Add(K::Wound, 2, 5);
-                if (Count == 4 && Earlier.IsEmpty())
+                if ((Count == 4 || (Count == 1 && First.Groups.Choice.Damage == 0)) && Earlier.IsEmpty())
                 {
                     Add(K::Save, 1, 5);
                     Add(K::Save, 2, 5);
@@ -14829,19 +14912,32 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
     const int32 Count = Groups.ScoutCount();
     const bool bSeries = Scenario >= EScoutArrivalTest::ReturnVolley;
     const bool bAlternative = Scenario != EScoutArrivalTest::ReturnLaterReplace;
-    const FReturnHit First{Groups, ReturnPool(Count), ReturnFace(Count)};
+    const FReturnHit First{Groups, ReturnPool(Count), ReturnFace(Groups)};
     auto& State = Access::MutableState(Client);
-    auto Pass = [&](bool bB, const FString& Status, const FString& Body)
+    auto Pass = [&](bool bB, const FString& Status, const FString& Body, bool bAllocation = false)
     {
         Attempts.Reset();
         if (!Client.BeginPlayerHandoff() || !NoActions(State) || !State.Models.IsEmpty() ||
             State.HasOpeningScoutDie() || !State.OpeningDestroyedAlphaScoutIds.IsEmpty()) { return false; }
         Client.ContinuePlayerHandoff();
+        if (Count == 1 && bB && bAllocation)
+        {
+            // B's private weapon alias must still be the exact accepted one.
+            const int32 Offset = Body.Find(TEXT("weapon-instance:"));
+            if (Offset == INDEX_NONE) { return false; }
+            const auto Copy = Body.Mid(Offset, FCString::Strlen(TEXT("weapon-instance:")) + 64);
+            const auto Wrong = Body.Replace(*Copy, *(TEXT("weapon-instance:") + FString::ChrN(64, TEXT('0'))));
+            if (Wrong == Body || !Access::Respond(Client, 200, Status) || !Access::Respond(Client, 200, Wrong) ||
+                State.Error.IsEmpty() || !State.bHandoffPending || !NoActions(State)) { return false; }
+            Client.ContinuePlayerHandoff();
+        }
         return Access::Respond(Client, 200, Status) && Access::Respond(Client, 200, Body) &&
             State.Error.IsEmpty() && State.ViewerPlayerId == (bB ? TEXT("player-b") : TEXT("player-a")) &&
             !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; });
     };
-    if (!Pass(true, First.Status(Control, true), First.View(Test, Control, true)) || !First.Matches(State, true)) { return false; }
+    const bool bDirect = Count == 1 && Groups.Choice.Damage == 0;
+    if ((!bDirect && !Pass(true, First.Status(Control, true), First.View(Test, Control, true))) ||
+        !First.Matches(State, true)) { return false; }
 
     const auto Steps = ReturnRifleSteps(First, Scenario);
     const auto& Last = Steps.Last();
@@ -15035,8 +15131,23 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
                 BadViews.Add(Other.View(Test, Control, bActorB));
             }
         }
-        // In the five-group case A never saw the private weapon aliases.
-        if ((bActorB || Count != 5) && (Step.Kind == K::Groups || Step.Kind == K::Allocate))
+        if (Count == 1 && Step.Kind == K::Allocate)
+        {
+            TSharedPtr<FJsonObject> Drift;
+            if (!Wire::ParseObject(View, Drift, Error)) { return false; }
+            const auto Payload = Drift->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+                GetObjectField(TEXT("payload"));
+            for (const auto& Row : {Payload, Payload->GetObjectField(TEXT("save_die"))})
+            {
+                const auto Attack = Row->GetObjectField(TEXT("attack_context"));
+                const int32 Alternate = Attack->GetStringField(TEXT("attacker_model_instance_id")) ==
+                    FString(BetaScouts) + TEXT(":5") ? 4 : 5;
+                Attack->SetStringField(TEXT("attacker_model_instance_id"), FString::Printf(TEXT("%s:%d"), BetaScouts, Alternate));
+            }
+            BadViews.Add(DrawJson(Drift));
+        }
+        // A never saw the weapon aliases in the five-group or automatic-only case.
+        if ((bActorB || (Count != 5 && Count != 1)) && (Step.Kind == K::Groups || Step.Kind == K::Allocate))
         {
             const int32 Offset = View.Find(TEXT("weapon-instance:"));
             if (Offset == INDEX_NONE) { return false; }
@@ -15104,7 +15215,8 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         {
             bActorB = !bActorB;
             if (!Test.TestTrue(TEXT("Public evidence agrees across different viewer aliases and revisions"),
-                Pass(bActorB, Step.Status(Control, bActorB), Step.View(Test, Control, bActorB, bAlternative)) && Check(Step, bActorB)))
+                Pass(bActorB, Step.Status(Control, bActorB), Step.View(Test, Control, bActorB, bAlternative),
+                    Step.Kind == K::Allocate) && Check(Step, bActorB)))
             { return false; }
         }
     }
@@ -15139,10 +15251,13 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
     if (!Control.Load(Test)) { return false; }
     FScopedOpenCredentials Credentials;
     const bool bTwoSquads = Stop == EScoutArrivalTest::TwoSquads || Stop == EScoutArrivalTest::TwoSquadsRetry;
-    const bool bRefusal = Stop == EScoutArrivalTest::ReturnSubsetRefusal;
-    const bool bSubset = Stop == EScoutArrivalTest::ReturnSubset || Stop == EScoutArrivalTest::ReturnSubsetReplace || bRefusal;
+    const bool bOne = Stop == EScoutArrivalTest::ReturnOne || Stop == EScoutArrivalTest::ReturnOneRefusal;
+    const bool bRefusal = Stop == EScoutArrivalTest::ReturnSubsetRefusal || Stop == EScoutArrivalTest::ReturnOneRefusal;
+    const bool bSubset = bOne || Stop == EScoutArrivalTest::ReturnSubset ||
+        Stop == EScoutArrivalTest::ReturnSubsetReplace || bRefusal;
     for (const int32 Damage : {0, 1, 2, 5})
     {
+        if (bOne && Damage == 2) { continue; }
         if ((bRefusal && Damage != 5) || (Stop == EScoutArrivalTest::ReturnSubset && Damage == 5) ||
             (Stop == EScoutArrivalTest::ReturnSubsetReplace && Damage != 1)) { continue; }
         if ((Stop == EScoutArrivalTest::TwoSquads && Damage != 1 && Damage != 2) ||
@@ -15292,7 +15407,13 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
                 Stop == EScoutArrivalTest::ReturnSingle ? 1 : (Stop == EScoutArrivalTest::ReturnDeclare || bChooseGroup) ?
                 (Damage == 0 ? 5 : Damage == 1 ? 3 : Damage == 2 ? 4 : 2) : INDEX_NONE;
             FReturnShot Declaration{Shooting, true, Eligible};
-            if (bSubset)
+            if (bOne)
+            {
+                // First of five, last of three (both hits miss), then
+                // last of two with an excluded middle copy.
+                Declaration.SelectedSlots = {Damage == 0 ? 0 : Damage == 1 ? 4 : 2};
+            }
+            else if (bSubset)
             {
                 // Mix a wounded bearer, a destroyed bearer and an out-of-range
                 // gap with deliberately unselected legal copies. Click in reverse.
@@ -15309,7 +15430,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             { return false; }
             if (!bTwoSquads) { Client->Shutdown(); continue; }
             // Both players saw these requests while the other player was deciding.
-            const FReturnHit First{{Shooting, true, Eligible, true}, ReturnPool(Eligible), ReturnFace(Eligible)};
+            const FReturnHit First{Declaration, ReturnPool(Declaration.ScoutCount()), ReturnFace(Declaration)};
             ObservedHitA = First.Step(false).Id(false);
             const auto Steps = ReturnRifleSteps(First, Stop);
             const auto* Save = Steps.FindByPredicate([](const auto& Row) { return Row.Kind == ELoopStep::Save; });
@@ -16648,6 +16769,14 @@ bool FLiveCoreScoutReturnReplace495Test::RunTest(const FString&)
     return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnReplace);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnOne495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutReturnOne495", CreationFlags)
+bool FLiveCoreScoutReturnOne495Test::RunTest(const FString&)
+{
+    return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnOne) &&
+        RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnOneRefusal);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnSubset495Test,
     "Warhammer.LiveCore.Unit.Profile.ScoutReturnSubset495", CreationFlags)
 bool FLiveCoreScoutReturnSubset495Test::RunTest(const FString&)
@@ -16817,10 +16946,12 @@ bool FLiveCoreScoutReturnHitReopen495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
-    for (const int32 Damage : {0, 5})
+    for (const int32 Damage : {0, 1, 5})
     {
         const FScoutEnd Choice{Damage, ELiveCoreDecisionPresentation::ScoutShootingBPending, false, EHold::Shooting};
-        const FReturnHit Hit{{Choice, true, Damage ? 2 : 5, true}, Damage ? 1 : 4, 2};
+        // Pool zero also occurs after an automatic selection. Without the
+        // declaration receipt the first hit stays unverified for both players.
+        const FReturnHit Hit{{Choice, true, Damage ? 2 : 5, true}, Damage == 1 ? 0 : Damage ? 1 : 4, 2};
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(Selection);
         Access::HoldRequests(Client.Get(), Attempts);
@@ -16836,7 +16967,7 @@ bool FLiveCoreScoutReturnHitReopen495Test::RunTest(const FString&)
             }
             const auto View = Hit.View(*this, Control, bB);
             if (!Access::Respond(Client.Get(), 200, Hit.Status(Control, bB))) { return false; }
-            if (Damage && bFirst)
+            if (Damage == 5 && bFirst)
             {
                 auto Invalid = Hit;
                 Invalid.Pool = 4;
