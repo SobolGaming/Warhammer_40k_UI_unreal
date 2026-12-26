@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 866, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 867, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-HOLD495 — Let A review and confirm a decision to hold fire
+
+[PR #238](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/238) merged at 2026-12-26 18:14:16 UTC as `5f13c5bab53b85cc970547af5fd81e1d24dc70fe`. Branch `codex/p5-scout-hold-fire-495` starts there. Extend the [opening Scout declaration](../development/p5-scout-rifle-declaration-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] When A has five eligible rifles against B’s Scouts, allow A to review and confirm Hold fire explicitly. Keep all five shots available as a separate choice. Prevent accidental empty submissions, stale reviews and submissions by B. Preserve free cancellation, refresh, handoff and exact command recovery.
+- [ ] Check the empty declaration, no weapon participation, no pools, no dice, no spend and Core’s completion in both histories. Distinguish an empty declaration from Core completing without a target. Preserve A’s choice of Deep Strike or End Shooting, all positions, health and missions. Keep B’s return declaration and the earlier profiles unchanged.
+
+### Verification
+
+**Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
+
+- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-hold-fire-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [ ] **P5-SCOUT-HOLD495-V1 — Cancel before holding fire.** [Deploy Scouts first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v1--cancel-before-holding-fire). Move A’s Scouts into range, hold the vehicle then Deep Strike, decline Overwatch for free and select Scouts and Normal Shooting. Check the five rifles. Review holding fire, cancel, refresh and reopen the review. Confirm once. Check both views and both histories.
+- [ ] **P5-SCOUT-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Hand off during A’s review and verify B has no command. Return to A, refresh and review again. Confirm once. Check that only A can choose Deep Strike or End Shooting. Leave that request pending. Verify both histories and normal shutdown.
+
+Codex runs both packaged checks on Windows x64. Use two separate disposable hosts, one window at a time for up to 20 minutes each. The package opens after the direct move. Record tester, UTC, runtime revision, package identity, outcomes and shutdown. Keep game data and screenshots private. Both checks block this PR. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Selecting a subset of rifles, choosing individual weapons without attacks, holding fire as B and native Linux testing remain open.
 
 ## P5-TWO-SQUADS495 — Carry damage to both Scout squads through the final result
 
