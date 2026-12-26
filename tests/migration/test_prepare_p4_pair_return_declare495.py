@@ -81,7 +81,7 @@ def offer(history, viewer, eligible, alternatives):
     return issued, ordered
 
 
-def pages(viewer, deep, specs, eligible, alternatives=True):
+def pages(viewer, deep, specs, eligible, alternatives=True, *, selected=None):
     history = deepcopy(prior.pages(viewer, deep, specs))
     request, weapons = offer(history, viewer, eligible, alternatives)
     if len(eligible) < 2:
@@ -102,7 +102,7 @@ def pages(viewer, deep, specs, eligible, alternatives=True):
     context = dict(game_id=first.GAME, phase="shooting", battle_round=1, attacker_player_id=B,
                    attacking_unit_instance_id=SHOOTER, sequence_id=viewer + "-return-sequence")
     shots, pools, options = [], [], []
-    for index, i in enumerate(eligible):
+    for index, i in enumerate(eligible if selected is None else selected):
         weapon = weapons[i]
         key, model = weapon["weapon_instance_id"], weapon["model_instance_id"]
         candidate, = [row for row in proposal["target_candidates"]

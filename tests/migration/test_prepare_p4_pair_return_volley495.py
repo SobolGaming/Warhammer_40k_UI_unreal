@@ -200,10 +200,11 @@ def checkpoint(page, pending):
 
 
 @cache
-def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice=None):
+def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice=None, *, eligible=None, selected=None):
     # Start with the same verified declaration and independent viewer orders.
-    eligible = tuple(range(len(specs)))
-    history = declared.pages(viewer, deep, opening, eligible, alternatives=deep)
+    if eligible is None:
+        eligible = tuple(range(len(specs)))
+    history = declared.pages(viewer, deep, opening, eligible, alternatives=deep, selected=selected)
     seed = groups.group_page(history, viewer, deep)[1]["projection"]["pending_decision"]
     use, = [o for o in seed["options"] if o["option_id"] != probe.DECLINE]
     catalog = use["payload"]["catalog_record"]["record_id"]
