@@ -81,6 +81,13 @@ Shooting and all five rifles against B's Scouts. Confirm one declaration.
 At A's first unanswered weapon group use --verify-pair-declare-scout-first
 or --verify-pair-declare-deep-first with the original range receipt.
 
+For P5-SCOUT-SUBSET495, repeat that range setup through Normal Shooting.
+With five eligible rifles against B's Scouts, choose the fifth then first
+displayed rifle for Scouts first, or fifth, third then first for Deep Strike
+first. Review and confirm once. Leave A's first group choice unanswered.
+Use --verify-pair-scout-subset-scout-first or --verify-pair-scout-subset-deep-first
+with the original --prepare-pair-range receipt.
+
 For P5-SCOUT-HOLD495, follow the same range setup through Normal Shooting.
 With all five rifles available against B's Scouts, review and confirm Hold
 fire instead of choosing any shots. Leave Deep Strike and End Shooting
@@ -425,6 +432,10 @@ PAIR_RANGE = "P5-SCOUT-RANGE495"
 PAIR_DECLARE_STOPS = {
     "--verify-pair-declare-scout-first": (PAIR_RANGE, [SCOUT[A], VEHICLE, DEEP], "vehicle then Deep Strike"),
     "--verify-pair-declare-deep-first": (PAIR_RANGE, [SCOUT[A], DEEP, VEHICLE], "Deep Strike then vehicle"),
+}
+PAIR_SCOUT_SUBSET_STOPS = {
+    "--verify-pair-scout-subset-scout-first": (PAIR_DECLARE_STOPS["--verify-pair-declare-scout-first"], (4, 0)),
+    "--verify-pair-scout-subset-deep-first": (PAIR_DECLARE_STOPS["--verify-pair-declare-deep-first"], (4, 2, 0)),
 }
 PAIR_HOLD_FIRE_STOPS = {
     "--verify-pair-hold-fire-scout-first": PAIR_DECLARE_STOPS["--verify-pair-declare-scout-first"],
@@ -2786,9 +2797,14 @@ def scout_hold_fire(take, proposal, result, accepted):
     require(digest(take("attack_sequence_completed")) == digest(dict(sequence, attacker_player_id=A)),
             "wrong empty Scout sequence completion")
 
-    # Compare the offered shots by public bearer. No pools exist, and the
-    # two viewers can have different request, weapon and sequence aliases.
+    return take("decision_requested"), offered_scout_rifles(proposal)
+
+
+def offered_scout_rifles(proposal, *, subset=False):
+    # Compare even the unselected offers by public bearer. The two viewers
+    # can have different request, weapon and sequence aliases.
     offered = {}
+    contexts = set()
     for candidate in proposal["target_candidates"]:
         rules = candidate["targeting_rule_ids"]
         require(rules in ([], ["core-rules:benefit-of-cover"]), "unexpected Scout targeting rule")
@@ -2798,10 +2814,41 @@ def scout_hold_fire(take, proposal, result, accepted):
             visible=sorted(candidate["target_visible_model_ids"]), ranged=sorted(candidate["target_in_range_model_ids"]),
             seen=sorted(sight["visible_model_ids"]), full=sorted(sight["fully_visible_model_ids"]),
             profile=profile, rules=rules)
-    return take("decision_requested"), offered
+        if subset:
+            require(len(candidate) == 17 and re.fullmatch("weapon-instance:" + fresh.SHA, candidate["weapon_instance_id"])
+                    and re.fullmatch(r"los:[0-9a-f]{16}", proposal["visibility_cache_key"])
+                    and profile.get("name") == "Core bolt rifle"
+                    and digest(profile) == digest(proposal["available_weapons"][0]["weapon_profile"]),
+                    "inconsistent Scout subset copy, visibility or profile")
+            # Opening and return fire use the same 49.5.0 sight evidence.
+            return_sight(sight, contexts, True)
+            offered[candidate["observer_model_id"]]["sight"] = sight["context_fingerprint"]
+    return offered
 
 
-def scout_declaration(take, unique, source, row, groups, *, hold_fire=False):
+def scout_subset_acceptance(proposal, result, accepted):
+    # Match each declared shot to its own candidate, preserving the issued
+    # ability context and cover rule when the five rows compact to two or three.
+    shots = result["payload"]["declarations"]
+    candidates = {c["weapon_instance_id"]: c for c in proposal["target_candidates"]}
+    pools = []
+    for shot in shots:
+        candidate = candidates[shot["weapon_instance_id"]]
+        binding = candidate["weapon_ability_selection_context"]
+        keys = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier", "targeting_rule_ids")
+        pools.append(dict(shot, **{k: candidate[k] for k in keys}, attacks=2, weapon_selection_context=binding,
+                          weapon_profile=binding["target_profiles"][0]["weapon_profile"]))
+    unit = dict(request_id=proposal["request_id"], result_id=result["result_id"], active_player_id=A,
+                battle_round=1, phase="shooting", unit_instance_id=SCOUT[A])
+    expected = dict(unit, game_id=proposal["game_id"], phase_body_status="declaration_accepted",
+                    proposal_request_id=proposal["request_id"], visibility_cache_key=proposal["visibility_cache_key"],
+                    ranged_attack_history_record=dict(unit, player_id=A), one_shot_weapon_use_records=[],
+                    ineligible_unit_instance_ids=[], attack_pools=pools)
+    require(digest(accepted) == digest(expected), "wrong Scout subset history or accepted rifle pools")
+    return shots
+
+
+def scout_declaration(take, unique, source, row, groups, *, hold_fire=False, subset=None):
     squad = rifle_checks()
     request = scout_declaration_request(take, unique, source, row, rifles=5, targets=1)
     key = request["request_id"]
@@ -2814,7 +2861,18 @@ def scout_declaration(take, unique, source, row, groups, *, hold_fire=False):
     unique(record["record_id"], "record")
     unique(result["result_id"], "result")
     keys = []
-    if not hold_fire:
+    if subset is not None:
+        # Local clicks are absent from history. A submits the selected copies
+        # in issued order. B's independently ordered inventory uses B's aliases.
+        # rifle_groups compares public bearers by compact pool index below.
+        issued = list(inventory)
+        declarations = result["payload"]["declarations"]
+        require(isinstance(declarations, list) and len(declarations) == len(subset), "wrong Scout subset size")
+        keys = [shot["weapon_instance_id"] for shot in declarations]
+        require(len(set(keys)) == len(keys) and set(keys) <= inventory.keys()
+                and (row["viewer"] != A or keys == [issued[i] for i in sorted(subset)]),
+                "wrong Scout subset or issued order")
+    elif not hold_fire:
         keys = [shot["weapon_instance_id"] for shot in result["payload"]["declarations"]]
         require(len(keys) == 5 and set(keys) == set(inventory) and (row["viewer"] != A or keys == list(inventory)),
                 "expected all five rifles in A's issued order")
@@ -2828,8 +2886,11 @@ def scout_declaration(take, unique, source, row, groups, *, hold_fire=False):
     accepted = take("shooting_declaration_accepted")
     if hold_fire:
         return scout_hold_fire(take, proposal, result, accepted)
-    old = dict(request=key, decision=digest(request), expected=digest(body))
-    shots = squad.acceptance(record, accepted, old, source["game_id"], all_five=True)
+    if subset is not None:
+        shots = scout_subset_acceptance(proposal, result, accepted)
+    else:
+        old = dict(request=key, decision=digest(request), expected=digest(body))
+        shots = squad.acceptance(record, accepted, old, source["game_id"], all_five=True)
     choice, auto = take("decision_requested"), take("decision_recorded")
     unique(choice["request_id"], "request")
     unique(auto["record_id"], "record")
@@ -2840,7 +2901,10 @@ def scout_declaration(take, unique, source, row, groups, *, hold_fire=False):
     issued = take("decision_requested")
     require(set(issued) == set(fresh.decision(issued)) and issued["actor_id"] == A
             and issued["decision_type"] == GROUP, "wrong Scout group request")
-    return issued, rifle_groups(issued, target, shots, accepted["attack_pools"])
+    verified = rifle_groups(issued, target, shots, accepted["attack_pools"])
+    if subset is not None:
+        return issued, dict(offered=offered_scout_rifles(proposal, subset=True), groups=verified)
+    return issued, verified
 
 
 @cache
@@ -3243,6 +3307,12 @@ def verify_pair_declare(saved, mode):
     verify_pair_shooting(saved, PAIR_DECLARE_STOPS[mode], declare=True)
 
 
+def verify_pair_scout_subset(saved, mode):
+    require(mode in PAIR_SCOUT_SUBSET_STOPS, "wrong Scout subset mode")
+    route, subset = PAIR_SCOUT_SUBSET_STOPS[mode]
+    verify_pair_shooting(saved, route, declare=True, subset=subset)
+
+
 def verify_pair_hold_fire(saved, mode):
     require(mode in PAIR_HOLD_FIRE_STOPS, "wrong Scout Hold fire mode")
     verify_pair_shooting(saved, PAIR_HOLD_FIRE_STOPS[mode], declare=True, hold_fire=True)
@@ -3272,7 +3342,8 @@ def verify_pair_saves(saved, mode):
     return verify_pair_shooting(saved, route, declare=True, group_position=position, keep="save")
 
 
-def verify_pair_shooting(saved, route, *, declare, hold_fire=False, group_position=None, keep=None, checkpoints=None):
+def verify_pair_shooting(saved, route, *, declare, hold_fire=False, subset=None, group_position=None, keep=None,
+                         checkpoints=None):
     first, order, _ = route
     session, baseline = validate_receipt(saved, fixed=True, draw=False, pair=True, in_range=declare,
                                          coherency=first == PAIR_COHERENCY)
@@ -3285,7 +3356,8 @@ def verify_pair_shooting(saved, route, *, declare, hold_fire=False, group_positi
     for viewer in PLAYERS:
         old = baseline[viewer]
         row, groups = pair_end_snapshot(session, old, turn, stop, first, scouts_complete=stop == SHOOTING,
-                                        keep_wounds=keep == "wound", allocating=hold_fire or checkpoints is not None)
+                                        keep_wounds=keep == "wound",
+                                        allocating=hold_fire or subset is not None or checkpoints is not None)
         lengths = range(1, min(128, *row["limits"].values()) + 1)
         seen = set()
         stream, take, unique = viewer_stream(session, old, row, lengths, seen=seen)
@@ -3296,7 +3368,7 @@ def verify_pair_shooting(saved, route, *, declare, hold_fire=False, group_positi
         rifles = shot = None
         if declare:
             source, _ = scout_type(take, unique, game, request)
-            following, rifles = scout_declaration(take, unique, source, row, groups, hold_fire=hold_fire)
+            following, rifles = scout_declaration(take, unique, source, row, groups, hold_fire=hold_fire, subset=subset)
             if group_position is not None:
                 row["defenders"] = dict.fromkeys(groups[SCOUT[B]], 2)
                 following, shot = scout_group(take, unique, following, row, group_position, keep=keep)
@@ -5576,7 +5648,8 @@ def run(argv):
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
-                 *PAIR_HOLD_FIRE_STOPS, *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS,
+                 *PAIR_SCOUT_SUBSET_STOPS, *PAIR_HOLD_FIRE_STOPS, *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS,
+                 *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS,
                  *PAIR_ALLOCATE_STOPS, *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS,
                  *PAIR_SCOUT_LAST_STOPS, *after_rifles, *PAIR_SCOUT_FINISH_STOPS, *PAIR_TWO_SQUADS_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
@@ -5849,6 +5922,15 @@ def run(argv):
                       "Shooting. Hold fire confirmed with five eligible rifles against B's Scouts. Core completed "
                       "one empty declaration without attacks or spend. All 13 placed models and the reserved vehicle "
                       "are intact. Four Fixed cards, 1 CP and 0 VP each. A's Deep Strike or End Shooting unanswered.")
+                return
+            if argv[0] in PAIR_SCOUT_SUBSET_STOPS:
+                verify_pair_scout_subset(json.loads(path.read_bytes()), argv[0])
+                route, subset = PAIR_SCOUT_SUBSET_STOPS[argv[0]]
+                positions = "first and fifth" if len(subset) == 2 else "first, third and fifth"
+                print("PASS - both histories confirm A's direct Scout move and two holds "
+                      f"({route[2]}), B's free Fire Overwatch decline, four Fixed cards, 1 CP and 0 VP each. "
+                      f"A declared the {positions} of five eligible Normal rifles in issued order against B's Scouts. "
+                      f"Core selected the sole target. A has {len(subset)} unanswered weapon groups. No dice rolled.")
                 return
             if argv[0] in PAIR_DECLARE_STOPS:
                 verify_pair_declare(json.loads(path.read_bytes()), argv[0])
