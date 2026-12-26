@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 867, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 868, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,32 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When A has five eligible rifles against B’s Scouts, allow A to review and confirm Hold fire explicitly. Keep all five shots available as a separate choice. Prevent accidental empty submissions, stale reviews and submissions by B. Preserve free cancellation, refresh, handoff and exact command recovery.
-- [ ] Check the empty declaration, no weapon participation, no pools, no dice, no spend and Core’s completion in both histories. Distinguish an empty declaration from Core completing without a target. Preserve A’s choice of Deep Strike or End Shooting, all positions, health and missions. Keep B’s return declaration and the earlier profiles unchanged.
+- [x] When A has five eligible rifles against B’s Scouts, allow A to review and confirm Hold fire explicitly. Keep all five shots available as a separate choice. Prevent accidental empty submissions, stale reviews and submissions by B. Preserve free cancellation, refresh, handoff and exact command recovery.
+- [x] Check the empty declaration, no weapon participation, no pools, no dice, no spend and Core’s completion in both histories. Distinguish an empty declaration from Core completing without a target. Preserve A’s choice of Deep Strike or End Shooting, all positions, health and missions. Keep B’s return declaration and the earlier profiles unchanged.
 
 ### Verification
 
 **Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
-- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-hold-fire-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [x] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-hold-fire-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
 - [ ] **P5-SCOUT-HOLD495-V1 — Cancel before holding fire.** [Deploy Scouts first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v1--cancel-before-holding-fire). Move A’s Scouts into range, hold the vehicle then Deep Strike, decline Overwatch for free and select Scouts and Normal Shooting. Check the five rifles. Review holding fire, cancel, refresh and reopen the review. Confirm once. Check both views and both histories.
 - [ ] **P5-SCOUT-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Hand off during A’s review and verify B has no command. Return to A, refresh and review again. Confirm once. Check that only A can choose Deep Strike or End Shooting. Leave that request pending. Verify both histories and normal shutdown.
 
 Codex runs both packaged checks on Windows x64. Use two separate disposable hosts, one window at a time for up to 20 minutes each. The package opens after the direct move. Record tester, UTC, runtime revision, package identity, outcomes and shutdown. Keep game data and screenshots private. Both checks block this PR. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Selecting a subset of rifles, choosing individual weapons without attacks, holding fire as B and native Linux testing remain open.
+
+### Windows verification
+
+[PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239) uses runtime `784476f8c70e22c0397a6b1d5813ca9438c81eaf` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. A moved all five Scouts and held the other two units, starting with the vehicle in the Scouts-first game and Deep Strike in the other. After B declined Fire Overwatch for free, A selected Normal Shooting. In each game Core offered all five rifles against B’s Scouts and accepted one declaration with no weapons selected. No attacks followed. All 13 placed models remained at full health, with the vehicle in reserve and 1 CP and 0 VP each. Both players’ views confirmed the same positions, health and missions after A explicitly held fire. Only A retained a choice of Deep Strike or End Shooting. Codex verified [all 2636 automated checks and both independent reviews](evidence/2026-12-26-p5scouthold495-native.json) on 2026-12-26 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. The preliminary Editor build also reported C4701 for Pixel in E02WorldInputTests.cpp and Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,020,965,638 bytes. The executable SHA-256 is `b6e0b442e0ad1d52c8e83f23423bd361c3b40f2a48e7a287bff7fc38bc160554`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-scout-hold-fire-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after moving the Scouts into range.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scouthold495\784476f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-TWO-SQUADS495 — Carry damage to both Scout squads through the final result
 
