@@ -14988,11 +14988,14 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
                 if (bB && bTwoSquads)
                 {
                     const auto Status = Step.Status(Control, true);
-                    const auto Stale = Status.Replace(*Step.Step(true).Id(true), *ObservedSaveB);
-                    if (!Test.TestTrue(TEXT("B cannot return to a later decision using an observed A armour request"),
-                        Stale != Status && Access::Respond(Client.Get(), 200, Stale) && State.bHandoffPending &&
-                        !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty())) { return false; }
-                    Client->ContinuePlayerHandoff();
+                    for (const auto& Observed : {Reaction.Step(true).Id(true), ObservedSaveB})
+                    {
+                        const auto Stale = Status.Replace(*Step.Step(true).Id(true), *Observed);
+                        if (!Test.TestTrue(TEXT("B cannot return using A's old Overwatch or armour request"),
+                            Stale != Status && Access::Respond(Client.Get(), 200, Stale) && State.bHandoffPending &&
+                            !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty())) { return false; }
+                        Client->ContinuePlayerHandoff();
+                    }
                 }
                 auto Changed = Step;
                 Changed.Damage ^= 1;
@@ -15210,8 +15213,9 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
                 Receipt.Replace(Next.Decision(), Step.Decision())};
             if (bTwoSquads && (I == 0 || I == 4))
             {
-                // A saw both the shooter choice and the first hit. Neither
-                // alias can become A's hold or Ingress request.
+                // A observed B moving, choosing a shooter and rolling the
+                // first hit. None of those IDs can become A's hold or Ingress.
+                Invalid.Add(Receipt.Replace(*Alias, *Unit.Step(false).Id(false)));
                 Invalid.Add(Receipt.Replace(*Alias, *Shooting.Step(false).Id(false)));
                 Invalid.Add(Receipt.Replace(*Alias, *ObservedHitA));
             }

@@ -25692,8 +25692,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         if (Prior)
         {
             Observed = MoveTemp(Prior->RetiredObservations);
-            if (Prior->WaitingScoutMovement >= LiveCoreProtocol::EScoutStop::ShootingB &&
-                Checkpoint.Revision > Prior->Revision && !Prior->Request.IsEmpty())
+            if (Checkpoint.Revision > Prior->Revision && !Prior->Request.IsEmpty() &&
+                !AlreadyAcceptedSetup(Prior->Request))
             { Observed.Add(Prior->Request); }
         }
         MovementViews.Add(ExpectedViewerPlayerId, FMovementView{Checkpoint.Revision, Checkpoint.NextRequestId,
