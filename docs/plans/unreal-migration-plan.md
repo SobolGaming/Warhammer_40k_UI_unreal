@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 875, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 876, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-RESOLVE495 — Resolve the two to four opening rifles A declared
+
+This draft depends on [PR #242](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/242) at `b9ece1fe60be85d5f60473882a1e842b20b02dda`. Branch `codex/p5-scout-resolve-495` starts there. Merge the parent first and check this branch against main before acceptance. Extend [A’s partial declaration](../development/p5-scout-subset-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] After A confirms two to four of the five rifles against B’s Scouts, allow A to choose among the remaining declared rifles. Follow Core’s final automatic selection. Verify the group identity, bearer and original target at every step. Preserve the complete five-rifle route, Hold fire, B’s return options, Tactical controls and earlier Core profiles.
+- [ ] Resolve each issued hit, wound, save and defending Scout allocation from its own player’s view. Keep dice for free. Show damage and removals in both views. Reject stale, repeated, mismatched or unbound submissions. Preserve exact recovery after an uncertain response. Stop before A selects Deep Strike or ends Shooting. Leave any interruption unanswered.
+
+### Verification
+
+**Windows Security during graphical testing.** If Windows asks about public network access for WarhammerClient, the desktop user should select **Cancel** and leave the game open. Resume when the prompt clears. The test uses a local Core server.
+
+- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-resolve-495.md#prepare-and-compile) including two fresh Fixed games in the Editor, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0. Include synthetic coverage of four declared rifles.
+- [ ] **P5-SCOUT-RESOLVE495-V1 — Two rifles.** [Deploy Scouts first](../development/p5-scout-resolve-495.md#p5-scout-resolve495-v1--two-rifles). Move into range, hold the vehicle then Deep Strike, decline Overwatch, select the Scouts and choose Normal Shooting. Cancel and rebuild the two-rifle draft. Choose the first group and resolve both rifles. Verify both histories, damage and the unanswered next choice.
+- [ ] **P5-SCOUT-RESOLVE495-V2 — Three rifles.** [Deploy Deep Strike first](../development/p5-scout-resolve-495.md#p5-scout-resolve495-v2--three-rifles). Hold Deep Strike before the vehicle. Hand off during review of the three-rifle draft. Rebuild, confirm and choose the last group each time. Check the automatic final rifle and the result in both views. Verify both histories and shutdown.
+
+Codex runs both packaged checks on Windows x64. Use a fresh disposable host for each game, one window at a time for up to 30 minutes each. Record tester, UTC, source, package, outcomes and shutdown. Keep private shots and session data local. Both checks block this PR. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. A single opening rifle, other targets, spending CP, interrupted volleys, continuation after a partial volley and native Linux testing remain open.
 
 ## P5-SCOUT-SUBSET495 — Let A choose two to four rifles for the opening Scout attack
 

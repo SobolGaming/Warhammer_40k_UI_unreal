@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-SCOUT-RESOLVE495** on `codex/p5-scout-resolve-495` depends on PR #242 at `b9ece1f`. Follow [Resolve a partial opening Scout volley on Core 49.5.0](docs/development/p5-scout-resolve-495.md). Preserve viewer isolation. Stop at A’s unanswered Deep Strike or End Shooting choice after resolving the selected rifles. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P5-SCOUT-SUBSET495** on `codex/p5-scout-subset-495` depends on PR #241 at `0502ea3`. Follow [Declare two to four of A’s Scout rifles on Core 49.5.0](docs/development/p5-scout-subset-495.md). Preserve viewer isolation. Stop at the first unanswered rifle group after A declares two to four rifles. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P5-RETURN-ONE495** on `codex/p5-return-one-495` depends on PR #240 at `f08fdcf`. Follow [Fire one Scout rifle in reply on Core 49.5.0](docs/development/p5-return-one-495.md). Preserve viewer isolation. Stop at A’s unanswered round-two Movement after B fires a single rifle. Keep the default at 49.3.0. Complete the parent before merging.
