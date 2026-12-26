@@ -747,6 +747,11 @@ public:
                     const auto& Value = State();
                     if (const auto Prompt = SetupPrompt())
                     {
+                        if (Value.OpeningScoutsBattleShocked.IsSet() &&
+                            Value.DecisionPresentation != ELiveCoreDecisionPresentation::ScoutMovementPending)
+                        {
+                            return FText::FromString(Value.OpeningScoutShockSummary() + TEXT("\n\n") + Prompt->Detail);
+                        }
                         if (Value.HasOpeningScoutDie())
                         {
                             const auto& Die = Value.OpeningScoutSave ? Value.OpeningScoutSave :
