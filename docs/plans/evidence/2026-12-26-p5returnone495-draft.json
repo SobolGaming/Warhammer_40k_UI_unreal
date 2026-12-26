@@ -1,0 +1,81 @@
+{
+  "source": "bff4f413e59c5a96f86a5d271a1cfe244f5623c1",
+  "criteria": "1ff3fcf93e4103ee8b741450589cfa49bab89f07",
+  "parent": "f08fdcf24f5c4f2cf9e0fc0631bd4afb0047ba01",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "38bab0c0ce2a222385e0a60c4b0fa54e6b453682bfa08a2395c64207141e390c",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "7c5be266b94abdb955e352f6c175f9c28847b25331abf3650f5b2b0c538e3c83",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.PairReturnOneDeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "e74f46a7073b3c31c18701a19eaac7465004e365611ba1d9c1c04edd5abad6ff",
+      "hostSHA256": "3d216108461864ab42e1d62ce86caa881c69c4bd99cf884b177c4d33198d9f93",
+      "hostStop": "Normal",
+      "successHTTP200": 55,
+      "expectedHTTP422": 2,
+      "observations": "P5-RETURN-ONE495 order=deep-first moved=5 holds=deep,vehicle declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=last attacks=10 hits-kept=10 wounds-kept=3 saves-kept=1 allocations=1 automatic=0 defended-rifles=1 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=A-scouts return-eligible=5 return-rifles=1 return-declarations=1 return-groups=1 return-selected=automatic return-attacks=2 return-hits-kept=2 return-wounds-kept=0 return-saves-kept=0 return-allocations=0 return-automatic=0 return-remaining=0 a-destroyed=0 a-wounded=0 return-resolved=1 return-group-answers=0 return-defended-rifles=0 return-last=automatic return-last-defended=0 return-complete=1 replacement-deep=0 read-only=both b-selected=scouts holds-b=scouts survivors=5 accepted=54 next=movement-a-unanswered round=2 turn=A actor=A placed=13 reserve=1 destroyed=0 wounded=1 cp-each=3 vp-each=0 commands=55 player-posts=56 handoffs=114 projection-reads=327"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.PairReturnOneScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "e8f96fcf785bc1e460682e3f612a7c3313cdb831ebb5281d96d2e917032a5730",
+      "hostSHA256": "2091eb0bfd74d0d63303b5184687594c27b24d5d21c4bf73921531d808a12c0a",
+      "hostStop": "Normal",
+      "successHTTP200": 62,
+      "expectedHTTP422": 2,
+      "observations": "P5-RETURN-ONE495 order=scout-first moved=5 holds=vehicle,deep declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=first attacks=10 hits-kept=10 wounds-kept=6 saves-kept=3 allocations=2 automatic=1 defended-rifles=2 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=A-scouts return-eligible=4 return-rifles=1 return-declarations=1 return-groups=1 return-selected=automatic return-attacks=2 return-hits-kept=2 return-wounds-kept=1 return-saves-kept=0 return-allocations=0 return-automatic=0 return-remaining=0 a-destroyed=0 a-wounded=0 return-resolved=1 return-group-answers=0 return-defended-rifles=0 return-last=automatic return-last-defended=0 return-complete=1 replacement-deep=0 read-only=both b-selected=scouts holds-b=scouts survivors=4 accepted=61 next=movement-a-unanswered round=2 turn=A actor=A placed=12 reserve=1 destroyed=1 wounded=0 cp-each=3 vp-each=0 commands=62 player-posts=63 handoffs=130 projection-reads=373"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.FixedMovementScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "193cd137643386c515694802380b8015ab1d97f4cd70603b11b6b3b743c7f882",
+      "hostSHA256": "e61bae11eee46794b0f7221b5e2f41b9f2de938834b543eedf1a31acc70428ea",
+      "hostStop": "Normal",
+      "successHTTP200": 26,
+      "expectedHTTP422": 2,
+      "observations": null
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.TacticalDrawADeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "d210e1e04d52d6b18f57098b4072772ca883277e64689b6b7a514aadcd948c5d",
+      "hostSHA256": "50ad856583776e013eb872e1409b9b35b66ffb0b87e7aa07f58d3cef6a1e2d1d",
+      "hostStop": "Normal",
+      "successHTTP200": 24,
+      "expectedHTTP422": 2,
+      "observations": null
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "e7a30622c498fe341135e0da40982d7226e5bff32d2eb92f196ae7272e8ed2d4",
+    "reportSHA256": "3a690f8af175fb65a4e851eb960c5a82929b847afc5b28a0be38d5b0dd81ecb1",
+    "passed": 516,
+    "tests": [
+      "Warhammer.LiveCore.Unit",
+      "Warhammer.LiveCore.Camera."
+    ]
+  },
+  "offlineHistory": {
+    "passed": 1819,
+    "logSHA256": "8fddd9d89651a379d10d73058e7117abbb8fb60a6f6085556c79ac6bdce738e6"
+  },
+  "previousAttempts": [
+    "c2abc24 failed the Editor build and both reviews. Corrected the old helper call and missing two-attack count.",
+    "The first history run passed its tests but the source changed. Only the fresh run on the repaired source counts.",
+    "A concurrent managed host was refused before loading a game. After shutdown the alternate port was rejected without a game command. All four successes used fresh hosts on 19159."
+  ],
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}

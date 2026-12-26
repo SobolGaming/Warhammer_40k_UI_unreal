@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 872, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 873, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -27,6 +27,14 @@ This draft depends on [PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-RETURN-ONE495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-return-one-495.md#p5-return-one495-v2--last-rifle-group). Use last groups and defenders, then the first on a second allocation. Review B’s last eligible rifle. Pass to A and verify the draft stays private. Return, refresh, rebuild and confirm. Verify both histories, private dice, any damage and A’s unanswered Movement.
 
 Codex uses public player commands through A’s declaration. Each packaged check opens with five unanswered groups on a separate host. Start the history verifier before the first group. Keep the same client for both volleys. Check refresh and handoff on A’s first hit and pass at every change of player. Repeat the privacy and refresh checks for B’s decisions. Both graphical checks block this PR. Run one window at a time for up to 45 minutes. Record tester, UTC, source, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. A single eligible rifle without alternatives, B holding fire, other targets, A selecting a subset, paid reactions, play after a partial volley and native Linux testing remain open.
+
+### Checks before parent integration
+
+On 2026-12-26 UTC, Codex checked [source `bff4f41`](evidence/2026-12-26-p5returnone495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The initial Editor build failed when a test passed a count where a full declaration was required. Review also found a missing attack count in the confirmation screen. Both issues were fixed. All 1,819 history tests, 31 Python launcher tests and 516 Unit and Camera tests passed on the repaired source. The first history run overlapped the repair and was excluded. The host refused a concurrent launch. An alternate port failed the setup guard before gameplay. All four subsequent Editor games passed with separate hosts on port 19159 and normal shutdown.
+
+With Deep Strike deployed first, B selected the last of five eligible rifles. With Scouts deployed first, B selected the first of four. In each case Core resolved two attacks without asking B to choose a group. Both games reached A’s unanswered round-two Movement request with 3 CP and 0 VP each. Neither required an armour save against B’s return fire. Return saves and allocations here have synthetic coverage only. Both mixed Tactical controls passed.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-RETURN-SUBSET495 — Let B declare and resolve a subset of eligible Scout rifles
 
