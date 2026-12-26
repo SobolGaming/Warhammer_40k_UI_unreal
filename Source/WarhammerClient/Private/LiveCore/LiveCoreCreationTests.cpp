@@ -18210,6 +18210,13 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
             (bB ? TEXT('9') : TEXT('8')) : (bB ? TEXT('e') : TEXT('c')));
     };
     TMap<S, TPair<FString, FString>> Later;
+    // The two volleys have already used some of the short fixture aliases.
+    // Issue fresh viewer-local IDs for the vehicle decisions and reaction.
+    if (Selected.ReturnStartA)
+    {
+        for (const auto Step : {S::Place, S::Reselect, S::RetryIngress, S::Correct, S::Reaction})
+        { Later.Emplace(Step, TPair<FString, FString>(Alias(Step, false), Alias(Step, true))); }
+    }
     const auto Request = [&](S Step, bool bB) -> const TCHAR*
     {
         if (const auto* Extra = Later.Find(Step)) { return bB ? *Extra->Value : *Extra->Key; }
@@ -18232,10 +18239,11 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 Body.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, TEXT('b'))),
                     *(TEXT("view-result-") + FString::ChrN(64, Failures == 2 ? TEXT('5') : TEXT('6'))));
             }
+            Body.ReplaceInline(Earlier(S::Place, bB), Request(Failures == 2 ? S::Correct : S::Place, bB));
+            if (Failures == 2 || Selected.ReturnStartA)
+            { Body.ReplaceInline(Earlier(Step, bB), Request(Step, bB)); }
             if (Failures == 2)
             {
-                Body.ReplaceInline(Earlier(S::Place, bB), Earlier(S::Correct, bB));
-                Body.ReplaceInline(Earlier(Step, bB), Request(Step, bB));
                 Body.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, TEXT('b'))),
                     *(TEXT("view-result-") + FString::ChrN(64, TEXT('7'))));
             }
@@ -18245,37 +18253,41 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
         { return PairStatus(Control, SecondMovement[5], Rev, bB, Command).Replace(Earlier(Step, bB), Request(Step, bB)); }
         if (Step == S::Reaction)
         {
-            return Command.IsEmpty() ? PairStatus(Control, VehicleReaction, Rev, bB) :
+            return Command.IsEmpty() ? PairStatus(Control, VehicleReaction, Rev, bB)
+                .Replace(VehicleReaction.Request(bB), Request(Step, bB)) :
                 SetupReceipt(Control, Command, true, Rev, TEXT("player-a"), TEXT("player-b"),
-                    HoldDecision(EHold::Overwatch), VehicleReaction.RequestA);
+                    HoldDecision(EHold::Overwatch), Request(Step, false));
         }
-        return ArrivalStatus(Control, Rev, bB, Command).Replace(Request(S::Place, bB), Request(Step, bB));
+        return ArrivalStatus(Control, Rev, bB, Command).Replace(Earlier(S::Place, bB), Request(Step, bB));
     };
     const auto Projection = [&](S Step, bool bB, int32 Damage) -> FString
     {
         const auto Rev = Revision(Step, bB);
         const FLoopStep Board{ELoopStep::Finished, Rev, Damage};
-        const auto* Prior = Request(S::RetryIngress, bB);
+        const auto* Prior = Earlier(S::RetryIngress, bB);
         FString Issued;
         if (Step == S::Place || Step == S::Correct)
         {
             Issued = ArrivalView(Test, Control, Rev, bB, false);
+            Issued.ReplaceInline(Earlier(S::Place, bB), Request(Step, bB));
             if (Step == S::Place) { Issued.ReplaceInline(Prior, *Selected.Step(bB).Id(bB)); }
             else
             {
-                Issued.ReplaceInline(Request(S::Place, bB), Request(S::Correct, bB));
-                if (Failures == 2) { Issued.ReplaceInline(Earlier(S::RetryIngress, bB), Prior); }
+                Issued.ReplaceInline(Prior, Request(S::RetryIngress, bB));
                 Issued.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, bB ? TEXT('d') : TEXT('a'))),
                     *Result(bB));
             }
         }
-        else if (Step == S::Reaction) { Issued = ArrivedView(Test, Control, Rev, bB, false); }
+        else if (Step == S::Reaction) {
+            Issued = ArrivedView(Test, Control, Rev, bB, false)
+                .Replace(VehicleReaction.Request(bB), Request(Step, bB));
+        }
         else if (Step == S::Shooting || Step == S::Movement)
         { Issued = PlacedView(Test, Control, Step == S::Shooting ? Shooting : Movement, Rev, bB, false); }
         else
         {
             Issued = PairRoundView(Test, Control, SecondMovement[Step == S::Reselect ? 4 : 5], Rev, bB);
-            if (Failures == 2) { Issued.ReplaceInline(Earlier(Step, bB), Request(Step, bB)); }
+            Issued.ReplaceInline(Earlier(Step, bB), Request(Step, bB));
         }
         return ScoutBoardView(Test, Control, Board, bB, Issued, Step == S::Movement ? 4 : 3,
             Step >= S::Reaction, Step == S::Movement, Selected.AlphaDamage);
@@ -18436,9 +18448,12 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client) &&
                 Access::PendingBody(Client).Equals(Body, ESearchCase::CaseSensitive))) { return false; }
         }
-        if (!Access::Respond(Client, bReject ? 422 : 200, Receipt) || State.bUnknown || !NoActions(State) ||
-            !State.bLastCommandCommitted || State.bLastCommandAccepted == bReject ||
-            !Access::RetiredForCurrentViewer(Client, Before.RequestId)) { return false; }
+        const bool bDelivered = Access::Respond(Client, bReject ? 422 : 200, Receipt);
+        if (!Test.TestTrue(*FString::Printf(TEXT("Arrival step %d commits and retires its request. %s"),
+            static_cast<int32>(Step), *State.Error),
+            bDelivered && !State.bUnknown && NoActions(State) && State.bLastCommandCommitted &&
+            State.bLastCommandAccepted != bReject && Access::RetiredForCurrentViewer(Client, Before.RequestId)))
+        { return false; }
         const auto Good = Projection(Step, false, Selected.Damage);
         TArray<FString> BadViews{Projection(Step, false, Selected.Damage ^ 1), WiderBoard495(Good)};
         if (Step == S::Place || Step == S::Correct)
