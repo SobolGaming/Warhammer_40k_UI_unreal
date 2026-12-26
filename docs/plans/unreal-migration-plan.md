@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 873, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 874, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-SUBSET495 — Let A choose two to four rifles for the opening Scout attack
+
+This draft depends on [PR #241](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/241) at `0502ea31390b02c9fe2b5d2152ef720823360753`. Branch `codex/p5-scout-subset-495` starts there. Merge the parent first and check this branch against main before acceptance. Extend the [opening declaration](../development/p5-scout-rifle-declaration-495.md) in the [49.5.0 preview](../development/p10-core495-runtime.md). Keep [Hold fire](../development/p5-scout-hold-fire-495.md), declaring all five rifles and [B’s return fire](../development/p5-return-one-495.md) available on their existing routes.
+
+### Implementation
+
+- [ ] When Core offers A five eligible Scout rifles against B’s Scouts, let A select two, three or four. Keep the draft private. Require explicit review and confirmation. Cancel, refresh or hand off without sending a command. Prevent stale or duplicate submissions. Preserve the exact command if completion is uncertain.
+- [ ] Submit only the selected bearers in the original offer order. Verify the resulting rifle groups and their identities against the accepted declaration. Show the count in both views. Leave the group choice unanswered and read-only after a partial declaration. A fresh view without this history cannot authorize a shot. Check that wounds, positions, the reserve vehicle, missions and points stay unchanged.
+
+### Verification
+
+**Windows Security during graphical testing.** If Windows asks about public network access for WarhammerClient, the desktop user should select **Cancel** and leave the game open. Resume when the prompt clears. The test uses a local Core server.
+
+- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-subset-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [ ] **P5-SCOUT-SUBSET495-V1 — Cancel a two-rifle review.** [Deploy Scouts first](../development/p5-scout-subset-495.md#p5-scout-subset495-v1--cancel-a-two-rifle-review). Move the Scouts into range and hold the vehicle before Deep Strike. Decline Overwatch and select Normal Shooting for the Scouts. Select the fifth and first rifles, cancel the review, refresh, rebuild and confirm once. Verify two unanswered groups and both player histories.
+- [ ] **P5-SCOUT-SUBSET495-V2 — Hand off with three rifles selected.** [Deploy Deep Strike first](../development/p5-scout-subset-495.md#p5-scout-subset495-v2--hand-off-with-three-rifles-selected). Hold Deep Strike before the vehicle. Select the fifth, third and first rifles. Hand off during review. Check privacy. Rebuild and confirm once. Verify three unanswered groups and both player histories.
+
+Codex runs both packaged checks on Windows x64. Use two separate disposable hosts, one window at a time for up to 20 minutes each. The package opens after the direct move. Record tester, UTC, runtime revision, package identity, outcomes and shutdown. Keep game data and screenshots private. Both checks block this PR. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. A single opening rifle, resolution after a partial opening declaration, other targets and native Linux execution remain open.
 
 ## P5-RETURN-ONE495 — Fire one Scout rifle without an extra group decision
 
