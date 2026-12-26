@@ -1291,8 +1291,9 @@ struct FLiveCoreState
     int32 OpeningScoutAttack = 0;
     // Declaration-time sight can still name fallen defenders. Never draw them as live tokens.
     TArray<FString> OpeningDestroyedScoutIds;
-    // Set only at B's read-only Movement choice after the Command test.
+    // Set only when the public cards confirm the Command test result.
     TOptional<bool> OpeningScoutsBattleShocked;
+    FString OpeningScoutShockSummary() const;
     // B's return fire may remove an A token without changing B's survivors.
     TArray<FString> OpeningDestroyedAlphaScoutIds;
     int32 OpeningScoutGroupCount = 0;
