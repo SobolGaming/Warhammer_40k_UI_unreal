@@ -1373,7 +1373,8 @@ enum class EScoutStop : uint8
     ReturnMovementA, ReturnBraveryA, ReturnCoherencyA,
     // RoundTwoA is read-only on reopen or after Normal Shooting without attacks.
     RoundTwoA,
-    // Only B's verified skip starts this sequence. A recorded rejection
+    // B's verified skip starts at SelectScoutsA. A verified return volley
+    // can join at HoldScoutsA after A selects the survivors. A rejection
     // returns to SelectVehicleA. From B's second Movement onward, Finish
     // retains this route while the placed-board reader checks each receipt.
     SelectScoutsA, HoldScoutsA, SelectDeepA, HoldDeepA, SelectVehicleA, IngressA, PlaceVehicleA,
