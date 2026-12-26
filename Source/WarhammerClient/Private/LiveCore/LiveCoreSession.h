@@ -1316,6 +1316,7 @@ struct FLiveCoreState
     bool HasOpeningScoutEndB() const;
     bool HasOpeningReturnType() const;
     bool HasOpeningReturnGroups() const;
+    bool HasOpeningSubsetGroups() const;
     bool HasOpeningScoutEndA() const;
     bool HasOpeningDeepType() const;
     bool HasOpeningScoutMovement() const;
@@ -1324,7 +1325,7 @@ struct FLiveCoreState
         if (ScoutCoherencyOffer) { return ScoutCoherencyOffer; }
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
-            HasOpeningReturnType() || HasOpeningReturnGroups() || HasOpeningDeepType() ?
+            HasOpeningReturnType() || HasOpeningReturnGroups() || HasOpeningSubsetGroups() || HasOpeningDeepType() ?
             FixedShootingOffer : nullptr;
     }
     bool HasAvailableOption(const FString& OptionId) const;
