@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 863, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 864, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-TWO-SQUADS495 — Carry damage to both Scout squads through the final result
+
+[PR #237](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/237) merged at 2026-12-26 04:12:53 UTC as `97c279d790851122b49c7c1eea4b4167798842e0`. Branch `codex/p5-two-squads-495` starts there. Join the [verified return volley](../development/p5-return-volley-495.md) to the [five-round game](../development/p5-scout-finish-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] Continue after both Fixed players finish their Scout volleys when Core opens A’s second Movement and each squad has at least three Scouts. Track wounds, positions, and removals separately for each side. Preserve the earlier game paths. Leave a target replacement, coherency choice, Insane Bravery or other interruption unanswered.
+- [ ] Support the existing stationary route for the rest of the game. Select and hold A’s Scouts and Deep Strike, then bring the vehicle in via Ingress. Verify the rejection and corrected arrival use separate issued selections. Decline Overwatch for free and end Shooting for the exact units Core offers. Hold the survivors and all other placed units in later turns. Keep authority, commands and visibility separate through refresh, handoff, rejection and uncertain delivery.
+- [ ] Verify Core’s explicit result and both read-only reopens. Check the exact survivors, health, placed vehicle, four Fixed cards, scores and command points. Reject stale or contradictory evidence. Do not infer completion from a missing request.
+
+### Verification
+
+**Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
+
+- [ ] Obtain independent CODE and requirements reviews. Run Windows builds, history, launcher, Unit, Camera, Resources, Managed, Attach and earlier profiles. Require [four dedicated Editor games](../development/p5-two-squads-495.md#dedicated-setup-tests) including two complete games with both volleys, both deployment orders and both reopens.
+- [ ] **P5-TWO-SQUADS495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-two-squads-495.md#p5-two-squads495-v1--first-rifle-group). Choose the first displayed groups for both volleys, keep the rolls and verify the survivors in both histories. In round two hold A’s Scouts and Deep Strike, bring the vehicle in at (7, 57, 0°), decline Overwatch and end Shooting. Check the board and health from each seat. Leave B’s Movement unanswered at 4 CP and 0 VP each.
+- [ ] **P5-TWO-SQUADS495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-two-squads-495.md#p5-two-squads495-v2--last-rifle-group). Choose the last displayed groups for both volleys. Correct the rejected arrival through a fresh choice. Finish with no further attacks. Check both final views, reopen the result as A and as B in the package, refresh and switch players. Require a read-only draw with 10 CP, 0 VP, no reserve and the correct damage on both sides.
+
+Codex runs both checks on Windows x64. V1 plays through the round-two arrival in one packaged window. V2 uses the dedicated Editor game to reach the result, then opens it in a fresh packaged window. The final snapshot check does not reconstruct game history. Both checks block this PR. Record UTC, source, tester, package, outcomes and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Require both units to retain at least three models. Further reactions, interruptions, other movement choices, recovery in midgame and native Linux testing remain open.
 
 ## P4-SCOUT-RECOVERY495 — Keep B’s surviving Scouts stationary after cleanup and Battle-shock
 
