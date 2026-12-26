@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 861, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 862, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,19 +14,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After A skips Deep Strike, preserve both players’ history through any coherency casualties and free Insane Bravery decline. Allow only B to select the surviving Scouts, then explicitly choose Remain Stationary, including after a failed Battle-shock test. Keep the existing routes when no interruption occurs.
-- [ ] Bind each command to the active request and viewer. Reject stale offers and changed public evidence. Preserve exact commands for recovery and keep fresh inspection read-only without the required history. Verify both views after refresh and private handoff.
-- [ ] Verify unchanged positions, wounds, losses, Battle-shock result where tested, one reserve, four Fixed missions and 2 CP and 0 VP each. Stop before A’s Fire Overwatch offer is answered. Cover both Battle-shock results, no offer, missing evidence, one to five surviving Scouts and delayed handoff.
+- [x] After A skips Deep Strike, preserve both players’ history through any coherency casualties and free Insane Bravery decline. Allow only B to select the surviving Scouts, then explicitly choose Remain Stationary, including after a failed Battle-shock test. Keep the existing routes when no interruption occurs.
+- [x] Bind each command to the active request and viewer. Reject stale offers and changed public evidence. Preserve exact commands for recovery and keep fresh inspection read-only without the required history. Verify both views after refresh and private handoff.
+- [x] Verify unchanged positions, wounds, losses, Battle-shock result where tested, one reserve, four Fixed missions and 2 CP and 0 VP each. Stop before A’s Fire Overwatch offer is answered. Cover both Battle-shock results, no offer, missing evidence, one to five surviving Scouts and delayed handoff.
 
 ### Verification
 
 **Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
-- [ ] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p4-scout-recovery-495.md#dedicated-setup-tests). Report actual casualty and Battle-shock coverage. Identify synthetic-only outcomes.
+- [x] Obtain independent CODE and requirements reviews. Run Win64 builds, offline checks, launcher suites, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p4-scout-recovery-495.md#dedicated-setup-tests). Report actual casualty and Battle-shock coverage. Identify synthetic-only outcomes.
 - [ ] **P4-SCOUT-RECOVERY495-V1 — First rifle group.** [Deploy Scouts first](../development/p4-scout-recovery-495.md#p4-scout-recovery495-v1--first-rifle-group) with B’s third Scout at (2.8, 12.2). Use first groups and prefer the fifth defender. Keep all dice, skip Deep Strike and resolve each coherency choice. Cancel and rebuild any free decline. Select B’s Scouts, check both histories and hold. Verify the pending Fire Overwatch state.
 - [ ] **P4-SCOUT-RECOVERY495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p4-scout-recovery-495.md#p4-scout-recovery495-v2--last-rifle-group). Use last groups and the same defender preference. Hand off while reviewing any free decline. Verify selection and hold in both histories and stop before A acts.
 
 Codex verifies both packaged games on Windows x64 with two Fixed players and a fresh 49.5.0 host per game. Start the history checks before selecting any rifle group. Both graphical checks block this PR. Use one window for up to 30 minutes at a time. Record UTC, revision, build, results, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Other movement choices, using Fire Overwatch after cleanup, paid reactions and Linux execution remain open.
+
+### Windows verification
+
+[PR #237](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/237) uses runtime `bb7f83ccab0ca24b07f1c18883a1bc2dfcb20ea3` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. Both runs kept ten hit rolls. With Scouts deployed first Core issued three wound rolls, two saves, one explicit defender choice and one automatic assignment. One Scout died in the attack. B made three more casualty choices for coherency, declined Insane Bravery for free and passed Battle-shock. B selected the lone survivor and held it stationary. Both players had read-only views of A’s unanswered Fire Overwatch offer. With Deep Strike first there were five wound rolls, no saves or allocations and no losses, coherency choices or Bravery offer. B selected and held all five Scouts. A retained the earlier free decline. Both games stopped before A answered, with one reserve, 2 CP and 0 VP each. The failed Battle-shock result and intermediate survivor counts after cleanup were covered only by synthetic tests in this suite. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A ended Shooting by skipping only Deep Strike. Both histories preserved B’s surviving Scouts, one reserve and 0 VP each. Codex verified [all 2616 automated checks and both independent reviews](evidence/2026-12-26-p4scoutrecovery495-native.json) on 2026-12-26 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,020,862,214 bytes. The executable SHA-256 is `572c9d4d834c9a10fdc51454378458a30b768b6c0e0896d363696ec4c323b661`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-scout-recovery-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scoutrecovery495\bb7f83c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SCOUT-BRAVERY495 — Decline Insane Bravery after the opening Scout volley
 
