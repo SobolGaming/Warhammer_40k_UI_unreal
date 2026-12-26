@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SCOUT-RESOLVE495** covers [Resolve a partial opening Scout volley on Core 49.5.0](../development/p5-scout-resolve-495.md).
+
 **P5-SCOUT-SUBSET495** covers [Declare two to four of A’s Scout rifles on Core 49.5.0](../development/p5-scout-subset-495.md).
 
 **P5-RETURN-ONE495** covers [Fire one Scout rifle in reply on Core 49.5.0](../development/p5-return-one-495.md).
