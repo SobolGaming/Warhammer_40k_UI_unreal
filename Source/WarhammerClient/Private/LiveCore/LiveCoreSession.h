@@ -1694,12 +1694,15 @@ private:
         FString ReturnSelection = {}, ReturnResult = {};
         // A may have observed the groups before B chose one.
         TSharedPtr<const FLiveCoreReturnView> ReturnView = {};
+        // Observing the opponent's request never proves this viewer submitted it.
+        TSet<FString> RetiredObservations = {};
     };
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their consumed request or Ingress result to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedSetupRequests;
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
+    bool IsRetiredSetupRequest(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.

@@ -23061,7 +23061,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     Exact(Next->ReopenedActor, Next->ScoutStop == EStop::OverwatchB ? TEXT("player-b") : TEXT("player-a")) &&
                     Exact(Next->ReopenedDecision, RoundTwo)));
             if (!Next || Metadata.Revision < Prior->Revision ||
-                !Exact(Next->ReopenedRuleset, Prior->Ruleset) || AlreadyAcceptedSetup(Next->NextRequestId) ||
+                !Exact(Next->ReopenedRuleset, Prior->Ruleset) || IsRetiredSetupRequest(Next->NextRequestId) ||
                 (((Prior->bPinnedRifleDecision && !bScoutAdvance) || (Prior->bWaitingAutomaticHit && Next->AutomaticRifle) ||
                     ((Prior->bWaitingDeepType || (Prior->bWaitingScoutEnd && !bDeepAdvance)) &&
                         Next->ScoutStop == LiveCoreProtocol::EScoutStop::None)) &&
@@ -24244,6 +24244,12 @@ bool FLiveCoreSession::AlreadyAcceptedSetup(const FString& RequestId) const
     return Retired && Retired->Contains(RequestId);
 }
 
+bool FLiveCoreSession::IsRetiredSetupRequest(const FString& RequestId) const
+{
+    const auto* View = MovementViews.Find(ExpectedViewerPlayerId);
+    return AlreadyAcceptedSetup(RequestId) || (View && View->RetiredObservations.Contains(RequestId));
+}
+
 void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer)
 {
     check(IsInGameThread());
@@ -25234,7 +25240,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if ((Outcome.bAccepted || bRecordedRetry) && Retained.Scout &&
         (Retained.Scout->Coherency || Retained.Scout->IsMovement() || Retained.Scout->DeclinesStratagem() ||
             Retained.Scout->IsShooting() || Retained.Scout->bDrawTwo || Retained.Scout->Keep) &&
-        (AlreadyAcceptedSetup(Outcome.PlacementRequest) ||
+        (IsRetiredSetupRequest(Outcome.PlacementRequest) ||
             (!Outcome.FailedArrivalResult.IsEmpty() && AlreadyAcceptedSetup(Outcome.FailedArrivalResult))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
@@ -25614,7 +25620,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     // Apply the same per-viewer retirement check as dispatch before publishing
     // any actionable setup row, including a pass returned on handback.
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495 &&
-        (AlreadyAcceptedSetup(Candidate.RequestId) || (CheckedScout && AlreadyAcceptedSetup(CheckedScout->NextRequestId)) ||
+        (IsRetiredSetupRequest(Candidate.RequestId) || (CheckedScout && IsRetiredSetupRequest(CheckedScout->NextRequestId)) ||
             (CheckedScout && AlreadyAcceptedSetup(CheckedScout->ArrivalSourceResult))))
     {
         LiveCoreProtocol::InvalidateProjectionPresentation(State);
@@ -25672,13 +25678,24 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 Exact(ExpectedViewerPlayerId, TEXT("player-b")));
         // A can miss several B choices. Retire A's old alias only once this
         // viewer has independently verified the changed public checkpoint.
-        const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId);
+        auto* Prior = MovementViews.Find(ExpectedViewerPlayerId);
         if (Prior && (Prior->WaitingScoutMovement == LiveCoreProtocol::EScoutStop::Coherency ||
             Prior->WaitingScoutMovement == LiveCoreProtocol::EScoutStop::Bravery ||
             (Checkpoint.IsScoutRecovery() && (Prior->WaitingScoutMovement == LiveCoreProtocol::EScoutStop::SelectScoutsB ||
                 Prior->WaitingScoutMovement == LiveCoreProtocol::EScoutStop::HoldScoutsB))) &&
             Checkpoint.Revision > Prior->Revision)
         { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request); }
+        // Once this viewer has verified a later decision, the old observer
+        // alias cannot identify another one, even after rifle history expires.
+        // An identical refresh or handback keeps the current request live.
+        TSet<FString> Observed;
+        if (Prior)
+        {
+            Observed = MoveTemp(Prior->RetiredObservations);
+            if (Prior->WaitingScoutMovement >= LiveCoreProtocol::EScoutStop::ShootingB &&
+                Checkpoint.Revision > Prior->Revision && !Prior->Request.IsEmpty())
+            { Observed.Add(Prior->Request); }
+        }
         MovementViews.Add(ExpectedViewerPlayerId, FMovementView{Checkpoint.Revision, Checkpoint.NextRequestId,
             Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
             Checkpoint.MovementDigest, Count, Checkpoint.ReplacementTitle.IsEmpty() ? Checkpoint.HiddenRemainder : FString(),
@@ -25712,7 +25729,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 Checkpoint.ScoutStop == LiveCoreProtocol::EScoutStop::Bravery)) ||
                 LiveCoreProtocol::Opening495::ResolvingReturn(Checkpoint.ScoutStop) ?
                 Checkpoint.PublicFixedStep : FString(), Checkpoint.ReturnSelection, Checkpoint.ReturnResult,
-            Checkpoint.ReturnView});
+            Checkpoint.ReturnView, MoveTemp(Observed)});
         // MatchesHandCheckpoint has verified the retained card and the
         // owner's receipt. Carry only the new public title to the waiting
         // player's checkpoint. A successful handoff consumes the exception.

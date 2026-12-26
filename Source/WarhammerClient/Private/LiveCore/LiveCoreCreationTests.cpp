@@ -14969,6 +14969,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             Stop == EScoutArrivalTest::ReturnSkip || Stop == EScoutArrivalTest::ReturnDeclare || Stop == EScoutArrivalTest::ReturnSingle;
         const FScoutEnd Shooting{Damage, EView::ScoutShootingBPending, false, EHold::Shooting, false, bReturn};
         FScoutEnd RoundTwo{Damage, Unit.Stop, false, EHold::FirstUnit, true};
+        FString ObservedHitA, ObservedSaveB;
         const auto Stage = [&](int32 I)
         {
             auto Next = RoundTwo;
@@ -14984,6 +14985,15 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             Client->ContinuePlayerHandoff();
             if (Step.bAfterB)
             {
+                if (bB && bTwoSquads)
+                {
+                    const auto Status = Step.Status(Control, true);
+                    const auto Stale = Status.Replace(*Step.Step(true).Id(true), *ObservedSaveB);
+                    if (!Test.TestTrue(TEXT("B cannot return to a later decision using an observed A armour request"),
+                        Stale != Status && Access::Respond(Client.Get(), 200, Stale) && State.bHandoffPending &&
+                        !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty())) { return false; }
+                    Client->ContinuePlayerHandoff();
+                }
                 auto Changed = Step;
                 Changed.Damage ^= 1;
                 if (!Access::Respond(Client.Get(), 200, Step.Status(Control, bB)) ||
@@ -15082,6 +15092,13 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             if (bResolve && !ResolveReturnRifle(Test, Control, Client.Get(), Attempts, {Shooting, true, Eligible, true}, Stop, RoundTwo))
             { return false; }
             if (!bTwoSquads) { Client->Shutdown(); continue; }
+            // Both players saw these requests while the other player was deciding.
+            const FReturnHit First{{Shooting, true, Eligible, true}, ReturnPool(Eligible), ReturnFace(Eligible)};
+            ObservedHitA = First.Step(false).Id(false);
+            const auto Steps = ReturnRifleSteps(First, Stop);
+            const auto* Save = Steps.FindByPredicate([](const auto& Row) { return Row.Kind == ELoopStep::Save; });
+            if (!Save) { return false; }
+            ObservedSaveB = Save->Step(true).Id(true);
         }
         else if (!Test.TestTrue(TEXT("A verified B skip enables the Scout continuation"),
             Advance(EndShooting, Stage(0), true) && Switch(Stage(0), false))) { return false; }
@@ -15189,13 +15206,24 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             const auto Next = Stage(I + 1);
             const auto Receipt = Next.Status(Control, false, Command.CommandId);
             const auto Alias = Next.Step(false).Id(false);
-            for (const auto& Bad : {FString(), Receipt.Replace(*Alias, *Good.RequestId),
-                Receipt.Replace(Next.Decision(), Step.Decision())})
+            TArray<FString> Invalid{FString(), Receipt.Replace(*Alias, *Good.RequestId),
+                Receipt.Replace(Next.Decision(), Step.Decision())};
+            if (bTwoSquads && (I == 0 || I == 4))
+            {
+                // A saw both the shooter choice and the first hit. Neither
+                // alias can become A's hold or Ingress request.
+                Invalid.Add(Receipt.Replace(*Alias, *Shooting.Step(false).Id(false)));
+                Invalid.Add(Receipt.Replace(*Alias, *ObservedHitA));
+            }
+            for (const auto& Bad : Invalid)
             {
                 Attempts.Reset();
                 if (Bad == Receipt || !Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) ||
                     !State.bUnknown || !State.bCanReconcile || !NoActions(State) || Client->CanBeginPlayerHandoff() ||
                     Client->CanRefresh() || !Attempts.IsEmpty()) { return false; }
+                Client->SubmitOption(Next.Movement == EHold::VehicleAction ? TEXT("ingress") : HoldScouts, Offer);
+                if (!Test.TestTrue(TEXT("No stale receipt can expose a new order or submit the old one"),
+                    Attempts.IsEmpty() && !State.OpeningButtonOffer())) { return false; }
                 Client->ReconcileUnknown();
                 if (!Test.TestTrue(TEXT("Replay only the identical command on explicit reconciliation"),
                     Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client.Get()) &&
@@ -18239,7 +18267,9 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                 Body.ReplaceInline(*(TEXT("view-result-") + FString::ChrN(64, TEXT('b'))),
                     *(TEXT("view-result-") + FString::ChrN(64, Failures == 2 ? TEXT('5') : TEXT('6'))));
             }
-            Body.ReplaceInline(Earlier(S::Place, bB), Request(Failures == 2 ? S::Correct : S::Place, bB));
+            // A second rejection names the previous corrected proposal, not
+            // the fresh request issued for the next attempt.
+            Body.ReplaceInline(Earlier(S::Place, bB), Failures == 2 ? Earlier(S::Correct, bB) : Request(S::Place, bB));
             if (Failures == 2 || Selected.ReturnStartA)
             { Body.ReplaceInline(Earlier(Step, bB), Request(Step, bB)); }
             if (Failures == 2)
@@ -18278,7 +18308,8 @@ static bool FollowScoutArrival(FAutomationTestBase& Test, const Profile495Tests:
                     *Result(bB));
             }
         }
-        else if (Step == S::Reaction) {
+        else if (Step == S::Reaction)
+        {
             Issued = ArrivedView(Test, Control, Rev, bB, false)
                 .Replace(VehicleReaction.Request(bB), Request(Step, bB));
         }
