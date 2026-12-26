@@ -1,0 +1,103 @@
+{
+  "source": "0f688d5223323805f250efe0624ebf20712f093b",
+  "criteria": "f21e93fc04feafa00a266f67fa87165d644a3f27",
+  "parent": "0502ea31390b02c9fe2b5d2152ef720823360753",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "fbd20c9838376e25b4324b2df3995d8f332c9e31f1ae61c45449c7e88292202b",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "a14b2652ad83f00375a118f87b1f8297f0ded9bc3f3d3c28f3c40dd678841a9d",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.PairScoutSubsetDeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "3f7a677ef9d4184d1c5456edadb6dedaa42307a6731fcfe139a243c0fe024fb0",
+      "hostSHA256": "40dc005198ab63198df330590eef5130c4013c8864a4479b324b3142a3621533",
+      "hostStop": "Normal",
+      "successHTTP200": 26,
+      "expectedHTTP422": 2,
+      "observations": "P5-SCOUT-SUBSET495 order=deep-first moved=5 holds=deep,vehicle declines=1 scouts=normal target=B-scouts eligible=5 selected=3 declarations=1 accepted=25 groups=3 next=weapon-group-unanswered placed=13 reserve=1 wounded=0 cp-each=1 vp-each=0 commands=26 player-posts=27 handoffs=50 projection-reads=141"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.PairScoutSubsetScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "113c67b9ee43fa0b9440e04bb0663eb20fd1a0046b54c7146f8d8ea30bce8205",
+      "hostSHA256": "0cd876c7cbdf7ac39ce539c31aba6b1315d209435c74fa83d5caba1fe61f48eb",
+      "hostStop": "Normal",
+      "successHTTP200": 26,
+      "expectedHTTP422": 2,
+      "observations": "P5-SCOUT-SUBSET495 order=scout-first moved=5 holds=vehicle,deep declines=1 scouts=normal target=B-scouts eligible=5 selected=2 declarations=1 accepted=25 groups=2 next=weapon-group-unanswered placed=13 reserve=1 wounded=0 cp-each=1 vp-each=0 commands=26 player-posts=27 handoffs=50 projection-reads=141"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.FixedMovementScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "10663c4fb99c9fc28f450f2fac4d48737c6dc0dbc8a65db8e83b7e763bc7a790",
+      "hostSHA256": "2ae0eaef45bb8890182bd187fbebc325ce306a435e5937024647d3a6d6d7c9a3",
+      "hostStop": "Normal",
+      "successHTTP200": 28,
+      "expectedHTTP422": 2,
+      "observations": null
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.TacticalDrawADeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "bfd31ce1521399028792435deb05e2f528e293c528708d53e521a1ff89a82b33",
+      "hostSHA256": "dab8b6195f5a27cf45f3c42c93345e713d90499b9224c7ff02785604d8415541",
+      "hostStop": "Normal",
+      "successHTTP200": 24,
+      "expectedHTTP422": 2,
+      "observations": null
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "3ae97aced67654a02f0530862a924e91d172cede237a1216c9e21c4c3b8ab88f",
+    "reportSHA256": "9480ecbaa9c1c65c8701a1edf9e77826064d5aafed629230c78ca3cb7ca66839",
+    "passed": 3,
+    "tests": [
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubset495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetGroups495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetReopen495"
+    ],
+    "compilerWarnings": [
+      "C4701",
+      "C4701"
+    ]
+  },
+  "offlineHistory": {
+    "passed": 1827,
+    "logSHA256": "d154fd7a208f8377291b6c1c8501bb669519cd98bfc75ef84ba524755cb02187"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "3f4776470a2340f86ebf686ae8160b83e0c0ac757ed0cddbb5cdb6cfe6b23f69"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "9a04b7296728692295311ec82b73cf53af8371de0ca2335d2c6e1b0b74b584bd"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "1f311a2584b9541889db2873f48c3841eadcd8cd4d52b9528ef7e3cbf60e423c"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "c488c6e00b460f654357e15b092697714aeacbe5286613c2d8ae8e862224d66e"
+    }
+  },
+  "additionalNotes": [
+    "The initial report reader expected OK on the last line. The 49.4.0 tests print additional template verification lines. Rechecked the full 147 tests with an exact standalone OK match.",
+    "An optional review observation concerns the upper bound on damage. The unchanged board and public handoff are checked independently. Count only declared rifles when adding partial shot resolution."
+  ],
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}

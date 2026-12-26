@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 874, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 875, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,14 @@ This draft depends on [PR #241](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-SCOUT-SUBSET495-V2 — Hand off with three rifles selected.** [Deploy Deep Strike first](../development/p5-scout-subset-495.md#p5-scout-subset495-v2--hand-off-with-three-rifles-selected). Hold Deep Strike before the vehicle. Select the fifth, third and first rifles. Hand off during review. Check privacy. Rebuild and confirm once. Verify three unanswered groups and both player histories.
 
 Codex runs both packaged checks on Windows x64. Use two separate disposable hosts, one window at a time for up to 20 minutes each. The package opens after the direct move. Record tester, UTC, runtime revision, package identity, outcomes and shutdown. Keep game data and screenshots private. Both checks block this PR. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. A single opening rifle, resolution after a partial opening declaration, other targets and native Linux execution remain open.
+
+### Checks before parent integration
+
+On 2026-12-26 UTC, Codex checked [source `0f688d5`](evidence/2026-12-26-p5scoutsubset495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 1,827 history tests, 147 other Python checks and three focused Unreal tests passed. The Editor build succeeded with the existing E02 C4701 warning. All four fresh Editor games passed and their Core hosts stopped normally. With Scouts deployed first, A declared two rifles. With Deep Strike first, A declared three. Both views showed exactly the declared groups. Health, placements, reserve, command points and scores were unchanged. Neither game selected a group. The four-rifle case has synthetic coverage only. Both mixed Tactical controls passed.
+
+The source review raised an optional improvement to the upper bound for damage. This step separately enforces unchanged health for a declaration. Use the declared count to compute the damage bound when enabling resolution.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-RETURN-ONE495 — Fire one Scout rifle without an extra group decision
 
