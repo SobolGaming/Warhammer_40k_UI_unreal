@@ -7963,9 +7963,11 @@ static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const
             const auto Group = Row->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
             return Group->GetArrayField(TEXT("contributions"))[0]->AsObject()->GetIntegerField(TEXT("pool_index")) >= Slots.Num();
         });
-        if (Rows.Num() != Slots.Num() || Rows.Num() < 2) { return false; }
+        // A single row is useful as a synthetic allocation witness and as
+        // an invalid group request. It is never a playable group selection.
+        if (Rows.Num() != Slots.Num()) { return false; }
     }
-    if (bViewerB) { Rows.Swap(0, 1); }
+    if (bViewerB && Rows.Num() > 1) { Rows.Swap(0, 1); }
     TArray<TSharedPtr<FJsonValue>> Ids;
     for (const auto& Value : Rows)
     {
@@ -8003,7 +8005,7 @@ static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const
     }
     Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->
         SetArrayField(TEXT("candidate_option_ids"), Ids);
-    Ids.Swap(0, Ids.Num() - 1);
+    if (Ids.Num() > 1) { Ids.Swap(0, Ids.Num() - 1); }
     Payload->SetArrayField(TEXT("group_ids"), MoveTemp(Ids));
     Request->SetArrayField(TEXT("options"), MoveTemp(Rows));
     View->SetObjectField(TEXT("pending_decision"), Request);
@@ -8280,7 +8282,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
                 FString(Prompt->Detail).Contains(TEXT("read-only")));
     }
     return bFive ? State.DecisionPresentation == EView::ScoutDeclarationPending &&
-        FString(Prompt->Detail) == TEXT("Hand off to Player A to fire two to five Scout rifles or hold fire.") :
+        FString(Prompt->Detail) == TEXT("Hand off to Player A to fire one to five Scout rifles or hold fire.") :
         State.DecisionPresentation == EView::ScoutDeclarationLimited &&
         FString(Prompt->Detail) == TEXT("This preview requires five eligible rifles. No shot has been declared.");
 }
@@ -8570,8 +8572,8 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
     Attempts.Reset();
     for (int32 Index : {4, 1, 2, 0, 3})
     {
-        if (!TestTrue(TEXT("Only an explicit selection of at least two can reach review"),
-            Review.Begin(Offer, Selected) == (Selected.Num() >= 2) &&
+        if (!TestTrue(TEXT("Only an explicit selection of one or more rifles can reach review"),
+            Review.Begin(Offer, Selected) == !Selected.IsEmpty() &&
             Offer->ToggleSelection(Selected, Index))) { return false; }
         Review.Cancel();
     }
@@ -8864,9 +8866,9 @@ bool FLiveCoreScoutSubset495Test::RunTest(const FString&)
             if (!Offer->ToggleSelection(Selected, I)) { return false; }
             Ordered.Insert(I, 0);
         }
-        const bool bValid = Selected.Num() >= 2;
+        const bool bValid = !Selected.IsEmpty();
         const FString Body = LiveCoreProtocol::MakeShootingCommand(State, *Offer, TEXT("check-opening-rifles"), Selected);
-        if (!TestTrue(TEXT("Review and encoding require two to five distinct eligible rifles"),
+        if (!TestTrue(TEXT("Review and encoding require one to five distinct eligible rifles"),
             Review.Begin(Offer, Selected) == bValid && Body.IsEmpty() != bValid)) { return false; }
         if (bValid)
         {
@@ -8885,8 +8887,8 @@ bool FLiveCoreScoutSubset495Test::RunTest(const FString&)
     }
     auto Changed = MakeShared<FLiveCoreShootingOffer>(*Offer);
     Changed->Weapons[1].WeaponId += TEXT("-changed");
-    if (Changed->AllowsOpeningSubset() || Review.Begin(Changed, {0, 4}) ||
-        Client->SubmitShooting(*Changed, {0, 4})) { return false; }
+    if (Changed->AllowsOpeningSubset() || Review.Begin(Changed, {0, 4}) || Review.Begin(Changed, {1}) ||
+        Client->SubmitShooting(*Changed, {0, 4}) || Client->SubmitShooting(*Changed, {1})) { return false; }
     Changed->Weapons = Offer->Weapons;
     Changed->Weapons.Swap(1, 3);
     if (Changed->AllowsOpeningSubset() || Review.Begin(Changed, {0, 4}) ||
@@ -8942,7 +8944,11 @@ static bool OpeningSubsetReady(const FLiveCoreState& State, int32 Count, bool bB
             TEXT("Player A has %d rifle groups. Hand off to Player A to choose the first rifle."), Count);
 }
 
-enum class ESubsetRoute { Groups, Resolve, Interrupt };
+static bool ResolveOpeningOne(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    const FLiveCoreShootingOffer& Offer, int32 Slot, bool bDefend, const Wire::FCommandEnvelope& Command,
+    const TArray<FOpenRequestAttempt>& Attempts);
+
+enum class ESubsetRoute { Groups, Resolve, Interrupt, Miss };
 static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
     const TArray<int32>& Slots, ESubsetRoute Route);
 
@@ -8972,6 +8978,14 @@ static bool ConfirmOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
     const FString Body = Access::PendingBody(Client.Get());
     if (!Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) ||
         !OrderedScoutShots(Test, Command, *Offer, Slots)) { return false; }
+    if (Slots.Num() == 1)
+    {
+        Attempts.Reset();
+        const bool bPassed = ResolveOpeningOne(Test, Control, Client.Get(), *Offer, Slots[0],
+            Route == ESubsetRoute::Resolve, Command, Attempts);
+        Client->Shutdown();
+        return bPassed;
+    }
     const auto Receipt = ShotStatus(Control, EShot::Groups, 124, false, Command.CommandId);
     for (const auto& Bad : {FString(), Receipt.Replace(LastPlace, APlace),
         Receipt.Replace(ShotDecision(EShot::Groups), ShotDecision(EShot::Hit))})
@@ -11948,9 +11962,10 @@ bool FLiveCoreScoutPriorAllocation495Test::RunTest(const FString&)
 
 namespace Profile495Tests
 {
-static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& Stop)
+static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& Stop, bool bOnly = false)
 {
     const auto Prompt = State.SetupPrompt(true, false);
+    const FString Expected = bOnly ? TEXT("Core selected the only Scout rifle. ") : TEXT("Core selected the last Scout rifle. ");
     return State.Error.IsEmpty() && !State.WeaponGroups && State.BattleTurn &&
         (bB ? NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending :
             State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.FixedShootingOffer &&
@@ -11966,9 +11981,9 @@ static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& 
         State.OpeningDestroyedScoutIds.Num() == Stop.Damage / 2 && State.UnplacedModelCount == 1 + Stop.Damage / 2 &&
         State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.PublicPoints->VictoryA == 0 && State.PublicPoints->VictoryB == 0 && Prompt &&
-        FString(Prompt->Title) == TEXT("Scout hit rolls") && FString(Prompt->Detail) ==
-            (bB ? TEXT("Core selected the last Scout rifle. Hand off to Player A for the first hit die.") :
-                TEXT("Core selected the last Scout rifle. Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview."));
+        FString(Prompt->Title) == TEXT("Scout hit rolls") && FString(Prompt->Detail) == Expected +
+            (bB ? TEXT("Hand off to Player A for the first hit die.") :
+                TEXT("Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview."));
 }
 
 static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, int32 Damage)
@@ -11986,7 +12001,8 @@ static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, 
         State.Models.Num() != 13 - Lost || State.UnplacedModelCount != 1 + Lost ||
         State.OpeningDestroyedScoutIds.Num() != Lost || !State.OpeningDestroyedAlphaScoutIds.IsEmpty() ||
         !Prompt || FString(Prompt->Title) != TEXT("Shooting") ||
-        !FString(Prompt->Detail).StartsWith(FString::Printf(TEXT("Player A fired %d Scout rifles."), Count)) ||
+        !FString(Prompt->Detail).StartsWith(Count == 1 ? TEXT("Player A fired one Scout rifle.") :
+            FString::Printf(TEXT("Player A fired %d Scout rifles."), Count)) ||
         !FString(Prompt->Detail).Contains(TEXT("Deep Strike or End Shooting is unanswered. This view is read-only.")) ||
         FString(Prompt->Detail).Contains(TEXT("destroyed")) != (Lost > 0) ||
         FString(Prompt->Detail).Contains(TEXT("1 of 2 wounds left")) != (Damage % 2 == 1)) { return false; }
@@ -11999,6 +12015,96 @@ static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, 
                 Model->Wounds->Remaining != (I == Lost + 1 && Damage % 2 ? 1 : 2)) { return false; }
     }
     return true;
+}
+
+static bool ResolveOpeningOne(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    const FLiveCoreShootingOffer& Offer, int32 Slot, bool bDefend, const Wire::FCommandEnvelope& Command,
+    const TArray<FOpenRequestAttempt>& Attempts)
+{
+    using K = ELoopStep;
+    const auto& State = Client.GetState();
+    const int32 Face = bDefend ? 6 : 1;
+    const FLoopStep First{K::Hit, 140, 0, 0, 1, Face};
+    const auto Body = Access::PendingBody(Client);
+    const auto Receipt = SetupReceipt(Control, Command.CommandId, true, First.Revision, TEXT("player-a"),
+        TEXT("player-a"), ShotDecision(EScoutShot::Hit), *First.Id(false));
+    for (const auto& Bad : {FString(), Receipt.Replace(*First.Id(false), APlace),
+        Receipt.Replace(ShotDecision(EScoutShot::Hit), ShotDecision(EScoutShot::Groups)), First.Status(Control, false, Command.CommandId)})
+    {
+        if (!Test.TestTrue(TEXT("Only A's original declaration can reconcile directly into a roll"),
+            Bad != Receipt && Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) && State.bUnknown &&
+            State.bCanReconcile && NoActions(State) && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.ReconcileUnknown();
+        if (Access::PendingBody(Client) != Body || !Access::UsesPlayerACredential(Client)) { return false; }
+    }
+    if (!Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted || !NoActions(State)) { return false; }
+    const auto View = First.View(Test, Control, false);
+    const auto SyntheticGroup = ShotProjection(Test, Control, EScoutShot::Groups, 140, false, true, false, {Slot})
+        .Replace(ShotAlias(EScoutShot::Groups, false), *First.Id(false));
+    for (const auto& Bad : {SyntheticGroup, FLoopStep{K::Hit, 140, 0, Slot}.View(Test, Control, false),
+        FLoopStep{K::Hit, 140, 0, 0, 2}.View(Test, Control, false), FLoopStep{K::Wound, 140, 0}.View(Test, Control, false),
+        FLoopStep{K::Hit, 140, 1}.View(Test, Control, false), FLoopStep{K::Hit, 140, 0, 0, 1, Face, false, 115}.View(Test, Control, false)})
+    {
+        if (!Test.TestTrue(TEXT("Only a new first hit in pool one can follow the declaration on the intact board"),
+            !Bad.IsEmpty() && Bad != View && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+            NoActions(State) && !State.HasOpeningScoutDie() && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.Refresh();
+    }
+    if (!Access::Respond(Client, 200, View) || !LastHitReady(State, false, First, true)) { return false; }
+    const auto Stale = State.FixedShootingOffer;
+    // Cover both direct submission against the retained declaration and
+    // returning to A's own aliases after B inspected the public checkpoint.
+    if (bDefend)
+    {
+        const FLoopStep Seen{K::Hit, 90, 0, 0, 1, Face};
+        if (!LoopHandoff(Test, Control, Client, true, Seen, {FLoopStep{K::Hit, 90, 0, 0, 1, 5}.View(Test, Control, true)}) ||
+            !LastHitReady(State, true, Seen, true)) { return false; }
+        const int32 Before = Attempts.Num();
+        Client.SubmitOption(KeepHit, Stale);
+        if (Attempts.Num() != Before || !LoopHandoff(Test, Control, Client, false, First, {}, true) ||
+            !LastHitReady(State, false, First, true)) { return false; }
+    }
+    const int32 Returned = Attempts.Num();
+    if (bDefend) { Client.SubmitOption(KeepHit, Stale); }
+    Client.SubmitOption(KeepHit);
+    Client.SubmitOption(PaidHit, State.FixedShootingOffer);
+    Client.SubmitOption(SecondRifle, State.FixedShootingOffer);
+    if (!Test.TestTrue(TEXT("The waiting player, stale buttons, paid reroll and invented group cannot dispatch"),
+        Attempts.Num() == Returned && FollowLoop(Test, Control, Client, KeepHit, {K::Hit, 150, 0, 0, 2, 1},
+            {FLoopStep{K::Hit, 150, 0, Slot, 2}.View(Test, Control, false)}) && !State.OpeningScoutGroupCount))
+    { return false; }
+
+    const int32 Damage = bDefend ? 1 : 0;
+    const FLoopStep EndA{K::Finished, 220, Damage}, EndB{K::Finished, 160, Damage};
+    if (bDefend)
+    {
+        FLoopStep Assign{K::Allocate, 130, 0, 0, 1, 1};
+        Assign.Slots = {Slot};
+        Assign.bFirstBatch = true;
+        auto Other = Assign;
+        Other.Slots = {0};
+        auto Observe = Assign;
+        Observe.Revision = 190;
+        const auto A = Observe.View(Test, Control, false);
+        const auto WrongCopy = A.Replace(*Offer.Weapons[Slot].WeaponId, *Offer.Weapons[0].WeaponId);
+        if (!Test.TestTrue(TEXT("A keeps the wound, B keeps the save, and the omitted bearer cannot replace the shooter"),
+            FollowLoop(Test, Control, Client, KeepHit, {K::Wound, 160, 0, 0, 1, 5}) &&
+            FollowLoop(Test, Control, Client, KeepHit, {K::Save, 170, 0, 0, 1, 1}) && NoActions(State) &&
+            LoopHandoff(Test, Control, Client, true, {K::Save, 110, 0, 0, 1, 1}) &&
+            FollowLoop(Test, Control, Client, KeepHit, Assign, {Other.View(Test, Control, true)}) &&
+            LoopHandoff(Test, Control, Client, false, Observe, {WrongCopy}) &&
+            NoActions(State) && LoopHandoff(Test, Control, Client, true, Assign, {}, true) &&
+            FollowLoop(Test, Control, Client, TEXT("army-beta:scout-redeploy-unit:1"), EndB,
+                {FLoopStep{K::Finished, 160, 3}.View(Test, Control, true)}, true))) { return false; }
+    }
+    else if (!FollowLoop(Test, Control, Client, KeepHit, EndA, {FLoopStep{K::Finished, 220, 1}.View(Test, Control, false)}) ||
+        !SubsetVolleyStop(State, false, 1, 0) || !LoopHandoff(Test, Control, Client, true, EndB)) { return false; }
+    if (!SubsetVolleyStop(State, true, 1, Damage) || !LoopHandoff(Test, Control, Client, false, EndA, {}, !bDefend) ||
+        !SubsetVolleyStop(State, false, 1, Damage)) { return false; }
+    Client.SubmitOption(MoveDeep, Stale);
+    Client.SubmitOption(EndShooting);
+    return Test.TestTrue(TEXT("A cannot continue after a singleton opening volley"), Client.CanRefresh() &&
+        LoopHandoff(Test, Control, Client, true, EndB, {}, true) && SubsetVolleyStop(State, true, 1, Damage));
 }
 
 // A compact pool number can identify the fourth or fifth offered copy.
@@ -12163,6 +12269,48 @@ static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
         Client.CanRefresh() && LoopHandoff(Test, Control, Client, true, EndB, {}, true) &&
         SubsetVolleyStop(State, true, Count, Total));
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutOne495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutOne495", CreationFlags)
+bool FLiveCoreScoutOne495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    return ConfirmOpeningSubset(*this, Control, {1}, ESubsetRoute::Miss) &&
+        ConfirmOpeningSubset(*this, Control, {4}, ESubsetRoute::Resolve);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutOneReopen495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutOneReopen495", CreationFlags)
+bool FLiveCoreScoutOneReopen495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (const bool bB : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(Endpoint, Control.Id, bB ? TEXT("player-b") : TEXT("player-a"));
+        const FLoopStep First{ELoopStep::Hit, bB ? 90 : 140, 0};
+        const auto& State = Client->GetState();
+        if (!TestTrue(TEXT("A fresh first hit has no verified declaration or automatic group authority"),
+            Access::Respond(Client.Get(), 200, First.Status(Control, bB)) &&
+            Access::Respond(Client.Get(), 200, First.View(*this, Control, bB)) && State.Error.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ScoutHitPending && !State.OpeningScoutGroupCount &&
+            State.OpeningScoutHit.IsSet() == !bB && NoActions(State))) { return false; }
+        Client->SubmitOption(KeepHit);
+        Client->SubmitOption(PaidHit);
+        Client->SubmitOption(SecondRifle);
+        if (Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; })) { return false; }
+        Client->Shutdown();
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutSubsetResolve495Test,
