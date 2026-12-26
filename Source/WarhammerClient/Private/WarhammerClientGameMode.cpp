@@ -791,7 +791,7 @@ public:
                                             SelectedShots.Num(), Value.Shooting->EligibleCount));
                                     }
                                     return FText::FromString(FString::Printf(
-                                        TEXT("Normal shooting   /   Select all five rifles to target Player B's Scouts. Selected %d of 5."),
+                                        TEXT("Normal shooting   /   Select all five rifles to target Player B's Scouts or hold fire. Selected %d of 5."),
                                         SelectedShots.Num()));
                                 }
                                 if (Value.Shooting->bReserveShooter)
@@ -2638,7 +2638,7 @@ public:
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SAssignNew(SendButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .IsEnabled(Offer.bOpeningScoutDeclaration ? SelectionCount == Offer.EligibleCount : bHolding || SelectionCount > 0)
+            .IsEnabled(bHolding || (Offer.bOpeningScoutDeclaration ? SelectionCount == Offer.EligibleCount : SelectionCount > 0))
             .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
@@ -2649,7 +2649,7 @@ public:
             SendButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
                 [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
         }
-        if (!bReview && (Offer.bOverwatchSnap || Offer.bOpeningScoutDeclaration)) { return; }
+        if (!bReview && !Offer.AllowsSelection(ELiveCoreShootingChoice::HoldFire, 0)) { return; }
         if (!bReview)
         {
             Options->AddSlot().AutoHeight()

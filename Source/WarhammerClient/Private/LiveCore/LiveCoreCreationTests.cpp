@@ -7840,7 +7840,7 @@ static bool PairRoundBoard(const FLiveCoreSession& Client, const FPairStage& Ste
 
 namespace Profile495Tests
 {
-enum class EScoutShot { Type, Remaining, Declaration, Groups, Hit };
+enum class EScoutShot { Type, Remaining, Declaration, Held, Groups, Hit };
 
 static const TCHAR* ShotDecision(EScoutShot Step)
 {
@@ -7853,14 +7853,14 @@ static const TCHAR* ShotDecision(EScoutShot Step)
 static const TCHAR* ShotAlias(EScoutShot Step, bool bViewerB)
 {
     if (Step == EScoutShot::Hit) { return PairStages[5].Request(bViewerB); }
-    return PairStages[Step == EScoutShot::Type ? 2 : Step == EScoutShot::Groups ? 4 : 3].Request(bViewerB);
+    return PairStages[Step == EScoutShot::Type ? 2 : (Step == EScoutShot::Groups || Step == EScoutShot::Held) ? 4 : 3].Request(bViewerB);
 }
 
 static FString ShotStatus(const FControl& Control, EScoutShot Step, int32 Revision, bool bViewerB,
     const FString& Command = {})
 {
     const auto Receipt = SetupReceipt(Control, Command.IsEmpty() ? FString(TEXT("synthetic-command")) : Command,
-        Step == EScoutShot::Groups, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"),
+        Step == EScoutShot::Groups || Step == EScoutShot::Held, Revision, bViewerB ? TEXT("player-b") : TEXT("player-a"),
         TEXT("player-a"), ShotDecision(Step), ShotAlias(Step, bViewerB));
     if (!Command.IsEmpty()) { return Receipt; }
     TSharedPtr<FJsonObject> Root;
@@ -7998,7 +7998,7 @@ static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control
     Board->SetStringField(TEXT("request_id"), Id);
     Request->SetStringField(TEXT("request_id"), Id);
     Request->SetStringField(TEXT("decision_type"), ShotDecision(Step));
-    if (Step == EScoutShot::Remaining)
+    if (Step == EScoutShot::Remaining || Step == EScoutShot::Held)
     {
         ShotCards(View);
         PlacedGrants(View, 1);
@@ -8163,6 +8163,7 @@ static bool ScoutEndChoice(const FLiveCoreState& State, bool bViewerB, const FSt
 static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewerB, bool bFive = false)
 {
     using EView = ELiveCoreDecisionPresentation;
+    const bool bRemaining = Step == EScoutShot::Remaining || Step == EScoutShot::Held;
     const auto Prompt = State.SetupPrompt(true, false);
     if (!State.Error.IsEmpty() || !State.BattleTurn || !State.OpeningChoices || !State.bOpeningDeployment ||
         State.Phase != TEXT("battle / shooting") || State.Models.Num() != 13 || State.UnplacedModelCount != 1 ||
@@ -8173,7 +8174,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
         State.WeaponGroups.IsSet() != (Step == EScoutShot::Groups && !bViewerB) ||
         State.OpeningScoutWound || State.OpeningScoutHit.IsSet() != (Step == EScoutShot::Hit && !bViewerB) ||
         State.Overwatch || State.FixedMovementOffer || !State.TacticalCards.IsEmpty() ||
-        (Step != EScoutShot::Remaining && !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty())) { return false; }
+        (!bRemaining && !Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty())) { return false; }
     if (Step == EScoutShot::Declaration && bFive && !bViewerB)
     {
         const auto& Offer = State.Shooting;
@@ -8185,7 +8186,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
             Offer->SourceRequestId == NextRequest && Offer->SourceResultId == TEXT("view-result-") + FString::ChrN(64, TEXT('c'));
     }
     if (State.Shooting || !Prompt) { return false; }
-    if (Step == EScoutShot::Remaining) { return ScoutEndChoice(State, bViewerB, ShotAlias(Step, bViewerB)); }
+    if (bRemaining) { return ScoutEndChoice(State, bViewerB, ShotAlias(Step, bViewerB)); }
     if (Step == EScoutShot::Groups && !bViewerB)
     {
         const auto& Groups = State.WeaponGroups.GetValue();
@@ -8244,7 +8245,7 @@ static bool ShotBoard(const FLiveCoreState& State, EScoutShot Step, bool bViewer
                 FString(Prompt->Detail).Contains(TEXT("read-only")));
     }
     return bFive ? State.DecisionPresentation == EView::ScoutDeclarationPending &&
-        FString(Prompt->Detail) == TEXT("Hand off to Player A to declare all five Scout rifles.") :
+        FString(Prompt->Detail) == TEXT("Hand off to Player A to fire all five Scout rifles or hold fire.") :
         State.DecisionPresentation == EView::ScoutDeclarationLimited &&
         FString(Prompt->Detail) == TEXT("This preview requires five eligible rifles. No shot has been declared.");
 }
@@ -8456,6 +8457,42 @@ bool FLiveCoreScoutTypeGuards495Test::RunTest(const FString&)
     return true;
 }
 
+namespace Profile495Tests
+{
+static bool ReachScoutDeclaration(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client)
+{
+    Client.OpenExistingSession(Endpoint, Control.Id);
+    using EShot = EScoutShot;
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Type;
+    if (!Access::Respond(Client, 200, ShotStatus(Control, EShot::Type, 111, false)) ||
+        !Access::Respond(Client, 200, ShotProjection(Test, Control, EShot::Type, 111, false, true))) { return false; }
+    Client.SubmitOption(TEXT("normal"));
+    return Test.TestTrue(TEXT("The valid type receipt opens a five-rifle review for A immediately"),
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client), Type, Error, Wire::EWireProfile::Contract49) &&
+        Access::Respond(Client, 200, ShotStatus(Control, EShot::Declaration, 115, false, Type.CommandId)) &&
+        Access::Respond(Client, 200, ShotProjection(Test, Control, EShot::Declaration, 115, false, true)) &&
+        ShotBoard(Client.GetState(), EShot::Declaration, false, true));
+}
+
+static bool ScoutDeclarationPayload(const Wire::FCommandEnvelope& Command, const FLiveCoreShootingOffer& Offer,
+    int32 Selected)
+{
+    const auto Payload = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    return Command.SubmissionKind == TEXT("parameterized_payload") && Command.RequestId && *Command.RequestId == APlace &&
+        Command.ExpectedSessionRevision == 115 && Payload->Values.Num() == 10 &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("shooting_declaration") &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == APlace &&
+        Payload->GetStringField(TEXT("player_id")) == TEXT("player-a") && Payload->GetNumberField(TEXT("battle_round")) == 1 &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == MoveScouts &&
+        Payload->GetStringField(TEXT("source_decision_request_id")) == NextRequest &&
+        Payload->GetStringField(TEXT("source_decision_result_id")) == Offer.SourceResultId &&
+        Payload->GetStringField(TEXT("visibility_cache_key")) == Offer.VisibilityKey &&
+        Payload->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")) &&
+        Payload->HasTypedField<EJson::Array>(TEXT("declarations")) && Payload->GetArrayField(TEXT("declarations")).Num() == Selected;
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutDeclaration495Test,
     "Warhammer.LiveCore.Unit.Profile.ScoutDeclaration495", CreationFlags)
 bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
@@ -8469,17 +8506,7 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
     const auto Client = MakeShared<FLiveCoreSession>(Selection);
     Access::HoldRequests(Client.Get(), Attempts);
     auto& State = Access::MutableState(Client.Get());
-    Client->OpenExistingSession(Endpoint, Control.Id);
-    Wire::FReadError Error;
-    Wire::FCommandEnvelope Type;
-    if (!Access::Respond(Client.Get(), 200, ShotStatus(Control, EShot::Type, 111, false)) ||
-        !Access::Respond(Client.Get(), 200, ShotProjection(*this, Control, EShot::Type, 111, false, true))) { return false; }
-    Client->SubmitOption(TEXT("normal"));
-    if (!TestTrue(TEXT("The valid type receipt opens a five-rifle review for A immediately"),
-        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Type, Error, Wire::EWireProfile::Contract49) &&
-        Access::Respond(Client.Get(), 200, ShotStatus(Control, EShot::Declaration, 115, false, Type.CommandId)) &&
-        Access::Respond(Client.Get(), 200, ShotProjection(*this, Control, EShot::Declaration, 115, false, true)) &&
-        ShotBoard(State, EShot::Declaration, false, true))) { return false; }
+    if (!ReachScoutDeclaration(*this, Control, Client.Get())) { return false; }
 
     const auto Offer = State.Shooting;
     FLiveCoreShootingReview Review;
@@ -8491,8 +8518,8 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
             !Review.Begin(Offer, Selected) && !Client->SubmitShooting(*Offer, Selected) &&
             Offer->ToggleSelection(Selected, Index))) { return false; }
     }
-    if (!TestTrue(TEXT("No inferred shot, hold fire, duplicate rifle or target override"),
-        !Client->SubmitShooting(*Offer) && !Review.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) &&
+    if (!TestTrue(TEXT("No inferred shot, hold with rifles, duplicate rifle or target override"),
+        !Client->SubmitShooting(*Offer) && !Review.Begin(Offer, Selected, ELiveCoreShootingChoice::HoldFire) &&
         !Review.Begin(Offer, {0, 0, 2, 3, 4}) && !Client->SubmitShooting(*Offer, {0, 1, 2, 3, 5}) &&
         !Review.BeginTargets(Offer, {{0, MoveDeep}}) && Review.Begin(Offer, Selected))) { return false; }
     Review.Cancel();
@@ -8526,21 +8553,11 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
         Access::UsesPlayerACredential(Client.Get()))) { return false; }
     const FString Original = Access::PendingBody(Client.Get());
     Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
     if (!Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49)) { return false; }
-    const auto Submission = Command.Json->GetObjectField(TEXT("submission"));
-    const auto Payload = Submission->GetObjectField(TEXT("payload"));
-    const auto& Shots = Payload->GetArrayField(TEXT("declarations"));
     if (!TestTrue(TEXT("Use the current declaration alias with the original unit selection aliases"),
-        Command.ExpectedSessionRevision == 115 && Command.RequestId && *Command.RequestId == APlace &&
-        Submission->GetStringField(TEXT("submission_kind")) == TEXT("parameterized_payload") &&
-        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("shooting_declaration") &&
-        Payload->GetStringField(TEXT("proposal_request_id")) == APlace &&
-        Payload->GetStringField(TEXT("player_id")) == TEXT("player-a") && Payload->GetNumberField(TEXT("battle_round")) == 1 &&
-        Payload->GetStringField(TEXT("unit_instance_id")) == MoveScouts &&
-        Payload->GetStringField(TEXT("source_decision_request_id")) == NextRequest &&
-        Payload->GetStringField(TEXT("source_decision_result_id")) == Offer->SourceResultId &&
-        Payload->GetStringField(TEXT("visibility_cache_key")) == Offer->VisibilityKey &&
-        Payload->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")) && Shots.Num() == 5)) { return false; }
+        ScoutDeclarationPayload(Command, *Offer, 5))) { return false; }
+    const auto& Shots = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"))->GetArrayField(TEXT("declarations"));
     for (int32 I = 0; I < Shots.Num(); ++I)
     {
         const auto Row = Shots[I]->AsObject();
@@ -8611,64 +8628,167 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutDeclarationRefresh495Test,
-    "Warhammer.LiveCore.Unit.Profile.ScoutDeclarationRefresh495", CreationFlags)
-bool FLiveCoreScoutDeclarationRefresh495Test::RunTest(const FString&)
+static bool CheckScoutDeclarationRefresh(FAutomationTestBase& Test, const Profile495Tests::FControl& Control, bool bHold)
 {
     using namespace Profile495Tests;
-    FControl Control;
-    if (!Control.Load(*this)) { return false; }
-    FScopedOpenCredentials Credentials;
     TArray<FOpenRequestAttempt> Attempts;
     const auto Client = MakeShared<FLiveCoreSession>(Selection);
     Access::HoldRequests(Client.Get(), Attempts);
     const auto& State = Client->GetState();
     constexpr auto Step = EScoutShot::Declaration;
-    const auto Good = ShotProjection(*this, Control, Step, 113, false, true);
+    const auto Good = ShotProjection(Test, Control, Step, 113, false, true);
     Client->OpenExistingSession(Endpoint, Control.Id);
     if (!Access::Respond(Client.Get(), 200, ShotStatus(Control, Step, 113, false)) ||
         !Access::Respond(Client.Get(), 200, Good) || !ShotBoard(State, Step, false, true)) { return false; }
     FLiveCoreShootingReview Review;
-    const TArray<int32> All{1, 3, 4, 2, 0};
-    if (!Review.Begin(State.Shooting, All)) { return false; }
+    const auto BeginReview = [&]()
+    {
+        return bHold ? Review.Begin(State.Shooting, {}, ELiveCoreShootingChoice::HoldFire) :
+            Review.Begin(State.Shooting, {1, 3, 4, 2, 0});
+    };
+    if (!BeginReview()) { return false; }
     Client->Refresh();
-    if (!TestTrue(TEXT("A fresh delivery invalidates the previous review even at the same revision"),
+    if (!Test.TestTrue(TEXT("A fresh delivery invalidates the previous review even at the same revision"),
         NoActions(State) && Access::Respond(Client.Get(), 200, Good) && ShotBoard(State, Step, false, true) &&
-        !Review.Confirm(*Client) && Client->BeginPlayerHandoff())) { return false; }
-    const auto Waiting = ShotProjection(*this, Control, Step, 58, true, true);
+        !Review.Confirm(*Client))) { return false; }
+    Review.Cancel();
+    if (!BeginReview() || !Client->BeginPlayerHandoff() || Review.Confirm(*Client)) { return false; }
+    const auto Waiting = ShotProjection(Test, Control, Step, 58, true, true);
     Client->ContinuePlayerHandoff();
-    if (!TestTrue(TEXT("B cannot silently replace A's five-copy inventory with a partial offer"),
+    if (!Test.TestTrue(TEXT("B cannot silently replace A's five-copy inventory with a partial offer"),
         Access::Respond(Client.Get(), 200, ShotStatus(Control, Step, 58, true)) &&
-        Access::Respond(Client.Get(), 200, ShotProjection(*this, Control, Step, 58, true, true, true)) && !State.Error.IsEmpty() &&
+        Access::Respond(Client.Get(), 200, ShotProjection(Test, Control, Step, 58, true, true, true)) && !State.Error.IsEmpty() &&
         NoActions(State))) { return false; }
     Client->ContinuePlayerHandoff();
-    if (!TestTrue(TEXT("B's reordered rifle inventory matches by bearer and exposes no shooting controls"),
+    if (!Test.TestTrue(TEXT("B's reordered rifle inventory matches by bearer and exposes no shooting controls"),
         Access::Respond(Client.Get(), 200, ShotStatus(Control, Step, 58, true)) &&
         Access::Respond(Client.Get(), 200, Waiting) && ShotBoard(State, Step, true, true) &&
         !Review.Confirm(*Client) && Client->BeginPlayerHandoff())) { return false; }
     Client->ContinuePlayerHandoff();
-    if (!TestTrue(TEXT("Handback restores A's original declaration only"),
+    if (!Test.TestTrue(TEXT("Handback restores the offer but never the review"),
         Access::Respond(Client.Get(), 200, ShotStatus(Control, Step, 113, false)) &&
-        Access::Respond(Client.Get(), 200, Good) && ShotBoard(State, Step, false, true))) { return false; }
+        Access::Respond(Client.Get(), 200, Good) && ShotBoard(State, Step, false, true) &&
+        !Review.Confirm(*Client))) { return false; }
     Review.Cancel();
     Attempts.Reset();
     Wire::FReadError Error;
     Wire::FCommandEnvelope Command;
     TSharedPtr<FJsonObject> Outcome;
-    if (!Review.Begin(State.Shooting, All) || !Review.Confirm(*Client) ||
+    if (!BeginReview() || !Review.Confirm(*Client) ||
         !Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Command, Error, Wire::EWireProfile::Contract49) ||
         !Wire::ParseObject(Identity(Control.Receipt(Command.CommandId, false, TEXT("player-a"), 113, false, false)), Outcome, Error))
     { return false; }
     Outcome->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
     Outcome->GetObjectField(TEXT("session"))->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
-    if (!TestTrue(TEXT("A bound refusal stays distinct from an uncertain declaration"),
+    if (!Test.TestTrue(TEXT("A bound refusal stays distinct from an uncertain declaration"),
         Access::Respond(Client.Get(), 422, DrawJson(Outcome)) && !State.bUnknown && !State.bCanReconcile &&
         State.LastHttpStatus == 422 && State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
         !State.bLastCommandCommitted && State.AcceptedActionCount == 0 && State.Error.Contains(TEXT("proposal_invalid")) &&
         NoActions(State))) { return false; }
     Client->ReconcileUnknown();
     Client->Refresh();
-    TestTrue(TEXT("The rejected declaration is never replayed"), Attempts.Num() == 1 && !Review.Confirm(*Client));
+    Test.TestTrue(TEXT("The rejected declaration is never replayed"), Attempts.Num() == 1 && !Review.Confirm(*Client));
+    Client->Shutdown();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutDeclarationRefresh495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutDeclarationRefresh495", CreationFlags)
+bool FLiveCoreScoutDeclarationRefresh495Test::RunTest(const FString&)
+{
+    Profile495Tests::FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    return CheckScoutDeclarationRefresh(*this, Control, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutHoldFire495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutHoldFire495", CreationFlags)
+bool FLiveCoreScoutHoldFire495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using EShot = EScoutShot;
+    constexpr auto Hold = ELiveCoreShootingChoice::HoldFire;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    if (!CheckScoutDeclarationRefresh(*this, Control, true)) { return false; }
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    auto& State = Access::MutableState(Client.Get());
+    if (!ReachScoutDeclaration(*this, Control, Client.Get())) { return false; }
+    const auto Offer = State.Shooting;
+    FLiveCoreShootingReview Review;
+    Attempts.Reset();
+    if (!TestTrue(TEXT("Only explicit Hold fire can review an empty inventory"),
+        !Review.Begin(Offer, {}) && !Client->SubmitShooting(*Offer, {}) &&
+        !Review.Begin(Offer, {0}, Hold) && !Client->SubmitShooting(*Offer, {0}, Hold) &&
+        !Review.Begin(Offer, {}, Hold, {{0, BetaScouts}}) && !Client->SubmitShooting(*Offer, {}, Hold, {{0, BetaScouts}}) &&
+        Review.Begin(Offer, {}, Hold) && Review.Holding() && !Review.Includes(0) && Attempts.IsEmpty())) { return false; }
+    Review.Cancel();
+    if (!TestTrue(TEXT("Cancel stays local and leaves the full volley available"),
+        !Review.Holding() && !Review.Confirm(*Client) && Review.Begin(Offer, {0, 1, 2, 3, 4}) &&
+        !Review.Holding() && !Review.Begin(Offer, {}, Hold))) { return false; }
+    Review.Cancel();
+    if (!Review.Begin(Offer, {}, Hold)) { return false; }
+    const auto Before = State;
+    State.PublicPoints->VictoryB = 1;
+    TestFalse(TEXT("A stale score blocks Hold fire"), Review.Confirm(*Client));
+    State = Before;
+    State.Models[0].FacingDegrees += 1;
+    TestFalse(TEXT("A stale pose blocks Hold fire"), Review.Confirm(*Client));
+    State = Before;
+    if (!TestTrue(TEXT("One confirmation retires the editor and sends one player command"),
+        Attempts.IsEmpty() && Review.Confirm(*Client) && !Review.Confirm(*Client) && NoActions(State) &&
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+        Access::UsesPlayerACredential(Client.Get()))) { return false; }
+    const auto Original = Access::PendingBody(Client.Get());
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    if (!Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49)) { return false; }
+    if (!TestTrue(TEXT("No rifle, targetless selection or invented field enters A's declaration"),
+        ScoutDeclarationPayload(Command, *Offer, 0))) { return false; }
+    const auto Receipt = ShotStatus(Control, EShot::Held, 124, false, Command.CommandId);
+    for (const auto& Bad : {FString(), Receipt.Replace(LastPlace, APlace), Receipt.Replace(LastPlace, NextRequest),
+        ShotStatus(Control, EShot::Groups, 124, false, Command.CommandId),
+        Receipt.Replace(TEXT("submit_parameterized_decision"), TEXT("submit_finite_decision"))})
+    {
+        Attempts.Reset();
+        if (!TestTrue(TEXT("A missing or mismatched receipt never opens a rifle group or retries automatically"),
+            Bad != Receipt && Access::Respond(Client.Get(), Bad.IsEmpty() ? 0 : 200, Bad) &&
+            NoActions(State) && State.bUnknown && State.bCanReconcile && !Client->CanRefresh() &&
+            !Client->CanBeginPlayerHandoff() && !Review.Confirm(*Client) && Attempts.IsEmpty())) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestTrue(TEXT("Only A's exact empty declaration can reconcile"),
+            Attempts.Num() == 1 && Attempts[0].bMutation && Access::UsesPlayerACredential(Client.Get()) &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+    }
+    Attempts.Reset();
+    if (!Access::Respond(Client.Get(), 200, Receipt) || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
+        !NoActions(State) || Attempts.Num() != 1 || Attempts[0].bMutation) { return false; }
+    const auto Good = ShotProjection(*this, Control, EShot::Held, 124, false, true);
+    for (const auto& Bad : {Good.Replace(LastPlace, APlace), Good.Replace(TEXT("victory_points"), TEXT("missing")),
+        Good.Replace(TEXT("wounds_remaining"), TEXT("missing")), ShotProjection(*this, Control, EShot::Held, 124, false, false),
+        ShotProjection(*this, Control, EShot::Groups, 124, false, true),
+        PairRoundView(*this, Control, PairStages[1], 124, false, true).Replace(NextRequest, LastPlace)})
+    {
+        if (!TestTrue(TEXT("Require unchanged health, points and board with only Deep Strike left"),
+            Bad != Good && Access::Respond(Client.Get(), 200, Bad) && !State.Error.IsEmpty() && NoActions(State) &&
+            !State.bUnknown && !Client->CanBeginPlayerHandoff())) { return false; }
+        Attempts.Reset();
+        Client->Refresh();
+        if (Attempts.Num() != 1 || Attempts[0].bMutation) { return false; }
+    }
+    if (!TestTrue(TEXT("A can choose Deep Strike or end Shooting and neither has been submitted"),
+        Access::Respond(Client.Get(), 200, Good) && ShotBoard(State, EShot::Held, false) &&
+        State.AcceptedActionCount == 2 && !Review.Confirm(*Client) && Attempts.Num() == 1 &&
+        Client->BeginPlayerHandoff())) { return false; }
+    Client->ContinuePlayerHandoff();
+    if (!TestTrue(TEXT("B sees the unchanged board and waits for A"),
+        Access::Respond(Client.Get(), 200, ShotStatus(Control, EShot::Held, 78, true)) &&
+        Access::Respond(Client.Get(), 200, ShotProjection(*this, Control, EShot::Held, 78, true, true)) &&
+        ShotBoard(State, EShot::Held, true) && !Client->SubmitShooting(*Offer, {}, Hold))) { return false; }
     Client->Shutdown();
     return true;
 }
