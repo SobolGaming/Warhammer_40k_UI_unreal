@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 868, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 869, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,8 +22,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 **Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
 - [x] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-hold-fire-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
-- [ ] **P5-SCOUT-HOLD495-V1 — Cancel before holding fire.** [Deploy Scouts first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v1--cancel-before-holding-fire). Move A’s Scouts into range, hold the vehicle then Deep Strike, decline Overwatch for free and select Scouts and Normal Shooting. Check the five rifles. Review holding fire, cancel, refresh and reopen the review. Confirm once. Check both views and both histories.
-- [ ] **P5-SCOUT-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Hand off during A’s review and verify B has no command. Return to A, refresh and review again. Confirm once. Check that only A can choose Deep Strike or End Shooting. Leave that request pending. Verify both histories and normal shutdown.
+- [x] **P5-SCOUT-HOLD495-V1 — Cancel before holding fire.** [Deploy Scouts first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v1--cancel-before-holding-fire). Move A’s Scouts into range, hold the vehicle then Deep Strike, decline Overwatch for free and select Scouts and Normal Shooting. Check the five rifles. Review holding fire, cancel, refresh and reopen the review. Confirm once. Check both views and both histories.
+- [x] **P5-SCOUT-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-scout-hold-fire-495.md#p5-scout-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Hand off during A’s review and verify B has no command. Return to A, refresh and review again. Confirm once. Check that only A can choose Deep Strike or End Shooting. Leave that request pending. Verify both histories and normal shutdown.
 
 Codex runs both packaged checks on Windows x64. Use two separate disposable hosts, one window at a time for up to 20 minutes each. The package opens after the direct move. Record tester, UTC, runtime revision, package identity, outcomes and shutdown. Keep game data and screenshots private. Both checks block this PR. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Selecting a subset of rifles, choosing individual weapons without attacks, holding fire as B and native Linux testing remain open.
 
@@ -40,6 +40,16 @@ For both checks attach as A after moving the Scouts into range.
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5scouthold495\784476f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-SCOUT-HOLD495-V1 and P5-SCOUT-HOLD495-V2 passed](evidence/2026-12-26-p5scouthold495-visible.json) using Computer Use from 2026-12-26 18:52:55 to 2026-12-26 19:19:16 UTC. Codex launched the Windows x64 copy built from `784476f` at checkpoint `9bb1dc2` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s direct Scout move into rifle range. The package opened as A with Deep Strike and the reserve vehicle still to select. Both player histories passed verification.
+
+V1 passed with the Scouts deployed first. After the owner dismissed Windows Security, I opened the prepared game as A. I held the vehicle and then Deep Strike, declined Fire Overwatch as B for free and selected the Scouts and Normal Shooting as A. The empty rifle selection could not be submitted directly. The separate review explained that no weapons would fire. Cancelling and refreshing left all five rifles available. I reviewed again and confirmed once. Core returned HTTP 200 and offered only Deep Strike or ending Shooting to skip that one unit. B could not answer. Both histories showed one empty declaration, no attack or spend, 13 intact placements, the reserve vehicle, four Fixed cards and 1 CP and 0 VP each.
+
+V2 passed with Deep Strike deployed first. I held Deep Strike before the vehicle, declined Fire Overwatch as B and chose the Scouts and Normal Shooting as A. An empty selection disabled the usual review. The separate hold-fire review explained the effect. Handing off hid it from B and cleared it on return. After refreshing I saw all five rifles, reviewed again and confirmed once. Core returned HTTP 200. Refresh and handoff preserved A’s choice of Deep Strike or ending Shooting to skip that one unit. B could not answer. Both histories confirmed one empty declaration, no attacks or spend, all 13 placements intact, the vehicle in reserve, four Fixed cards and 1 CP and 0 VP each.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 92 screenshots. No owner retest is required.
 
 ## P5-TWO-SQUADS495 — Carry damage to both Scout squads through the final result
 
