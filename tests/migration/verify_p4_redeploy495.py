@@ -276,6 +276,18 @@ dice as B and armour dice as A. Restart A's choice order for each rifle.
 Press Enter after each rifle. Leave target replacement, coherency, Insane
 Bravery or round-two Movement unanswered. Never submit End Shooting.
 
+For P5-TWO-SQUADS495 use --verify-pair-two-squads-scout-first or
+--verify-pair-two-squads-deep-first with the original --prepare-pair-range
+receipt before A chooses a rifle. Follow the return volley prompts above.
+Continue only at A's second Movement with at least three Scouts per squad.
+Follow the P5-SCOUT-TURN495 prompts from A selecting the Scouts, including
+the Ingress correction for Deep Strike first. Then follow P5-SCOUT-FINISH495
+from B's second Movement to the final result. Leave interruptions unanswered.
+Use --verify-pair-two-squads-turn-scout-first to stop before B's second
+Movement selection. For both final player views of a completed Editor game,
+use --verify-pair-two-squads-terminal-snapshot alone and enter the game or
+session ID at the hidden prompt. Snapshots cannot prove earlier decisions.
+
 For a round-two check, start the verifier BEFORE B declines Fire Overwatch
 in round one. Leave it running. Decline as B, end Shooting as A, then select
 and hold B's Scouts. Press Enter before A declines, wait for the next prompt,
@@ -480,6 +492,13 @@ PAIR_RETURN_RIFLE_STOPS = {
 PAIR_RETURN_VOLLEY_STOPS = {
     "--verify-pair-return-volley-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
     "--verify-pair-return-volley-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
+}
+TWO_SQUADS_TURN = "--verify-pair-two-squads-turn-scout-first"
+TWO_SQUADS_SNAPSHOT = "--verify-pair-two-squads-terminal-snapshot"
+PAIR_TWO_SQUADS_STOPS = {
+    "--verify-pair-two-squads-scout-first": PAIR_RETURN_VOLLEY_STOPS["--verify-pair-return-volley-scout-first"],
+    "--verify-pair-two-squads-deep-first": PAIR_RETURN_VOLLEY_STOPS["--verify-pair-return-volley-deep-first"],
+    TWO_SQUADS_TURN: PAIR_RETURN_VOLLEY_STOPS["--verify-pair-return-volley-scout-first"],
 }
 REPLACE_TARGET = "select_target_replacement"
 AFTER_RETURN_RIFLE = (GROUP, HIT_OFFER, REPLACE_TARGET)
@@ -2299,7 +2318,8 @@ def allocation_board(view, old, row, *, return_fire=False):
                 unit, ("core-intercessor-like", 5))
             profiles = [dict(model_profile_id=profile, model_count=count)]
             require(digest(selection["model_profile_selections"]) == digest(profiles), "wrong public model counts")
-    row.update(rosters=digest(rosters), poses={}, wounds={}, model_keywords={}, a_poses={}, a_wounds={})
+    row.update(rosters=digest(rosters), poses={}, wounds={}, model_keywords={}, a_poses={}, a_wounds={},
+               a_model_keywords={})
     if old is not None and "rosters" in old:
         require(row["rosters"] == old["rosters"], "changed public roster")
     normalized = models.copy()
@@ -2311,6 +2331,8 @@ def allocation_board(view, old, row, *, return_fire=False):
                 "wrong Scout roster membership")
         if owner == B:
             row["unit_keywords"] = card.get("keywords"), card.get("faction_keywords")
+        elif unit == SCOUT[A]:
+            row["a_unit_keywords"] = card.get("keywords"), card.get("faction_keywords")
         for model in ids:
             item, display = models[model], cards[model]
             start = 12 if unit == VEHICLE else 2
@@ -2327,6 +2349,7 @@ def allocation_board(view, old, row, *, return_fire=False):
             elif unit == SCOUT[A]:
                 row["a_wounds"][model] = left
                 row["a_poses"][model] = item["pose"]
+                row["a_model_keywords"][model] = display.get("keywords"), display.get("faction_keywords")
             if left == 0:
                 require(item["state"] == "destroyed" and item["pose"] is None, "wrong destroyed Scout state")
                 if old is None:
@@ -2421,7 +2444,8 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
         kind = view["pending_decision"]["decision_type"]
         require(kind in allowed, "wrong decision after keeping armour dice" if after_saves else
                 "wrong decision after keeping both hits")
-    layout = allocation_board(view, old, row, return_fire=return_fire) if allocating else view
+    after_volley = allocating and "a_survivors" in old
+    layout = allocation_board(view, old, row, return_fire=return_fire or after_volley) if allocating else view
     if first == PAIR_COHERENCY:
         # Check wound counts and any Battle-shock changes separately. All
         # other card data must remain stable within this viewer's history.
@@ -2495,6 +2519,13 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
                                         keep_wounds=keep_wounds, ending=(row, groups) if ending else None)
         if kind == HIT_OFFER:
             row["hit_view"] = {key: view[key] for key in ("game_id", "pending_decision", "pending_proposal")}
+    if after_volley:
+        # Check all fourteen original profiles and the normalized board above.
+        # Only living Scouts belong in subsequent selections and turn starts.
+        require(all(row[key] == old[key] for key in ("wounds", "poses", "a_wounds", "a_poses")),
+                "changed Scout damage or positions after the return volley")
+        alpha, _ = two_squad_survivors(row)
+        row["a_survivors"] = groups[SCOUT[A]] = alpha
     return row, groups
 
 
@@ -3601,6 +3632,12 @@ def verify_pair_return_volley(saved, mode):
                                finish="return_volley")
 
 
+def verify_pair_two_squads(saved, mode):
+    require(mode in PAIR_TWO_SQUADS_STOPS, "wrong two-squad mode")
+    return verify_scout_rifles(saved, *PAIR_TWO_SQUADS_STOPS[mode], automatic=True, complete=True,
+                               finish="return_volley", two_squads="turn" if mode == TWO_SQUADS_TURN else "finish")
+
+
 def verify_pair_b_end(saved, mode):
     require(mode in PAIR_B_END_STOPS, "wrong B End Shooting mode")
     return verify_scout_rifles(saved, *PAIR_B_END_STOPS[mode], automatic=True, complete=True, finish="b_end")
@@ -4407,8 +4444,10 @@ def return_checkpoints(session, checkpoints, anchors, first, *, finish):
     return observed[A]["stop"]
 
 
-def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=False, continuing=False):
-    steps = [
+def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=False, continuing=False,
+                       after_volley=False):
+    # The completed return volley already reached A's second Movement.
+    steps = [] if after_volley else [
         (ACTION, "As B select the surviving Scouts. Press Enter with their Movement action unanswered.", 3),
         (REACTION, "As B choose Remain Stationary. Press Enter with Core's next decision unanswered.", 7),
     ]
@@ -4416,10 +4455,10 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
     round_two = finish == "round_two" or arrival
     b_end = finish == "b_end" or round_two
     decline = finish == "a_overwatch" or b_end
-    if decline:
+    if decline and not after_volley:
         prompt = "As A decline Fire Overwatch for free. Press Enter with B's Shooting choice unanswered."
         steps.append((SHOOTING, prompt, 9))
-    if b_end:
+    if b_end and not after_volley:
         prompt = ("As B choose End Shooting, skipping only B's Scouts. "
                   "Press Enter with A's first round-two Movement choice unanswered.")
         steps.append((UNIT, prompt, 57))
@@ -4509,6 +4548,8 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
                         survivors=sum(left > 0 for left in row["wounds"].values()))
             observed[viewer] = dict(stop=stop, wounds=row["wounds"], poses=row["poses"], cp=row["cp"],
                                     options=pending["options"])
+            if after_volley:
+                observed[viewer].update(a_wounds=row["a_wounds"], a_poses=row["a_poses"])
             if kind == UNIT or vehicle or arrived:
                 observed[viewer]["positions"] = row["turn"][-1]["rules_unit_memberships"]
         require(matches(observed[A], observed[B]), "players disagree after vehicle arrival" if arrived else
@@ -4520,7 +4561,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
     return observed[A]["stop"]
 
 
-def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None):
+def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None, two_squads=None):
     checkpoints = {}
     recovery = finish == "recovery"
     bravery = finish == "bravery" or recovery
@@ -4657,6 +4698,8 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
                 if finish in ("return_rifle", "return_volley"):
                     stop = return_rifle_checkpoint(session, checkpoints, anchors, route[0], stop, players, position,
                                                    volley=finish == "return_volley")
+                if two_squads:
+                    stop = two_squad_checkpoints(session, checkpoints, anchors, route, stop, short=two_squads == "turn")
             elif continuing:
                 stop = scout_finish_checkpoints(session, checkpoints, anchors, route[0], short=finish == "v1")
         return shots, stop
@@ -4691,7 +4734,7 @@ def pair_end_history(session, old, row, groups, turn, kind, order, seen, *, surv
                 return
             require(following == turn, "wrong next turn")
             command_end(take, unique, turn, viewer, full_round=True,
-                        defenders=5 if survivors is None else len(survivors))
+                        defenders=5 if survivors is None else len(survivors), a_scouts=len(groups[SCOUT[A]]))
             request = take("decision_requested")
     if kind == REACTION:
         living = groups if survivors is None else {**groups, SCOUT[B]: survivors}
@@ -4722,6 +4765,29 @@ def scout_survivors(row):
     return survivors
 
 
+def two_squad_survivors(row):
+    living = sorted(m for m, left in row["a_wounds"].items() if left)
+    require(3 <= len(living) <= 5 and row["a_unit_keywords"] == SCOUT_KEYWORDS
+            and row["a_model_keywords"] == dict.fromkeys(row["a_wounds"], SCOUT_KEYWORDS),
+            "wrong surviving A Scouts or keywords")
+    require(all(sum(left == 1 for left in row[key].values()) <= 1 for key in ("wounds", "a_wounds")),
+            "multiple wounded Scouts in one squad")
+    return living, scout_survivors(row)
+
+
+def two_squad_checkpoints(session, checkpoints, anchors, route, stop, *, short):
+    require(fields(stop, dict(kind=UNIT, actor=A, owner=A, phase="movement", battle_round=2, cp=3))
+            and len(stop["volley"]) == stop["scout_assignments"] and min(stop["survivors"], stop["a_survivors"]) >= 3,
+            "P5-TWO-SQUADS495 incomplete. Leave the intervening choice unanswered.")
+    for row, _ in checkpoints.values():
+        require((row["a_survivors"], row["survivors"]) == two_squad_survivors(row), "wrong return volley survivors")
+    result = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish="turn",
+                                after_volley=True, continuing=not short, retry=scout_arrival_retry(route))
+    if not short:
+        result = scout_finish_checkpoints(session, checkpoints, anchors, route[0], short=False)
+    return dict(result, a_survivors=stop["a_survivors"], return_rifles=len(stop["volley"]))
+
+
 def scout_finish_checkpoints(session, checkpoints, anchors, first, *, short):
     # Reuse the Fixed game's windows, keeping each player's original alias
     # set, ledger, casualties and cursor through the last Shooting offer.
@@ -4740,6 +4806,8 @@ def scout_finish_checkpoints(session, checkpoints, anchors, first, *, short):
             checkpoints[viewer] = row, seen
             public[viewer] = dict(wounds=row["wounds"], poses=row["poses"], cp=row["cp"],
                                   positions=row["turn"][-1]["rules_unit_memberships"])
+            if "a_survivors" in row:
+                public[viewer].update(a_wounds=row["a_wounds"], a_poses=row["a_poses"])
         require(matches(public[A], public[B]), "players disagree after Scout Movement")
         if short and number == 3 or kind == TERMINAL:
             return dict(owner=owner if short else None, actor=B if short else None, kind=kind,
@@ -4747,7 +4815,7 @@ def scout_finish_checkpoints(session, checkpoints, anchors, first, *, short):
                         cp=row["cp"][0]["command_points"], survivors=len(survivors))
 
 
-def scout_terminal_view(session, viewer):
+def scout_terminal_view(session, viewer, *, two_squads=False):
     """Inspect a completed Editor game without a receipt or earlier event cursor."""
     meta, data, row = player_projection(session, viewer, terminal=True)
     view = data["projection"]
@@ -4761,10 +4829,13 @@ def scout_terminal_view(session, viewer):
             and len(set(windows)) == len(windows) and all(re.fullmatch("view-window-" + fresh.SHA, w) for w in windows),
             "wrong terminal aliases")
 
-    layout = allocation_board(view, None, row)
-    survivors = scout_survivors(row)
-    require(sum(left == 1 for left in row["wounds"].values()) <= 1, "multiple wounded Scouts in the final view")
-    destroyed = set(row["wounds"]) - set(survivors)
+    layout = allocation_board(view, None, row, return_fire=two_squads)
+    if two_squads:
+        alpha, survivors = two_squad_survivors(row)
+    else:
+        survivors = scout_survivors(row)
+        require(sum(left == 1 for left in row["wounds"].values()) <= 1, "multiple wounded Scouts in the final view")
+    destroyed = {m for key in ("wounds", "a_wounds") for m, left in row[key].items() if not left}
     poses, groups, _ = board(layout, moved=True, arrived=True, in_range=True, destroyed=destroyed)
     row.update(turn=view["primary_rules_unit_turn_start_snapshots"], cp=view["public_command_point_ledgers"])
     pair_turns({}, row, dict(game_id=meta["game_id"], active_player_id=B, battle_round=5))
@@ -4774,23 +4845,50 @@ def scout_terminal_view(session, viewer):
             require(digest(tx) == digest(dict(expected, transaction_id=tx["transaction_id"], amount=1,
                     cap_exempt=True)), "wrong terminal Command ledger")
     living = {**groups, SCOUT[B]: survivors}
+    if two_squads:
+        # A's losses first appear at the start of round two. The vehicle
+        # arrives on A's turn. No earlier events are fetched for this check.
+        for snapshot, units in zip(row["turn"][:3], (groups, living, {**living, SCOUT[A]: alpha}), strict=True):
+            memberships = snapshot["rules_unit_memberships"]
+            require(sorted(r["rules_unit_instance_id"] for r in memberships) == sorted(units),
+                    "wrong earlier turn-start units")
+            stationary_rows(memberships, units, changed=None)
+        living[SCOUT[A]] = alpha
     positions = row["turn"][3]["rules_unit_memberships"]
     require(sorted(r["rules_unit_instance_id"] for r in positions) == sorted(living)
             and all(matches(s["rules_unit_memberships"], positions) for s in row["turn"][4:]),
             "wrong terminal turn-start positions")
     stationary_rows(positions, living, changed=None, arrived=True)
-    return dict(rules=row["rules"], source=row["source"], poses=poses, wounds=row["wounds"],
-                positions=positions, survivors=len(survivors))
+    public = dict(rules=row["rules"], source=row["source"], poses=poses, wounds=row["wounds"],
+                  positions=positions, survivors=len(survivors))
+    if two_squads:
+        # Check every original Scout card in this viewer's projection, including
+        # casualties that have no token. The roster alone cannot verify a card.
+        visible = dict(hidden=False, reason=None)
+        for unit in (SCOUT[A], SCOUT[B]):
+            card = view["unit_display_by_id"][unit]
+            require(card.get("datasheet_id") == "core-intercessor-like-infantry"
+                    and matches(card.get("redaction"), visible), "wrong terminal Scout unit card")
+            for model in groups[unit]:
+                detail = view["model_display_by_id"][model]
+                require(detail.get("datasheet_id") == "core-intercessor-like-infantry"
+                        and detail.get("model_profile_id") == "core-intercessor-like"
+                        and matches(detail.get("redaction"), visible), "wrong terminal Scout model card")
+        public.update(a_wounds=row["a_wounds"], a_survivors=len(alpha),
+                      earlier_positions=[s["rules_unit_memberships"] for s in row["turn"][:3]])
+    return public
 
 
-def verify_pair_scout_terminal_snapshot():
+def verify_pair_scout_terminal_snapshot(*, two_squads=False):
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         game = getpass.getpass("Completed disposable Unreal game ID (hidden) ")
     session = "session-" + game.removeprefix("session-")
     require(re.fullmatch(fresh.SESSION, session), "expected a disposable Unreal game")
-    a, b = (scout_terminal_view(session, viewer) for viewer in PLAYERS)
+    a, b = (scout_terminal_view(session, viewer, two_squads=two_squads) for viewer in PLAYERS)
     require(matches(a, b), "players disagree on the final Scout board")
+    if two_squads:
+        return a["a_survivors"], a["survivors"]
     return a["survivors"]
 
 
@@ -5268,6 +5366,13 @@ def return_volley_summary(endpoint):
 
 def run(argv):
     try:
+        if argv == [TWO_SQUADS_SNAPSHOT]:
+            player_credentials()
+            alpha, beta = verify_pair_scout_terminal_snapshot(two_squads=True)
+            print(f"PASS - terminal snapshots only. Both players show {alpha} A Scouts and {beta} B Scouts, "
+                  f"{4 + alpha + beta} models placed, no reserves, four Fixed cards, 10 CP each and a 0-0 draw "
+                  "in round five. No event history checked.")
+            return
         if argv == [SCOUT_TERMINAL_SNAPSHOT]:
             player_credentials()
             survivors = verify_pair_scout_terminal_snapshot()
@@ -5298,7 +5403,7 @@ def run(argv):
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS, *PAIR_ALLOCATE_STOPS,
                  *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS,
-                 *after_rifles, *PAIR_SCOUT_FINISH_STOPS)
+                 *after_rifles, *PAIR_SCOUT_FINISH_STOPS, *PAIR_TWO_SQUADS_STOPS)
         require(len(argv) == 2 and argv[0] in modes, "supply a documented mode and the private receipt path")
         path = Path(argv[1])
         require(path.is_absolute() and re.fullmatch(r"p4rd495-[a-f0-9]{32}\.json", path.name)
@@ -5318,6 +5423,15 @@ def run(argv):
                   "Recorded both deployed boards at A's first redeployment.")
         else:
             require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+            if argv[0] in PAIR_TWO_SQUADS_STOPS:
+                _, stop = verify_pair_two_squads(json.loads(path.read_bytes()), argv[0])
+                alpha, beta = stop["a_survivors"], stop["survivors"]
+                outcome = ("B's round-two Movement unanswered." if argv[0] == TWO_SQUADS_TURN else
+                           "Core confirmed a 0-0 draw in round five.")
+                print(f"PASS - both histories confirm five A rifles, {stop['return_rifles']} B rifles, Ingress, "
+                      f"{alpha} A Scouts and {beta} B Scouts, {4 + alpha + beta} models placed, no reserves, "
+                      f"four Fixed cards, {stop['cp']} CP and 0 VP each. {outcome}")
+                return
             if argv[0] in PAIR_SCOUT_FINISH_STOPS:
                 _, stop = verify_pair_scout_finish(json.loads(path.read_bytes()), argv[0])
                 survivors = stop["survivors"]

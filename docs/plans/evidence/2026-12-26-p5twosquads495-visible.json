@@ -1,0 +1,219 @@
+{
+  "dateUtc": "2026-12-26",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "97c279d790851122b49c7c1eea4b4167798842e0",
+  "criteria": "81423e68e951067899b03e28295153645c10819f",
+  "runtimeSource": "53f653e3566411fa0a42f3866c45a1b33df4e37b",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1020930822,
+    "executableSha256": "16fef96b145db6bfc9312005a842e0f7ff0763e191ec9057723b11e4a30b72a2",
+    "inventory": {
+      "privatePath": ".local/development/p5twosquads495-outside-copy.json",
+      "sha256": "dcf3fb52e6faaa69ae891ba3229918980ae47cd4a699c31b4ec3821b7e59514d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5twosquads495-package-result.json",
+      "sha256": "62de3116e72ab10c9197bd4c50edd55508f5f15518fd4ad1433b130264294c4f"
+    }
+  },
+  "initialAttempt": {
+    "status": "FAILED_PRESERVE_PRIVATE_EVIDENCE",
+    "report": {
+      "privatePath": ".local/development/p5twosquads495-visible-20261226T101849Z-867cc318ac16454aa9975dca5b8842c7/result.json",
+      "sha256": "539c11a8081ca51195df3bcacef50e5bbd621347476584095b433def9a77e48c"
+    },
+    "captures": {
+      "privatePath": ".local/development/p5twosquads495-visible-captures/index.json",
+      "sha256": "9ea7690266738d0a6def96559a16c3099cf2ae45954c2942722328d7000800d3"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5twosquads495-separate-one-timeout-101849Z/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261226T101508Z-15ff53e4015b44a99c6ca8b2017d6db0/receipt.json",
+      "sha256": "2f9b6ea276694d641e44f2e255030dba415e551d813674a6d49565a00516544a"
+    },
+    "reason": "Windows Security prompt at launch. The 60-minute limit expired before play. The supervisor closed the game. The separate host stopped normally. No acceptance credit."
+  },
+  "discardedSetup": {
+    "reason": "Preparation refused a nonstandard test folder before its first command. Discarded host without retrying.",
+    "stop": {
+      "privatePath": ".local/development/p5twosquads495-separate-resumeone/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261226T155309Z-f2ca46c8ec1340ebae13bac2dc172429/receipt.json",
+      "sha256": "be4d21aa7d17773a70783d711faf3e4570250978cf242693da6935b55da7e650"
+    },
+    "log": {
+      "privatePath": ".local/development/core-host/20261226T155309Z-f2ca46c8ec1340ebae13bac2dc172429/stderr.log",
+      "sha256": "654e3bc918d4007596b2d45efeb6f9c1696598aa097d70831a6f3bbd6e374a71"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d889aee7dbd4ef43ff1b9b4cd8cd62ffd8dc5a00",
+  "captures": {
+    "count": 327,
+    "index": {
+      "privatePath": ".local/development/p5twosquads495-resume-captures/index.json",
+      "sha256": "8f8217373d99ad3272d500cb1ad6432852575c553a6e1e08ceb59d5c1b793346"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1282,
+      766
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5twosquads495-separate-one/probe-five-groups-scout-first.json",
+      "sha256": "e78b930fe2352783d218c5d078dfa596862a840538f4ab1035d4eaea9b1c4368"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261226T155623Z-d8bef24f0609403d930ce542597b5c28/report/index.json",
+      "sha256": "e795b883b16549bdef497e0510090c8c5c100314b954ea375bf86d638bef9aaf"
+    },
+    "successCommands": 91,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5twosquads495-separate-one/verify.json",
+      "sha256": "b063cddec23b0b31af72548448b577431b3e855e4df996771e73b2a8fbb34bdd"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5twosquads495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261226T155623Z-d8bef24f0609403d930ce542597b5c28/stderr.log",
+      "sha256": "2f1c89300c71e669e698c1ddf612648b6d0b039ebd3abed2475e56f130fd1fc8"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5twosquads495-visible-20261226T155925Z-71195be3142b486aa8801799c06e6866/result.json",
+      "sha256": "92df5fb045d2d2123ea8385f67b74bf3f6d67516aebb9f2fd7b15a68055c1f79"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261226T155623Z-d8bef24f0609403d930ce542597b5c28/receipt.json",
+      "sha256": "673d828c7217468303ec539f2b79647f30a79ebdd2fa268b456a0719c20d4b69"
+    },
+    "log": {
+      "privatePath": ".local/development/p5twosquads495-visible-20261226T155925Z-71195be3142b486aa8801799c06e6866/native.log",
+      "sha256": "1e633edb800c385f837eb275fc59cc9eed24e0aed46033569e9d19d940f930b9"
+    },
+    "observation": {
+      "startedUtc": "2026-12-26T15:59:25.2021427Z",
+      "finishedUtc": "2026-12-26T16:42:49.4897368Z",
+      "gameLifetimeSeconds": 2601.7357657,
+      "maximumVisibleSeconds": 3600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "returnPicks": 4,
+    "returnResolved": 5,
+    "returnWoundsKept": 7,
+    "returnSavesKept": 4,
+    "returnAllocations": 2,
+    "woundsKept": 5,
+    "savesKept": 1,
+    "allocations": 1
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5twosquads495-separate-two/completed.json",
+      "sha256": "0862b52bb4e27c9609a35b8dd7d75991779f9e73434a8a365f2154f7f0cd3c81"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairTwoSquadsDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/formations495-live-9fc2ca9b828147778f9a842421f2c7b6/report/index.json",
+      "sha256": "e54169c801dfdd8de33ec2cdac2116ba1ec56e0fb4129a3bcaedfe975bcd00c7"
+    },
+    "successCommands": 133,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p5twosquads495-separate-two/verify.json",
+      "sha256": "ee9e85c0828a6d1c6a4d3629fd167031b2270d54c978124b7edef1c9fcacb0e4"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5twosquads495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261226T164342Z-fc118831273a4cdfa9045dc7416cbb21/stderr.log",
+      "sha256": "a2d4bc8dddca59462028d84304ab6624d44844a42f85ee360762f7645fcebabf"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5twosquads495-visible-20261226T180931Z-3fca98eacfbb4f47a355df076e789f35/result.json",
+      "sha256": "52ded74f7ec0bd623381b698c1509c4f4652b74822d143c3438b3694870aab18"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261226T164342Z-fc118831273a4cdfa9045dc7416cbb21/receipt.json",
+      "sha256": "71297cf017b20ddb15d6a1c82501349d504b15ab78e7997a399effe0a2a5a6a6"
+    },
+    "log": {
+      "privatePath": ".local/development/p5twosquads495-visible-20261226T180931Z-3fca98eacfbb4f47a355df076e789f35/native.log",
+      "sha256": "a979bf2ac476b6f5b64b62990a9c0e682c9314d0de98ecba1940ae77da0908cc"
+    },
+    "observation": {
+      "startedUtc": "2026-12-26T18:09:31.5562454Z",
+      "finishedUtc": "2026-12-26T18:12:46.0649422Z",
+      "gameLifetimeSeconds": 192.1867012,
+      "maximumVisibleSeconds": 3600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "outcome": "P5-TWO-SQUADS495 order=deep-first moved=5 holds=deep,vehicle declines=10 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=last attacks=10 hits-kept=10 wounds-kept=5 saves-kept=3 allocations=1 automatic=2 defended-rifles=2 deep=normal deep-attacks=0 return-shooter=scouts return-type=normal return-target=A-scouts return-rifles=5 return-declarations=1 return-groups=5 return-selected=last return-group-answers=4 return-resolved=5 return-last=automatic return-last-defended=0 return-complete=1 return-attacks=10 return-hits-kept=10 return-wounds-kept=5 return-saves-kept=3 return-allocations=3 return-automatic=0 return-defended-rifles=3 return-remaining=0 shooting-ends=8 skipped=16 round-two-holds=scouts,deep vehicle=arrived rejected-arrival=1 after-b2-start=40 late-holds-a=9 late-holds-b=4 a-survivors=5 b-survivors=5 accepted=132 round=5 placed=14 reserve=0 a-destroyed=0 a-wounded=1 b-destroyed=0 b-wounded=1 cp-each=10 vp-each=0 result=draw read-only=both reopens=2 commands=134 player-posts=135 handoffs=303 metadata-reads=310 projection-reads=867",
+    "allocated": 1,
+    "automatic": 2,
+    "destroyed": 0,
+    "wounded": 1,
+    "savesKept": 3,
+    "woundsKept": 5,
+    "defended": 2,
+    "returned": 5,
+    "returnWounds": 5,
+    "returnSaves": 3,
+    "returnAllocations": 3,
+    "returnAutomatic": 0,
+    "alphaDestroyed": 0,
+    "alphaWounded": 1
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/five-238-53f653e/prepare.py",
+    "sha256": "91dfa2dcaf1793c8e34ef9735d8f60560275dc613228800e63072118d2990cb1"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-TWO-SQUADS495-V1": "V1 passed with Scouts deployed first. A kept ten hit dice and five wound dice. B kept one save and chose the Scout at (1, 17), who had one wound left. B could not review a four-rifle draft. Cancelling the five-rifle review retained the draft and refresh cleared it. B rebuilt it in reverse order and confirmed once. Four group choices and automatic selection of the final rifle led to ten hit dice, seven wound dice, four saves, two defender choices and two automatic assignments. A lost the Scout at (1, 37.2). The next allocation offered only the four survivors. The first survivor at (1, 39) kept both wounds. Refresh and handoff preserved private rolls and decision ownership. The vehicle draft disappeared on handoff. After a fresh draft, edit and review, the inspector confirmed (7, 57) at 0° with all 12 wounds. Both histories agreed after B declined Overwatch and A skipped three units. We stopped at B’s unanswered round-two Movement with four A Scouts, five B Scouts, 13 placed models, no reserves, four Fixed cards, 4 CP and 0 VP each.",
+  "P5-TWO-SQUADS495-V2": "V2 passed with Deep Strike deployed first. The Editor completed the five-round game and verified both reopens. Each side kept ten hit dice, five wound dice and three saves in the two volleys. B chose one defender with two automatic assignments. A chose three defenders. Both final snapshots agreed. In the package I opened as A, inspected all ten Scouts, refreshed, passed to B, refreshed and returned to A. I returned to start, opened as B, refreshed and handed back to A. The Scout at (2.8, 40.8) for A and the one at (2.8, 15.2) for B each had one wound left. The other eight had two each. Both views showed the same wounded models, all 14 models placed, no reserves and a read-only round-five draw at 0–0 with 10 CP each. The vehicle at (7, 57) faced 0° with 12 wounds. There was no submit control or further game action. This check compares final snapshots only, without replaying the full event history.",
+  "limits": "Windows x64 with two Fixed players on Core 49.5.0. Require both units to retain at least three models. Further reactions, interruptions, other movement choices, recovery in midgame and native Linux testing remain open."
+}

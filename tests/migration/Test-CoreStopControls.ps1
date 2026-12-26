@@ -42,7 +42,8 @@ try {
     $binding = [scriptblock]::Create($ast.ParamBlock.Extent.Text + [Environment]::NewLine + '@($GraceSeconds, $CleanupSeconds)')
     Assert-True ((& $binding) -join ',' -ceq '5,3') 'Default grace or cleanup changed'
     Assert-True ((& $binding -GraceSeconds 15) -join ',' -ceq '15,3') 'Missing long-game grace'
-    foreach ($invalid in @(0,16)) {
+    Assert-True ((& $binding -GraceSeconds 90) -join ',' -ceq '90,3') 'Missing full-game grace'
+    foreach ($invalid in @(0,91)) {
         $rejected = $false
         try { $null = & $binding -GraceSeconds $invalid }
         catch [System.Management.Automation.ParameterBindingException] { $rejected = $true }
@@ -80,7 +81,7 @@ try {
         if ($Faults.ContainsKey('DisposeFails')) { $server.DisposeFails = $Faults.DisposeFails }
         $processes = [Collections.Generic.List[object]]::new()
         $receipt = [ordered]@{ status = 'READY'; shutdownFile = 'inert-shutdown-file'; server = @{ pid = 5101 }; launcher = @{ pid = 5102 } }
-        $ReceiptPath = 'inert-receipt'; $GraceSeconds = if ($Faults.ContainsKey('LongGame')) { 15 } else { 5 }; $CleanupSeconds = 3; $primaryFailure = $null
+        $ReceiptPath = 'inert-receipt'; $GraceSeconds = if ($Faults.ContainsKey('LongGame')) { $Faults.LongGame } else { 5 }; $CleanupSeconds = 3; $primaryFailure = $null
         function Find-OwnedProcess($Identity) {
             $global:WarhammerCoreStopProbe.IdentityCalls++
             if ($Identity.pid -eq 5102 -and $global:WarhammerCoreStopProbe.IdentityFails) { throw [IO.IOException]::new('Synthetic second identity mismatch') }
@@ -138,7 +139,9 @@ try {
     }
 
     Invoke-InertStopCase @{ Graceful = $true }
-    Invoke-InertStopCase @{ Graceful = $true; LongGame = $true }
+    Invoke-InertStopCase @{ Graceful = $true; LongGame = 15 }
+    Invoke-InertStopCase @{ Graceful = $true; LongGame = 90 }
+    Invoke-InertStopCase @{ LongGame = 90 }
     Invoke-InertStopCase @{}
     Invoke-InertStopCase @{ MarkerFails = $true }
     Invoke-InertStopCase @{ KillFails = $true }
