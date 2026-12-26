@@ -187,6 +187,10 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 Check each of A’s Movement decisions before confirming it. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
 
+[Automated checks](../plans/evidence/2026-12-26-p5twosquads495-native.json) and [P5-TWO-SQUADS495-V1 and V2](../plans/evidence/2026-12-26-p5twosquads495-visible.json) passed. Reproduction is optional.
+
+Rifle buttons show how many targets were visible and in range **when the volley was declared**. These counts can include a Scout destroyed by an earlier rifle in that volley. Check current survivors against the board and public roster. Only eligible survivors may appear for a new assignment. The model inspector counts a destroyed Scout as unplaced. Check reserves separately.
+
 ## P5-TWO-SQUADS495-V1 — First rifle group
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
