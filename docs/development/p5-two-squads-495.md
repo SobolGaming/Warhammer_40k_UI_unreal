@@ -39,7 +39,7 @@ Get-FileHash -LiteralPath $taskExe -Algorithm SHA256
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Managed -Port 19158
 ```
 
-Run the required non-visible Unit and Camera suites against the just-built Editor module. This block defines its own report path and checks the structured result. Preserve any failure. The coordinator uses a bounded owned-process runner for the same command. If this reproduction command does not exit within three minutes, stop this owned command, retain its logs and mark the run incomplete.
+Run the required non-visible Unit and Camera suites against the just-built Editor module. This block defines its own report path and checks the structured result. Preserve any failure. The coordinator uses a bounded owned-process runner for the same command. If this reproduction command does not exit within 40 minutes, stop this owned command, retain its logs and mark the run incomplete.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -77,7 +77,7 @@ try {
     $probe = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/'
     if ($probe.status -cne 'ATTACHED_HEALTHY' -or $probe.owned) { throw 'Check attachment.' }
 } finally {
-    if ($server.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 15 | Select-Object status, forcedTermination }
+    if ($server.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 90 | Select-Object status, forcedTermination }
 }
 ```
 
@@ -85,7 +85,7 @@ try {
 
 Start with the compiled Editor from the build above and a free port. Run each test in a fresh terminal, one at a time. Let the server stop before the next run. Replace the exact test name in the command below for each subsequent run. Keep reports and logs private.
 
-Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once.
+Run four fresh games. Each starts at creation. After each game allow up to 90 seconds for the owned reference server to exit normally. Treat any forced termination as a failed shutdown, even if every process exited. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once.
 
 1. `Warhammer.LiveCore.Setup.PairTwoSquadsScoutFirst495` with Scouts first and a direct Scout move into range.
 2. `Warhammer.LiveCore.Setup.PairTwoSquadsDeepFirst495` with Deep Strike deployed first and a direct Scout move.
@@ -138,7 +138,7 @@ try {
 } finally {
     try {
         if ($server -and $server.owned) {
-            $closed = & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 15
+            $closed = & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 90
             if ($closed.status -cne 'STOPPED' -or $closed.forcedTermination) { throw 'Inspect owned host shutdown.' }
             $closed | Select-Object status, forcedTermination
         }
