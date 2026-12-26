@@ -786,6 +786,12 @@ public:
                                 {
                                     if (Value.Shooting->ViewerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive))
                                     {
+                                        if (Value.Shooting->AllowsReturnSubset())
+                                        {
+                                            return FText::FromString(FString::Printf(
+                                                TEXT("Normal shooting   /   Choose at least two rifles to target Player A's Scouts. Selected %d of %d."),
+                                                SelectedShots.Num(), Value.Shooting->EligibleCount));
+                                        }
                                         return FText::FromString(FString::Printf(
                                             TEXT("Normal shooting   /   Select all eligible rifles to target Player A's Scouts. Selected %d of %d."),
                                             SelectedShots.Num(), Value.Shooting->EligibleCount));
@@ -2558,6 +2564,11 @@ public:
             Line(TEXT("Deep Strike   /   ") + Offer.SecondTargetUnitId, Ice);
         }
         else { Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice); }
+        if (bReview && Offer.AllowsReturnSubset() && SelectedShots.Num() < Offer.EligibleCount)
+        {
+            Line(FString::Printf(TEXT("Fire %d of %d eligible rifles. The others will not fire this phase."),
+                SelectedShots.Num(), Offer.EligibleCount), Ice, true);
+        }
         for (int32 Index = 0; !bHolding && Index < Offer.Weapons.Num(); ++Index)
         {
             const auto& Weapon = Offer.Weapons[Index];
@@ -2638,7 +2649,8 @@ public:
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SAssignNew(SendButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .IsEnabled(bHolding || (Offer.bOpeningScoutDeclaration ? SelectionCount == Offer.EligibleCount : SelectionCount > 0))
+            .IsEnabled(bHolding || (Offer.bOpeningScoutDeclaration ?
+                Offer.AllowsSelection(ELiveCoreShootingChoice::Fire, SelectionCount) : SelectionCount > 0))
             .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
