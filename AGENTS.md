@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-RETURN-ONE495** on `codex/p5-return-one-495` depends on PR #240 at `f08fdcf`. Follow [Fire one Scout rifle in reply on Core 49.5.0](docs/development/p5-return-one-495.md). Preserve viewer isolation. Stop at A’s unanswered round-two Movement after B fires a single rifle. Keep the default at 49.3.0. Complete the parent before merging.
+
 Active **P5-RETURN-SUBSET495** on `codex/p5-return-subset-495` from PR #239 merge `e64b7eb`. Follow [Choose which Scout rifles fire back on Core 49.5.0](docs/development/p5-return-subset-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Stop at the first target replacement or A’s next unanswered decision after B’s partial volley.
 
 Completed **[P5-SCOUT-HOLD495 / PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239)** on `codex/p5-scout-hold-fire-495` from PR #238 merge `5f13c5b`. Follow [Hold fire with A’s Scouts on Core 49.5.0](docs/development/p5-scout-hold-fire-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at A’s unanswered choice of Deep Strike or End Shooting after holding fire. [2636 checks](docs/plans/evidence/2026-12-26-p5scouthold495-native.json) and [both graphical checks](docs/plans/evidence/2026-12-26-p5scouthold495-visible.json) passed. No owner retest is required.
