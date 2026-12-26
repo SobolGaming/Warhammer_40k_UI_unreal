@@ -13301,10 +13301,17 @@ struct FReturnShot
     bool bDeclaration;
     int32 Eligible = INDEX_NONE;
     bool bGroups = false;
+    // Original physical rows, never the displayed group order. Empty keeps
+    // the existing all-eligible fixtures.
+    TArray<int32> SelectedSlots = {};
 
-    int32 ScoutCount() const
+    int32 EligibleCount() const
     {
         return Eligible != INDEX_NONE ? Eligible : Choice.Damage == 2 ? 0 : 5 - Choice.Damage / 2;
+    }
+    int32 ScoutCount() const
+    {
+        return bGroups && !SelectedSlots.IsEmpty() ? SelectedSlots.Num() : EligibleCount();
     }
 
     FLoopStep Step(bool bB) const
@@ -13383,7 +13390,7 @@ struct FReturnShot
                 // Reverse candidate order and leave a gap in the copy indices.
                 const int32 Slot = Rows.Num() - 1 - All.Num() / 2;
                 const bool bExclude = bDeep ? Choice.Damage == 1 && Eligible == INDEX_NONE :
-                    !ScoutCount() || (Slot > 0 && Slot <= Rows.Num() - ScoutCount());
+                    !EligibleCount() || (Slot > 0 && Slot <= Rows.Num() - EligibleCount());
                 Row->SetArrayField(TEXT("targeting_rule_ids"), {});
                 if (bExclude)
                 {
@@ -13435,6 +13442,7 @@ struct FReturnShot
         // Gather only legal Scout contributions in B's original physical order,
         // independently of candidate, group, option and viewer order.
         TArray<TSharedPtr<FJsonObject>> Copies, Sights;
+        int32 Slot = 0;
         const auto& Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
         for (const auto& Value : Proposal->GetArrayField(TEXT("available_weapons")))
         {
@@ -13445,7 +13453,9 @@ struct FReturnShot
                 return Row->GetStringField(TEXT("weapon_instance_id")) == Copy->GetStringField(TEXT("weapon_instance_id")) &&
                     Row->GetStringField(TEXT("target_unit_instance_id")) == MoveScouts && Row->GetBoolField(TEXT("is_legal"));
             });
-            if (Target) { Copies.Add(Copy); Sights.Add((*Target)->AsObject()); }
+            if (Target && (SelectedSlots.IsEmpty() || SelectedSlots.Contains(Slot)))
+            { Copies.Add(Copy); Sights.Add((*Target)->AsObject()); }
+            ++Slot;
         }
         TSharedPtr<FJsonObject> Fixture;
         if (Copies.Num() != ScoutCount() || ScoutCount() < 2 ||
@@ -14271,16 +14281,36 @@ static bool FollowReturnHit(FAutomationTestBase& Test, const Profile495Tests::FC
 
 static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
     FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FReturnShot& Declaration,
-    bool bChooseGroup)
+    bool bChooseGroup, bool bDeep, bool bRefusal)
 {
     using namespace Profile495Tests;
     auto& State = Access::MutableState(Client);
     const auto Offer = State.Shooting;
-    if (!Offer || Offer->EligibleCount < 2) { return false; }
+    if (!Offer || Offer->EligibleCount < 2 || Offer->Weapons.Num() > 5 ||
+        Offer->AllowsReturnSubset() != (bDeep && Offer->EligibleCount > 2)) { return false; }
     FLiveCoreShootingReview Review;
     TArray<int32> Selected;
     Attempts.Reset();
-    int32 Excluded = INDEX_NONE;
+    const auto& Slots = Declaration.SelectedSlots;
+    // Exercise every combination of installed rifles, including a Scout
+    // exclusion that can still target Deep Strike. Never dispatch a valid draft.
+    for (int32 Mask = 0; Mask < (1 << Offer->Weapons.Num()); ++Mask)
+    {
+        TArray<int32> Draft;
+        bool bBlocked = false;
+        for (int32 I = 0; I < Offer->Weapons.Num(); ++I)
+        {
+            if (!(Mask & (1 << I))) { continue; }
+            Draft.Add(I);
+            bBlocked = bBlocked || !Offer->Weapons[I].UnavailableReason.IsEmpty();
+        }
+        const bool bValid = !bBlocked && (Draft.Num() == Offer->EligibleCount || (bDeep && Draft.Num() >= 2));
+        const auto Encoded = LiveCoreProtocol::MakeShootingCommand(State, *Offer, TEXT("check-return-draft"), Draft);
+        if (Review.Begin(Offer, Draft) != bValid || Encoded.IsEmpty() == bValid ||
+            (!bValid && Client.SubmitShooting(*Offer, Draft))) { return false; }
+        Review.Cancel();
+    }
+    int32 Excluded = INDEX_NONE, Omitted = INDEX_NONE;
     for (int32 I = Offer->Weapons.Num() - 1; I >= 0; --I)
     {
         const auto& Shot = Offer->Weapons[I];
@@ -14294,10 +14324,11 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
             if (Offer->ToggleSelection(Selected, I)) { return false; }
             continue;
         }
-        if (Review.Begin(Offer, Selected) || Client.SubmitShooting(*Offer, Selected) ||
-            !Offer->ToggleSelection(Selected, I)) { return false; }
+        if (!Slots.IsEmpty() && !Slots.Contains(I)) { Omitted = I; continue; }
+        if (!Offer->ToggleSelection(Selected, I)) { return false; }
     }
-    if (Selected.Num() != Declaration.ScoutCount()) { return false; }
+    if (Slots.IsEmpty() ? Selected.Num() != Offer->EligibleCount :
+        Selected.Num() != Slots.Num() || Omitted == INDEX_NONE || !Offer->AllowsReturnSubset()) { return false; }
     auto Wrong = Selected;
     Wrong[0] = Excluded == INDEX_NONE ? Selected[1] : Excluded;
     auto ChangedOffer = MakeShared<FLiveCoreShootingOffer>(*Offer);
@@ -14306,13 +14337,25 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     ChangedOffer->TargetUnitId = MoveScouts;
     ChangedOffer->SourceResultId = Declaration.Result(false);
     if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
-    if (!Test.TestTrue(TEXT("Only all eligible physical copies against A's Scouts can be reviewed"),
+    ChangedOffer->SourceResultId = Offer->SourceResultId;
+    ChangedOffer->Weapons.Swap(Selected[0], Selected[1]);
+    if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
+    ChangedOffer->Weapons = Offer->Weapons;
+    ChangedOffer->Weapons[Omitted == INDEX_NONE ? Selected[0] : Omitted].WeaponId += TEXT("-changed");
+    if (Review.Begin(ChangedOffer, Selected) || Client.SubmitShooting(*ChangedOffer, Selected)) { return false; }
+    if (!Test.TestTrue(TEXT("Only distinct eligible copies against A's Scouts can be reviewed"),
+        !Review.Begin(Offer, {Selected[0], Selected[0]}) && !Client.SubmitShooting(*Offer, {Selected[0], Selected[0]}) &&
+        !Review.Begin(Offer, {Selected[0], INDEX_NONE}) && !Client.SubmitShooting(*Offer, {Selected[0], INDEX_NONE}) &&
         !Client.SubmitShooting(*Offer) && !Review.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) &&
         !Client.SubmitShooting(*Offer, {}, ELiveCoreShootingChoice::HoldFire) &&
         !Review.Begin(Offer, Wrong) && !Client.SubmitShooting(*Offer, Wrong) &&
         !Review.BeginTargets(Offer, {{Selected[0], MoveDeep}}) &&
         !Client.SubmitShooting(*Offer, Selected, ELiveCoreShootingChoice::Fire, {{Selected[0], MoveDeep}}) &&
         Review.Begin(Offer, Selected))) { return false; }
+    for (int32 I = 0; I < Offer->Weapons.Num(); ++I)
+    {
+        if (Review.Includes(I) != Selected.Contains(I)) { return false; }
+    }
     Review.Cancel();
     if (Review.Confirm(Client) || !Review.Begin(Offer, Selected) || !Attempts.IsEmpty()) { return false; }
     const auto Good = State;
@@ -14364,6 +14407,7 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     }
     auto Groups = Declaration;
     Groups.bGroups = true;
+    if (Groups.ScoutCount() != Rows.Num()) { return false; }
     const auto Next = Groups.Step(true);
     const auto Alias = Next.Id(true);
     const auto Receipt = Groups.Status(Control, true, Command.CommandId);
@@ -14385,6 +14429,22 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
             Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
     }
     Attempts.Reset();
+    if (bRefusal)
+    {
+        TSharedPtr<FJsonObject> Outcome;
+        if (Slots.IsEmpty() || !Wire::ParseObject(Identity(Control.Receipt(Command.CommandId, false, TEXT("player-b"),
+            Declaration.Step(true).Revision, false, false)), Outcome, Error)) { return false; }
+        Outcome->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision"));
+        Outcome->GetObjectField(TEXT("session"))->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
+        if (!Access::Respond(Client, 422, DrawJson(Outcome)) || State.bUnknown || State.bCanReconcile ||
+            State.LastHttpStatus != 422 || !State.bLastCommandHasOutcome || State.bLastCommandAccepted ||
+            State.bLastCommandCommitted || State.AcceptedActionCount != Good.AcceptedActionCount ||
+            !State.Error.Contains(TEXT("proposal_invalid")) || !NoActions(State)) { return false; }
+        Client.ReconcileUnknown();
+        Client.Refresh();
+        return Test.TestTrue(TEXT("A known refusal never replays the subset or restores its review"),
+            !Review.Confirm(Client) && Attempts.IsEmpty());
+    }
     if (!Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
         !Access::RetiredForCurrentViewer(Client, Good.RequestId) || !NoActions(State) ||
         Attempts.Num() != 1 || Attempts[0].bMutation) { return false; }
@@ -14394,6 +14454,16 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
     Changed.Choice.Damage ^= 1;
     TArray<FString> BadViews{Body.Replace(*Alias, *Offer->RequestId), Changed.View(Test, Control, true),
         Body.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:old:pool-001:"))};
+    if (!Slots.IsEmpty())
+    {
+        // Both alternatives are legal inventories in isolation. Neither
+        // matches the confirmed subset, even if the count stays the same.
+        auto Other = Groups;
+        Other.SelectedSlots[0] = Omitted;
+        BadViews.Add(Other.View(Test, Control, true));
+        Other.SelectedSlots.Reset();
+        BadViews.Add(Other.View(Test, Control, true));
+    }
     for (int32 Fault = 0; Fault < 12; ++Fault) { BadViews.Add(ChangedReturnGroup(Body, Fault)); }
     for (const auto& Bad : BadViews)
     {
@@ -14439,11 +14509,13 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
 }
 
 static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::FControl& Control, FLiveCoreSession& Client,
-    TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FScoutEnd& Choice, bool bNoAttacks, int32 Eligible,
-    bool bChooseGroup)
+    TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FReturnShot& Declaration, bool bNoAttacks,
+    bool bChooseGroup, bool bDeep, bool bRefusal)
 {
     using namespace Profile495Tests;
-    const FReturnShot Type{Choice, false}, Declaration{Choice, true, Eligible};
+    const auto& Choice = Declaration.Choice;
+    const int32 Eligible = Declaration.Eligible;
+    const FReturnShot Type{Choice, false};
     const FScoutEnd Second{Choice.Damage, ELiveCoreDecisionPresentation::ScoutMovementPending, false, EHold::FirstUnit, true};
     auto& State = Access::MutableState(Client);
     const auto OldChoice = State.OpeningButtonOffer();
@@ -14563,13 +14635,17 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
             Access::Respond(Client, 200, Body) && State.AcceptedActionCount == Good.AcceptedActionCount + 1 &&
             (bSecond ? Second.Matches(State, true, true) : Next.Matches(State, true)))) { return false; }
         // Also cover an immediate declaration where A missed both intermediate requests.
-        if ((bType && Choice.Damage == 0) || (!bType && Eligible == 5)) { continue; }
+        if ((bType && Choice.Damage == 0) || (!bType && Eligible == 5 && Declaration.SelectedSlots.IsEmpty())) { continue; }
         const auto StaleShot = State.Shooting;
         FLiveCoreShootingReview StaleReview;
         TArray<int32> Picks;
         if (StaleShot)
         {
-            for (int32 I = 0; I < StaleShot->Weapons.Num(); ++I) { StaleShot->ToggleSelection(Picks, I); }
+            for (int32 I = 0; I < StaleShot->Weapons.Num(); ++I)
+            {
+                if (Declaration.SelectedSlots.IsEmpty() || Declaration.SelectedSlots.Contains(I))
+                { StaleShot->ToggleSelection(Picks, I); }
+            }
             if (!StaleReview.Begin(StaleShot, Picks)) { return false; }
         }
         if (!Test.TestTrue(TEXT("Separate viewer aliases and unchanged survivors through refresh and both handoffs"),
@@ -14595,14 +14671,14 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
                 Attempts.IsEmpty() && (State.Shooting || NoActions(State)))) { return false; }
         }
     }
-    return Eligible < 2 || FollowReturnGroups(Test, Control, Client, Attempts, Declaration, bChooseGroup);
+    return Eligible < 2 || FollowReturnGroups(Test, Control, Client, Attempts, Declaration, bChooseGroup, bDeep, bRefusal);
 }
 
 enum class EScoutArrivalTest
 {
     Ingress, Direct, Retry, Turn, TurnRetry, Finish, ReturnShot, NoAttacks, ReturnSkip, ReturnDeclare, ReturnSingle, ReturnGroup,
     ReturnRifle, ReturnMiss, ReturnReplace, ReturnRefusal, ReturnVolley, ReturnWipe, ReturnBreak, ReturnBravery, ReturnLaterReplace,
-    TwoSquads, TwoSquadsRetry
+    TwoSquads, TwoSquadsRetry, ReturnSubset, ReturnSubsetReplace, ReturnSubsetRefusal
 };
 
 // Synthetic outcomes exercise the same finite submissions as the first
@@ -14692,7 +14768,8 @@ static TArray<Profile495Tests::FReturnStep> ReturnVolleySteps(const Profile495Te
                 }
             }
         }
-        if (Scenario == EScoutArrivalTest::ReturnLaterReplace && Earlier.Num() == 1)
+        if ((Scenario == EScoutArrivalTest::ReturnLaterReplace || Scenario == EScoutArrivalTest::ReturnSubsetReplace) &&
+            Earlier.Num() == 1)
         {
             Add(K::Finished);
             break;
@@ -14768,7 +14845,8 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
 
     const auto Steps = ReturnRifleSteps(First, Scenario);
     const auto& Last = Steps.Last();
-    const bool bMovement = Last.Successor && *Last.Successor == V::ScoutMovementPending && Last.AlphaDamage <= 5;
+    const bool bMovement = Groups.SelectedSlots.IsEmpty() && Last.Successor &&
+        *Last.Successor == V::ScoutMovementPending && Last.AlphaDamage <= 5;
     if (bMovement)
     {
         RoundTwo.AlphaDamage = Last.AlphaDamage;
@@ -15061,8 +15139,12 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
     if (!Control.Load(Test)) { return false; }
     FScopedOpenCredentials Credentials;
     const bool bTwoSquads = Stop == EScoutArrivalTest::TwoSquads || Stop == EScoutArrivalTest::TwoSquadsRetry;
+    const bool bRefusal = Stop == EScoutArrivalTest::ReturnSubsetRefusal;
+    const bool bSubset = Stop == EScoutArrivalTest::ReturnSubset || Stop == EScoutArrivalTest::ReturnSubsetReplace || bRefusal;
     for (const int32 Damage : {0, 1, 2, 5})
     {
+        if ((bRefusal && Damage != 5) || (Stop == EScoutArrivalTest::ReturnSubset && Damage == 5) ||
+            (Stop == EScoutArrivalTest::ReturnSubsetReplace && Damage != 1)) { continue; }
         if ((Stop == EScoutArrivalTest::TwoSquads && Damage != 1 && Damage != 2) ||
             (Stop == EScoutArrivalTest::TwoSquadsRetry && Damage != 5)) { continue; }
         if ((Stop == EScoutArrivalTest::ReturnMiss && Damage != 1 && Damage != 5) ||
@@ -15198,7 +15280,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             if (!Access::Respond(Client.Get(), 200, Last.Status(Control, false)) ||
                 !Access::Respond(Client.Get(), 200, Last.View(Test, Control, false))) { return false; }
         }
-        const bool bDeep = bReturn && Damage % 2 != 0;
+        const bool bDeep = bReturn && (bSubset || Damage % 2 != 0);
         if (bDeep && !SelectDeep(Test, Client.Get(), Control, Attempts, Damage, false)) { return false; }
         if (!Test.TestTrue(TEXT("B's current shooting controls match the history after A declines for free"),
             Advance(bDeep ? TEXT("normal") : EndShooting, Unit, false) && Switch(Unit, true) &&
@@ -15209,10 +15291,21 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             const int32 Eligible = Stop == EScoutArrivalTest::TwoSquadsRetry ? 3 :
                 Stop == EScoutArrivalTest::ReturnSingle ? 1 : (Stop == EScoutArrivalTest::ReturnDeclare || bChooseGroup) ?
                 (Damage == 0 ? 5 : Damage == 1 ? 3 : Damage == 2 ? 4 : 2) : INDEX_NONE;
-            if (!FollowReturnShot(Test, Control, Client.Get(), Attempts, Shooting, Stop == EScoutArrivalTest::NoAttacks,
-                Eligible, bChooseGroup))
-            { return false; }
-            if (bResolve && !ResolveReturnRifle(Test, Control, Client.Get(), Attempts, {Shooting, true, Eligible, true}, Stop, RoundTwo))
+            FReturnShot Declaration{Shooting, true, Eligible};
+            if (bSubset)
+            {
+                // Mix a wounded bearer, a destroyed bearer and an out-of-range
+                // gap with deliberately unselected legal copies. Click in reverse.
+                Declaration.Eligible = Damage == 0 ? 5 : Damage == 5 ? 3 : 4;
+                if (Damage == 0) { Declaration.SelectedSlots = {0, 2, 3, 4}; }
+                else if (Damage == 1) { Declaration.SelectedSlots = {0, 2, 4}; }
+                else if (Damage == 2) { Declaration.SelectedSlots = {1, 3}; }
+                else { Declaration.SelectedSlots = {0, 2}; }
+            }
+            if (!FollowReturnShot(Test, Control, Client.Get(), Attempts, Declaration, Stop == EScoutArrivalTest::NoAttacks,
+                bChooseGroup, bDeep, bRefusal)) { return false; }
+            Declaration.bGroups = true;
+            if (bResolve && !bRefusal && !ResolveReturnRifle(Test, Control, Client.Get(), Attempts, Declaration, Stop, RoundTwo))
             { return false; }
             if (!bTwoSquads) { Client->Shutdown(); continue; }
             // Both players saw these requests while the other player was deciding.
@@ -16553,6 +16646,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnReplace495Test,
 bool FLiveCoreScoutReturnReplace495Test::RunTest(const FString&)
 {
     return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnReplace);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnSubset495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutReturnSubset495", CreationFlags)
+bool FLiveCoreScoutReturnSubset495Test::RunTest(const FString&)
+{
+    return RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnSubset) &&
+        RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnSubsetReplace) &&
+        RunScoutRoundTwo(*this, EScoutArrivalTest::ReturnSubsetRefusal);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReturnVolley495Test,

@@ -283,6 +283,15 @@ dice as B and armour dice as A. Restart A's choice order for each rifle.
 Press Enter after each rifle. Leave target replacement, coherency, Insane
 Bravery or round-two Movement unanswered. Never submit End Shooting.
 
+For P5-RETURN-SUBSET495 use --verify-pair-return-subset-scout-first or
+--verify-pair-return-subset-deep-first with the same --prepare-pair-range
+receipt and return volley checkpoints. At B's declaration require at least
+three rifles eligible against A's Scouts. Count only those rifles in B's
+issued order. For Scouts first select last then first. For Deep Strike first
+select first, third and last, or first and last if only three are eligible.
+Leave all other rifles out. Review and confirm once. Resolve only the declared
+groups and leave the same interruptions or next decision unanswered.
+
 For P5-TWO-SQUADS495 use --verify-pair-two-squads-scout-first or
 --verify-pair-two-squads-deep-first with the original --prepare-pair-range
 receipt before A chooses a rifle. Follow the return volley prompts above.
@@ -503,6 +512,10 @@ PAIR_RETURN_RIFLE_STOPS = {
 PAIR_RETURN_VOLLEY_STOPS = {
     "--verify-pair-return-volley-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
     "--verify-pair-return-volley-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
+}
+PAIR_RETURN_SUBSET_STOPS = {
+    "--verify-pair-return-subset-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
+    "--verify-pair-return-subset-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
 }
 TWO_SQUADS_TURN = "--verify-pair-two-squads-turn-scout-first"
 TWO_SQUADS_SNAPSHOT = "--verify-pair-two-squads-terminal-snapshot"
@@ -3686,6 +3699,12 @@ def verify_pair_return_volley(saved, mode):
                                finish="return_volley")
 
 
+def verify_pair_return_subset(saved, mode):
+    require(mode in PAIR_RETURN_SUBSET_STOPS, "wrong return subset mode")
+    return verify_scout_rifles(saved, *PAIR_RETURN_SUBSET_STOPS[mode], automatic=True, complete=True,
+                               finish="return_volley", subset=True)
+
+
 def verify_pair_two_squads(saved, mode):
     require(mode in PAIR_TWO_SQUADS_STOPS, "wrong two-squad mode")
     return verify_scout_rifles(saved, *PAIR_TWO_SQUADS_STOPS[mode], automatic=True, complete=True,
@@ -4165,13 +4184,13 @@ def return_rifles(proposal):
     return rifles
 
 
-def return_declaration(take, unique, old, order):
+def return_declaration(take, unique, old, eligible, order):
     # Compare each viewer's own issued copy and aliases in the public bearer
     # order of B's submission. The declaration request was consumed on page 12.
     request = old["request"]
     proposal = request["payload"]["proposal_request"]
     rifles = old["return_rifles"]
-    require(set(rifles) == set(order), "different eligible return rifles")
+    require(set(rifles) == set(eligible), "different eligible return rifles")
     shots = [rifles[model][0] for model in order]
     pools = [rifles[model][1] for model in order]
     record = take("decision_recorded")
@@ -4213,12 +4232,29 @@ def return_declaration(take, unique, old, order):
     return issued, rifle_groups(issued, context, shots, pools, target=SCOUT[A])
 
 
-def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *, continuing):
-    require(stop["kind"] == DECLARE and stop["scout_assignments"] >= 2,
-            "P5-RETURN-DECLARE495 incomplete. Leave the current request unanswered.")
-    order = list(checkpoints[B][0]["return_rifles"])
-    print(f"Both views checked. As B select all {len(order)} eligible rifles against A's Scouts only. "
-          "Review and confirm once. Press Enter with B's weapon group choice unanswered.", flush=True)
+def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *, continuing, subset_position):
+    subset = subset_position is not None
+    milestone = "P5-RETURN-SUBSET495" if subset else "P5-RETURN-DECLARE495"
+    require(stop["kind"] == DECLARE and stop["scout_assignments"] >= (3 if subset else 2),
+            f"{milestone} incomplete. Leave the current request unanswered.")
+    eligible = list(checkpoints[B][0]["return_rifles"])
+    require(len(eligible) == stop["scout_assignments"], "wrong eligible return rifle count")
+    if subset:
+        # Clicks are local. The public submission must compact the selection
+        # in B's issued order, even when A sees the weapons in another order.
+        order = [eligible[0], eligible[-1]]
+        clicks = "last then first" if subset_position == 0 else "first then last"
+        if subset_position == -1 and len(eligible) >= 4:
+            order.insert(1, eligible[2])
+            clicks = "first, third then last"
+        stop = dict(stop, declared_rifles=len(order))
+        action = (f"count only the {len(eligible)} eligible rifles against A's Scouts in issued order. "
+                  f"Select {clicks} against A's Scouts only. Leave the other rifles out.")
+    else:
+        order = eligible
+        action = f"select all {len(order)} eligible rifles against A's Scouts only."
+    print(f"Both views checked. As B {action} Review and confirm once. "
+          "Press Enter with B's weapon group choice unanswered.", flush=True)
     require(input() == "", "expected an empty line at the checkpoint")
     observed = {}
     for viewer in PLAYERS:
@@ -4226,7 +4262,7 @@ def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *,
         row, _ = rifle_snapshot(session, old, anchors[viewer], old["scope"], GROUP, first)
         scout_survivors(row)
         stream, take, unique = viewer_stream(session, old, row, (6,), seen=seen)
-        issued, groups = return_declaration(take, unique, old, order)
+        issued, groups = return_declaration(take, unique, old, eligible, order)
         require(digest(issued) == digest(row["request"]) and next(stream, None) is None,
                 "wrong or answered B weapon group choice")
         if continuing:
@@ -4411,7 +4447,7 @@ def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players,
                                  authorities=previous["authorities"], defenders=old["a_wounds"].copy(),
                                  poses=old["a_poses"], turn_start=old["turn"][1])
     shots = []
-    count = stop["scout_assignments"]
+    count = len(checkpoints[B][0]["return_pools"])
     for number in range(1, count + 1):
         remaining = count - number
         return_rifle_prompt(position, number, remaining)
@@ -4438,7 +4474,7 @@ def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players,
                 a_survivors=sum(left > 0 for left in facts["a_wounds"].values()))
 
 
-def return_checkpoints(session, checkpoints, anchors, first, *, finish):
+def return_checkpoints(session, checkpoints, anchors, first, *, finish, subset_position):
     declare = finish in ("return_declare", "return_group", "return_rifle", "return_volley")
     for selecting, choice in (
         (True, "As B select the surviving Scouts to shoot. Press Enter with Normal Shooting unanswered."),
@@ -4494,6 +4530,7 @@ def return_checkpoints(session, checkpoints, anchors, first, *, finish):
         require(matches(observed[A], observed[B]), "players disagree on B's return Shooting")
     if declare:
         return return_declaration_checkpoint(session, checkpoints, anchors, first, observed[A]["stop"],
+                                             subset_position=subset_position,
                                              continuing=finish in ("return_group", "return_rifle", "return_volley"))
     return observed[A]["stop"]
 
@@ -4615,7 +4652,7 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
     return observed[A]["stop"]
 
 
-def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None, two_squads=None):
+def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None, two_squads=None, subset=False):
     checkpoints = {}
     recovery = finish == "recovery"
     bravery = finish == "bravery" or recovery
@@ -4703,7 +4740,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
     continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495", "b_end": "P5-B-END495",
                     "return": "P5-RETURN495", "return_declare": "P5-RETURN-DECLARE495",
                     "return_group": "P5-RETURN-GROUP495", "return_rifle": "P5-RETURN-RIFLE495",
-                    "return_volley": "P5-RETURN-VOLLEY495",
+                    "return_volley": "P5-RETURN-SUBSET495" if subset else "P5-RETURN-VOLLEY495",
                     "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495",
                     "turn": "P5-SCOUT-TURN495", "v1": "P5-SCOUT-FINISH495", "finish": "P5-SCOUT-FINISH495"}.get(finish)
     deep = finish == "deep" or bool(continuation)
@@ -4745,7 +4782,8 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
                                       continuing=continuing or returning,
                                       retry=stage in ("arrival", "turn") and scout_arrival_retry(route))
             if returning:
-                stop = return_checkpoints(session, checkpoints, anchors, route[0], finish=finish)
+                stop = return_checkpoints(session, checkpoints, anchors, route[0], finish=finish,
+                                          subset_position=position if subset else None)
                 if finish in ("return_group", "return_rifle", "return_volley"):
                     stop = return_group_checkpoint(session, checkpoints, anchors, route[0], stop, players, position,
                                                    continuing=finish != "return_group")
@@ -5400,7 +5438,8 @@ def return_volley_summary(endpoint):
     choices = [item for shot in rifles for item in shot["allocations"]]
     selected = sum(item["chosen"] for item in choices)
     wounds = sum(len(shot["wounds"]) for shot in rifles)
-    outcome = (f" B resolved {len(rifles)} of {endpoint['scout_assignments']} rifles, keeping "
+    declared = endpoint.get("declared_rifles", endpoint["scout_assignments"])
+    outcome = (f" B resolved {len(rifles)} of {declared} rifles, keeping "
                f"{2 * len(rifles)} hit dice and {wounds} wound roll{'s' if wounds != 1 else ''}. "
                f"A kept {len(choices)} armour roll{'s' if len(choices) != 1 else ''}. "
                f"A chose {selected} allocation{'s' if selected != 1 else ''} "
@@ -5449,6 +5488,7 @@ def run(argv):
             (PAIR_RETURN_GROUP_STOPS, verify_pair_return_group),
             (PAIR_RETURN_RIFLE_STOPS, verify_pair_return_rifle),
             (PAIR_RETURN_VOLLEY_STOPS, verify_pair_return_volley),
+            (PAIR_RETURN_SUBSET_STOPS, verify_pair_return_subset),
             (PAIR_B_END_STOPS, verify_pair_b_end), (PAIR_SCOUT_ROUND_TWO_STOPS, verify_pair_scout_round_two),
             (PAIR_SCOUT_ARRIVAL_STOPS, verify_pair_scout_arrival), (PAIR_SCOUT_TURN_STOPS, verify_pair_scout_turn),
         ) for mode in stops}
@@ -5555,7 +5595,8 @@ def run(argv):
                         outcome = "Deep Strike completed Normal Shooting without attacks."
                         outcome += " A skipped no units." if b_ended else " No units skipped."
                     points = endpoint["cp"]
-                    chose_group = stops in (PAIR_RETURN_GROUP_STOPS, PAIR_RETURN_RIFLE_STOPS, PAIR_RETURN_VOLLEY_STOPS)
+                    volley = stops in (PAIR_RETURN_VOLLEY_STOPS, PAIR_RETURN_SUBSET_STOPS)
+                    chose_group = volley or stops in (PAIR_RETURN_GROUP_STOPS, PAIR_RETURN_RIFLE_STOPS)
                     returning = chose_group or stops in (PAIR_RETURN_STOPS, PAIR_RETURN_DECLARE_STOPS)
                     holds = stops in (PAIR_SCOUT_RECOVERY_STOPS, PAIR_B_HOLD_STOPS, PAIR_A_OVERWATCH_STOPS)
                     if holds or returning or b_ended:
@@ -5569,14 +5610,16 @@ def run(argv):
                         if returning:
                             outcome += " B selected the surviving Scouts and chose Normal Shooting."
                             if chose_group or stops is PAIR_RETURN_DECLARE_STOPS:
-                                outcome += (f" B declared all {endpoint['scout_assignments']} eligible rifles against "
+                                quantity = (f"{endpoint['declared_rifles']} of" if stops is PAIR_RETURN_SUBSET_STOPS
+                                            else "all")
+                                outcome += (f" B declared {quantity} {endpoint['scout_assignments']} eligible rifles against "
                                             "A's Scouts. Core accepted the pools and selected A's Scouts automatically.")
                                 prompt = "B's weapon group choice"
                                 if chose_group:
                                     side = "first" if stops[argv[0]][1] == 0 else "last"
                                     outcome += f" B chose the {side} displayed group. Core rolled two hit dice."
                                     prompt = "B's first hit Command Re-roll"
-                                if stops is PAIR_RETURN_VOLLEY_STOPS:
+                                if volley:
                                     summary, prompt = return_volley_summary(endpoint)
                                     outcome += summary
                                 elif stops is PAIR_RETURN_RIFLE_STOPS:
