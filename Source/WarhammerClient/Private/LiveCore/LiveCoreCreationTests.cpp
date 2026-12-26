@@ -15430,7 +15430,7 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             { return false; }
             if (!bTwoSquads) { Client->Shutdown(); continue; }
             // Both players saw these requests while the other player was deciding.
-            const FReturnHit First{{Shooting, true, Eligible, true}, ReturnPool(Eligible), ReturnFace(Eligible)};
+            const FReturnHit First{Declaration, ReturnPool(Declaration.ScoutCount()), ReturnFace(Declaration)};
             ObservedHitA = First.Step(false).Id(false);
             const auto Steps = ReturnRifleSteps(First, Stop);
             const auto* Save = Steps.FindByPredicate([](const auto& Row) { return Row.Kind == ELoopStep::Save; });

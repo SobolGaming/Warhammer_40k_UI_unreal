@@ -2569,7 +2569,7 @@ public:
             Line(FString::Printf(TEXT("Fire %d of %d eligible rifles. The others will not fire this phase."),
                 SelectedShots.Num(), Offer.EligibleCount), Ice, true);
             if (SelectedShots.Num() == 1)
-            { Line(TEXT("Core selects the target and rifle group automatically."), Ice); }
+            { Line(TEXT("2 attacks. Core selects the target and rifle group automatically."), Ice); }
         }
         for (int32 Index = 0; !bHolding && Index < Offer.Weapons.Num(); ++Index)
         {
