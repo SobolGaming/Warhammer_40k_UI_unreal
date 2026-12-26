@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 869, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 870, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RETURN-SUBSET495 — Let B declare and resolve a subset of eligible Scout rifles
+
+[PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239) merged at 2026-12-26 19:20:12 UTC as `e64b7ebddcf93802e89269a7562d04255520ae32`. Branch `codex/p5-return-subset-495` starts there. Continue from [B’s return volley](../development/p5-return-volley-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Start with A firing all five rifles and selecting Deep Strike for Normal Shooting. Keep [A’s Hold fire choice](../development/p5-scout-hold-fire-495.md) and [the full return volley](../development/p5-two-squads-495.md) intact.
+
+### Implementation
+
+- [ ] As B, review and confirm any two or more eligible Scout rifles against A’s Scouts. Keep the full offer for validation. Omit unselected rifles from the command and verify one pool for each selected bearer in Core’s issued order, independent of click order. Keep single rifles, empty declarations, fresh inspections without history and other targets unavailable on this route.
+- [ ] Verify both histories against the actual selection. Only the declared rifles can fire. Keep B’s private dice, A’s armour, allocations, automatic final selection, casualties, reserve, four Fixed missions and public points consistent. Leave the first replacement request unanswered. Otherwise verify the end of Shooting with no skipped units and stop at A’s next unanswered request. Omitted rifles cannot activate again.
+- [ ] Test stale choices, substitutions, wrong ordering, invalid or repeated submissions, handoffs, refresh and ambiguous outcomes. Preserve earlier routes, including the all-eligible route and A’s five-rifle declaration.
+
+### Verification
+
+**Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
+
+- [ ] Obtain independent code and requirements reviews. Run Windows builds, offline checks, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-return-subset-495.md#dedicated-setup-tests). Distinguish actual subsets from full volleys. Record synthetic-only outcomes.
+- [ ] **P5-RETURN-SUBSET495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-return-subset-495.md#p5-return-subset495-v1--first-rifle-group). Choose first groups and first defenders, then the last for a second assignment. Use A’s five rifles, select Deep Strike, hold B’s Scouts and decline A’s Overwatch. As B select the last eligible rifle then the first. Check review requires at least two, cancel, refresh, rebuild and confirm once. Check both histories for exactly those bearers. Resolve the first group and the automatic last rifle if available. Verify private rolls, wounds, both screens and the unanswered stop.
+- [ ] **P5-RETURN-SUBSET495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-return-subset-495.md#p5-return-subset495-v2--last-rifle-group). Choose last groups and last defenders, then the first for a second assignment. As B pick the first, third and last eligible rifles. With only three eligible, pick the first and last. Hand off during review, verify A cannot see or submit the draft and require B to rebuild. Confirm once. Verify both histories after each selected rifle and the automatic final rifle if available. Check privacy and the read-only stop, including any interruption.
+
+Codex uses public player commands through A’s declaration and starts the history verifier before selecting any group. Each [packaged check](../development/p5-return-subset-495.md) opens with five unanswered groups on a separate host. Keep the same client through the attack, handoffs and B’s decisions. Verify both histories after every rifle and subsequent action. During setup, check refresh and handoff on A’s first hit and hand off at each change of player. Repeat the full privacy and refresh checks for B’s Shooting decisions. Both graphical checks block this PR. Run one window at a time for up to 45 minutes. Record tester, UTC, source, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Single rifles, B holding fire, other targets, A choosing a subset, paid reactions, continuing past the partial volley and native Linux testing remain open.
 
 ## P5-SCOUT-HOLD495 — Let A review and confirm a decision to hold fire
 
