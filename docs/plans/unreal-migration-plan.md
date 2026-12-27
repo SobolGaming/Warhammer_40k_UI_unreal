@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 879, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 880, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-PARTIAL-END495 — Let A skip Deep Strike after firing one to four Scout rifles
+
+This draft depends on [PR #244](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/244) at `23f137d87571febe0ff49b144226a5121ceb5a38`. Branch `codex/p5-scout-partial-end-495` starts there. Merge the parent first and check this branch against main before acceptance. Extend [the single rifle](../development/p5-scout-one-495.md) and [two to four rifles](../development/p5-scout-resolve-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] After A resolves one to four of five eligible Scout rifles, offer only A the issued End Shooting action. Identify Deep Strike as the only shooter to skip. Keep Deep Strike selection and omitted rifles unavailable. Submit exactly once using A’s current authority. Preserve Hold fire, the complete volley, B’s existing routes and older profiles.
+- [ ] Prove both histories lead to the same first unanswered Core decision, with no extra attacks or skipped unit other than Deep Strike. Verify positions, wounds and removals, the reserve vehicle, four Fixed missions and public points. Preserve handoff privacy, refresh, stale rejection and uncertain-command recovery. Stop without enabling later actions. Keep replacement and other unexpected decisions unanswered.
+
+### Verification
+
+Use the fixed Windows playtest directory in the [test instructions](../development/p5-scout-partial-end-495.md#verified-windows-copy) for both packaged checks. Use loopback only. If Windows asks about public network access, leave that decision to the owner and the game open.
+
+- [ ] Pass independent code and requirements reviews and [Windows builds and automated checks](../development/p5-scout-partial-end-495.md#prepare-and-compile). Include two fresh Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [ ] **P5-SCOUT-PARTIAL-END495-V1 — One rifle.** [Deploy the Scouts first](../development/p5-scout-partial-end-495.md#p5-scout-partial-end495-v1--one-rifle). Move A’s Scouts, hold the vehicle then Deep Strike and decline Overwatch. Choose the first rifle, cancel, refresh and rebuild. Confirm once, resolve both attacks and verify the automatic group. Check both players before ending Shooting. End once, verify the sole skip and the read-only stop.
+- [ ] **P5-SCOUT-PARTIAL-END495-V2 — Four rifles.** [Deploy Deep Strike first](../development/p5-scout-partial-end-495.md#p5-scout-partial-end495-v2--four-rifles). Reverse the hold order. Select rifles 5, 4, 2 and 1. Hand off during review, rebuild and confirm. Choose the last available group until the automatic last rifle. Check both histories, private dice, allocations and damage. End once and verify both views stop at the next decision.
+
+Codex runs both packaged checks on Windows x64. Use a fresh disposable host for each and one window at a time for up to 30 minutes. Record tester, UTC, source, package, outcomes and shutdown. Keep private screenshots and session data local. Both checks block this PR. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Selecting Deep Strike after a partial volley, paid reactions, continuing past this stop and native Linux testing remain open.
 
 ## P5-SCOUT-ONE495 — Resolve one opening Scout rifle without a group selection
 
