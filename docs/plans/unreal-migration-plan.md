@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 902, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 903, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DRAUGHT495-V2 — Use after handoff.** [Launch a fresh game](../development/p5-attached-draught-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hold as A and decline Overwatch as B. At A’s offer hand off to B and back, check privacy and spend 1 CP once. Verify the target, both effects, balances, unchanged board, two histories and shutdown.
 
 Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Choosing a shooter, completing Shooting, other armies, reopening midgame and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `9c550fd`](evidence/2026-12-27-p5attacheddraught495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The initial review of `0b08f3e` found that A’s Draught prompt could repeat B’s timing window identifier. The client now checks both players’ window identifiers before showing A’s options and again before submitting. The handoff regression verifies no new action, followed by recovery with the correct prompt. On the repaired draft, 2,126 checks passed including 1,939 history tests, 147 other Python checks, 38 focused Editor checks and two live Editor games. Both player histories showed unchanged positions and scores. Declining Draught kept A at 1 CP. Using it spent that point and resolved both effects. Both games ended at A’s unanswered Shooting unit selection.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DECLINE495 — Let B decline Fire Overwatch after A keeps the attached unit stationary
 
