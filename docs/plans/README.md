@@ -4,23 +4,23 @@
 
 **P4-ATTACHED-VIEW495** covers [Inspect an attached deployment on Core 49.5.0](../development/p4-attached-view-495.md).
 
-**P5-RETURN-HOLD495** covers [Hold fire with B’s surviving Scouts on Core 49.5.0](../development/p5-return-hold-495.md).
+**P5-RETURN-HOLD495** in [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) covers [Hold fire with B’s surviving Scouts on Core 49.5.0](../development/p5-return-hold-495.md). [2728 automated checks](evidence/2026-12-27-p5returnhold495-native.json) and [both screen checks](evidence/2026-12-27-p5returnhold495-visible.json) passed.
 
-**P5-B-NORMAL-END495** covers [Complete round one after B’s Scout move on Core 49.5.0](../development/p5-b-normal-end-495.md).
+**P5-B-NORMAL-END495** in [PR #247](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/247) covers [Complete round one after B’s Scout move on Core 49.5.0](../development/p5-b-normal-end-495.md). [2716 automated checks](evidence/2026-12-27-p5bnormalend495-native.json) and [both screen checks](evidence/2026-12-27-p5bnormalend495-visible.json) passed.
 
-**P4-B-NORMAL495** covers [Move B’s five Scouts on Core 49.5.0](../development/p4-b-scout-normal-495.md).
+**P4-B-NORMAL495** in [PR #246](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/246) covers [Move B’s five Scouts on Core 49.5.0](../development/p4-b-scout-normal-495.md). [2707 automated checks](evidence/2026-12-27-p4bscoutnormal495-native.json) and [both screen checks](evidence/2026-12-27-p4bscoutnormal495-visible.json) passed.
 
-**P5-SCOUT-PARTIAL-END495** covers [End Shooting after a partial opening volley on Core 49.5.0](../development/p5-scout-partial-end-495.md).
+**P5-SCOUT-PARTIAL-END495** in [PR #245](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/245) covers [End Shooting after a partial opening volley on Core 49.5.0](../development/p5-scout-partial-end-495.md). [2694 automated checks](evidence/2026-12-27-p5scoutpartialend495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutpartialend495-visible.json) passed.
 
-**P5-SCOUT-ONE495** covers [Fire one opening Scout rifle on Core 49.5.0](../development/p5-scout-one-495.md).
+**P5-SCOUT-ONE495** in [PR #244](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/244) covers [Fire one opening Scout rifle on Core 49.5.0](../development/p5-scout-one-495.md). [2686 automated checks](evidence/2026-12-27-p5scoutone495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutone495-visible.json) passed.
 
-**P5-SCOUT-RESOLVE495** covers [Resolve a partial opening Scout volley on Core 49.5.0](../development/p5-scout-resolve-495.md).
+**P5-SCOUT-RESOLVE495** in [PR #243](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/243) covers [Resolve a partial opening Scout volley on Core 49.5.0](../development/p5-scout-resolve-495.md). [2675 automated checks](evidence/2026-12-27-p5scoutresolve495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutresolve495-visible.json) passed.
 
-**P5-SCOUT-SUBSET495** covers [Declare two to four of A’s Scout rifles on Core 49.5.0](../development/p5-scout-subset-495.md).
+**P5-SCOUT-SUBSET495** in [PR #242](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/242) covers [Declare two to four of A’s Scout rifles on Core 49.5.0](../development/p5-scout-subset-495.md). [2667 automated checks](evidence/2026-12-27-p5scoutsubset495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutsubset495-visible.json) passed.
 
-**P5-RETURN-ONE495** covers [Fire one Scout rifle in reply on Core 49.5.0](../development/p5-return-one-495.md).
+**P5-RETURN-ONE495** in [PR #241](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/241) covers [Fire one Scout rifle in reply on Core 49.5.0](../development/p5-return-one-495.md). [2656 automated checks](evidence/2026-12-27-p5returnone495-native.json) and [both screen checks](evidence/2026-12-27-p5returnone495-visible.json) passed.
 
-**P5-RETURN-SUBSET495** in [PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240) covers [Choose which Scout rifles fire back on Core 49.5.0](../development/p5-return-subset-495.md). [2646 automated checks](evidence/2026-12-26-p5returnsubset495-native.json) passed.
+**P5-RETURN-SUBSET495** in [PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240) covers [Choose which Scout rifles fire back on Core 49.5.0](../development/p5-return-subset-495.md). [2646 automated checks](evidence/2026-12-26-p5returnsubset495-native.json) and [both screen checks](evidence/2026-12-27-p5returnsubset495-visible.json) passed.
 
 **P5-SCOUT-HOLD495** in [PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239) covers [Hold fire with A’s Scouts on Core 49.5.0](../development/p5-scout-hold-fire-495.md). [2636 automated checks](evidence/2026-12-26-p5scouthold495-native.json) and [both screen checks](evidence/2026-12-26-p5scouthold495-visible.json) passed.
 
