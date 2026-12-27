@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 894, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 895, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When B has at least two eligible Scout rifles and chooses Normal Shooting, offer Hold fire with its own review. Reject an ordinary empty shot selection or a mixed declaration. Require the active viewer and the current public request. Cancel, refresh and hand off without submitting or exposing private drafts. Guard against stale and duplicate commands. Reconcile the original command if delivery is uncertain.
-- [ ] Confirm one empty declaration for B’s Scouts, leaving the weapons unused. Require the correct empty sequence in both player histories. No attack, new die, payment, casualty or skipped shooter may result. Distinguish an explicit choice from Core automatically completing Shooting when no declaration is offered. Verify the unchanged board, wounds, reserve, scores and four Fixed cards. Stop at A’s unanswered Movement in round two.
+- [x] When B has at least two eligible Scout rifles and chooses Normal Shooting, offer Hold fire with its own review. Reject an ordinary empty shot selection or a mixed declaration. Require the active viewer and the current public request. Cancel, refresh and hand off without submitting or exposing private drafts. Guard against stale and duplicate commands. Reconcile the original command if delivery is uncertain.
+- [x] Confirm one empty declaration for B’s Scouts, leaving the weapons unused. Require the correct empty sequence in both player histories. No attack, new die, payment, casualty or skipped shooter may result. Distinguish an explicit choice from Core automatically completing Shooting when no declaration is offered. Verify the unchanged board, wounds, reserve, scores and four Fixed cards. Stop at A’s unanswered Movement in round two.
 
 ### Verification
 
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged test. If Windows asks about public access, the desktop user should cancel the prompt and leave the game open. Resume when it clears.
 
-- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-return-hold-495.md#prepare-and-compile), both Fixed deployment orders from creation in fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
+- [x] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-return-hold-495.md#prepare-and-compile), both Fixed deployment orders from creation in fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
 - [ ] **P5-RETURN-HOLD495-V1 — Cancel and rebuild.** [Deploy Scouts first](../development/p5-return-hold-495.md#p5-return-hold495-v1--cancel-and-rebuild). Move A’s Scouts into range and hold the vehicle before Deep Strike. Resolve A’s full volley and choose Normal Shooting for Deep Strike. Hold B’s Scouts, decline as A and choose Normal Shooting as B. Cancel B’s Hold fire review, refresh and rebuild. Confirm once. Verify both histories through A’s round-two Movement.
 - [ ] **P5-RETURN-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-return-hold-495.md#p5-return-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Follow the same attack and reaction sequence. Pass to A during B’s Hold fire review. Check privacy, return to B, rebuild and confirm once. Verify the same stop and both histories.
 
@@ -31,7 +31,32 @@ Both checks block this PR. Codex uses fresh Windows x64 games, one window at a t
 
 On 2026-12-27 UTC, Codex checked [source `8ad8920`](evidence/2026-12-27-p5returnhold495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. CODE review of the initial `d956944` found that the two player histories could disagree on the public ID of the attack sequence when B chose Hold fire. The verifier now checks this ID across both views and keeps private request and result aliases separate. The new regression exercises both deployment orders and a mismatch in either history. All 11 focused cases passed. The complete offline run passed 1,877 history tests and 147 other Python checks. The Windows Editor build succeeded. The source inventory identified 530 Unit and Camera tests. Neither suite ran in this checkout. The integrated branch still needs the native suites, live games, all packaged modes from `current` and both graphical checks.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) uses runtime `2953a9fe1f90e371641f492279cf68c5c954f7af` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Both Fixed games confirmed B could hold fire with five eligible Scout rifles. Each recorded one explicit empty declaration and no return attacks. Deep Strike first included five wound rolls, one save and one manual allocation during A’s volley. Scouts first included six wound rolls, three saves, two manual allocations and one automatic allocation. Both reached A’s unanswered Movement in round two with thirteen placed models, one wounded Scout, one vehicle in reserve, 3 CP and 0 VP per player. Codex verified [all 2728 automated checks and both independent reviews](evidence/2026-12-27-p5returnhold495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,644,038 bytes. The executable SHA-256 is `0cb9ffbd3eb111656d70e0e966d5e36e69f7c4b28f7788fd2fb92642d23096dc`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-return-hold-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A with all five rifle groups still waiting for the first selection.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5returnhold495-outside-copy.json').Path
+$build = '2953a9fe1f90e371641f492279cf68c5c954f7af'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '0cb9ffbd3eb111656d70e0e966d5e36e69f7c4b28f7788fd2fb92642d23096dc') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-B-NORMAL-END495 — Let A decline Overwatch and B end Shooting after B moves
 
