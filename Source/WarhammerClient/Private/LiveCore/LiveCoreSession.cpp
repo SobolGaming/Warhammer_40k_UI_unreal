@@ -21153,6 +21153,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             { OutError = TEXT("The attached deployment changed during inspection."); return false; }
             Attached->PublicDigest = PublicDigest;
             Attached->ViewDigest = ViewDigest;
+            if (!Attached->BindTiming(Object(P, TEXT("pending_decision"))))
+            { OutError = TEXT("The attached decision reuses an earlier window or catalog record."); return false; }
             Attached->Order = Candidate.AttachedOrder;
             Attached->FormOffer = Candidate.AttachedForms;
             Attached->UnitOffer = Candidate.AttachedUnit;
@@ -23547,19 +23549,20 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
-        // Both timing windows and the selection result first arrive in the projection.
+        // Timing windows, catalog entries and selection results first arrive in the projection.
         const auto Known = [&](const FString& Alias)
         {
             return !Alias.IsEmpty() && (Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
                 Exact(Alias, Other.DraughtWindow) || Exact(Alias, Other.WarpWindow) ||
                 Exact(Alias, Other.SelectionResult) || Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
-                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias));
+                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias) || Other.TimingAliases.Contains(Alias));
         };
         if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
             Known(Incoming.DraughtWindow) || Known(Incoming.WarpWindow) ||
             Known(Incoming.SelectionResult) || Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
         for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
         for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
+        for (const auto& Entry : Incoming.TimingAliases) { if (Known(Entry.Key)) { return true; } }
         return false;
     };
     if (AttachedReceipt && Conflicts(*AttachedReceipt)) { return true; }

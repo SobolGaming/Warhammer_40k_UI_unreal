@@ -1293,6 +1293,46 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
 }
 }
 
+// Called on the provisional checkpoint after verifying the complete decision,
+// including all repeated copies of its context and catalog record.
+bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
+{
+    const auto Payload = Child(Decision, TEXT("payload"));
+    FObject Timing, Catalog;
+    const TCHAR* Key = TEXT("window_id");
+    if (Stage == EStage::Order)
+    {
+        Timing = Child(Child(Payload, TEXT("sequencing_conflict")), TEXT("timing_window"));
+    }
+    else if (Stage == EStage::Overwatch)
+    {
+        Timing = Child(Child(Payload, TEXT("reaction_window")), TEXT("timing_window"));
+        Catalog = Child(Child(Payload, TEXT("proposal_request")), TEXT("catalog_record"));
+    }
+    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge)
+    {
+        Key = TEXT("timing_window_id");
+        Timing = Child(Payload, TEXT("stratagem_context"));
+        const auto* Options = Items(Decision, TEXT("options"), Stage == EStage::WarpSurge ? 3 : 2);
+        if (!Options) { return false; }
+        Catalog = Child(Child(AsObject((*Options)[1]), TEXT("payload")), TEXT("catalog_record"));
+    }
+    else { return true; }
+
+    const auto Fresh = [&](const FString& Id)
+    {
+        const auto* Prior = TimingAliases.Find(Id);
+        return !Prior || *Prior == Stage;
+    };
+    FString Window, Record;
+    if (!Alias(Timing, Key, TEXT("view-window-"), Window) || !Fresh(Window) ||
+        (Stage != EStage::Order && (!Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) || !Fresh(Record))))
+    { return false; }
+    TimingAliases.Add(Window, Stage);
+    if (!Record.IsEmpty()) { TimingAliases.Add(Record, Stage); }
+    return true;
+}
+
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out)
 {
     Out = {};

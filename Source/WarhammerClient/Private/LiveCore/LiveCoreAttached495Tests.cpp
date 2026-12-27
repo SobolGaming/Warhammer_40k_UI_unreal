@@ -3021,12 +3021,28 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 After->DraughtRequest == Previous->DraughtRequest && After->DraughtWindow == Previous->DraughtWindow &&
                 After->DraughtEffectDigest == Previous->DraughtEffectDigest;
         };
+        // Both players saw sequencing, Overwatch and Draught. Even a previously
+        // valid scoped record from one of those steps cannot identify Warp Surge.
+        const FString BRecord = TEXT("view-record-") + FString::ChrN(63, '9') + TEXT("7");
+        const FString ARecord = TEXT("view-record-") + FString::ChrN(63, '9') + TEXT("6");
         TArray<FDelivery> InvalidWindows;
+        for (const TCHAR Digit : { 'a', 'b', '7', '8', 'c', 'd' })
+        {
+            if (!TestTrue(TEXT("Reseal a retired window in all Charge contexts"),
+                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(WarpWindow(true), TEXT("view-window-") + FString::ChrN(64, Digit), 3)))
+            { return false; }
+        }
+        for (const TCHAR Digit : { 'c', 'd', 'e', 'f' })
+        {
+            if (!TestTrue(TEXT("Reseal a retired record in both Charge targets"),
+                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(BRecord, TEXT("view-record-") + FString::ChrN(64, Digit), 2)))
+            { return false; }
+        }
         if (!TestTrue(TEXT("A sees only Warp Surge with all twelve poses, points and health unchanged"),
             WarpView(false) && Refresh(AWarp) && WarpView(false)) ||
             !TestTrue(TEXT("Handoff rejects shared and retired Charge windows"),
                 InvalidWindows.Add_GetRef(BWarp).ReplaceResult(WarpWindow(true), WarpWindow(false), 3) &&
-                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(WarpWindow(true), Source->DraughtWindow, 3) &&
+                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(BRecord, ARecord, 2) &&
                 Handoff(BWarp, InvalidWindows) && WarpView(true) && Refresh(BWarp) && WarpView(true) &&
                 !Client->SubmitAttachedNormal(Normal)) ||
             !TestTrue(TEXT("A's handback keeps Warp Surge read-only"), Handoff(AWarp) && WarpView(false))) { return false; }

@@ -50,12 +50,17 @@ struct FCheckpoint
     FString SelectionResult;
     TSet<FString> PriorRequests;
     TSet<FString> PriorCursors;
+    // A refresh may repeat an observed window and its catalog entry. A later
+    // decision, or the other viewer, must have different scoped aliases.
+    TMap<FString, EStage> TimingAliases;
+    bool BindTiming(const TSharedPtr<FJsonObject>& Decision);
     bool BindHistory(const FCheckpoint& Previous)
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
         SelectionResult = Previous.SelectionResult;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
+        TimingAliases = Previous.TimingAliases;
         if (Stage != Previous.Stage)
         {
             PriorRequests.Add(Previous.RequestId);
