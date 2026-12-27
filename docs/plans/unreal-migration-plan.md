@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 893, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 894, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-FORM495 — Let B choose one of three Shadow Forms after either effect order
+
+This draft depends on [PR #251](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/251) at `3239f66060158d05dbee4b5b5201e1091d263039`. Branch `codex/p5-attached-form-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [B’s first choice](../development/p5-attached-order-495.md) in the December layout 1 example on [Core 49.5.0](../development/p10-core495-runtime.md). In a fresh public API check on 2026-12-27 UTC, Wreathed in Shadows after Strategic Commander left A one attached unit to move. Both histories included the selected form. Check all three forms after both orders in Unreal.
+
+### Implementation
+
+- [ ] After either order, let only B choose Wreathed in Shadows, Pall of Despair or Shadow Lord. Match the issued choices to Be’lakor and this round. Reject stale, duplicate and substituted actions. Preserve uncertain results for recovery. Keep viewer identities, controls and receipts private across refresh and handoff. Never apply effects in the client.
+- [ ] Submit one issued form. Verify the result and both histories, including which form was selected, both aura evaluations, a single Strategic Commander award and the command step gains. Check A at 1 CP, B at 2 CP, no score change, twelve unchanged models and A’s unanswered Movement choice for both components as one unit. Keep later commands unavailable. Preserve the original deployment and order stops in their own tests.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-form-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, all six live combinations plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-FORM495-V1 — Wreathed in Shadows.** [Prepare and launch](../development/p5-attached-form-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first, refresh and select Wreathed in Shadows once. Verify privacy, both histories and the read-only Movement stop.
+- [ ] **P5-ATTACHED-FORM495-V2 — Shadow Lord.** [Launch a fresh game](../development/p5-attached-form-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first, hand off before selecting a form and verify A has no controls. Return to B and select Shadow Lord once. Check the deferred point, both histories, the read-only stop and clean shutdown.
+
+Leave Movement unanswered. Later effects, cold reopen, other armies and native Linux remain open.
 
 ## P5-ATTACHED-ORDER495 — Let B choose between Strategic Commander and Shadow Form first
 
