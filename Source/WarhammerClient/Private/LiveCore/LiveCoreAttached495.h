@@ -49,7 +49,9 @@ struct FCheckpoint
             PriorRequests.Add(Previous.RequestId);
             PriorCursors.Add(Previous.Cursor);
         }
-        return !PriorRequests.Contains(RequestId) && !PriorCursors.Contains(Cursor);
+        return !RequestId.Equals(Cursor, ESearchCase::CaseSensitive) &&
+            !PriorRequests.Contains(RequestId) && !PriorCursors.Contains(Cursor) &&
+            !PriorRequests.Contains(Cursor) && !PriorCursors.Contains(RequestId);
     }
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;

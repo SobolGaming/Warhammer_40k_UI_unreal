@@ -1780,6 +1780,7 @@ private:
     TSharedPtr<const LiveCoreAttached495::FCheckpoint> AttachedReceipt;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PendingAttached;
     TMap<FString, TSharedPtr<const LiveCoreAttached495::FCheckpoint>> AttachedViews;
+    bool ConflictsWithOtherViewer(const LiveCoreAttached495::FCheckpoint& Incoming) const;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;

@@ -1042,6 +1042,9 @@ bool FLiveCoreAttached495UnitCommandTest::RunTest(const FString&)
         };
         if (!TestTrue(TEXT("Reject B's cursor before publishing A"), RejectHandoff(true, '7')) ||
             !TestTrue(TEXT("Reject B's request before publishing A"), RejectHandoff(false, 'd')) ||
+            !TestTrue(TEXT("Reject the deployment selection that preceded placement"), RejectHandoff(false, '3')) ||
+            !TestTrue(TEXT("Reject B's earlier form request"), RejectHandoff(false, '0')) ||
+            !TestTrue(TEXT("Reject B's earlier form cursor"), RejectHandoff(true, '5')) ||
             !TestTrue(TEXT("Reject the retired placement request"), RejectHandoff(false, '1')) ||
             !TestTrue(TEXT("Reject the retired placement cursor"), RejectHandoff(true, 'c'))) { return false; }
         Client->HandleExistingReply(200, AMove.Meta, TEXT("session-test"));
@@ -1105,11 +1108,17 @@ bool FLiveCoreAttached495UnitCommandTest::RunTest(const FString&)
             Submission->GetStringField(TEXT("submission_kind")) == TEXT("finite_option") &&
             Submission->GetStringField(TEXT("option_id")).Equals(Placement.UnitId, ESearchCase::CaseSensitive));
 
-        const bool bRecover = First == EEffect::Shadow && Choice == 2;
+        const bool bRecover = First == EEffect::Shadow;
         if (bRecover)
         {
-            if (!Reply(Receipt(Id, BMove.Meta, AAction.Meta, true)) ||
-                !TestTrue(TEXT("A receipt starting at B's cursor leaves A's command unresolved"),
+            // Exercise both retired form aliases and an incorrect starting cursor.
+            FString BadResult = AAction.Meta;
+            if (Choice == 0 && BadResult.ReplaceInline(*(TEXT("view-request-") + FString::ChrN(64, 'e')),
+                *(TEXT("view-request-") + FString::ChrN(64, '0')), ESearchCase::CaseSensitive) != 1) { return false; }
+            if (Choice == 1 && BadResult.ReplaceInline(*FString::ChrN(64, '0'),
+                *FString::ChrN(64, '5'), ESearchCase::CaseSensitive) != 1) { return false; }
+            if (!Reply(Receipt(Id, Choice == 2 ? BMove.Meta : AMove.Meta, BadResult, true)) ||
+                !TestTrue(TEXT("A receipt with B's request or cursor leaves A's command unresolved"),
                     State.bUnknown && State.bCanReconcile && NoControls() && !State.bLastCommandHasOutcome && Posts == 4 &&
                     !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() && !Client->SubmitAttachedUnit(Current))) { return false; }
             Client->ReconcileUnknown();

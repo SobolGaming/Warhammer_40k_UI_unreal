@@ -21100,6 +21100,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
                 !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
+            if (!Attached->Placed())
+            {
+                // IssuedPlacement verified the unit selection that created this proposal.
+                FString SelectionRequest;
+                if (!String(Object(P, TEXT("pending_proposal")), TEXT("source_decision_request_id"), SelectionRequest))
+                { OutError = TEXT("Missing source selection for attached deployment."); return false; }
+                Attached->PriorRequests.Add(SelectionRequest);
+            }
             // Only the authoritative public board and public disclosures cross between players.
             // Private aliases are only checked for collisions, never used to confirm another viewer.
             const auto Public = MakeShared<FJsonObject>();
@@ -23416,6 +23424,31 @@ void FLiveCoreSession::FetchPlayerMetadata(const FString& SessionId)
             if (const auto Self = Weak.Pin()) { Self->HandleExistingReply(Status, Text, SessionId); }
         });
 }
+bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FCheckpoint& Incoming) const
+{
+    // A receipt can be newer than the last published view after a failed GET.
+    // Neither source can authorize the other player or share a private alias.
+    const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
+    {
+        if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
+        const auto Known = [&](const FString& Alias)
+        {
+            return Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
+                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias);
+        };
+        if (Known(Incoming.RequestId) || Known(Incoming.Cursor)) { return true; }
+        for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
+        for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
+        return false;
+    };
+    if (AttachedReceipt && Conflicts(*AttachedReceipt)) { return true; }
+    for (const auto& Pair : AttachedViews)
+    {
+        if (Conflicts(*Pair.Value)) { return true; }
+    }
+    return false;
+}
+
 void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId)
 {
     check(IsInGameThread()); State.LastHttpStatus = Status;
@@ -23440,17 +23473,15 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         // Opening this alternate catalog is limited to the deployment request.
         // Every later step requires our last receipt and the reviewed poses.
         // A fresh open cannot infer either from a finished board.
+        // Reject before pinning any data. Ready can retry a corrected handoff.
+        if (ConflictsWithOtherViewer(Fresh))
+        { Fail(TEXT("The attached delivery reuses another player's request or cursor.")); return; }
         if (Fresh.Placed() != AttachedReceipt.IsValid() || (AttachedReceipt && Fresh.Stage != AttachedReceipt->Stage))
         { Fail(TEXT("The attached placement does not match this session's confirmed progress.")); return; }
         if (AttachedReceipt)
         {
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
-            // Do not pin a crossed alias on handoff. Ready must be able to
-            // retry a corrected delivery without reissuing the prior command.
-            if (!Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
-                (Exact(Fresh.Cursor, AttachedReceipt->Cursor) || Exact(Fresh.RequestId, AttachedReceipt->RequestId)))
-            { Fail(TEXT("The attached delivery belongs to another player.")); return; }
             if (Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
                 (Fresh.Revision != AttachedReceipt->Revision || !Exact(Fresh.Cursor, AttachedReceipt->Cursor) ||
                 !Exact(Fresh.RequestId, AttachedReceipt->RequestId) || !Exact(Fresh.ProjectionHash, AttachedReceipt->ProjectionHash)))
@@ -26040,6 +26071,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline, Profile,
         Retained.Deployment ? Retained.Deployment->RapidPlacement.Get() : nullptr, Retained.Scout.Get(), PlacementResult.Get()))
     { MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Error), false); return; }
+    if (PlacementResult && !Outcome.bError && ConflictsWithOtherViewer(*PlacementResult))
+    { MarkUnknown(TEXT("The attached response reuses another player's request or cursor."), false); return; }
     if (Outcome.bError)
     {
         State.bLastCommandHasOutcome = false; State.LastOutcomeCode = Outcome.Code;
@@ -26472,6 +26505,11 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
     bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
+    if (bVerified && PendingAttached && ConflictsWithOtherViewer(*PendingAttached))
+    {
+        Error = TEXT("The attached projection reuses another player's request or cursor.");
+        bVerified = false;
+    }
     // A handoff drops the previous viewer's command. Keep both revealed
     // choices consistent across independent authenticated deliveries.
     if (bVerified && !VerifiedOpeningChoices.IsEmpty() &&
