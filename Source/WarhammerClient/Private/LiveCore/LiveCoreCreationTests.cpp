@@ -18573,6 +18573,26 @@ bool FLiveCoreBScoutNormalRetry495Test::RunTest(const FString&)
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
+    // A reopened client can still distinguish the rejected path from its source action.
+    for (const bool bViewerB : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        auto Reopened = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Reopened.Get(), Reads);
+        const auto& Open = Reopened->GetState();
+        const int32 Revision = bViewerB ? 73 : 121;
+        const auto Replacement = BPathView(*this, Control, Revision, bViewerB, true);
+        const auto Invalid = Replacement.Replace(PairStages[3].Request(bViewerB), BPathId(bViewerB, false));
+        Reopened->OpenExistingSession(Endpoint, Control.Id, bViewerB ? TEXT("player-b") : TEXT("player-a"));
+        if (!TestTrue(TEXT("A rejected path cannot supply its replacement action for either viewer"),
+            Invalid != Replacement && Access::Respond(Reopened.Get(), 200, BPathStatus(Control, Revision, bViewerB, true)) &&
+            Access::Respond(Reopened.Get(), 200, Invalid) && !Open.Error.IsEmpty() && NoActions(Open) &&
+            !Open.Deployment && !Reopened->CanBeginPlayerHandoff())) { return false; }
+        Reopened->Refresh();
+        if (!TestTrue(TEXT("A valid retry still opens using the issued action"),
+            Access::Respond(Reopened.Get(), 200, Replacement) && BPathBoard(Open, bViewerB, false))) { return false; }
+        Reopened->Shutdown();
+    }
     TArray<FOpenRequestAttempt> Attempts;
     auto Client = MakeShared<FLiveCoreSession>(Selection);
     Access::HoldRequests(Client.Get(), Attempts);

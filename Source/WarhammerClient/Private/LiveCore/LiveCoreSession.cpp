@@ -20401,6 +20401,15 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
     else if (!IsString(Request, TEXT("request_id"), *Expected.NextRequestId)) { return false; }
     if (!Expected.Sent)
     {
+        if (!Expected.RejectedProposalId.IsEmpty())
+        {
+            // A retry keeps the original finite action as its source. Even
+            // on a fresh Attach we know the rejected path was a later request.
+            const auto Proposal = Object(Object(Request, TEXT("payload")), TEXT("proposal_request"));
+            FString Source;
+            if (!String(Proposal, TEXT("source_decision_request_id"), Source) ||
+                Exact(Source, Expected.RejectedProposalId)) { return false; }
+        }
         if (!Expected.ReopenedDeepSource.IsEmpty() &&
             (State.DecisionPresentation != ELiveCoreDecisionPresentation::DeepTypePending ||
             !IsString(Object(Request, TEXT("payload")), TEXT("source_decision_request_id"), *Expected.ReopenedDeepSource)))
