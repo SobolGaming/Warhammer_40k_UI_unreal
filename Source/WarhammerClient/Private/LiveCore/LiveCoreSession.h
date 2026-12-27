@@ -739,7 +739,7 @@ struct FLiveCoreShootingOffer
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
     bool bReserveShooter = false;
-    // In the paired Fixed opening, review every eligible rifle against the opposing Scouts.
+    // The paired Fixed opening uses one target and explicit rifle selection.
     bool bOpeningScoutDeclaration = false;
     TSharedPtr<const FLiveCoreScoutDelivery> Opening;
     using EInPhaseSquad = ELiveCoreInPhaseSquad;
@@ -793,6 +793,8 @@ struct FLiveCoreShootingOffer
     }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
 
+    // Only B after A's verified volley and Deep Strike activation.
+    bool AllowsReturnSubset() const;
     bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count,
         const TArray<FLiveCoreRifleTarget>& Targets = {}) const;
 

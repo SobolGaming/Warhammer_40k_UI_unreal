@@ -1,12 +1,72 @@
 # Unreal client migration and development plan
 
-**Revision 869, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 872, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RETURN-SUBSET495 — Let B declare and resolve a subset of eligible Scout rifles
+
+[PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239) merged at 2026-12-26 19:20:12 UTC as `e64b7ebddcf93802e89269a7562d04255520ae32`. Branch `codex/p5-return-subset-495` starts there. Continue from [B’s return volley](../development/p5-return-volley-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md). Start with A firing all five rifles and selecting Deep Strike for Normal Shooting. Keep [A’s Hold fire choice](../development/p5-scout-hold-fire-495.md) and [the full return volley](../development/p5-two-squads-495.md) intact.
+
+### Implementation
+
+- [x] As B, review and confirm any two or more eligible Scout rifles against A’s Scouts. Keep the full offer for validation. Omit unselected rifles from the command and verify one pool for each selected bearer in Core’s issued order, independent of click order. Keep single rifles, empty declarations, fresh inspections without history and other targets unavailable on this route.
+- [x] Verify both histories against the actual selection. Only the declared rifles can fire. Keep B’s private dice, A’s armour, allocations, automatic final selection, casualties, reserve, four Fixed missions and public points consistent. Leave the first replacement request unanswered. Otherwise verify the end of Shooting with no skipped units and stop at A’s next unanswered request. Omitted rifles cannot activate again.
+- [x] Test stale choices, substitutions, wrong ordering, invalid or repeated submissions, handoffs, refresh and ambiguous outcomes. Preserve earlier routes, including the all-eligible route and A’s five-rifle declaration.
+
+### Verification
+
+For packaged Windows playtests on this workstation, follow the [fixed slot and public network reminder](#windows-playtest-slot). Leave the inbound blocks enabled for loopback. If public inbound traffic is required, remind the owner before the test to review and temporarily disable the matching program blocks and afterward to restore them.
+
+**Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
+
+- [x] Obtain independent code and requirements reviews. Run Windows builds, offline checks, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-return-subset-495.md#dedicated-setup-tests). Distinguish actual subsets from full volleys. Record synthetic-only outcomes.
+- [x] **P5-RETURN-SUBSET495-V1 — First rifle group.** [Deploy the Scouts first](../development/p5-return-subset-495.md#p5-return-subset495-v1--first-rifle-group). Choose first groups and first defenders, then the last for a second assignment. Use A’s five rifles, select Deep Strike, hold B’s Scouts and decline A’s Overwatch. As B select the last eligible rifle then the first. Check review requires at least two, cancel, refresh, rebuild and confirm once. Check both histories for exactly those bearers. Resolve the first group and the automatic last rifle if available. Verify private rolls, wounds, both screens and the unanswered stop.
+- [x] **P5-RETURN-SUBSET495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-return-subset-495.md#p5-return-subset495-v2--last-rifle-group). Choose last groups and last defenders, then the first for a second assignment. As B pick the first, third and last eligible rifles. With only three eligible, pick the first and last. Hand off during review, verify A cannot see or submit the draft and require B to rebuild. Confirm once. Verify both histories after each selected rifle and the automatic final rifle if available. Check privacy and the read-only stop, including any interruption.
+
+Codex uses public player commands through A’s declaration and starts the history verifier before selecting any group. Each [packaged check](../development/p5-return-subset-495.md) opens with five unanswered groups on a separate host. Keep the same client through the attack, handoffs and B’s decisions. Verify both histories after every rifle and subsequent action. During setup, check refresh and handoff on A’s first hit and hand off at each change of player. Repeat the full privacy and refresh checks for B’s Shooting decisions. Both graphical checks block this PR. Run one window at a time for up to 45 minutes. Record tester, UTC, source, version, outcomes, cleanup and private evidence. No owner retest is required. Windows x64 on Core 49.5.0 with two Fixed players. Single rifles, B holding fire, other targets, A choosing a subset, paid reactions, continuing past the partial volley and native Linux testing remain open.
+
+### Windows verification
+
+[PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240) uses runtime `582dedaabee88e4f530506a985ae9b7325124f52` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. In both Fixed games A moved five Scouts, held the other two units and fired all five rifles after B declined Fire Overwatch. A then chose Normal Shooting for Deep Strike. Core completed the phase with no targets for that unit and no skipped shooters. B held the surviving Scouts and chose Normal Shooting after A declined Fire Overwatch. Both players kept their own dice for free and handled the defending Scout assignments Core issued. The Scouts-first game used the first displayed groups and the Deep Strike-first game used the last. Core automatically selected the final rifle of each volley.
+
+With Scouts deployed first, B fired two of four eligible rifles. Core resolved four return attacks. Each army lost one Scout, leaving 11 models on the board. With Deep Strike deployed first, B fired three of five eligible rifles. Core resolved six return attacks and all 13 models stayed at full health. Both games reached A’s unanswered round-two Movement request with 3 CP each. Neither reached target replacement. Interruption coverage here is synthetic. Both games retained one vehicle in reserve and 0 VP each.
+
+Codex verified [all 2646 automated checks and both independent reviews](evidence/2026-12-26-p5returnsubset495-native.json) on 2026-12-26 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,020,985,606 bytes. The executable SHA-256 is `8961b4e8ca3a81306971d9f502933848c852ad4f4f19d298236adce3d7fe43ab`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-return-subset-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+On this workstation use the [permanent playtest slot](#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific path for package checks and evidence.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5returnsubset495-outside-copy.json').Path
+$build = '582dedaabee88e4f530506a985ae9b7325124f52'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '8961b4e8ca3a81306971d9f502933848c852ad4f4f19d298236adce3d7fe43ab') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+[P5-RETURN-SUBSET495-V1 and P5-RETURN-SUBSET495-V2 passed](evidence/2026-12-27-p5returnsubset495-visible.json) using Computer Use from 2026-12-27 05:33:13 to 2026-12-27 06:25:18 UTC. Codex launched the Windows x64 copy built from `582deda` at checkpoint `cc94959` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed the passes, direct Scout move, holds, free Overwatch decline and five-rifle declaration using 15 public player commands. The package opened as A with five rifle groups remaining. Both player histories passed verification.
+
+**V1.** A took the first group four times. B allocated the first save to the first defender. Core allocated the second and removed that Scout. Four healthy B Scouts held, A declined Overwatch and B selected the last then first of four rifles. Review stayed disabled at one. Cancel and refresh cleared the draft without a submission. B rebuilt it and confirmed once. The first displayed group’s hit six survived refresh and handoff privately. Both hits were six with distinct prompts. A assigned the first save to the first Scout at (1, 37.2). Core picked the remaining rifle and handled the second save automatically. The inspector showed one wound left on that same Scout. No A casualties, no extra activation or skipped unit. Both views stopped at A’s unanswered round-two Movement choice with 3 CP and 0 VP each.
+
+**V2.** A chose the last group four times. B chose the last available defender twice. Core assigned three saves automatically. B lost Scout 005 and the inspector showed one wound left on Scout 004 at (2.8, 17). Four Scouts held and A declined Overwatch. B selected rifles 1, 3 and 4, including the wounded bearer. A could neither see nor submit the draft. Handoff cleared it and refresh confirmed no submission. B rebuilt it and confirmed once. Only those three groups appeared. The last displayed group’s hit two survived refresh and handoff privately. B chose the last group again and Core picked the final rifle. Six hit rolls (2, 2, 5, 2, 2, 2) and a wound roll of 3 led to no saves or casualties for A. No interruption, extra activation or skipped unit. Both views stopped at A’s unanswered round-two Movement choice with 3 CP and 0 VP each.
+
+Three prior V1 windows expired before the game session opened at a Windows Security prompt. The supervisor closed each game at 45 minutes and the dedicated servers stopped normally. Five initial captures and all three failure records are excluded from acceptance. For the completed checks Codex verified the full package in the fixed test folder before launch. The versioned copy remains available for reproduction. The two completed games, launchers and hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 322 screenshots. No owner retest is required.
 
 ## P5-SCOUT-HOLD495 — Let A review and confirm a decision to hold fire
 
@@ -8699,6 +8759,27 @@ Verification:
 - [x] Obtain independent CODE and separate requirements reviews, publish results/limits and close this finite PR scope. Fresh CODE and separate REQ both passed at `a31f64f5247c382a74ffd89ad45d4094308956de` after the preparation-job repair and exact roster-producer supplement. The [review record](evidence/2026-10-24-p1c-source-reviews.json) retains both rounds. The full repaired preparation recipe also passed from exact copied scripts in a short isolated root; its deeper Git path-limit failure remains recorded.
 
 **P1c is complete within this finite boundary; PR #6 merged normally as `dbe186ff99a5369fd8e8dcf0b82ddd0b1f1bcfbd`**, after exact-head MERGEABLE/CLEAN inspection with no remote CI checks/formal GitHub reviews reported. Stop implementation scope here. The native build uses cc494c3, final preparation/source review uses a31f64f, and subsequent commits publish documentation/evidence with unchanged runtime inputs. No new rendered44.5, Linux, full-battle or roster-editor claim is made. The next implementation slice is the thin P2 public session/decision shell in a separate branch/PR.
+
+## Windows playtest slot
+
+**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
+
+**Firewall program path**
+
+```text
+C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe
+```
+
+With the game closed, stage the complete verified Windows package in `C:\SWDev\warhammer\.local\manual-client\current\Windows`. Use the workstation's `.local\manual-client\tools\Publish-CurrentClient.ps1` with the exact build receipt and runtime commit. See the adjacent `README.md` for the local commands. Before every launch, run the publisher with the same inputs and `-VerifyOnly`. Check the returned path and executable SHA-256 against the intended build. Pass that nested binary to `scripts/Start-Client.ps1` with the milestone's Core version and mode. If the build differs, stage the required version in this slot before proceeding. Never launch a versioned copy as a fallback on this machine.
+
+**Public network reminder.** Local Core play uses loopback. Leave the Public-profile inbound TCP and UDP block rules enabled for this executable. Before any test requiring **inbound traffic on a Public network**, remind the owner to review and temporarily disable the matching program blocks for the required protocols, if permitted. Keep Windows Firewall enabled. An explicit block overrides a conflicting allow rule. Disabling a block alone does not grant access. See [Microsoft's rule precedence guidance](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules#rule-precedence-for-inbound-and-outbound-rules).
+
+For a milestone that needs public inbound traffic, copy both checks into its verification criteria and PR. They apply only to that public test. They do not block loopback tests.
+
+- [ ] **Before the public test**, remind the owner to review and temporarily disable only the matching Public inbound program blocks for `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe` if permitted. Record the original rule state and any changes. Confirm the required protocol, peers and ports are permitted before testing.
+- [ ] **After the public test**, including cancellation or failure, remind the owner to restore the original rules. Confirm the Public inbound TCP and UDP blocks are enabled again before returning to local play.
+
+On 2026-12-26 UTC the first launch from this slot began at 23:45:59. Windows logged two rule additions at 23:46:02 (event 2097). Both program blocks were enabled in the persistent and active policy stores on 2026-12-27. On the next authorized launch, record whether the prompt recurs. If it does, leave the decision to the desktop user and keep the graphical check pending. For local play the user can select **Cancel** and leave the client open.
 
 ## Outstanding visible and human verification
 
