@@ -252,13 +252,15 @@ Use a fresh Core 49.5.0 host per run. Keep session IDs private. Never paste them
 
 **Deployment.** For the timed runs, use the [dedicated Editor block](#dedicated-setup-tests) in terminal 1. Replace the test name with `Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495` for V1 or `Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495` for V2. Add `$null = Read-Host 'Press Enter after closing the client and checking host health'` immediately after `$result | Select-Object succeeded, failed, notRun` inside the `try` block. This block starts its own server, checks placement refusal, replay and correction, and completes deployment through step 7. A’s first redeployment is still pending. Leave this terminal open.
 
-**Initial history receipt for both layouts.** Before **any** action in step 8, use the terminal 3 block under V2 containing `--prepare-pair-range` exactly once. Supply the private game ID at the hidden prompt. The ID is available in the dedicated host’s access log at `$record.stderr`, or under Session when playing manually. This reads both deployed boards. It submits no passes or moves. Keep that PowerShell terminal and its `$receipt` for this game only.
+**Initial history receipt for both layouts.** Before **any** action in step 8, use the terminal 3 block under V2 containing `--prepare-pair-range` exactly once. Supply the private Session ID including the `session-` prefix at the hidden prompt. The Session ID is available in the dedicated host’s access log at `$record.stderr`, or under Session when playing manually. This reads both deployed boards. It submits no passes or moves. Keep that PowerShell terminal and its `$receipt` for this game only.
 
 **Timed run.** With this receipt saved, Codex uses a workstation helper to send 15 public commands for steps 8–21, ending at A’s five pending rifle groups. Verify both histories. Only then launch the package in terminal 2 and open the existing game as A. Inspect both views and the result of step 21. Continue at step 22. Start the matching terminal 3 history verifier before selecting a group and keep it running through both volleys. Do not replay the prepared commands.
 
 **Interactive reproduction.** To reproduce with the same Editor deployment, open the package as A at step 7 before the first pass. Capture the initial receipt as above, then play steps 8–21 yourself in the same client. Alternatively, use the [separate server](#separate-server) in terminal 1 and create the game in the package from step 1. Follow V1 or the alternate V2 order through step 7, capture the receipt, then play the remaining steps. Both interactive routes use the numbered controls below without the local preparation helper.
 
 After the final history check, close the package normally, check Attach health in terminal 3 and press Enter in terminal 1 to stop the host. Managed startup is tested separately.
+
+[Automated checks](../plans/evidence/2026-12-27-p5returnone495-native.json) and [P5-RETURN-ONE495-V1 and V2](../plans/evidence/2026-12-27-p5returnone495-visible.json) passed. Reproduction is optional.
 
 ## P5-RETURN-ONE495-V1 — First rifle group
 
@@ -348,7 +350,7 @@ With a fresh 49.5.0 server ready in terminal 1, launch the package from terminal
 Use the [verified Windows launch command](#verified-windows-copy) for this run. Check that it identifies the intended build before opening the session.
 
 1. Repeat steps 1–4 in a fresh game. Keep A’s vehicle in Strategic Reserves. This time select Deep Strike first. Enter its three poses from the first table, review and confirm. Check eight placed and six unplaced.
-2. Refresh A and choose the remaining Scouts. Repeat steps 6–7 with all five A Scout poses in the first table. With A’s redeployment still pending, find the game ID under Session. In a fresh PowerShell 7 terminal 3 check both player views. Enter the ID privately at the hidden prompt. Keep this shell open.
+2. Refresh A and choose the remaining Scouts. Repeat steps 6–7 with all five A Scout poses in the first table. With A’s redeployment still pending, find the full Session ID under Session. In a fresh PowerShell 7 terminal 3 check both player views. Enter the ID privately at the hidden prompt. Keep this shell open.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
