@@ -220,7 +220,7 @@ def command(ctx, actor, revision, submission, request_id=None):
     require(fields(result, dict(schema_version="session-command-outcome-v47-contract",
                                 command_id=cid, operation=operation, outcome_code="command_committed",
                                 committed=True, accepted=True))
-            and meta["session_revision"] >= revision
+            and (meta["session_revision"] >= revision if actor == ADMIN else meta["session_revision"] > revision)
             and matches(result["checkpoint"], dict(
                 session_revision=meta["session_revision"], event_cursor=meta["event_cursor"],
                 viewer_player_id=meta["visibility"]["player_id"], visibility_role=meta["visibility"]["role"],

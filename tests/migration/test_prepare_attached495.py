@@ -313,6 +313,22 @@ class Attached495(unittest.TestCase):
         for private in ("private-response", SESSION):
             self.assertNotIn(private, str(failure.exception) + self.output.getvalue())
 
+    def test_unchanged_player_revision_stops_before_next_choice(self):
+        def repeat(*args, **kwargs):
+            result = self.write(*args, **kwargs)
+            if self.step == 1:
+                previous = self.before[0][0]["session_revision"]
+                result["session"]["session_revision"] = previous
+                result["checkpoint"]["session_revision"] = previous
+            return result
+
+        self.post.side_effect = repeat
+        with self.assertRaises(SystemExit):
+            probe.run(self.fresh)
+        self.assertEqual(self.post.call_count, 3)
+        self.assertEqual(len(self.reads), 2)
+        self.assertEqual(self.path.read_bytes(), b"")
+
     def test_malformed_command_acknowledgement_does_not_advance(self):
         def malformed(*args, **kwargs):
             result = self.write(*args, **kwargs)

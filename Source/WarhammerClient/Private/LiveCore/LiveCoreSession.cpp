@@ -10265,7 +10265,8 @@ FString LiveCoreAttached495::ProjectionHash(const TSharedPtr<FJsonObject>& View)
     auto Contents = MakeShared<FJsonObject>();
     for (const auto& Pair : View->Values)
     {
-        if (!Exact(Pair.Key, TEXT("projection_state_hash"))) { Contents->SetField(Pair.Key, Pair.Value); }
+        const FStringView Key(*Pair.Key, Pair.Key.Len());
+        if (!Key.Equals(TEXT("projection_state_hash"), ESearchCase::CaseSensitive)) { Contents->SetField(Key, Pair.Value); }
     }
     SortOfferKeys(MakeShared<FJsonValueObject>(Contents));
     const FString Encoded = Json(Contents);
