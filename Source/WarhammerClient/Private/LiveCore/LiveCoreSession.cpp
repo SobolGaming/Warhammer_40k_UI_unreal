@@ -374,6 +374,12 @@ struct FLiveCoreScoutCheckpoint
     // A reduced inventory also follows an automatic no-attack activation.
     // Only the completed fifth rifle can authorize B's later selection.
     bool bVerifiedVolley = false;
+    bool CanEndOpeningSubset() const
+    {
+        return bVolleyComplete && !bVerifiedVolley && ScoutStop == LiveCoreProtocol::EScoutStop::None &&
+            OpeningSubsetCount > 0 && OpeningSubsetCount < 5 && SubsetRifle &&
+            SubsetRifle->Declared == OpeningSubsetCount && SubsetRifle->Bearers.Num() == 1;
+    }
     EScoutReturnPath ReturnPath = EScoutReturnPath::None;
     // Only A's verified skip of the last shooter permits further choices.
     // The other activation route still stops after the first casualty.
@@ -15907,7 +15913,7 @@ static bool FixedShooting(const FObject& View, const FObject& Models, const FObj
     if (!Exact(Completion.Id, CompleteShooting) || Delivery->SkippedUnits.Num() != Units ||
         !SameInventory(Completion.SkippedShootingUnitIds, Delivery->SkippedUnits)) { return false; }
     // Fixed Cleanse stops here on 49.5.0. Verify the same inventory without publishing a command.
-    const bool bActing = !Delivery->OpeningSubsetCount && (!Delivery->bAfterScoutShooting || bVerifiedDecline) &&
+    const bool bActing = (!Delivery->OpeningSubsetCount || bRemaining) && (!Delivery->bAfterScoutShooting || bVerifiedDecline) &&
         (bPair || Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDownForA) &&
         Exact(State.ViewerPlayerId, Actor);
     State.RequestId = Delivery->RequestId;
@@ -18566,12 +18572,13 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
         Delivery->OpeningSubsetCount = Checkpoint->OpeningSubsetCount;
         if (Checkpoint->bVolleyComplete)
         {
-            if (!Checkpoint->SubsetRifle || Checkpoint->SubsetRifle->Bearers.Num() != 1 ||
+            if (!Checkpoint->CanEndOpeningSubset() ||
                 !IsString(Request, TEXT("decision_type"), FirstShooting) || Options.Num() != 2 ||
                 (Checkpoint->ReturnView && Checkpoint->ReturnView->Requests.Contains(Delivery->RequestId))) { return false; }
             State.OpeningScoutPrompt = Delivery->OpeningSubsetCount == 1 ? TEXT("Player A fired one Scout rifle.") :
                 FString::Printf(TEXT("Player A fired %d Scout rifles."), Delivery->OpeningSubsetCount);
-            State.OpeningScoutPrompt += ScoutDamagePrompt(State) + TEXT(" Deep Strike or End Shooting is unanswered. This view is read-only.");
+            State.OpeningScoutPrompt += ScoutDamagePrompt(State) + (Exact(State.ViewerPlayerId, TEXT("player-a")) ?
+                TEXT(" End Shooting skips only Deep Strike.") : TEXT(" Hand off to Player A to end Shooting and skip only Deep Strike."));
         }
         else if (!bGroups && !bScoutRoll && !bAllocation && !bTargetReplacement) { return false; }
     }
@@ -19613,7 +19620,8 @@ static bool CurrentShooting(const FLiveCoreState& State, const FLiveCoreScoutDel
     }
     if (bRemaining)
     {
-        if (!State.HasOpeningScoutEnd() || !Exact(State.RequestType, FirstShooting) || State.Options.Num() != 2 ||
+        if (!State.HasOpeningScoutEnd() || !Exact(State.RequestType, FirstShooting) ||
+            State.Options.Num() != (Delivery.OpeningSubsetCount ? 1 : 2) ||
             Delivery.SkippedUnits.Num() != 1 || !Exact(Delivery.SkippedUnits[0], Deep)) { return false; }
         if (Delivery.EndsShooting())
         {
@@ -20107,14 +20115,15 @@ static bool MatchesReturnSuccessor(const FLiveCoreScoutCheckpoint& Expected, con
 }
 
 // FixedShooting verified the Deep Strike and completion rows and the
-// singleton skipped-unit list. Both viewers stop after a partial volley.
+// singleton skipped-unit list. A partial volley exposes only completion to A.
 static bool AfterLastRifle(const FLiveCoreState& State, bool bSubset = false)
 {
     if (!State.BattleTurn || !Exact(State.BattleTurn->ActorId, TEXT("player-a")) || State.HasOpeningScoutDie() ||
         State.OpeningScoutAttack || State.OpeningScoutGroupCount || State.WeaponGroups || State.Shooting) { return false; }
-    return Exact(State.ViewerPlayerId, TEXT("player-a")) && !bSubset ?
+    return Exact(State.ViewerPlayerId, TEXT("player-a")) ?
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.HasOpeningScoutEnd() &&
-            State.HasAvailableOption(Deep) && State.HasAvailableOption(CompleteShooting) && Exact(State.RequestType, FirstShooting) :
+            (bSubset ? State.Options.Num() == 1 : State.HasAvailableOption(Deep)) &&
+            State.HasAvailableOption(CompleteShooting) && Exact(State.RequestType, FirstShooting) :
         State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending && !State.FixedShootingOffer &&
             State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
 }
@@ -20974,7 +20983,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (Scout->ReturnRifle && Candidate.OpeningScoutGroupCount == 1)
                 { Scout->ScoutStop = EScoutStop::ReturnLastB; }
                 if ((Opening495::ResolvingReturn(Scout->ScoutStop) || Scout->ScoutStop == EScoutStop::ReturnGroupsB ||
-                    (Scout->OpeningSubsetCount && !bRemaining)) &&
+                    (Scout->OpeningSubsetCount && !bRemaining && Scout->ScoutStop == EScoutStop::None)) &&
                     !Opening495::BindVolleyView(Object(P, TEXT("pending_decision")), *Scout, Candidate.OpeningScoutGroupCount == 1))
                 { OutError = TEXT("This player's Scout rifle or die identity changed."); return false; }
                 // A damaged inspection binds wounds for both players, but a
@@ -22142,7 +22151,9 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 if (Candidate.ScoutStop == EScoutStop::None ||
                     (Candidate.ScoutStop == EScoutStop::RoundTwoA) != Scout->bAfterScoutShooting)
                 { OutError = TEXT("The last shooting choice did not identify the next Scout decision."); return false; }
-                if (Candidate.ScoutStop == EScoutStop::MovementB) { Candidate.ScoutStop = EScoutStop::SelectScoutsB; }
+                // After a partial volley even a direct Movement request is inspection only.
+                if (Candidate.ScoutStop == EScoutStop::MovementB && !Scout->OpeningSubsetCount)
+                { Candidate.ScoutStop = EScoutStop::SelectScoutsB; }
                 if (Candidate.ScoutStop == EScoutStop::RoundTwoA) { Candidate.ScoutStop = EScoutStop::SelectScoutsA; }
             }
             else if (const auto* Step = Opening495::ScoutRoundTwo(Scout->RoundTwoStep))
@@ -23253,7 +23264,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     LiveCoreProtocol::Opening495::MovementAction);
             // A waiting viewer can miss several choices. A changed public
             // checkpoint is required before relaxing their exact revision pin.
-            const bool bSubsetAdvance = Next && Next->OpeningSubsetCount && Next->SubsetRifle &&
+            const bool bSubsetAdvance = Next && Next->OpeningSubsetCount &&
+                (Next->SubsetRifle || Next->ScoutStop != EStop::None) &&
                 !Prior->WaitingFinishStep.IsEmpty() && !Next->PublicFixedStep.IsEmpty() &&
                 !Exact(Prior->WaitingFinishStep, Next->PublicFixedStep);
             const bool bScoutAdvance = Next && Metadata.Revision > Prior->Revision &&
@@ -23894,6 +23906,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
         }
         if (HasOpeningScoutEnd())
         {
+            if (Options.Num() == 1) { return FLiveCoreActionPrompt{TEXT("Shooting"), *OpeningScoutPrompt}; }
             return FLiveCoreActionPrompt{TEXT("Shooting"),
                 TEXT("Select Deep Strike to choose a shooting type, or end Shooting and skip it.")};
         }
@@ -24216,10 +24229,12 @@ const FLiveCoreResolveTargets* FLiveCoreState::CurrentResolveTargets() const
 
 bool FLiveCoreState::HasOpeningScoutEnd() const
 {
-    return FixedShootingOffer && FixedShootingOffer->Options.Num() == 2 && FixedShootingOffer->Options[0].Scout &&
-        FixedShootingOffer->Options[0].Scout->Shooting == FLiveCoreScoutDelivery::EShooting::SelectDeep &&
-        FixedShootingOffer->Options[1].Scout &&
-        LiveCoreProtocol::Opening495::SkipsDeepOnly(*FixedShootingOffer->Options[1].Scout);
+    if (!FixedShootingOffer || FixedShootingOffer->Options.IsEmpty()) { return false; }
+    const auto& Rows = FixedShootingOffer->Options;
+    const auto& End = Rows.Last().Scout;
+    if (!End || !LiveCoreProtocol::Opening495::SkipsDeepOnly(*End)) { return false; }
+    return End->OpeningSubsetCount ? Rows.Num() == 1 : Rows.Num() == 2 && Rows[0].Scout &&
+        Rows[0].Scout->Shooting == FLiveCoreScoutDelivery::EShooting::SelectDeep;
 }
 
 bool FLiveCoreState::HasOpeningScoutEndB() const
@@ -24523,7 +24538,11 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
             auto Bound = MakeShared<FLiveCoreScoutDelivery>(*Command.Scout);
             const auto& Previous = AcceptedScout->Sent;
             if (Bound->OpeningSubsetCount != AcceptedScout->OpeningSubsetCount) { return; }
-            if (Bound->OpeningSubsetCount && (!Bound->Rifle || !Bound->Rifle->Subset || !AcceptedScout->ReturnView ||
+            if (Bound->OpeningSubsetCount && bLastShooter)
+            {
+                if (!AcceptedScout->CanEndOpeningSubset() || !LiveCoreProtocol::Opening495::SkipsDeepOnly(*Bound)) { return; }
+            }
+            else if (Bound->OpeningSubsetCount && (!Bound->Rifle || !Bound->Rifle->Subset || !AcceptedScout->ReturnView ||
                 !Exact(AcceptedScout->ReturnView->Latest, Bound->RequestId) ||
                 !Exact(AcceptedScout->ReturnView->Sequence, Bound->Rifle->Sequence) ||
                 Bound->Rifle->Subset->Declared != Bound->OpeningSubsetCount || Bound->Rifle->Pool != Bound->Rifle->Subset->Pool ||
@@ -25739,7 +25758,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         if (Retained.Scout->Movement == FLiveCoreScoutDelivery::EMovement::VehiclePlacement)
         { Retired.Add(Retained.Scout->SourceResultId); }
         if (!Retained.ScoutPoses.IsEmpty()) { PendingPlacementViews.Remove(ExpectedViewerPlayerId); }
-        const bool bVerifiedVolley = AcceptedScout && (AcceptedScout->bVolleyComplete || AcceptedScout->bVerifiedVolley);
+        const bool bVerifiedVolley = AcceptedScout && !AcceptedScout->OpeningSubsetCount &&
+            (AcceptedScout->bVolleyComplete || AcceptedScout->bVerifiedVolley);
         // A direct transition from Shooting to Movement keeps its existing
         // Overwatch controls. Only an intervening issued choice starts recovery.
         using EStop = LiveCoreProtocol::EScoutStop;
@@ -26045,7 +26065,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
                 Checkpoint.ScoutStop == LiveCoreProtocol::EScoutStop::Coherency ||
                 Checkpoint.ScoutStop == LiveCoreProtocol::EScoutStop::Bravery)) ||
                 LiveCoreProtocol::Opening495::ResolvingReturn(Checkpoint.ScoutStop) ||
-                (Checkpoint.OpeningSubsetCount && !Checkpoint.bVolleyComplete && Candidate.BattleTurn &&
+                (Checkpoint.OpeningSubsetCount && Checkpoint.ScoutStop == LiveCoreProtocol::EScoutStop::None && Candidate.BattleTurn &&
                     !Exact(Candidate.BattleTurn->ActorId, ExpectedViewerPlayerId)) ?
                 Checkpoint.PublicFixedStep : FString(), Checkpoint.ReturnSelection, Checkpoint.ReturnResult,
             Checkpoint.ReturnView, MoveTemp(Observed)});

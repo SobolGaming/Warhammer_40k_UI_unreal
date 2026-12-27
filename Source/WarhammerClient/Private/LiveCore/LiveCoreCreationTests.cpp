@@ -8944,13 +8944,13 @@ static bool OpeningSubsetReady(const FLiveCoreState& State, int32 Count, bool bB
             TEXT("Player A has %d rifle groups. Hand off to Player A to choose the first rifle."), Count);
 }
 
+enum class ESubsetRoute { Groups, Resolve, Interrupt, Miss, End, Refusal };
 static bool ResolveOpeningOne(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
-    const FLiveCoreShootingOffer& Offer, int32 Slot, bool bDefend, const Wire::FCommandEnvelope& Command,
-    const TArray<FOpenRequestAttempt>& Attempts);
+    const FLiveCoreShootingOffer& Offer, int32 Slot, ESubsetRoute Route, const Wire::FCommandEnvelope& Command,
+    TArray<FOpenRequestAttempt>& Attempts);
 
-enum class ESubsetRoute { Groups, Resolve, Interrupt, Miss };
 static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
-    const TArray<int32>& Slots, ESubsetRoute Route);
+    const TArray<int32>& Slots, ESubsetRoute Route, TArray<FOpenRequestAttempt>& Attempts);
 
 static bool ConfirmOpeningSubset(FAutomationTestBase& Test, const FControl& Control, const TArray<int32>& Slots,
     ESubsetRoute Route = ESubsetRoute::Groups)
@@ -8981,8 +8981,7 @@ static bool ConfirmOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
     if (Slots.Num() == 1)
     {
         Attempts.Reset();
-        const bool bPassed = ResolveOpeningOne(Test, Control, Client.Get(), *Offer, Slots[0],
-            Route == ESubsetRoute::Resolve, Command, Attempts);
+        const bool bPassed = ResolveOpeningOne(Test, Control, Client.Get(), *Offer, Slots[0], Route, Command, Attempts);
         Client->Shutdown();
         return bPassed;
     }
@@ -9059,7 +9058,7 @@ static bool ConfirmOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
     }
     if (!Test.TestFalse(TEXT("No stale or unbound group was submitted"),
         Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
-    const bool bPassed = Route == ESubsetRoute::Groups || ResolveOpeningSubset(Test, Control, Client.Get(), Slots, Route);
+    const bool bPassed = Route == ESubsetRoute::Groups || ResolveOpeningSubset(Test, Control, Client.Get(), Slots, Route, Attempts);
     Client->Shutdown();
     return bPassed;
 }
@@ -11986,13 +11985,12 @@ static bool LastHitReady(const FLiveCoreState& State, bool bB, const FLoopStep& 
                 TEXT("Submit now keeps this die for free. Command Re-roll costs 1 CP and is unavailable in this preview."));
 }
 
-static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, int32 Damage)
+static bool SubsetEndReady(const FLiveCoreState& State, bool bB, int32 Count, int32 Damage)
 {
     const auto Prompt = State.SetupPrompt(true, false);
     const int32 Lost = Damage / 2;
-    if (!NoActions(State) || State.WeaponGroups || State.OpeningButtonOffer() || State.HasOpeningScoutEnd() ||
+    if (State.WeaponGroups || State.Shooting || State.FixedMovementOffer || State.HasOpeningScoutEnd() == bB ||
         State.HasOpeningScoutDie() || State.OpeningScoutGroupCount || State.OpeningScoutAttack ||
-        State.DecisionPresentation != ELiveCoreDecisionPresentation::DeepShooterPending ||
         !State.Error.IsEmpty() || !State.BattleTurn || !State.OpeningChoices || !State.PublicPoints ||
         State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
         State.PublicPoints->VictoryA || State.PublicPoints->VictoryB ||
@@ -12003,7 +12001,8 @@ static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, 
         !Prompt || FString(Prompt->Title) != TEXT("Shooting") ||
         !FString(Prompt->Detail).StartsWith(Count == 1 ? TEXT("Player A fired one Scout rifle.") :
             FString::Printf(TEXT("Player A fired %d Scout rifles."), Count)) ||
-        !FString(Prompt->Detail).Contains(TEXT("Deep Strike or End Shooting is unanswered. This view is read-only.")) ||
+        !FString(Prompt->Detail).EndsWith(bB ? TEXT("Hand off to Player A to end Shooting and skip only Deep Strike.") :
+            TEXT("End Shooting skips only Deep Strike.")) ||
         FString(Prompt->Detail).Contains(TEXT("destroyed")) != (Lost > 0) ||
         FString(Prompt->Detail).Contains(TEXT("1 of 2 wounds left")) != (Damage % 2 == 1)) { return false; }
     for (int32 I = 1; I <= 5; ++I)
@@ -12014,15 +12013,29 @@ static bool SubsetVolleyStop(const FLiveCoreState& State, bool bB, int32 Count, 
             !Model || !Model->Wounds || Model->Wounds->Starting != 2 ||
                 Model->Wounds->Remaining != (I == Lost + 1 && Damage % 2 ? 1 : 2)) { return false; }
     }
-    return true;
+    if (bB)
+    {
+        return NoActions(State) && !State.OpeningButtonOffer() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::DeepShooterPending;
+    }
+    return State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.OpeningButtonOffer() == State.FixedShootingOffer && State.RequestType == TEXT("select_shooting_unit") &&
+        State.Options.Num() == 1 && State.HasAvailableOption(EndShooting) && !State.HasAvailableOption(MoveDeep) &&
+        !State.Options[0].OfferedUnit && State.Options[0].SkippedShootingUnitIds == TArray<FString>{MoveDeep} &&
+        State.FiniteOptionLabel(0) == FString(TEXT("End Shooting and skip 1 unit\n")) + MoveDeep &&
+        Warhammer::LiveCore::FocusMembers(State, 0).IsEmpty();
 }
 
+static bool CheckPartialEnd(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    int32 Count, const FLoopStep& EndA, ESubsetRoute Route, TArray<FOpenRequestAttempt>& Attempts);
+
 static bool ResolveOpeningOne(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
-    const FLiveCoreShootingOffer& Offer, int32 Slot, bool bDefend, const Wire::FCommandEnvelope& Command,
-    const TArray<FOpenRequestAttempt>& Attempts)
+    const FLiveCoreShootingOffer& Offer, int32 Slot, ESubsetRoute Route, const Wire::FCommandEnvelope& Command,
+    TArray<FOpenRequestAttempt>& Attempts)
 {
     using K = ELoopStep;
     const auto& State = Client.GetState();
+    const bool bDefend = Route == ESubsetRoute::Resolve || Route == ESubsetRoute::Refusal;
     const int32 Face = bDefend ? 6 : 1;
     const FLoopStep First{K::Hit, 140, 0, 0, 1, Face};
     const auto Body = Access::PendingBody(Client);
@@ -12097,20 +12110,26 @@ static bool ResolveOpeningOne(FAutomationTestBase& Test, const FControl& Control
             FollowLoop(Test, Control, Client, TEXT("army-beta:scout-redeploy-unit:1"), EndB,
                 {FLoopStep{K::Finished, 160, 3}.View(Test, Control, true)}, true))) { return false; }
     }
-    else if (!FollowLoop(Test, Control, Client, KeepHit, EndA, {FLoopStep{K::Finished, 220, 1}.View(Test, Control, false)}) ||
-        !SubsetVolleyStop(State, false, 1, 0) || !LoopHandoff(Test, Control, Client, true, EndB)) { return false; }
-    if (!SubsetVolleyStop(State, true, 1, Damage) || !LoopHandoff(Test, Control, Client, false, EndA, {}, !bDefend) ||
-        !SubsetVolleyStop(State, false, 1, Damage)) { return false; }
+    else
+    {
+        if (!FollowLoop(Test, Control, Client, KeepHit, EndA, {FLoopStep{K::Finished, 220, 1}.View(Test, Control, false)}) ||
+            !SubsetEndReady(State, false, 1, 0)) { return false; }
+        if (Route == ESubsetRoute::End) { return CheckPartialEnd(Test, Control, Client, 1, EndA, Route, Attempts); }
+        if (!LoopHandoff(Test, Control, Client, true, EndB)) { return false; }
+    }
+    if (!SubsetEndReady(State, true, 1, Damage) || !LoopHandoff(Test, Control, Client, false, EndA, {}, !bDefend) ||
+        !SubsetEndReady(State, false, 1, Damage)) { return false; }
+    if (Route == ESubsetRoute::Refusal) { return CheckPartialEnd(Test, Control, Client, 1, EndA, Route, Attempts); }
     Client.SubmitOption(MoveDeep, Stale);
     Client.SubmitOption(EndShooting);
-    return Test.TestTrue(TEXT("A cannot continue after a singleton opening volley"), Client.CanRefresh() &&
-        LoopHandoff(Test, Control, Client, true, EndB, {}, true) && SubsetVolleyStop(State, true, 1, Damage));
+    return Test.TestTrue(TEXT("A needs the current offer to end Shooting and B has no action"), Client.CanRefresh() &&
+        LoopHandoff(Test, Control, Client, true, EndB, {}, true) && SubsetEndReady(State, true, 1, Damage));
 }
 
 // A compact pool number can identify the fourth or fifth offered copy.
 // B sees distinct weapon, request, group, sequence and physical die IDs.
 static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
-    const TArray<int32>& Slots, ESubsetRoute Route)
+    const TArray<int32>& Slots, ESubsetRoute Route, TArray<FOpenRequestAttempt>& Attempts)
 {
     using K = ELoopStep;
     const auto& State = Client.GetState();
@@ -12248,7 +12267,7 @@ static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
     {
         if (!FollowLoop(Test, Control, Client, KeepHit, EndA,
                 {FLoopStep{K::Finished, 380, 0}.View(Test, Control, false)}, true) ||
-            !SubsetVolleyStop(State, false, Count, Total) || !LoopHandoff(Test, Control, Client, true, EndB))
+            !SubsetEndReady(State, false, Count, Total) || !LoopHandoff(Test, Control, Client, true, EndB))
         { return false; }
     }
     else
@@ -12260,14 +12279,16 @@ static bool ResolveOpeningSubset(FAutomationTestBase& Test, const FControl& Cont
             !FollowLoop(Test, Control, Client, bBoth ? TEXT("army-beta:scout-redeploy-unit:2") : KeepHit, EndB,
                 {FLoopStep{K::Finished, 240, Count * 2 + 1}.View(Test, Control, true)}, true)) { return false; }
     }
-    if (!SubsetVolleyStop(State, true, Count, Total) || !LoopHandoff(Test, Control, Client, false, EndA,
+    if (!SubsetEndReady(State, true, Count, Total) || !LoopHandoff(Test, Control, Client, false, EndA,
             {FLoopStep{K::Finished, 380, Total + 1}.View(Test, Control, false)}, Count == 2) ||
-        !SubsetVolleyStop(State, false, Count, Total)) { return false; }
+        !SubsetEndReady(State, false, Count, Total)) { return false; }
+    if (Route == ESubsetRoute::End || Route == ESubsetRoute::Refusal)
+    { return CheckPartialEnd(Test, Control, Client, Count, EndA, Route, Attempts); }
     Client.SubmitOption(MoveDeep, Stale);
     Client.SubmitOption(TEXT("complete_shooting_phase"));
-    return Test.TestTrue(TEXT("Neither player can continue past the unanswered Deep Strike or End Shooting choice"),
+    return Test.TestTrue(TEXT("The old group offer cannot choose Deep Strike and an unbound End has no effect"),
         Client.CanRefresh() && LoopHandoff(Test, Control, Client, true, EndB, {}, true) &&
-        SubsetVolleyStop(State, true, Count, Total));
+        SubsetEndReady(State, true, Count, Total));
 }
 }
 
@@ -13093,6 +13114,7 @@ struct FScoutEnd
     bool bKeepThirdWounded = false;
     TOptional<bool> Shock = {};
     int32 AlphaDamage = 0, ReturnStartA = 0, ReturnStartB = 0;
+    bool bAfterPartial = false;
     int32 Removed() const { return Damage / 2 + AlphaDamage / 2; }
     bool Fight() const { return Stop == EView::ScoutCoherencyPending; }
     bool Bravery() const { return Stop == EView::ScoutBraveryPending; }
@@ -13484,7 +13506,7 @@ struct FScoutEnd
                 FString(Prompt->Title) == TEXT("Fire Overwatch") &&
                 FString(Prompt->Detail) == TEXT("Player A's Fire Overwatch decision is unanswered.");
         }
-        if (MovesB())
+        if (MovesB() && !bAfterPartial)
         {
             if (!bB)
             {
@@ -13519,6 +13541,142 @@ struct FScoutEnd
                 TEXT("Player B's round one Movement choice is unanswered."));
     }
 };
+
+static bool CheckPartialEnd(FAutomationTestBase& Test, const FControl& Control, FLiveCoreSession& Client,
+    int32 Count, const FLoopStep& EndA, ESubsetRoute Route, TArray<FOpenRequestAttempt>& Attempts)
+{
+    using V = ELiveCoreDecisionPresentation;
+    auto& State = Access::MutableState(Client);
+    const auto Request = EndA.Id(false);
+    const auto Stale = State.OpeningButtonOffer();
+    const auto Body = EndA.View(Test, Control, false);
+    Client.Refresh();
+    for (const auto& Bad : {Body.Replace(TEXT("skipped_unit_ids"), TEXT("missing")),
+        Body.Replace(EndShooting, TEXT("end_phase")), Body.Replace(*Request, APlace)})
+    {
+        if (!Test.TestTrue(TEXT("Invalid skip, option or request cannot restore the End button"),
+            Bad != Body && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+            NoActions(State) && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.Refresh();
+    }
+    if (!Access::Respond(Client, 200, Body) || !SubsetEndReady(State, false, Count, EndA.Damage) ||
+        State.RequestId != Request || State.OpeningButtonOffer() == Stale) { return false; }
+    const auto Offer = State.OpeningButtonOffer();
+    Attempts.Reset();
+    Client.SubmitOption(EndShooting, Stale);
+    Client.SubmitOption(EndShooting);
+    for (const auto* Other : {MoveDeep, MoveScouts, SecondRifle, KeepHit, TEXT("normal")})
+    { Client.SubmitOption(Other, Offer); }
+    State.Options[0].SkippedShootingUnitIds.Add(MoveScouts);
+    Client.SubmitOption(EndShooting, Offer);
+    State.Options[0].SkippedShootingUnitIds.Pop();
+    if (!Test.TestTrue(TEXT("No stale, unbound, extra shooter or altered skip can dispatch"), Attempts.IsEmpty()))
+    { return false; }
+    if (Route == ESubsetRoute::Refusal)
+    { return CheckOpeningRefusal(Test, Client, Control, Attempts, false, EndA.Revision, EndShooting, TEXT("Shooting")); }
+
+    const int32 Before = State.AcceptedActionCount;
+    Client.SubmitOption(EndShooting, Offer);
+    Client.SubmitOption(EndShooting, Offer);
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    const auto Original = Access::PendingBody(Client);
+    if (!Test.TestTrue(TEXT("One finite command skips only Deep Strike under A's current authority"),
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && NoActions(State) &&
+        Access::UsesPlayerACredential(Client) && Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+        Original.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, EndA.Revision, Request, EndShooting),
+            ESearchCase::CaseSensitive))) { return false; }
+    FScoutEnd Next{EndA.Damage, Count >= 3 ? V::ScoutCoherencyPending : V::ScoutMovementPending};
+    Next.bAfterPartial = true;
+    const auto Receipt = Next.Status(Control, false, Command.CommandId);
+    const auto Alias = Next.Step(false).Id(false);
+    if (Count == 2 || Count == 4)
+    {
+        for (const auto& Bad : {FString(), Receipt.Replace(*Alias, *Request),
+            Receipt.Replace(Next.Decision(), ShotDecision(EScoutShot::Groups)),
+            SetupReceipt(Control, Command.CommandId, false, Next.Step(false).Revision,
+                TEXT("player-a"), TEXT("player-a"), Next.Decision(), *Alias)})
+        {
+            Attempts.Reset();
+            if (!Test.TestTrue(TEXT("A lost, stale or wrong successor keeps the original command locked"),
+                Bad != Receipt && Access::Respond(Client, Bad.IsEmpty() ? 0 : 200, Bad) && State.bUnknown &&
+                State.bCanReconcile && !Client.CanRefresh() && !Client.CanBeginPlayerHandoff() && NoActions(State) &&
+                State.AcceptedActionCount == Before && Attempts.IsEmpty())) { return false; }
+            Client.SubmitOption(EndShooting, Offer);
+            Client.ReconcileUnknown();
+            if (Attempts.Num() != 1 || !Access::UsesPlayerACredential(Client) ||
+                !Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive)) { return false; }
+        }
+    }
+    Attempts.Reset();
+    if (!Test.TestTrue(TEXT("The completion receipt retires A's request and fetches the next view"),
+        Access::Respond(Client, 200, Receipt) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+        State.AcceptedActionCount == Before + 1 && Access::RetiredForCurrentViewer(Client, Request) && NoActions(State)))
+    { return false; }
+    auto Different = Next;
+    Different.Damage ^= 1;
+    const auto View = Next.Projection(Test, Control, false);
+    for (const auto& Bad : {View.Replace(*Alias, *Request), Different.Projection(Test, Control, false),
+        View.Replace(TEXT("command_phase_start"), TEXT("wrong_grant"))})
+    {
+        if (!Test.TestTrue(TEXT("A completed skip cannot change the wound record, points or next request"),
+            !Bad.IsEmpty() && Bad != View && Access::Respond(Client, 200, Bad) && !State.Error.IsEmpty() &&
+            NoActions(State) && !Client.CanBeginPlayerHandoff())) { return false; }
+        Client.Refresh();
+    }
+    if (!Access::Respond(Client, 200, View) || !Next.Matches(State, false)) { return false; }
+    for (const bool bB : {true, false})
+    {
+        Client.Refresh();
+        if (!Access::Respond(Client, 200, Next.Projection(Test, Control, !bB)) || !Next.Matches(State, !bB) ||
+            !Client.BeginPlayerHandoff() || !NoActions(State) || !State.Models.IsEmpty() || !State.OpeningScoutPrompt.IsEmpty())
+        { return false; }
+        Client.ContinuePlayerHandoff();
+        if (bB)
+        {
+            if (!Test.TestTrue(TEXT("B must see the same survivors and wounds, even on first inspection"),
+                Access::Respond(Client, 200, Next.Status(Control, true)) &&
+                Access::Respond(Client, 200, Different.Projection(Test, Control, true)) &&
+                !State.Error.IsEmpty() && State.bHandoffPending && NoActions(State))) { return false; }
+            Client.ContinuePlayerHandoff();
+        }
+        if (!Test.TestTrue(TEXT("The next decision stays read-only in each viewer's projection"),
+            Access::Respond(Client, 200, Next.Status(Control, bB)) &&
+            Access::Respond(Client, 200, Next.Projection(Test, Control, bB)) &&
+            Next.Matches(State, bB) && !State.OpeningButtonOffer() && !State.HasOpeningScoutMovement())) { return false; }
+        Client.SubmitOption(EndShooting, Offer);
+        Client.SubmitOption(BetaScouts);
+        Client.SubmitOption(TEXT("army-beta:scout-redeploy-unit:2"));
+    }
+    return Test.TestFalse(TEXT("No mutation after the accepted End"),
+        Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutPartialEnd495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutPartialEnd495", CreationFlags)
+bool FLiveCoreScoutPartialEnd495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    return ConfirmOpeningSubset(*this, Control, {1}, ESubsetRoute::End) &&
+        ConfirmOpeningSubset(*this, Control, {1, 4}, ESubsetRoute::End) &&
+        ConfirmOpeningSubset(*this, Control, {1, 2, 4}, ESubsetRoute::End) &&
+        ConfirmOpeningSubset(*this, Control, {1, 2, 3, 4}, ESubsetRoute::End);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutPartialEndRefusal495Test,
+    "Warhammer.LiveCore.Unit.Profile.ScoutPartialEndRefusal495", CreationFlags)
+bool FLiveCoreScoutPartialEndRefusal495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    return ConfirmOpeningSubset(*this, Control, {4}, ESubsetRoute::Refusal) &&
+        ConfirmOpeningSubset(*this, Control, {1, 2, 3, 4}, ESubsetRoute::Refusal);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutEnd495Test,
