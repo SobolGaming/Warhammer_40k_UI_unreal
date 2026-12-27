@@ -18,9 +18,14 @@ constexpr auto PlayerA = TEXT("player-a");
 constexpr auto PlayerB = TEXT("player-b");
 constexpr auto DecisionType = TEXT("submit_deployment_placement");
 constexpr auto SequencingType = TEXT("resolve_sequencing_order");
+constexpr auto FormType = TEXT("select_faction_rule_battle_round_option");
 constexpr auto ProposalKind = TEXT("deployment_placement");
 constexpr auto PlacementSchema = TEXT("proposal-payload.schema.json#/$defs/deployment_placement");
 constexpr auto CatalogVersion = TEXT("warhammer-40000-11th-chaos-daemons-roster-2026-07");
+constexpr auto SourcePackage = TEXT("data-package:core-v2-reviewed-app-mirror:reviewed-december-v1008-closed-faction-observations:app-data-1008-observed-2026-12-13");
+constexpr auto CommanderRule = TEXT("faction-app:chaos-daemons:datasheet:belakor:strategic-commander");
+constexpr auto ShadowRule = TEXT("gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:6");
+constexpr auto ShadowAbility = TEXT("000001148:shadow-form");
 constexpr auto Layout = TEXT("take-and-hold-vs-purge-the-foe-layout-1");
 constexpr auto AttackerZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-attacker");
 constexpr auto DefenderZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-defender");
@@ -176,7 +181,7 @@ bool SameObject(const FObject& Left, const FObject& Right)
 bool Source(const FObject& Object)
 {
     return Is(Object, TEXT("catalog_id"), TEXT("core-v2:chaos-daemons-monster-mash:2026-11-v995")) &&
-        Is(Object, TEXT("source_package_id"), TEXT("data-package:core-v2-reviewed-app-mirror:reviewed-december-v1008-closed-faction-observations:app-data-1008-observed-2026-12-13"));
+        Is(Object, TEXT("source_package_id"), SourcePackage);
 }
 
 bool Rules(const FObject& Object, const TCHAR* Version)
@@ -189,6 +194,12 @@ bool Rules(const FObject& Object, const TCHAR* Version)
 bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& Checkpoint)
 {
     const auto Catalog = Child(View, TEXT("rules_catalog"));
+    if (Checkpoint.bForm)
+    {
+        if (!Checkpoint.bPlaced || (Checkpoint.First != ELiveCoreAttachedEffect::Commander &&
+            Checkpoint.First != ELiveCoreAttachedEffect::Shadow)) { return false; }
+    }
+    else if (Checkpoint.First != ELiveCoreAttachedEffect::None) { return false; }
     if (Checkpoint.bPlaced)
     {
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
@@ -216,29 +227,61 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
         Source(Catalog) && Rules(Catalog, CatalogVersion) && Is(Catalog, TEXT("source_hash"), Checkpoint.SourceHash);
 }
 
+bool Balance(const FObject& Row, const TCHAR* Player, const TCHAR* Key, int32 Expected, int32& Out)
+{
+    Boundary::FReadError Error;
+    int64 Total;
+    if (!Size(Row, 3) || !Is(Row, TEXT("player_id"), Player) ||
+        !Boundary::ReadExactRevision(Field(Row, Key), Total, Error) || Total != Expected) { return false; }
+    Out = static_cast<int32>(Total);
+    return true;
+}
+
+// Display the actual ledger balances. Only Commander first has a transaction
+// at the unanswered Shadow Form request.
+bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePublicPoints& Points)
+{
+    const auto* Command = Items(View, TEXT("public_command_point_ledgers"), 2);
+    const auto* Victory = Items(View, TEXT("public_victory_point_ledgers"), 2);
+    if (!Command || !Victory) { return false; }
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        const auto Player = Index == 0 ? PlayerA : PlayerB;
+        const auto CP = AsObject((*Command)[Index]);
+        const auto VP = AsObject((*Victory)[Index]);
+        const bool bGain = Index == 1 && Checkpoint.First == ELiveCoreAttachedEffect::Commander;
+        if (!Balance(CP, Player, TEXT("command_points"), bGain ? 1 : 0, Index == 0 ? Points.CommandA : Points.CommandB) ||
+            !Balance(VP, Player, TEXT("victory_points"), 0, Index == 0 ? Points.VictoryA : Points.VictoryB) ||
+            !Items(VP, TEXT("transactions"), 0) || !Items(CP, TEXT("transactions"), bGain ? 1 : 0)) { return false; }
+        if (bGain)
+        {
+            const auto Grant = Single(CP, TEXT("transactions"));
+            if (!Size(Grant, 7) || !Is(Grant, TEXT("transaction_id"), TEXT("command-point:player-b:round-01:000001")) ||
+                !Is(Grant, TEXT("player_id"), PlayerB) || !Integer(Grant, TEXT("battle_round"), 1) ||
+                !Integer(Grant, TEXT("amount"), 1) || !Flag(Grant, TEXT("cap_exempt"), false) ||
+                !Is(Grant, TEXT("source_id"), CommanderRule) || !Is(Grant, TEXT("source_kind"), TEXT("other"))) { return false; }
+        }
+    }
+    return true;
+}
+
 bool FixedMissions(const FObject& View, const FObject& Mission)
 {
     const auto* Primaries = Items(Mission, TEXT("primary_mission_assignments"), 2);
     const auto* Choices = Items(View, TEXT("public_secondary_mission_choices"), 2);
     const auto* Cards = Items(View, TEXT("public_secondary_mission_card_states"), 4);
-    const auto* Command = Items(View, TEXT("public_command_point_ledgers"), 2);
-    const auto* Victory = Items(View, TEXT("public_victory_point_ledgers"), 2);
-    if (!Primaries || !Choices || !Cards || !Command || !Victory) { return false; }
+    if (!Primaries || !Choices || !Cards) { return false; }
     for (int32 Index = 0; Index < 2; ++Index)
     {
         const auto Player = Index == 0 ? PlayerA : PlayerB;
         const auto Primary = AsObject((*Primaries)[Index]);
         const auto Choice = AsObject((*Choices)[Index]);
-        const auto CP = AsObject((*Command)[Index]);
-        const auto VP = AsObject((*Victory)[Index]);
         if (!Is(Primary, TEXT("player_id"), Player) ||
             !Is(Primary, TEXT("force_disposition_id"), Index == 0 ? TEXT("take-and-hold") : TEXT("purge-the-foe")) ||
             !Is(Primary, TEXT("primary_mission_id"), Index == 0 ? TEXT("primary-immovable-object") : TEXT("primary-unstoppable-force")) ||
             !Is(Choice, TEXT("player_id"), Player) || !Is(Choice, TEXT("mode"), TEXT("fixed")) ||
             !Flag(Choice, TEXT("hidden"), false) || !Flag(Choice, TEXT("selected"), true) ||
-            !Strings(Choice, TEXT("fixed_mission_ids"), {TEXT("assassination"), TEXT("bring_it_down")}) ||
-            !Is(CP, TEXT("player_id"), Player) || !Integer(CP, TEXT("command_points"), 0) || !Items(CP, TEXT("transactions"), 0) ||
-            !Is(VP, TEXT("player_id"), Player) || !Integer(VP, TEXT("victory_points"), 0) || !Items(VP, TEXT("transactions"), 0))
+            !Strings(Choice, TEXT("fixed_mission_ids"), {TEXT("assassination"), TEXT("bring_it_down")}))
         { return false; }
         for (int32 Slot = 0; Slot < 2; ++Slot)
         {
@@ -617,8 +660,13 @@ bool TurnMembership(const FObject& View, const FInventory& Inventory, const FStr
     return true;
 }
 
+struct FDefenderIds
+{
+    FString Model, Unit;
+};
+
 bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPlacement* Expected,
-    FLiveCoreDeploymentRequest& Offer, FString& DefenderModel)
+    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds)
 {
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto* Rosters = Items(View, TEXT("public_army_rosters"), 2);
@@ -631,14 +679,14 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
     const auto Defence = Single(PlacedB, TEXT("unit_placements"));
     const FArray* Requested = nullptr;
     FObject Bodyguards, Commander;
-    FString ArmyB, LeaderKey, GuardKey, DefenderKey, LeaderId, GuardId, DefenderUnit;
+    FString ArmyB, LeaderKey, GuardKey, DefenderKey, LeaderId, GuardId;
     if (!Roster(A, true, Offer.ArmyId) || !Roster(B, false, ArmyB) || Same(Offer.ArmyId, ArmyB) ||
         !Size(Declaration, 2) || !Id(Declaration, TEXT("source_unit_selection_id"), LeaderKey) ||
         !Id(Declaration, TEXT("bodyguard_unit_selection_id"), GuardKey) || Same(LeaderKey, GuardKey) ||
         !Is(Child(A, TEXT("warlord_selection")), TEXT("unit_selection_id"), LeaderKey) ||
         !Id(Child(B, TEXT("warlord_selection")), TEXT("unit_selection_id"), DefenderKey) ||
         !Size(PlacedB, 3) || !OwnerMatches(PlacedB, ArmyB, PlayerB) ||
-        !Id(Defence, TEXT("unit_instance_id"), DefenderUnit)) { return false; }
+        !Id(Defence, TEXT("unit_instance_id"), DefenderIds.Unit)) { return false; }
     if (Expected)
     {
         const auto PlacedA = AsObject((*Armies)[0]);
@@ -662,17 +710,17 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
         !Same(Offer.UnitId.Mid(FCString::Strlen(TEXT("attached-unit:"))), GuardId) ||
         !SelectionMatches(A, Offer.ArmyId, LeaderKey, LeaderId, Leader) ||
         !SelectionMatches(A, Offer.ArmyId, GuardKey, GuardId, Guard) ||
-        !SelectionMatches(B, ArmyB, DefenderKey, DefenderUnit, Defender)) { return false; }
+        !SelectionMatches(B, ArmyB, DefenderKey, DefenderIds.Unit, Defender)) { return false; }
 
     const auto Board = Child(Child(View, TEXT("battlefield_view")), TEXT("authoritative"));
     FInventory Inventory{Child(View, TEXT("unit_display_by_id")), Child(View, TEXT("model_display_by_id")),
-        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderModel, {}};
+        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, {}};
     return Size(Inventory.Units, 3) && !Field(Inventory.Units, *Offer.UnitId) &&
         Size(Inventory.Models, 12) && Size(Inventory.Cards, 12) &&
         Inventory.CheckUnit(GuardId, Guard, 0, Bodyguards, Offer.ArmyId) &&
         Inventory.CheckUnit(LeaderId, Leader, Guard.Count, Commander, Offer.ArmyId) &&
-        Inventory.CheckUnit(DefenderUnit, Defender, INDEX_NONE, Defence, ArmyB) && Inventory.Seen.Num() == 12 &&
-        (!Expected || TurnMembership(View, Inventory, DefenderUnit));
+        Inventory.CheckUnit(DefenderIds.Unit, Defender, INDEX_NONE, Defence, ArmyB) && Inventory.Seen.Num() == 12 &&
+        (!Expected || TurnMembership(View, Inventory, DefenderIds.Unit));
 }
 
 // Bind all public geometry (including B's position), physical cards,
@@ -705,78 +753,93 @@ FString PublicBaseline(const FObject& View, const FLiveCoreDeploymentRequest& Of
     return Digest(Public);
 }
 
-bool SequencingInteraction(const FObject& Descriptor, const FString& First, const FString& Second)
+bool FiniteInteraction(const FObject& Descriptor, bool bForm, std::initializer_list<const TCHAR*> Options)
 {
     const auto Constraints = Child(Descriptor, TEXT("constraints"));
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
+    const auto Kind = bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
+    const auto Input = bForm ? TEXT("selected_option") : TEXT("ordered_options");
+    const auto Label = bForm ? TEXT("Resolve Opportunity") : TEXT("Confirm Order");
     return Size(Descriptor, 9) && Is(Descriptor, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
-        Is(Descriptor, TEXT("interaction_kind"), TEXT("ordered_sequencing")) && Null(Descriptor, TEXT("proposal_kind")) &&
+        Is(Descriptor, TEXT("interaction_kind"), Kind) && Null(Descriptor, TEXT("proposal_kind")) &&
         Is(Descriptor, TEXT("submission_kind"), TEXT("finite")) && Items(Descriptor, TEXT("selected_entity_ids"), 0) &&
-        Strings(Descriptor, TEXT("required_inputs"), {TEXT("ordered_options")}) &&
-        Size(Hints, 2) && Is(Hints, TEXT("confirm_label"), TEXT("Confirm Order")) && Null(Hints, TEXT("decline_label")) &&
+        Strings(Descriptor, TEXT("required_inputs"), {Input}) && Size(Hints, 2) && Is(Hints, TEXT("confirm_label"), Label) &&
+        (bForm ? Is(Hints, TEXT("decline_label"), TEXT("Decline")) : Null(Hints, TEXT("decline_label"))) &&
         Size(Variant, 5) && Is(Variant, TEXT("variant_id"), TEXT("finite_option")) &&
-        Is(Variant, TEXT("display_label"), TEXT("Confirm Order")) && Is(Variant, TEXT("interaction_kind"), TEXT("ordered_sequencing")) &&
-        Null(Variant, TEXT("proposal_schema_ref")) && Strings(Variant, TEXT("required_inputs"), {TEXT("ordered_options")}) &&
-        Size(Constraints, 12) && Strings(Constraints, TEXT("candidate_option_ids"), {*First, *Second}) &&
+        Is(Variant, TEXT("display_label"), Label) && Is(Variant, TEXT("interaction_kind"), Kind) &&
+        Null(Variant, TEXT("proposal_schema_ref")) && Strings(Variant, TEXT("required_inputs"), {Input}) &&
+        Size(Constraints, 12) && Strings(Constraints, TEXT("candidate_option_ids"), Options) &&
         Items(Constraints, TEXT("entity_kinds"), 0) && Items(Constraints, TEXT("placement_kinds"), 0) &&
-        Null(Constraints, TEXT("exact_model_count")) && Null(Constraints, TEXT("minimum_selections")) &&
-        Null(Constraints, TEXT("maximum_selections")) && Null(Constraints, TEXT("must_preserve_coherency")) &&
+        (bForm ? Integer(Constraints, TEXT("minimum_selections"), 1) && Integer(Constraints, TEXT("maximum_selections"), 1) :
+            Null(Constraints, TEXT("minimum_selections")) && Null(Constraints, TEXT("maximum_selections"))) &&
+        Null(Constraints, TEXT("exact_model_count")) && Null(Constraints, TEXT("must_preserve_coherency")) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
         Null(Constraints, TEXT("may_enter_engagement_range")) && Null(Constraints, TEXT("proposal_schema_ref")) &&
         Is(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
 }
 
-// B owns this round-start tier during A's first Command phase. Validate the
-// public request and its two options without handing them to the finite editor.
-bool Sequencing(const FObject& View, const FCheckpoint& Checkpoint, const FString& DefenderModel)
+bool RoundStartDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
 {
-    const auto Decision = Child(View, TEXT("pending_decision"));
+    const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
+    return Size(Decision, 8) && Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) &&
+        Is(Decision, TEXT("actor_id"), PlayerB) && Is(Decision, TEXT("request_id"), Checkpoint.RequestId) &&
+        Is(Decision, TEXT("decision_type"), Checkpoint.bForm ? FormType : SequencingType) &&
+        Flag(Decision, TEXT("is_parameterized"), false) && Size(Selection, 5) &&
+        Is(Selection, TEXT("request_id"), Checkpoint.RequestId) && Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) &&
+        Items(Selection, TEXT("legal_candidate_refs"), 0) && Items(Selection, TEXT("measurement_overlays"), 0) &&
+        Items(Selection, TEXT("path_overlays"), 0);
+}
+
+FString CatalogRecord(const TCHAR* Ability)
+{
+    return FString(SourcePackage) + TEXT(":catalog-ability:000001148:") + Ability;
+}
+
+// B owns this round-start tier during A's first Command phase. The two
+// participants identify the defender through different public entity types.
+bool Sequencing(const FObject& Decision, const FCheckpoint& Checkpoint, const FDefenderIds& DefenderIds,
+    FLiveCoreAttachedOrder& Order)
+{
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto Conflict = Child(Payload, TEXT("sequencing_conflict"));
     const auto Window = Child(Conflict, TEXT("timing_window"));
     const auto Timing = Child(Window, TEXT("descriptor"));
-    const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     const auto* Options = Items(Decision, TEXT("options"), 2);
     const auto* Participants = Items(Payload, TEXT("participants"), 2);
-    FString ConflictId, WindowId, DescriptorId;
-    if (!Size(Decision, 8) || !Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
-        !Is(Decision, TEXT("actor_id"), PlayerB) || !Is(Decision, TEXT("request_id"), Checkpoint.RequestId) ||
-        !Is(Decision, TEXT("decision_type"), SequencingType) || !Flag(Decision, TEXT("is_parameterized"), false) ||
-        !Size(Selection, 5) || !Is(Selection, TEXT("request_id"), Checkpoint.RequestId) ||
-        !Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) || !Items(Selection, TEXT("legal_candidate_refs"), 0) ||
-        !Items(Selection, TEXT("measurement_overlays"), 0) || !Items(Selection, TEXT("path_overlays"), 0) ||
-        !Options || !Participants || !Size(Payload, 7) || !Flag(Payload, TEXT("secret"), false) ||
+    const FString ConflictId = TEXT("timing-batch:battle-round-start:") + Checkpoint.GameId + TEXT(":1:generation-0:tier-2");
+    const FString DescriptorId = TEXT("timing-window:") + Checkpoint.GameId + TEXT(":round-01:battle-round:start:descriptor");
+    FString WindowId;
+    if (!Options || !Participants || !Size(Payload, 7) || !Flag(Payload, TEXT("secret"), false) ||
         !Is(Payload, TEXT("sequencing_model"), TEXT("select_next_participant")) ||
         !Is(Payload, TEXT("sequencing_source_rule_id"), TEXT("gw-11e-core-sequencing:rules-sequencing")) ||
         !Integer(Payload, TEXT("eligible_tier"), 2) || !Items(Payload, TEXT("previously_selected_participant_ids"), 0) ||
-        !Size(Conflict, 6) || !Id(Conflict, TEXT("conflict_id"), ConflictId) || !Is(Conflict, TEXT("game_id"), Checkpoint.GameId) ||
+        !Size(Conflict, 6) || !Is(Conflict, TEXT("conflict_id"), ConflictId) || !Is(Conflict, TEXT("game_id"), Checkpoint.GameId) ||
         !Is(Conflict, TEXT("active_player_id"), PlayerA) || !Strings(Conflict, TEXT("player_ids"), {PlayerA, PlayerB}) ||
         !Null(Conflict, TEXT("sequence_exception_source_id")) || !Size(Window, 7) ||
         !Alias(Window, TEXT("window_id"), TEXT("view-window-"), WindowId) || !Is(Window, TEXT("game_id"), Checkpoint.GameId) ||
         !Is(Window, TEXT("active_player_id"), PlayerA) || !Integer(Window, TEXT("battle_round"), 1) ||
         !Null(Window, TEXT("phase")) || !Null(Window, TEXT("trigger_event_id")) ||
-        !Size(Timing, 6) || !Id(Timing, TEXT("descriptor_id"), DescriptorId) || !Null(Timing, TEXT("phase")) ||
+        !Size(Timing, 6) || !Is(Timing, TEXT("descriptor_id"), DescriptorId) || !Null(Timing, TEXT("phase")) ||
         !Is(Timing, TEXT("source_rule_id"), TEXT("core-rules-lifecycle-timing")) || !Null(Timing, TEXT("metadata")) ||
         !Is(Timing, TEXT("source_step"), TEXT("battle_round")) || !Is(Timing, TEXT("trigger_kind"), TEXT("start_battle_round")))
     { return false; }
 
-    FString ParticipantIds[2], OptionIds[2], Sources[2];
+    const FString ParticipantIds[] = {
+        FString(CommanderRule) + TEXT(":player-b:") + DefenderIds.Model + TEXT(":round:1"),
+        FString(ShadowRule) + TEXT(":") + CatalogRecord(ShadowAbility) + TEXT(":") + DefenderIds.Unit
+    };
     for (int32 Index = 0; Index < 2; ++Index)
     {
         const auto Participant = AsObject((*Participants)[Index]);
         const auto Data = Child(Participant, TEXT("payload"));
         if (!Size(Participant, 8) || !Is(Participant, TEXT("player_id"), PlayerB) ||
-            !Id(Participant, TEXT("participant_id"), ParticipantIds[Index]) ||
-            !Id(Participant, TEXT("source_rule_id"), Sources[Index]) || !Null(Participant, TEXT("label")) ||
+            !Is(Participant, TEXT("participant_id"), ParticipantIds[Index]) ||
+            !Is(Participant, TEXT("source_rule_id"), Index == 0 ? CommanderRule : ShadowRule) || !Null(Participant, TEXT("label")) ||
             !Is(Participant, TEXT("requirement"), TEXT("mandatory")) || !Is(Participant, TEXT("origin"), TEXT("player")) ||
             !Flag(Participant, TEXT("secret"), false) ||
             (Index == 0 ? !Size(Data, 2) || !Integer(Data, TEXT("battle_round"), 1) ||
-                !Is(Data, TEXT("source_model_id"), DefenderModel) : !Null(Participant, TEXT("payload")))) { return false; }
-    }
-    if (Same(ParticipantIds[0], ParticipantIds[1]) || Same(Sources[0], Sources[1])) { return false; }
-    for (int32 Index = 0; Index < 2; ++Index)
-    {
+                !Is(Data, TEXT("source_model_id"), DefenderIds.Model) : !Null(Participant, TEXT("payload")))) { return false; }
         const auto Option = AsObject((*Options)[Index]);
         const auto Choice = Child(Option, TEXT("payload"));
         const auto OptionId = Field(Option, TEXT("option_id"));
@@ -787,9 +850,73 @@ bool Sequencing(const FObject& View, const FCheckpoint& Checkpoint, const FStrin
             !Strings(Choice, TEXT("remaining_participant_ids"), {*ParticipantIds[0], *ParticipantIds[1]}) ||
             !Is(Choice, TEXT("selected_participant_id"), ParticipantIds[Index]) ||
             !SameObject(Child(Choice, TEXT("timing_window")), Window)) { return false; }
-        OptionIds[Index] = OptionId->AsString();
+        // Retain the actual option string. In particular the Shadow Form
+        // option can exceed the 256 characters allowed for simple entities.
+        (Index == 0 ? Order.CommanderId : Order.ShadowId) = OptionId->AsString();
     }
-    return SequencingInteraction(Child(Decision, TEXT("interaction")), OptionIds[0], OptionIds[1]);
+    return FiniteInteraction(Child(Decision, TEXT("interaction")), false, {*Order.CommanderId, *Order.ShadowId});
+}
+
+// Core 49.5.0, december_2026/monster-mash.json, datasheet 000001148.
+// The public RuleIR identities and the catalog_shadow_form_runtime.py
+// option order are specific to this catalog. None are offered for submission.
+struct FShadowOption
+{
+    const TCHAR* Id;
+    const TCHAR* Label;
+    const TCHAR* Rule;
+    const TCHAR* Hash;
+    const TCHAR* Ability;
+    const TCHAR* Clause;
+};
+
+constexpr FShadowOption Forms[] = {
+    {TEXT("catalog-shadow-form:08a0b31ed26719ce"), TEXT("Wreathed in Shadows (Aura, Psychic)"),
+        TEXT("gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:8"),
+        TEXT("327588bd760fce4351ec1f1098482c69f9ab88ff50e981ff03ccb30041626456"),
+        TEXT("000001148:wreathed-in-shadows-aura-psychic"), TEXT("belakor-wreathed-in-shadows-shadow-legion")},
+    {TEXT("catalog-shadow-form:0a79fd4936eced08"), TEXT("Pall of Despair (Aura, Psychic)"),
+        TEXT("gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:9"),
+        TEXT("c0e8975676f7e78c641bc730fa6f4f0262e110e94d0e6c90558bba4e7d73397a"),
+        TEXT("000001148:pall-of-despair-aura-psychic"), TEXT("belakor-pall-of-despair-02-failed-battle-shock-heal")},
+    {TEXT("catalog-shadow-form:201675cb390e5562"), TEXT("Shadow Lord (Aura, Psychic)"),
+        TEXT("gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:10"),
+        TEXT("191ed42d21ac8314e407ce1112a924f337a68e146ad5bcb295c68085bafb3580"),
+        TEXT("000001148:shadow-lord-aura-psychic"), TEXT("belakor-shadow-lord-shadow-legion")}
+};
+
+bool ShadowSource(const FObject& Payload, const FString& Unit)
+{
+    return Is(Payload, TEXT("submission_kind"), TEXT("catalog_shadow_form_selection")) &&
+        Is(Payload, TEXT("hook_id"), TEXT("catalog-ir:shadow-form-choice")) &&
+        Integer(Payload, TEXT("battle_round"), 1) && Is(Payload, TEXT("source_unit_instance_id"), Unit);
+}
+
+bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FString& DefenderUnit)
+{
+    const auto Payload = Child(Decision, TEXT("payload"));
+    const auto* Options = Items(Decision, TEXT("options"), static_cast<int32>(UE_ARRAY_COUNT(Forms)));
+    if (!Options || !Size(Payload, 13) || !ShadowSource(Payload, DefenderUnit) ||
+        !Is(Payload, TEXT("player_id"), PlayerB) || !Is(Payload, TEXT("active_player_id"), PlayerA) ||
+        !Is(Payload, TEXT("game_id"), Checkpoint.GameId) || !Is(Payload, TEXT("phase"), TEXT("command")) ||
+        !Is(Payload, TEXT("catalog_record_id"), CatalogRecord(ShadowAbility)) ||
+        !Is(Payload, TEXT("source_ability_id"), ShadowAbility) || !Is(Payload, TEXT("source_rule_id"), ShadowRule) ||
+        !Is(Payload, TEXT("source_rule_ir_hash"), TEXT("5061a93bfa9c482434bea1aefad6416d637ba56aafb6e5d43720dad13adb1690")) ||
+        !Strings(Payload, TEXT("available_shadow_form_source_ids"), {Forms[0].Rule, Forms[1].Rule, Forms[2].Rule}))
+    { return false; }
+    for (int32 Index = 0; Index < Options->Num(); ++Index)
+    {
+        const auto& Form = Forms[Index];
+        const auto Option = AsObject((*Options)[Index]);
+        const auto Choice = Child(Option, TEXT("payload"));
+        if (!Size(Option, 3) || !Is(Option, TEXT("option_id"), Form.Id) || !Is(Option, TEXT("label"), Form.Label) ||
+            !Size(Choice, 8) || !ShadowSource(Choice, DefenderUnit) ||
+            !Is(Choice, TEXT("selected_shadow_form_source_id"), Form.Rule) ||
+            !Is(Choice, TEXT("selected_shadow_form_rule_ir_hash"), Form.Hash) ||
+            !Is(Choice, TEXT("selected_catalog_record_id"), CatalogRecord(Form.Ability) + TEXT(":") + Form.Clause) ||
+            !Is(Choice, TEXT("selected_ability_id"), Form.Ability)) { return false; }
+    }
+    return FiniteInteraction(Child(Decision, TEXT("interaction")), true, {Forms[0].Id, Forms[1].Id, Forms[2].Id});
 }
 }
 
@@ -801,6 +928,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     const auto Visibility = Child(Metadata, TEXT("visibility"));
     const auto Status = Child(Metadata, TEXT("lifecycle_status"));
     Checked.bPlaced = Is(Status, TEXT("stage"), TEXT("battle"));
+    Checked.bForm = Checked.bPlaced && Is(Status, TEXT("decision_type"), FormType);
     const auto Cursor = Field(Metadata, TEXT("event_cursor"));
     Boundary::FReadError Error;
     if ((!Same(Viewer, PlayerA) && !Same(Viewer, PlayerB)) ||
@@ -821,7 +949,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Size(Status, 7) || (!Checked.bPlaced && !Is(Status, TEXT("stage"), TEXT("setup"))) ||
         !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
         !Is(Status, TEXT("actor_id"), Checked.bPlaced ? PlayerB : PlayerA) ||
-        !Is(Status, TEXT("decision_type"), Checked.bPlaced ? SequencingType : DecisionType) ||
+        !Is(Status, TEXT("decision_type"), Checked.bForm ? FormType : Checked.bPlaced ? SequencingType : DecisionType) ||
         !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
         !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
 
@@ -839,19 +967,24 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
 {
     Candidate.AttachedDeployment.Reset();
+    Candidate.AttachedOrder.Reset();
+    Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
     Candidate.RequestType.Reset();
     Candidate.Options.Reset();
     const auto View = Child(Envelope, TEXT("projection"));
     const auto Proposal = Child(View, TEXT("pending_proposal"));
+    FLiveCorePublicPoints Points;
     if (!Same(Candidate.ViewerPlayerId, Checkpoint.Viewer) || !Same(Candidate.SessionId, Checkpoint.SessionId) ||
         Candidate.SessionRevision != Checkpoint.Revision || Candidate.ProjectionRevision != Checkpoint.Revision ||
-        Candidate.ProjectionVersion == 0 || !Delivery(Envelope, View, Checkpoint) || !MissionSetup(View, Proposal)) { return false; }
+        Candidate.ProjectionVersion == 0 || !Delivery(Envelope, View, Checkpoint) || !MissionSetup(View, Proposal) ||
+        !ReadPoints(View, Checkpoint, Points)) { return false; }
 
     FLiveCoreDeploymentRequest Offer;
     Offer.GameId = Checkpoint.GameId;
-    FString DefenderModel;
+    FDefenderIds DefenderIds;
+    FLiveCoreAttachedOrder Order;
     if (Checkpoint.bPlaced)
     {
         const auto& Original = Checkpoint.Expected->Offer;
@@ -859,12 +992,18 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
             !Same(Original.SessionId, Checkpoint.SessionId) || !Same(Original.GameId, Checkpoint.GameId) ||
             !Same(Original.RulesetHash, Checkpoint.Ruleset)) { return false; }
         Offer.UnitId = Original.UnitId;
-        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderModel) ||
+        const auto Decision = Child(View, TEXT("pending_decision"));
+        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
-            !Sequencing(View, Checkpoint, DefenderModel)) { return false; }
+            !RoundStartDecision(View, Decision, Checkpoint)) { return false; }
+        if (Checkpoint.bForm)
+        {
+            if (!ShadowForm(Decision, Checkpoint, DefenderIds.Unit)) { return false; }
+        }
+        else if (!Sequencing(Decision, Checkpoint, DefenderIds, Order)) { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
-        !Membership(View, Proposal, nullptr, Offer, DefenderModel)) { return false; }
+        !Membership(View, Proposal, nullptr, Offer, DefenderIds)) { return false; }
 
     // The common reader only assigns ordinary unit IDs. These physical
     // identities are safe to publish after validating the full attached join.
@@ -898,7 +1037,19 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
     }
+    else if (Checkpoint.bPlaced && !Checkpoint.bForm && Same(Checkpoint.Viewer, PlayerB))
+    {
+        Order.ProjectionVersion = Candidate.ProjectionVersion;
+        Candidate.AttachedOrder = MakeShared<FLiveCoreAttachedOrder>(MoveTemp(Order));
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = SequencingType;
+    }
 
+    Points.SessionId = Candidate.SessionId;
+    Points.ViewerPlayerId = Candidate.ViewerPlayerId;
+    Points.Revision = Candidate.ProjectionRevision;
+    Points.ProjectionVersion = Candidate.ProjectionVersion;
+    Candidate.PublicPoints = MoveTemp(Points);
     return true;
 }
 }

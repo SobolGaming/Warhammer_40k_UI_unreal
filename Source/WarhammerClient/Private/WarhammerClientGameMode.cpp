@@ -2150,7 +2150,8 @@ public:
         const auto& View = State();
         FString Summary = Warhammer::LiveCore::ModelSummary(View, Scene->SelectedModel, Scene->FocusedOption,
             Scene->OwnerStripes.IsValid() && !Scene->OwnerStripes->IsHidden());
-        if (View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced &&
+        if ((View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3132,6 +3133,27 @@ public:
             !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
         {
             AddShooting();
+        }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced && State().AttachedOrder)
+        {
+            const TWeakPtr<const FLiveCoreAttachedOrder> Delivery = State().AttachedOrder;
+            for (const auto First : {ELiveCoreAttachedEffect::Commander, ELiveCoreAttachedEffect::Shadow})
+            {
+                const TCHAR* Label = First == ELiveCoreAttachedEffect::Commander ?
+                    TEXT("Strategic Commander first") : TEXT("Shadow Form first");
+                TSharedPtr<SButton> EffectButton;
+                Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SAssignNew(EffectButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                    .OnClicked_Lambda([this, Delivery, First]()
+                    {
+                        const auto Offer = Delivery.Pin();
+                        if (Offer && Scene && Scene->Session) { Scene->Session->SubmitAttachedOrder(Offer, First); }
+                        return FReply::Handled();
+                    })
+                    [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                        .Text(FText::FromString(Label))]];
+                ConsumeDoubleClicks(*EffectButton);
+            }
         }
         if (State().RequiresDeclineReview())
         {

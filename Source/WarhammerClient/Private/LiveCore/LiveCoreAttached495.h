@@ -23,7 +23,12 @@ struct FCheckpoint
     FString ViewDigest, PublicDigest;
     int64 Revision = -1;
     bool bPlaced = false;
+    bool bForm = false;
+    // Only the session can supply the first effect from a confirmed B command.
+    ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
     TSharedPtr<const FReviewedPlacement> Expected;
+    // B's current delivery only. Refresh replaces this identity even at the same revision.
+    TSharedPtr<const FLiveCoreAttachedOrder> Order;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
