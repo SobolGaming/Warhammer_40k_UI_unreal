@@ -20,7 +20,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-Use the [Windows playtest slot](#windows-playtest-slot) for both packaged checks. This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
+Use the [Windows playtest slot](#windows-playtest-slot) for all packaged runs, including automated checks. This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
 - [x] Obtain independent code and requirements reviews. Run Windows builds, offline tests, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-return-one-495.md#dedicated-setup-tests). Record the actual choices and any synthetic-only outcomes.
 - [ ] **P5-RETURN-ONE495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-return-one-495.md#p5-return-one495-v1--first-rifle-group). Resolve A’s five rifles from the first groups, select Deep Strike, hold B’s Scouts and decline A’s Overwatch. Select B’s first eligible rifle, review, cancel, refresh and rebuild. Confirm once. Verify the automatic target and rifle group in both histories. Keep each die and choose the first defender, then the last on a second explicit allocation. Verify the board and read-only stop.
@@ -38,6 +38,8 @@ Both independent source reviews passed on the draft. The integrated branch requi
 
 ### Windows verification
 
+On 2026-12-27 UTC all five automated package checks for PR #241 used the versioned copy. Windows logged two firewall rule additions for that path at 06:51:37 during the Resources check. The graphical game started at 07:27:41 from a physically separate, verified copy in `current`. The prompt named the earlier versioned executable. The graphical attempt timed out at setup. No gameplay was verified on that attempt. No firewall settings were changed by Codex. Both graphical checks remain pending.
+
 [PR #241](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/241) uses runtime `7a1d3562f9311218e44469c6f9dca226ab617078` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A selected Deep Strike and chose Normal Shooting. Core completed the phase with no targets for that unit and no shooters skipped. B selected the surviving Scouts and chose Remain Stationary. A declined Fire Overwatch for free. B selected the surviving Scouts and chose Normal Shooting. B confirmed a single eligible rifle against A’s Scouts. Core selected both the target and the declared rifle without a group choice. Both players kept each die they were offered.
 
 With Scouts deployed first, A kept six wound rolls. B kept two saves and chose one defender. Core assigned the other die. One B Scout finished wounded. With Deep Strike first, A kept three wound rolls, B needed no saves and no Scout took damage. All five rifles were eligible in each reply. B chose the first with Scouts first and the last with Deep Strike first. Each declaration led straight to two hit rolls and one wound roll with no group selection, armour roll or casualty. Both players saw the same 13 placed models and A’s unanswered Movement in round two with 3 CP each. The two runs did not exercise a save or allocation against B’s return shot. Both games kept one reserve and 0 VP each.
@@ -50,7 +52,7 @@ The whole Windows x64 Development package has 50 files and 1,021,007,622 bytes. 
 
 **V1 and V2** Attach as A to a fresh deployment per check.
 
-On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific path for package checks and evidence.
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -101,7 +103,7 @@ The whole Windows x64 Development package has 50 files and 1,020,985,606 bytes. 
 
 **V1 and V2** Attach as A to a fresh deployment per check.
 
-On this workstation use the [permanent playtest slot](#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific path for package checks and evidence.
+On this workstation use the [permanent playtest slot](#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -8819,7 +8821,7 @@ Verification:
 
 ## Windows playtest slot
 
-**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
+**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. This includes unattended Resources, Managed, Attach, earlier and default Core checks as well as graphical tests. Stage before Resources. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
 
 **Firewall program path**
 
@@ -8827,7 +8829,7 @@ Verification:
 C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe
 ```
 
-With the game closed, stage the complete verified Windows package in `C:\SWDev\warhammer\.local\manual-client\current\Windows`. Use the workstation's `.local\manual-client\tools\Publish-CurrentClient.ps1` with the exact build receipt and runtime commit. See the adjacent `README.md` for the local commands. Before every launch, run the publisher with the same inputs and `-VerifyOnly`. Check the returned path and executable SHA-256 against the intended build. Pass that nested binary to `scripts/Start-Client.ps1` with the milestone's Core version and mode. If the build differs, stage the required version in this slot before proceeding. Never launch a versioned copy as a fallback on this machine.
+With the game closed, stage the complete verified Windows package in `C:\SWDev\warhammer\.local\manual-client\current\Windows`. Use the workstation's `.local\manual-client\tools\Publish-CurrentClient.ps1` with the exact build receipt and runtime commit. See the adjacent `README.md` for the local commands. Before every launch, run the publisher with the same inputs and `-VerifyOnly`. Check the returned path and executable SHA-256 against the intended build. Pass that nested binary to `scripts/Test-ClientPackage.ps1` for automated checks or `scripts/Start-Client.ps1` for graphical checks. The local `Resolve-PlaytestClient.ps1` helper wraps the same publisher and verifies the receipt, executable path and hash. Use `-Stage` for the first check and omit it for subsequent checks. If the build differs, stage the required version in this slot before proceeding. Never launch a versioned copy as a fallback on this machine.
 
 **Public network reminder.** Local Core play uses loopback. Leave the Public-profile inbound TCP and UDP block rules enabled for this executable. Before any test requiring **inbound traffic on a Public network**, remind the owner to review and temporarily disable the matching program blocks for the required protocols, if permitted. Keep Windows Firewall enabled. An explicit block overrides a conflicting allow rule. Disabling a block alone does not grant access. See [Microsoft's rule precedence guidance](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules#rule-precedence-for-inbound-and-outbound-rules).
 
@@ -8836,7 +8838,7 @@ For a milestone that needs public inbound traffic, copy both checks into its ver
 - [ ] **Before the public test**, remind the owner to review and temporarily disable only the matching Public inbound program blocks for `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe` if permitted. Record the original rule state and any changes. Confirm the required protocol, peers and ports are permitted before testing.
 - [ ] **After the public test**, including cancellation or failure, remind the owner to restore the original rules. Confirm the Public inbound TCP and UDP blocks are enabled again before returning to local play.
 
-On 2026-12-26 UTC the first launch from this slot began at 23:45:59. Windows logged two rule additions at 23:46:02 (event 2097). Both program blocks were enabled in the persistent and active policy stores on 2026-12-27. Both [PR #240 checks](evidence/2026-12-27-p5returnsubset495-visible.json) subsequently ran from this slot without a prompt on 2026-12-27 UTC. Watch for a recurrence on later builds. If it does, leave the decision to the desktop user and keep the graphical check pending. For local play the user can select **Cancel** and leave the client open.
+On 2026-12-26 UTC the first launch from this slot began at 23:45:59. Windows logged two rule additions at 23:46:02 (event 2097). Both program blocks were enabled in the persistent and active policy stores on 2026-12-27. Both [PR #240 checks](evidence/2026-12-27-p5returnsubset495-visible.json) subsequently ran from this slot without a prompt on 2026-12-27 UTC. A Windows Security prompt can refer to an earlier unattended process. Check the path on the prompt and the event time against launch records. Leave the decision to the desktop user and keep graphical checks pending until the prompt clears. For local play the user can select **Cancel** and leave the client open.
 
 ## Outstanding visible and human verification
 
