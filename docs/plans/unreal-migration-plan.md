@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 892, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 893, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-ORDER495-V2 — Shadow Form first.** [Launch a new game](../development/p5-attached-order-495.md#open-the-two-test-games). Open as B, hand off for placement, interrupt B’s order choice with a handoff, return and choose Shadow Form once. Check 0 CP each, both histories, privacy and clean shutdown.
 
 Leave the form unanswered. Later battle actions, other sequencing windows and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `4aa1e7a`](evidence/2026-12-27-p5attachedorder495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,083 checks passed, covering 1,906 history tests, 147 other offline checks, 28 focused Unreal tests and two fresh Editor games. The roster check matched the pinned Core build. A placed all eleven models. Both players saw the same placements and unchanged defender. With Strategic Commander first B had 1 CP. With Shadow Form first B had 0 CP. A had 0 CP in both cases. Both histories confirmed B’s unanswered Shadow Form and eleven successful POSTs per game, including creation. Both hosts stopped normally. The initial candidate passed focus tests and reviews but produced an MSVC C4701 warning in the new balance reader alongside the known Pixel and Origin warnings elsewhere. Initializing the local balance removed the new warning in the rebuilt module.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-ATTACHED-PLACE495 — Place a Leader and ten Bodyguards in one deployment
 

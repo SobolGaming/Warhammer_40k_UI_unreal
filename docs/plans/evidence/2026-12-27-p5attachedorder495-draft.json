@@ -1,0 +1,124 @@
+{
+  "source": "4aa1e7ad2d891da63403ec28b76c02055ba18a06",
+  "criteria": "51dc29f1a93415847d2cb0616b10c9a98575b25d",
+  "parent": "d5ebf44aa377f8144411a616c3fca22390496263",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "0a4f7fe521d8bafa641d9fc68307bc0c23e29e68c37bd512d7ad0567e58d1356",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "4cf9f16e03e38645f427d7f5ad4cee932d7ef47ca6358f427ee0eadf9471c365",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedCommander495",
+      "result": "PASS",
+      "reportSHA256": "2f83510bdbe95a89335811f69782c0884651c426629360b7c95273afce06ec0f",
+      "hostSHA256": "68413c16516e4c2fb8fb90b9b5eb51c209baccb5992f9134becf3fc83646cdbb",
+      "hostStop": "Normal",
+      "successHTTP200": 10,
+      "expectedHTTP422": 0,
+      "observations": "AttachedCommander495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,1 form_b=unanswered"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedShadow495",
+      "result": "PASS",
+      "reportSHA256": "9c1b6f26d2b2dfff8740732ffb4ad4df22a4ec45511bae3415ef74bac382a357",
+      "hostSHA256": "a24671dc0868dc9741a7fc5a4c88d2016c2ef36dcfd2772d92bb7c6140bae8c7",
+      "hostStop": "Normal",
+      "successHTTP200": 10,
+      "expectedHTTP422": 0,
+      "observations": "AttachedShadow495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,0 form_b=unanswered"
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "381f7e2faad6249848a3dd38e047bfe9bef392e6df46da5ec828c9d23b0dcc4f",
+    "reportSHA256": "27e51c347cf50093300874397b850381645b590bec4741893b733f6c5fddc142",
+    "passed": 28,
+    "tests": [
+      "Warhammer.LiveCore.Camera.DeploymentGroundRoundTrip",
+      "Warhammer.LiveCore.Unit.Attached495.Checkpoint",
+      "Warhammer.LiveCore.Unit.Attached495.Deployment",
+      "Warhammer.LiveCore.Unit.Attached495.FailedHandoffRetry",
+      "Warhammer.LiveCore.Unit.Attached495.Form",
+      "Warhammer.LiveCore.Unit.Attached495.Order",
+      "Warhammer.LiveCore.Unit.Attached495.Placed",
+      "Warhammer.LiveCore.Unit.Attached495.Prompt",
+      "Warhammer.LiveCore.Unit.Attached495.ReviewAndReceipt",
+      "Warhammer.LiveCore.Unit.Attached495.Viewers",
+      "Warhammer.LiveCore.Unit.Deployment.AttachedDraft495",
+      "Warhammer.LiveCore.Unit.Deployment.CompleteGroup",
+      "Warhammer.LiveCore.Unit.Deployment.ConfirmAndReconcile",
+      "Warhammer.LiveCore.Unit.Deployment.DecimalInput",
+      "Warhammer.LiveCore.Unit.Deployment.DraftLifetime",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalOffer",
+      "Warhammer.LiveCore.Unit.Deployment.GroundMiss",
+      "Warhammer.LiveCore.Unit.Deployment.GroundRay",
+      "Warhammer.LiveCore.Unit.Deployment.GroupEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.GroupOffer",
+      "Warhammer.LiveCore.Unit.Deployment.KeepAmbiguityLocked",
+      "Warhammer.LiveCore.Unit.Deployment.OneShotPick",
+      "Warhammer.LiveCore.Unit.Deployment.PickCurrentOffer",
+      "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularOffer",
+      "Warhammer.LiveCore.Unit.Hud.ActionScroll"
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 1906,
+    "logSHA256": "4bca7e461c5c255bf1d1eb620b4ef9f9f478309839087d99bdc1e6a30a8b4da8"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "691fdb0f9edb794e5be33ca8f4a7f8d3ca988bfe1f0eab4ed781622684e4898f"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "06faf918c68ae1e130d72fe8e05c47b37b3f1bf0aa19cd08e3e016671a3e67d1"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "65afb1ab9a7aa731d7c56d9ad92f13ab1041d48df8cf0c990fd6b51e4479ece1"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "e660e3e852e590b86239cf47d65bd8438cf803b7a7311e2ad139dbf90a49c2ef"
+    }
+  },
+  "passed": 2083,
+  "initial": {
+    "source": "fa2f634317a5abdc44dfdb65c858057883ec21fd",
+    "focusedPassed": 28,
+    "buildSHA256": "c6acc643beb7d19b5a62b1754c32754ae0b3e729ac4fbbcb5d15275d4e7ac34b",
+    "reportSHA256": "349fae865914badb5d4ebe720970f225e631a8ff730edfb324889ddb916e8e24",
+    "issue": "MSVC reported C4701 on the attached reader's balance variable. Initializing it to a sentinel removed the warning in the rebuilt module. Initial build also repeated the known Pixel and Origin warnings.",
+    "reviews": {
+      "code": {
+        "sha256": "5af5f639c785d872470be85aa2c2f6e2817ad3934d2e893eaf71f2c5a7b13dd3",
+        "result": "PASS"
+      },
+      "req": {
+        "sha256": "13e3cf15c7cf054a4cc8cc4c8b7929d859a83c04f073533cd474b3eaed93ef75",
+        "result": "PASS"
+      }
+    }
+  },
+  "offlineRoster": {
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326",
+    "helper": "90f1a4c661cd736d1cc74bc4c125f1ab7e84fdbc3a6343acd85c124124db65aa",
+    "result": "PASS"
+  },
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}
