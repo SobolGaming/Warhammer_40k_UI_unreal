@@ -1,0 +1,60 @@
+{
+  "source": "79090a87cf22e3582c6616a331d12ad25985c44e",
+  "criteria": "61af61075bc7831675cc8e250f1d69097cb4ae31",
+  "parent": "8694b693f6670ec9edccf445e48177f7c5a055f0",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "14f22cae66ee57f973a18e2e066f3f165158c7f1e595b747bcc467f0d8dfb59e",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "1183b08cd123e116415d96465572ee05870e11a292d7c1bec3d6405feb85358f",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "windowsEditor": {
+    "buildSHA256": "ba58f570ba3de693979b5b072efcf3e4049b4e1d577c6feb19d91fbe650b8989",
+    "reportSHA256": "97a9cd16e7d26d53bc5e9c1438b2bee983b39974a00651fe0da6c0d90ae6f28b",
+    "passed": 529,
+    "tests": [
+      "Warhammer.LiveCore.Unit",
+      "Warhammer.LiveCore.Camera."
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 1866,
+    "logSHA256": "58f8082034174c3a9bfe28d007bdba66c71751b54e9d630f2b9b53c1f85581aa"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "f4ae844d64544fe3ae3d2d5d2fbbc6fdaa59bee277824bd965de6a64c5f5e2dd"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "7eb0cb3a37327cd8871f063825d41aa2d1bd7d9163bfaccc1499d180615b6172"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "5130dcaee31111f340940dd9c60de6849bd2efc14759599c924c76327fbd76cd"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "a3b4b55b54f7b6780ed1b99858949a21c2301498b957a20d453ac809b58cdbde"
+    }
+  },
+  "passed": 2542,
+  "reviewSource": "Coordinator verified clean local Core checkout at the pinned 49.5.0 revision. Reviewers consulted its public contract and did not independently verify checkout identity.",
+  "focusedSubset": {
+    "passed": 18,
+    "reportSHA256": "cd743307654d00cfa07015ca93b5c8c90f9e0e64199be49398d9b359c99541c2"
+  },
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}

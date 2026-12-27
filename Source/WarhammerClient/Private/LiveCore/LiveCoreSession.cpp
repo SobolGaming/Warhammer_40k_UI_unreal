@@ -18425,15 +18425,11 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     const bool bTurnB = IsString(View, TEXT("active_player_id"), TEXT("player-b"));
     const bool bCasualties = HasScoutDamage(State);
     const auto Step = Checkpoint ? Checkpoint->ScoutStop : EScoutStop::None;
-    // A hold leads to the same public reaction. Only a verified Normal Move
-    // by B makes this intact position read-only, including on a handoff.
-    if (Checkpoint && Checkpoint->NormalResult == EScoutNormalResult::OverwatchA)
-    {
-        return bPair && bTurnB && bParameterized && Step == EScoutStop::None &&
-            MatchesInteger(View, TEXT("battle_round"), 1) && IsString(View, TEXT("current_battle_phase"), TEXT("movement")) &&
-            OpeningCards(View, State, Delivery->FixedPair, 2) && IntactOpeningForce(View, Models, State) &&
-            OpeningReaction(View, Request, State, Delivery, true);
-    }
+    // B's accepted path must lead to A's public reaction, even on handoff.
+    // Use the same viewer-scoped decline as a hold on this intact board.
+    if (Checkpoint && Checkpoint->NormalResult == EScoutNormalResult::OverwatchA &&
+        (!bPair || !bTurnB || !bParameterized || Step != EScoutStop::None || bCasualties ||
+            !IsString(Request, TEXT("decision_type"), Overwatch))) { return false; }
     const auto Successor = ReturnSuccessor(Request);
     if (AfterReturnVolley(Step) || (bPair && Checkpoint && !Checkpoint->Sent && Step == EScoutStop::None &&
         HasAlphaScoutDamage(State) && AfterReturnVolley(Successor)))
@@ -18569,10 +18565,15 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     }
     else if (bPair && (bTurnB || MatchesInteger(View, TEXT("battle_round"), 2)))
     {
-        const bool bMoveB = bTurnB && (IsString(Request, TEXT("decision_type"), Movement) ||
-            IsString(Request, TEXT("decision_type"), MovementAction) || IsString(Request, TEXT("decision_type"), MovementPath));
-        if (bMoveB ? !IntactOpeningForce(View, Models, State) : !IntactDefendingScouts(State)) { return false; }
-        if (bMoveB) { Delivery->RemainingBounds = State.BoardBoundsInches; }
+        // Neither a free decline nor skipping the Scouts changes wounds or
+        // brings the vehicle on. Check the entire force through A's next selection.
+        const bool bFirstChoice = IsString(Request, TEXT("decision_type"), Movement) && Options.Num() == 3;
+        if (bTurnB || bFirstChoice)
+        {
+            if (!IntactOpeningForce(View, Models, State)) { return false; }
+            Delivery->RemainingBounds = State.BoardBoundsInches;
+        }
+        else if (!IntactDefendingScouts(State)) { return false; }
     }
     if (!bPair && (bDrawA || bTurnB) && !IsString(Request, TEXT("decision_type"), Draw))
     {
@@ -19328,12 +19329,14 @@ static bool SamePriorModels(const FLiveCoreScoutDelivery& Delivery, const FLiveC
 // Compare only with this viewer's own authenticated board.
 static bool PriorBoard(const FLiveCoreScoutDelivery& Delivery, const FLiveCoreState& State, int32 Added = 0)
 {
-    const bool bMoveB = Delivery.IsMovement() && Exact(Delivery.Actor, TEXT("player-b")) && SupportsNormal(Delivery);
-    if (bMoveB && (!State.DeploymentZones || !State.BoardBoundsInches.bIsValid ||
+    const bool bIntactTurnB = !Delivery.bAfterScoutShooting && Delivery.Turn && Delivery.Turn->Round == 1 &&
+        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth &&
+        Exact(Delivery.Turn->TurnPlayerId, TEXT("player-b"));
+    if (bIntactTurnB && (!State.DeploymentZones || !State.BoardBoundsInches.bIsValid ||
         State.BoardBoundsInches.Min != Delivery.RemainingBounds.Min ||
         State.BoardBoundsInches.Max != Delivery.RemainingBounds.Max)) { return false; }
     const bool bCarryDamage = Delivery.bBraveryDecline || Delivery.Coherency || Delivery.Rifle || RemainingShooterChoice(Delivery) ||
-        Delivery.SubmitsDeclaration() || Delivery.Shooting == EShooting::NormalDeep || Delivery.bAfterScoutShooting || bMoveB;
+        Delivery.SubmitsDeclaration() || Delivery.Shooting == EShooting::NormalDeep || Delivery.bAfterScoutShooting || bIntactTurnB;
     const int32 Removed = bCarryDamage ? Delivery.DestroyedScouts.Num() + Delivery.DestroyedAlphaScouts.Num() : 0;
     const int32 Before = Delivery.PlacedRound ? 14 - Removed :
         Delivery.IsPass() || Delivery.IsMovement() || Delivery.DeclinesStratagem() || Delivery.Coherency ||
@@ -20083,7 +20086,7 @@ static bool MatchesNormal(const FLiveCoreScoutCheckpoint& Expected, const FObjec
         // request. The waiting player must have no submission identity.
         if (Expected.NormalResult != EScoutNormalResult::OverwatchA ||
             !Exact(State.BattleTurn->ActorId, TEXT("player-a")) ||
-            State.DecisionPresentation != ELiveCoreDecisionPresentation::ScoutOverwatchPending ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::FixedMovementComplete ||
             State.Overwatch || State.Deployment || State.FixedMovementOffer || State.FixedShootingOffer ||
             !State.Options.IsEmpty() || !State.RequestId.IsEmpty() || !State.RequestType.IsEmpty()) { return false; }
     }
