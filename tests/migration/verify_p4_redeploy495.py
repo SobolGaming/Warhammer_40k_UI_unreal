@@ -103,6 +103,15 @@ group automatically. At A's unanswered first hit Command Re-roll start
 with the original --prepare-pair-range receipt. Follow the single prompt
 and press Enter with A's Deep Strike or End Shooting choice unanswered.
 
+For P5-SCOUT-PARTIAL-END495, start at the first unanswered hit after A
+confirms rifle 1 with --verify-pair-scout-partial-end-scout-first, or at
+the four groups after A confirms rifles 5, 4, 2 and 1 with
+--verify-pair-scout-partial-end-deep-first. Use the original range receipt.
+Choose the last group whenever offered. Press Enter after each rifle,
+including at the automatic last rifle's first hit before keeping it.
+Wait for both histories before A ends Shooting once. Press Enter again
+with Core's next decision unanswered.
+
 For P5-SCOUT-HOLD495, follow the same range setup through Normal Shooting.
 With all five rifles available against B's Scouts, review and confirm Hold
 fire instead of choosing any shots. Leave Deep Strike and End Shooting
@@ -472,6 +481,11 @@ PAIR_GROUP_STOPS = {
 PAIR_SCOUT_ONE_STOPS = {
     "--verify-pair-scout-one-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
     "--verify-pair-scout-one-deep-first": PAIR_GROUP_STOPS["--verify-pair-group-deep-first"],
+}
+PAIR_SCOUT_PARTIAL_END_STOPS = {
+    "--verify-pair-scout-partial-end-scout-first": (PAIR_DECLARE_STOPS["--verify-pair-declare-scout-first"], 0, (0,)),
+    "--verify-pair-scout-partial-end-deep-first": (PAIR_DECLARE_STOPS["--verify-pair-declare-deep-first"], -1,
+                                                  (4, 3, 1, 0)),
 }
 PAIR_HIT_STOPS = {
     "--verify-pair-hits-scout-first": PAIR_GROUP_STOPS["--verify-pair-group-scout-first"],
@@ -3352,6 +3366,12 @@ def verify_pair_scout_one(saved, mode):
     return verify_scout_rifles(saved, route, position, automatic=True, complete=True, opening_subset=(position,))
 
 
+def verify_pair_scout_partial_end(saved, mode):
+    require(mode in PAIR_SCOUT_PARTIAL_END_STOPS, "wrong partial Scout End Shooting mode")
+    route, position, subset = PAIR_SCOUT_PARTIAL_END_STOPS[mode]
+    return verify_scout_rifles(saved, route, position, automatic=True, complete=True, opening_subset=subset, finish="end")
+
+
 def verify_pair_hold_fire(saved, mode):
     require(mode in PAIR_HOLD_FIRE_STOPS, "wrong Scout Hold fire mode")
     verify_pair_shooting(saved, PAIR_HOLD_FIRE_STOPS[mode], declare=True, hold_fire=True)
@@ -4852,9 +4872,10 @@ def b_turn_checkpoints(session, checkpoints, anchors, first, *, finish, retry=Fa
 def verify_scout_rifles(saved, route, position, *, automatic, complete=False, finish=None, two_squads=None,
                         return_subset=False, opening_subset=None):
     checkpoints = {}
-    # A's shorter opening volley ends before any route into B's turn.
+    # Only the two documented partial volleys can continue to a single skip.
     if opening_subset is not None:
-        require(automatic and complete and finish is None and two_squads is None and not return_subset,
+        partial_end = finish == "end" and (route, position, opening_subset) in PAIR_SCOUT_PARTIAL_END_STOPS.values()
+        require(automatic and complete and (finish is None or partial_end) and two_squads is None and not return_subset,
                 "unexpected continuation after A's Scout subset")
     recovery = finish == "recovery"
     bravery = finish == "bravery" or recovery
@@ -4901,7 +4922,8 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         if final:
             action = ("Core selected the only rifle automatically. Resolve it." if count == 1 else
                       f"Resolve the automatic {last} rifle.")
-            stop = "Press Enter with A's Deep Strike or End Shooting choice unanswered."
+            stop = ("Press Enter before A ends Shooting." if opening_subset is not None and finish else
+                    "Press Enter with A's Deep Strike or End Shooting choice unanswered.")
         rolls = ("As A keep both hit dice and every wound die. As B keep every armour die."
                  if opening_subset is not None else "Decline every Command Re-roll for this rifle.")
         print(f"Both views checked. {action} {rolls} {allocation} {stop}", flush=True)
@@ -5642,9 +5664,9 @@ def player_credentials():
         require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid player credentials")
 
 
-def scout_resolve_summary(shots, position):
+def scout_resolve_summary(shots, position, *, stop=None):
     side = "first" if position == 0 else "last"
-    times = "once" if len(shots) == 2 else "twice"
+    times = {2: "once", 3: "twice", 4: "three times"}.get(len(shots))
     groups = (f"A declared the {side} rifle. Core selected the sole target and group automatically. "
               "A made no group choice." if len(shots) == 1 else
               f"A chose the {side} displayed group {times}. Core selected the last rifle automatically.")
@@ -5655,6 +5677,10 @@ def scout_resolve_summary(shots, position):
     chosen = sum(item["chosen"] for item in allocations)
     damage = sum(not item["outcome"][1] for item in allocations)
     lost = sum(item["remaining"] == 0 for item in allocations)
+    outcome = "Four Fixed cards, 1 CP and 0 VP each. A's Deep Strike or End Shooting choice unanswered."
+    if stop is not None:
+        outcome = (f"A ended Shooting once, skipping only Deep Strike. Four Fixed cards, the vehicle in reserve, "
+                   f"{stop['cp']} CP and 0 VP each. {scout_end_prompt(stop)} unanswered.")
     return (f"PASS - both histories confirm A resolved {len(shots)} of 5 Normal rifles against B's Scouts. "
             f"{groups} "
             f"A kept {hits} hit dice and {wounds} wound roll{'s' if wounds != 1 else ''}. "
@@ -5662,7 +5688,7 @@ def scout_resolve_summary(shots, position):
             f"The players declined {hits + wounds + saves} Command Re-rolls for free. "
             f"B chose {chosen} allocation{'s' if chosen != 1 else ''} and Core assigned {len(allocations) - chosen} "
             f"automatically. B lost {damage} wound{'s' if damage != 1 else ''} and {lost} Scout{'s' if lost != 1 else ''}. "
-            "Four Fixed cards, 1 CP and 0 VP each. A's Deep Strike or End Shooting choice unanswered.")
+            f"{outcome}")
 
 
 def return_volley_summary(endpoint):
@@ -5731,7 +5757,8 @@ def run(argv):
         modes = (*prepare_modes, *draw_modes, *keep_modes, *STOPS, *FIXED_STOPS, *PAIR_STOPS, *PAIR_ROUND_STOPS,
                  *PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS, *PAIR_SECOND_STOPS,
                  *PAIR_ARRIVAL_STOPS, *PAIR_END_STOPS, *MIXED_MOVE_STOPS, *PAIR_SCOUT_TYPE_STOPS, *PAIR_DECLARE_STOPS,
-                 *PAIR_SCOUT_SUBSET_STOPS, *PAIR_SCOUT_RESOLVE_STOPS, *PAIR_SCOUT_ONE_STOPS, *PAIR_HOLD_FIRE_STOPS,
+                 *PAIR_SCOUT_SUBSET_STOPS, *PAIR_SCOUT_RESOLVE_STOPS, *PAIR_SCOUT_ONE_STOPS,
+                 *PAIR_SCOUT_PARTIAL_END_STOPS, *PAIR_HOLD_FIRE_STOPS,
                  *PAIR_GROUP_STOPS, *PAIR_HIT_STOPS, *PAIR_WOUND_STOPS, *PAIR_SAVE_STOPS,
                  *PAIR_ALLOCATE_STOPS, *PAIR_SCOUT_SECOND_STOPS, *PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS,
                  *PAIR_SCOUT_LAST_STOPS, *after_rifles, *PAIR_SCOUT_FINISH_STOPS, *PAIR_TWO_SQUADS_STOPS)
@@ -5802,6 +5829,10 @@ def run(argv):
             if argv[0] in PAIR_SCOUT_RESOLVE_STOPS:
                 shots = verify_pair_scout_resolve(json.loads(path.read_bytes()), argv[0])
                 print(scout_resolve_summary(shots, PAIR_SCOUT_RESOLVE_STOPS[argv[0]][1]))
+                return
+            if argv[0] in PAIR_SCOUT_PARTIAL_END_STOPS:
+                shots, stop = verify_pair_scout_partial_end(json.loads(path.read_bytes()), argv[0])
+                print(scout_resolve_summary(shots, PAIR_SCOUT_PARTIAL_END_STOPS[argv[0]][1], stop=stop))
                 return
             if argv[0] in (*PAIR_SCOUT_LOOP_STOPS, *PAIR_SCOUT_AUTO_STOPS, *PAIR_SCOUT_LAST_STOPS, *after_rifles):
                 saved = json.loads(path.read_bytes())
