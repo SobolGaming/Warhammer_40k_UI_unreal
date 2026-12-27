@@ -230,7 +230,7 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
 bool Balance(const FObject& Row, const TCHAR* Player, const TCHAR* Key, int32 Expected, int32& Out)
 {
     Boundary::FReadError Error;
-    int64 Total;
+    int64 Total = -1;
     if (!Size(Row, 3) || !Is(Row, TEXT("player_id"), Player) ||
         !Boundary::ReadExactRevision(Field(Row, Key), Total, Error) || Total != Expected) { return false; }
     Out = static_cast<int32>(Total);
