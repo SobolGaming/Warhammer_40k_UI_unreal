@@ -26,7 +26,7 @@ def pages(viewer, deep, specs, eligible):
     events = firing[2]["events"][:4]
     events[0]["payload"]["result"]["payload"]["declarations"] = []
     events[1]["payload"].update(attack_pools=[], weapons_without_attacks=[], ranged_attack_history_record=None)
-    sequence = dict(sequence_id="attack-sequence:" + viewer + "-hold", attacking_unit_instance_id=SHOOTER)
+    sequence = dict(sequence_id="attack-sequence:unreal-shoot-return-hold-result", attacking_unit_instance_id=SHOOTER)
     events[2].update(event_type="attack_sequence_models_attacked",
                      payload=dict(prior.PHASE, **sequence, attack_phase="shooting", model_instance_ids=[]))
     events[3].update(event_type="attack_sequence_completed", payload=dict(sequence, attacker_player_id=B))
@@ -200,6 +200,18 @@ class ReturnHold495(unittest.TestCase):
                 with patch.dict(attacked, sequence_id=sequence), patch.dict(completed, sequence_id=sequence), \
                         self.assertRaises(SystemExit):
                     self.verify()
+
+    def test_viewers_must_agree_on_the_public_empty_sequence(self):
+        for deep, mode in ORDERS:
+            self.stage(deep)
+            for viewer in (A, B):
+                events = self.pages[viewer][-1][2]["events"]
+                other = "attack-sequence:unreal-shoot-different-result"
+                # Each stream is internally consistent. Only the two-view check can reject the pair.
+                with self.subTest(deep=deep, viewer=viewer), patch.dict(events[2]["payload"], sequence_id=other), \
+                        patch.dict(events[3]["payload"], sequence_id=other), \
+                        self.assertRaisesRegex(SystemExit, "players disagree after B held fire"):
+                    self.verify(mode)
 
     def test_exact_event_order_no_dice_extra_commands_or_answer_to_movement(self):
         self.stage()

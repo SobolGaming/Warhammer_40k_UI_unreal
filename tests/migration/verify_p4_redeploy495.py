@@ -4560,7 +4560,9 @@ def return_hold_checkpoint(session, checkpoints, anchors, first, stop, players):
                 "wrong or reused empty return sequence")
         following = return_shooting_end(take, unique, turn, row, groups)
         observed[viewer] = scout_end_stop(stream, take, unique, row, seen, following)
-        observed[viewer].update(a_wounds=row["a_wounds"], a_poses=row["a_poses"])
+        # The empty sequence is public for the client-generated declaration.
+        # Request and result aliases stay local to each viewer.
+        observed[viewer].update(a_wounds=row["a_wounds"], a_poses=row["a_poses"], empty_sequence=sequence)
     require(matches(observed[A], observed[B]), "players disagree after B held fire")
     return dict(stop, **observed[A]["stop"], declared_rifles=0)
 
