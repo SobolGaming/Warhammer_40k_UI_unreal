@@ -10,8 +10,8 @@
 #include "Misc/CommandLine.h"
 
 // One fresh prepare_attached495.py game per test. Refresh and hand off at
-// each checkpoint. The four routes stop before placement, after placement,
-// or after B submits one of the two possible first effects.
+// each checkpoint. Stop at placement, the first effect, Shadow Form or
+// A's Movement choice. The six form cases cover both effect orders.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;

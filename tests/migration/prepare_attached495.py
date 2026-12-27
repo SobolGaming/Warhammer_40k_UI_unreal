@@ -514,13 +514,30 @@ COMMAND_EVENTS = (
 )
 
 
+def scoring_checkpoint(ctx, event, control):
+    checkpoint = event["checkpoint"]
+    record = event["objective_control_record_id"]
+    turn = dict(game_id=ctx.game, battle_round=1, phase="command")
+    require(event["scoring_player_id"] == A and event["scoring_boundary_kind"] == "ordinary"
+            and re.fullmatch("view-record-" + reader.SHA, record)
+            and fields(control, dict(turn, record_ids=[record])) and type(control["battle_round"]) is int
+            and fields(checkpoint, dict(turn, player_id=A, active_player_id=A, boundary_kind="primary_scoring_commit",
+                                        schema_version="primary-mission-boundary-checkpoint-v1"))
+            and type(checkpoint["battle_round"]) is int, "wrong private scoring checkpoint")
+
+
 def placement_history(ctx, viewer, old, meta, order, form):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
+    private_index = None
     if form:
         deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
         expected_types += FORM_EVENTS + deferred + COMMAND_EVENTS
+        if viewer == A:
+            private_index = expected_types.index("battle_phase_completed")
+            expected_types = (expected_types[:private_index] + ("primary_scoring_commit_checkpoint_recorded",)
+                              + expected_types[private_index:])
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
     events = delta["events"]
@@ -538,7 +555,13 @@ def placement_history(ctx, viewer, old, meta, order, form):
                     for i, e in enumerate(events, old["revision"] + 1))
             and tuple(e["event_type"] for e in events) == expected_types,
             "incomplete or unexpected placement history")
-    return [event["payload"] for event in events], [event["event_id"] for event in events]
+    payloads = [event["payload"] for event in events]
+    if private_index is not None:
+        # Only A sees the scoring commit. Check it before comparing the shared
+        # command sequence. Keep every ID for the two-viewer isolation test.
+        control = payloads[expected_types.index("end_boundary_objective_control_determined")]
+        scoring_checkpoint(ctx, payloads.pop(private_index), control)
+    return payloads, [event["event_id"] for event in events]
 
 
 def reviewed_placements(ctx, proposal):

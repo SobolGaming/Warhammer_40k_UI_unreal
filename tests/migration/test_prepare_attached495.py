@@ -407,8 +407,16 @@ def move_frame(viewer, before, commander, source):
                      ("command_phase_scoring_hooks_resolved", {}), ("battle_shock_step_snapshot_created", {}),
                      ("battle_shock_step_completed", {})])
     window(3)
-    sequence.append(("end_boundary_objective_control_determined", {}))
+    control = f"view-record-{ref + 90:064x}"
+    sequence.append(("end_boundary_objective_control_determined",
+                     dict(game_id=FIXTURE.game, battle_round=1, phase="command", record_ids=[control])))
     window(4)
+    if viewer == A:
+        checkpoint = dict(turn, player_id=A, phase="command", boundary_kind="primary_scoring_commit",
+                          schema_version="primary-mission-boundary-checkpoint-v1")
+        sequence.append(("primary_scoring_commit_checkpoint_recorded",
+                         dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
+                              objective_control_record_id=control)))
     sequence.append(("battle_phase_completed", dict(turn, completed_phase="command", next_phase="movement")))
     window(5)
     key = request_id(viewer, 10)
@@ -1033,6 +1041,25 @@ class Attached495(unittest.TestCase):
                     event["sequence_number"] = j
                 with self.subTest(mode=mode, p=p), patch.dict(delta, events=events), self.assertRaisesRegex(
                         SystemExit, "incomplete or unexpected placement history"):
+                    probe.run(args)
+        self.post.assert_not_called()
+
+    def test_scoring_checkpoint_is_private_to_a_and_binds_the_command_boundary(self):
+        self.placed()
+        for mode in ("--verify-shadowlord", "--verify-commanderpall"):
+            args = self.moved(mode)
+            a, b = (self.final[p][2]["events"] for p in (A, B))
+            event = next(e for e in a if e["event_type"] == "primary_scoring_commit_checkpoint_recorded")
+            payload = event["payload"]
+            check = payload["checkpoint"]
+            for obj, key, value in (
+                    (event, "event_type", "battle_phase_completed"), (b[-7], "event_type", event["event_type"]),
+                    (payload, "scoring_player_id", B), (payload, "scoring_boundary_kind", "final"),
+                    (payload, "objective_control_record_id", "view-record-" + "b" * 64),
+                    (check, "player_id", B), (check, "active_player_id", B), (check, "game_id", "foreign"),
+                    (check, "phase", "movement"), (check, "battle_round", True), (check, "boundary_kind", "other"),
+                    (event, "event_id", b[-7]["event_id"])):
+                with self.subTest(mode=mode, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
                     probe.run(args)
         self.post.assert_not_called()
 
