@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-ATTACHED-ORDER495** on `codex/p5-attached-order-495` depends on PR #250 at `d5ebf44`. Follow [Choose the order of Be’lakor’s round-one effects on Core 49.5.0](docs/development/p5-attached-order-495.md). Preserve viewer isolation. Stop at B’s unanswered Shadow Form choice after selecting the first mandatory effect. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P4-ATTACHED-PLACE495** on `codex/p4-attached-place-495` depends on PR #249 at `32fb6d3`. Follow [Deploy an attached unit on Core 49.5.0](docs/development/p4-attached-place-495.md). Preserve viewer isolation. Stop at B’s unanswered first Command phase sequencing decision after placing A’s attached unit. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P4-ATTACHED-VIEW495** on `codex/p4-attached-view-495` depends on PR #248 at `42c1624`. Follow [Inspect an attached deployment on Core 49.5.0](docs/development/p4-attached-view-495.md). Preserve viewer isolation. Stop at A’s unanswered attached deployment placement. Keep the default at 49.3.0. Complete the parent before merging.

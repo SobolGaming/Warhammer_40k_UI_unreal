@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 891, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 892, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-ORDER495 — Let B choose between Strategic Commander and Shadow Form first
+
+This draft depends on [PR #250](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/250) at `d5ebf44aa377f8144411a616c3fca22390496263`. Branch `codex/p5-attached-order-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [A’s attached deployment](../development/p4-attached-place-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md) in the December tournament layout 1 example. Two public API checks on 2026-12-27 UTC confirmed that the first choice changes B’s command points while both routes reach the same three Shadow Form options. Both checks used fresh hosts and left the form unanswered. Unreal verification follows separately.
+
+### Implementation
+
+- [ ] Show B exactly two active choices for Be’lakor’s mandatory effects at the start of round one. Match each issued option to the right participant, source, defender, timing window and current player. A can inspect the board and see whose choice it is. Preserve the separate attached deployment and other Core profiles.
+- [ ] Submit one issued choice as B. Guard against stale, substituted and duplicate actions, preserve uncertain outcomes and keep player-specific data separate. Confirm B’s resulting public command point balance, the same twelve models and poses, and B’s unanswered Shadow Form request. Do not apply the effect or select a form locally.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent source and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, live Core and earlier setup regressions, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-ORDER495-V1 — Strategic Commander first.** [Prepare and launch](../development/p5-attached-order-495.md#open-the-two-test-games). Place A’s attached unit and verify A’s wait, B’s two choices, refresh and handoff privacy. Choose Strategic Commander once. Both players must see B at 1 CP and A at 0 CP, the unchanged board and B’s next decision.
+- [ ] **P5-ATTACHED-ORDER495-V2 — Shadow Form first.** [Launch a new game](../development/p5-attached-order-495.md#open-the-two-test-games). Open as B, hand off for placement, interrupt B’s order choice with a handoff, return and choose Shadow Form once. Check 0 CP each, both histories, privacy and clean shutdown.
+
+Leave the form unanswered. Later battle actions, other sequencing windows and native Linux remain open.
 
 ## P4-ATTACHED-PLACE495 — Place a Leader and ten Bodyguards in one deployment
 
