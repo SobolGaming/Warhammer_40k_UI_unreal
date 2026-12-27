@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 890, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 891, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P4-ATTACHED-PLACE495-V2 — B starts.** [Use a second game](../development/p4-attached-place-495.md#open-the-two-test-games). Check B’s wait, hand off, interrupt A’s draft with another handoff and rebuild. Place the group and check both histories, player views, privacy and shutdown.
 
 Leave B’s sequencing decision unanswered. Subsequent battle actions, Harmonic Alignment and native Linux checks remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `1f435cb`](evidence/2026-12-27-p4attachedplace495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build at `4abf473` failed on three shadowed identifiers. After renaming them, all 26 focused tests passed at `5d90f24`. The first live diagnostic stopped before any write because its receipt used the separate checkout’s path. The corrected run used a fresh host and the prepared runtime’s receipt folder. The final draft also covers an explicit replay after a bare HTTP 422 and rejects a changed projection. All 2,072 checks passed on this source, including 1,898 history tests, 147 other Python checks, 26 focused Unreal tests and one live Editor deployment. Both player histories confirmed the eleven reviewed poses, the unchanged defender and B’s unanswered decision. The client and server exited normally. The ordinary deployment instructions now distinguish the attached example.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
