@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 891, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 892, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] A alone can decline Fire Overwatch for free after B moves all five intact Scouts. Require the issued public reaction, viewer, phase, positions, cards and balances. Reject stale or malformed state. Keep the exact original command on uncertain completion. Preserve the rejected detour and correction path.
-- [ ] On B’s turn only B can skip the remaining shooter. Send one issued completion command. Check the two viewers independently through A’s first Movement choice in round two. Keep five moved Scouts, eight other models in place, one vehicle in reserve and all wounds unchanged. Verify four Fixed cards, 3 CP and 0 VP each. Leave A’s decision unanswered.
+- [x] A alone can decline Fire Overwatch for free after B moves all five intact Scouts. Require the issued public reaction, viewer, phase, positions, cards and balances. Reject stale or malformed state. Keep the exact original command on uncertain completion. Preserve the rejected detour and correction path.
+- [x] On B’s turn only B can skip the remaining shooter. Send one issued completion command. Check the two viewers independently through A’s first Movement choice in round two. Keep five moved Scouts, eight other models in place, one vehicle in reserve and all wounds unchanged. Verify four Fixed cards, 3 CP and 0 VP each. Leave A’s decision unanswered.
 
 ### Verification
 
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged run. If Windows asks about public access, the desktop user should cancel the prompt and leave the game open. Resume after it clears.
 
-- [ ] Pass independent code and requirements reviews and [Windows builds and automated tests](../development/p5-b-normal-end-495.md#prepare-and-compile). Run both deployment orders on fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0. Check rejected and replayed placement, correction and viewer isolation.
+- [x] Pass independent code and requirements reviews and [Windows builds and automated tests](../development/p5-b-normal-end-495.md#prepare-and-compile). Run both deployment orders on fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0. Check rejected and replayed placement, correction and viewer isolation.
 - [ ] **P5-B-NORMAL-END495-V1 — Rejected detour.** [Deploy Scouts first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v1--rejected-detour). Hold the vehicle before Deep Strike. End Shooting as A, move B after correcting the rejected path and check A’s exclusive free decline. Skip B’s shooter. Check both histories and the unanswered round-two choice.
 - [ ] **P5-B-NORMAL-END495-V2 — Direct move.** [Deploy Deep Strike first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v2--direct-move). Hold Deep Strike before the vehicle. Hand off during B’s review, check privacy and rebuild the direct path. Decline as A, end Shooting as B and verify the same round-two stop from both players.
 
@@ -29,9 +29,34 @@ Both checks block this PR. Codex runs two fresh games on Windows x64, one window
 
 ### Checks before parent integration
 
-On 2026-12-27 UTC, Codex checked [source `79090a8`](evidence/2026-12-27-p5bnormalend495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The build, 529 Unit and Camera checks, 1,866 history cases and 147 other Python checks passed. The 18 focused Unreal tests are included once in this total of 2,542 checks. During development a synthetic negative fixture omitted required batch fields. The corrected test now checks refusal of an incorrect displacement. Both reviewers inspected the local public contract. Codex verified the clean Core checkout at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Both deployment orders and the two mixed mission controls still need fresh live Editor games on the integrated candidate.
+On 2026-12-27 UTC, Codex checked [source `79090a8`](evidence/2026-12-27-p5bnormalend495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The build, 529 Unit and Camera checks, 1,866 history cases and 147 other Python checks passed. The 18 focused Unreal tests are included once in this total of 2,542 checks. During development a synthetic negative fixture omitted required batch fields. The corrected test now checks refusal of an incorrect displacement. Both reviewers inspected the local public contract. Codex verified the clean Core checkout at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #247](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/247) uses runtime `eee778c89c3f9d2dc59f0c66fc811df2d1ab767f` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Both Fixed games confirmed all five Scouts moved for B, both players declined Fire Overwatch for free, A skipped two shooters and B skipped one. Scouts first included an extra HTTP 422 for an overlong route and a successful correction. Deep Strike first used direct paths. Both reached A’s unanswered Movement choice in round two with thirteen placed models, one reserve, 3 CP and 0 VP per player. Codex verified [all 2716 automated checks and both independent reviews](evidence/2026-12-27-p5bnormalend495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,597,958 bytes. The executable SHA-256 is `d8f75484861d547aa012c2ae9faad462150a023b4cc04091362ab466a2575b21`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-b-normal-end-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after A has kept all three units stationary and before B’s first Fire Overwatch decline.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5bnormalend495-outside-copy.json').Path
+$build = 'eee778c89c3f9d2dc59f0c66fc811df2d1ab767f'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'd8f75484861d547aa012c2ae9faad462150a023b4cc04091362ab466a2575b21') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P4-B-NORMAL495 — Give B a Normal Move after A skips both shooters
 
