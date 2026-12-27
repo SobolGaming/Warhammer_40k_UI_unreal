@@ -375,13 +375,13 @@ bool FLiveCoreAttached495ViewersTest::RunTest(const FString&)
         Offer.ProposalDigest == Digest(A.Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"))));
     for (int32 Index = 0; Index < 10; ++Index)
     {
-        const auto& Guard = Offer.Members[Index];
-        TestTrue(TEXT("Ten circular models in proposal order"), Guard.ModelId == FString::Printf(TEXT("circle-%d"), Index + 1) &&
-            Guard.PhysicalUnitId == TEXT("army-alpha:guard") && Guard.RadiusInches > 0.0 && !Guard.Ellipse);
+        const auto& GuardMember = Offer.Members[Index];
+        TestTrue(TEXT("Ten circular models in proposal order"), GuardMember.ModelId == FString::Printf(TEXT("circle-%d"), Index + 1) &&
+            GuardMember.PhysicalUnitId == TEXT("army-alpha:guard") && GuardMember.RadiusInches > 0.0 && !GuardMember.Ellipse);
     }
-    const auto& Leader = Offer.Members.Last();
-    TestTrue(TEXT("Oval belongs to the second physical unit"), Leader.ModelId == TEXT("leader-1") &&
-        Leader.PhysicalUnitId == TEXT("army-alpha:leader") && Leader.Ellipse && Leader.RadiusInches == 0.0);
+    const auto& LeaderMember = Offer.Members.Last();
+    TestTrue(TEXT("Oval belongs to the second physical unit"), LeaderMember.ModelId == TEXT("leader-1") &&
+        LeaderMember.PhysicalUnitId == TEXT("army-alpha:leader") && LeaderMember.Ellipse && LeaderMember.RadiusInches == 0.0);
     FCheckpoint Crossed;
     TestFalse(TEXT("A cannot open B's metadata"), ReadMetadata(B.Header, TEXT("player-a"), Crossed));
     B.Candidate.AttachedDeployment = A.Candidate.AttachedDeployment;

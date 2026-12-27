@@ -22200,22 +22200,22 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         String(Metadata, TEXT("game_id"), Candidate.GameId);
         // The alternate catalog is authorized only for a reviewed attached
         // deployment. Validate the receipt against the actor's own previous cursor.
-        LiveCoreAttached495::FCheckpoint Next;
+        LiveCoreAttached495::FCheckpoint NextPlacement;
         const auto Range = Object(Parsed.Json, TEXT("event_range"));
         const bool bExpectedCatalog = Attached
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
                 Exact(ExpectedViewerPlayerId, TEXT("player-a")) && Exact(Operation, TEXT("submit_parameterized_decision")) &&
                 !Attached->bPlaced && Attached->Revision == ExpectedRevision && Exact(Attached->Viewer, ExpectedViewerPlayerId) &&
                 Exact(Attached->SessionId, SessionId) && Exact(Attached->GameId, Candidate.GameId) &&
-                LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, Next) &&
-                Exact(Attached->Ruleset, Next.Ruleset) && Exact(Attached->SourceHash, Next.SourceHash) &&
-                IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *Next.Cursor) &&
-                (Parsed.bAccepted ? (Next.bPlaced && Next.Revision > ExpectedRevision &&
-                    !Exact(Next.ProjectionHash, Attached->ProjectionHash) && !Exact(Next.RequestId, Attached->RequestId) &&
-                    !Exact(Next.Cursor, Attached->Cursor)) :
-                    (!Next.bPlaced && !Parsed.bCommitted && Next.Revision == ExpectedRevision &&
-                    Exact(Next.ProjectionHash, Attached->ProjectionHash) && Exact(Next.Cursor, Attached->Cursor) &&
-                    Exact(Next.RequestId, Attached->RequestId))))
+                LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement) &&
+                Exact(Attached->Ruleset, NextPlacement.Ruleset) && Exact(Attached->SourceHash, NextPlacement.SourceHash) &&
+                IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
+                (Parsed.bAccepted ? (NextPlacement.bPlaced && NextPlacement.Revision > ExpectedRevision &&
+                    !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
+                    !Exact(NextPlacement.Cursor, Attached->Cursor)) :
+                    (!NextPlacement.bPlaced && !Parsed.bCommitted && NextPlacement.Revision == ExpectedRevision &&
+                    Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && Exact(NextPlacement.Cursor, Attached->Cursor) &&
+                    Exact(NextPlacement.RequestId, Attached->RequestId))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
             !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !bExpectedCatalog ||
@@ -22229,7 +22229,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
         if (Attached)
         {
-            *Attached = MoveTemp(Next);
+            *Attached = MoveTemp(NextPlacement);
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
         if (!bAdministrator && HttpStatus == 200 && Candidate.bAccepted && Candidate.bCommitted)
