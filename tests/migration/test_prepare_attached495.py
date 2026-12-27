@@ -1063,6 +1063,21 @@ class Attached495(unittest.TestCase):
                     probe.run(args)
         self.post.assert_not_called()
 
+    def test_each_viewer_must_receive_a_distinct_objective_control_id(self):
+        self.placed()
+        args = self.moved("--verify-commanderwreathed")
+        a, b = (next(e["payload"] for e in self.final[p][2]["events"]
+                     if e["event_type"] == "end_boundary_objective_control_determined") for p in (A, B))
+        with (patch.dict(b, record_ids=a["record_ids"]),
+              self.assertRaisesRegex(SystemExit, "inconsistent player histories")):
+            probe.run(args)
+        for obj in (a, b):
+            for key, value in (("game_id", "foreign"), ("battle_round", True), ("phase", "movement"),
+                               ("record_ids", []), ("record_ids", ["foreign"]), ("record_ids", obj["record_ids"] * 2)):
+                with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+        self.post.assert_not_called()
+
     def test_form_requires_all_three_gains_and_unchanged_scores(self):
         self.placed()
         for mode in ("--verify-shadowlord", "--verify-commanderpall"):

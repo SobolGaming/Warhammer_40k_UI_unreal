@@ -516,11 +516,9 @@ COMMAND_EVENTS = (
 
 def scoring_checkpoint(ctx, event, control):
     checkpoint = event["checkpoint"]
-    record = event["objective_control_record_id"]
     turn = dict(game_id=ctx.game, battle_round=1, phase="command")
     require(event["scoring_player_id"] == A and event["scoring_boundary_kind"] == "ordinary"
-            and re.fullmatch("view-record-" + reader.SHA, record)
-            and fields(control, dict(turn, record_ids=[record])) and type(control["battle_round"]) is int
+            and control["record_ids"] == [event["objective_control_record_id"]]
             and fields(checkpoint, dict(turn, player_id=A, active_player_id=A, boundary_kind="primary_scoring_commit",
                                         schema_version="primary-mission-boundary-checkpoint-v1"))
             and type(checkpoint["battle_round"]) is int, "wrong private scoring checkpoint")
@@ -818,6 +816,12 @@ def movement_request(ctx, command, opened, local):
                     and fields(window, turn) and type(window["battle_round"]) is int
                     and digest(command[i]) == digest(command[i + 1]), "wrong Command or Movement window")
             local.append(window["window_id"])
+    control = command[COMMAND_EVENTS.index("end_boundary_objective_control_determined")]
+    records = control["record_ids"]
+    require(isinstance(records, list) and len(records) == 1 and re.fullmatch("view-record-" + reader.SHA, records[0])
+            and fields(control, dict(game_id=ctx.game, battle_round=1, phase="command"))
+            and type(control["battle_round"]) is int, "wrong objective control record")
+    local.append(records[0])
     completed = command[COMMAND_EVENTS.index("battle_phase_completed")]
     entered = dict(turn, phase="movement")
     require(fields(completed, dict(turn, completed_phase="command", next_phase="movement"))
