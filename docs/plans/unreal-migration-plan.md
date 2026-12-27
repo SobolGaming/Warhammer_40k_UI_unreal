@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 872, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 871, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8752,7 +8752,7 @@ Verification:
 
 ## Windows playtest slot
 
-Use one permanent slot for packaged Windows playtests on this workstation. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
+**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
 
 **Firewall program path**
 
