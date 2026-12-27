@@ -1,0 +1,90 @@
+{
+  "source": "86679625de5a9e28d293f4d744f057c8ee749428",
+  "criteria": "cef8de0364b58cf190f90ea23fd42fec02e82ea1",
+  "parent": "f91e4c1fde079d53395cec707b7a14b113fe7a5c",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "34008f21d6bd52dca078d36ba3b4e1ab29e5f71234d160cb688f84f76f63b2a9",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "22929e31f4648cac435e03401c6e0ae84174175fe0692260b5f59e01713405ae",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "windowsEditor": {
+    "buildSHA256": "843b58184a180425f327717a0bd7cdf5a32fc559a4ee3b188a7906a2bd60d09e",
+    "reportSHA256": "5dc15b2fa6273d43e1d55847e13865d261901e517b3d9b88a7856c375dea2f13",
+    "passed": 528,
+    "tests": [
+      "Warhammer.LiveCore.Unit",
+      "Warhammer.LiveCore.Camera."
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 1858,
+    "logSHA256": "dfa394eeb955a70021ee38a9a635fcc556d28248df474a1795bbe898ffb9ce6e"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "035c9387349f9141b36310f3778d7abb9799b5d1259cc6f47650784cec49f630"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "f35c36c8e2023a12ec6c23b93bc268e1f1212dff68b59a2ec3bbed4ca0d67af5"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "d7a93e6fe5ee76688ac35373fa55015f725efcec9ae3faeffaf125b088fdcbe3"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "13fe670eaf675f898383485d339163ece25da2ecd89c67619d3b6fdd180c8d28"
+    }
+  },
+  "first": {
+    "source": "701ebff804f1972e3924f523c01c504d5b0462a2",
+    "reviews": {
+      "code": {
+        "result": "CHANGES_REQUESTED",
+        "reportSHA256": "f9f19de52f0ae8eafa623ef63a1f84cb56ca095f89b73a65fcc80dae73987c20"
+      },
+      "req": {
+        "result": "CHANGES_REQUESTED",
+        "reportSHA256": "2bd4cd0d41a71d28aeeaaea95b78f3f1dba45a23ea345bc0f89dba668827974f"
+      }
+    },
+    "build": "FAIL",
+    "logSHA256": "8d221d4fb62ff4da4db1a8f0117594bfc68c3f1983bba2574c5d6063fa0e48e1",
+    "issues": [
+      "Malformed confirmation block in the Editor test",
+      "Reopened proposal could cite rejected path as source action"
+    ]
+  },
+  "second": {
+    "source": "baab2031967a7672bcef63a44af6c704b574abcf",
+    "reviews": {
+      "req": {
+        "result": "PASS",
+        "reportSHA256": "0086e6db9e4cd6ffcf0b6973348f4534ee8f55e018c799adbd5be81ed5bd0f17"
+      }
+    },
+    "focusedPassed": 17,
+    "reportSHA256": "82de743a18227f1887d7e8f9f67556ea3dcc4620c6c29df2331bcdb5484a993f"
+  },
+  "candidate": {
+    "source": "86679625de5a9e28d293f4d744f057c8ee749428",
+    "focusedPassed": 17,
+    "reportSHA256": "4a10b73be69320d2be618e7eecbe2ab1b8c6616bf1cb160c2aac73b0d5157a18"
+  },
+  "passed": 2533,
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}
