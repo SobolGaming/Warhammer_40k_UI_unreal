@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-ATTACHED-DECLINE495** on `codex/p5-attached-decline-495` depends on PR #254 at `b09716c`. Follow [Decline Fire Overwatch against the attached unit on Core 49.5.0](docs/development/p5-attached-decline-495.md). Preserve viewer isolation. Stop at A’s unanswered Draught of Terror offer in Shooting. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P4-ATTACHED-HOLD495** on `codex/p4-attached-hold-495` depends on PR #253 at `8aeaa8d`. Follow [Keep the attached unit stationary on Core 49.5.0](docs/development/p4-attached-hold-495.md). Preserve viewer isolation. Stop at B’s unanswered Fire Overwatch offer at the end of Movement. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P4-ATTACHED-UNIT495** on `codex/p4-attached-unit-495` depends on PR #252 at `63680dd`. Follow [Select the attached unit for Movement on Core 49.5.0](docs/development/p4-attached-unit-495.md). Preserve viewer isolation. Stop at A’s unanswered choice of how the attached unit will move. Keep the default at 49.3.0. Complete the parent before merging.

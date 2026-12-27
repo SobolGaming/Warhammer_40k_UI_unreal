@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 899, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 900, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## @phase@ — Let B decline Fire Overwatch after A keeps the attached unit stationary
+
+This draft depends on [PR #254](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/254) at `@base@`. Branch `@branch@` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [stationary activation](../development/p4-attached-hold-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). A fresh game on 2026-12-27 showed that declining Overwatch opens A’s Draught of Terror opportunity before any shooter selection. This PR stops there.
+
+### Implementation
+
+- [ ] Give only B a free decline on the issued Fire Overwatch offer. Check the active viewer, revision, request, response window and A’s stationary receipt. Keep B’s cursor and revision separate from A’s. Invalidate old controls on refresh or handoff. Reject duplicates, retain uncertain commands for reconciliation and stop on unexpected replies.
+- [ ] Verify both histories through one decline, the reaction resolution, Movement completion and the opening of Shooting. Inspect the free pass and the 1 CP Draught of Terror option targeting A’s attached unit. No player may answer yet. Preserve all twelve poses with no reserve, 1 CP for A, 2 CP for B and 0 VP for both.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-decline-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live free declines plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-DECLINE495-V1 — Refresh before declining.** [Prepare and launch](../development/p5-attached-decline-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Select the unit and keep it stationary. Refresh B, decline once and check A’s unanswered offer in both views, the two histories and shutdown.
+- [ ] **P5-ATTACHED-DECLINE495-V2 — Hand off before declining.** [Launch another game](../development/p5-attached-decline-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Select and hold as A. At Fire Overwatch, hand off from B to A and back. Check privacy, one free decline, the two histories and shutdown.
+
+Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Firing Overwatch, responding to Draught of Terror, choosing a shooter, other armies, reopening midgame and native Linux remain open.
 
 ## P4-ATTACHED-HOLD495 — Let A keep the attached unit stationary and inspect B’s Fire Overwatch offer
 
