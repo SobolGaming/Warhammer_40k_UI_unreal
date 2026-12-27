@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 892, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 893, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,10 +22,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged run. If Windows asks about public access, the desktop user should cancel the prompt and leave the game open. Resume after it clears.
 
 - [x] Pass independent code and requirements reviews and [Windows builds and automated tests](../development/p5-b-normal-end-495.md#prepare-and-compile). Run both deployment orders on fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0. Check rejected and replayed placement, correction and viewer isolation.
-- [ ] **P5-B-NORMAL-END495-V1 — Rejected detour.** [Deploy Scouts first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v1--rejected-detour). Hold the vehicle before Deep Strike. End Shooting as A, move B after correcting the rejected path and check A’s exclusive free decline. Skip B’s shooter. Check both histories and the unanswered round-two choice.
-- [ ] **P5-B-NORMAL-END495-V2 — Direct move.** [Deploy Deep Strike first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v2--direct-move). Hold Deep Strike before the vehicle. Hand off during B’s review, check privacy and rebuild the direct path. Decline as A, end Shooting as B and verify the same round-two stop from both players.
+- [x] **P5-B-NORMAL-END495-V1 — Rejected detour.** [Deploy Scouts first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v1--rejected-detour). Hold the vehicle before Deep Strike. End Shooting as A, move B after correcting the rejected path and check A’s exclusive free decline. Skip B’s shooter. Check both histories and the unanswered round-two choice.
+- [x] **P5-B-NORMAL-END495-V2 — Direct move.** [Deploy Deep Strike first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v2--direct-move). Hold Deep Strike before the vehicle. Hand off during B’s review, check privacy and rebuild the direct path. Decline as A, end Shooting as B and verify the same round-two stop from both players.
 
-Both checks block this PR. Codex runs two fresh games on Windows x64, one window at a time for up to 30 minutes each. Record tester, UTC, source, package, results and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64, Core 49.5.0 with both players on Fixed missions and all models intact. This check excludes paid reactions, firing after B’s move, other mission assignments, later turns and native Linux.
+Both required checks passed. Codex runs two fresh games on Windows x64, one window at a time for up to 30 minutes each. Record tester, UTC, source, package, results and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64, Core 49.5.0 with both players on Fixed missions and all models intact. This check excludes paid reactions, firing after B’s move, other mission assignments, later turns and native Linux.
 
 ### Checks before parent integration
 
@@ -57,6 +57,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'd8f75484861d547aa012c2ae9faad462150a023b4cc04091362ab466a2575b21') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The versioned copy remains available to restore this build to the fixed slot. The fixed copy can change on the next upgrade. This procedure leaves the firewall settings in place.
+
+[P5-B-NORMAL-END495-V1 and P5-B-NORMAL-END495-V2 passed](evidence/2026-12-27-p5bnormalend495-visible.json) using Computer Use from 2026-12-27 19:54:20 to 2026-12-27 20:14:35 UTC. Codex launched the Windows x64 copy built from `eee778c` at checkpoint `aaf98f8` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s three stationary choices in the two specified orders. The package opened with B’s free Fire Overwatch decline still available. Both player histories passed verification.
+
+V1 passed. After A skipped both shooters, handing off during editing hid B’s draft. Core rejected the long detour with HTTP 422 and `movement_distance_exceeded`. The client cleared the preview and showed the reason. Core accepted the five corrected 1.5-inch paths once. A alone could decline Fire Overwatch for free and B skipped the Scouts. Both histories confirmed the five moved models, eight unchanged poses, one reserve, four Fixed cards, 3 CP and 0 VP each at A’s unanswered round-two Movement choice.
+
+V2 passed. With Deep Strike deployed first, B handed off while reviewing five direct paths. The curtain hid the preview and A saw the unchanged board with no draft or confirmation control. B rebuilt the paths after refresh and Core accepted the one-inch move once. Both free declines and both skipped Shooting phases led to the same round-two choice. The history check confirmed both views and the final positions.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 210 screenshots. No owner retest is required.
 
 ## P4-B-NORMAL495 — Give B a Normal Move after A skips both shooters
 
