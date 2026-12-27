@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 883, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 884, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-B-NORMAL-END495 — Let A decline Overwatch and B end Shooting after B moves
+
+This draft depends on [PR #246](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/246) at `8694b693f6670ec9edccf445e48177f7c5a055f0`. Branch `codex/p5-b-normal-end-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [B’s Normal Move](../development/p4-b-scout-normal-495.md) to the start of round two on the [Core 49.5.0 player preview](../development/p10-core495-runtime.md). Keep the default on 49.3.0.
+
+### Implementation
+
+- [ ] A alone can decline Fire Overwatch for free after B moves all five intact Scouts. Require the issued public reaction, viewer, phase, positions, cards and balances. Reject stale or malformed state. Keep the exact original command on uncertain completion. Preserve the rejected detour and correction path.
+- [ ] On B’s turn only B can skip the remaining shooter. Send one issued completion command. Check the two viewers independently through A’s first Movement choice in round two. Keep five moved Scouts, eight other models in place, one vehicle in reserve and all wounds unchanged. Verify four Fixed cards, 3 CP and 0 VP each. Leave A’s decision unanswered.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged run. If Windows asks about public access, the desktop user should cancel the prompt and leave the game open. Resume after it clears.
+
+- [ ] Pass independent code and requirements reviews and [Windows builds and automated tests](../development/p5-b-normal-end-495.md#prepare-and-compile). Run both deployment orders on fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0. Check rejected and replayed placement, correction and viewer isolation.
+- [ ] **P5-B-NORMAL-END495-V1 — Rejected detour.** [Deploy Scouts first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v1--rejected-detour). Hold the vehicle before Deep Strike. End Shooting as A, move B after correcting the rejected path and check A’s exclusive free decline. Skip B’s shooter. Check both histories and the unanswered round-two choice.
+- [ ] **P5-B-NORMAL-END495-V2 — Direct move.** [Deploy Deep Strike first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v2--direct-move). Hold Deep Strike before the vehicle. Hand off during B’s review, check privacy and rebuild the direct path. Decline as A, end Shooting as B and verify the same round-two stop from both players.
+
+Both checks block this PR. Codex runs two fresh games on Windows x64, one window at a time for up to 30 minutes each. Record tester, UTC, source, package, results and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64, Core 49.5.0 with both players on Fixed missions and all models intact. This check excludes paid reactions, firing after B’s move, other mission assignments, later turns and native Linux.
 
 ## P4-B-NORMAL495 — Give B a Normal Move after A skips both shooters
 
