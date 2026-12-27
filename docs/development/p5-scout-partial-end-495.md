@@ -4,7 +4,24 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 ## Verified Windows copy
 
-This draft requires a new build on this workstation. Use the compilation and copy block below. It creates a uniquely named verification receipt under the Unreal checkout. Retain its path. For each run, start the specified local Core host and use the **Rebuilt package** block below in terminal 2. The local publisher stages the exact build and verifies the complete Windows installation before launch. Do not start the versioned copy directly.
+The whole Windows x64 Development package has 50 files and 1,021,402,886 bytes. The executable SHA-256 is `b0e40bae127477d525e4f83cfb418a17179a3bcba0ec1ffa3a7626ccd91a834a`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after moving the Scouts into range.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5scoutpartialend495-outside-copy.json').Path
+$build = '3da3d08b62acb77a049de9c46dda563525ca0089'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'b0e40bae127477d525e4f83cfb418a17179a3bcba0ec1ffa3a7626ccd91a834a') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## Prepare and compile
 
@@ -140,6 +157,25 @@ try {
     if ($probe.status -cne 'ATTACHED_HEALTHY' -or $probe.owned) { throw 'Check attachment.' }
 } finally {
     if ($server.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 15 | Select-Object status, forcedTermination }
+}
+```
+
+## Reproduce the offline checks
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. These commands check the history verifiers and launcher controls without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+if ($LASTEXITCODE) { throw 'History verifier tests failed.' }
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
 }
 ```
 
