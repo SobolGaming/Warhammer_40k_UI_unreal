@@ -515,6 +515,8 @@ Read [architecture.md](architecture.md) before changing code. Assess the archite
 
 ## Verification and reviews
 
+On this workstation, use the [Windows playtest slot](docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged graphical run. Keep the versioned artifacts. Verify the full installation before launching the fixed nested executable. For tests requiring inbound Public network access, copy the owner reminders for temporarily disabling the matching block rules and restoring them into the milestone checklist and PR. Leave firewall decisions to the owner.
+
 Run commands in this repository. For docs, check whitespace and referenced paths/commands. For behavior, build the affected target and run focused functional/regression checks covering changed seams and concrete risks. Use actual Core for integration evidence where possible; mocked/synthetic results must be labelled.
 
 Separate implementation completion from verification in the plan's Markdown checklists. Record exact commit/Core version, commands, results and relevant limits. Mark rendered verification complete only for the observed source and workflow. Later source repairs need their own affected checks; the completed visible run does not verify them.

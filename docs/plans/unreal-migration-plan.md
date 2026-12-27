@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 871, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 872, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,6 +19,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 - [x] Test stale choices, substitutions, wrong ordering, invalid or repeated submissions, handoffs, refresh and ambiguous outcomes. Preserve earlier routes, including the all-eligible route and A’s five-rifle declaration.
 
 ### Verification
+
+For packaged Windows playtests on this workstation, follow the [fixed slot and public network reminder](#windows-playtest-slot). Leave the inbound blocks enabled for loopback. If public inbound traffic is required, remind the owner before the test to review and temporarily disable the matching program blocks and afterward to restore them.
 
 **Windows Security during graphical testing.** This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
@@ -42,8 +44,18 @@ The whole Windows x64 Development package has 50 files and 1,020,985,606 bytes. 
 
 **V1 and V2** Attach as A to a fresh deployment per check.
 
+On this workstation use the [permanent playtest slot](#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific path for package checks and evidence.
+
 ```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5returnsubset495\582deda\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5returnsubset495-outside-copy.json').Path
+$build = '582dedaabee88e4f530506a985ae9b7325124f52'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '8961b4e8ca3a81306971d9f502933848c852ad4f4f19d298236adce3d7fe43ab') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
 ## P5-SCOUT-HOLD495 — Let A review and confirm a decision to hold fire
@@ -8737,6 +8749,27 @@ Verification:
 - [x] Obtain independent CODE and separate requirements reviews, publish results/limits and close this finite PR scope. Fresh CODE and separate REQ both passed at `a31f64f5247c382a74ffd89ad45d4094308956de` after the preparation-job repair and exact roster-producer supplement. The [review record](evidence/2026-10-24-p1c-source-reviews.json) retains both rounds. The full repaired preparation recipe also passed from exact copied scripts in a short isolated root; its deeper Git path-limit failure remains recorded.
 
 **P1c is complete within this finite boundary; PR #6 merged normally as `dbe186ff99a5369fd8e8dcf0b82ddd0b1f1bcfbd`**, after exact-head MERGEABLE/CLEAN inspection with no remote CI checks/formal GitHub reviews reported. Stop implementation scope here. The native build uses cc494c3, final preparation/source review uses a31f64f, and subsequent commits publish documentation/evidence with unchanged runtime inputs. No new rendered44.5, Linux, full-battle or roster-editor claim is made. The next implementation slice is the thin P2 public session/decision shell in a separate branch/PR.
+
+## Windows playtest slot
+
+Use one permanent slot for packaged Windows playtests on this workstation. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
+
+**Firewall program path**
+
+```text
+C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe
+```
+
+With the game closed, stage the complete verified Windows package in `C:\SWDev\warhammer\.local\manual-client\current\Windows`. Use the workstation's `.local\manual-client\tools\Publish-CurrentClient.ps1` with the exact build receipt and runtime commit. See the adjacent `README.md` for the local commands. Before every launch, run the publisher with the same inputs and `-VerifyOnly`. Check the returned path and executable SHA-256 against the intended build. Pass that nested binary to `scripts/Start-Client.ps1` with the milestone's Core version and mode. If the build differs, stage the required version in this slot before proceeding. Never launch a versioned copy as a fallback on this machine.
+
+**Public network reminder.** Local Core play uses loopback. Leave the Public-profile inbound TCP and UDP block rules enabled for this executable. Before any test requiring **inbound traffic on a Public network**, remind the owner to review and temporarily disable the matching program blocks for the required protocols, if permitted. Keep Windows Firewall enabled. An explicit block overrides a conflicting allow rule. Disabling a block alone does not grant access. See [Microsoft's rule precedence guidance](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules#rule-precedence-for-inbound-and-outbound-rules).
+
+For a milestone that needs public inbound traffic, copy both checks into its verification criteria and PR. They apply only to that public test. They do not block loopback tests.
+
+- [ ] **Before the public test**, remind the owner to review and temporarily disable only the matching Public inbound program blocks for `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe` if permitted. Record the original rule state and any changes. Confirm the required protocol, peers and ports are permitted before testing.
+- [ ] **After the public test**, including cancellation or failure, remind the owner to restore the original rules. Confirm the Public inbound TCP and UDP blocks are enabled again before returning to local play.
+
+On 2026-12-26 UTC the first launch from this slot began at 23:45:59. Windows logged two rule additions at 23:46:02 (event 2097). Both program blocks were enabled in the persistent and active policy stores on 2026-12-27. On the next authorized launch, record whether the prompt recurs. If it does, leave the decision to the desktop user and keep the graphical check pending. For local play the user can select **Cancel** and leave the client open.
 
 ## Outstanding visible and human verification
 
