@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 876, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 877, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When Core offers A five eligible Scout rifles against B’s Scouts, let A select two, three or four. Keep the draft private. Require explicit review and confirmation. Cancel, refresh or hand off without sending a command. Prevent stale or duplicate submissions. Preserve the exact command if completion is uncertain.
-- [ ] Submit only the selected bearers in the original offer order. Verify the resulting rifle groups and their identities against the accepted declaration. Show the count in both views. Leave the group choice unanswered and read-only after a partial declaration. A fresh view without this history cannot authorize a shot. Check that wounds, positions, the reserve vehicle, missions and points stay unchanged.
+- [x] When Core offers A five eligible Scout rifles against B’s Scouts, let A select two, three or four. Keep the draft private. Require explicit review and confirmation. Cancel, refresh or hand off without sending a command. Prevent stale or duplicate submissions. Preserve the exact command if completion is uncertain.
+- [x] Submit only the selected bearers in the original offer order. Verify the resulting rifle groups and their identities against the accepted declaration. Show the count in both views. Leave the group choice unanswered and read-only after a partial declaration. A fresh view without this history cannot authorize a shot. Check that wounds, positions, the reserve vehicle, missions and points stay unchanged.
 
 ### Verification
 
 Use the [Windows playtest slot](#windows-playtest-slot) for both checks. If Windows asks about public network access for WarhammerClient, the desktop user should select **Cancel** and leave the game open. Resume when the prompt clears. The test uses a local Core server.
 
-- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-subset-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [x] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-scout-subset-495.md#prepare-and-compile) including both deployment orders in fresh Editor games, both Tactical controls, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
 - [ ] **P5-SCOUT-SUBSET495-V1 — Cancel a two-rifle review.** [Deploy Scouts first](../development/p5-scout-subset-495.md#p5-scout-subset495-v1--cancel-a-two-rifle-review). Move the Scouts into range and hold the vehicle before Deep Strike. Decline Overwatch and select Normal Shooting for the Scouts. Select the fifth and first rifles, cancel the review, refresh, rebuild and confirm once. Verify two unanswered groups and both player histories.
 - [ ] **P5-SCOUT-SUBSET495-V2 — Hand off with three rifles selected.** [Deploy Deep Strike first](../development/p5-scout-subset-495.md#p5-scout-subset495-v2--hand-off-with-three-rifles-selected). Hold Deep Strike before the vehicle. Select the fifth, third and first rifles. Hand off during review. Check privacy. Rebuild and confirm once. Verify three unanswered groups and both player histories.
 
@@ -34,6 +34,31 @@ On 2026-12-26 UTC, Codex checked [source `0f688d5`](evidence/2026-12-26-p5scouts
 The source review raised an optional improvement to the upper bound for damage. This step separately enforces unchanged health for a declaration. Use the declared count to compute the damage bound when enabling resolution.
 
 Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+
+### Windows verification
+
+[PR #242](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/242) uses runtime `16ea5e0571a732855e9108753855f26522b0674f` on Windows x64 with UE 5.8.3. The first Editor unit run reported all 519 tests successful and exited with code 0. One or more child processes remained after the ten-second wait. The supervisor forced cleanup and failed that run. The exact child was not identified. A concurrent Editor suite used the same local cache service. Codex then ran the suite on its own. All 519 tests passed with normal shutdown. Only the repeat counts toward the total. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. A selected two of the five rifles after deploying the Scouts first and three after deploying Deep Strike first. Core accepted both declarations. All 13 placements stayed at full health and each player retained one CP. The four-rifle case has synthetic coverage only. Both players’ views confirmed the same positions, health and missions after A declared a subset. Both views stopped before a group selection. Codex verified [all 2667 automated checks and both independent reviews](evidence/2026-12-27-p5scoutsubset495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,176,582 bytes. The executable SHA-256 is `30dc06f99c3db6dbb5d86c730d6132d045975e74cf160bd0e6512f6a993496ef`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-scout-subset-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after moving the Scouts into range.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5scoutsubset495-outside-copy.json').Path
+$build = '16ea5e0571a732855e9108753855f26522b0674f'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '30dc06f99c3db6dbb5d86c730d6132d045975e74cf160bd0e6512f6a993496ef') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-RETURN-ONE495 — Fire one Scout rifle without an extra group decision
 
