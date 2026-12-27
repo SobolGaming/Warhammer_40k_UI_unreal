@@ -464,7 +464,7 @@ bool FLiveCoreAttached495FormCommandTest::RunTest(const FString&)
         };
         const auto NoControls = [&]()
         {
-            return !State.AttachedUnit && !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment &&
+            return !State.AttachedHold && !State.AttachedUnit && !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment &&
                 !State.OpeningButtonOffer() && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
         };
         const auto Handoff = [&](const FString& Meta, const FString& View)

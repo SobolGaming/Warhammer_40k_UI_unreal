@@ -18,6 +18,7 @@ constexpr auto PlayerA = TEXT("player-a");
 constexpr auto PlayerB = TEXT("player-b");
 constexpr auto DecisionType = TEXT("submit_deployment_placement");
 constexpr auto SequencingType = TEXT("resolve_sequencing_order");
+constexpr auto OverwatchType = TEXT("submit_stratagem_target_proposal");
 constexpr auto ActionType = TEXT("select_movement_action");
 constexpr auto MovementType = TEXT("select_movement_unit");
 constexpr auto FormType = TEXT("select_faction_rule_battle_round_option");
@@ -207,7 +208,8 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
             !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), PlayerA) ||
             !Is(View, TEXT("current_battle_phase"), Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
-            !Null(View, TEXT("pending_proposal"))) { return false; }
+            (Checkpoint.Stage == EStage::Overwatch ? !Child(View, TEXT("pending_proposal")) :
+                !Null(View, TEXT("pending_proposal")))) { return false; }
     }
     else if (Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("setup")) ||
         !Is(View, TEXT("current_setup_step"), TEXT("deploy_armies")) || !Null(View, TEXT("active_player_id")) ||
@@ -854,9 +856,14 @@ bool MovementAction(const FObject& Decision, const FLiveCoreDeploymentRequest& O
 bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
 {
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
-    return Size(Decision, 8) && Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) &&
-        Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement ? PlayerA : PlayerB) &&
-        Is(Decision, TEXT("request_id"), Checkpoint.RequestId) &&
+    if (!Size(Decision, 8) || !Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
+        !Is(Decision, TEXT("request_id"), Checkpoint.RequestId)) { return false; }
+    if (Checkpoint.Stage == EStage::Overwatch)
+    {
+        return Is(Decision, TEXT("actor_id"), PlayerB) && Is(Decision, TEXT("decision_type"), OverwatchType) &&
+            Flag(Decision, TEXT("is_parameterized"), true) && ReadOverwatch(View, Decision, Checkpoint.RequestId);
+    }
+    return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::Action ? ActionType :
             Checkpoint.Stage == EStage::Movement ? MovementType :
             Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
@@ -1013,6 +1020,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     {
         if (Is(Status, TEXT("decision_type"), SequencingType)) { Checked.Stage = EStage::Order; }
         else if (Is(Status, TEXT("decision_type"), FormType)) { Checked.Stage = EStage::Form; }
+        else if (Is(Status, TEXT("decision_type"), OverwatchType)) { Checked.Stage = EStage::Overwatch; }
         else if (Is(Status, TEXT("decision_type"), ActionType)) { Checked.Stage = EStage::Action; }
         else if (Is(Status, TEXT("decision_type"), MovementType)) { Checked.Stage = EStage::Movement; }
         else { return false; }
@@ -1037,7 +1045,8 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Integer(Visibility, TEXT("delay_revisions"), 0) || !Flag(Visibility, TEXT("may_mutate_lifecycle"), false) ||
         !Flag(Visibility, TEXT("omniscient"), false) || !Flag(Visibility, TEXT("may_submit_decision"), true) ||
         !Size(Status, 7) || !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
-        !Is(Status, TEXT("actor_id"), Checked.Stage == EStage::Order || Checked.Stage == EStage::Form ? PlayerB : PlayerA) ||
+        !Is(Status, TEXT("actor_id"), Checked.Stage == EStage::Deployment || Checked.Stage == EStage::Movement || Checked.Stage == EStage::Action
+            ? PlayerA : PlayerB) ||
         !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
         !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
 
@@ -1058,13 +1067,15 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Candidate.AttachedOrder.Reset();
     Candidate.AttachedForms.Reset();
     Candidate.AttachedUnit.Reset();
+    Candidate.AttachedHold.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
     Candidate.RequestType.Reset();
     Candidate.Options.Reset();
     const auto View = Child(Envelope, TEXT("projection"));
-    const auto Proposal = Child(View, TEXT("pending_proposal"));
+    // Only placement proposals can supply deployment membership.
+    const FObject Proposal = Checkpoint.Placed() ? nullptr : Child(View, TEXT("pending_proposal"));
     FLiveCorePublicPoints Points;
     if (!Same(Candidate.ViewerPlayerId, Checkpoint.Viewer) || !Same(Candidate.SessionId, Checkpoint.SessionId) ||
         Candidate.SessionRevision != Checkpoint.Revision || Candidate.ProjectionRevision != Checkpoint.Revision ||
@@ -1099,7 +1110,9 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         {
             if (!ShadowForm(Decision, Checkpoint, DefenderIds.Unit, FormOffer)) { return false; }
         }
-        else if (!Sequencing(Decision, Checkpoint, DefenderIds, Order)) { return false; }
+        // BattleDecision validated the read-only Overwatch stage.
+        else if (Checkpoint.Stage != EStage::Overwatch && !Sequencing(Decision, Checkpoint, DefenderIds, Order))
+        { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
         !Membership(View, Proposal, nullptr, Offer, DefenderIds)) { return false; }
@@ -1135,6 +1148,16 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::Action && Same(Checkpoint.Viewer, PlayerA))
+    {
+        const auto* Options = Items(Child(View, TEXT("pending_decision")), TEXT("options"), 3);
+        FString Option;
+        if (!Options || !Id(AsObject((*Options)[2]), TEXT("option_id"), Option)) { return false; }
+        Candidate.AttachedHold = MakeShared<FLiveCoreAttachedHold>(FLiveCoreAttachedHold{
+            Offer.UnitId, Option, Candidate.ProjectionVersion});
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = ActionType;
     }
     else if (Checkpoint.Stage == EStage::Movement && Same(Checkpoint.Viewer, PlayerA))
     {

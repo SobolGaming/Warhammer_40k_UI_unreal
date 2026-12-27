@@ -10,8 +10,8 @@
 #include "Misc/CommandLine.h"
 
 // One fresh prepare_attached495.py game per test. Refresh and hand off at
-// each checkpoint. The six form cases stop before unit selection. Only the
-// two unit cases continue to A's unanswered choice of movement action.
+// each checkpoint. The six form cases stop before unit selection, the two
+// unit cases before A holds and the two hold cases before B's Fire Overwatch.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
@@ -22,13 +22,13 @@ constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
     // The value is the number of player commands expected at this checkpoint.
-    enum class EStep : int32 { Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4 };
+    enum class EStep : int32 { Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5 };
 
 public:
     FAttachedSessionCheck(FAutomationTestBase* InTest, const FString& SessionId, bool bInPlace,
-        ELiveCoreAttachedEffect InEffect, int32 InForm, bool bInSelectUnit)
+        ELiveCoreAttachedEffect InEffect, int32 InForm, bool bInSelectUnit, bool bInHold)
         : Test(InTest), Id(SessionId), Started(FPlatformTime::Seconds()), bPlace(bInPlace), Effect(InEffect),
-          Form(InForm), bSelectUnit(bInSelectUnit) {}
+          Form(InForm), bSelectUnit(bInSelectUnit), bHold(bInHold) {}
 
     virtual bool Update() override
     {
@@ -57,7 +57,7 @@ public:
             !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
             !Exact(State.ViewerPlayerId, bA ? TEXT("player-a") : TEXT("player-b")) ||
             !State.bHasPublicArmyRosters || State.PublicArmyRosters.Num() != 2 || State.MissionSummary.IsEmpty() ||
-            !State.SetupPrompt(true, false) || State.ScoutUnitOffer || State.FixedMovementOffer || !State.Options.IsEmpty() ||
+            !State.SetupPrompt(true, false) || !NoOrdinaryControls(State) ||
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || !SameDefender(State))
         { return Finish(TEXT("Expected a fresh player view, public rosters and B's unchanged defender.")); }
 
@@ -83,6 +83,16 @@ public:
                 { return Finish(TEXT("A's movement request changed without a command.")); }
                 UnitRequestId = State.RequestId;
                 OldUnit = State.AttachedUnit;
+            }
+            if (OldHold && (OldHold == State.AttachedHold || Session->SubmitAttachedHold(OldHold) ||
+                Requests.Posts != int32(Step)))
+            { return Finish(TEXT("A stale Remain Stationary offer was still available.")); }
+            if (State.AttachedHold)
+            {
+                if (Exact(State.RequestId, UnitRequestId) || (!HoldRequestId.IsEmpty() && !Exact(State.RequestId, HoldRequestId)))
+                { return Finish(TEXT("Expected A's distinct, unchanged movement action request.")); }
+                HoldRequestId = State.RequestId;
+                OldHold = State.AttachedHold;
             }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
@@ -163,6 +173,23 @@ public:
                 { return Finish(TEXT("Expected exactly one attached unit selection and no further controls.")); }
                 return false;
             }
+            if (Step == EStep::Action && bHold)
+            {
+                const auto Current = State.AttachedHold;
+                if (!bA || !Current || Requests.Posts != 4)
+                { return Finish(TEXT("Expected A to choose Remain Stationary after handoff.")); }
+                BeginStep(EStep::Overwatch);
+                if (!Session->SubmitAttachedHold(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->SubmitAttachedHold(Current) || Requests.Posts != 5)
+                { return Finish(TEXT("Expected exactly one Remain Stationary submission and no further controls.")); }
+                return false;
+            }
+            if (Step == EStep::Overwatch)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedHold495 PASS posts=5 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d overwatch_b=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
+            }
             if (Step == EStep::Action)
             {
                 Test->AddInfo(FString::Printf(TEXT("AttachedUnit495 PASS posts=4 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d action_a=unanswered"),
@@ -200,8 +227,8 @@ public:
     }
 
 private:
-    // The submitting viewer sees the result first. A places and selects the
-    // unit. B chooses the order and form. The initial open is also A's.
+    // The submitting viewer sees the result first. A places, selects and
+    // holds the unit. B chooses the order and form. The initial open is A's.
     bool StartsWithA() const
     {
         return Step != EStep::Form && Step != EStep::Unit;
@@ -217,11 +244,17 @@ private:
         Requests.ReceiptRevision = -1;
     }
 
+    static bool NoOrdinaryControls(const FLiveCoreState& State)
+    {
+        return !State.ScoutUnitOffer && !State.FixedMovementOffer && !State.FixedShootingOffer &&
+            !State.MovementOrder && !State.Overwatch && !State.OpeningButtonOffer() && State.Options.IsEmpty();
+    }
+
     static bool NoControls(const FLiveCoreState& State)
     {
         return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms &&
-            !State.AttachedUnit && !State.FixedMovementOffer && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
-            State.Options.IsEmpty() && !State.OpeningButtonOffer();
+            !State.AttachedUnit && !State.AttachedHold && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
+            NoOrdinaryControls(State);
     }
 
     bool DraftCleared() const
@@ -244,7 +277,7 @@ private:
     static bool Editor(const FLiveCoreState& State)
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
-            State.AttachedUnit || State.AttachedForms || State.AttachedOrder ||
+            State.AttachedHold || State.AttachedUnit || State.AttachedForms || State.AttachedOrder ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
         { return false; }
@@ -312,8 +345,16 @@ private:
 
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
-        if (Step == EStep::Action || bA != (Step == EStep::Unit)) { return NoControls(State); }
-        if (State.Deployment || State.AttachedDeployment || State.OpeningButtonOffer() || State.RequestId.IsEmpty()) { return false; }
+        if (Step == EStep::Overwatch || bA != (Step == EStep::Unit || Step == EStep::Action)) { return NoControls(State); }
+        if (State.Deployment || State.AttachedDeployment || State.RequestId.IsEmpty()) { return false; }
+        if (Step == EStep::Action)
+        {
+            const auto& Hold = State.AttachedHold;
+            return !State.AttachedOrder && !State.AttachedForms && !State.AttachedUnit && Hold &&
+                Hold->ProjectionVersion == State.ProjectionVersion && Exact(Hold->UnitId, AttachedUnitId) &&
+                Exact(Hold->OptionId, TEXT("remain_stationary")) && Exact(State.RequestType, TEXT("select_movement_action"));
+        }
+        if (State.AttachedHold) { return false; }
         if (Step == EStep::Unit)
         {
             return !State.AttachedOrder && !State.AttachedForms && State.AttachedUnit &&
@@ -353,6 +394,12 @@ private:
                 Detail.Contains(TEXT("Player A")) && Detail.Contains(TEXT("Leader"));
         case EStep::Action:
             return State.DecisionPresentation == Presentation::AttachedAction;
+        case EStep::Overwatch:
+        {
+            const FString PromptText = Prompt->Title ? FString(Prompt->Title) + TEXT(" ") + Detail : Detail;
+            return State.DecisionPresentation == Presentation::AttachedOverwatch &&
+                PromptText.Contains(TEXT("Player B")) && PromptText.Contains(TEXT("Fire Overwatch"));
+        }
         default:
             return false;
         }
@@ -360,7 +407,7 @@ private:
 
     bool Placed(const FLiveCoreState& State, bool bA) const
     {
-        const bool bMovement = Step == EStep::Unit || Step == EStep::Action;
+        const bool bMovement = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Overwatch;
         const int32 ExpectedCP = bMovement ? 2 : Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
         if (!State.PublicPoints || !Exact(State.PublicPoints->ViewerPlayerId, State.ViewerPlayerId) ||
             !Exact(State.PublicPoints->SessionId, Id) || State.PublicPoints->Revision != State.ProjectionRevision ||
@@ -400,9 +447,11 @@ private:
     ELiveCoreAttachedEffect Effect;
     int32 Form;
     bool bSelectUnit;
+    bool bHold;
     EStep Step = EStep::Deployment;
-    FString AttachedUnitId, UnitRequestId;
+    FString AttachedUnitId, UnitRequestId, HoldRequestId;
     TSharedPtr<const FLiveCoreAttachedUnit> OldUnit;
+    TSharedPtr<const FLiveCoreAttachedHold> OldHold;
     TSharedPtr<const FLiveCoreAttachedForms> OldForms;
     TSharedPtr<const FLiveCoreAttachedOrder> BeforeRefresh;
     FLiveCoreSnap494TestAccess Requests;
@@ -417,7 +466,7 @@ private:
 };
 
 bool Run(FAutomationTestBase& Test, bool bPlace, ELiveCoreAttachedEffect Effect = ELiveCoreAttachedEffect::None,
-    int32 Form = INDEX_NONE, bool bSelectUnit = false)
+    int32 Form = INDEX_NONE, bool bSelectUnit = false, bool bHold = false)
 {
     const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_ATTACHED495_SESSION"));
     const FString Prefix = TEXT("session-attached495-");
@@ -426,7 +475,7 @@ bool Run(FAutomationTestBase& Test, bool bPlace, ELiveCoreAttachedEffect Effect 
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !Algo::AllOf(Id.Mid(Prefix.Len()), [](TCHAR C) { return FChar::IsHexDigit(C); }))
     { Test.AddError(TEXT("Use a dedicated local attached deployment game on Core 49.5.0.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace, Effect, Form, bSelectUnit));
+    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace, Effect, Form, bSelectUnit, bHold));
     return true;
 }
 }
@@ -513,5 +562,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordUnit495Test,
 bool FLiveCoreAttachedShadowLordUnit495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedHold495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedHold495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedHold495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0, true, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordHold495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordHold495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordHold495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2, true, true);
 }
 #endif

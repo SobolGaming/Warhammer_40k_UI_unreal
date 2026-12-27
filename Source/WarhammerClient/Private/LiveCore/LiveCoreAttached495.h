@@ -16,7 +16,7 @@ struct FReviewedPlacement
 
 // The approved path advances one step per committed command. Refresh and
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
-enum class EStage : uint8 { Deployment, Order, Form, Movement, Action };
+enum class EStage : uint8 { Deployment, Order, Form, Movement, Action, Overwatch };
 
 // Kept for one authenticated player. Compare only public state across players.
 // A private request or cursor collision can invalidate a delivery, never authorize it.
@@ -33,7 +33,8 @@ struct FCheckpoint
         return (Stage == EStage::Order && Prior == EStage::Deployment) ||
             (Stage == EStage::Form && Prior == EStage::Order) ||
             (Stage == EStage::Movement && Prior == EStage::Form) ||
-            (Stage == EStage::Action && Prior == EStage::Movement);
+            (Stage == EStage::Action && Prior == EStage::Movement) ||
+            (Stage == EStage::Overwatch && Prior == EStage::Action);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -61,6 +62,7 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedForms> FormOffer;
     // A's own Movement delivery, independent of B's form receipt.
     TSharedPtr<const FLiveCoreAttachedUnit> UnitOffer;
+    TSharedPtr<const FLiveCoreAttachedHold> HoldOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
@@ -69,6 +71,8 @@ FString Digest(const TSharedPtr<FJsonObject>& Object);
 FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
 FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 
+bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
+    const FString& RequestId);
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }

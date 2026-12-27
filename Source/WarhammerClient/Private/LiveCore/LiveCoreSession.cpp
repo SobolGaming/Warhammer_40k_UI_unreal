@@ -10292,8 +10292,9 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 }
 
 // Core's HTTP transport emits the same Python number tokens used by its
-// canonical projection hash. Strict parsing retains them. This catalog uses
-// printable ASCII, so condensed sorted JSON has the same string escaping.
+// canonical projection hash. Strict parsing retains them. Python escapes
+// the curly apostrophe in the Fire Overwatch timing descriptor as \u2019.
+// The remaining catalog is printable ASCII. Reject other encodings.
 FString LiveCoreAttached495::ProjectionHash(const TSharedPtr<FJsonObject>& View)
 {
     if (!View) { return {}; }
@@ -10304,7 +10305,7 @@ FString LiveCoreAttached495::ProjectionHash(const TSharedPtr<FJsonObject>& View)
         if (!Key.Equals(TEXT("projection_state_hash"), ESearchCase::CaseSensitive)) { Contents->SetField(Key, Pair.Value); }
     }
     SortOfferKeys(MakeShared<FJsonValueObject>(Contents));
-    const FString Encoded = Json(Contents);
+    const FString Encoded = Json(Contents).Replace(TEXT("\u2019"), TEXT("\\u2019"), ESearchCase::CaseSensitive);
     if (Encoded.IsEmpty()) { return {}; }
     for (TCHAR C : Encoded)
     {
@@ -10321,6 +10322,25 @@ FString LiveCoreAttached495::ProjectionHash(const TSharedPtr<FJsonObject>& View)
 FString LiveCoreAttached495::UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id)
 {
     return PlacedUnitName(Unit, Id);
+}
+
+// Reuse the reaction contract without creating an ordinary Overwatch command.
+bool LiveCoreAttached495::ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
+    const FString& RequestId)
+{
+    FLiveCoreState Binding;
+    Binding.RequestId = RequestId;
+    Binding.RequestType = TEXT("submit_stratagem_target_proposal");
+    bool bComplete = false;
+    int64 Cost = 0;
+    FString Window;
+    const auto Context = Object(Object(View, TEXT("pending_proposal")), TEXT("context"));
+    return ExactStrings(View, TEXT("public_stratagem_use_records"), {}) &&
+        StratagemBoard(View, Binding) &&
+        MatchesReactionWindow(View, Request, Binding, TEXT("player-b"), OverwatchWindow, bComplete) && bComplete &&
+        StratagemInteraction(View, Request, LiveCoreProtocol::ECoreProfile::Core495, true, bComplete) && bComplete &&
+        String(Context, TEXT("timing_window_id"), Window) && ScoringAlias(Window, TEXT("view-window-")) &&
+        OpeningOverwatchCatalog(Request, TEXT("player-a"), Cost);
 }
 
 FString LiveCoreAttached495::Digest(const TSharedPtr<FJsonObject>& O)
@@ -20913,6 +20933,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AttachedOrder.Reset();
     Candidate.AttachedForms.Reset();
     Candidate.AttachedUnit.Reset();
+    Candidate.AttachedHold.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
@@ -21127,8 +21148,10 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Attached->Order = Candidate.AttachedOrder;
             Attached->FormOffer = Candidate.AttachedForms;
             Attached->UnitOffer = Candidate.AttachedUnit;
+            Attached->HoldOffer = Candidate.AttachedHold;
             using EStage = LiveCoreAttached495::EStage;
             Candidate.DecisionPresentation =
+                Attached->Stage == EStage::Overwatch ? ELiveCoreDecisionPresentation::AttachedOverwatch :
                 Attached->Stage == EStage::Action ? ELiveCoreDecisionPresentation::AttachedAction :
                 Attached->Stage == EStage::Movement ? ELiveCoreDecisionPresentation::AttachedMovement :
                 Attached->Stage == EStage::Form ? ELiveCoreDecisionPresentation::AttachedForm :
@@ -22040,6 +22063,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.AttachedOrder.Reset();
     State.AttachedForms.Reset();
     State.AttachedUnit.Reset();
+    State.AttachedHold.Reset();
     State.SecondaryOffer.Reset();
     State.ReserveOffer.Reset();
     State.ScoutUnitOffer.Reset();
@@ -22109,7 +22133,8 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement ||
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction || State.AttachedDeployment ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch || State.AttachedDeployment ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
@@ -22223,14 +22248,14 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto ReceiptVisibility = Object(Metadata, TEXT("visibility"));
         FString ActualSession, ActualOperation;
         String(Metadata, TEXT("game_id"), Candidate.GameId);
-        // Placement, order, form and unit selection each advance one stage. Validate
+        // Each attached command advances one stage. Validate
         // the exact transition using the acting player's previous cursor.
         using EStage = LiveCoreAttached495::EStage;
         LiveCoreAttached495::FCheckpoint NextPlacement;
         const auto Range = Object(Parsed.Json, TEXT("event_range"));
         const bool bExpectedCatalog = Attached
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
-                Attached->Stage != EStage::Action &&
+                Attached->Stage != EStage::Overwatch &&
                 (Attached->Stage >= EStage::Form ? Attached->First == ELiveCoreAttachedEffect::Commander ||
                     Attached->First == ELiveCoreAttachedEffect::Shadow : Attached->First == ELiveCoreAttachedEffect::None) &&
                 Exact(ExpectedViewerPlayerId, Attached->Stage == EStage::Order || Attached->Stage == EStage::Form
@@ -23327,6 +23352,7 @@ bool FLiveCoreSession::CanBeginPlayerHandoff() const
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedMovement &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedAction &&
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedOverwatch &&
         !(State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
             State.Deployment && State.Deployment->IsAttachedDeployment())) { return false; }
     if (AcceptedScout && (State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable ||
@@ -23993,7 +24019,13 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction)
     {
         return FLiveCoreActionPrompt{TEXT("Movement"),
-            TEXT("Player A selected the Leader and ten Bodyguards. Advance, Normal Move and Remain Stationary are read-only in this preview.")};
+            AttachedHold ? TEXT("Choose Remain Stationary to keep the attached unit in place. Advance and Normal Move are unavailable in this preview.") :
+                TEXT("Waiting for Player A to choose how the attached unit moves.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch)
+    {
+        return FLiveCoreActionPrompt{TEXT("Fire Overwatch"),
+            TEXT("The attached unit remained stationary. Player B's response is read-only in this preview.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment)
     {
@@ -25030,6 +25062,42 @@ bool FLiveCoreSession::SubmitAttachedUnit(const TSharedPtr<const FLiveCoreAttach
     return true;
 }
 
+bool FLiveCoreSession::SubmitAttachedHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer)
+{
+    check(IsInGameThread());
+    using EStage = LiveCoreAttached495::EStage;
+    if (!bAttachedSession || !bPlayerMode || Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
+        !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedAction ||
+        !Exact(ExpectedViewerPlayerId, TEXT("player-a")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != EStage::Action ||
+        !Exact(AttachedReceipt->Viewer, ExpectedViewerPlayerId) || !Offer || Offer != State.AttachedHold ||
+        Offer->ProjectionVersion != State.ProjectionVersion || !Exact(State.RequestType, TEXT("select_movement_action")) ||
+        State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision)
+    { return false; }
+
+    // A selected the unit. Even a replacement offer must match that receipt.
+    const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
+    if (!Previous || Previous->Stage != EStage::Action || Previous->HoldOffer != Offer ||
+        Previous->First != AttachedReceipt->First || Previous->Expected != AttachedReceipt->Expected ||
+        Previous->Revision != State.SessionRevision || Previous->Revision != AttachedReceipt->Revision ||
+        !Exact(Previous->Cursor, AttachedReceipt->Cursor) || !Exact(Previous->ProjectionHash, AttachedReceipt->ProjectionHash) ||
+        !Exact(Previous->RequestId, AttachedReceipt->RequestId) || !Exact(Previous->RequestId, State.RequestId) ||
+        !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
+        !Exact(Previous->GameId, VerifiedGameId) || !Exact(Offer->UnitId, Previous->Expected->Offer.UnitId) ||
+        !Exact(Offer->OptionId, TEXT("remain_stationary"))) { return false; }
+
+    FPendingCommand Command;
+    Command.AttachedHoldId = Offer->OptionId;
+    Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.Operation = TEXT("submit_finite_decision");
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision,
+        State.RequestId, Command.AttachedHoldId);
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer)
 {
     check(IsInGameThread());
@@ -26049,15 +26117,19 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     const bool bOrder = Retained.FirstEffect != ELiveCoreAttachedEffect::None;
     const bool bForm = !Retained.AttachedFormId.IsEmpty();
     const bool bUnitSelection = !Retained.AttachedUnitId.IsEmpty();
-    if (Retained.Attached || bOrder || bForm || bUnitSelection)
+    const bool bHold = !Retained.AttachedHoldId.IsEmpty();
+    if (Retained.Attached || bOrder || bForm || bUnitSelection || bHold)
     {
         using EStage = LiveCoreAttached495::EStage;
-        const auto Stage = bUnitSelection ? EStage::Movement : bForm ? EStage::Form : bOrder ? EStage::Order : EStage::Deployment;
+        const auto Stage = bHold ? EStage::Action :
+            bUnitSelection ? EStage::Movement : bForm ? EStage::Form : bOrder ? EStage::Order : EStage::Deployment;
         const auto Previous = AttachedViews.FindRef(Retained.ViewerPlayerId);
         if (!bAttachedSession || !Previous || Previous->Stage != Stage ||
             (bOrder && bForm) || (bUnitSelection && (bOrder || bForm || !Previous->UnitOffer ||
                 !Exact(Previous->UnitOffer->UnitId, Retained.AttachedUnitId))) ||
-            AttachedReceipt.IsValid() != (bOrder || bForm || bUnitSelection) ||
+            (bHold && (bOrder || bForm || bUnitSelection || !Previous->HoldOffer ||
+                !Exact(Previous->HoldOffer->OptionId, Retained.AttachedHoldId))) ||
+            AttachedReceipt.IsValid() != (bOrder || bForm || bUnitSelection || bHold) ||
             (AttachedReceipt && (Retained.Attached || AttachedReceipt->Stage != Stage ||
                 !Previous->Expected || Previous->Expected != AttachedReceipt->Expected)) ||
             (bOrder && !Previous->Order) || (bForm && (!Previous->FormOffer ||
@@ -26205,6 +26277,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         State.bUnknown = false;
         State.bCanReconcile = false;
         State.Status = bAdministrator ? TEXT("Core rejected the start command.") :
+            bHold ? TEXT("Core rejected Remain Stationary. This preview cannot continue.") :
             bUnitSelection ? TEXT("Core rejected the unit selection. This preview cannot continue.") :
             bForm ? TEXT("Core rejected the Shadow Form. This preview cannot continue.") :
             bOrder ? TEXT("Core rejected the effect order. This preview cannot continue.") :
@@ -26447,7 +26520,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Keep the immutable receipt even if the first GET fails. Only a
         // matching metadata + projection refresh may subsequently publish it.
         PlacementResult->Expected = AttachedReceipt ? AttachedReceipt->Expected : Retained.Attached;
-        PlacementResult->First = (bForm || bUnitSelection) ? AttachedReceipt->First : Retained.FirstEffect;
+        PlacementResult->First = (bForm || bUnitSelection || bHold) ? AttachedReceipt->First : Retained.FirstEffect;
         AttachedReceipt = MakeShared<LiveCoreAttached495::FCheckpoint>(*PlacementResult);
         PendingAttached = MoveTemp(PlacementResult);
     }
