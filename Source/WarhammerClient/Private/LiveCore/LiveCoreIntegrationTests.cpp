@@ -4990,10 +4990,10 @@ public:
         }
         else if (Step.Action == EAction::Reconcile) { Session->ReconcileUnknown(); }
         else if (NormalEditor(Step.View))
+        {
             if (!Same(Step.Player, TurnB(Step.View) ? B : A) ||
                 (Step.Action != EAction::Detour && Step.Action != EAction::Confirm))
             { return Finish(TEXT("Only the moving player may confirm a Scout path review.")); }
-            { return Finish(TEXT("Only Player A may confirm a Scout path review.")); }
             Draft.Stage = FDeploymentDraft::EStage::Submitted;
             if (!Session->SubmitDeployment(NormalOffer, NormalPoses))
             { return Finish(TEXT("Expected one explicit confirmation of the reviewed paths.")); }
