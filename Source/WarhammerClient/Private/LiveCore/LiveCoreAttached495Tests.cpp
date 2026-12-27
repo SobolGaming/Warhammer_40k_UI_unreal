@@ -15,17 +15,18 @@ constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMa
 
 // Synthetic player documents for the narrow reader. Each viewer has independent aliases,
 // revision, cursor and projection hash. Only the catalog and setup constants are shared.
-FString BindViewer(FString Body, bool bViewerB)
+FString BindViewer(FString Body, bool bViewerB, bool bPlaced)
 {
     Body.ReplaceInline(TEXT("@catalog"), TEXT(R"("catalog_id":"core-v2:chaos-daemons-monster-mash:2026-11-v995",
         "source_package_id":"data-package:core-v2-reviewed-app-mirror:reviewed-december-v1008-closed-faction-observations:app-data-1008-observed-2026-12-13")"));
     Body.ReplaceInline(TEXT("@identity"), TEXT(R"("session_id":"session-test","game_id":"game-test",
         "session_revision":@revision,"projection_state_hash":"@hash","event_cursor":"@cursor")"));
     Body.ReplaceInline(TEXT("@viewer"), bViewerB ? TEXT("player-b") : TEXT("player-a"));
-    Body.ReplaceInline(TEXT("@revision"), bViewerB ? TEXT("61") : TEXT("73"));
+    Body.ReplaceInline(TEXT("@revision"), bPlaced ? (bViewerB ? TEXT("81") : TEXT("93")) : (bViewerB ? TEXT("61") : TEXT("73")));
     Body.ReplaceInline(TEXT("@hash"), *FString::ChrN(64, bViewerB ? 'b' : 'a'));
-    Body.ReplaceInline(TEXT("@cursor"), *FString::ChrN(64, bViewerB ? 'd' : 'c'));
-    Body.ReplaceInline(TEXT("@request"), *FString::ChrN(64, bViewerB ? '2' : '1'));
+    Body.ReplaceInline(TEXT("@cursor"), *FString::ChrN(64, bPlaced ? (bViewerB ? 'f' : 'e') : (bViewerB ? 'd' : 'c')));
+    Body.ReplaceInline(TEXT("@request"), *FString::ChrN(64, bPlaced ? (bViewerB ? '8' : '7') : (bViewerB ? '2' : '1')));
+    Body.ReplaceInline(TEXT("@window"), *FString::ChrN(64, bViewerB ? 'a' : 'b'));
     Body.ReplaceInline(TEXT("@selection"), *FString::ChrN(64, bViewerB ? '4' : '3'));
     Body.ReplaceInline(TEXT("@result"), *FString::ChrN(64, bViewerB ? '6' : '5'));
     Body.ReplaceInline(TEXT("@rules"), TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"));
@@ -33,9 +34,9 @@ FString BindViewer(FString Body, bool bViewerB)
     return Body;
 }
 
-FString Metadata(bool bViewerB)
+FString Metadata(bool bViewerB, bool bPlaced = false)
 {
-    return BindViewer(TEXT(R"({@identity,@catalog,"schema_version":"session-metadata-v47-contract",
+    FString Body = TEXT(R"({@identity,@catalog,"schema_version":"session-metadata-v47-contract",
         "server_contract_version":"49.5.0","engine_version":"0.1.0","session_state":"active",
         "engine_build_id":"warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326",
         "ruleset_id":{"game":"warhammer_40000","edition":"11e","version":"core-v2-phase14a-ca2026-27"},
@@ -44,12 +45,32 @@ FString Metadata(bool bViewerB)
         "visibility":{"role":"player","player_id":"@viewer","delay_revisions":0,
             "may_mutate_lifecycle":false,"may_submit_decision":true,"omniscient":false},
         "lifecycle_status":{"stage":"setup","status_kind":"waiting_for_decision","actor_id":"player-a",
-            "pending_request_id":"view-request-@request","decision_type":"submit_deployment_placement","message":null,"payload":null}})"), bViewerB);
+            "pending_request_id":"view-request-@request","decision_type":"submit_deployment_placement","message":null,"payload":null}})");
+    if (bPlaced)
+    {
+        Body.ReplaceInline(TEXT(R"("stage":"setup")"), TEXT(R"("stage":"battle")"));
+        Body.ReplaceInline(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+        Body.ReplaceInline(TEXT("submit_deployment_placement"), TEXT("resolve_sequencing_order"));
+    }
+    return BindViewer(MoveTemp(Body), bViewerB, bPlaced);
 }
 
-void AddModels(FString& Body)
+TArray<FLiveCoreDeploymentPose> ReviewedPoses(const FLiveCoreDeploymentRequest& Offer)
 {
-    TArray<FString> Members, Board, Display;
+    TArray<FLiveCoreDeploymentPose> Poses;
+    for (const auto& Member : Offer.Members)
+    {
+        const int32 Slot = Poses.Num();
+        const double X = Slot == 10 ? 25.25 : 27.25 + Slot % 5;
+        const double Y = Slot >= 5 && Slot < 10 ? 56.5 : 55.5;
+        Poses.Add(FLiveCoreDeploymentPose{Member.ModelId, FVector2D(X, Y), Slot + 13.5});
+    }
+    return Poses;
+}
+
+void AddModels(FString& Body, bool bPlaced)
+{
+    TArray<FString> Members, Board, Display, PlacedGuards;
     // Reverse the map insertion order relative to the request and physical unit displays.
     for (int32 Index = 12; Index > 0; --Index)
     {
@@ -67,12 +88,24 @@ void AddModels(FString& Body)
             TEXT(R"("kind":"ellipse","length_inches":2.362204724409449,"width_inches":1.3976377952755907,"radius_inches":null)") :
             TEXT(R"("kind":"circle","length_inches":null,"width_inches":null,"radius_inches":@radius)"));
         Shape.ReplaceInline(TEXT("@radius"), RadiusX);
+        FString Pose = bDefender ? TEXT("@pose") : TEXT("null");
+        if (bPlaced && !bDefender)
+        {
+            const int32 X = bLeader ? 25 : 27 + (Index - 1) % 5;
+            const int32 Y = Index > 5 && !bLeader ? 56 : 55;
+            Pose = FString::Printf(TEXT(R"({"position":{"x_inches":%d.25,"y_inches":%d.5,"z_inches":0},"facing_degrees":%d.5})"),
+                X, Y, Index + 12);
+            const FString Row = FString::Printf(TEXT(R"({@attack,"unit_instance_id":"%s","model_instance_id":"%s",
+                "pose":{"position":{"x":%d.25,"y":%d.5,"z":0},"facing":{"degrees":%d.5}}})"), Unit, *Id, X, Y, Index + 12);
+            if (bLeader) { Body.ReplaceInline(TEXT("@leadRow"), *Row); }
+            else { PlacedGuards.Insert(Row, 0); }
+        }
         Board.Add(FString::Printf(TEXT(R"("%s":{"entity_kind":"model","model_instance_id":"%s","unit_instance_id":"%s",
             "rules_unit_instance_id":"%s","owner_player_id":"%s","state":"%s","pose":%s,
             "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
             "geometry":{"measurement_basis":"base","measurement_shapes":[%s],"support_shape":%s}})"),
             *Id, *Id, Unit, bDefender ? Unit : TEXT("@group"), bDefender ? TEXT("player-b") : TEXT("player-a"),
-            bDefender ? TEXT("placed") : TEXT("undeployed"), bDefender ? TEXT("@pose") : TEXT("null"), *Shape, *Shape));
+            bDefender || bPlaced ? TEXT("placed") : TEXT("undeployed"), *Pose, *Shape, *Shape));
         const TCHAR* Sheet = bDefender ? TEXT("000001148") : bLeader ? TEXT("000001589") : TEXT("000001142");
         const TCHAR* Profile = bDefender ? TEXT("belakor-epic-hero") : bLeader ? TEXT("infernal-enrapturess") :
             Index == 1 ? TEXT("alluress") : TEXT("daemonettes");
@@ -89,6 +122,8 @@ void AddModels(FString& Body)
     Body.ReplaceInline(TEXT("@models"), *FString::Join(Board, TEXT(",")));
     Body.ReplaceInline(TEXT("@display"), *FString::Join(Display, TEXT(",")));
     Body.ReplaceInline(TEXT("@guards"), *FString::Join(Members, TEXT(",")));
+    Body.ReplaceInline(TEXT("@guardRows"), *FString::Join(PlacedGuards, TEXT(",")));
+    Body.ReplaceInline(TEXT("@attack"), TEXT(R"("army_id":"army-alpha","player_id":"player-a")"));
     Body.ReplaceInline(TEXT("@visible"), TEXT(R"("visible_status":"visible","redaction":{"hidden":false,"reason":null},
         "source_metadata":{@catalog})"));
     Body.ReplaceInline(TEXT("@pose"), TEXT(R"({"position":{"x_inches":40.8,"y_inches":2.4,"z_inches":0},"facing_degrees":0})"));
@@ -121,13 +156,47 @@ void AddRosters(FString& Body)
         "version":"warhammer-40000-11th-chaos-daemons-roster-2026-07"})"));
 }
 
-FString Projection(bool bViewerB)
+FString SequencingDecision()
+{
+    FString Body = TEXT(R"("pending_proposal":null,
+        "pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
+        "request_id":"view-request-@request","actor_id":"player-b","decision_type":"resolve_sequencing_order",
+        "is_parameterized":false,"payload":{"eligible_tier":2,"previously_selected_participant_ids":[],"secret":false,
+            "sequencing_model":"select_next_participant","sequencing_source_rule_id":"gw-11e-core-sequencing:rules-sequencing",
+            "participants":[{@mandatory,"participant_id":"effect1","source_rule_id":"source1",
+                "payload":{"battle_round":1,"source_model_id":"defender-1"}},
+                {@mandatory,"participant_id":"effect2","source_rule_id":"source2","payload":null}],
+            "sequencing_conflict":{"active_player_id":"player-a","player_ids":["player-a","player-b"],
+                "game_id":"game-test","conflict_id":"conflict","sequence_exception_source_id":null,"timing_window":@timing}},
+        "options":[{"option_id":"next:effect1","label":"effect1","payload":{@choice,"selected_participant_id":"effect1"}},
+            {"option_id":"next:effect2","label":"effect2","payload":{@choice,"selected_participant_id":"effect2"}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","submission_kind":"finite",
+            "interaction_kind":"ordered_sequencing","proposal_kind":null,"required_inputs":["ordered_options"],
+            "selected_entity_ids":[],"display_hints":{"confirm_label":"Confirm Order","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"ordered_sequencing",
+                "required_inputs":["ordered_options"],"proposal_schema_ref":null,"display_label":"Confirm Order"}],
+            "constraints":{"candidate_option_ids":["next:effect1","next:effect2"],"entity_kinds":[],
+                "placement_kinds":[],"submission_schema_ref":"finite-submission.schema.json",
+                "proposal_schema_ref":null,"minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"may_enter_engagement_range":null,
+                "must_preserve_coherency":null}}}}})");
+    Body.ReplaceInline(TEXT("@mandatory"), TEXT(R"("player_id":"player-b","origin":"player","requirement":"mandatory","label":null,"secret":false)"));
+    Body.ReplaceInline(TEXT("@choice"), TEXT(R"("deciding_player_id":"player-b","previously_selected_participant_ids":[],
+        "remaining_participant_ids":["effect1","effect2"],"sequencing_conflict_id":"conflict","timing_window":@timing)"));
+    Body.ReplaceInline(TEXT("@timing"), TEXT(R"({"game_id":"game-test","battle_round":1,"phase":null,
+        "active_player_id":"player-a","trigger_event_id":null,"window_id":"view-window-@window",
+        "descriptor":{"descriptor_id":"start","phase":null,"trigger_kind":"start_battle_round","source_step":"battle_round",
+        "source_rule_id":"core-rules-lifecycle-timing","metadata":null}})"));
+    return Body;
+}
+
+FString Projection(bool bViewerB, bool bPlaced = false)
 {
     FString Body = TEXT(R"({@identity,"schema_version":"session-projection-v10-viewer-identities","visibility_role":"player",
         "retention_limit":4096,"revision_retention_limit":4096,
         "projection":{"game_id":"game-test","projection_schema":"game-view-v14-viewer-identities","projection_state_hash":"@hash",
             "viewer_role":"player","viewer_player_id":"@viewer","player_ids":["player-a","player-b"],
-            "stage":"setup","current_setup_step":"deploy_armies","battle_round":0,"active_player_id":null,"current_battle_phase":null,
+            @phase,
             "rules_catalog":{@book,"projection_schema":"rules-catalog-view-v2","source_hash":"@source"},
             "mission_setup":@mission,"public_army_rosters":@rosters,"nested_interaction_requests":[],
             "public_secondary_mission_choices":[{"player_id":"player-a",@fixed},{"player_id":"player-b",@fixed}],
@@ -140,30 +209,31 @@ FString Projection(bool bViewerB)
             "public_victory_point_ledgers":[{"player_id":"player-a","victory_points":0,"transactions":[]},
                 {"player_id":"player-b","victory_points":0,"transactions":[]}],
             "unit_display_by_id":{
-                "army-alpha:guard":{@visible,"unit_instance_id":"army-alpha:guard","owner_player_id":"player-a",
+                "army-alpha:guard":{@visible,"unit_display_name":"Guards","unit_instance_id":"army-alpha:guard","owner_player_id":"player-a",
                     "datasheet_id":"000001142","model_instance_ids":[@guards]},
-                "army-alpha:leader":{@visible,"unit_instance_id":"army-alpha:leader","owner_player_id":"player-a",
+                "army-alpha:leader":{@visible,"unit_display_name":"Leader","unit_instance_id":"army-alpha:leader","owner_player_id":"player-a",
                     "datasheet_id":"000001589","model_instance_ids":["leader-1"]},
-                "army-beta:defender":{@visible,"unit_instance_id":"army-beta:defender","owner_player_id":"player-b",
+                "army-beta:defender":{@visible,"unit_display_name":"Defender","unit_instance_id":"army-beta:defender","owner_player_id":"player-b",
                     "datasheet_id":"000001148","model_instance_ids":["defender-1"]}},
             "model_display_by_id":{@display},
             "battlefield_state":{"battlefield_id":"field","battlefield_width_inches":44,"battlefield_depth_inches":60,
-                "removed_model_ids":[],"placed_armies":[{@army,"unit_placements":[{@placed,
+                "removed_model_ids":[],"placed_armies":[@alpha{@army,"unit_placements":[{@placed,
                     "model_placements":[{@placed,"model_instance_id":"defender-1",
                         "pose":{"facing":{"degrees":0},"position":{"x":40.8,"y":2.4,"z":0}}}]}]}]},
             "battlefield_view":{"battlefield_id":"field","coordinate_space":"battlefield_inches_right_handed_z_up",
                 "schema_version":"battlefield-view-v5-rules-unit-membership","coordinate_spec_version":"battlefield-coordinate-v1",
                 "bounds":{"min_x_inches":0,"max_x_inches":44,"min_y_inches":0,"max_y_inches":60,"min_z_inches":0},
-                "authoritative":{"models_by_id":{@models},"deployment_zones_by_id":{
+                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{@models},"deployment_zones_by_id":{
                     "@layout-attacker":{"entity_kind":"deployment_zone","deployment_zone_id":"@layout-attacker","owner_player_id":"player-a",
                         "shape":{"polygons":[[{"x_inches":0,"y_inches":42},{"x_inches":44,"y_inches":42},
                             {"x_inches":44,"y_inches":60},{"x_inches":0,"y_inches":60}]],"circle_cutouts":[],"polygon_cutouts":[]}},
                     "@layout-defender":{"entity_kind":"deployment_zone","deployment_zone_id":"@layout-defender","owner_player_id":"player-b",
                         "shape":{"polygons":[[{"x_inches":0,"y_inches":0},{"x_inches":44,"y_inches":0},
                             {"x_inches":44,"y_inches":18},{"x_inches":0,"y_inches":18}]],"circle_cutouts":[],"polygon_cutouts":[]}}}},
-                "interaction":{"request_id":"view-request-@request","selected_or_acting_entity_ids":["@group"],
+                "interaction":{"request_id":"view-request-@request","selected_or_acting_entity_ids":[@selected],
                     "legal_candidate_refs":[],"measurement_overlays":[],"path_overlays":[]}},
-            "pending_proposal":@proposal,"pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
+            "primary_rules_unit_turn_start_snapshots":[@turn],)");
+    Body += bPlaced ? SequencingDecision() : TEXT(R"("pending_proposal":@proposal,"pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
                 "request_id":"view-request-@request","actor_id":"player-a","decision_type":"submit_deployment_placement",
                 "is_parameterized":true,"payload":{"proposal_request":@proposal},"options":[{"option_id":"submit_parameterized_payload",
                     "label":"Submit Parameterized Payload","payload":{"submission_kind":"parameterized"}}],
@@ -177,6 +247,19 @@ FString Projection(bool bViewerB)
                         "proposal_schema_ref":"@schema","minimum_selections":11,"maximum_selections":11,"exact_model_count":11,
                         "maximum_distance_in":null,"minimum_enemy_distance_in":null,"may_enter_engagement_range":null,
                         "must_preserve_coherency":true}}}}})");
+    Body.ReplaceInline(TEXT("@selected"), bPlaced ? TEXT("") : TEXT(R"("@group")"));
+    Body.ReplaceInline(TEXT("@phase"), bPlaced ?
+        TEXT(R"("stage":"battle","current_setup_step":null,"battle_round":1,"active_player_id":"player-a","current_battle_phase":"command")") :
+        TEXT(R"("stage":"setup","current_setup_step":"deploy_armies","battle_round":0,"active_player_id":null,"current_battle_phase":null)"));
+    Body.ReplaceInline(TEXT("@alpha"), bPlaced ? TEXT(R"({@attack,"unit_placements":[
+        {@attack,"unit_instance_id":"army-alpha:guard","model_placements":[@guardRows]},
+        {@attack,"unit_instance_id":"army-alpha:leader","model_placements":[@leadRow]}]},)") : TEXT(""));
+    Body.ReplaceInline(TEXT("@turn"), bPlaced ? TEXT(R"({"active_player_id":"player-a","game_id":"game-test","battle_round":1,
+        "rules_unit_memberships":[{"rules_unit_instance_id":"army-beta:defender","component_memberships":[
+            {"unit_instance_id":"army-beta:defender","evaluated_model_instance_ids":["defender-1"]}]},
+            {"rules_unit_instance_id":"@group","component_memberships":[
+                {"unit_instance_id":"army-alpha:guard","evaluated_model_instance_ids":[@guards]},
+                {"unit_instance_id":"army-alpha:leader","evaluated_model_instance_ids":["leader-1"]}]}]})") : TEXT(""));
     Body.ReplaceInline(TEXT("@proposal"), TEXT(R"({"request_id":"view-request-@request","decision_type":"submit_deployment_placement",
         "actor_id":"player-a","player_id":"player-a","game_id":"game-test","setup_step":"deploy_armies",
         "proposal_kind":"deployment_placement","placement_kind":"deployment","ruleset_descriptor_hash":"@rules",
@@ -203,10 +286,24 @@ FString Projection(bool bViewerB)
         "source_result_id":null,"discarded_result_id":null,"scored_transaction_id":null,"selection_payload":null)"));
     Body.ReplaceInline(TEXT("@placed"), TEXT(R"(@army,"unit_instance_id":"army-beta:defender")"));
     Body.ReplaceInline(TEXT("@army"), TEXT(R"("army_id":"army-beta","player_id":"player-b")"));
-    AddModels(Body);
+    AddModels(Body, bPlaced);
     AddRosters(Body);
     Body.ReplaceInline(TEXT("@group"), TEXT("attached-unit:army-alpha:guard"));
-    return BindViewer(MoveTemp(Body), bViewerB);
+    return BindViewer(MoveTemp(Body), bViewerB, bPlaced);
+}
+
+bool Documents(bool bViewerB, bool bPlaced, FString& OutMetadata, FString& OutProjection)
+{
+    OutMetadata = Metadata(bViewerB, bPlaced);
+    OutProjection = Projection(bViewerB, bPlaced);
+    TSharedPtr<FJsonObject> Full;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(OutProjection, Full, Error)) { return false; }
+    const auto Hash = ProjectionHash(Full->GetObjectField(TEXT("projection")));
+    const auto Placeholder = FString::ChrN(64, bViewerB ? 'b' : 'a');
+    return Hash.Len() == 64 &&
+        OutMetadata.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 1 &&
+        OutProjection.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 2;
 }
 
 struct FExample
@@ -216,14 +313,19 @@ struct FExample
     TSharedPtr<FJsonObject> Header, Envelope;
     FLiveCoreState Candidate;
 
-    bool Load(bool bViewerB = false)
+    bool Load(bool bViewerB = false, TSharedPtr<const FReviewedPlacement> Reviewed = nullptr)
     {
         Wire::FReadError Error;
-        Meta = Metadata(bViewerB);
-        View = Projection(bViewerB);
+        Meta = Metadata(bViewerB, Reviewed.IsValid());
+        View = Projection(bViewerB, Reviewed.IsValid());
         Candidate.ViewerPlayerId = bViewerB ? TEXT("player-b") : TEXT("player-a");
-        return Wire::ParseObject(Meta, Header, Error) && ReadMetadata(Header, Candidate.ViewerPlayerId, Checkpoint) &&
-            Wire::ParseObject(View, Envelope, Error) && ReadProjection(Envelope, Checkpoint, Candidate);
+        if (!Wire::ParseObject(Meta, Header, Error) || !ReadMetadata(Header, Candidate.ViewerPlayerId, Checkpoint) ||
+            !Wire::ParseObject(View, Envelope, Error)) { return false; }
+        Checkpoint.Expected = MoveTemp(Reviewed);
+        Candidate.SessionId = Checkpoint.SessionId;
+        Candidate.SessionRevision = Candidate.ProjectionRevision = Checkpoint.Revision;
+        ++Candidate.ProjectionVersion;
+        return ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
     // Always start with a successful read. A malformed test edit must never count as a rejected document.
@@ -240,11 +342,10 @@ struct FExample
             Test.TestFalse(Label, ReadMetadata(Object, Candidate.ViewerPlayerId, Other));
             return;
         }
-        FLiveCoreState State;
-        State.ViewerPlayerId = Candidate.ViewerPlayerId;
-        State.AttachedDeployment = Candidate.AttachedDeployment;
+        FLiveCoreState State = Candidate;
         Test.TestFalse(Label, ReadProjection(Object, Checkpoint, State));
-        Test.TestFalse(TEXT("Discard the previous summary on a failed read"), State.AttachedDeployment.IsValid());
+        Test.TestTrue(TEXT("Failed reads retain no editor or request"), !State.AttachedDeployment &&
+            !State.Deployment && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && State.Options.IsEmpty());
     }
 };
 }
@@ -260,20 +361,39 @@ bool FLiveCoreAttached495ViewersTest::RunTest(const FString&)
     TestTrue(TEXT("A sees the two components"), A.Candidate.AttachedDeployment &&
         A.Candidate.AttachedDeployment->LeaderCount == 1 && A.Candidate.AttachedDeployment->BodyguardCount == 10);
     TestFalse(TEXT("B has no inspection details"), B.Candidate.AttachedDeployment.IsValid());
-    for (const FLiveCoreState* State : {&A.Candidate, &B.Candidate})
+    if (!TestTrue(TEXT("Only A can edit"), A.Candidate.Deployment && A.Candidate.Deployment->IsAttachedDeployment() &&
+        !B.Candidate.Deployment && B.Candidate.RequestId.IsEmpty() && B.Candidate.RequestType.IsEmpty() &&
+        B.Candidate.Options.IsEmpty() && A.Candidate.Options.IsEmpty())) { return false; }
+    const auto& Offer = A.Candidate.Deployment.GetValue();
+    TestTrue(TEXT("Bind this exact issued proposal and delivery"),
+        A.Candidate.RequestId == A.Checkpoint.RequestId && A.Candidate.RequestType == TEXT("submit_deployment_placement") &&
+        Offer.RequestId == A.Checkpoint.RequestId && Offer.SessionId == A.Checkpoint.SessionId &&
+        Offer.PlayerId == A.Checkpoint.Viewer && Offer.Revision == A.Checkpoint.Revision &&
+        Offer.ArmyId == TEXT("army-alpha") && Offer.UnitId == TEXT("attached-unit:army-alpha:guard") &&
+        Offer.AttachedDelivery->ProjectionHash == A.Checkpoint.ProjectionHash &&
+        Offer.AttachedDelivery->ProjectionVersion == A.Candidate.ProjectionVersion &&
+        Offer.ProposalDigest == Digest(A.Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"))));
+    for (int32 Index = 0; Index < 10; ++Index)
     {
-        TestTrue(TEXT("Neither read arms a choice or editor"), !State->Deployment && State->Options.IsEmpty() &&
-            State->RequestId.IsEmpty() && State->RequestType.IsEmpty());
+        const auto& Guard = Offer.Members[Index];
+        TestTrue(TEXT("Ten circular models in proposal order"), Guard.ModelId == FString::Printf(TEXT("circle-%d"), Index + 1) &&
+            Guard.PhysicalUnitId == TEXT("army-alpha:guard") && Guard.RadiusInches > 0.0 && !Guard.Ellipse);
     }
+    const auto& Leader = Offer.Members.Last();
+    TestTrue(TEXT("Oval belongs to the second physical unit"), Leader.ModelId == TEXT("leader-1") &&
+        Leader.PhysicalUnitId == TEXT("army-alpha:leader") && Leader.Ellipse && Leader.RadiusInches == 0.0);
     FCheckpoint Crossed;
     TestFalse(TEXT("A cannot open B's metadata"), ReadMetadata(B.Header, TEXT("player-a"), Crossed));
     B.Candidate.AttachedDeployment = A.Candidate.AttachedDeployment;
-    TestTrue(TEXT("Reading B drops an earlier actor summary"), ReadProjection(B.Envelope, B.Checkpoint, B.Candidate) &&
-        !B.Candidate.AttachedDeployment);
+    B.Candidate.Deployment = A.Candidate.Deployment;
+    B.Candidate.RequestId = A.Candidate.RequestId;
+    B.Candidate.RequestType = A.Candidate.RequestType;
+    TestTrue(TEXT("Reading B drops any old actor data"), ReadProjection(B.Envelope, B.Checkpoint, B.Candidate) &&
+        !B.Candidate.AttachedDeployment && !B.Candidate.Deployment && B.Candidate.RequestId.IsEmpty() && B.Candidate.RequestType.IsEmpty());
     TestFalse(TEXT("A's document and checkpoint cannot be published to B"), ReadProjection(A.Envelope, A.Checkpoint, B.Candidate));
     TestFalse(TEXT("A's view under B's checkpoint"), ReadProjection(A.Envelope, B.Checkpoint, B.Candidate));
     TestFalse(TEXT("B's view under A's checkpoint"), ReadProjection(B.Envelope, A.Checkpoint, A.Candidate));
-    TestFalse(TEXT("A's earlier summary is gone"), A.Candidate.AttachedDeployment.IsValid());
+    TestFalse(TEXT("A's earlier offer is gone"), A.Candidate.AttachedDeployment || A.Candidate.Deployment);
     B.Reject(*this, TEXT("B cannot consume A's request alias"), B.Checkpoint.RequestId, A.Checkpoint.RequestId);
     return true;
 }
@@ -341,6 +461,60 @@ bool FLiveCoreAttached495DeploymentTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495PlacedTest,
+    "Warhammer.LiveCore.Unit.Attached495.Placed", LiveCoreAttached495Test::Flags)
+bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
+{
+    using namespace LiveCoreAttached495Test;
+    FExample A, B;
+    if (!A.Load() || !A.Candidate.Deployment || !B.Load(true)) { AddError(TEXT("Missing setup views.")); return false; }
+    auto Reviewed = MakeShared<FReviewedPlacement>();
+    Reviewed->Offer = A.Candidate.Deployment.GetValue();
+    Reviewed->Poses = ReviewedPoses(Reviewed->Offer);
+    if (!TestTrue(TEXT("A receives all reviewed poses"), A.Load(false, Reviewed)) ||
+        !TestTrue(TEXT("B receives the same public placement with B's own checkpoint"), B.Load(true, Reviewed))) { return false; }
+    for (FExample* Example : {&A, &B})
+    {
+        const auto& State = Example->Candidate;
+        TestTrue(TEXT("No sequencing or placement controls"), Example->Checkpoint.bPlaced && !State.Deployment &&
+            !State.AttachedDeployment && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty());
+        auto Orphan = Example->Checkpoint;
+        Orphan.Expected.Reset();
+        TestFalse(TEXT("A post view alone cannot certify a review"),
+            ReadProjection(Example->Envelope, Orphan, Example->Candidate));
+        Example->Reject(*this, TEXT("A cannot own B's sequencing"), TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"), true);
+        Example->Reject(*this, TEXT("Setup cannot report a battle result"), TEXT(R"("stage":"battle")"), TEXT(R"("stage":"setup")"), true);
+        Example->Reject(*this, TEXT("Wrong sequencing decision"), TEXT("resolve_sequencing_order"), TEXT("select_unit"));
+        Example->Reject(*this, TEXT("Wrong phase"), TEXT(R"("current_battle_phase":"command")"), TEXT(R"("current_battle_phase":"movement")"));
+        Example->Reject(*this, TEXT("Later round"), TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"));
+        Example->Reject(*this, TEXT("A second placement proposal"), TEXT(R"("pending_proposal":null)"), TEXT(R"("pending_proposal":{})"));
+        Example->Reject(*this, TEXT("Already selected participant"), TEXT(R"("previously_selected_participant_ids":[])"),
+            TEXT(R"("previously_selected_participant_ids":["effect1"])"));
+        Example->Reject(*this, TEXT("Wrong source model"), TEXT(R"("source_model_id":"defender-1")"),
+            TEXT(R"("source_model_id":"leader-1")"));
+        Example->Reject(*this, TEXT("Changed defender throughout"), TEXT("defender-1"), TEXT("defender-2"));
+        Example->Reject(*this, TEXT("Shifted defender"), TEXT("40.8"), TEXT("40.7"));
+        Example->Reject(*this, TEXT("Changed unit display"), TEXT(R"("unit_display_name":"Leader")"), TEXT(R"("unit_display_name":"Guard")"));
+        Example->Reject(*this, TEXT("Crossed army"), TEXT(R"("army_id":"army-alpha","player_id":"player-a","unit_placements")"),
+            TEXT(R"("army_id":"army-beta","player_id":"player-a","unit_placements")"));
+        Example->Reject(*this, TEXT("Wrong physical unit"), TEXT(R"("unit_instance_id":"army-alpha:leader","model_instance_id":"leader-1")"),
+            TEXT(R"("unit_instance_id":"army-alpha:guard","model_instance_id":"leader-1")"));
+        Example->Reject(*this, TEXT("Wrong opening snapshot"), TEXT(R"("evaluated_model_instance_ids":["leader-1"])"),
+            TEXT(R"("evaluated_model_instance_ids":["circle-1"])"));
+        Example->Reject(*this, TEXT("Leader facing in state"), TEXT(R"("degrees":23.5)"), TEXT(R"("degrees":23.6)"));
+        Example->Reject(*this, TEXT("Leader on board"), TEXT(R"("x_inches":25.25)"), TEXT(R"("x_inches":25.2500000000001)"));
+        Example->Reject(*this, TEXT("Guard in state"), TEXT(R"("x":31.25)"), TEXT(R"("x":31.5)"));
+        Example->Reject(*this, TEXT("Guard on board"), TEXT(R"("facing_degrees":16.5)"), TEXT(R"("facing_degrees":17.5)"));
+        Example->Reject(*this, TEXT("Changed in both representations"), TEXT("27.25"), TEXT("27.5"));
+        Example->Reject(*this, TEXT("Unsupported height"), TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    }
+    Reviewed->Poses.Swap(0, 1);
+    TestFalse(TEXT("Review cannot change member order"), ReadProjection(A.Envelope, A.Checkpoint, A.Candidate));
+    Reviewed->Poses.Pop();
+    TestFalse(TEXT("All eleven reviewed poses required"), ReadProjection(B.Envelope, B.Checkpoint, B.Candidate));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495PromptTest,
     "Warhammer.LiveCore.Unit.Attached495.Prompt", LiveCoreAttached495Test::Flags)
 bool FLiveCoreAttached495PromptTest::RunTest(const FString&)
@@ -390,19 +564,8 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
     if (!Wire::ParseObject(TEXT(R"({"b":22.625,"projection_state_hash":"ignore","a":[true,null,3.0,{"s":"a/b"}]})"), Vector, Error) ||
         !TestEqual(TEXT("Canonical projection hash"), ProjectionHash(Vector),
             FString(TEXT("c2651c4f11d7c482ec6200c55740aa71edce03cb765caafafefbfde2b0372698")))) { return false; }
-    // Supply complete board maps to the normal projection reader, then recompute
-    // the synthetic player checkpoints before introducing any corruption.
-    for (FExample* Example : {&A, &B})
-    {
-        Example->View.ReplaceInline(TEXT(R"("authoritative":{)"),
-            TEXT(R"("authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},)"));
-        TSharedPtr<FJsonObject> Full;
-        if (!Wire::ParseObject(Example->View, Full, Error)) { AddError(TEXT("Invalid synthetic board.")); return false; }
-        const auto Hash = ProjectionHash(Full->GetObjectField(TEXT("projection")));
-        if (Hash.Len() != 64) { AddError(TEXT("Could not bind the synthetic board.")); return false; }
-        Example->Meta.ReplaceInline(*Example->Checkpoint.ProjectionHash, *Hash);
-        Example->View.ReplaceInline(*Example->Checkpoint.ProjectionHash, *Hash);
-    }
+    if (!Documents(false, false, A.Meta, A.View) || !Documents(true, false, B.Meta, B.View))
+    { AddError(TEXT("Could not bind the synthetic boards.")); return false; }
     auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
     int32 Reads = 0;
     Client->RequestAttemptForTests = [this, &Reads](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)

@@ -56,6 +56,10 @@ def request_id(viewer, step):
     return f"view-request-{step + (10 if viewer == A else 20):064x}"
 
 
+def cursor(viewer, revision):
+    return f"private-{viewer}-{revision}".ljust(64, "_")
+
+
 def metadata(viewer, revision, state="active"):
     admin = viewer == ADMIN
     scope = dict(role=ADMIN if admin else "player", player_id=None if admin else viewer,
@@ -64,7 +68,7 @@ def metadata(viewer, revision, state="active"):
                 session_id=SESSION, session_state=state, schema_version="session-metadata-v47-contract",
                 engine_build_id=probe.BUILD, server_contract_version="49.5.0", session_revision=revision,
                 visibility=scope, ruleset_descriptor_hash=FIXTURE.rules, projection_state_hash="3" * 64,
-                terminal_reason=None, last_activity_at=None, event_cursor=f"private-{viewer}-{revision}")
+                terminal_reason=None, last_activity_at=None, event_cursor=cursor(viewer, revision))
 
 
 def decision(viewer, step, actor, kind, view):
@@ -102,8 +106,14 @@ def decision(viewer, step, actor, kind, view):
                     battle_round=0, nested_interaction_requests=[], public_army_rosters=deepcopy(FIXTURE.rosters),
                     public_secondary_mission_choices=[dict(probe.FIXED, player_id=p, hidden=False, selected=True)
                                                       for p in (A, B)],
-                    battlefield_view=dict(authoritative=dict(models_by_id=models(actor == A)),
+                    battlefield_view=dict(battlefield_id="board", authoritative=dict(models_by_id=models(actor == A)),
                                           interaction=dict(request_id=key, selected_or_acting_entity_ids=[rule])))
+        if actor == A:
+            defender = dict(army_id="army-beta", player_id=B, unit_instance_id=ENEMY)
+            row = dict(defender, model_instance_id="defender",
+                       pose=dict(position=dict(x=40.8, y=2.4, z=0), facing=dict(degrees=0)))
+            view["battlefield_state"] = dict(battlefield_id="board", removed_model_ids=[], placed_armies=[
+                dict(army_id="army-beta", player_id=B, unit_placements=[dict(defender, model_placements=[row])])])
         if placement:
             count = len(members)
             constraints.update(exact_model_count=count, minimum_selections=count, maximum_selections=count,
@@ -148,12 +158,92 @@ def seal(meta, data):
     meta["projection_state_hash"] = data["projection_state_hash"] = view["projection_state_hash"] = probe.digest(view)
 
 
+def final_frame(viewer, before):
+    meta, data = deepcopy(before)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    models = issued["payload"]["proposal_request"]["model_instance_ids"]
+    placements = []
+    for i, model in enumerate(models):
+        x = (27, 28.1, 29.2, 30.3, 31.4)[i % 5] if i < 10 else 25
+        y = 56.06 if 5 <= i < 10 else 55
+        pose = dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=0))
+        placements.append(dict(model_instance_id=model, player_id=A, army_id="army-alpha",
+                               unit_instance_id=CLAWS if i < 10 else HARP, pose=pose))
+        row = view["battlefield_view"]["authoritative"]["models_by_id"][model]
+        row.update(state="placed", pose=dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=0))
+    view["battlefield_state"]["placed_armies"].insert(0, dict(army_id="army-alpha", player_id=A, unit_placements=[
+        dict(army_id="army-alpha", player_id=A, unit_instance_id=component, model_placements=deepcopy(group))
+        for component, group in ((CLAWS, placements[:10]), (HARP, placements[10:]))]))
+    ref = 101 if viewer == A else 202
+    key, kind = request_id(viewer, 8), "resolve_sequencing_order"
+    window = dict(game_id=FIXTURE.game, active_player_id=A, phase=None, battle_round=1,
+                  window_id=f"view-window-{ref:064x}", descriptor=dict(trigger_kind="start_battle_round"))
+    ids = ["first", "second"]
+    payload = dict(secret=False, sequencing_model="select_next_participant", previously_selected_participant_ids=[],
+                   sequencing_conflict=dict(conflict_id="conflict", game_id=FIXTURE.game, player_ids=[A, B],
+                                            active_player_id=A, timing_window=window),
+                   participants=[dict(player_id=B, participant_id=p, secret=False, requirement="mandatory") for p in ids])
+    options = [dict(option_id="next:" + p, payload=dict(deciding_player_id=B, sequencing_conflict_id="conflict",
+                    timing_window=window, previously_selected_participant_ids=[], remaining_participant_ids=ids,
+                    selected_participant_id=p)) for p in ids]
+    req = dict(actor_id=B, request_id=key, decision_type=kind, options=options, payload=payload)
+    view.update(stage="battle", current_setup_step=None, active_player_id=A, battle_round=1,
+                current_battle_phase="command", pending_proposal=None,
+                pending_decision=dict(req, schema_version="decision-request-view-v6-viewer-identities",
+                                      is_parameterized=False, interaction=dict(constraints=dict(
+                                          candidate_option_ids=["next:first", "next:second"]))))
+    view["battlefield_view"]["interaction"] = dict(request_id=key)
+    meta["lifecycle_status"].update(stage="battle", actor_id=B, pending_request_id=key, decision_type=kind)
+    sent = dict(proposal_request_id=issued["request_id"], proposal_kind="deployment_placement",
+                game_id=FIXTURE.game, ruleset_descriptor_hash=FIXTURE.rules, setup_step="deploy_armies",
+                player_id=A, unit_instance_id=probe.ATTACHED, placement_kind="deployment", model_placements=placements,
+                context=dict(source_rule_id="core_rules_deploy_armies", is_attached_rules_unit=True))
+    result = dict(actor_id=A, decision_type=probe.PLACE, request_id=issued["request_id"],
+                  result_id=f"view-result-{ref:064x}", selected_option_id="submit_parameterized_payload", payload=sent)
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    batch = dict(placements=[dict(model_instance_id=m["model_instance_id"], placement_kind="deployment",
+                                  source_step="deploy_armies", source_phase=None, source_rule_id="core_rules_deploy_armies",
+                                  source_event_id=f"view-event-{ref:064x}", pose=deepcopy(m["pose"])) for m in placements],
+                 removals=[], displacements=[])
+    common = dict(game_id=FIXTURE.game, setup_step="deploy_armies", battlefield_id="board",
+                  placement_kind="deployment", placed_model_count=11)
+    effect = dict(common, player_id=A, unit_instance_id=probe.ATTACHED, deployment_order_policy="defender_first_alternating",
+                  source_decision_record_id=record["record_id"], resolution=dict(
+                      is_valid=True, violations=[], coherency_result=dict(status="coherent"), proposal=deepcopy(sent),
+                      transition_batch=deepcopy(batch)))
+    start = dict(game_id=FIXTURE.game, ruleset_descriptor_hash=FIXTURE.rules, active_player_id=A,
+                 battle_round=1, first_battle_phase="command", turn_order=[A, B])
+    notice = dict(actor_id=B, decision_type=kind, request_id=key, game_id=FIXTURE.game, battle_round=1)
+    sequence = [
+        ("decision_recorded", record), ("deployment_unit_placed", effect),
+        ("battlefield_models_placed", dict(common, transition_batch=batch)), ("setup_step_completed", {}),
+        ("setup_step_completed", {}), ("setup_step_completed", {}), ("primary_turn_start_evidence_recorded", {}),
+        ("setup_completion_gate_passed", {}), ("battle_started", start), ("setup_step_completed", {}),
+        ("timing_window_opened", dict(timing_window=deepcopy(window))), ("decision_requested", deepcopy(req)),
+        ("battle_round_start_faction_rule_requested", notice)]
+    old = meta["session_revision"]
+    revision = old + len(sequence)
+    for obj in meta, data:
+        obj.update(session_revision=revision, event_cursor=cursor(viewer, revision))
+    seal(meta, data)
+    delta = dict(schema_version="event-delta-v6-viewer-identities", session_id=SESSION, game_id=FIXTURE.game,
+                 visibility_role="player", command_id=None, supplied_cursor=cursor(viewer, old),
+                 next_cursor=meta["event_cursor"], from_revision=old, to_revision=revision,
+                 projection_state_hash=meta["projection_state_hash"], has_more=False, resync_required=False,
+                 resync_reason=None, events=[
+                     dict(event_id=f"view-event-{ref + i:064x}", sequence_number=i, event_type=t, payload=p)
+                     for i, (t, p) in enumerate(sequence, old + 1)])
+    return meta, data, delta
+
+
 class Attached495(unittest.TestCase):
     def setUp(self):
         self.local = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.path = self.local / ("attached495-" + "a" * 32 + ".json")
         self.fresh = [probe.FRESH, str(self.path)]
         self.verify = [probe.VERIFY, str(self.path)]
+        self.verify_placement = ["--verify-placement", str(self.path)]
         self.before = [frame(actor, step) for step, (actor, _, _) in enumerate(SEQUENCE)]
         self.after = {viewer: frame(viewer, 7) for viewer in (A, B)}
         self.step = -1
@@ -188,8 +278,12 @@ class Attached495(unittest.TestCase):
 
     def read(self, viewer, path):
         self.assertIn(viewer, (A, B))
-        self.assertIn(path, (f"/sessions/{SESSION}", f"/sessions/{SESSION}/projection"))
         self.reads.append((viewer, path))
+        if self.step == 8:
+            suffixes = ("", "/projection", f"/events?cursor={self.after[viewer][0]['event_cursor']}&limit=500")
+            paths = [f"/sessions/{SESSION}" + suffix for suffix in suffixes]
+            return deepcopy(self.final[viewer][paths.index(path)])
+        self.assertIn(path, (f"/sessions/{SESSION}", f"/sessions/{SESSION}/projection"))
         self.assertTrue(0 <= self.step <= 7)
         meta, data = self.before[self.step] if self.step < 7 else self.after[viewer]
         return deepcopy(data if path.endswith("/projection") else meta)
@@ -255,8 +349,11 @@ class Attached495(unittest.TestCase):
         self.assertEqual(len(self.posts), 9)
         self.assertEqual(len({body["command_id"] for _, body in self.posts[1:]}), 8)
         saved = self.path.read_text(encoding="utf-8")
-        self.assertEqual(json.loads(saved), dict(session_id=SESSION, checkpoints={
-            p: probe.digest(self.after[p][0]) for p in (A, B)}))
+        receipt = json.loads(saved)
+        self.assertEqual(receipt["session_id"], SESSION)
+        self.assertEqual(receipt["checkpoints"], {p: probe.digest(self.after[p][0]) for p in (A, B)})
+        self.assertEqual({p: receipt["baseline"][p]["cursor"] for p in (A, B)},
+                         {p: self.after[p][0]["event_cursor"] for p in (A, B)})
         self.reads.clear()
         del os.environ[probe.http_setup.TOKENS[ADMIN]]
         self.post.reset_mock()
@@ -281,6 +378,139 @@ class Attached495(unittest.TestCase):
         self.assertNotIn(str(self.path), self.output.getvalue())
         self.post.assert_not_called()
         self.get.assert_not_called()
+
+    def placed(self):
+        probe.run(self.fresh)
+        self.step = 8
+        self.final = {p: final_frame(p, self.after[p]) for p in (A, B)}
+        self.reads.clear()
+        self.post.reset_mock()
+        self.post.side_effect = AssertionError("verify must never post")
+        del os.environ[probe.http_setup.TOKENS[ADMIN]]
+
+    def test_legacy_receipt_only_supports_unchanged_verify(self):
+        probe.run(self.fresh)
+        saved = json.loads(self.path.read_bytes())
+        del saved["baseline"]
+        self.path.write_text(json.dumps(saved), encoding="utf-8")
+        probe.run(self.verify)
+        self.get.reset_mock()
+        with self.assertRaises(SystemExit):
+            probe.run(self.verify_placement)
+        self.get.assert_not_called()
+
+    def test_verify_placement_reads_both_player_histories_without_mutation_or_private_output(self):
+        self.placed()
+        saved = self.path.read_bytes()
+        probe.run(self.verify_placement)
+        self.assertEqual(self.path.read_bytes(), saved)
+        self.assertEqual([viewer for viewer, _ in self.reads], [A] * 3 + [B] * 3)
+        self.assertIn("both histories confirm one attached deployment", self.output.getvalue())
+        for private in (SESSION, FIXTURE.game, "synthetic-only", "private-", "view-request-", "view-event-"):
+            self.assertNotIn(private, self.output.getvalue())
+        self.post.assert_not_called()
+
+    def test_verify_placement_rejects_bad_baselines_before_reads(self):
+        self.placed()
+        saved = json.loads(self.path.read_bytes())
+        for key, value in (("cursor", "bad&limit=1"), ("revision", True), ("projection", "invalid"),
+                           ("deployment", 1), ("extra", False)):
+            with self.subTest(key=key), patch.dict(saved["baseline"][B], {key: value}):
+                self.path.write_text(json.dumps(saved), encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    probe.run(self.verify_placement)
+        self.assertFalse(self.reads)
+        self.post.assert_not_called()
+
+    def test_verify_placement_rejects_crossed_or_changed_checkpoints(self):
+        self.placed()
+        saved = json.loads(self.path.read_bytes())
+        for obj, key, value in ((saved["checkpoints"], B, saved["checkpoints"][A]),
+                                (saved["baseline"][A], "projection", "0" * 64),
+                                (saved["baseline"][B], "deployment", saved["baseline"][A]["deployment"])):
+            with self.subTest(key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                self.path.write_text(json.dumps(saved), encoding="utf-8")
+                probe.run(self.verify_placement)
+
+    def test_individually_consistent_player_histories_cannot_share_aliases(self):
+        self.placed()
+        first, second = (self.final[player][2]["events"] for player in (A, B))
+        copied = first[0]["payload"]["record_id"]
+        with patch.dict(second[0]["payload"], record_id=copied), patch.dict(
+                second[1]["payload"], source_decision_record_id=copied), self.assertRaisesRegex(
+                    SystemExit, "inconsistent player histories"):
+            probe.run(self.verify_placement)
+        with patch.dict(second[4], event_id=first[4]["event_id"]), self.assertRaisesRegex(
+                SystemExit, "inconsistent player histories"):
+            probe.run(self.verify_placement)
+
+    def test_consistently_reissued_later_sequencing_choice_fails(self):
+        self.placed()
+        meta, data, delta = self.final[B]
+        req = data["projection"]["pending_decision"]
+        req["payload"]["previously_selected_participant_ids"] = ["earlier"]
+        delta["events"][-2]["payload"] = deepcopy(probe.reader.decision(req))
+        seal(meta, data)
+        delta["projection_state_hash"] = meta["projection_state_hash"]
+        with self.assertRaisesRegex(SystemExit, "wrong sequencing window"):
+            probe.run(self.verify_placement)
+
+    def test_verify_placement_requires_complete_single_decision_from_each_player(self):
+        self.placed()
+        for player in (A, B):
+            delta = self.final[player][2]
+            events = delta["events"]
+            record, effect, placed = (event["payload"] for event in events[:3])
+            submitted = record["result"]["payload"]["model_placements"]
+            for obj, key, value in (
+                    (delta, "has_more", True), (delta, "resync_required", True),
+                    (delta, "supplied_cursor", cursor(B, 99)), (delta, "next_cursor", cursor(A, 99)),
+                    (delta, "projection_state_hash", "1" * 64), (delta, "from_revision", 7),
+                    (delta, "events", events[:-1]), (events[1], "event_id", events[0]["event_id"]),
+                    (events[3], "sequence_number", events[4]["sequence_number"]),
+                    (events[5], "event_type", "decision_recorded"), (events[6], "event_type", "decision_requested"),
+                    (record["request"], "request_id", request_id(B, 94)), (record["result"], "actor_id", B),
+                    (record["result"], "selected_option_id", "other"), (submitted[0], "unit_instance_id", HARP),
+                    (submitted[0]["pose"]["position"], "x", 27.01), (submitted[-1]["pose"]["facing"], "degrees", False),
+                    (effect, "source_decision_record_id", "other"), (effect["resolution"], "is_valid", False),
+                    (effect["resolution"]["proposal"], "model_placements", submitted[::-1]),
+                    (placed, "placed_model_count", 12), (placed["transition_batch"], "displacements", [{}]),
+                    (placed["transition_batch"]["placements"][0], "model_instance_id", "leader"),
+                    (events[8]["payload"], "battle_round", 2), (events[-2]["payload"], "actor_id", A),
+                    (events[-1]["payload"], "request_id", request_id(B, 99))):
+                with self.subTest(player=player, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(self.verify_placement)
+        self.post.assert_not_called()
+
+    def test_verify_placement_checks_both_board_representations_and_command_phase(self):
+        self.placed()
+        for player in (A, B):
+            meta, data, delta = self.final[player]
+            view = data["projection"]
+            rows = view["battlefield_view"]["authoritative"]["models_by_id"]
+            own, enemy = view["battlefield_state"]["placed_armies"]
+            guards, leader = own["unit_placements"]
+            defender = enemy["unit_placements"][0]["model_placements"][0]
+            for obj, key, value in (
+                    (view, "active_player_id", B), (view, "battle_round", True),
+                    (view, "current_battle_phase", "movement"), (view, "pending_proposal", {}),
+                    (view["pending_decision"], "actor_id", A), (view["pending_decision"], "is_parameterized", True),
+                    (own, "unit_placements", [guards, leader, leader]), (leader, "unit_instance_id", probe.ATTACHED),
+                    (guards["model_placements"][0], "unit_instance_id", HARP),
+                    (guards["model_placements"][9]["pose"]["position"], "y", 56),
+                    (defender["pose"]["position"], "x", 40.81), (rows["defender"]["pose"], "facing_degrees", 1),
+                    (rows["leader"], "unit_instance_id", CLAWS), (rows["guard-0"], "rules_unit_instance_id", CLAWS),
+                    (rows["leader"]["pose"]["position"], "x_inches", 24.99),
+                    (rows["guard-4"]["pose"]["position"], "z_inches", False),
+                    (rows["leader"]["geometry"]["support_shape"], "kind", "circle")):
+                with self.subTest(player=player, key=key), patch.dict(obj, {key: value}):
+                    seal(meta, data)
+                    delta["projection_state_hash"] = meta["projection_state_hash"]
+                    with self.assertRaises(SystemExit):
+                        probe.run(self.verify_placement)
+                seal(meta, data)
+                delta["projection_state_hash"] = meta["projection_state_hash"]
+        self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):
         valid = dict(session_id=SESSION, checkpoints={A: "a" * 64, B: "b" * 64})

@@ -14,6 +14,8 @@ bool CurrentDeployment(const FLiveCoreState& State)
         !State.RequestType.Equals(State.Deployment->DecisionType(), ESearchCase::CaseSensitive)) { return false; }
 
     const auto& Offer = State.Deployment.GetValue();
+    if (Offer.AttachedDelivery && (!State.AttachedDeployment || !Offer.IsAttachedDeployment() ||
+        Offer.AttachedDelivery->ProjectionVersion != State.ProjectionVersion)) { return false; }
     return State.SessionId.Equals(Offer.SessionId, ESearchCase::CaseSensitive) &&
         State.ViewerPlayerId.Equals(Offer.PlayerId, ESearchCase::CaseSensitive) &&
         State.RequestId.Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
@@ -28,7 +30,7 @@ bool CompleteOffer(const FLiveCoreDeploymentRequest& Offer)
           Offer.PlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive)) ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
         Offer.ProposalDigest.IsEmpty() || !Offer.HasPlacementContext() ||
-        Offer.Members.IsEmpty() || Offer.Members.Num() > FLiveCoreDeploymentRequest::MaxMembers) { return false; }
+        Offer.Members.IsEmpty() || Offer.Members.Num() > Offer.MemberLimit()) { return false; }
 
     TSet<FString> Seen;
     for (const auto& Member : Offer.Members)
@@ -78,7 +80,8 @@ void FDeploymentAim::Reset()
 int32 FDeploymentAim::ActiveRow(const FLiveCoreState& State) const
 {
     return RowIndex != INDEX_NONE && State.ProjectionVersion == ProjectionVersion && CurrentDeployment(State) &&
-        State.BoardBoundsInches == BoardBoundsInches && Offer.Matches(*State.Deployment) ? RowIndex : INDEX_NONE;
+        State.BoardBoundsInches == BoardBoundsInches && Offer.AttachedDelivery == State.Deployment->AttachedDelivery &&
+        Offer.Matches(*State.Deployment) ? RowIndex : INDEX_NONE;
 }
 
 bool FDeploymentAim::Apply(const FLiveCoreState& State, const FVector2D& PointInches, TArray<FDeploymentRow>& Rows)

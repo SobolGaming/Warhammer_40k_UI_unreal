@@ -119,6 +119,79 @@ bool FLiveCoreDeploymentAimTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedDraft495Test,
+    "Warhammer.LiveCore.Unit.Deployment.AttachedDraft495", AimFlags)
+bool FLiveCoreAttachedDraft495Test::RunTest(const FString&)
+{
+    using namespace Warhammer::LiveCore;
+    auto State = AimState();
+    auto& Offer = *State.Deployment;
+    Offer.PlayerId = State.ViewerPlayerId = TEXT("player-a");
+    Offer.UnitId = TEXT("attached-unit:guards");
+    Offer.Members.Reset();
+    State.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(FLiveCoreAttachedDeployment{1, 10});
+    auto Delivery = MakeShared<FLiveCoreAttachedDelivery>();
+    Delivery->ProjectionHash = FString::ChrN(64, TEXT('a'));
+    Delivery->ProjectionVersion = State.ProjectionVersion;
+    Delivery->PublicBaseline = TEXT("public-board");
+    Offer.AttachedDelivery = Delivery;
+    TArray<FDeploymentRow> Rows;
+    for (int32 Index = 0; Index < 11; ++Index)
+    {
+        auto& Member = Offer.Members.AddDefaulted_GetRef();
+        Member.ModelId = FString::Printf(TEXT("model-%d"), Index);
+        Member.PhysicalUnitId = Index == 10 ? TEXT("leader") : TEXT("guards");
+        if (Index == 10) { Member.Ellipse = FLiveCoreEllipse{60.0 / 25.4, 35.5 / 25.4, 0}; }
+        else { Member.RadiusInches = 25.0 / 25.4 / 2; }
+        Rows.Add(FDeploymentRow{Member.ModelId, TEXT("27"), TEXT("55"), Index == 10 ? TEXT("92.5") : TEXT("15")});
+    }
+
+    FDeploymentAim Aim;
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Can pick both components but no waypoints"), Offer.MemberLimit() == 11 &&
+        Aim.Arm(State, 9) && !Aim.Arm(State, 10, 0) && !Aim.Arm(State, 11) &&
+        Aim.Arm(State, 10) && Aim.Apply(State, FVector2D(25, 55), Rows) && Rows.Last().X == TEXT("25.000")))
+    { return false; }
+    auto Partial = Rows;
+    Partial.Last().Facing.Reset();
+    TestTrue(TEXT("No partial preview without the Leader's angle"), !Draft.Review(Offer, Partial) &&
+        Draft.Error.Contains(TEXT("Row 11")) && !Draft.Offer && Draft.Poses.IsEmpty() && SameInputs(Draft.Rows, Partial));
+    auto Reordered = Rows;
+    Reordered.Swap(9, 10);
+    TestFalse(TEXT("Bodyguard and Leader cannot be swapped"), Draft.Review(Offer, Reordered));
+    if (!TestTrue(TEXT("Complete review preserves both facings"), Draft.Review(Offer, Rows) && Draft.Poses.Num() == 11 &&
+        Draft.Poses[9].FacingDegrees == 15 && Draft.Poses.Last().FacingDegrees == 92.5 &&
+        Draft.Poses.Last().PositionInches == FVector2D(25, 55))) { return false; }
+    Draft.Edit();
+    TestTrue(TEXT("Edit preserves the delivery and all inputs"), Draft.Offer && Draft.Offer->AttachedDelivery == Delivery &&
+        Draft.Poses.IsEmpty() && SameInputs(Draft.Rows, Rows));
+    TestTrue(TEXT("Arm the current row"), Aim.Arm(State, 10));
+    auto Replacement = State;
+    Replacement.Deployment->AttachedDelivery = MakeShared<FLiveCoreAttachedDelivery>(*Delivery);
+    TestTrue(TEXT("An equal-looking delivery cannot reuse a pick or edit"),
+        !Aim.Apply(Replacement, FVector2D(26, 55), Rows) && !Draft.Review(*Replacement.Deployment, Rows));
+    TestTrue(TEXT("Review again on the same delivery"), Draft.Review(Offer, Rows));
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    State.bBusy = true;
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Dispatch retires all private input"), !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty());
+    State.bBusy = false;
+    ++State.ProjectionVersion;
+    TestFalse(TEXT("A stale delivery cannot arm a new pick"), Aim.Arm(State, 10));
+    --State.ProjectionVersion;
+    Offer.Members.Last().PhysicalUnitId = TEXT("guards");
+    TestTrue(TEXT("A substituted physical unit loses the extended limit"), Offer.MemberLimit() == 5 &&
+        !Aim.Arm(State, 0) && !Draft.Review(Offer, Rows));
+    Offer.AttachedDelivery.Reset();
+    for (auto& Member : Offer.Members) { Member.PhysicalUnitId.Reset(); }
+    Offer.Members.Last().Ellipse.Reset();
+    Offer.Members.Last().RadiusInches = 0.5;
+    State.AttachedDeployment.Reset();
+    TestTrue(TEXT("Eleven ordinary circles still exceed the editor limit"), Offer.MemberLimit() == 5 &&
+        !Aim.Arm(State, 0) && !Draft.Review(Offer, Rows));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentAimRowsTest,
     "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity", AimFlags)
 bool FLiveCoreDeploymentAimRowsTest::RunTest(const FString& Parameters)

@@ -3,6 +3,7 @@
 --fresh-empty-loopback-19159 requires a new, verified disposable host. There is
 no public session listing. Never retry a mutation. Discard the host on failure.
 --verify re-reads each player's checkpoint using only authenticated player GETs.
+--verify-placement reads both players' histories and the first Command phase.
 """
 
 import hashlib
@@ -16,6 +17,7 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parents[1] / ".local"
@@ -23,7 +25,9 @@ RUNTIME = LOCAL / "core-49.5.0"
 BUILD = "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326"
 FRESH = "--fresh-empty-loopback-19159"
 VERIFY = "--verify"
+VERIFY_PLACEMENT = "--verify-placement"
 SESSION = r"session-attached495-[a-f0-9]{32}"
+CURSOR = r"[A-Za-z0-9_-]{64}"
 
 # Reuse the direct loopback transports only. Their Standard setup, catalog,
 # mission and historical build checks do not apply to this tournament game.
@@ -38,6 +42,7 @@ HARP, CLAWS, ENEMY = "army-alpha:harp", "army-alpha:claws", "army-beta:belakor"
 ATTACHED = "attached-unit:army-alpha:claws"
 RESERVE = "select_reserve_declaration"
 SELECT, PLACE = "select_deployment_unit", "submit_deployment_placement"
+ORDER = "resolve_sequencing_order"
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
 FIXED = dict(mode="fixed", fixed_mission_ids=["assassination", "bring_it_down"])
@@ -228,6 +233,11 @@ def command(ctx, actor, revision, submission, request_id=None):
     return meta
 
 
+def waiting(actor, family, key):
+    return dict(stage="battle" if family == ORDER else "setup", status_kind="waiting_for_decision",
+                actor_id=actor, decision_type=family, pending_request_id=key, message=None, payload=None)
+
+
 def pending(ctx, viewer, actor, family):
     path = f"/sessions/{ctx.session}"
     meta = reader.get(viewer, path)
@@ -241,7 +251,8 @@ def pending(ctx, viewer, actor, family):
                                   schema_version="session-projection-v10-viewer-identities", session_revision=revision,
                                   event_cursor=meta["event_cursor"], projection_state_hash=state_hash))
             and fields(view, dict(projection_schema="game-view-v14-viewer-identities", viewer_role="player",
-                                  viewer_player_id=viewer, game_id=ctx.game, stage="setup", player_ids=list(PLAYERS),
+                                  viewer_player_id=viewer, game_id=ctx.game, stage="battle" if family == ORDER else "setup",
+                                  player_ids=list(PLAYERS),
                                   mission_setup=ctx.mission, projection_state_hash=state_hash,
                                   rules_catalog=dict(ctx.catalog, projection_schema="rules-catalog-view-v2")))
             and state_hash == digest({k: v for k, v in view.items() if k != "projection_state_hash"}),
@@ -251,28 +262,32 @@ def pending(ctx, viewer, actor, family):
             and req["actor_id"] == actor and req["decision_type"] == family
             and req["is_parameterized"] is (family == PLACE)
             and re.fullmatch("view-request-" + reader.SHA, req["request_id"])
-            and matches(meta["lifecycle_status"], dict(stage="setup", status_kind="waiting_for_decision",
-                        actor_id=actor, decision_type=family, pending_request_id=req["request_id"],
-                        message=None, payload=None)), "unexpected setup decision")
+            and matches(meta["lifecycle_status"], waiting(actor, family, req["request_id"])),
+            "unexpected pending decision")
     return meta, view
 
 
-def board(ctx, view, placed):
-    require(fields(view, dict(current_setup_step="deploy_armies", active_player_id=None, current_battle_phase=None,
-                              battle_round=0, nested_interaction_requests=[], public_army_rosters=ctx.rosters,
-                              public_secondary_mission_choices=[dict(FIXED, player_id=p, hidden=False, selected=True)
-                                                                for p in PLAYERS])), "wrong setup or public rosters")
+def board(ctx, view, placed, attached=()):
+    stage = (dict(current_setup_step=None, active_player_id=A, current_battle_phase="command", battle_round=1,
+                  pending_proposal=None) if attached else
+             dict(current_setup_step="deploy_armies", active_player_id=None, current_battle_phase=None, battle_round=0))
+    missions = [dict(FIXED, player_id=p, hidden=False, selected=True) for p in PLAYERS]
+    require(type(view["battle_round"]) is int
+            and fields(view, dict(stage, nested_interaction_requests=[], public_army_rosters=ctx.rosters,
+                                  public_secondary_mission_choices=missions)), "wrong phase or public rosters")
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     require(set(rows) == set.union(*ctx.members.values()), "wrong battlefield membership")
+    poses = {m["model_instance_id"]: m["pose"]["position"] for m in attached}
     for component, models in ctx.members.items():
         owner = B if component == ENEMY else A
-        deployed = placed and owner == B
-        pose = dict(position=dict(x_inches=40.8, y_inches=2.4, z_inches=0), facing_degrees=0) if deployed else None
         for model in models:
             row = rows[model]
+            position = dict(x=40.8, y=2.4) if placed and owner == B else poses.get(model)
+            pose = (dict(position=dict(x_inches=position["x"], y_inches=position["y"], z_inches=0),
+                         facing_degrees=0) if position else None)
             require(fields(row, dict(entity_kind="model", model_instance_id=model, owner_player_id=owner,
                                      unit_instance_id=component, rules_unit_instance_id=ENEMY if owner == B else ATTACHED,
-                                     state="placed" if deployed else "undeployed", pose=pose,
+                                     state="placed" if pose else "undeployed", pose=pose,
                                      state_context=dict(transport_unit_instance_id=None, reserve_kind=None))),
                     "wrong deployment state or physical component")
             shape = row["geometry"]["support_shape"]
@@ -338,14 +353,18 @@ def deployment(ctx, view, previous=None):
     return source
 
 
+def model_placement(owner, unit, model, x, y):
+    return dict(army_id=ARMIES[owner], player_id=owner, unit_instance_id=unit, model_instance_id=model,
+                pose=dict(position=dict(x=x, y=y, z=0.0), facing=dict(degrees=0.0)))
+
+
 def defender_placement(proposal):
     require(proposal["player_id"] == B and proposal["unit_instance_id"] == ENEMY, "only B may place")
     model, = proposal["model_instance_ids"]
     payload = {k: proposal[k] for k in ("proposal_kind", "game_id", "ruleset_descriptor_hash",
                "setup_step", "player_id", "unit_instance_id", "placement_kind", "context")}
-    payload.update(proposal_request_id=proposal["request_id"], model_placements=[
-        dict(army_id=ARMIES[B], player_id=B, unit_instance_id=proposal["unit_instance_id"], model_instance_id=model,
-             pose=dict(position=dict(x=40.8, y=2.4, z=0.0), facing=dict(degrees=0.0)))])
+    payload.update(proposal_request_id=proposal["request_id"],
+                   model_placements=[model_placement(B, ENEMY, model, 40.8, 2.4)])
     return dict(submission_kind="parameterized_payload", payload=payload)
 
 
@@ -371,10 +390,36 @@ def private_choice(ctx, view):
     return option["option_id"]
 
 
+def physical_board(ctx, view, attached=()):
+    defender, = ctx.members[ENEMY]
+    expected = []
+    if attached:
+        expected.append(dict(army_id=ARMIES[A], player_id=A, unit_placements=[
+            dict(army_id=ARMIES[A], player_id=A, unit_instance_id=component,
+                 model_placements=[m for m in attached if m["unit_instance_id"] == component])
+            for component in (CLAWS, HARP)]))
+    expected.append(dict(army_id=ARMIES[B], player_id=B, unit_placements=[
+        dict(army_id=ARMIES[B], player_id=B, unit_instance_id=ENEMY,
+             model_placements=[model_placement(B, ENEMY, defender, 40.8, 2.4)])]))
+    state = view["battlefield_state"]
+    require(state["battlefield_id"].strip() and state["battlefield_id"] == view["battlefield_view"]["battlefield_id"]
+            and state["removed_model_ids"] == [] and matches(state["placed_armies"], expected),
+            "wrong physical units or model placements")
+
+
+def deployment_digest(ctx, view, issued):
+    # Bind the precise viewer-issued order and both representations of the unchanged defender.
+    defender, = ctx.members[ENEMY]
+    state = view["battlefield_state"]
+    row = view["battlefield_view"]["authoritative"]["models_by_id"][defender]
+    return digest([issued, state["battlefield_id"], state["placed_armies"][-1], row])
+
+
 def checkpoints(ctx, selection=None, committed=None):
     # Both viewers receive the public proposal. Never use A's request ID as
-    # B's authority or compare player revisions. Retain only private digests.
+    # B's authority or compare player revisions. Each cursor stays with its viewer.
     checks = {}
+    baseline = {}
     public = []
     aliases = []
     for viewer in PLAYERS:
@@ -382,12 +427,159 @@ def checkpoints(ctx, selection=None, committed=None):
         if viewer == A and committed is not None:
             require(matches(meta, committed), "unexpected checkpoint after selection")
         proposal = deployment(ctx, view, selection if viewer == A else None)
+        physical_board(ctx, view)
         local = ("request_id", "source_decision_request_id", "source_decision_result_id")
         aliases.append({proposal[k] for k in local})
         public.append({k: v for k, v in proposal.items() if k not in local})
         checks[viewer] = digest(meta)  # Includes the validated hash of the entire viewer projection.
+        require(re.fullmatch(CURSOR, meta["event_cursor"]), "invalid checkpoint cursor")
+        baseline[viewer] = dict(revision=meta["session_revision"], cursor=meta["event_cursor"],
+                                projection=meta["projection_state_hash"],
+                                deployment=deployment_digest(ctx, view, reader.decision(view["pending_decision"])))
     require(matches(*public) and aliases[0].isdisjoint(aliases[1]), "inconsistent player proposals")
-    return checks
+    return dict(session_id=ctx.session, checkpoints=checks, baseline=baseline)
+
+
+PLACEMENT_EVENTS = (
+    "decision_recorded", "deployment_unit_placed", "battlefield_models_placed",
+    "setup_step_completed", "setup_step_completed", "setup_step_completed",
+    "primary_turn_start_evidence_recorded", "setup_completion_gate_passed", "battle_started",
+    "setup_step_completed", "timing_window_opened", "decision_requested", "battle_round_start_faction_rule_requested",
+)
+
+
+def placement_history(ctx, viewer, old, meta):
+    # Unlike the general history reader, this one-page route also checks
+    # the final cursor against the authenticated metadata and projection.
+    query = urlencode(dict(cursor=old["cursor"], limit=500))
+    delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
+    events = delta["events"]
+    require(fields(delta, dict(schema_version="event-delta-v6-viewer-identities", session_id=ctx.session,
+                               game_id=ctx.game, visibility_role="player", supplied_cursor=old["cursor"],
+                               next_cursor=meta["event_cursor"], from_revision=old["revision"],
+                               to_revision=meta["session_revision"], projection_state_hash=meta["projection_state_hash"],
+                               has_more=False, resync_required=False, resync_reason=None, command_id=None))
+            and type(delta["from_revision"]) is type(delta["to_revision"]) is int
+            and meta["event_cursor"] != old["cursor"] and re.fullmatch(CURSOR, meta["event_cursor"])
+            and isinstance(events, list) and len(events) == delta["to_revision"] - delta["from_revision"]
+            and len({e["event_id"] for e in events}) == len(events)
+            and all(re.fullmatch("view-event-" + reader.SHA, e["event_id"])
+                    and type(e["sequence_number"]) is int and e["sequence_number"] == i
+                    for i, e in enumerate(events, old["revision"] + 1))
+            and tuple(e["event_type"] for e in events) == PLACEMENT_EVENTS,
+            "incomplete or unexpected placement history")
+    return [event["payload"] for event in events], [event["event_id"] for event in events]
+
+
+def reviewed_placements(ctx, proposal):
+    # The two prescribed rows follow the issued order, including the Leader last.
+    models = proposal["model_instance_ids"]
+    require(len(models) == 11 and set(models[:10]) == ctx.members[CLAWS] and {models[-1]} == ctx.members[HARP],
+            "unexpected attached deployment order")
+    positions = [(x, y) for y in (55, 56.06) for x in (27, 28.1, 29.2, 30.3, 31.4)]
+    return [model_placement(A, CLAWS, model, x, y) for model, (x, y) in zip(models[:10], positions, strict=True)] + [
+        model_placement(A, HARP, models[-1], 25, 55)]
+
+
+def recorded_placement(ctx, view, history):
+    record, effect, placed = history[:3]
+    issued, result = record["request"], record["result"]
+    proposal = issued["payload"]["proposal_request"]
+    key = issued["request_id"]
+    require(issued["decision_type"] == PLACE and issued["actor_id"] == A
+            and proposal["request_id"] == key and proposal["unit_instance_id"] == ATTACHED
+            and re.fullmatch("view-record-" + reader.SHA, record["record_id"])
+            and re.fullmatch("view-result-" + reader.SHA, result["result_id"])
+            and result["result_id"] != proposal["source_decision_result_id"]
+            and fields(result, dict(actor_id=A, decision_type=PLACE, request_id=key,
+                                    selected_option_id=reader.SUBMIT)), "wrong placement record")
+    attached = reviewed_placements(ctx, proposal)
+    expected = dict(proposal_request_id=key, proposal_kind="deployment_placement", game_id=ctx.game,
+                    ruleset_descriptor_hash=ctx.rules, setup_step="deploy_armies", player_id=A,
+                    unit_instance_id=ATTACHED, placement_kind="deployment", model_placements=attached,
+                    context=dict(source_rule_id="core_rules_deploy_armies", is_attached_rules_unit=True))
+    common = dict(game_id=ctx.game, setup_step="deploy_armies", battlefield_id=view["battlefield_view"]["battlefield_id"],
+                  placement_kind="deployment", placed_model_count=11)
+    resolution = effect["resolution"]
+    require(matches(result["payload"], expected) and matches(resolution["proposal"], expected)
+            and resolution["is_valid"] is True and resolution["violations"] == []
+            and resolution["coherency_result"]["status"] == "coherent"
+            and fields(effect, dict(common, source_decision_record_id=record["record_id"], player_id=A,
+                                    unit_instance_id=ATTACHED, deployment_order_policy="defender_first_alternating"))
+            and fields(placed, common) and type(effect["placed_model_count"]) is type(placed["placed_model_count"]) is int,
+            "wrong submitted or resolved placement")
+    batch = placed["transition_batch"]
+    source = batch["placements"][0]["source_event_id"]
+    transitions = [dict(model_instance_id=m["model_instance_id"], pose=m["pose"], placement_kind="deployment",
+                        source_event_id=source, source_step="deploy_armies", source_phase=None,
+                        source_rule_id="core_rules_deploy_armies") for m in attached]
+    require(re.fullmatch("view-event-" + reader.SHA, source)
+            and matches(batch, dict(placements=transitions, displacements=[], removals=[]))
+            and matches(resolution["transition_batch"], batch), "wrong placement transitions")
+    physical_board(ctx, view, attached)
+    board(ctx, view, placed=True, attached=attached)
+    return attached
+
+
+def sequencing(ctx, view, history):
+    req = view["pending_decision"]
+    key, payload = req["request_id"], req["payload"]
+    conflict, participants = payload["sequencing_conflict"], payload["participants"]
+    window = conflict["timing_window"]
+    start = history[PLACEMENT_EVENTS.index("battle_started")]
+    require(fields(start, dict(game_id=ctx.game, ruleset_descriptor_hash=ctx.rules, active_player_id=A,
+                               battle_round=1, first_battle_phase="command", turn_order=list(PLAYERS)))
+            and matches(history[-3]["timing_window"], window)
+            and matches(history[-2], reader.decision(req))
+            and matches(history[-1], dict(actor_id=B, decision_type=ORDER, request_id=key, game_id=ctx.game, battle_round=1))
+            and view["battlefield_view"]["interaction"]["request_id"] == key,
+            "wrong battle start or unanswered decision")
+    require(fields(payload, dict(secret=False, sequencing_model="select_next_participant",
+                                 previously_selected_participant_ids=[]))
+            and fields(conflict, dict(game_id=ctx.game, active_player_id=A, player_ids=list(PLAYERS)))
+            and fields(window, dict(game_id=ctx.game, battle_round=1, active_player_id=A, phase=None))
+            and window["descriptor"]["trigger_kind"] == "start_battle_round"
+            and re.fullmatch("view-window-" + reader.SHA, window["window_id"])
+            and len(participants) == 2 and all(fields(item, dict(player_id=B, secret=False, requirement="mandatory"))
+                                                for item in participants), "wrong sequencing window")
+    ids = [item["participant_id"] for item in participants]
+    choices = ["next:" + item for item in ids]
+    require(len(set(ids)) == 2 and all(item.strip() for item in ids) and conflict["conflict_id"].strip()
+            and [opt["option_id"] for opt in req["options"]] == choices
+            and req["interaction"]["constraints"]["candidate_option_ids"] == choices, "wrong sequencing options")
+    for item, option in zip(ids, req["options"], strict=True):
+        require(matches(option["payload"], dict(deciding_player_id=B, previously_selected_participant_ids=[],
+                        remaining_participant_ids=ids, selected_participant_id=item, timing_window=window,
+                        sequencing_conflict_id=conflict["conflict_id"])), "wrong sequencing participant")
+    return participants
+
+
+def verify_placement(ctx, saved):
+    public, aliases = [], []
+    for viewer in PLAYERS:
+        old = saved["baseline"][viewer]
+        meta, view = pending(ctx, viewer, B, ORDER)
+        history, event_ids = placement_history(ctx, viewer, old, meta)
+        record = history[0]
+        issued = record["request"]
+        # Metadata outside the lifecycle and checkpoint fields must still
+        # describe the exact same player and session as at fixture creation.
+        initial = dict(meta, event_cursor=old["cursor"], session_revision=old["revision"],
+                       projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
+        require(digest(initial) == saved["checkpoints"][viewer]
+                and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
+        attached = recorded_placement(ctx, view, history)
+        participants = sequencing(ctx, view, history)
+        proposal = issued["payload"]["proposal_request"]
+        public.append(dict(placements=attached, participants=participants,
+                           models=view["battlefield_view"]["authoritative"]["models_by_id"]))
+        local = [issued["request_id"], proposal["source_decision_request_id"], proposal["source_decision_result_id"],
+                 record["record_id"], record["result"]["result_id"], view["pending_decision"]["request_id"],
+                 history[-3]["timing_window"]["window_id"],
+                 history[2]["transition_batch"]["placements"][0]["source_event_id"], *event_ids]
+        require(len(set(local)) == len(local), "reused player alias")
+        aliases.append(set(local))
+    require(aliases[0].isdisjoint(aliases[1]) and matches(*public), "inconsistent player histories")
 
 
 def prepare(ctx, body):
@@ -417,20 +609,29 @@ def prepare(ctx, body):
                 choice = private_choice(ctx, view)
             answer = dict(submission_kind="finite_option", option_id=choice)
         last[actor] = command(ctx, actor, meta["session_revision"], answer, key)
-    return dict(session_id=ctx.session, checkpoints=checkpoints(ctx, selected[A], last[A]))
+    return checkpoints(ctx, selected[A], last[A])
 
 
-def receipt(path):
+def receipt(path, mode):
     require(path.is_file() and path.stat().st_size <= 1024, "missing or oversized receipt")
     saved = json.loads(path.read_bytes())
-    require(set(saved) == {"session_id", "checkpoints"} and re.fullmatch(SESSION, saved["session_id"])
+    keys = {"session_id", "checkpoints"}
+    require((set(saved) == keys | {"baseline"} or (mode == VERIFY and set(saved) == keys))
+            and re.fullmatch(SESSION, saved["session_id"])
             and set(saved["checkpoints"]) == set(PLAYERS)
             and all(re.fullmatch(reader.SHA, saved["checkpoints"][p]) for p in PLAYERS), "invalid receipt")
+    if "baseline" in saved:
+        require(set(saved["baseline"]) == set(PLAYERS), "missing player baseline")
+        for item in saved["baseline"].values():
+            require(set(item) == {"revision", "cursor", "projection", "deployment"}
+                    and type(item["revision"]) is int and item["revision"] > 0
+                    and re.fullmatch(CURSOR, item["cursor"]) and re.fullmatch(reader.SHA, item["projection"])
+                    and re.fullmatch(reader.SHA, item["deployment"]), "invalid player baseline")
     return saved
 
 
 def main(argv):
-    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY)),
+    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, VERIFY_PLACEMENT)),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
         mode, name = argv
@@ -440,16 +641,22 @@ def main(argv):
                 "invalid private receipt path")
         if mode == FRESH:
             require(not path.exists(), "receipt already exists")
-        for actor in (PLAYERS if mode == VERIFY else (ADMIN, *PLAYERS)):
+        for actor in ((ADMIN, *PLAYERS) if mode == FRESH else PLAYERS):
             token = os.environ.get(http_setup.TOKENS[actor], "")
             require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid credentials")
     identity()
     inputs = setup()
-    if argv and mode == VERIFY:
-        saved = receipt(path)
+    if argv and mode != FRESH:
+        saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        require(checkpoints(ctx) == saved["checkpoints"], "player checkpoint changed")
-        print("PASS - both players are unchanged at A's unanswered attached deployment.")
+        if mode == VERIFY_PLACEMENT:
+            verify_placement(ctx, saved)
+            print("PASS - both histories confirm one attached deployment, eleven reviewed poses, unchanged defender "
+                  "and B's unanswered sequencing decision in round one Command.")
+        else:
+            current = checkpoints(ctx)
+            require(fields(current, saved), "player checkpoint changed")
+            print("PASS - both players are unchanged at A's unanswered attached deployment.")
         return
     ctx = fixture(inputs, "session-attached495-" + secrets.token_hex(16))
     body = creation(inputs, ctx.game)

@@ -27,7 +27,7 @@ bool ReadDecimal(const FString& Input, double& Value)
 
 bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeploymentRow>& Rows)
 {
-    if (Rows.IsEmpty() || Rows.Num() > FLiveCoreDeploymentRequest::MaxMembers ||
+    if (Rows.IsEmpty() || Rows.Num() > Current.MemberLimit() ||
         Rows.Num() != Current.Members.Num()) { return false; }
     for (int32 Index = 0; Index < Rows.Num(); ++Index)
     {
@@ -114,6 +114,10 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
         ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() || Current.IsAdvance() ||
           Current.IsRectangularDeployment() || Current.bTwoReachable || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
+    // An edited review cannot be rebound to a fresh delivery with identical public contents.
+    if ((Current.AttachedDelivery && !Current.IsAttachedDeployment()) ||
+        (Offer && (Offer->AttachedDelivery != Current.AttachedDelivery ||
+            (Offer->AttachedDelivery && !Offer->Matches(Current))))) { return false; }
     if (Current.RapidPlacement && (!Current.HasPlacementContext() || (Offer && !Offer->Matches(Current)))) { return false; }
     if (Current.ArrivalMethods && !Current.RequiresArrivalChoice())
     {
@@ -202,16 +206,17 @@ void FDeploymentDraft::Edit()
     if (Choice == ELiveCorePlacementChoice::Stay || Choice == ELiveCorePlacementChoice::DeclineCharge)
     { Choice = ELiveCorePlacementChoice::Offered; }
     // Editing the same method retains the coordinates and their original binding.
-    if (Offer && !Offer->ArrivalMethods && !Offer->RapidPlacement) { Offer.Reset(); }
+    if (Offer && !Offer->ArrivalMethods && !Offer->RapidPlacement && !Offer->AttachedDelivery) { Offer.Reset(); }
     Poses.Reset();
     Error.Reset();
 }
 
 void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
-    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && (Offer->ArrivalMethods || Offer->RapidPlacement || Offer->bTwoReachable)))
+    if (Choice == ELiveCorePlacementChoice::DeclineCharge ||
+        (Offer && (Offer->ArrivalMethods || Offer->RapidPlacement || Offer->bTwoReachable || Offer->AttachedDelivery)))
     {
-        // Charge reviews and bound reserve placements belong to one delivery.
+        // Bound reviews belong to one delivery, even if the revision is unchanged.
         *this = FDeploymentDraft();
         return;
     }

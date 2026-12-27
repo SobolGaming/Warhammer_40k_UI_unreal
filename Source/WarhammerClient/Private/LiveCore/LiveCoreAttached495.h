@@ -1,12 +1,19 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include "LiveCore/LiveCoreSession.h"
 
 class FJsonObject;
-struct FLiveCoreState;
 
 namespace LiveCoreAttached495
 {
+// Kept privately after confirmation. The other player receives only their
+// own verified projection, never the original player's offer or draft.
+struct FReviewedPlacement
+{
+    FLiveCoreDeploymentRequest Offer;
+    TArray<FLiveCoreDeploymentPose> Poses;
+};
+
 // Kept by the session for one authenticated player. Only the public digest,
 // catalog source, ruleset and game identity can be compared across players.
 struct FCheckpoint
@@ -15,12 +22,15 @@ struct FCheckpoint
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
     int64 Revision = -1;
+    bool bPlaced = false;
+    TSharedPtr<const FReviewedPlacement> Expected;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
 FString Digest(const TSharedPtr<FJsonObject>& Object);
 
 FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
+FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
