@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 878, 2026-12-26 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 879, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,16 @@ This draft depends on [PR #243](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-SCOUT-ONE495-V2 — Last rifle.** [Deploy Deep Strike first](../development/p5-scout-one-495.md#p5-scout-one495-v2--last-rifle). Hold Deep Strike before the vehicle. Hand off during review of the last rifle. Rebuild and confirm. Check the private dice, assignments, damage, final prompt, both histories and shutdown.
 
 Codex runs both packaged checks on Windows x64. Use a fresh disposable host for each game and one window at a time for up to 30 minutes. Record tester, UTC, source, package, outcomes and shutdown. Keep private screenshots and session data local. Both checks block this PR. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Other targets, spending CP, continuing beyond the single rifle and native Linux testing remain open.
+
+### Checks before parent integration
+
+From 2026-12-26 to 2026-12-27 UTC, Codex checked [source `9106e2b`](evidence/2026-12-27-p5scoutone495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,786 checks passed across the combined drafts. The count includes 1,843 history tests, 147 other Python checks, 270 PowerShell checks, 522 Unit and Camera tests and four live Editor games. It excludes duplicate runs of the six focused Unreal tests and 31 Python launcher cases. The compiler reported C4701 warnings in the older E02 world proof and input tests.
+
+With Deep Strike deployed first, A selected the last of five rifles. Core resolved both hit dice and one wound die without an armour save. With Scouts first, A selected the first rifle. Both hit and wound dice were offered, followed by one save and one defending Scout allocation. One Scout finished wounded. No model was removed. Neither run submitted a group choice. Both stopped before Deep Strike or End Shooting, with one reserve, 1 CP each and no VP. Both mixed Tactical controls passed. All four Core hosts stopped normally.
+
+Refresh and handoff preserve this stopping point. A fresh session at a single remaining unit cannot tell from that offer alone how many rifles were fired. It retains the earlier behavior for an independently verified Shooting choice. A’s review shows the selected bearer. Repeating it on the first hit prompt remains optional.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-SCOUT-RESOLVE495 — Resolve the two to four opening rifles A declared
 

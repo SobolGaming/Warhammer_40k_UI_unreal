@@ -1,0 +1,126 @@
+{
+  "source": "9106e2be9ba1f61f33fc4b8555386d1538765474",
+  "criteria": "0977fcbfc59ff0f80136c792c26638a08da0d3d0",
+  "parent": "65c77625bd03bc61c69c00cd36ac175ed397dbfb",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "55cd86d527d1e8444380c28c88f8e4f78622b59f0e893eb1cb60000bf35e91dd",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "f82b2689ad76589131f8eb08a2dd6d1a0144347590f0f1e762140e20e852ee2b",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.PairScoutOneDeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "ed10d5fe56cf821302e2905700501d0a843872f9ffe19d89b2099e8418fe8452",
+      "hostSHA256": "ea7215fc21d19bba7a6193f3e510ac317d3500d904a0b5051f27ac0a4c3e818c",
+      "hostStop": "Normal",
+      "successHTTP200": 29,
+      "expectedHTTP422": 2,
+      "observations": "P5-SCOUT-ONE495 order=deep-first moved=5 holds=deep,vehicle declines=1 scouts=normal target=B-scouts eligible=5 selected=1 declarations=1 groups=automatic pick=last group-answers=0 attacks=2 hits-kept=2 wounds-kept=1 saves-kept=0 allocations=0 automatic=0 defended-rifles=0 accepted=28 next=deep-or-end-unanswered placed=13 reserve=1 destroyed=0 wounded=0 cp-each=1 vp-each=0 commands=29 player-posts=30 handoffs=56 projection-reads=159"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.PairScoutOneScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "2cda9df4bfb15b0a4000b84f6dc5d16fe7320bef1ec72765981b5aaffb3ed90c",
+      "hostSHA256": "6b9eaccf4a1b9d528892e16a02c4334914c1148acb18173b31d2df562abecd79",
+      "hostStop": "Normal",
+      "successHTTP200": 32,
+      "expectedHTTP422": 2,
+      "observations": "P5-SCOUT-ONE495 order=scout-first moved=5 holds=vehicle,deep declines=1 scouts=normal target=B-scouts eligible=5 selected=1 declarations=1 groups=automatic pick=first group-answers=0 attacks=2 hits-kept=2 wounds-kept=2 saves-kept=1 allocations=1 automatic=0 defended-rifles=1 accepted=31 next=deep-or-end-unanswered placed=13 reserve=1 destroyed=0 wounded=1 cp-each=1 vp-each=0 commands=32 player-posts=33 handoffs=64 projection-reads=181"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.FixedMovementScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "83fed5bc084bab76d49090ba81ce0f9506599a938afed1cf2779202f5eba2bc3",
+      "hostSHA256": "a0a0f4daa8372c6027b40d0eb4367296301652e6a20bf9f16c6d2fc881f9a047",
+      "hostStop": "Normal",
+      "successHTTP200": 27,
+      "expectedHTTP422": 2,
+      "observations": null
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.TacticalDrawADeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "ab6af9ebdcf621ae67132aa452c9a16dc629ce86cd933d5e414c2abe9a7cb020",
+      "hostSHA256": "7664c831872d23ac9e788dee9052f280e8529c2f4e2dc89d89f89790bfb8f13c",
+      "hostStop": "Normal",
+      "successHTTP200": 25,
+      "expectedHTTP422": 2,
+      "observations": null
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "e5e6f1cbce463cd2564cae5264bd07ffa0929ece3e2dd572b6c353aef87cfc2c",
+    "reportSHA256": "f4a1781fb4d33221f322af4ea4719c428c31c53b0605bdae6eef7ae60d52d5b6",
+    "passed": 6,
+    "tests": [
+      "Warhammer.LiveCore.Unit.Profile.ScoutOne495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutOneReopen495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubset495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetGroups495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetReopen495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetResolve495"
+    ],
+    "compilerWarnings": [
+      "C4701",
+      "C4701"
+    ]
+  },
+  "offlineHistory": {
+    "passed": 1843,
+    "logSHA256": "336f4fc003ea5cadf481a0973960cfe4046306fe65cb81d8eee67317896e1cae"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "2ea78ebda751d57080ec5b3c49c532d0746198980d0c96e1f41378e10be54420"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "7d3c4fd11f09ea24f8d5c2bb0aa5ed5f2c2175daccde0e37bf4d13b7b1735864"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "1184fbf011495e876fc9310927525bc088f8863d95c16740cf0e2a09ba39c7b1"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "3925a8a680fa83178e873b00afa3b91c36df63f9859b41be725ad649797d9a28"
+    }
+  },
+  "powerShellOffline": {
+    "passed": 270,
+    "suites": {
+      "Test-CoreRuntimeProfiles": 71,
+      "Test-StartClient": 58,
+      "Test-CoreStartupControls": 46,
+      "Test-CoreDevelopmentCredentials": 12,
+      "Test-CoreStopControls": 13,
+      "Test-ClientPackageGuards": 32,
+      "Test-DelayedSpectator": 38
+    },
+    "sha256": "26ac9f7a194c745a0b415b4e4a9b5340e7fa210db6d7f231e0db049f5e6fd78e",
+    "overlap": "31 Python launcher cases also ran here and are counted only once above."
+  },
+  "combinedUnitAndCamera": {
+    "passed": 522,
+    "tests": [
+      "Warhammer.LiveCore.Unit",
+      "Warhammer.LiveCore.Camera."
+    ],
+    "reportSHA256": "e1ca4b1cac73f94b50804778191a20d2d3ac71bf559eb489c1a2b92f030966c4",
+    "overlap": "Includes the six focused tests above."
+  },
+  "distinctChecks": 2786,
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}
