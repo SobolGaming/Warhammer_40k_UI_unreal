@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 882, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 883, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,6 +28,12 @@ Use the [fixed Windows test directory](../development/p4-b-scout-normal-495.md#v
 - [ ] **P4-B-NORMAL495-V2 — Direct move.** [Deploy Deep Strike first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v2--direct-move). Hold Deep Strike before the vehicle. Repeat the free decline and end Shooting. Hand off during review, check that no path leaks to A, rebuild and submit B’s direct move once. Check both histories, points, positions, reaction and shutdown.
 
 Both packaged checks block this PR. Codex runs one game window at a time for up to 30 minutes each, recording UTC, source, package, results and host shutdown. Screenshots and per-session data stay private. No owner retest is required. Windows x64, both players on Fixed Assassination and Bring It Down, all five Scouts intact in round one. Moving B after combat, Tactical missions for this move, answering the resulting reaction and native Linux verification remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `8667962`](evidence/2026-12-27-p4bscoutnormal495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build failed because the Normal Move test had a misplaced brace and an obsolete check that only A could confirm. Both independent reviews identified this. The code reviewer also found that a reopened game could accept a retry using the rejected path as its source action. The repaired test allowed the moving player to confirm. The final change rejected that conflicting identity and added a regression for each viewer. The final candidate passed all 528 Unit and Camera tests, 1,858 history tests and 147 additional Python checks. These 2,533 checks count the 17 focused tests once. An earlier run of the history suite finished after the source changed. It was excluded and the entire history suite was repeated on the final commit. The verifier’s private prompt needs the full Session ID including `session-`. The live correction and both graphical cases still need to run on the integrated candidate.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-SCOUT-PARTIAL-END495 — Let A skip Deep Strike after firing one to four Scout rifles
 

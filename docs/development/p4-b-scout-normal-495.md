@@ -227,7 +227,7 @@ Use a fresh Core 49.5.0 host per run. Keep session IDs private. Never paste them
 
 **Deployment.** For the timed runs, use the [dedicated Editor block](#dedicated-setup-tests) in terminal 1. Replace the test name with `Warhammer.LiveCore.Setup.PairDeploymentScoutFirst495` for V1 or `Warhammer.LiveCore.Setup.PairDeploymentDeepFirst495` for V2. Add `$null = Read-Host 'Press Enter after closing the client and checking host health'` immediately after `$result | Select-Object succeeded, failed, notRun` inside the `try` block. This block starts its own server, checks placement refusal, replay and correction, and completes deployment through step 7. A’s first redeployment is still pending. Leave this terminal open.
 
-**Initial history receipt for both layouts.** Before **any** action in step 8, use the terminal 3 block under V2 containing `--prepare-pair` exactly once. Supply the private game ID at the hidden prompt. The ID is available in the dedicated host’s access log at `$record.stderr`, or under Session when playing manually. This reads both deployed boards. It submits no passes or moves. Keep that PowerShell terminal and its `$receipt` for this game only.
+**Initial history receipt for both layouts.** Before **any** action in step 8, use the terminal 3 block under V2 containing `--prepare-pair` exactly once. Supply the private Session ID including the `session-` prefix at the hidden prompt. The ID is available in the dedicated host’s access log at `$record.stderr`, or under Session when playing manually. This reads both deployed boards. It submits no passes or moves. Keep that PowerShell terminal and its `$receipt` for this game only.
 
 **Timed run.** With this receipt saved, Codex uses a workstation helper to send ten public commands for steps 8–15, ending after A holds all three units, with B’s first Fire Overwatch unanswered. Verify both histories. Only then launch the package in terminal 2 and open the existing game as A. Inspect both views and the result of step 15. Continue at step 16. Do not replay the prepared commands.
 
@@ -289,7 +289,7 @@ After the final history check, close the package normally, check Attach health i
 ## P4-B-NORMAL495-V2 — Direct move
 
 1. Repeat steps 1–4 in a fresh game. Keep A’s vehicle in Strategic Reserves. This time select Deep Strike first. Enter its three poses from the first table, review and confirm. Check eight placed and six unplaced.
-2. Refresh A and choose the remaining Scouts. Repeat steps 6–7 with all five poses in the second table. With A’s redeployment still pending, find the game ID under Session. In a fresh PowerShell 7 terminal 3 check both player views. Enter the ID privately at the hidden prompt. Keep this shell open.
+2. Refresh A and choose the remaining Scouts. Repeat steps 6–7 with all five poses in the second table. With A’s redeployment still pending, find the full Session ID under Session. In a fresh PowerShell 7 terminal 3 check both player views. Enter the ID privately at the hidden prompt. Keep this shell open.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
