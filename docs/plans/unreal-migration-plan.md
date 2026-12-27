@@ -1,12 +1,33 @@
 # Unreal client migration and development plan
 
-**Revision 881, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 882, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-B-NORMAL495 — Give B a Normal Move after A skips both shooters
+
+This draft depends on [PR #245](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/245) at `f91e4c1fde079d53395cec707b7a14b113fe7a5c`. Branch `codex/p4-b-scout-normal-495` starts there. Merge the parent first and check this branch against main before acceptance. Combine [A’s five-model path editor](../development/p4-scout-normal-495.md) with [the first Fixed round](../development/p5-fixed-round-495.md) in the [49.5.0 player preview](../development/p10-core495-runtime.md). The default stays on 49.3.0.
+
+Use the current offer as authority. B’s round-one Scout choice requires two Fixed pairs, a fully intact starting force, no retained combat continuation and the issued five-member unit. A’s three holds and both skips define the two acceptance games. An equivalent intact public offer may follow A’s own Normal Move. Do not claim that a fresh Attach proves which earlier actions took place.
+
+### Implementation
+
+- [ ] After A holds all three units, B declines Fire Overwatch and A skips both shooters, let B select the five intact Scouts and choose Normal Move or Remain Stationary. Bind the issued unit, members, starting poses, requests and path witnesses to B. Only B can edit, review or confirm. Keep A’s movement, stationary routes, shooting continuations and earlier profiles working.
+- [ ] Reconcile a submitted path against the original command. On a committed HTTP 422 show the actual failure, preserve the board and require the fresh proposal. Reject stale, duplicate and cross-player actions. Verify five new poses, eight untouched placements, one reserve, four Fixed missions, 2 CP and 0 VP each and the same first unanswered Fire Overwatch for A in both histories. In this session refresh and handoff must preserve the read-only stop.
+
+### Verification
+
+Use the [fixed Windows test directory](../development/p4-b-scout-normal-495.md#verified-windows-copy) with a disposable loopback server per run. Keep the same client open through the final stop. A newly attached client may lack the earlier movement history. Reopening does not verify continuation. Only the owner handles Windows Security prompts.
+
+- [ ] Pass independent code and requirements reviews, [automated checks and Windows builds](../development/p4-b-scout-normal-495.md#prepare-and-compile), both Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
+- [ ] **P4-B-NORMAL495-V1 — Rejected detour.** [Deploy Scouts first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v1--rejected-detour). Hold the vehicle before Deep Strike. Decline for free, end Shooting and select Normal Move as B. Check both views during editing. Submit the detour once. Check HTTP 422, no accepted movement, fresh authority, then submit the five direct paths. Inspect the board, both histories and the read-only stop.
+- [ ] **P4-B-NORMAL495-V2 — Direct move.** [Deploy Deep Strike first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v2--direct-move). Hold Deep Strike before the vehicle. Repeat the free decline and end Shooting. Hand off during review, check that no path leaks to A, rebuild and submit B’s direct move once. Check both histories, points, positions, reaction and shutdown.
+
+Both packaged checks block this PR. Codex runs one game window at a time for up to 30 minutes each, recording UTC, source, package, results and host shutdown. Screenshots and per-session data stay private. No owner retest is required. Windows x64, both players on Fixed Assassination and Bring It Down, all five Scouts intact in round one. Moving B after combat, Tactical missions for this move, answering the resulting reaction and native Linux verification remain open.
 
 ## P5-SCOUT-PARTIAL-END495 — Let A skip Deep Strike after firing one to four Scout rifles
 
