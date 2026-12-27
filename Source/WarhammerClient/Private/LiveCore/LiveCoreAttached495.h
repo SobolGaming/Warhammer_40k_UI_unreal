@@ -20,6 +20,8 @@ struct FCheckpoint
 // Use the session's canonical JSON comparison, including exact numeric tokens.
 FString Digest(const TSharedPtr<FJsonObject>& Object);
 
+FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
+
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }

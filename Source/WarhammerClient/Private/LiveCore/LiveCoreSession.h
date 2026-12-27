@@ -1722,7 +1722,9 @@ private:
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
     // Read-only deployment. The shared board must agree, while each player's aliases
     // and checkpoint are only comparable with that same player's earlier read.
-    TMap<FString, TSharedPtr<LiveCoreAttached495::FCheckpoint>> AttachedViews;
+    bool bAttachedSession = false;
+    TSharedPtr<LiveCoreAttached495::FCheckpoint> PendingAttached;
+    TMap<FString, TSharedPtr<const LiveCoreAttached495::FCheckpoint>> AttachedViews;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;
@@ -1738,6 +1740,7 @@ private:
     // Only the target viewer's metadata/projection may establish this minimum.
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
+    friend class FLiveCoreAttached495RetryTest;
     friend class FLiveCorePaidBravery494Test;
     friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreRapidPlacement494Test;

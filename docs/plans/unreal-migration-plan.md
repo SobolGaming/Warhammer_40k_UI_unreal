@@ -10,7 +10,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
-This draft depends on This draft depends on [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) at `42c1624524219c4442e67bbcb28da4348684df86`. Branch `codex/p4-attached-view-495` starts there. Merge the parent first and check this branch against main before acceptance. Merge the parent first and check this branch against main before acceptance. Start the [attached group work](../development/p10-core495-runtime.md#reaching-the-new-decisions) with the public placement Core actually offers. Use an existing player session on the 49.5.0 preview and the December tournament catalog on layout 1. Keep 49.3.0 as the default.
+This draft depends on [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) at `42c1624524219c4442e67bbcb28da4348684df86`. Branch `codex/p4-attached-view-495` starts there. Merge the parent first and check this branch against main before acceptance. Start the [attached group work](../development/p10-core495-runtime.md#reaching-the-new-decisions) with the public placement Core actually offers. Use an existing player session on the 49.5.0 preview and the December tournament catalog on layout 1. Keep 49.3.0 as the default.
 
 ### Implementation
 

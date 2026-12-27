@@ -4,6 +4,7 @@
 
 #include "LiveCore/LiveCoreSession.h"
 #include "Migration/CoreBoundaryEvidence.h"
+#include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
 
 namespace LiveCoreAttached495Test
@@ -372,6 +373,82 @@ bool FLiveCoreAttached495PromptTest::RunTest(const FString&)
     State.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(FLiveCoreAttachedDeployment{1, 10});
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     TestFalse(TEXT("Invalidation erases the inspection"), State.AttachedDeployment.IsValid());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495RetryTest,
+    "Warhammer.LiveCore.Unit.Attached495.FailedHandoffRetry", LiveCoreAttached495Test::Flags)
+bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
+{
+    using namespace LiveCoreAttached495Test;
+    FExample A, B;
+    if (!A.Load() || !B.Load(true)) { AddError(TEXT("Cannot construct the two player views.")); return false; }
+    // Fixed vector from Core's canonical JSON encoding. Exercise key ordering,
+    // exact floating tokens, embedded slashes and exclusion of the hash field.
+    TSharedPtr<FJsonObject> Vector;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(TEXT(R"({"b":22.625,"projection_state_hash":"ignore","a":[true,null,3.0,{"s":"a/b"}]})"), Vector, Error) ||
+        !TestEqual(TEXT("Canonical projection hash"), ProjectionHash(Vector),
+            FString(TEXT("c2651c4f11d7c482ec6200c55740aa71edce03cb765caafafefbfde2b0372698")))) { return false; }
+    // Supply complete board maps to the normal projection reader, then recompute
+    // the synthetic player checkpoints before introducing any corruption.
+    for (FExample* Example : {&A, &B})
+    {
+        Example->View.ReplaceInline(TEXT(R"("authoritative":{)"),
+            TEXT(R"("authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},)"));
+        TSharedPtr<FJsonObject> Full;
+        if (!Wire::ParseObject(Example->View, Full, Error)) { AddError(TEXT("Invalid synthetic board.")); return false; }
+        const auto Hash = ProjectionHash(Full->GetObjectField(TEXT("projection")));
+        if (Hash.Len() != 64) { AddError(TEXT("Could not bind the synthetic board.")); return false; }
+        Example->Meta.ReplaceInline(*Example->Checkpoint.ProjectionHash, *Hash);
+        Example->View.ReplaceInline(*Example->Checkpoint.ProjectionHash, *Hash);
+    }
+    auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
+    int32 Reads = 0;
+    Client->RequestAttemptForTests = [this, &Reads](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+    {
+        TestTrue(TEXT("Projection GET only"), Verb == TEXT("GET") && !bMutation && !bAdmin &&
+            Path == TEXT("/sessions/session-test/projection"));
+        ++Reads;
+    };
+    const auto Read = [&](const FString& Meta, const FString& View)
+    {
+        const int32 Before = Reads;
+        Client->HandleExistingReply(200, Meta, TEXT("session-test"));
+        if (Reads != Before + 1) { AddError(TEXT("Expected the projection request.")); return false; }
+        Client->HandleProjectionReply(200, View);
+        return true;
+    };
+    Client->State.Endpoint = TEXT("http://127.0.0.1:19159");
+    const auto& State = Client->GetState();
+    if (!Read(A.Meta, A.View) || !TestTrue(TEXT("Open the verified actor"), State.AttachedDeployment.IsValid()) ||
+        !TestTrue(TEXT("Begin handoff"), Client->BeginPlayerHandoff())) { return false; }
+
+    FString Wrong = B.Meta;
+    Wrong.ReplaceInline(*FString::ChrN(64, '2'), *FString::ChrN(64, '9'));
+    if (!Read(Wrong, B.View)) { return false; }
+    TestTrue(TEXT("Reject mismatched metadata without displaying B or pinning the bad alias"),
+        State.bHandoffPending && !State.Error.IsEmpty() && State.Models.IsEmpty() && !State.AttachedDeployment &&
+        !Client->PendingAttached && Client->AttachedViews.Num() == 1);
+    for (TCHAR Alias : {TEXT('4'), TEXT('6')})
+    {
+        FString Crossed = B.View;
+        const auto Before = FString::ChrN(64, Alias);
+        const auto Other = FString::ChrN(64, Alias == TEXT('4') ? TEXT('3') : TEXT('5'));
+        if (!TestEqual(TEXT("Replace both copies of B's source alias"),
+            Crossed.ReplaceInline(*Before, *Other, ESearchCase::CaseSensitive), 2) || !Read(B.Meta, Crossed)) { return false; }
+        TestTrue(TEXT("A's source aliases cannot seed B's first view"),
+            State.bHandoffPending && !State.Error.IsEmpty() && State.Models.IsEmpty() &&
+            !Client->PendingAttached && Client->AttachedViews.Num() == 1);
+    }
+    if (!Read(B.Meta, B.View)) { return false; }
+    TestTrue(TEXT("Correct metadata and projection now complete the same handoff"),
+        State.Error.IsEmpty() && !State.bHandoffPending && !State.AttachedDeployment &&
+        State.ViewerPlayerId == TEXT("player-b") && State.SetupPrompt(true, false).IsSet() &&
+        Client->AttachedViews.Num() == 2 && !Client->PendingAttached);
+    if (!Client->BeginPlayerHandoff() || !Read(A.Meta, A.View)) { AddError(TEXT("Could not return to A.")); return false; }
+    TestTrue(TEXT("A gets the matching original summary"), State.AttachedDeployment && State.Error.IsEmpty());
+    Client->Shutdown();
     return true;
 }
 
