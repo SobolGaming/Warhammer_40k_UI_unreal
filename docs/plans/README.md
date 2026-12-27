@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-ATTACHED-HOLD495** covers [Keep the attached unit stationary on Core 49.5.0](../development/p4-attached-hold-495.md).
+
 **P4-ATTACHED-UNIT495** covers [Select the attached unit for Movement on Core 49.5.0](../development/p4-attached-unit-495.md).
 
 **P5-ATTACHED-FORM495** covers [Choose a Shadow Form before moving the attached unit on Core 49.5.0](../development/p5-attached-form-495.md).
