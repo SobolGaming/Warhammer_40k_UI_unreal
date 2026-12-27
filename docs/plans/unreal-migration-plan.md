@@ -1,12 +1,78 @@
 # Unreal client migration and development plan
 
-**Revision 881, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 884, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SCOUT-ONE495 — Resolve one opening Scout rifle without a group selection
+
+[PR #243](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/243) merged at 2026-12-27 15:59:13 UTC as `013af44638f8783007982abfda04249f636e0bec`. Branch `codex/p5-scout-one-495` started at `65c77625bd03bc61c69c00cd36ac175ed397dbfb` and incorporates that merge. Extend [A’s partial volley](../development/p5-scout-resolve-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [x] As A choose any single rifle from the five eligible ones targeting B’s Scouts. Review and confirm the exact bearer and target. Require Core’s automatic target and rifle selection directly followed by A’s first hit die. Submit no group command. Preserve Hold fire, larger volleys, B’s return options and previous profiles.
+- [x] Verify both private hit decisions, any wound, save and allocation requests, damage, points and the resulting board. Keep dice for free and stop at the read-only choice of Deep Strike or End Shooting. Reject stale drafts, duplicate commands, substitutions and mismatched responses. Preserve handoff privacy and recovery of an uncertain submission.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for all packaged runs, including automated checks. If Windows asks about public network access for WarhammerClient, the desktop user should select **Cancel** and leave the game open. Resume when the prompt clears. The test uses a local Core server.
+
+- [x] Pass independent code and requirements reviews and [Windows builds and automated checks](../development/p5-scout-one-495.md#prepare-and-compile). Include two fresh Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
+- [x] **P5-SCOUT-ONE495-V1 — First rifle.** [Deploy the Scouts first](../development/p5-scout-one-495.md#p5-scout-one495-v1--first-rifle). Move A’s Scouts, hold the vehicle then Deep Strike and decline Overwatch. Review the first rifle, cancel, refresh, rebuild and confirm. Verify the automatic group, both attacks, both histories and final prompt.
+- [x] **P5-SCOUT-ONE495-V2 — Last rifle.** [Deploy Deep Strike first](../development/p5-scout-one-495.md#p5-scout-one495-v2--last-rifle). Hold Deep Strike before the vehicle. Hand off during review of the last rifle. Rebuild and confirm. Check the private dice, assignments, damage, final prompt, both histories and shutdown.
+
+Codex runs both packaged checks on Windows x64. Use a fresh disposable host for each game and one window at a time for up to 30 minutes. Record tester, UTC, source, package, outcomes and shutdown. Keep private screenshots and session data local. Both required checks passed. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Other targets, spending CP, continuing beyond the single rifle and native Linux testing remain open.
+
+### Checks before parent integration
+
+From 2026-12-26 to 2026-12-27 UTC, Codex checked [source `9106e2b`](evidence/2026-12-27-p5scoutone495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,786 checks passed across the combined drafts. The count includes 1,843 history tests, 147 other Python checks, 270 PowerShell checks, 522 Unit and Camera tests and four live Editor games. It excludes duplicate runs of the six focused Unreal tests and 31 Python launcher cases. The compiler reported C4701 warnings in the older E02 world proof and input tests.
+
+With Deep Strike deployed first, A selected the last of five rifles. Core resolved both hit dice and one wound die without an armour save. With Scouts first, A selected the first rifle. Both hit and wound dice were offered, followed by one save and one defending Scout allocation. One Scout finished wounded. No model was removed. Neither run submitted a group choice. Both stopped before Deep Strike or End Shooting, with one reserve, 1 CP each and no VP. Both mixed Tactical controls passed. All four Core hosts stopped normally.
+
+Refresh and handoff preserve this stopping point. A fresh session at a single remaining unit cannot tell from that offer alone how many rifles were fired. It retains the earlier behavior for an independently verified Shooting choice. A’s review shows the selected bearer. Repeating it on the first hit prompt remains optional.
+
+Both independent source reviews passed on the draft. The integrated branch passed fresh reviews and separate automated and packaged checks below. Native Linux remains untested.
+
+### Windows verification
+
+[PR #244](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/244) uses runtime `9b043d31e32237b04b70ab6799c098eaf08ce2e2` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In each Fixed game Core selected the declared rifle automatically. A kept both hit rolls. With Scouts deployed first, A kept two wound rolls and B kept two saves. B chose one allocation and Core made the other automatically. With Deep Strike deployed first, A kept one wound roll and B chose one allocation and kept one save. Each Fixed game ended with one wounded defender, 13 placed models, one reserve, 1 CP and 0 VP each. Both views agreed on the wound and the pending choice of Deep Strike or End Shooting after the last rifle. Codex verified [all 2686 automated checks and both independent reviews](evidence/2026-12-27-p5scoutone495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,352,710 bytes. The executable SHA-256 is `e20430d9cde0ef3ba1804d639db5b5c68440cc1781dfbfa2c59922ee18ce3e8f`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-scout-one-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after moving the Scouts into range.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5scoutone495-outside-copy.json').Path
+$build = '9b043d31e32237b04b70ab6799c098eaf08ce2e2'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'e20430d9cde0ef3ba1804d639db5b5c68440cc1781dfbfa2c59922ee18ce3e8f') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The versioned copy remains available to restore this build to the fixed slot. The fixed copy can change on the next upgrade. This procedure leaves the firewall settings in place.
+
+[P5-SCOUT-ONE495-V1 and P5-SCOUT-ONE495-V2 passed](evidence/2026-12-27-p5scoutone495-visible.json) using Computer Use from 2026-12-27 16:43:51 to 2026-12-27 17:01:54 UTC. Codex launched the Windows x64 copy built from `9b043d3` at checkpoint `22daba5` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s direct Scout move into rifle range. The package opened as A with Deep Strike and the reserve vehicle still to select. Both player histories passed verification.
+
+V1 passed with the vehicle held first. Cancel preserved the first rifle for editing and Refresh reset the selection. A selected it again and confirmed once. Core selected the rifle automatically. Only A could see the first hit die, which stayed the same across refresh and handoff. A kept both hit dice and two wound rolls. B kept two armour rolls and chose Scout 001 for the first allocation. Core assigned the other automatically. Both inspectors showed that Scout at (1, 17) with one wound left. The rosters agreed on 13 placed models. Both histories confirmed the reserve, four Fixed cards, 1 CP and 0 VP each, and A’s unanswered Deep Strike or End Shooting choice.
+
+V2 passed with Deep Strike held first. A reviewed the fifth rifle at (2.80, 40.80). Handoff hid the review from B and cleared A’s draft. A rebuilt it and confirmed once. Core selected the rifle automatically. The first hit die stayed private to A through refresh and handoff. A kept both hit and both wound rolls. B kept one armour roll and assigned it to the last Scout. Both inspectors showed Scout 005 at (2.80, 15.20) with one wound left. Both rosters still showed 13 placed models. Both histories confirmed one reserve, four Fixed cards, 1 CP and 0 VP each, and no response to A’s Deep Strike or End Shooting choice.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 141 screenshots. No owner retest is required.
 
 ## P5-SCOUT-RESOLVE495 — Resolve the two to four opening rifles A declared
 
