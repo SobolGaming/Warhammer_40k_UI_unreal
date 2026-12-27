@@ -23387,6 +23387,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         PublishProjection(MoveTemp(Waiting->Candidate));
         return;
     }
+    // Initial attached metadata can name the GET but cannot establish a
+    // game, player or revision until the matching projection also validates.
+    const bool bOpeningAttached = Metadata.Attached && !State.bHasSession && !State.bHandoffPending;
     if (State.bHandoffPending)
     {
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
@@ -23593,7 +23596,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         // first read must not raise the floor for the next Ready attempt.
         if (!Metadata.Attached) { HandoffMinimumRevision = Metadata.Revision; }
     }
-    else
+    else if (!bOpeningAttached)
     {
         if (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision))
         { Fail(TEXT("Player metadata changed the session or regressed this viewer's revision.")); return; }
@@ -23602,13 +23605,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     }
     PendingFinalResult = MoveTemp(Metadata.FinalResult);
     bCompletedSession = PendingFinalResult.IsSet();
-    VerifiedGameId = Metadata.GameId;
-    // Do not pin an alias from metadata until the projection confirms it.
-    // A failed first handoff must leave Ready free to retry with a valid pair.
-    bAttachedSession = Metadata.Attached.IsValid();
+    if (!bOpeningAttached) { VerifiedGameId = Metadata.GameId; }
     PendingAttached = MoveTemp(Metadata.Attached);
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { AcceptedScout = MoveTemp(Metadata.FirstBattle); }
-    State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
+    State.Status = bOpeningAttached ? TEXT("Checking the attached deployment for this player…") :
+        TEXT("Existing session verified. Reading the expected player's current projection…");
     // The projection attempt has no HTTP status of its own yet.
     State.LastHttpStatus = 0;
     // An active view can advance. A final view must match its exact checkpoint.
@@ -26122,7 +26123,9 @@ void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> H
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { State.MissionSummary.Reset(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    Request(TEXT("GET"), TEXT("/sessions/") + (State.bHandoffPending ? HandoffSessionId : State.SessionId) + TEXT("/projection"), ECredential::Player, FString(), false,
+    const FString& ReadSession = State.bHandoffPending ? HandoffSessionId :
+        (PendingAttached && !State.bHasSession ? PendingAttached->SessionId : State.SessionId);
+    Request(TEXT("GET"), TEXT("/sessions/") + ReadSession + TEXT("/projection"), ECredential::Player, FString(), false,
         [Weak, History = MoveTemp(History)](int32 Status, const FString& Text) mutable
         {
             if (const auto Self = Weak.Pin()) { Self->HandleProjectionReply(Status, Text, MoveTemp(History)); }
@@ -26149,6 +26152,14 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Candidate.SessionRevision = PendingAttached ? PendingAttached->Revision : HandoffMinimumRevision;
         Candidate.bHasSession = true;
     }
+    const bool bOpeningAttached = PendingAttached && !bHandoff && !State.bHasSession;
+    if (bOpeningAttached)
+    {
+        Candidate.SessionId = PendingAttached->SessionId;
+        Candidate.SessionRevision = PendingAttached->Revision;
+        Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
+        Candidate.bHasSession = true;
+    }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     // Stage handoffs, rifle observations and arrivals until both the revealed
     // missions and the viewer's prior request history have been checked.
@@ -26162,7 +26173,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { CheckedScout = MakeShared<FLiveCoreScoutCheckpoint>(*AcceptedScout); }
     if (bAttachedSession && !PendingAttached)
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
-    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
+    const FString& ReadGame = bOpeningAttached ? PendingAttached->GameId : VerifiedGameId;
+    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, ReadGame,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
     if (bVerified && PendingAttached)
     {
@@ -26423,6 +26435,11 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     if (PendingAttached)
     {
+        if (!bAttachedSession)
+        {
+            VerifiedGameId = PendingAttached->GameId;
+            bAttachedSession = true;
+        }
         AttachedViews.Add(ExpectedViewerPlayerId, PendingAttached);
         PendingAttached.Reset();
     }

@@ -654,7 +654,12 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 Client->State.Endpoint = TEXT("http://127.0.0.1:19159");
             }
             const int32 Before = Reads;
+            const bool bOpening = !State.bHasSession && !State.bHandoffPending;
             Client->HandleExistingReply(200, Meta, TEXT("session-test"));
+            if (bOpening && !TestTrue(TEXT("Initial metadata is provisional until the projection verifies"),
+                !State.bHasSession && State.SessionId.IsEmpty() && State.ViewerPlayerId.IsEmpty() &&
+                State.SessionRevision == -1 && Client->VerifiedGameId.IsEmpty() && !Client->bAttachedSession))
+            { return false; }
             if (bMayRejectMetadata && Reads == Before) { return true; }
             if (Reads != Before + 1) { AddError(TEXT("Expected the projection request.")); return false; }
             Client->HandleProjectionReply(200, View);
@@ -669,7 +674,7 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 State.Terrain.Num() == 30 && State.TerrainAreas.Num() == 16 &&
                 State.TerrainAreas.FilterByPredicate([](const FLiveCoreTerrainArea& Area)
                 { return !Area.ObjectiveId.IsEmpty() && Area.PolygonInches.Num() >= 3; }).Num() == 6 &&
-                !Client->PendingAttached &&
+                !Client->PendingAttached && Client->bAttachedSession && Client->VerifiedGameId == TEXT("game-test") &&
                 Client->AttachedViews.Num() == Count && Client->AttachedViews.Contains(Viewer->Checkpoint.Viewer);
         };
 
@@ -681,6 +686,25 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                     State.TerrainAreas.IsEmpty() && !State.AttachedDeployment && !Client->PendingAttached &&
                     Client->AttachedViews.IsEmpty() && !Client->CanBeginPlayerHandoff());
         };
+        const auto RevisionToken = [](int64 Revision)
+        { return FString(TEXT("\"session_revision\":")) + LexToString(Revision); };
+        FString TooNew = First->Meta;
+        if (!TestEqual(TEXT("Only the initial metadata advances"), TooNew.ReplaceInline(
+                *RevisionToken(First->Checkpoint.Revision), *RevisionToken(First->Checkpoint.Revision + 1),
+                ESearchCase::CaseSensitive), 1) ||
+            !Read(TooNew, First->View) ||
+            !TestTrue(TEXT("After rejection the player can open again from the start form"),
+                !State.Error.IsEmpty() && !State.bBusy && !State.bHasSession && Client->CanCreateSession() &&
+                !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->PendingAttached &&
+                Client->ExpectedViewerPlayerId.IsEmpty() && Client->VerifiedGameId.IsEmpty() &&
+                !Client->bAttachedSession && Client->AttachedViews.IsEmpty())) { return false; }
+        FString WrongGame = First->Meta;
+        if (!TestEqual(TEXT("Change the initial game in metadata only"), WrongGame.ReplaceInline(
+                TEXT("game-test"), TEXT("game-other"), ESearchCase::CaseSensitive), 1) ||
+            !Read(WrongGame, First->View) ||
+            !TestTrue(TEXT("A mismatched game leaves the start form available"),
+                !State.Error.IsEmpty() && Client->CanCreateSession() && Client->VerifiedGameId.IsEmpty() &&
+                Client->ExpectedViewerPlayerId.IsEmpty() && !Client->PendingAttached)) { return false; }
         FString Missing = First->View;
         if (!TestEqual(TEXT("Remove every association list"), Missing.ReplaceInline(
             TEXT("objective_terrain_areas"), TEXT("absent"), ESearchCase::CaseSensitive), 3) ||
@@ -702,6 +726,13 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
             TEXT(R"("position":{"x_inches":11.9,"y_inches":49.1,)"), ESearchCase::CaseSensitive), 1) ||
             !RejectLayout(TEXT("A moved objective cannot establish a verified view"), MovedView) ||
             !Read(First->Meta, First->View) || !TestTrue(TEXT("Recover with the original board"), Verified(First, 1)))
+        { return false; }
+
+        if (!Read(TooNew, First->View, true) ||
+            !TestTrue(TEXT("A later metadata error preserves the verified revision"),
+                !State.Error.IsEmpty() && Client->CanRefresh() && Client->bAttachedSession &&
+                State.SessionRevision == First->Checkpoint.Revision && Client->AttachedViews.Num() == 1) ||
+            !Read(First->Meta, First->View) || !TestTrue(TEXT("Restore the verified view"), Verified(First, 1)))
         { return false; }
 
         for (const FExample* Target : {Second, First})
@@ -748,8 +779,6 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 {
                     // A crossed but internally consistent pair claims a newer
                     // revision. Ready must still accept this viewer's real pair.
-                    const auto RevisionToken = [](int64 Revision)
-                    { return FString(TEXT("\"session_revision\":")) + LexToString(Revision); };
                     const FString Current = RevisionToken(Target->Checkpoint.Revision);
                     const FString Higher = RevisionToken(Target->Checkpoint.Revision + 1);
                     if (!TestEqual(TEXT("Advance the crossed metadata"),
