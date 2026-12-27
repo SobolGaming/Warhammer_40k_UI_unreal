@@ -1046,6 +1046,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedShootingWindow,
     AttachedShootingUnit,
     AttachedShootingType,
+    AttachedWarpSurge,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1219,6 +1220,12 @@ struct FLiveCoreAttachedDecline
     uint64 ProjectionVersion = 0;
 };
 
+struct FLiveCoreAttachedNormal
+{
+    FString UnitId, OptionId;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreAttachedShooter
 {
     FString UnitId;
@@ -1267,6 +1274,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedDecline> AttachedDecline;
     TSharedPtr<const FLiveCoreAttachedDraught> AttachedDraught;
     TSharedPtr<const FLiveCoreAttachedShooter> AttachedShooter;
+    TSharedPtr<const FLiveCoreAttachedNormal> AttachedNormal;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1662,6 +1670,7 @@ public:
     bool SubmitAttachedHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
     bool SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAttachedShooter>& Offer);
+    bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
@@ -1719,6 +1728,7 @@ private:
         FString AttachedHoldId;
         FString AttachedDeclineWindow;
         FString AttachedShooterId;
+        FString AttachedNormalId;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;

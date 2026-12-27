@@ -18,7 +18,7 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge
 };
 
 // Kept for one authenticated player. Compare only public state across players.
@@ -40,7 +40,8 @@ struct FCheckpoint
             (Stage == EStage::Overwatch && Prior == EStage::Action) ||
             (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch) ||
             (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow) ||
-            (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit);
+            (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
+            (Stage == EStage::WarpSurge && Prior == EStage::ShootingType);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -82,10 +83,13 @@ struct FCheckpoint
     // Compare the recorded use to this viewer's previous request, never a peer's aliases.
     FString DraughtRequest, DraughtWindow, DraughtEffectDigest;
     TSharedPtr<const FLiveCoreAttachedShooter> ShooterOffer;
-    // After selection keep this viewer's source aliases, never an actionable offer.
+    // Keep the selection's source aliases after retiring the shooter offer.
     FString ShooterRequest, ShooterResult;
     // First seen with this viewer's own public stratagem use record.
     FString DraughtResult;
+    TSharedPtr<const FLiveCoreAttachedNormal> NormalOffer;
+    // This viewer's unresolved Charge window has no actionable offer.
+    FString WarpWindow;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.

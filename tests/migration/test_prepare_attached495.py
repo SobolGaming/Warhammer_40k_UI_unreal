@@ -44,6 +44,10 @@ DECLINE_CASES = {"--verify-commanderwreatheddecline": (True, WREATHED), "--verif
 FREE, PAID = "--verify-commanderwreathedpass", "--verify-shadowlorduse"
 DRAUGHT_CASES = {FREE: (True, WREATHED, False), PAID: (False, LORD, True)}
 SHOOTER_CASES = {mode + "shooter": mode for mode in DRAUGHT_CASES}
+NORMAL_CASES = {"--verify-commanderwreathedpassnormal": (True, WREATHED),
+                "--verify-shadowlordpassnormal": (False, LORD)}
+SYNTHETIC_SURGE = dict(stratagem_id="000008437003", name="Warp Surge", command_point_cost=1,
+                       source_id="synthetic-warp-surge", handler_id="generic:rule-ir")
 SYNTHETIC_RULE = dict(rule_id="synthetic-rule", source_id="synthetic-rule", ir_hash="b" * 64, clauses=[
     dict(clause_id="binding", target=dict(kind="friendly_unit"), effects=[]),
     dict(clause_id="first", source_span=dict(start=1), conditions=[], target=None,
@@ -636,6 +640,12 @@ def decline_frame(viewer, before, commander, source):
         ("decision_requested", deepcopy(req)), ("active_shooting_phase_stratagem_window_opened", opened),
     ]
     meta["lifecycle_status"].update(actor_id=A, pending_request_id=key, decision_type="use_stratagem")
+    view.update(current_battle_phase="shooting", pending_proposal=None, pending_decision=stratagem_request(req))
+    view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=[])
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def stratagem_request(req):
     pending = finite_request(req, "opportunity_window", "selected_option", 1)
     ui = pending["interaction"]
     ui["display_hints"] = dict(confirm_label="Resolve Opportunity", decline_label="Decline")
@@ -643,9 +653,7 @@ def decline_frame(viewer, before, commander, source):
     ui["constraints"].update(entity_kinds=[], placement_kinds=[], maximum_distance_in=None,
                              minimum_enemy_distance_in=None, must_preserve_coherency=None,
                              may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
-    view.update(current_battle_phase="shooting", pending_proposal=None, pending_decision=pending)
-    view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=[])
-    return append_events(viewer, meta, data, delta, sequence, ref)
+    return pending
 
 
 def paid_events(view, phase, result, context):
@@ -764,6 +772,77 @@ def shooter_frame(viewer, before, commander, form, paid):
         model: dict(model_instance_id=model, unit_instance_id=unit, visible_status="visible",
                     starting_wounds=2, wounds_remaining=2)
         for unit, members in MEMBERS.items() for model in members}
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def normal_frame(viewer, before, commander, form, *, paid=False):
+    meta, data, delta = shooter_frame(viewer, before, commander, form, paid)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 2800 if viewer == A else 3000
+    result = dict(actor_id=A, request_id=issued["request_id"], decision_type="select_shooting_type",
+                  result_id=f"view-result-{ref:064x}", selected_option_id="normal",
+                  payload=deepcopy(issued["options"][0]["payload"]))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    turn = dict(game_id=FIXTURE.game, active_player_id=A, battle_round=1)
+    shooting = dict(turn, phase="shooting")
+    selected = dict(shooting, unit_instance_id=probe.ATTACHED, shooting_type="normal",
+                    request_id=issued["request_id"], result_id=result["result_id"],
+                    phase_body_status="shooting_type_selected")
+    shooter = delta["events"][-3]["payload"]
+    completion = dict(shooting, player_id=A, unit_instance_id=probe.ATTACHED, shooting_type="normal",
+                      source_decision_request_id=shooter["request_id"], source_decision_result_id=shooter["result_id"],
+                      type_request_id=issued["request_id"], type_result_id=result["result_id"],
+                      out_of_phase=False, firing_deck_embarked_unit_instance_ids=[])
+    closed = dict(shooting, phase_body_status="shooting_phase_complete", skipped_unit_ids=[])
+    control = dict(game_id=FIXTURE.game, battle_round=1, phase="shooting", record_ids=[f"view-record-{ref + 1:064x}"],
+                   source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")
+
+    def window(phase, edge, number, order):
+        prefix = f"timing-window:{FIXTURE.game}:round-01:turn:player-a:phase:{phase}:{edge}"
+        descriptor = dict(descriptor_id=prefix + ":descriptor", trigger_kind=edge + "_phase", phase=phase,
+                          source_rule_id="core-rules-lifecycle-timing", source_step=phase, metadata=None)
+        timing = dict(turn, phase=phase, window_id=f"view-window-{number:064x}", descriptor=descriptor,
+                      trigger_event_id=None)
+        return dict(timing_window=timing, resolution_order=order)
+
+    end = window("shooting", "end", ref, ["non_mission_rules", "mission_rules"])
+    transition = dict(turn, completed_phase="shooting", next_phase="charge", phase_body_status="shooting_phase_complete")
+    start = window("charge", "start", ref + 1, [])
+    charge = dict(turn, phase="charge")
+    snapshot = dict(charge, snapshot_id=f"objective-proximity:{FIXTURE.game}:round-01:turn:player-a:phase:charge:start",
+                    removed_model_ids=[], objective_ids_by_unit_instance_id={},
+                    source_objective_control_record=dict(charge, record_id=f"view-record-{ref + 2:064x}",
+                        timing="phase_end", battlefield_id="board",
+                        results=[dict(objective_id="synthetic", status="uncontrolled", contributors=[])]))
+    key = f"view-request-{ref:064x}"
+    context = dict(charge, player_id=A, trigger_kind="during_phase", timing_window_id=f"view-window-{ref + 2:064x}")
+    catalog = dict(record_id=f"view-record-{ref + 3:064x}", definition=SYNTHETIC_SURGE, disabled=False,
+                   availability_kind="detachment", detachment_id="daemonic-incursion")
+    options = [dict(option_id="decline_stratagem_window", label="Decline Stratagem Window",
+                    payload=dict(submission_kind="decline_stratagem_window"))]
+    for unit in (CLAWS, HARP):
+        target = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=unit)
+        options.append(dict(option_id="use-stratagem:000008437003:target:" + unit, label="Warp Surge",
+                            payload=dict(submission_kind="use_stratagem", context=deepcopy(context),
+                                         catalog_record=deepcopy(catalog), target_binding=target, effect_selection=None)))
+    request = dict(request_id=key, actor_id=A, decision_type="use_stratagem", options=options,
+                   payload=dict(finite=True, stratagem_context=context))
+    sequence = [
+        ("decision_recorded", record), ("shooting_type_selected", selected),
+        ("shooting_without_attacks_completed", completion), ("shooting_phase_completed", closed),
+        ("end_boundary_objective_control_determined", control),
+        ("timing_window_opened", end), ("timing_window_resolved", deepcopy(end)),
+        ("battle_phase_completed", transition), ("timing_window_opened", start),
+        ("timing_window_resolved", deepcopy(start)), ("objective_marker_phase_start_proximity_snapshot", snapshot),
+        ("decision_requested", deepcopy(request)),
+    ]
+    meta["lifecycle_status"].update(pending_request_id=key, decision_type="use_stratagem")
+    view.update(current_battle_phase="charge", pending_decision=stratagem_request(request))
+    view["battlefield_view"]["interaction"].update(request_id=key, selected_or_acting_entity_ids=[])
+    for card in view["model_display_by_id"].values():
+        wounds = {CLAWS: 1, HARP: 3, ENEMY: 20}[card["unit_instance_id"]]
+        card.update(starting_wounds=wounds, wounds_remaining=wounds)
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -2477,6 +2556,250 @@ class Attached495(unittest.TestCase):
                     with self.assertRaisesRegex(SystemExit, "inconsistent player histories"):
                         probe.run(args)
                 reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def normal_setup(self):
+        self.decline_setup()
+        self.enterContext(patch.dict(probe.main.__globals__, WARP_SURGE_DEFINITION_HASH=probe.digest(SYNTHETIC_SURGE)))
+
+    def normal(self, mode, *, paid=False):
+        self.final = {p: normal_frame(p, self.after[p], *NORMAL_CASES[mode], paid=paid) for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_normal_reads_each_viewer_twice_without_advancing_the_game_or_exposing_ids(self):
+        self.normal_setup()
+        saved = self.path.read_bytes()
+        for invalid in (PAID + "normal", "--verify-commanderwreathedusenormal", "--verify-shadowlordpass",
+                        "--verify-shadowlordpassshooter", FREE + "shooternormal", "--verify-shadowpallpassnormal"):
+            with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertEqual(self.reads, [])
+        for mode, (commander, form) in NORMAL_CASES.items():
+            args = self.normal(mode)
+            for _ in range(2):
+                self.reads.clear()
+                start = self.output.tell()
+                probe.run(args)
+                self.assertEqual(self.reads, [
+                    (p, f"/sessions/{SESSION}" + suffix) for p in (A, B)
+                    for suffix in ("", "/projection", f"/events?cursor={self.after[p][0]['event_cursor']}&limit=500")])
+                self.assertEqual(self.path.read_bytes(), saved)
+                output = self.output.getvalue()[start:]
+                for expected in ("Strategic Commander first" if commander else "Shadow Form first",
+                                 CATALOG[form]["name"], "A at 1 CP", "B at 2 CP", "twelve unchanged poses",
+                                 "declining Draught of Terror for free", "selecting the attached shooter once",
+                                 "choosing Normal Shooting without attacks", "leaving Warp Surge unanswered in Charge"):
+                    self.assertIn(expected, output)
+            for other in (*SHOOTER_CASES, *NORMAL_CASES, *DECLINE_CASES):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+        for private in (SESSION, FIXTURE.game, "private-", "synthetic-", "view-", probe.ATTACHED, CLAWS, HARP):
+            self.assertNotIn(private, self.output.getvalue())
+        self.post.assert_not_called()
+
+    def test_normal_requires_free_draught_and_keeps_previous_stops_separate(self):
+        self.normal_setup()
+        for mode, route in NORMAL_CASES.items():
+            with self.subTest(mode=mode), self.assertRaisesRegex(SystemExit, "unexpected placement history"):
+                probe.run(self.normal(mode, paid=True))
+            self.final = {p: shooter_frame(p, self.after[p], *route, False) for p in (A, B)}
+            with self.assertRaises(SystemExit):
+                probe.run([mode, str(self.path)])
+        for earlier in SHOOTER_CASES:
+            args = self.shooter(earlier)
+            for mode in NORMAL_CASES:
+                with self.assertRaises(SystemExit):
+                    probe.run([mode, str(self.path)])
+            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_normal_requires_the_same_shooter_type_and_no_attack_completion_for_each_viewer(self):
+        self.normal_setup()
+        for mode in NORMAL_CASES:
+            args = self.normal(mode)
+            for p, other in ((A, B), (B, A)):
+                meta, data, delta = self.final[p]
+                events = delta["events"]
+                record, selected, completed, closed = [e["payload"] for e in events[-12:-8]]
+                result = record["result"]
+                foreign = self.final[other][2]["events"][-10]["payload"]
+                for obj, key, value in (
+                        (record, "extra", True), (record, "record_id", "invalid"),
+                        (record["request"], "options", []), (result, "actor_id", B),
+                        (result, "selected_option_id", "assault"), (result, "request_id", foreign["type_request_id"]),
+                        (result["payload"], "source_decision_request_id", foreign["source_decision_request_id"]),
+                        (result["payload"], "source_decision_result_id", foreign["source_decision_result_id"]),
+                        (result["payload"], "unit_instance_id", HARP), (result["payload"], "shooting_type", "assault"),
+                        (selected, "request_id", completed["source_decision_request_id"]),
+                        (selected, "result_id", completed["source_decision_result_id"]),
+                        (selected, "shooting_type", "assault"), (selected, "unit_instance_id", CLAWS),
+                        (selected, "phase_body_status", "unit_selected"), (selected, "battle_round", True),
+                        *((completed, k, foreign[k]) for k in ("source_decision_request_id", "source_decision_result_id",
+                                                               "type_request_id", "type_result_id")),
+                        (completed, "type_request_id", completed["source_decision_request_id"]),
+                        (completed, "type_result_id", completed["source_decision_result_id"]),
+                        (completed, "phase", "charge"), (completed, "player_id", B), (completed, "out_of_phase", 0),
+                        (completed, "firing_deck_embarked_unit_instance_ids", [CLAWS]), (completed, "shooting_type", None),
+                        (completed, "unit_instance_id", HARP), (closed, "skipped_unit_ids", [probe.ATTACHED]),
+                        (closed, "phase_body_status", "unit_selected"), (closed, "active_player_id", B),
+                        (events[-10], "event_type", "shooting_declaration_accepted"),
+                        (events[-9], "event_type", "decision_recorded"), (delta, "events", events[:-1])):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                for kind in ("decision_recorded", "stratagem_used", "shooting_declaration_accepted"):
+                    changed = append_events(p, *deepcopy((meta, data, delta)), [(kind, {})], 4000)
+                    with (self.subTest(mode=mode, p=p, kind=kind), patch.dict(self.final, {p: changed}),
+                          self.assertRaisesRegex(SystemExit, "unexpected placement history")):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_normal_checks_both_boundaries_and_the_new_charge_snapshot(self):
+        self.normal_setup()
+        for mode in NORMAL_CASES:
+            args = self.normal(mode)
+            for p in (A, B):
+                events = self.final[p][2]["events"]
+                control, end, resolved, transition, start, opened, snapshot = [e["payload"] for e in events[-8:-1]]
+                source = snapshot["source_objective_control_record"]
+                for obj, key, value in (
+                        (control, "battle_round", 1.0), (control, "phase", "charge"), (control, "record_ids", []),
+                        (end, "resolution_order", []), (resolved["timing_window"], "active_player_id", B),
+                        (transition, "next_phase", "fight"), (transition, "completed_phase", "movement"),
+                        (transition, "phase_body_status", "unit_selected"), (transition, "battle_round", True),
+                        (start["timing_window"], "phase", "shooting"), (opened, "resolution_order", ["mission_rules"]),
+                        (snapshot, "snapshot_id", "wrong"), (snapshot, "removed_model_ids", ["guard-1"]),
+                        (snapshot, "objective_ids_by_unit_instance_id", {CLAWS: ["synthetic"]}),
+                        (source, "battlefield_id", "other"), (source, "results", []), (source, "phase", "shooting"),
+                        (events[-6], "event_type", "battle_phase_completed")):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                for first, second in ((end, resolved), (start, opened)):
+                    with (patch.dict(first["timing_window"]["descriptor"], source_rule_id="substitution"),
+                          patch.dict(second["timing_window"]["descriptor"], source_rule_id="substitution"),
+                          self.assertRaises(SystemExit)):
+                        probe.run(args)
+                changed = deepcopy(self.final[p])
+                for event in changed[2]["events"]:
+                    if event["event_type"] == "objective_marker_phase_start_proximity_snapshot":
+                        event["payload"]["objective_ids_by_unit_instance_id"] = {CLAWS: ["synthetic"]}
+                with (patch.dict(self.final, {p: changed}),
+                      self.assertRaisesRegex(SystemExit, "inconsistent player histories")):
+                    probe.run(args)
+        self.post.assert_not_called()
+
+    def test_normal_rejects_shared_or_reused_aliases_even_if_every_reference_matches(self):
+        self.normal_setup()
+
+        def aliases(viewer):
+            events = self.final[viewer][2]["events"]
+            step = [e["payload"] for e in events[-12:]]
+            decision = step[0]
+            request = step[-1]
+            return (decision["record_id"], decision["result"]["result_id"], decision["request"]["request_id"],
+                    step[4]["record_ids"][0], step[5]["timing_window"]["window_id"],
+                    step[8]["timing_window"]["window_id"], step[10]["source_objective_control_record"]["record_id"],
+                    request["request_id"], request["payload"]["stratagem_context"]["timing_window_id"],
+                    request["options"][1]["payload"]["catalog_record"]["record_id"])
+
+        for mode in NORMAL_CASES:
+            args = self.normal(mode)
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                previous = events[-16]["payload"]
+                draught = events[-19]["payload"]["request"]["payload"]["stratagem_context"]["timing_window_id"]
+                ids = aliases(p)
+                reused = (previous["record_id"], previous["result"]["result_id"], previous["request"]["request_id"],
+                          ids[0], draught, ids[4], ids[3], ids[2], ids[5], ids[6])
+                for old, local, shared in zip(ids, reused, aliases(other), strict=True):
+                    for value, reason in ((local, "reused player alias"), (shared, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_real_warp_surge_pin_rejects_a_matching_name_id_and_cost_alone(self):
+        self.decline_setup()
+        with self.assertRaisesRegex(SystemExit, "wrong Warp Surge definition"):
+            probe.run(self.normal("--verify-shadowlordpassnormal"))
+        self.post.assert_not_called()
+
+    def test_normal_rejects_consistently_substituted_warp_surge_context_catalog_and_targets(self):
+        self.normal_setup()
+        for mode in NORMAL_CASES:
+            args = self.normal(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                req = data["projection"]["pending_decision"]
+                decline, guards, leader = req["options"]
+                context = req["payload"]["stratagem_context"]
+                entry = guards["payload"]["catalog_record"]
+                for obj, key, value in (
+                        (req["payload"], "finite", 1), (req, "options", [decline, guards]),
+                        (req, "options", [decline, leader, guards]), (req, "options", [decline, guards, guards]),
+                        (decline, "option_id", "pass"), (decline["payload"], "submission_kind", "use_stratagem"),
+                        (context, "trigger_payload", {}), (context, "battle_round", True),
+                        (context, "phase", "shooting"), (context, "active_player_id", B),
+                        (entry, "detachment_id", "other"), (entry, "disabled", True),
+                        (entry["definition"], "command_point_cost", 0), (entry["definition"], "source_id", "other"),
+                        (leader["payload"]["catalog_record"], "record_id", "view-record-" + "a" * 64),
+                        (guards, "option_id", leader["option_id"]), (leader, "label", "other"),
+                        (guards["payload"], "effect_selection", {}), (leader["payload"], "submission_kind", "other"),
+                        (guards["payload"]["target_binding"], "target_unit_instance_id", probe.ATTACHED),
+                        (leader["payload"]["target_binding"], "target_unit_instance_id", CLAWS),
+                        (leader["payload"]["target_binding"], "target_player_id", B),
+                        (guards["payload"]["context"], "trigger_kind", "end_phase"),
+                        (leader["payload"]["context"], "timing_window_id", "view-window-" + "b" * 64)):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          patch.dict(delta["events"][-1], payload=deepcopy(probe.reader.decision(req)))):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_normal_stops_at_warp_surge_with_intact_models_points_and_both_component_options(self):
+        self.normal_setup()
+        for mode in NORMAL_CASES:
+            args = self.normal(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                req = view["pending_decision"]
+                ui = req["interaction"]
+                board = view["battlefield_view"]["interaction"]
+                models = view["battlefield_view"]["authoritative"]["models_by_id"]
+                cards = view["model_display_by_id"]
+                ledger_a, ledger_b = view["public_command_point_ledgers"]
+                for obj, key, value in (
+                        (meta["lifecycle_status"], "actor_id", B), (view, "current_battle_phase", "shooting"),
+                        (req, "actor_id", B), (req, "is_parameterized", True), (req, "options", []),
+                        (view, "pending_proposal", {}), (view, "nested_interaction_requests", [{}]),
+                        (ui, "interaction_kind", "finite_option_list"), (ui, "selected_entity_ids", [probe.ATTACHED]),
+                        (ui["constraints"], "candidate_option_ids", []), (ui["constraints"], "minimum_selections", True),
+                        (board, "request_id", "other"), (board, "selected_or_acting_entity_ids", [CLAWS]),
+                        (board, "legal_candidate_refs", [{}]), (board, "path_overlays", [{}]),
+                        (models["leader"]["pose"], "facing_degrees", 1),
+                        (models["defender"]["pose"]["position"], "x_inches", 38),
+                        (models["guard-1"]["state_context"], "reserve_kind", "strategic"),
+                        (view["battlefield_state"], "removed_model_ids", ["guard-1"]),
+                        (cards["leader"], "wounds_remaining", 2), (cards["guard-9"], "unit_instance_id", HARP),
+                        (cards["defender"], "starting_wounds", 20.0), (ledger_a, "command_points", 0),
+                        (ledger_b, "command_points", 1), (ledger_a, "transactions", []),
+                        (view, "public_stratagem_use_records", [{}]),
+                        (view["public_victory_point_ledgers"][1], "victory_points", 1)):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(meta, data, delta)
+            for meta, data, delta in self.final.values():
+                data["projection"]["model_display_by_id"]["leader"].update(starting_wounds=4, wounds_remaining=4)
+                reseal(meta, data, delta)
+            with self.assertRaisesRegex(SystemExit, "wrong attached starting wounds"):
+                probe.run(args)
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):
