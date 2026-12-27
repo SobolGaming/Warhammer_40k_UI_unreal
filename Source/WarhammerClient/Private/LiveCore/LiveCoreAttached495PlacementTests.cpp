@@ -77,6 +77,65 @@ bool FLiveCoreAttached495PlacementTest::RunTest(const FString&)
         !Documents(false, true, AResult, ABoard) || !Documents(true, true, BResult, BBoard))
     { AddError(TEXT("Could not construct attached player checkpoints.")); return false; }
 
+    // A bare 422 does not prove that Core rejected this particular command.
+    // One explicit replay may initiate one read. Only the original view can reopen editing.
+    const FString Rejection = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+        "error":{"code":"proposal_invalid","message":"Submitted proposal was invalid."}})");
+    for (bool bSameProjection : {false, true})
+    {
+        auto Trial = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
+        Trial->State.Endpoint = TEXT("http://127.0.0.1:19159");
+        Trial->BlockedReplyForTests.Emplace();
+        int32 Writes = 0, Reads = 0;
+        Trial->RequestAttemptForTests = [&](const FString& Verb, const FString&, bool bMutation, bool bAdmin)
+        {
+            TestFalse(TEXT("No admin during recovery"), bAdmin);
+            TestTrue(TEXT("Only player reads and commands"), Verb == (bMutation ? TEXT("POST") : TEXT("GET")));
+            if (bMutation) { ++Writes; }
+            else { ++Reads; }
+        };
+        const auto Respond = [&](int32 Status, const FString& Text)
+        {
+            if (!Trial->State.bBusy || !Trial->BlockedReplyForTests.GetValue())
+            { AddError(TEXT("Missing recovery request.")); return false; }
+            auto Callback = MoveTemp(Trial->BlockedReplyForTests.GetValue());
+            Trial->State.bBusy = false;
+            Trial->State.LastHttpStatus = Status;
+            Callback(Status, Text);
+            return true;
+        };
+        Trial->HandleExistingReply(200, AMeta, TEXT("session-test"));
+        const auto& View = Trial->GetState();
+        if (!Respond(200, AView) || !TestTrue(TEXT("Initial offer for recovery"), View.Deployment.IsSet())) { return false; }
+        const auto Offer = View.Deployment.GetValue();
+        const auto Inputs = ReviewedPoses(Offer);
+        if (!TestTrue(TEXT("Submit once"), Trial->SubmitDeployment(Offer, Inputs) && Trial->PendingCommand)) { return false; }
+        const FString Bytes = Trial->PendingCommand->Body;
+        if (!Respond(422, Rejection) || !TestTrue(TEXT("No automatic retry or handoff"), View.bUnknown &&
+            View.bCanReconcile && !View.Deployment && !Trial->CanBeginPlayerHandoff() && !Trial->CanRefresh() &&
+            Reads == 1 && Writes == 1)) { return false; }
+        Trial->ReconcileUnknown();
+        if (!TestTrue(TEXT("One explicit identical replay"), Writes == 2 && Trial->PendingCommand &&
+            Trial->PendingCommand->Body.Equals(Bytes, ESearchCase::CaseSensitive)) || !Respond(422, Rejection) ||
+            !TestTrue(TEXT("Wait for one authenticated read"), Reads == 2 && Writes == 2 && View.bBusy &&
+            View.bUnknown && !View.bCanReconcile && !View.Deployment)) { return false; }
+        if (!Respond(200, bSameProjection ? AView : ABoard)) { return false; }
+        Trial->ReconcileUnknown();
+        TestTrue(TEXT("No third write and no accepted receipt"), Reads == 2 && Writes == 2 && !View.bCanReconcile &&
+            !View.bLastCommandHasOutcome && View.AcceptedActionCount == 0 && !Trial->SubmitDeployment(Offer, Inputs));
+        if (bSameProjection)
+        {
+            TestTrue(TEXT("Editing requires a new review of the same offer"), !View.bUnknown && View.Deployment &&
+                View.Deployment->Matches(Offer) && View.Deployment->AttachedDelivery != Offer.AttachedDelivery);
+        }
+        else
+        {
+            TestTrue(TEXT("A changed projection stays unresolved"), View.bUnknown && !View.Deployment &&
+                View.Models.IsEmpty() && !Trial->CanRefresh() && !Trial->CanBeginPlayerHandoff());
+        }
+        Trial->Shutdown();
+    }
+
     auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
     const auto& State = Client->GetState();
     int32 Posts = 0;
