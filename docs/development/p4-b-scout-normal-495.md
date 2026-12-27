@@ -260,6 +260,8 @@ Use a fresh Core 49.5.0 host per run. Keep session IDs private. Never paste them
 
 After the final history check, close the package normally, check Attach health in terminal 3 and press Enter in terminal 1 to stop the host. Managed startup is tested separately.
 
+[Automated checks](../plans/evidence/2026-12-27-p4bscoutnormal495-native.json) and [P4-B-NORMAL495-V1 and V2](../plans/evidence/2026-12-27-p4bscoutnormal495-visible.json) passed. Reproduction is optional.
+
 ## P4-B-NORMAL495-V1 — Rejected detour
 
 1. Create one game. As A choose Fixed Assassination and Bring It Down. Hand off through the privacy screen. As B choose Fixed Assassination and Bring It Down. Check both revealed mission pairs. Hand back to A. Wait for HTTP 200 after each submission.

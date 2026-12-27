@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 889, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 890, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -24,10 +24,10 @@ Use the current offer as authority. B’s round-one Scout choice requires two Fi
 Use the [fixed Windows test directory](../development/p4-b-scout-normal-495.md#verified-windows-copy) with a disposable loopback server per run. Keep the same client open through the final stop. A newly attached client may lack the earlier movement history. Reopening does not verify continuation. Only the owner handles Windows Security prompts.
 
 - [x] Pass independent code and requirements reviews, [automated checks and Windows builds](../development/p4-b-scout-normal-495.md#prepare-and-compile), both Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
-- [ ] **P4-B-NORMAL495-V1 — Rejected detour.** [Deploy Scouts first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v1--rejected-detour). Hold the vehicle before Deep Strike. Decline for free, end Shooting and select Normal Move as B. Check both views during editing. Submit the detour once. Check HTTP 422, no accepted movement, fresh authority, then submit the five direct paths. Inspect the board, both histories and the read-only stop.
-- [ ] **P4-B-NORMAL495-V2 — Direct move.** [Deploy Deep Strike first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v2--direct-move). Hold Deep Strike before the vehicle. Repeat the free decline and end Shooting. Hand off during review, check that no path leaks to A, rebuild and submit B’s direct move once. Check both histories, points, positions, reaction and shutdown.
+- [x] **P4-B-NORMAL495-V1 — Rejected detour.** [Deploy Scouts first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v1--rejected-detour). Hold the vehicle before Deep Strike. Decline for free, end Shooting and select Normal Move as B. Check both views during editing. Submit the detour once. Check HTTP 422, no accepted movement, fresh authority, then submit the five direct paths. Inspect the board, both histories and the read-only stop.
+- [x] **P4-B-NORMAL495-V2 — Direct move.** [Deploy Deep Strike first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v2--direct-move). Hold Deep Strike before the vehicle. Repeat the free decline and end Shooting. Hand off during review, check that no path leaks to A, rebuild and submit B’s direct move once. Check both histories, points, positions, reaction and shutdown.
 
-Both packaged checks block this PR. Codex runs one game window at a time for up to 30 minutes each, recording UTC, source, package, results and host shutdown. Screenshots and per-session data stay private. No owner retest is required. Windows x64, both players on Fixed Assassination and Bring It Down, all five Scouts intact in round one. Moving B after combat, Tactical missions for this move, answering the resulting reaction and native Linux verification remain open.
+Both packaged checks passed. Codex runs one game window at a time for up to 30 minutes each, recording UTC, source, package, results and host shutdown. Screenshots and per-session data stay private. No owner retest is required. Windows x64, both players on Fixed Assassination and Bring It Down, all five Scouts intact in round one. Moving B after combat, Tactical missions for this move, answering the resulting reaction and native Linux verification remain open.
 
 ### Checks before parent integration
 
@@ -59,6 +59,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine '857281f1603e48aabd07a1102d83974946b68f7420128b0a780a40abeaee822f') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The versioned copy remains available to restore this build to the fixed slot. The fixed copy can change on the next upgrade. This procedure leaves the firewall settings in place.
+
+[P4-B-NORMAL495-V1 and P4-B-NORMAL495-V2 passed](evidence/2026-12-27-p4bscoutnormal495-visible.json) using Computer Use from 2026-12-27 18:55:23 to 2026-12-27 19:12:39 UTC. Codex launched the Windows x64 copy built from `80ee4af` at checkpoint `c6f6f47` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each Editor setup stopped before A’s first redeployment. The setup helper completed both players’ passes and A’s three stationary choices in the two specified orders. The package opened with B’s free Fire Overwatch decline still available. Both player histories passed verification.
+
+V1 passed. B’s partially entered path disappeared on handoff. A saw the unchanged board and B returned to empty fields. The preview showed a single waypoint at (13, 1) on the first path. Core rejected the detour with HTTP 422 and `movement_distance_exceeded`. The HUD showed the error, zero accepted moves and five empty destinations. On the new proposal, B reviewed and confirmed five direct paths once. Core returned HTTP 200. Both histories and the refreshed player views confirmed a 1.5-inch shift toward negative X and A’s unanswered Fire Overwatch. The inspector showed Scout 001 at (1.5, 3) with facing 180°.
+
+V2 passed. With Deep Strike deployed first, B selected Normal Move after A skipped both shooters. The handoff curtain hid all five reviewed destinations. A saw the original positions with no path preview or confirmation control, and B’s draft was empty on return. After refresh, B rebuilt the five direct paths and confirmed once. Core accepted them with HTTP 200. The inspector showed Scout 005 at (3.8, 4.8) with facing 180°. Both histories confirmed five Scouts moved one inch toward negative X, eight other models stayed in place, one vehicle remained in reserve, all four Fixed cards persisted and each player had 2 CP and 0 VP. Both views showed A’s unanswered Fire Overwatch on B’s turn without commands.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 184 screenshots. No owner retest is required.
 
 ## P5-SCOUT-PARTIAL-END495 — Let A skip Deep Strike after firing one to four Scout rifles
 
