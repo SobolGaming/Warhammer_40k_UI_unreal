@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 889, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 890, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-ATTACHED-PLACE495 — Place a Leader and ten Bodyguards in one deployment
+
+This draft depends on [PR #249](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/249) at `32fb6d36f51f14ace714e57eeca50c7d708e2877`. Branch `codex/p4-attached-place-495` starts there. Merge the parent first and check this branch against main before acceptance. Extend [attached group inspection](../development/p4-attached-view-495.md) for the same December tournament layout 1 on [Core 49.5.0](../development/p10-core495-runtime.md). A local public API experiment on 2026-12-27 UTC confirmed that one placement of the eleven members leads to B choosing the order of effects in the first Command phase. That experiment establishes the boundary. It does not test Unreal.
+
+### Implementation
+
+- [ ] Give only A an editable placement for the ten circular Bodyguards and oval Leader. Label the components, keep the issued order and support individual positions, facings, preview and review. Preserve privacy across refresh and handoff. Retain ordinary placement limits and earlier profiles.
+- [ ] Confirm one complete reviewed placement against the current request. Send the attached rules unit with each physical model and its own unit. Protect against stale or substituted data, duplicate submissions and uncertain responses. Verify the accepted result in both views, including all eleven reviewed poses, the unchanged defender and three physical units. Show B’s first sequencing decision read-only.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/013af44638f8783007982abfda04249f636e0bec/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-place-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and one new disposable Core 49.5.0 host per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, build, source, package, result and shutdown. Keep private logs, receipts and screenshots local. All three checks block this PR. No owner retest is required.
+
+- [ ] Independent code and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, standard setup regressions, live attached placement, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0 pass.
+- [ ] **P4-ATTACHED-PLACE495-V1 — A starts.** [Prepare and launch](../development/p4-attached-place-495.md#open-the-two-test-games). Check incomplete input, refresh, review and edit. Confirm once. Compare both boards, the poses and waiting state. Verify the server record after closing.
+- [ ] **P4-ATTACHED-PLACE495-V2 — B starts.** [Use a second game](../development/p4-attached-place-495.md#open-the-two-test-games). Check B’s wait, hand off, interrupt A’s draft with another handoff and rebuild. Place the group and check both histories, player views, privacy and shutdown.
+
+Leave B’s sequencing decision unanswered. Subsequent battle actions, Harmonic Alignment and native Linux checks remain open.
 
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
