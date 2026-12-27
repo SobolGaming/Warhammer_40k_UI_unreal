@@ -1,12 +1,35 @@
 # Unreal client migration and development plan
 
-**Revision 905, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 906, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-NORMAL495 — Confirm Normal Shooting after declining Draught of Terror
+
+This draft depends on [PR #257](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/257) at `0296023536d075684d751ecd7a139c6482f14544`. Branch `codex/p5-attached-normal-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [the attached shooter selection](../development/p5-attached-shooter-495.md) on the [49.5.0 preview](../development/p10-core495-runtime.md).
+
+### Implementation
+
+- [ ] Let only A confirm the issued Normal Shooting option for the attached group after declining Draught for free. Preserve A’s selection and the current request, option, actor and viewer. Prevent repeated and stale actions. Retain the exact command for reconciliation. Reject an inconsistent receipt or projection.
+- [ ] Check each player’s history through automatic completion without attacks. Require unchanged deployment, 1 CP for A and 2 for B, no reserve or score change. Verify the new Charge window and both physical targets. Leave Warp Surge read-only. After a paid use, identify [the HTTP 409 limitation](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902) and leave Normal Shooting unavailable. Preserve refresh, handoff and standard gameplay.
+
+### Core limitation
+
+On 2026-12-27 UTC, three fresh games on Core `5429e04` returned HTTP 409 with `session_contract_rejected` for the only offered Normal Shooting choice after A paid for Draught of Terror. In two of those games the follow-up reads confirmed identical projections, revisions and cursors with no events for either player. The equivalent free declines with Wreathed in Shadows and Shadow Lord each returned HTTP 200 and led to Warp Surge. Keep paid completion open until a reviewed Core revision passes that case. Preserve the paid selection for inspection. The HUD identifies a known test result without implying the current player submitted a command.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-normal-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths in live games and the existing paid selection stop plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-NORMAL495-V1 — Free decline and Normal Shooting.** [Prepare and launch](../development/p5-attached-normal-495.md#open-the-two-test-games). Start as A. Place the group, choose Strategic Commander first and Wreathed in Shadows, hold still, decline both stratagems, select the attached shooter and confirm Normal Shooting once. Check HTTP 200, A’s unanswered Warp Surge in Charge, no attacks, player privacy, histories and shutdown.
+- [ ] **P5-ATTACHED-NORMAL495-V2 — Inspect the paid stop.** [Repeat with the paid setup](../development/p5-attached-normal-495.md#open-the-two-test-games). Open as B. Choose Shadow Form first and Shadow Lord. Hold, decline Overwatch, pay 1 CP for Draught and select the unit. Verify the known HTTP 409 notice, no Normal Shooting control, no further command, preserved effects, privacy, histories and shutdown.
+
+Windows x64 using the Core 49.5.0 December layout 1 Fixed mission test game. Warp Surge decisions, paid Normal Shooting, early completion, other armies, reopening midgame and native Linux remain open.
 
 ## P5-ATTACHED-SHOOTER495 — Select the attached shooter after either Draught of Terror decision
 
