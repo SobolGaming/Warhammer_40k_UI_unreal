@@ -21057,8 +21057,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
                 !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
-            // Only the authoritative public board and public disclosures cross between players.
-            // Never compare view hashes, event counters, or request aliases across viewers.
+            // Retain only the verified owner's aliases to reject peer collisions.
+            const auto Proposal = Object(P, TEXT("pending_proposal"));
+            if (!String(Proposal, TEXT("source_decision_request_id"), Attached->SelectionRequest) ||
+                !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult))
+            { OutError = TEXT("Missing source aliases for the attached placement."); return false; }
+            // Only the public board and disclosures must agree between players.
             const auto Public = MakeShared<FJsonObject>();
             Public->SetObjectField(TEXT("board"), Authoritative);
             for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices") })
@@ -26144,6 +26148,23 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
     bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
+    if (bVerified && PendingAttached)
+    {
+        for (const auto& Pair : AttachedViews)
+        {
+            const auto& Other = *Pair.Value;
+            const auto& Incoming = *PendingAttached;
+            if (Exact(Other.Viewer, Incoming.Viewer)) { continue; }
+            if (Exact(Incoming.RequestId, Other.RequestId) || Exact(Incoming.Cursor, Other.Cursor) ||
+                Exact(Incoming.SelectionRequest, Other.RequestId) || Exact(Incoming.RequestId, Other.SelectionRequest) ||
+                Exact(Incoming.SelectionRequest, Other.SelectionRequest) || Exact(Incoming.SelectionResult, Other.SelectionResult))
+            {
+                Error = TEXT("The attached placement reused another player's private alias.");
+                bVerified = false;
+                break;
+            }
+        }
+    }
     // A handoff drops the previous viewer's command. Keep both revealed
     // choices consistent across independent authenticated deliveries.
     if (bVerified && !VerifiedOpeningChoices.IsEmpty() &&

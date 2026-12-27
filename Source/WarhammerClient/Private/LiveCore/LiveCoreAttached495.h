@@ -7,13 +7,14 @@ struct FLiveCoreState;
 
 namespace LiveCoreAttached495
 {
-// Kept by the session for one authenticated player. Only the public digest,
-// catalog source, ruleset and game identity can be compared across players.
+// Kept by the session for one authenticated player. Check private aliases
+// only for collisions. A peer's values can never authorize a delivery.
 struct FCheckpoint
 {
     FString SessionId, GameId, Viewer, RequestId;
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
+    FString SelectionRequest, SelectionResult;
     int64 Revision = -1;
 };
 
