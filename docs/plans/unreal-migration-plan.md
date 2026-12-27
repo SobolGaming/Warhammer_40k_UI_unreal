@@ -8,9 +8,9 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
 
-## @phase@ — Let B decline Fire Overwatch after A keeps the attached unit stationary
+## P5-ATTACHED-DECLINE495 — Let B decline Fire Overwatch after A keeps the attached unit stationary
 
-This draft depends on [PR #254](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/254) at `@base@`. Branch `@branch@` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [stationary activation](../development/p4-attached-hold-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). A fresh game on 2026-12-27 showed that declining Overwatch opens A’s Draught of Terror opportunity before any shooter selection. This PR stops there.
+This draft depends on [PR #254](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/254) at `b09716cec04e5d676ed73175a42cc88723f5266f`. Branch `codex/p5-attached-decline-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [stationary activation](../development/p4-attached-hold-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). A fresh game on 2026-12-27 showed that declining Overwatch opens A’s Draught of Terror opportunity before any shooter selection. This PR stops there.
 
 ### Implementation
 
