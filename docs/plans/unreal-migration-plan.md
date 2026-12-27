@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 904, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 905, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-SHOOTER495-V2 — Select after spending.** [Launch a fresh game](../development/p5-attached-shooter-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and Shadow Lord. Hold as A and decline Overwatch as B. Spend 1 CP on Draught, check privacy on handoff, return and select the unit once. Verify the pending Shooting type, paid result, histories and shutdown.
 
 Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Confirming Normal Shooting, ending Shooting early, other armies, reopening midgame and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `f41da8d`](evidence/2026-12-27-p5attachedshooter495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,132 draft checks passed. These covered 1,944 history tests, 147 other Python checks, 39 focused Editor tests and two fresh Editor games. A separate pinned setup check confirmed the roster. Each game recorded one creation and sixteen successful commands. Both player histories confirmed the selected unit, unchanged positions, zero VP and A’s unanswered Normal Shooting choice. A kept 1 CP after declining and spent it on the paid path with both effects resolved. B retained 2 CP. Both servers closed normally. Review of `27e7300` found that a later read could change the paid result. Review of `1b63439` then found that a prior deployment result could reappear as a Shooting result. The repaired reader retains both results per player and checks them against subsequent choices. These checks stop before confirming the Shooting type.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DRAUGHT495 — Let A use Draught of Terror on the attached unit or decline for free
 
