@@ -12,22 +12,23 @@
 // One fresh prepare_attached495.py game per test. Refresh and hand off at
 // each checkpoint. The six form cases stop before unit selection, the two
 // unit cases before A holds and the two hold cases before B's Fire Overwatch
-// response. The decline cases stop at Draught of Terror. Only Pass and Use
-// continue to A's unanswered choice of shooter.
+// response. The decline cases stop at Draught of Terror. Pass and Use stop
+// at A's shooter choice. The two shooter cases leave Normal Shooting unanswered.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
 using Warhammer::LiveCore::FDeploymentDraft;
 using Warhammer::LiveCore::FDeploymentRow;
 constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
-enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use };
+enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter };
 
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
     // The value is the number of player commands expected at this checkpoint.
     enum class EStep : int32
     {
-        Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5, Shooting = 6, Shooter = 7
+        Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5, Shooting = 6, Shooter = 7,
+        ShootingType = 8
     };
 
 public:
@@ -82,6 +83,8 @@ public:
             { return Finish(TEXT("B's view did not advance after the decline.")); }
             if (Step == EStep::Shooter && bA && State.ProjectionRevision <= DraughtRevision)
             { return Finish(TEXT("A's view did not advance after the Draught of Terror choice.")); }
+            if (Step == EStep::ShootingType && bA && State.ProjectionRevision <= ShooterRevision)
+            { return Finish(TEXT("A's view did not advance after selecting the attached shooter.")); }
             // Keep previous buttons across refresh, handoff, handback and
             // acceptance. No retired button may dispatch again.
             if (OldUnit && (OldUnit == State.AttachedUnit || Session->SubmitAttachedUnit(OldUnit) ||
@@ -127,6 +130,17 @@ public:
                 DraughtRequestId = State.RequestId;
                 OldDraught = State.AttachedDraught;
             }
+            if (!ShooterRetired(State))
+            { return Finish(TEXT("A stale shooter selection was still available.")); }
+            if (State.AttachedShooter)
+            {
+                if (Exact(State.RequestId, UnitRequestId) || Exact(State.RequestId, HoldRequestId) ||
+                    Exact(State.RequestId, DraughtRequestId) || (OldShooter && (!Exact(ShooterRequestId, State.RequestId) ||
+                        (bRefreshed && OldShooter->ProjectionVersion == State.ProjectionVersion))))
+                { return Finish(TEXT("Expected a fresh delivery of A's same shooter request.")); }
+                ShooterRequestId = State.RequestId;
+                OldShooter = State.AttachedShooter;
+            }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
                 Session->SubmitAttachedForm(OldForms, 0)))
@@ -159,11 +173,11 @@ public:
         // Pass from A's refreshed view. For Use, go directly from A to B and
         // back to A so a repeated local version cannot revive the first offer.
         const bool bDraught = Step == EStep::Shooting && AfterForm >= EAfterForm::Pass;
-        if (!bRefreshed && !(bDraught && bA && AfterForm == EAfterForm::Use))
+        if (!bRefreshed && !(bDraught && bA && UsesDraught()))
         {
             bRefreshed = true;
             Session->Refresh();
-            if (!State.bBusy || !NoControls(State) || !DraughtRetired(State) || !DraftCleared() ||
+            if (!State.bBusy || !NoControls(State) || !DraughtRetired(State) || !ShooterRetired(State) || !DraftCleared() ||
                 State.bHasPublicArmyRosters || !State.Models.IsEmpty())
             { return Finish(TEXT("Refresh retained the previous view or controls.")); }
             return false;
@@ -242,7 +256,7 @@ public:
                 const auto Current = State.AttachedDraught;
                 if (!bA || !Current || Requests.Posts != 6)
                 { return Finish(TEXT("Expected A's current Draught of Terror offer.")); }
-                const auto Choice = AfterForm == EAfterForm::Pass ? ELiveCoreDraughtChoice::Pass : ELiveCoreDraughtChoice::Use;
+                const auto Choice = UsesDraught() ? ELiveCoreDraughtChoice::Use : ELiveCoreDraughtChoice::Pass;
                 DraughtRevision = State.ProjectionRevision;
                 BeginStep(EStep::Shooter);
                 if (!Session->SubmitAttachedDraught(Current, Choice) || !State.bBusy || !NoControls(State) ||
@@ -250,11 +264,30 @@ public:
                 { return Finish(TEXT("Expected exactly one Draught of Terror choice and no further controls.")); }
                 return false;
             }
+            if (Step == EStep::Shooter && AfterForm >= EAfterForm::PassShooter)
+            {
+                const auto Current = State.AttachedShooter;
+                if (!bA || !Current || Requests.Posts != 7)
+                { return Finish(TEXT("Expected A's current attached shooter after handoff and refresh.")); }
+                ShooterRevision = State.ProjectionRevision;
+                BeginStep(EStep::ShootingType);
+                if (!Session->SubmitAttachedShooter(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->CanBeginPlayerHandoff() || Session->CanRefresh() || !ShooterRetired(State) || Requests.Posts != 8)
+                { return Finish(TEXT("Expected exactly one attached shooter selection and no further controls.")); }
+                return false;
+            }
+            if (Step == EStep::ShootingType)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedShooter495 PASS posts=8 http=200 models=12 units=3 views=2 cp=%d,2 first=%s form=%d choice=%s type_a=unanswered"),
+                    State.PublicPoints->CommandA, Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"),
+                    Form, UsesDraught() ? TEXT("use") : TEXT("pass")));
+                return Finish(nullptr);
+            }
             if (Step == EStep::Shooter)
             {
                 Test->AddInfo(FString::Printf(TEXT("AttachedDraught495 PASS posts=7 http=200 models=12 units=3 views=2 cp=%d,2 first=%s form=%d choice=%s shooter_a=unanswered"),
                     State.PublicPoints->CommandA, Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"),
-                    Form, AfterForm == EAfterForm::Pass ? TEXT("pass") : TEXT("use")));
+                    Form, UsesDraught() ? TEXT("use") : TEXT("pass")));
                 return Finish(nullptr);
             }
             if (Step == EStep::Shooting)
@@ -295,7 +328,7 @@ public:
         }
         bRefreshed = false;
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls(State) || !DraughtRetired(State) ||
-            !DraftCleared() ||
+            !ShooterRetired(State) || !DraftCleared() ||
             !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
             State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
             State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
@@ -308,10 +341,15 @@ public:
 
 private:
     // The submitting viewer sees the result first. A places, selects and holds
-    // the unit, then answers Draught. B chooses the order, form and decline.
+    // the unit, answers Draught and selects the shooter. B chooses the order, form and decline.
     bool StartsWithA() const
     {
         return Step != EStep::Form && Step != EStep::Unit && Step != EStep::Shooting;
+    }
+
+    bool UsesDraught() const
+    {
+        return AfterForm == EAfterForm::Use || AfterForm == EAfterForm::UseShooter;
     }
 
     void BeginStep(EStep Next)
@@ -335,7 +373,7 @@ private:
     {
         return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms &&
             !State.AttachedUnit && !State.AttachedHold && !State.AttachedDecline && !State.AttachedDraught &&
-            State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
+            !State.AttachedShooter && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
     }
 
     bool DraughtRetired(const FLiveCoreState& State) const
@@ -344,6 +382,12 @@ private:
             !Session->SubmitAttachedDraught(OldDraught, ELiveCoreDraughtChoice::Pass) &&
             !Session->SubmitAttachedDraught(OldDraught, ELiveCoreDraughtChoice::Use) &&
             Requests.Posts == int32(Step));
+    }
+
+    bool ShooterRetired(const FLiveCoreState& State) const
+    {
+        return !OldShooter || (OldShooter != State.AttachedShooter &&
+            !Session->SubmitAttachedShooter(OldShooter) && Requests.Posts == int32(Step));
     }
 
     bool DraftCleared() const
@@ -366,7 +410,7 @@ private:
     static bool Editor(const FLiveCoreState& State)
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
-            State.AttachedDraught || State.AttachedDecline || State.AttachedHold || State.AttachedUnit ||
+            State.AttachedShooter || State.AttachedDraught || State.AttachedDecline || State.AttachedHold || State.AttachedUnit ||
             State.AttachedForms || State.AttachedOrder ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
@@ -435,9 +479,18 @@ private:
 
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
-        const bool bActorA = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Shooting;
-        if (Step == EStep::Shooter || bA != bActorA) { return NoControls(State); }
+        const bool bActorA = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Shooting || Step == EStep::Shooter;
+        if (Step == EStep::ShootingType || bA != bActorA) { return NoControls(State); }
         if (State.Deployment || State.AttachedDeployment || State.RequestId.IsEmpty()) { return false; }
+        if (Step == EStep::Shooter)
+        {
+            const auto& Shooter = State.AttachedShooter;
+            return !State.AttachedOrder && !State.AttachedForms && !State.AttachedUnit && !State.AttachedHold &&
+                !State.AttachedDecline && !State.AttachedDraught && Shooter &&
+                Shooter->ProjectionVersion == State.ProjectionVersion && Exact(Shooter->UnitId, AttachedUnitId) &&
+                Exact(State.RequestType, TEXT("select_shooting_unit"));
+        }
+        if (State.AttachedShooter) { return false; }
         if (Step == EStep::Shooting)
         {
             const auto& Offer = State.AttachedDraught;
@@ -508,6 +561,9 @@ private:
         case EStep::Shooter:
             return State.DecisionPresentation == Presentation::AttachedShootingUnit && Prompt->Title &&
                 Exact(Prompt->Title, TEXT("Shooting")) && Detail.Contains(TEXT("Player A")) && Detail.Contains(TEXT("attached unit"));
+        case EStep::ShootingType:
+            return State.DecisionPresentation == Presentation::AttachedShootingType && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Shooting")) && Detail.Contains(TEXT("Player A")) && Detail.Contains(TEXT("Normal Shooting"));
         case EStep::Overwatch:
         case EStep::Shooting:
         {
@@ -528,7 +584,7 @@ private:
     bool Placed(const FLiveCoreState& State, bool bA) const
     {
         const bool bAfterCommand = Step >= EStep::Unit;
-        const int32 ExpectedA = bAfterCommand && !(Step == EStep::Shooter && AfterForm == EAfterForm::Use) ? 1 : 0;
+        const int32 ExpectedA = bAfterCommand && !(Step >= EStep::Shooter && UsesDraught()) ? 1 : 0;
         const int32 ExpectedB = bAfterCommand ? 2 : Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
         const TCHAR* Phase = Step >= EStep::Shooting ? TEXT("battle / shooting") :
             bAfterCommand ? TEXT("battle / movement") : TEXT("battle / command");
@@ -571,11 +627,12 @@ private:
     int32 Form;
     EAfterForm AfterForm;
     EStep Step = EStep::Deployment;
-    FString AttachedUnitId, UnitRequestId, HoldRequestId, DeclineRequestId, DraughtRequestId;
+    FString AttachedUnitId, UnitRequestId, HoldRequestId, DeclineRequestId, DraughtRequestId, ShooterRequestId;
     TSharedPtr<const FLiveCoreAttachedUnit> OldUnit;
     TSharedPtr<const FLiveCoreAttachedHold> OldHold;
     TSharedPtr<const FLiveCoreAttachedDecline> OldDecline;
     TSharedPtr<const FLiveCoreAttachedDraught> OldDraught;
+    TSharedPtr<const FLiveCoreAttachedShooter> OldShooter;
     TSharedPtr<const FLiveCoreAttachedForms> OldForms;
     TSharedPtr<const FLiveCoreAttachedOrder> BeforeRefresh;
     FLiveCoreSnap494TestAccess Requests;
@@ -586,6 +643,7 @@ private:
     TSharedPtr<FLiveCoreSession> Session;
     int64 DeclineRevision = -1;
     int64 DraughtRevision = -1;
+    int64 ShooterRevision = -1;
     int64 Revisions[2] = {-1, -1};
     int32 Visit = 0;
     bool bRefreshed = false;
@@ -738,5 +796,21 @@ bool FLiveCoreAttachedShadowLordUse495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
         AttachedDeploymentIntegration::EAfterForm::Use);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedPassShooter495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedPassShooter495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedPassShooter495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0,
+        AttachedDeploymentIntegration::EAfterForm::PassShooter);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordUseShooter495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordUseShooter495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordUseShooter495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
+        AttachedDeploymentIntegration::EAfterForm::UseShooter);
 }
 #endif

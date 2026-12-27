@@ -17,6 +17,8 @@ check B's free decline and stop at A's unanswered Draught of Terror.
 --verify-commanderwreathedpass checks A's free decline of Draught of Terror.
 --verify-shadowlorduse checks A's 1 CP use on the attached unit and both effects.
 Both stop at A's unanswered Shooting unit selection.
+Append shooter to either of those modes to check A's attached shooter
+selection and stop at the unanswered Normal Shooting option.
 """
 
 import hashlib
@@ -65,8 +67,9 @@ MOVE = "select_movement_unit"
 ACTION = "select_movement_action"
 STRATAGEM = "use_stratagem"
 SHOOTING = "select_shooting_unit"
+SHOOTING_TYPE = "select_shooting_type"
 DRAUGHT_DEFINITION_HASH = "2c518c24bf40be3d875266a39f8aa4a3c139f9a06e7cf0b75939f8a11fa59d6c"
-BATTLE_CHOICES = (ORDER, FORM, MOVE, ACTION, p4.REACTION, STRATAGEM, SHOOTING)
+BATTLE_CHOICES = (ORDER, FORM, MOVE, ACTION, p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE)
 COMMANDER = "faction-app:chaos-daemons:datasheet:belakor:strategic-commander"
 BELAKOR_RULE = "gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:"
 SHADOW = BELAKOR_RULE + "6"
@@ -81,6 +84,7 @@ DECLINE_MODES = {mode + "decline": mode for mode in UNIT_MODES.values()}
 PASS_DRAUGHT = "--verify-commanderwreathedpass"
 USE_DRAUGHT = "--verify-shadowlorduse"
 DRAUGHT_MODES = {PASS_DRAUGHT: VERIFY_COMMANDER + "wreathed", USE_DRAUGHT: VERIFY_SHADOW + "lord"}
+SHOOTER_MODES = {mode + "shooter": mode for mode in DRAUGHT_MODES}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -548,6 +552,8 @@ DRAUGHT_EVENTS = {
     USE_DRAUGHT: ("decision_recorded", "command_points_spent", "stratagem_used", "rule_execution_target_bound",
                   "rule_execution_effect_applied", "rule_execution_effect_applied", "decision_requested"),
 }
+SHOOTER_EVENTS = ("decision_recorded", "shooting_unit_selected", "decision_requested",
+                  "shooting_type_selection_requested")
 
 
 def scoring_checkpoint(ctx, event, control):
@@ -560,7 +566,7 @@ def scoring_checkpoint(ctx, event, control):
             and type(checkpoint["battle_round"]) is int, "wrong private scoring checkpoint")
 
 
-def placement_history(ctx, viewer, old, meta, order, form, mode):
+def placement_history(ctx, viewer, old, meta, order, form, mode, *, shooter):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
@@ -580,6 +586,8 @@ def placement_history(ctx, viewer, old, meta, order, form, mode):
             expected_types += DECLINE_EVENTS
         if mode in DRAUGHT_MODES:
             expected_types += DRAUGHT_EVENTS[mode]
+            if shooter:
+                expected_types += SHOOTER_EVENTS
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
     events = delta["events"]
@@ -1088,21 +1096,64 @@ def recorded_draught(view, issued, history, mode, alias):
     return request, spend
 
 
+def recorded_shooter(issued, history, alias):
+    record, selected, request, notice = history
+    require(set(record) == {"record_id", "request", "result"}, "wrong shooter record")
+    # recorded_draught pinned both options, including their order. Only the attached unit may be chosen.
+    option, _ = issued["options"]
+    result = recorded_choice(record, issued, option, "wrong attached shooter answer")
+    alias(record["record_id"], "record")
+    alias(result["result_id"], "result")
+    unit = dict(issued["payload"], unit_instance_id=ATTACHED)
+    effect = dict(unit, request_id=issued["request_id"], result_id=result["result_id"],
+                  phase_body_status="unit_selected")
+    require(digest(selected) == digest(effect), "wrong attached shooter selection")
+
+    # Both copies of the option and its notice must refer to this viewer's selection.
+    key = request["request_id"]
+    alias(key, "request")
+    source = dict(unit, source_decision_request_id=issued["request_id"], source_decision_result_id=result["result_id"])
+    offer = dict(source, legal_shooting_types=["normal"])
+    normal = dict(option_id="normal", label="Normal Shooting",
+                  payload=dict(source, submission_kind=SHOOTING_TYPE, shooting_type="normal"))
+    expected = dict(actor_id=A, decision_type=SHOOTING_TYPE, request_id=key, options=[normal], payload=offer)
+    require(digest(request) == digest(expected) and digest(notice) == digest(dict(offer, request_id=key)),
+            "wrong attached Normal Shooting request")
+    return request
+
+
+def intact_wounds(ctx, view):
+    cards = view["model_display_by_id"]
+    require(set(cards) == set.union(*ctx.members.values()), "wrong attached model cards")
+    wounds = {}
+    for unit, members in ctx.members.items():
+        for model in members:
+            card = cards[model]
+            start, left = card["starting_wounds"], card["wounds_remaining"]
+            require(fields(card, dict(model_instance_id=model, unit_instance_id=unit, visible_status="visible"))
+                    and type(start) is type(left) is int and start == left and left > 0, "expected intact models")
+            wounds[model] = left
+    return wounds
+
+
 def unanswered(view, issued):
     req = view["pending_decision"]
     ui = req["interaction"]
     battlefield = view["battlefield_view"]["interaction"]
-    if issued["decision_type"] in (p4.REACTION, STRATAGEM, SHOOTING):
-        reaction = issued["decision_type"] == p4.REACTION
-        shooting = issued["decision_type"] == SHOOTING
+    family = issued["decision_type"]
+    if family in (p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE):
+        reaction = family == p4.REACTION
+        shooting = family in (SHOOTING, SHOOTING_TYPE)
         proposal = issued["payload"]["proposal_request"] if reaction else None
         ids = [o["option_id"] for o in issued["options"]]
-        opportunity = issued["decision_type"] == STRATAGEM
-        p4.fixed_interaction(ui, [], ids, reaction, followup=STRATAGEM if opportunity else None)
-        refs = [] if opportunity else [dict(reference_kind="decision_option", reference_id=key) for key in ids]
-        expected = dict(request_id=issued["request_id"], selected_or_acting_entity_ids=[],
+        selected = [ATTACHED] if family == SHOOTING_TYPE else []
+        p4.fixed_interaction(ui, selected, ids, reaction, followup=STRATAGEM if family == STRATAGEM else None)
+        refs = ([dict(reference_kind="decision_option", reference_id=key) for key in ids]
+                if family in (p4.REACTION, SHOOTING) else [])
+        expected = dict(request_id=issued["request_id"], selected_or_acting_entity_ids=selected,
                         legal_candidate_refs=refs, measurement_overlays=[], path_overlays=[])
-        name = "Fire Overwatch" if reaction else "Draught of Terror" if opportunity else "Shooting unit selection"
+        name = {p4.REACTION: "Fire Overwatch", STRATAGEM: "Draught of Terror", SHOOTING: "Shooting unit selection",
+                SHOOTING_TYPE: "Shooting type selection"}[family]
         require(digest(req) == digest(dict(issued, schema_version="decision-request-view-v6-viewer-identities",
                                            is_parameterized=reaction, interaction=ui))
                 and digest(view["pending_proposal"]) == digest(proposal)
@@ -1143,9 +1194,11 @@ def unanswered(view, issued):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     public, aliases = [], []
+    shooter = mode in SHOOTER_MODES
+    mode = SHOOTER_MODES.get(mode, mode)
     order_mode, form = FORM_MODES.get(POST_FORM_MODES.get(mode, mode), (mode, None))
     if mode in DRAUGHT_MODES:
-        actor, family = A, SHOOTING
+        actor, family = A, SHOOTING_TYPE if shooter else SHOOTING
     elif mode in DECLINE_MODES:
         actor, family = A, STRATAGEM
     elif mode in HOLD_MODES:
@@ -1157,7 +1210,7 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
         meta, view = pending(ctx, viewer, actor, family)
-        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, mode)
+        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, mode, shooter=shooter)
         start = len(PLACEMENT_EVENTS)
         end = start + len(ORDER_EVENTS[order_mode])
         placement, sequencing_events = history[:start], history[start:end]
@@ -1169,12 +1222,14 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        phase = "shooting" if family in (STRATAGEM, SHOOTING) else "movement" if form else "command"
+        phase = "shooting" if family in (STRATAGEM, SHOOTING, SHOOTING_TYPE) else "movement" if form else "command"
         attached = recorded_placement(ctx, view, placement, phase)
         order = sequencing(ctx, placement)
         proposal = issued["payload"]["proposal_request"]
         public.append(dict(placements=attached, participants=order["payload"]["participants"],
                            models=view["battlefield_view"]["authoritative"]["models_by_id"]))
+        if shooter:
+            public[-1]["wounds"] = intact_wounds(ctx, view)
         local = [old["cursor"], meta["event_cursor"], issued["request_id"],
                  proposal["source_decision_request_id"], proposal["source_decision_result_id"],
                  record["record_id"], record["result"]["result_id"], order["request_id"],
@@ -1206,7 +1261,7 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
         if mode in POST_FORM_MODES:
             unit_end = command_end + len(UNIT_EVENTS)
             current = recorded_unit(current, history[command_end:unit_end], local)
-        if family in (p4.REACTION, STRATAGEM, SHOOTING):
+        if family in (p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE):
             hold_end = unit_end + len(HOLD_EVENTS)
             current, movement_end = recorded_hold(ctx, current, history[unit_end:hold_end], alias)
             if family == p4.REACTION:
@@ -1215,8 +1270,11 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                 # after_overwatch registers B's issued request along with its one answer.
                 decline_end = hold_end + len(DECLINE_EVENTS)
                 current = recorded_decline(view, current, movement_end, command[-3], history[hold_end:decline_end], alias)
-                if family == SHOOTING:
-                    current, spend = recorded_draught(view, current, history[decline_end:], mode, alias)
+                if mode in DRAUGHT_MODES:
+                    draught_end = decline_end + len(DRAUGHT_EVENTS[mode])
+                    current, spend = recorded_draught(view, current, history[decline_end:draught_end], mode, alias)
+                    if shooter:
+                        current = recorded_shooter(current, history[draught_end:], alias)
         command_points(view, gains, command, spend)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
@@ -1273,7 +1331,8 @@ def receipt(path, mode):
 
 
 def main(argv):
-    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *POST_FORM_MODES)),
+    modes = (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES)
+    require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
         mode, name = argv
@@ -1291,15 +1350,18 @@ def main(argv):
     if argv and mode != FRESH:
         saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        if mode in FORM_MODES or mode in POST_FORM_MODES:
+        if mode in FORM_MODES or mode in POST_FORM_MODES or mode in SHOOTER_MODES:
             verify_placement(ctx, saved, mode)
+            shooter = mode in SHOOTER_MODES
+            mode = SHOOTER_MODES.get(mode, mode)
             order, source = FORM_MODES[POST_FORM_MODES.get(mode, mode)]
             first = "Strategic Commander" if order == VERIFY_COMMANDER else "Shadow Form"
             if mode in DRAUGHT_MODES:
                 answer = ("using Draught of Terror on the attached unit for 1 CP with two resolved effects"
                           if mode == USE_DRAUGHT else "declining Draught of Terror for free")
-                stop = (f"B declining Fire Overwatch once for free, A {answer} "
-                        "and A's unanswered Shooting unit selection")
+                choice = ("A selecting the attached shooter once and leaving Normal Shooting unanswered"
+                          if shooter else "A's unanswered Shooting unit selection")
+                stop = f"B declining Fire Overwatch once for free, A {answer} and {choice}"
             elif mode in DECLINE_MODES:
                 stop = ("A's attached Remain Stationary action with no reserves, B declining Fire Overwatch "
                         "once for free and A's unanswered Draught of Terror in Shooting")

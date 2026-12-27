@@ -43,6 +43,7 @@ HOLD_CASES = {"--verify-commanderwreathedhold": (True, WREATHED), "--verify-shad
 DECLINE_CASES = {"--verify-commanderwreatheddecline": (True, WREATHED), "--verify-shadowlorddecline": (False, LORD)}
 FREE, PAID = "--verify-commanderwreathedpass", "--verify-shadowlorduse"
 DRAUGHT_CASES = {FREE: (True, WREATHED, False), PAID: (False, LORD, True)}
+SHOOTER_CASES = {mode + "shooter": mode for mode in DRAUGHT_CASES}
 SYNTHETIC_RULE = dict(rule_id="synthetic-rule", source_id="synthetic-rule", ir_hash="b" * 64, clauses=[
     dict(clause_id="binding", target=dict(kind="friendly_unit"), effects=[]),
     dict(clause_id="first", source_span=dict(start=1), conditions=[], target=None,
@@ -724,6 +725,45 @@ def shooting_frame(viewer, before, commander, form, paid):
                              may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
     refs = [dict(reference_kind="decision_option", reference_id=o["option_id"]) for o in options]
     view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=refs)
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def shooter_frame(viewer, before, commander, form, paid):
+    meta, data, delta = shooting_frame(viewer, before, commander, form, paid)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 2400 if viewer == A else 2600
+    result = dict(actor_id=A, request_id=issued["request_id"], decision_type="select_shooting_unit",
+                  result_id=f"view-result-{ref:064x}", selected_option_id=probe.ATTACHED,
+                  payload=dict(unit_instance_id=probe.ATTACHED))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    unit = dict(game_id=FIXTURE.game, active_player_id=A, phase="shooting", battle_round=1,
+                unit_instance_id=probe.ATTACHED)
+    selected = dict(unit, request_id=issued["request_id"], result_id=result["result_id"],
+                    phase_body_status="unit_selected")
+    key = f"view-request-{ref:064x}"
+    source = dict(unit, source_decision_request_id=issued["request_id"], source_decision_result_id=result["result_id"])
+    normal = dict(option_id="normal", label="Normal Shooting",
+                  payload=dict(source, submission_kind="select_shooting_type", shooting_type="normal"))
+    offer = dict(source, legal_shooting_types=["normal"])
+    request = dict(actor_id=A, decision_type="select_shooting_type", request_id=key, payload=offer, options=[normal])
+    sequence = [("decision_recorded", record), ("shooting_unit_selected", selected),
+                ("decision_requested", deepcopy(request)),
+                ("shooting_type_selection_requested", deepcopy(dict(offer, request_id=key)))]
+    meta["lifecycle_status"].update(pending_request_id=key, decision_type="select_shooting_type")
+    pending = view["pending_decision"] = finite_request(request, "finite_option_list", "selected_option", 1)
+    ui = pending["interaction"]
+    ui.update(selected_entity_ids=[probe.ATTACHED], display_hints=dict(confirm_label="Confirm Option", decline_label=None))
+    ui["submission_variants"][0]["display_label"] = "Confirm Option"
+    ui["constraints"].update(entity_kinds=[], placement_kinds=[], maximum_distance_in=None,
+                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
+                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
+    view["battlefield_view"]["interaction"].update(request_id=key, selected_or_acting_entity_ids=[probe.ATTACHED],
+                                                   legal_candidate_refs=[])
+    view["model_display_by_id"] = {
+        model: dict(model_instance_id=model, unit_instance_id=unit, visible_status="visible",
+                    starting_wounds=2, wounds_remaining=2)
+        for unit, members in MEMBERS.items() for model in members}
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -2265,6 +2305,177 @@ class Attached495(unittest.TestCase):
                         reseal(meta, data, delta)
                         with self.assertRaises(SystemExit):
                             probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def shooter(self, mode):
+        route = DRAUGHT_CASES[SHOOTER_CASES[mode]]
+        self.final = {p: shooter_frame(p, self.after[p], *route) for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_shooter_verification_reads_only_two_histories_and_keeps_both_earlier_stops(self):
+        self.decline_setup()
+        saved = self.path.read_bytes()
+        for invalid in (FREE + "-shooter", PAID + "shooters", "--verify-commanderwreatheduseshooter",
+                        "--verify-shadowlordpassshooter", "--verify-shadowlordshooter"):
+            with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertEqual(self.reads, [])
+        for mode, earlier in SHOOTER_CASES.items():
+            probe.run(self.shooting(earlier))
+            with self.assertRaises(SystemExit):
+                probe.run([mode, str(self.path)])
+            args = self.shooter(mode)
+            self.reads.clear()
+            start = self.output.tell()
+            probe.run(args)
+            self.assertEqual(self.reads, [
+                (p, f"/sessions/{SESSION}" + suffix) for p in (A, B)
+                for suffix in ("", "/projection", f"/events?cursor={self.after[p][0]['event_cursor']}&limit=500")])
+            self.assertEqual(self.path.read_bytes(), saved)
+            output = self.output.getvalue()[start:]
+            for expected in ("selecting the attached shooter once", "leaving Normal Shooting unanswered",
+                             "two resolved effects" if earlier == PAID else "declining Draught of Terror for free",
+                             "A at 0 CP" if earlier == PAID else "A at 1 CP", "B at 2 CP", "twelve unchanged poses"):
+                self.assertIn(expected, output)
+            for other in (*DRAUGHT_CASES, *SHOOTER_CASES):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+        for private in (SESSION, FIXTURE.game, "private-", "synthetic-", "view-", probe.ATTACHED):
+            self.assertNotIn(private, self.output.getvalue())
+        self.post.assert_not_called()
+
+    def test_shooter_requires_one_issued_attached_answer_and_exact_event_order(self):
+        self.decline_setup()
+        for mode in SHOOTER_CASES:
+            args = self.shooter(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                events = delta["events"]
+                record, selected, request, notice = [e["payload"] for e in events[-4:]]
+                result = record["result"]
+                complete = record["request"]["options"][1]
+                with (patch.dict(result, selected_option_id=complete["option_id"], payload=complete["payload"]),
+                      self.assertRaisesRegex(SystemExit, "wrong attached shooter answer")):
+                    probe.run(args)
+                for obj, key, value in (
+                        (record, "record_id", "invalid"), (record, "extra", True), (record["request"], "options", []),
+                        (result, "result_id", "invalid"), (result, "actor_id", B), (result, "selected_option_id", HARP),
+                        (result, "request_id", request["request_id"]), (result["payload"], "unit_instance_id", CLAWS),
+                        (selected, "unit_instance_id", ENEMY), (selected, "request_id", request["request_id"]),
+                        (selected, "result_id", "foreign"), (selected, "phase_body_status", "shooting_phase_complete"),
+                        (selected, "battle_round", True), (selected, "active_player_id", B),
+                        (notice, "request_id", result["request_id"]), (notice, "legal_shooting_types", []),
+                        (notice, "source_decision_request_id", request["request_id"]),
+                        (events[-3], "event_type", "shooting_phase_completion_declared"),
+                        (events[-1], "event_type", "decision_recorded"), (delta, "events", events[:-1])):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                for kind in ("decision_recorded", "movement_activation_completed", "shooting_type_selected"):
+                    changed = append_events(p, *deepcopy((meta, data, delta)), [(kind, {})], 3000)
+                    with (self.subTest(mode=mode, p=p, kind=kind), patch.dict(self.final, {p: changed}),
+                          self.assertRaisesRegex(SystemExit, "unexpected placement history")):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_shooter_rejects_shared_and_reused_aliases_even_if_all_copies_agree(self):
+        self.decline_setup()
+        for mode, earlier in SHOOTER_CASES.items():
+            args = self.shooter(mode)
+
+            def aliases(viewer, index):
+                record = self.final[viewer][2]["events"][index]["payload"]
+                return record["record_id"], record["result"]["result_id"], record["request"]["request_id"]
+
+            for p, other in ((A, B), (B, A)):
+                before = aliases(p, -11 if earlier == PAID else -7)
+                local = aliases(p, -4)
+                current = self.final[p][0]["lifecycle_status"]["pending_request_id"]
+                crossed = self.final[other][0]["lifecycle_status"]["pending_request_id"]
+                for old, reused, shared in zip((*local, current), (*before, local[2]),
+                                               (*aliases(other, -4), crossed), strict=True):
+                    for value, reason in ((reused, "reused player alias"), (shared, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_shooter_pins_normal_to_each_viewers_own_selection_across_the_offer_option_and_notice(self):
+        self.decline_setup()
+        for mode in SHOOTER_CASES:
+            args = self.shooter(mode)
+            for p, other in ((A, B), (B, A)):
+                meta, data, delta = self.final[p]
+                req = data["projection"]["pending_decision"]
+                offer = req["payload"]
+                normal, = req["options"]
+                foreign = self.final[other][1]["projection"]["pending_decision"]["payload"]
+                for key, value in (
+                        ("source_decision_request_id", foreign["source_decision_request_id"]),
+                        ("source_decision_result_id", foreign["source_decision_result_id"]),
+                        ("unit_instance_id", CLAWS), ("battle_round", 1.0), ("active_player_id", B),
+                        ("phase", "movement")):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(offer, {key: value}),
+                          patch.dict(normal["payload"], {key: value}),
+                          patch.dict(delta["events"][-2], payload=deepcopy(probe.reader.decision(req))),
+                          patch.dict(delta["events"][-1]["payload"], {key: value})):
+                        reseal(meta, data, delta)
+                        with self.assertRaisesRegex(SystemExit, "wrong attached Normal Shooting request"):
+                            probe.run(args)
+                for obj, key, value in (
+                        (offer, "legal_shooting_types", ["normal", "assault"]), (req, "options", [normal, normal]),
+                        (normal, "option_id", "assault"), (normal, "label", "other"),
+                        (normal["payload"], "submission_kind", "select_shooting_unit"),
+                        (normal["payload"], "source_decision_result_id", foreign["source_decision_result_id"]),
+                        (normal["payload"], "shooting_type", "assault")):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          patch.dict(delta["events"][-2], payload=deepcopy(probe.reader.decision(req)))):
+                        reseal(meta, data, delta)
+                        with self.assertRaisesRegex(SystemExit, "wrong attached Normal Shooting request"):
+                            probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_shooter_stops_at_the_unanswered_type_with_intact_models_and_draught_ledgers(self):
+        self.decline_setup()
+        for mode, earlier in SHOOTER_CASES.items():
+            args = self.shooter(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                req = view["pending_decision"]
+                ui = req["interaction"]
+                board = view["battlefield_view"]["interaction"]
+                models = view["battlefield_view"]["authoritative"]["models_by_id"]
+                cards = view["model_display_by_id"]
+                ledger = view["public_command_point_ledgers"][0]
+                for obj, key, value in (
+                        (meta["lifecycle_status"], "actor_id", B), (req, "actor_id", B), (req, "is_parameterized", True),
+                        (req, "options", []), (view, "pending_proposal", {}), (view, "nested_interaction_requests", [{}]),
+                        (ui, "interaction_kind", "entity_selection"), (ui, "selected_entity_ids", [CLAWS]),
+                        (ui["constraints"], "candidate_option_ids", []), (ui["constraints"], "minimum_selections", True),
+                        (board, "request_id", "other"), (board, "selected_or_acting_entity_ids", []),
+                        (board, "legal_candidate_refs", [dict(reference_kind="decision_option", reference_id="normal")]),
+                        (board, "path_overlays", [{}]), (models["leader"]["pose"], "facing_degrees", 1),
+                        (models["defender"]["pose"]["position"], "x_inches", 38),
+                        (models["guard-1"], "rules_unit_instance_id", CLAWS),
+                        (view["battlefield_state"], "removed_model_ids", ["guard-1"]),
+                        (cards["leader"], "unit_instance_id", CLAWS), (cards["guard-9"], "wounds_remaining", 1),
+                        (cards["defender"], "starting_wounds", 2.0), (ledger, "transactions", []),
+                        (ledger, "command_points", 1 if earlier == PAID else 0),
+                        (view, "public_stratagem_use_records", [] if earlier == PAID else [{}]),
+                        (view["public_victory_point_ledgers"][0], "victory_points", 1)):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                with patch.dict(cards["guard-1"], starting_wounds=3, wounds_remaining=3):
+                    reseal(meta, data, delta)
+                    with self.assertRaisesRegex(SystemExit, "inconsistent player histories"):
+                        probe.run(args)
                 reseal(meta, data, delta)
         self.post.assert_not_called()
 
