@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 898, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 899, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P4-ATTACHED-HOLD495-V2 — Hand off before holding.** [Launch a fresh game](../development/p4-attached-hold-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hand off from A to B and back after selection. Verify privacy, one stationary activation, both histories and normal shutdown.
 
 Leave B’s Fire Overwatch unanswered. Resolving the reaction, moving models, cold reopen, other armies and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `9222bfe`](evidence/2026-12-27-p4attachedhold495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The 1,925 history checks and 147 other Python checks passed. The Editor build and 34 focused cases passed. In two live Editor games, A chose Remain Stationary on the attached unit. Both histories confirmed all twelve positions, 1 CP for A, 2 CP for B, no reserve or score change and B’s unanswered Fire Overwatch offer. These 2,108 checks cover the draft.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-ATTACHED-UNIT495 — Let A select the Leader and Bodyguards as one unit for Movement
 
