@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 886, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 887, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](#windows-playtest-slot) for every packaged test.
 - [ ] **P5-RETURN-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-return-hold-495.md#p5-return-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Follow the same attack and reaction sequence. Pass to A during B’s Hold fire review. Check privacy, return to B, rebuild and confirm once. Verify the same stop and both histories.
 
 Both checks block this PR. Codex uses fresh Windows x64 games, one window at a time for up to 45 minutes each. Record tester, UTC, source, package, eligible rifles, dice, resulting board, outcomes and shutdown. Record an unavailable return declaration as incomplete. Keep screenshots and private histories local. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed missions. This check covers B holding fire only after A chose Deep Strike for Normal Shooting following a full opening volley. Other missions, firing decisions after B’s Normal Move and Linux execution remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `8ad8920`](evidence/2026-12-27-p5returnhold495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. CODE review of the initial `d956944` found that the two player histories could disagree on the public ID of the attack sequence when B chose Hold fire. The verifier now checks this ID across both views and keeps private request and result aliases separate. The new regression exercises both deployment orders and a mismatch in either history. All 11 focused cases passed. The complete offline run passed 1,877 history tests and 147 other Python checks. The Windows Editor build succeeded. The source inventory identified 530 Unit and Camera tests. Neither suite ran in this checkout. The integrated branch still needs the native suites, live games, all packaged modes from `current` and both graphical checks.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-B-NORMAL-END495 — Let A decline Overwatch and B end Shooting after B moves
 
