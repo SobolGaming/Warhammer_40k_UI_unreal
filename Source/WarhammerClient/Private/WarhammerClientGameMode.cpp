@@ -797,7 +797,7 @@ public:
                                             SelectedShots.Num(), Value.Shooting->EligibleCount));
                                     }
                                     return FText::FromString(FString::Printf(
-                                        TEXT("Normal shooting   /   Select all five rifles to target Player B's Scouts or hold fire. Selected %d of 5."),
+                                        TEXT("Normal shooting   /   Choose two to five rifles to target Player B's Scouts or hold fire. Selected %d of 5."),
                                         SelectedShots.Num()));
                                 }
                                 if (Value.Shooting->bReserveShooter)
@@ -2564,6 +2564,11 @@ public:
             Line(TEXT("Deep Strike   /   ") + Offer.SecondTargetUnitId, Ice);
         }
         else { Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice); }
+        if (bReview && !bHolding && Offer.AllowsOpeningSubset() && SelectedShots.Num() < Offer.EligibleCount)
+        {
+            Line(FString::Printf(TEXT("Fire %d of 5 rifles. This preview stops before choosing a rifle group."),
+                SelectedShots.Num()), Ice, true);
+        }
         if (bReview && Offer.AllowsReturnSubset() && SelectedShots.Num() < Offer.EligibleCount)
         {
             Line(FString::Printf(TEXT("Fire %d of %d eligible rifles. The others will not fire this phase."),

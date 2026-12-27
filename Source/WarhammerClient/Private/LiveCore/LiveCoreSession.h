@@ -793,6 +793,8 @@ struct FLiveCoreShootingOffer
     }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
 
+    // A's first Normal declaration still requires all five eligible copies.
+    bool AllowsOpeningSubset() const;
     // Only B after A's verified volley and Deep Strike activation.
     bool AllowsReturnSubset() const;
     bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count,
