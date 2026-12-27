@@ -23486,6 +23486,8 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
+        // The Shooting window first arrives in the projection, after metadata.
+        if (!Incoming.DraughtWindow.IsEmpty() && Exact(Incoming.DraughtWindow, Other.DraughtWindow)) { return true; }
         const auto Known = [&](const FString& Alias)
         {
             return Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
@@ -26730,7 +26732,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
     if (bVerified && PendingAttached && ConflictsWithOtherViewer(*PendingAttached))
     {
-        Error = TEXT("The attached projection reuses another player's request or cursor.");
+        Error = TEXT("The attached projection reuses another player's request, cursor or timing window.");
         bVerified = false;
     }
     // A handoff drops the previous viewer's command. Keep both revealed

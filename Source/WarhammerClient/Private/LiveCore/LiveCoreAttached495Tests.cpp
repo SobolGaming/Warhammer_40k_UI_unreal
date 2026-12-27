@@ -566,19 +566,24 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
     return BindViewer(MoveTemp(Body), bViewerB, Stage);
 }
 
+bool BindProjectionHash(FString& OutMetadata, FString& OutProjection)
+{
+    TSharedPtr<FJsonObject> Full;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(OutProjection, Full, Error)) { return false; }
+    const auto Hash = ProjectionHash(Full->GetObjectField(TEXT("projection")));
+    const auto Placeholder = Full->GetStringField(TEXT("projection_state_hash"));
+    return Hash.Len() == 64 && Placeholder.Len() == 64 &&
+        OutMetadata.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 1 &&
+        OutProjection.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 2;
+}
+
 bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutProjection, EEffect First,
     const FString& Reaction, EDraught Choice = EDraught::None)
 {
     OutMetadata = Metadata(bViewerB, Stage);
     OutProjection = Projection(bViewerB, Stage, First, Reaction, Choice);
-    TSharedPtr<FJsonObject> Full;
-    Wire::FReadError Error;
-    if (!Wire::ParseObject(OutProjection, Full, Error)) { return false; }
-    const auto Hash = ProjectionHash(Full->GetObjectField(TEXT("projection")));
-    const auto Placeholder = FString::ChrN(64, bViewerB ? 'b' : 'a');
-    return Hash.Len() == 64 &&
-        OutMetadata.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 1 &&
-        OutProjection.ReplaceInline(*Placeholder, *Hash, ESearchCase::CaseSensitive) == 2;
+    return BindProjectionHash(OutMetadata, OutProjection);
 }
 
 bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutProjection, EEffect First)
@@ -2101,7 +2106,30 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow && ClearedControls(State)))
         { return false; }
         const auto Board = State.Models;
-        if (!TestTrue(TEXT("A alone gets the two issued options"), Handoff(AWindow) && DraughtOnly(State, Placement.UnitId)))
+        if (bRecover)
+        {
+            // Change both contexts before A's first Shooting view. Keep A's request and cursor.
+            const auto Prior = Client->AttachedViews.FindRef(TEXT("player-a"));
+            const auto Waiting = Client->AttachedViews.FindRef(TEXT("player-b"));
+            FDelivery Shared = AWindow;
+            if (!TestTrue(TEXT("Bind A's projection and metadata to B's timing window"),
+                Prior && Prior->Stage == EStage::Overwatch && Waiting && !Waiting->DraughtWindow.IsEmpty() &&
+                Shared.View.ReplaceInline(*(TEXT("view-window-") + FString::ChrN(64, 'c')),
+                    *Waiting->DraughtWindow, ESearchCase::CaseSensitive) == 2 &&
+                BindProjectionHash(Shared.Meta, Shared.View) && Client->BeginPlayerHandoff())) { return false; }
+            Client->HandleExistingReply(200, Shared.Meta, TEXT("session-test"));
+            if (!TestTrue(TEXT("Reject a shared timing window before showing either choice"),
+                Client->PendingAttached && Client->PendingAttached->RequestId != Waiting->RequestId &&
+                Client->PendingAttached->Cursor != Waiting->Cursor && Reply(Shared.View) &&
+                State.bHandoffPending && State.ViewerPlayerId.IsEmpty() && State.Error.Contains(TEXT("timing window")) && Hidden() &&
+                !Client->PendingAttached && Client->AttachedViews.FindRef(TEXT("player-a")) == Prior &&
+                !Client->PendingCommand && Posts == 6)) { return false; }
+            Client->HandleExistingReply(200, AWindow.Meta, TEXT("session-test"));
+            if (!TestTrue(TEXT("Ready can retry with A's own window"),
+                Reply(AWindow.View) && State.Error.IsEmpty() && !State.bHandoffPending)) { return false; }
+        }
+        else if (!TestTrue(TEXT("Hand off to A's own window"), Handoff(AWindow))) { return false; }
+        if (!TestTrue(TEXT("A alone gets the two issued options"), DraughtOnly(State, Placement.UnitId)))
         { return false; }
         const auto Original = State.AttachedDraught;
         if (!TestTrue(TEXT("Even a same-revision refresh retires the original offer"),
@@ -2119,7 +2147,14 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("A must use A's own delivery after B's decline"), Source && Other && Source->DraughtOffer == Current &&
             !Other->DraughtOffer && Source->Stage == EStage::ShootingWindow && Source->RequestId == State.RequestId &&
             Source->Revision == 131 && Client->AttachedReceipt && Client->AttachedReceipt->Viewer == TEXT("player-b") &&
-            Source->RequestId != Other->RequestId && Source->Cursor != Other->Cursor)) { return false; }
+            Source->RequestId != Other->RequestId && Source->Cursor != Other->Cursor &&
+            Source->DraughtWindow != Other->DraughtWindow)) { return false; }
+        auto Conflicting = MakeShared<FCheckpoint>(*Other);
+        Conflicting->DraughtWindow = Current->WindowId;
+        Client->AttachedViews.Add(TEXT("player-b"), Conflicting);
+        if (!TestTrue(TEXT("Recheck the timing window before submitting"),
+            !Client->SubmitAttachedDraught(Current, Choice) && !Client->PendingCommand && Posts == 6)) { return false; }
+        Client->AttachedViews.Add(TEXT("player-b"), Other);
         Client->SubmitOption(Current->PassId);
         Client->SubmitOption(Current->UseId);
         TestFalse(TEXT("No missing choice"), Client->SubmitAttachedDraught(Current, EDraught::None));
