@@ -14,7 +14,7 @@ bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutPr
 bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutProjection, ELiveCoreAttachedEffect First);
 TArray<FLiveCoreDeploymentPose> ReviewedPoses(const FLiveCoreDeploymentRequest& Offer);
 
-static FString Receipt(const FString& Id, const FString& Before, const FString& After, bool bFinite = false)
+FString Receipt(const FString& Id, const FString& Before, const FString& After, bool bFinite = false)
 {
     using namespace Warhammer::Migration;
     E01::FReadError Error;
@@ -26,7 +26,7 @@ static FString Receipt(const FString& Id, const FString& Before, const FString& 
         "checkpoint":{"visibility_role":"player","viewer_player_id":"%s","session_revision":%d,
         "projection_state_hash":"%s","event_cursor":"%s"},"event_range":{"from_cursor":"%s","to_cursor":"%s"}})"),
         *Id, bFinite ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision"), *After,
-        bFinite ? TEXT("player-b") : TEXT("player-a"), Result->GetIntegerField(TEXT("session_revision")),
+        *Result->GetObjectField(TEXT("visibility"))->GetStringField(TEXT("player_id")), Result->GetIntegerField(TEXT("session_revision")),
         *Result->GetStringField(TEXT("projection_state_hash")), *Result->GetStringField(TEXT("event_cursor")),
         *Source->GetStringField(TEXT("event_cursor")), *Result->GetStringField(TEXT("event_cursor")));
 }
@@ -464,7 +464,7 @@ bool FLiveCoreAttached495FormCommandTest::RunTest(const FString&)
         };
         const auto NoControls = [&]()
         {
-            return !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment &&
+            return !State.AttachedUnit && !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment &&
                 !State.OpeningButtonOffer() && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
         };
         const auto Handoff = [&](const FString& Meta, const FString& View)
@@ -578,7 +578,11 @@ bool FLiveCoreAttached495FormCommandTest::RunTest(const FString&)
         const auto Movement = [&](bool bViewerB)
         {
             const auto Prompt = State.SetupPrompt(true, false);
-            return State.Error.IsEmpty() && !State.bUnknown && !State.bCanReconcile && NoControls() &&
+            const bool bUnitOnly = State.AttachedUnit && State.AttachedUnit->UnitId == Placement.UnitId &&
+                State.AttachedUnit->ProjectionVersion == State.ProjectionVersion && !State.RequestId.IsEmpty() &&
+                State.RequestType == TEXT("select_movement_unit") && State.Options.IsEmpty() && !State.OpeningButtonOffer() &&
+                !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment;
+            return State.Error.IsEmpty() && !State.bUnknown && !State.bCanReconcile && (bViewerB ? NoControls() : bUnitOnly) &&
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement &&
                 State.Phase == TEXT("battle / movement") && Prompt && FString(Prompt->Title).Contains(TEXT("Movement")) &&
                 FString(Prompt->Detail).Contains(TEXT("Player A")) && FString(Prompt->Detail).Contains(TEXT("Leader")) &&

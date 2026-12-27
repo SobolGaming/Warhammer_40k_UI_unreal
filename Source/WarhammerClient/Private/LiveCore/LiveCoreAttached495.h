@@ -16,7 +16,7 @@ struct FReviewedPlacement
 
 // The approved path advances one step per committed command. Refresh and
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
-enum class EStage : uint8 { Deployment, Order, Form, Movement };
+enum class EStage : uint8 { Deployment, Order, Form, Movement, Action };
 
 // Kept by the session for one authenticated player. Only the public digest,
 // catalog source, ruleset and game identity can be compared across players.
@@ -32,7 +32,8 @@ struct FCheckpoint
     {
         return (Stage == EStage::Order && Prior == EStage::Deployment) ||
             (Stage == EStage::Form && Prior == EStage::Order) ||
-            (Stage == EStage::Movement && Prior == EStage::Form);
+            (Stage == EStage::Movement && Prior == EStage::Form) ||
+            (Stage == EStage::Action && Prior == EStage::Movement);
     }
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
@@ -40,6 +41,8 @@ struct FCheckpoint
     // B's current delivery only. Refresh replaces this identity even at the same revision.
     TSharedPtr<const FLiveCoreAttachedOrder> Order;
     TSharedPtr<const FLiveCoreAttachedForms> FormOffer;
+    // A's own Movement delivery, independent of B's form receipt.
+    TSharedPtr<const FLiveCoreAttachedUnit> UnitOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
