@@ -4,7 +4,7 @@
 
 **P5-RETURN-ONE495** covers [Fire one Scout rifle in reply on Core 49.5.0](../development/p5-return-one-495.md).
 
-**P5-RETURN-SUBSET495** in [PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240) covers [Choose which Scout rifles fire back on Core 49.5.0](../development/p5-return-subset-495.md). [2646 automated checks](evidence/2026-12-26-p5returnsubset495-native.json) passed.
+**P5-RETURN-SUBSET495** in [PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240) covers [Choose which Scout rifles fire back on Core 49.5.0](../development/p5-return-subset-495.md). [2646 automated checks](evidence/2026-12-26-p5returnsubset495-native.json) and [both screen checks](evidence/2026-12-27-p5returnsubset495-visible.json) passed.
 
 **P5-SCOUT-HOLD495** in [PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239) covers [Hold fire with A’s Scouts on Core 49.5.0](../development/p5-scout-hold-fire-495.md). [2636 automated checks](evidence/2026-12-26-p5scouthold495-native.json) and [both screen checks](evidence/2026-12-26-p5scouthold495-visible.json) passed.
 

@@ -6,9 +6,9 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Draft **P5-RETURN-ONE495** on `codex/p5-return-one-495` depends on PR #240 at `f08fdcf`. Follow [Fire one Scout rifle in reply on Core 49.5.0](docs/development/p5-return-one-495.md). Preserve viewer isolation. Stop at A’s unanswered round-two Movement after B fires a single rifle. Keep the default at 49.3.0. Complete the parent before merging.
+Active **P5-RETURN-ONE495** on `codex/p5-return-one-495` integrates PR #240 merge `664122d`. Follow [Fire one Scout rifle in reply on Core 49.5.0](docs/development/p5-return-one-495.md). Preserve viewer isolation. Stop at A’s unanswered round-two Movement after B fires a single rifle. Keep the default at 49.3.0.
 
-Active **P5-RETURN-SUBSET495** on `codex/p5-return-subset-495` from PR #239 merge `e64b7eb`. Follow [Choose which Scout rifles fire back on Core 49.5.0](docs/development/p5-return-subset-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Stop at the first target replacement or A’s next unanswered decision after B’s partial volley.
+Completed **[P5-RETURN-SUBSET495 / PR #240](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/240)** on `codex/p5-return-subset-495` from PR #239 merge `e64b7eb`. Follow [Choose which Scout rifles fire back on Core 49.5.0](docs/development/p5-return-subset-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at the first target replacement or A’s next unanswered decision after B’s partial volley. [2646 checks](docs/plans/evidence/2026-12-26-p5returnsubset495-native.json) and [both graphical checks](docs/plans/evidence/2026-12-27-p5returnsubset495-visible.json) passed. No owner retest is required.
 
 Completed **[P5-SCOUT-HOLD495 / PR #239](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/239)** on `codex/p5-scout-hold-fire-495` from PR #238 merge `5f13c5b`. Follow [Hold fire with A’s Scouts on Core 49.5.0](docs/development/p5-scout-hold-fire-495.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at A’s unanswered choice of Deep Strike or End Shooting after holding fire. [2636 checks](docs/plans/evidence/2026-12-26-p5scouthold495-native.json) and [both graphical checks](docs/plans/evidence/2026-12-26-p5scouthold495-visible.json) passed. No owner retest is required.
 
@@ -516,6 +516,8 @@ PR #4/P1a is merged and closed; preserve its [exact evidence](docs/plans/evidenc
 Read [architecture.md](architecture.md) before changing code. Assess the architecture impact of every code change and update that guide in the same change whenever directories/components, responsibilities, interfaces/dependencies, startup or data flow, or deployment shape changes. Keep its diagrams and source links consistent with the implementation. Architecture-neutral changes need no cosmetic edit. Clearly distinguish implemented behavior from planned/deferred features, development/proof tooling from the client, and tested platforms from unverified ones.
 
 ## Verification and reviews
+
+On this workstation, use the [Windows playtest slot](docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged graphical run. Keep the versioned artifacts. Verify the full installation before launching the fixed nested executable. For tests requiring inbound Public network access, copy the owner reminders for temporarily disabling the matching block rules and restoring them into the milestone checklist and PR. Leave firewall decisions to the owner.
 
 Run commands in this repository. For docs, check whitespace and referenced paths/commands. For behavior, build the affected target and run focused functional/regression checks covering changed seams and concrete risks. Use actual Core for integration evidence where possible; mocked/synthetic results must be labelled.
 
