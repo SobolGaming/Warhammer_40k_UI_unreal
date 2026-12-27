@@ -23588,7 +23588,10 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 }
             }
         }
-        HandoffMinimumRevision = Metadata.Revision;
+        // The attached reader binds the candidate to this read's metadata.
+        // Keep that provisional revision in PendingAttached only. A rejected
+        // first read must not raise the floor for the next Ready attempt.
+        if (!Metadata.Attached) { HandoffMinimumRevision = Metadata.Revision; }
     }
     else
     {
@@ -26143,7 +26146,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bHandoff)
     {
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
-        Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
+        Candidate.SessionRevision = PendingAttached ? PendingAttached->Revision : HandoffMinimumRevision;
+        Candidate.bHasSession = true;
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     // Stage handoffs, rifle observations and arrivals until both the revealed

@@ -744,6 +744,20 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 const FString Crossed = OtherProposal->GetStringField(Key);
                 const bool bPlacement = Original == Target->Checkpoint.RequestId;
                 FString Meta = Target->Meta, View = Target->View;
+                if (bPlacement && !bReturning)
+                {
+                    // A crossed but internally consistent pair claims a newer
+                    // revision. Ready must still accept this viewer's real pair.
+                    const auto RevisionToken = [](int64 Revision)
+                    { return FString(TEXT("\"session_revision\":")) + LexToString(Revision); };
+                    const FString Current = RevisionToken(Target->Checkpoint.Revision);
+                    const FString Higher = RevisionToken(Target->Checkpoint.Revision + 1);
+                    if (!TestEqual(TEXT("Advance the crossed metadata"),
+                            Meta.ReplaceInline(*Current, *Higher, ESearchCase::CaseSensitive), 1) ||
+                        !TestEqual(TEXT("Advance the crossed projection"),
+                            View.ReplaceInline(*Current, *Higher, ESearchCase::CaseSensitive), 1))
+                    { return false; }
+                }
                 // The placement ID also appears in the decision and battlefield interaction.
                 if (!TestEqual(TEXT("Align every copy of the alias in the projection"),
                     View.ReplaceInline(*Original, *Crossed, ESearchCase::CaseSensitive), bPlacement ? 4 : 2) ||
