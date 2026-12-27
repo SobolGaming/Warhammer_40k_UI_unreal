@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 884, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 885, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](#windows-playtest-slot) for every packaged run. 
 - [ ] **P5-B-NORMAL-END495-V2 — Direct move.** [Deploy Deep Strike first](../development/p5-b-normal-end-495.md#p5-b-normal-end495-v2--direct-move). Hold Deep Strike before the vehicle. Hand off during B’s review, check privacy and rebuild the direct path. Decline as A, end Shooting as B and verify the same round-two stop from both players.
 
 Both checks block this PR. Codex runs two fresh games on Windows x64, one window at a time for up to 30 minutes each. Record tester, UTC, source, package, results and shutdown. Keep screenshots and game data private. No owner retest is required. Windows x64, Core 49.5.0 with both players on Fixed missions and all models intact. This check excludes paid reactions, firing after B’s move, other mission assignments, later turns and native Linux.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `79090a8`](evidence/2026-12-27-p5bnormalend495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The build, 529 Unit and Camera checks, 1,866 history cases and 147 other Python checks passed. The 18 focused Unreal tests are included once in this total of 2,542 checks. During development a synthetic negative fixture omitted required batch fields. The corrected test now checks refusal of an incorrect displacement. Both reviewers inspected the local public contract. Codex verified the clean Core checkout at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Both deployment orders and the two mixed mission controls still need fresh live Editor games on the integrated candidate.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-B-NORMAL495 — Give B a Normal Move after A skips both shooters
 
