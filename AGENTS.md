@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-RETURN-HOLD495** on `codex/p5-return-hold-495` depends on PR #247 at `c837b3b`. Follow [Hold fire with B’s surviving Scouts on Core 49.5.0](docs/development/p5-return-hold-495.md). Preserve viewer isolation. Stop at A’s unanswered Movement choice in round two after B holds fire. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P5-B-NORMAL-END495** on `codex/p5-b-normal-end-495` depends on PR #246 at `8694b69`. Follow [Complete round one after B’s Scout move on Core 49.5.0](docs/development/p5-b-normal-end-495.md). Preserve viewer isolation. Stop at A’s unanswered round-two Movement after B’s Normal Move and two skipped Shooting phases. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P4-B-NORMAL495** on `codex/p4-b-scout-normal-495` depends on PR #245 at `f91e4c1`. Follow [Move B’s five Scouts on Core 49.5.0](docs/development/p4-b-scout-normal-495.md). Preserve viewer isolation. Stop at A’s unanswered Fire Overwatch after B moves five Scouts. Keep the default at 49.3.0. Complete the parent before merging.

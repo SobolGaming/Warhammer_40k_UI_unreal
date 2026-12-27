@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 885, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 886, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-RETURN-HOLD495 — Let B hold fire after choosing Normal Shooting
+
+This draft depends on [PR #247](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/247) at `c837b3b6189bb9c2ad2936eb652dfc0646fd3961`. Branch `codex/p5-return-hold-495` starts there. Merge the parent first and check this branch against main before acceptance. Extend [B’s return declaration](../development/p5-return-one-495.md) in the [Core 49.5.0 preview](../development/p10-core495-runtime.md). When A fires five rifles and explicitly selects Deep Strike for Normal Shooting, allow B to complete the subsequent Scout declaration without firing. This supersedes the earlier exclusion of an empty declaration only for that verified route. Keep the existing all-eligible requirement when A skipped Deep Strike. Keep 49.3.0 as the default.
+
+### Implementation
+
+- [ ] When B has at least two eligible Scout rifles and chooses Normal Shooting, offer Hold fire with its own review. Reject an ordinary empty shot selection or a mixed declaration. Require the active viewer and the current public request. Cancel, refresh and hand off without submitting or exposing private drafts. Guard against stale and duplicate commands. Reconcile the original command if delivery is uncertain.
+- [ ] Confirm one empty declaration for B’s Scouts, leaving the weapons unused. Require the correct empty sequence in both player histories. No attack, new die, payment, casualty or skipped shooter may result. Distinguish an explicit choice from Core automatically completing Shooting when no declaration is offered. Verify the unchanged board, wounds, reserve, scores and four Fixed cards. Stop at A’s unanswered Movement in round two.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged test. If Windows asks about public access, the desktop user should cancel the prompt and leave the game open. Resume when it clears.
+
+- [ ] Pass independent code and requirements reviews, [Windows builds and automated checks](../development/p5-return-hold-495.md#prepare-and-compile), both Fixed deployment orders from creation in fresh Editor games, both mixed mission controls, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
+- [ ] **P5-RETURN-HOLD495-V1 — Cancel and rebuild.** [Deploy Scouts first](../development/p5-return-hold-495.md#p5-return-hold495-v1--cancel-and-rebuild). Move A’s Scouts into range and hold the vehicle before Deep Strike. Resolve A’s full volley and choose Normal Shooting for Deep Strike. Hold B’s Scouts, decline as A and choose Normal Shooting as B. Cancel B’s Hold fire review, refresh and rebuild. Confirm once. Verify both histories through A’s round-two Movement.
+- [ ] **P5-RETURN-HOLD495-V2 — Hand off during review.** [Deploy Deep Strike first](../development/p5-return-hold-495.md#p5-return-hold495-v2--hand-off-during-review). Hold Deep Strike before the vehicle. Follow the same attack and reaction sequence. Pass to A during B’s Hold fire review. Check privacy, return to B, rebuild and confirm once. Verify the same stop and both histories.
+
+Both checks block this PR. Codex uses fresh Windows x64 games, one window at a time for up to 45 minutes each. Record tester, UTC, source, package, eligible rifles, dice, resulting board, outcomes and shutdown. Record an unavailable return declaration as incomplete. Keep screenshots and private histories local. No owner retest is required. Windows x64 on Core 49.5.0 with both players on Fixed missions. This check covers B holding fire only after A chose Deep Strike for Normal Shooting following a full opening volley. Other missions, firing decisions after B’s Normal Move and Linux execution remain open.
 
 ## P5-B-NORMAL-END495 — Let A decline Overwatch and B end Shooting after B moves
 

@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-RETURN-HOLD495** covers [Hold fire with B’s surviving Scouts on Core 49.5.0](../development/p5-return-hold-495.md).
+
 **P5-B-NORMAL-END495** covers [Complete round one after B’s Scout move on Core 49.5.0](../development/p5-b-normal-end-495.md).
 
 **P4-B-NORMAL495** covers [Move B’s five Scouts on Core 49.5.0](../development/p4-b-scout-normal-495.md).
