@@ -16,7 +16,7 @@ struct FReviewedPlacement
 
 // The approved path advances one step per committed command. Refresh and
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
-enum class EStage : uint8 { Deployment, Order, Form, Movement, Action, Overwatch };
+enum class EStage : uint8 { Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow };
 
 // Kept for one authenticated player. Compare only public state across players.
 // A private request or cursor collision can invalidate a delivery, never authorize it.
@@ -34,7 +34,8 @@ struct FCheckpoint
             (Stage == EStage::Form && Prior == EStage::Order) ||
             (Stage == EStage::Movement && Prior == EStage::Form) ||
             (Stage == EStage::Action && Prior == EStage::Movement) ||
-            (Stage == EStage::Overwatch && Prior == EStage::Action);
+            (Stage == EStage::Overwatch && Prior == EStage::Action) ||
+            (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -63,6 +64,7 @@ struct FCheckpoint
     // A's own Movement delivery, independent of B's form receipt.
     TSharedPtr<const FLiveCoreAttachedUnit> UnitOffer;
     TSharedPtr<const FLiveCoreAttachedHold> HoldOffer;
+    TSharedPtr<const FLiveCoreAttachedDecline> DeclineOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.

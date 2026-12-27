@@ -2154,7 +2154,8 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction ||
-            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch) &&
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3152,6 +3153,22 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .Text(FText::FromString(TEXT("Select Daemonettes + Infernal Enrapturess")))]];
             ConsumeDoubleClicks(*UnitButton);
+        }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch && State().AttachedDecline)
+        {
+            const TWeakPtr<const FLiveCoreAttachedDecline> Delivery = State().AttachedDecline;
+            TSharedPtr<SButton> PassButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(PassButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    if (Offer && Scene && Scene->Session) { Scene->Session->SubmitAttachedDecline(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Decline Fire Overwatch (0 CP)")))]];
+            ConsumeDoubleClicks(*PassButton);
         }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction && State().AttachedHold)
         {
