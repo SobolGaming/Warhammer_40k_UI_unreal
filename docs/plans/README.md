@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SCOUT-RESOLVE495** in [PR #243](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/243) covers [Resolve a partial opening Scout volley on Core 49.5.0](../development/p5-scout-resolve-495.md). [2675 automated checks](evidence/2026-12-27-p5scoutresolve495-native.json) passed.
+**P5-SCOUT-RESOLVE495** in [PR #243](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/243) covers [Resolve a partial opening Scout volley on Core 49.5.0](../development/p5-scout-resolve-495.md). [2675 automated checks](evidence/2026-12-27-p5scoutresolve495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutresolve495-visible.json) passed.
 
 **P5-SCOUT-SUBSET495** in [PR #242](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/242) covers [Declare two to four of A’s Scout rifles on Core 49.5.0](../development/p5-scout-subset-495.md). [2667 automated checks](evidence/2026-12-27-p5scoutsubset495-native.json) and [both screen checks](evidence/2026-12-27-p5scoutsubset495-visible.json) passed.
 

@@ -260,6 +260,8 @@ Use a fresh Core 49.5.0 host per run. Keep session IDs private. Never paste them
 
 After the final history check, close the package normally, check Attach health in terminal 3 and press Enter in terminal 1 to stop the host. Managed startup is tested separately.
 
+[Automated checks](../plans/evidence/2026-12-27-p5scoutresolve495-native.json) and [P5-SCOUT-RESOLVE495-V1 and V2](../plans/evidence/2026-12-27-p5scoutresolve495-visible.json) passed. Reproduction is optional.
+
 ## P5-SCOUT-RESOLVE495-V1 — Two rifles
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
