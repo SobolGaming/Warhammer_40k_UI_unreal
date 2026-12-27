@@ -1,0 +1,83 @@
+{
+  "source": "03227a6aad29071c255ed986ac40416bb5864128",
+  "criteria": "85eade49c6426ed940485970b13cda0e552a5e28",
+  "parent": "42c1624524219c4442e67bbcb28da4348684df86",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "eed4c64a6b4511f639c74be594d8174a507c6375ab9de74c81f7caed372967c9",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "f21d34214ad99b2c864804706d2ff795ef0cc3aaa002826c65f076352d839423",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "offlineHistory": {
+    "passed": 1890,
+    "logSHA256": "84b16f895bae1c34259f4221bb7242c79d09931e004c47d894d6feceab86e858"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "691fdb0f9edb794e5be33ca8f4a7f8d3ca988bfe1f0eab4ed781622684e4898f"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "a6a14e5e70e6933b2500871f4e0653c4c4a568b20d6b8fee2e5f1f977a725fa0"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "5145e36c9f53bf7baae07ae5f4dbd90cec55d21804de41ee2ee11bf90916720e"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "de1252fad3793fc70fbcfd304cf6b5c3002bb19a7896278693036da690bc3f83"
+    }
+  },
+  "windowsEditor": {
+    "buildSHA256": "20fd61e137e1f1377eecd5e9aa09e1ae0f7065230e22db3b27c7b04e16c7b191",
+    "build": "PASS",
+    "compilerWarnings": []
+  },
+  "passed": 2037,
+  "previousSource": {
+    "source": "4242dbd1f741e70d26b8529291be6ade0c9af547",
+    "code": "CHANGES_REQUESTED",
+    "requirements": "CHANGES_REQUESTED",
+    "reviews": {
+      "code": "288c333795579934b5f62cbaa5213d2db3ecd9c57a9b3339e54a1b1ce342aff3",
+      "req": "69a4c316406635e8717ae5ec571206c900198250683251358f7d5620bded8ef6"
+    },
+    "issues": [
+      "Unconfirmed handoff metadata impeded a retry.",
+      "A copied source selection alias could escape detection on initial delivery.",
+      "The test guide had a stale suite size and the plan repeated dependency instructions."
+    ],
+    "historyReportSHA256": "19c5feee3987ed084b5486640ac95c0429f4ceb67d54420e2b204f5fdcbc60eb",
+    "extra-pythonReportSHA256": "959a9eaed2b1d6e8bb87f52e629d34df931910253fdb0924f236e2d5fb7a57c0",
+    "compileReportSHA256": "3b801286ce88196b70d7eccae01d2a64c7f40f09afad1b2fdc737513b074c8b6"
+  },
+  "compileFailure": {
+    "source": "eeb2a5648ebcd5f8ab7357b9875693b6c8fc1982",
+    "compile": "FAIL",
+    "buildSHA256": "d9a64bb8805ff34e0db95aaaa9a62b7c0c722ce7e38a5fc316107d4c1688df11",
+    "issue": "MSVC C2664 on the shared JSON key representation in the projection hash.",
+    "reviews": {
+      "code": {
+        "sha256": "6eec08efffccb7503c0182a816694297cf41d0d77e8c943866649a32051554f8",
+        "result": "CHANGES_REQUESTED"
+      },
+      "req": {
+        "sha256": "d0c93a38d059bf81ee56cce8e2bba2d43d83a9dcc28289a2dfe081b139adb054",
+        "result": "PASS"
+      }
+    }
+  },
+  "scope": "Pre-integration source, Windows Editor compilation and offline Python only. Parent integration, native Unit and Camera, Editor games and all packaged checks remain open. No native Linux claims."
+}

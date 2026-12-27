@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 888, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 889, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P4-ATTACHED-VIEW495-V2 — Open as B.** [Repeat on a new game](../development/p4-attached-view-495.md#open-the-two-test-games). Start with B’s public board, refresh, hand off to A, inspect the attached group and return to B. Check privacy and the same unanswered decision after closing.
 
 A later P4 milestone will cover editing, reviewing and submitting both components together. Harmonic Alignment needs a subsequent battle and revival path. Neither is accepted here. Native Linux execution remains deferred.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `03227a6`](evidence/2026-12-27-p4attachedview495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The Editor compiled and all 2,037 offline tests passed, including 1,890 history tests and 147 other Python tests. On `4242dbd` the reviewers found a failed handoff could leave stale metadata for a retry and a first delivery could reuse a source selection alias. A checked view now has to match its own metadata before it can become the active checkpoint. The guide also corrects the suite count. On `eeb2a56` MSVC rejected a shared JSON key conversion with C2664 and the code reviewer found a player receipt could repeat the prior revision. The repair uses a string view for the key and tests that each player receipt advances its own revision.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-RETURN-HOLD495 — Let B hold fire after choosing Normal Shooting
 
