@@ -21155,6 +21155,15 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Attached->DeclineOffer = Candidate.AttachedDecline;
             Attached->DraughtOffer = Candidate.AttachedDraught;
             Attached->ShooterOffer = Candidate.AttachedShooter;
+            if (Attached->DraughtChoice == ELiveCoreDraughtChoice::Use)
+            {
+                // Once observed, the paid use must keep this viewer's result
+                // through the selection receipt, retry, refresh and handoff.
+                const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+                if (!Array(P, TEXT("public_stratagem_use_records"), Uses) || Uses->Num() != 1 ||
+                    !String((*Uses)[0]->AsObject(), TEXT("result_id"), Attached->DraughtResult))
+                { OutError = TEXT("Missing the verified Draught result."); return false; }
+            }
             if (Attached->Stage == LiveCoreAttached495::EStage::ShootingType)
             {
                 // Both copies were validated by the reader. When B skipped the
@@ -23503,14 +23512,15 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
         // The window and selection result first arrive in the projection.
-        if (!Incoming.ShooterResult.IsEmpty() && Exact(Incoming.ShooterResult, Other.ShooterResult)) { return true; }
         if (!Incoming.DraughtWindow.IsEmpty() && Exact(Incoming.DraughtWindow, Other.DraughtWindow)) { return true; }
         const auto Known = [&](const FString& Alias)
         {
-            return Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
-                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias);
+            return !Alias.IsEmpty() && (Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
+                Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
+                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias));
         };
-        if (Known(Incoming.RequestId) || Known(Incoming.Cursor)) { return true; }
+        if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
+            Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
         for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
         for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
         return false;
@@ -23567,6 +23577,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 Fresh.DraughtRequest = Own->DraughtRequest;
                 Fresh.DraughtWindow = Own->DraughtWindow;
                 Fresh.DraughtEffectDigest = Own->DraughtEffectDigest;
+                Fresh.DraughtResult = Own->DraughtResult;
                 if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingType)
                 {
                     Fresh.ShooterRequest = Own->Stage == LiveCoreAttached495::EStage::ShootingUnit ?
@@ -25289,6 +25300,7 @@ bool FLiveCoreSession::SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAtt
         !Exact(Own->ProjectionHash, AttachedReceipt->ProjectionHash) || ConflictsWithOtherViewer(*Own) ||
         !Exact(Offer->UnitId, Own->Expected->Offer.UnitId) || Own->DraughtChoice != AttachedReceipt->DraughtChoice ||
         (Own->DraughtChoice != ELiveCoreDraughtChoice::Use && Own->DraughtChoice != ELiveCoreDraughtChoice::Pass) ||
+        (Own->DraughtChoice == ELiveCoreDraughtChoice::Use) != !Own->DraughtResult.IsEmpty() ||
         !Own->PriorRequests.Contains(Own->DraughtRequest) || Own->DraughtWindow.IsEmpty() ||
         Own->DraughtEffectDigest.IsEmpty() || State.PublicPoints->CommandA != (Own->DraughtChoice == ELiveCoreDraughtChoice::Use ? 0 : 1))
     { return false; }
@@ -26744,7 +26756,11 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         if (bDraught || bShooter)
         {
             const auto Own = AttachedViews.FindRef(Retained.ViewerPlayerId);
-            if (bShooter) { PlacementResult->ShooterRequest = Own->RequestId; }
+            if (bShooter)
+            {
+                PlacementResult->ShooterRequest = Own->RequestId;
+                PlacementResult->DraughtResult = Own->DraughtResult;
+            }
             PlacementResult->DraughtChoice = bShooter ? Own->DraughtChoice : Retained.DraughtChoice;
             PlacementResult->DraughtRequest = Own->DraughtRequest;
             PlacementResult->DraughtWindow = Own->DraughtWindow;

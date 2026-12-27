@@ -943,7 +943,7 @@ bool ShootingWindow(const FObject& View, const FObject& Decision, const FLiveCor
 bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FString& Unit)
 {
     if (Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Pass)
-    { return Items(View, TEXT("public_stratagem_use_records"), 0) != nullptr; }
+    { return Checkpoint.DraughtResult.IsEmpty() && Items(View, TEXT("public_stratagem_use_records"), 0) != nullptr; }
 
     const auto Use = Single(View, TEXT("public_stratagem_use_records"));
     const auto Target = Child(Use, TEXT("target_binding"));
@@ -953,6 +953,8 @@ bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FSt
         Is(Use, TEXT("use_id"), DraughtUseId) && Is(Use, TEXT("command_point_transaction_id"), DraughtSpendId) &&
         Is(Use, TEXT("request_id"), Checkpoint.DraughtRequest) && Is(Use, TEXT("timing_window_id"), Checkpoint.DraughtWindow) &&
         Alias(Use, TEXT("result_id"), TEXT("view-result-"), Result) && Is(Use, TEXT("player_id"), PlayerA) &&
+        (Checkpoint.DraughtResult.IsEmpty() || Same(Result, Checkpoint.DraughtResult)) &&
+        !Same(Result, Checkpoint.Cursor) && !Checkpoint.PriorCursors.Contains(Result) &&
         Is(Use, TEXT("active_player_id"), PlayerA) && Integer(Use, TEXT("battle_round"), 1) &&
         Is(Use, TEXT("phase"), TEXT("shooting")) && Integer(Use, TEXT("command_point_cost"), 1) &&
         Items(Use, TEXT("command_point_modifier_ids"), 0) && Items(Use, TEXT("command_point_modifier_source_ids"), 0) &&

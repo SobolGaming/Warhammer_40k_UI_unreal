@@ -77,6 +77,8 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedShooter> ShooterOffer;
     // After selection keep this viewer's source aliases, never an actionable offer.
     FString ShooterRequest, ShooterResult;
+    // First seen with this viewer's own public stratagem use record.
+    FString DraughtResult;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
