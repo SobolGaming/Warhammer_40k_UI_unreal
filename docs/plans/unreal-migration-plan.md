@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 887, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 888, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
+
+This draft depends on This draft depends on [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) at `42c1624524219c4442e67bbcb28da4348684df86`. Branch `codex/p4-attached-view-495` starts there. Merge the parent first and check this branch against main before acceptance. Merge the parent first and check this branch against main before acceptance. Start the [attached group work](../development/p10-core495-runtime.md#reaching-the-new-decisions) with the public placement Core actually offers. Use an existing player session on the 49.5.0 preview and the December tournament catalog on layout 1. Keep 49.3.0 as the default.
+
+### Implementation
+
+- [ ] Validate the exact setup, catalog, source, player and deployment request. Match the two physical units and all eleven distinct members to one attached rules unit. Reject mismatches, unsupported shapes and stale or cross-player data. Preserve standard games and the existing placement editor.
+- [ ] Let A inspect the Leader’s oval base and the ten Bodyguards’ circular bases by component on the basic HUD. Keep all eleven off the board. Show B’s actual placed model and both public rosters. B waits without A’s proposal details. No placement controls or gameplay writes for either player. Keep refresh and the privacy screen working in both directions.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for all packaged checks. Run the [preparation, builds and tests](../development/p4-attached-view-495.md#prepare-and-compile) from a clean revision on Windows x64 with UE 5.8.3. Use one fresh local 49.5.0 host per game. Codex runs each visible case in one window for up to ten minutes. Keep private receipts, logs and captures local. Record tester, UTC, exact source, package, Core build, observations, unchanged checkpoints and cleanup. All three checks block this PR. No owner retest is required.
+
+- [ ] Independent code and requirements reviews, automated verifier and launcher checks, Windows Editor and Game builds, Unit and Camera suites, standard setup regressions, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and the default 49.3.0 pass.
+- [ ] **P4-ATTACHED-VIEW495-V1 — Open as A.** [Prepare and launch](../development/p4-attached-view-495.md#open-the-two-test-games). Inspect A’s two components and mixed bases, refresh, hand off to B, verify the waiting view and return to A. Close and verify both unchanged player views.
+- [ ] **P4-ATTACHED-VIEW495-V2 — Open as B.** [Repeat on a new game](../development/p4-attached-view-495.md#open-the-two-test-games). Start with B’s public board, refresh, hand off to A, inspect the attached group and return to B. Check privacy and the same unanswered decision after closing.
+
+A later P4 milestone will cover editing, reviewing and submitting both components together. Harmonic Alignment needs a subsequent battle and revival path. Neither is accepted here. Native Linux execution remains deferred.
 
 ## P5-RETURN-HOLD495 — Let B hold fire after choosing Normal Shooting
 
