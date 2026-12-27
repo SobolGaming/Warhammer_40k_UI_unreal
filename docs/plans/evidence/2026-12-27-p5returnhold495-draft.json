@@ -1,0 +1,63 @@
+{
+  "source": "8ad8920f560095c375ac3aa97185abedf35d8579",
+  "criteria": "e17e495719bc35047cd2df39d8ec21044c461063",
+  "parent": "c837b3b6189bb9c2ad2936eb652dfc0646fd3961",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "63e50551df5f7adf4abf814ec5d22298508e4b618da567216b90eb8593475c44",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "7fe907e66f6c21fdc635ee635795101e52738f710004eea5257cd3885cba13fa",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "offlineHistory": {
+    "passed": 1877,
+    "logSHA256": "e7084f2d3890ded811064118115e761a9a6795e28190e757212108c180fcfcda"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "aee0ec3f993a4974620c4a133abb70530ea48c424af5690101e757019d3b7e36"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "5e82f4af8e68b1776e961f8f4a742090db0123a24fb26088a30ec35b27a558ac"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "586a6b3bd4c582b295d5d3434da39913ceac740a14e6ad71ac19a422e235530e"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "16dc74a761f645b9f51d6e7369568d400575b5358664cb10c751406f9812eeaf"
+    }
+  },
+  "windowsEditor": {
+    "buildSHA256": "1fa6ca79f93c022429450349b0e4d6b45e76ca72e79bc8cf523f1508423910cc",
+    "build": "PASS",
+    "compilerWarnings": []
+  },
+  "passed": 2024,
+  "previousSource": {
+    "source": "d956944eea69915b09446ad3cce9654878d988f6",
+    "code": "CHANGES_REQUESTED",
+    "requirements": "PASS",
+    "reviews": {
+      "code": "12259fdd2b59d4dcf3c2aff743f236d15a7d9a615aa9bcd388ede31642137a73",
+      "req": "a37402f3b58845d475ea81231350a8951499bc9be91d33939c1d4cec9032fa1a"
+    },
+    "issue": "Different public attack sequence IDs could agree within each view but disagree across players.",
+    "historyReportSHA256": "325bd43ac315fd6916b378e79ba4d56a0992996d89df3d7459e3a6c9d285378f",
+    "extra-pythonReportSHA256": "7bafc32a56062e2281e49de574aee8435dba717757293edc4d76c80a7a59653a",
+    "compileReportSHA256": "35d73ed86010e1e21285eb42082541c89d410682a94d7c27a45e7e76934c8912"
+  },
+  "scope": "Pre-integration source, Windows Editor compilation and offline Python only. Parent integration, native Unit and Camera, Editor games and all packaged checks remain open. No native Linux claims."
+}
