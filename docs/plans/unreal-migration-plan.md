@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 895, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 896, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-ATTACHED-UNIT495 — Let A select the Leader and Bodyguards as one unit for Movement
+
+This draft depends on [PR #252](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/252) at `63680dd9c6307bab412282088197034469839f6c`. Branch `codex/p4-attached-unit-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [B’s Shadow Form choice](../development/p5-attached-form-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). In a fresh public API game on 2026-12-27 UTC both players saw the same three choices after A selected the unit. The Leader and ten Bodyguards shared one activation.
+
+### Implementation
+
+- [ ] Let A select the whole unit once, after either effect order. Require the issued option for both components and all eleven models. Bind it to the current viewer, request, revision and cursor. Keep B’s receipt separate. Reject stale, duplicate or substituted actions and preserve uncertain submissions for recovery.
+- [ ] Match both histories to the selection, unchanged positions, A at 1 CP, B at 2 CP, no score and the unanswered move-type offer. Show Advance, Normal Move and Remain Stationary for the attached unit, read-only. Stop on any unexpected decision or intervening reaction. Preserve the earlier placement, order and form checks.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-unit-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live unit selections plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P4-ATTACHED-UNIT495-V1 — Refresh before selection.** [Prepare and launch](../development/p4-attached-unit-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Refresh A’s choice, select the attached unit once and check the three move types. Verify privacy, both histories and normal shutdown.
+- [ ] **P4-ATTACHED-UNIT495-V2 — Hand off before selection.** [Launch a fresh game](../development/p4-attached-unit-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first and then Shadow Lord. Pass from A to B and back before selecting. Verify A’s single selection, the read-only stop, privacy, both histories and normal shutdown.
+
+Leave the move type unanswered. Resolving the activation, later effects, cold reopen, other armies and native Linux remain open.
 
 ## P5-ATTACHED-FORM495 — Let B choose one of three Shadow Forms after either effect order
 
