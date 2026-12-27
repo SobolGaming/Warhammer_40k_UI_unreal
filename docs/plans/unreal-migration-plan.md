@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 900, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 901, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DECLINE495-V2 — Hand off before declining.** [Launch another game](../development/p5-attached-decline-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Select and hold as A. At Fire Overwatch, hand off from B to A and back. Check privacy, one free decline, the two histories and shutdown.
 
 Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Firing Overwatch, responding to Draught of Terror, choosing a shooter, other armies, reopening midgame and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `7e72176`](evidence/2026-12-27-p5attacheddecline495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The development server offered Draught of Terror before shooter selection. The client therefore checks the free pass and the 1 CP attached target but leaves both unanswered. A and B may have different revision numbers. The decline uses B’s own request, cursor and revision after A’s stationary activation. The Editor build repeated warning C4701 about Origin in E02WorldProofGameMode.cpp. On the frozen draft, 2,117 checks passed including 1,932 history tests, 147 other Python checks, 36 focused Editor checks and two live Editor games. Both players’ histories confirmed B declined Fire Overwatch for free in each game. Neither game answered A’s next decision.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-ATTACHED-HOLD495 — Let A keep the attached unit stationary and inspect B’s Fire Overwatch offer
 
