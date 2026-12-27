@@ -197,6 +197,8 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 Check each of A’s Movement decisions before confirming it. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
 
+[Automated checks](../plans/evidence/2026-12-26-p5returnsubset495-native.json) and [P5-RETURN-SUBSET495-V1 and V2](../plans/evidence/2026-12-27-p5returnsubset495-visible.json) passed. Reproduction is optional.
+
 ## P5-RETURN-SUBSET495-V1 — First rifle group
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
