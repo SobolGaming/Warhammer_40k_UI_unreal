@@ -4,18 +4,22 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 ## Verified Windows copy
 
-On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific path for package checks and evidence. The integrated package checks must produce a matching receipt for this exact checkout before launch.
+The whole Windows x64 Development package has 50 files and 1,021,007,622 bytes. The executable SHA-256 is `28ba3525877a8cf049c53338fe3770c554d073cb3a0168fc1483ff1a26e9aa9e`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific path for package checks and evidence.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p5returnone495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Use the clean runtime checkout for this build.' }
+$build = '7a1d3562f9311218e44469c6f9dca226ab617078'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine '28ba3525877a8cf049c53338fe3770c554d073cb3a0168fc1483ff1a26e9aa9e') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -43,10 +47,48 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $package = & ./scripts/Build-ClientPackage.ps1 -EngineRoot 'C:\Program Files\Epic Games\UE_5.8'
-$taskCopy = Join-Path (Split-Path (Get-Location).Path -Parent) ('p5returnone495-client-' + [guid]::NewGuid().ToString('N'))
-Copy-Item -LiteralPath (Join-Path $package.archive 'Windows') -Destination $taskCopy -Recurse -ErrorAction Stop
+if ($package.status -cne 'PACKAGE_CREATED_RUNTIME_UNVERIFIED' -or
+    $package.sourceHead -cne (git rev-parse HEAD).Trim() -or (git status --porcelain)) {
+    throw 'Use a successful build of the clean checkout.'
+}
+$build = $package.sourceHead
+$archive = Join-Path $package.archive 'Windows'
+$label = 'rebuild-' + [guid]::NewGuid().ToString('N')
+$parent = Join-Path 'C:\SWDev\warhammer\.local\manual-client' "$label\$build"
+$null = New-Item -ItemType Directory -Path $parent
+$taskCopy = Join-Path $parent 'Windows'
+Copy-Item -LiteralPath $archive -Destination $taskCopy -Recurse -ErrorAction Stop
 $taskExe = Join-Path $taskCopy 'WarhammerClient/Binaries/Win64/WarhammerClient.exe'
-if (!(Test-Path -LiteralPath $taskExe -PathType Leaf)) { throw 'Copied executable is missing.' }
+function Get-PlaytestInventory([string]$Root) {
+    Get-ChildItem -LiteralPath $Root -File -Force -Recurse | ForEach-Object {
+        [ordered]@{
+            path = [IO.Path]::GetRelativePath($Root, $_.FullName).Replace('\','/')
+            bytes = $_.Length
+            sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+        }
+    } | Sort-Object { $_.path }
+}
+$inventory = @(Get-PlaytestInventory $archive)
+$copy = @(Get-PlaytestInventory $taskCopy)
+if (!$inventory.Count -or ($inventory | ConvertTo-Json -Compress) -cne ($copy | ConvertTo-Json -Compress)) {
+    throw 'Check the complete package copy.'
+}
+$record = [ordered]@{
+    sourceHead = $build
+    archiveRoot = $archive
+    copyRoot = $taskCopy
+    clientExecutable = $taskExe
+    files = $copy.Count
+    bytes = ($copy | ForEach-Object { $_.bytes } | Measure-Object -Sum).Sum
+    executableSha256 = (Get-FileHash -LiteralPath $taskExe -Algorithm SHA256).Hash
+    exactMembershipAndHashes = $true
+    inventory = $copy
+}
+$development = Join-Path (Get-Location).Path '.local\development'
+$null = New-Item -ItemType Directory -Path $development -Force
+$copyReceipt = Join-Path $development "$label-outside-copy.json"
+$record | ConvertTo-Json -Depth 8 | Out-File -LiteralPath $copyReceipt -Encoding utf8 -NoClobber
+"Rebuilt package receipt: $copyReceipt"
 New-Item -ItemType Directory -Path './.local' -Force | Out-Null
 Set-Content -LiteralPath './.local/p5returnone495-client-executable.txt' -Value $taskExe -Encoding utf8
 Get-FileHash -LiteralPath $taskExe -Algorithm SHA256
@@ -80,6 +122,23 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5returnone495-client-executable
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $exe -Mode Core -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/'
 ```
 
+**Rebuilt package.** The verified command above is for a prepared workstation copy. For a new build, keep the complete archive and the versioned copy. The copy step above prints a unique receipt path after comparing every file. With the game closed and your separate test host ready, use the following command in a fresh PowerShell 7 terminal **instead of** the prepared launcher for each run. Enter the printed path when asked. The local publisher stages the build in the fixed test directory, preserves the previous installation on change and verifies the complete installation before launching. Keep the original receipt and executable hash for the original build.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$copyReceipt = (Resolve-Path -LiteralPath (Read-Host 'Full path of the rebuilt package receipt')).Path
+$record = Get-Content -LiteralPath $copyReceipt -Raw | ConvertFrom-Json
+$build = (git rev-parse HEAD).Trim()
+if ($record.sourceHead -cne $build -or (git status --porcelain)) { throw 'Check the runtime revision.' }
+$null = & $publisher -CopyReceipt $copyReceipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $copyReceipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine $record.executableSha256) { throw 'Check the installed game.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
 ## Separate server
 
 In terminal 1 start the pinned development server. Leave the terminal open until the client exits and Attach is checked.
@@ -95,6 +154,25 @@ try {
     if ($probe.status -cne 'ATTACHED_HEALTHY' -or $probe.owned) { throw 'Check attachment.' }
 } finally {
     if ($server.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 15 | Select-Object status, forcedTermination }
+}
+```
+
+## Reproduce the offline checks
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. These commands check the history verifiers and launcher controls without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+if ($LASTEXITCODE) { throw 'History verifier tests failed.' }
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
 }
 ```
 
@@ -167,13 +245,17 @@ try {
 
 ## Open the two test games
 
-The steps below give the full interactive route. In the timed checks, the package opens as A before step 22. Check the five-rifle declaration and both histories before selecting any rifle. Keep the same client through the remaining choices.
+Use a fresh Core 49.5.0 host per run. Keep session IDs private. Never paste them into commands or publish them in evidence. Use the same client after the first graphical action. The time limit applies to the game window.
 
-Use one new server for each check. Codex uses the same build’s headless Editor for deployment through step 7, including the alternate order in V2. To do this, run the dedicated test block in terminal 1. It starts its own server. Add `$null = Read-Host 'After the client exits and both views are checked, press Enter to stop'` immediately after `$result | Select-Object succeeded, failed, notRun` inside the `try` block. Use `Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495` for V1 or `Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495` for V2. Each [setup test](#dedicated-setup-tests) stops before A’s first redeployment. It includes a rejected placement, an exact replay of the HTTP 422 response and a corrected submission. Keep this server running. Skip the separate server command below. For manual reproduction, launch the Attach client in terminal 2 and open the existing session as A using the private ID from the server access log (`$record.stderr`). Begin at Refresh in step 7. For either order, use the terminal 3 preparation command in V2 once before step 8. For the timed graphical check Codex prepares steps 8–21 before launch using 15 public player commands. This includes the direct move, both holds, free decline and five-rifle declaration. Open the packaged client as A immediately after the five-rifle declaration, while all five groups are unanswered. At step 22 start the verifier before selecting any group. Keep that client open for the whole attack and all handoffs. Use the indicated order, keep the dice and check both histories after each rifle. A new client opened at Deep Strike cannot establish the prior attack and must withhold B’s shooting selection. Stop on any mismatch. For target replacement follow step 28 or 48 as applicable. Use the interactive steps below to reproduce without the local preparation helper. The time limit applies to the game window. Never put the ID in a command, screenshot for publication or report.
+**Deployment.** For the timed runs, use the [dedicated Editor block](#dedicated-setup-tests) in terminal 1. Replace the test name with `Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495` for V1 or `Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495` for V2. Add `$null = Read-Host 'Press Enter after closing the client and checking host health'` immediately after `$result | Select-Object succeeded, failed, notRun` inside the `try` block. This block starts its own server, checks placement refusal, replay and correction, and completes deployment through step 7. A’s first redeployment is still pending. Leave this terminal open.
 
-To reproduce without Editor preparation, start the [separate server](#separate-server) instead and use the full steps below to create the game in the package. In either route check both handoffs. After closing each client, confirm the host is healthy and press Enter in terminal 1 to stop it. Managed startup is covered separately by automation.
+**Initial history receipt for both layouts.** Before **any** action in step 8, use the terminal 3 block under V2 containing `--prepare-pair-range` exactly once. Supply the private game ID at the hidden prompt. The ID is available in the dedicated host’s access log at `$record.stderr`, or under Session when playing manually. This reads both deployed boards. It submits no passes or moves. Keep that PowerShell terminal and its `$receipt` for this game only.
 
-Check each of A’s Movement decisions before confirming it. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
+**Timed run.** With this receipt saved, Codex uses a workstation helper to send 15 public commands for steps 8–21, ending at A’s five pending rifle groups. Verify both histories. Only then launch the package in terminal 2 and open the existing game as A. Inspect both views and the result of step 21. Continue at step 22. Start the matching terminal 3 history verifier before selecting a group and keep it running through both volleys. Do not replay the prepared commands.
+
+**Interactive reproduction.** To reproduce with the same Editor deployment, open the package as A at step 7 before the first pass. Capture the initial receipt as above, then play steps 8–21 yourself in the same client. Alternatively, use the [separate server](#separate-server) in terminal 1 and create the game in the package from step 1. Follow V1 or the alternate V2 order through step 7, capture the receipt, then play the remaining steps. Both interactive routes use the numbered controls below without the local preparation helper.
+
+After the final history check, close the package normally, check Attach health in terminal 3 and press Enter in terminal 1 to stop the host. Managed startup is tested separately.
 
 ## P5-RETURN-ONE495-V1 — First rifle group
 
@@ -197,7 +279,7 @@ Use the [verified Windows launch command](#verified-windows-copy) for this run. 
 5. Choose A’s Scouts first. Enter their five poses from the table, review and confirm once. Wait for acceptance and check ten placed, four unplaced. Refresh A. Expect a single deployment choice for Deep Strike. Select it once.
 6. Begin editing, then hand off to B while placement is pending. Check the privacy screen, waiting view without a draft and unchanged board. Pass back to A. Enter the remaining three Deep Strike models using the table above. Review, cancel and review again.
 
-7. Confirm once and check HTTP 200. Refresh A. Verify 13 placed, one in reserve and a single Complete Redeploys control. Hand off to B and refresh. Verify the waiting view with no controls. Return to A through the privacy screen.
+7. Confirm once and check HTTP 200. Refresh A. Verify 13 placed, one in reserve and a single Complete Redeploys control. Hand off to B and refresh. Verify the waiting view with no controls. Return to A through the privacy screen. Before step 8 in either game, save the initial history receipt in terminal 3 as described above.
 8. Submit Complete Redeploys once as A. Wait for HTTP 200. A must wait for B. Hand off and check B’s copy has one Complete Redeploys option. Refresh and verify the same option remains.
 9. Submit it once as B. Verify HTTP 200. Refresh both views through private handoff. Check that redeployment is complete, the board remains unchanged and only A can complete pre-battle actions.
 10. Refresh A. Hand off to B and back. Verify B waits and A has one Complete Pre-battle Actions control. Submit it once as A. Check HTTP 200 and that A waits. Hand off and refresh B. Confirm the same 13 models and one reserve. Do not move any Scout.

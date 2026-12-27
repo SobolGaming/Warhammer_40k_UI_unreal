@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 873, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 874, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,15 +14,15 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] When B has at least two eligible Scout rifles against A’s Scouts, allow B to review and confirm exactly one of those rifles. Bind that bearer to the one accepted attack pool. Require Core’s automatic target and group, with no group button or extra selection command. Verify both histories through B’s first private hit roll.
-- [ ] Keep both hit rolls, B’s wound rolls and A’s saves. Preserve the choice of defender, automatic assignments, wounds, positions, reserve, four Fixed missions and scores. Verify Shooting ends with no skips. Stop read-only at A’s next Movement. Do not activate omitted rifles.
-- [ ] Test the first and last eligible rifle, a different bearer, stale drafts, refusal, reconciliation, refresh and privacy. Keep empty submissions and unsupported fresh opens unavailable. Preserve full volleys, multiple selected rifles, A’s declaration and prior versions.
+- [x] When B has at least two eligible Scout rifles against A’s Scouts, allow B to review and confirm exactly one of those rifles. Bind that bearer to the one accepted attack pool. Require Core’s automatic target and group, with no group button or extra selection command. Verify both histories through B’s first private hit roll.
+- [x] Keep both hit rolls, B’s wound rolls and A’s saves. Preserve the choice of defender, automatic assignments, wounds, positions, reserve, four Fixed missions and scores. Verify Shooting ends with no skips. Stop read-only at A’s next Movement. Do not activate omitted rifles.
+- [x] Test the first and last eligible rifle, a different bearer, stale drafts, refusal, reconciliation, refresh and privacy. Keep empty submissions and unsupported fresh opens unavailable. Preserve full volleys, multiple selected rifles, A’s declaration and prior versions.
 
 ### Verification
 
 Use the [Windows playtest slot](#windows-playtest-slot) for both packaged checks. This client uses a local Core server. If Windows asks whether public networks can access WarhammerClient, the desktop user should select **Cancel**, leave the game open and let Codex know the prompt has closed. No public network permission is needed. Resume only after the prompt clears.
 
-- [ ] Obtain independent code and requirements reviews. Run Windows builds, offline tests, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-return-one-495.md#dedicated-setup-tests). Record the actual choices and any synthetic-only outcomes.
+- [x] Obtain independent code and requirements reviews. Run Windows builds, offline tests, Unit, Camera, Resources, Managed, Attach, earlier versions and [four dedicated Editor games](../development/p5-return-one-495.md#dedicated-setup-tests). Record the actual choices and any synthetic-only outcomes.
 - [ ] **P5-RETURN-ONE495-V1 — First rifle group.** [Deploy Scouts first](../development/p5-return-one-495.md#p5-return-one495-v1--first-rifle-group). Resolve A’s five rifles from the first groups, select Deep Strike, hold B’s Scouts and decline A’s Overwatch. Select B’s first eligible rifle, review, cancel, refresh and rebuild. Confirm once. Verify the automatic target and rifle group in both histories. Keep each die and choose the first defender, then the last on a second explicit allocation. Verify the board and read-only stop.
 - [ ] **P5-RETURN-ONE495-V2 — Last rifle group.** [Deploy Deep Strike first](../development/p5-return-one-495.md#p5-return-one495-v2--last-rifle-group). Use last groups and defenders, then the first on a second allocation. Review B’s last eligible rifle. Pass to A and verify the draft stays private. Return, refresh, rebuild and confirm. Verify both histories, private dice, any damage and A’s unanswered Movement.
 
@@ -35,6 +35,35 @@ On 2026-12-26 UTC, Codex checked [source `bff4f41`](evidence/2026-12-26-p5return
 With Deep Strike deployed first, B selected the last of five eligible rifles. With Scouts deployed first, B selected the first of four. In each case Core resolved two attacks without asking B to choose a group. Both games reached A’s unanswered round-two Movement request with 3 CP and 0 VP each. Neither required an armour save against B’s return fire. Return saves and allocations here have synthetic coverage only. Both mixed Tactical controls passed.
 
 Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+
+### Windows verification
+
+[PR #241](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/241) uses runtime `7a1d3562f9311218e44469c6f9dca226ab617078` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. With two Fixed players, A selected Normal Move for the Scouts. In both games B declined Fire Overwatch for free and A chose the Scouts and Normal Shooting. Core accepted one five-rifle declaration against B’s Scouts in each game. A selected four groups in each game, the first available each time with Scouts deployed first and the last with Deep Strike first. A kept each hit and wound roll separately. B kept each armour die offered and chose a defending Scout for each issued allocation. Core selected the last rifle automatically. A and B kept the final rolls and resolved any assignments. A selected Deep Strike and chose Normal Shooting. Core completed the phase with no targets for that unit and no shooters skipped. B selected the surviving Scouts and chose Remain Stationary. A declined Fire Overwatch for free. B selected the surviving Scouts and chose Normal Shooting. B confirmed a single eligible rifle against A’s Scouts. Core selected both the target and the declared rifle without a group choice. Both players kept each die they were offered.
+
+With Scouts deployed first, A kept six wound rolls. B kept two saves and chose one defender. Core assigned the other die. One B Scout finished wounded. With Deep Strike first, A kept three wound rolls, B needed no saves and no Scout took damage. All five rifles were eligible in each reply. B chose the first with Scouts first and the last with Deep Strike first. Each declaration led straight to two hit rolls and one wound roll with no group selection, armour roll or casualty. Both players saw the same 13 placed models and A’s unanswered Movement in round two with 3 CP each. The two runs did not exercise a save or allocation against B’s return shot. Both games kept one reserve and 0 VP each.
+
+Codex verified [all 2656 automated checks and both independent reviews](evidence/2026-12-27-p5returnone495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,007,622 bytes. The executable SHA-256 is `28ba3525877a8cf049c53338fe3770c554d073cb3a0168fc1483ff1a26e9aa9e`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-return-one-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific path for package checks and evidence.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5returnone495-outside-copy.json').Path
+$build = '7a1d3562f9311218e44469c6f9dca226ab617078'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '28ba3525877a8cf049c53338fe3770c554d073cb3a0168fc1483ff1a26e9aa9e') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-RETURN-SUBSET495 — Let B declare and resolve a subset of eligible Scout rifles
 
