@@ -1040,6 +1040,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedDeployment,
     AttachedPlaced,
     AttachedForm,
+    AttachedMovement,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1187,6 +1188,14 @@ struct FLiveCoreAttachedOrder
     uint64 ProjectionVersion = 0;
 };
 
+// Only B receives a delivery. Keep these separate from generic finite buttons.
+struct FLiveCoreAttachedForms
+{
+    struct FChoice { FString Id, Label; };
+    TArray<FChoice> Choices;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreState
 {
     bool bBusy = false;
@@ -1215,6 +1224,7 @@ struct FLiveCoreState
     FString MissionSummary;
     TSharedPtr<const FLiveCoreAttachedDeployment> AttachedDeployment;
     TSharedPtr<const FLiveCoreAttachedOrder> AttachedOrder;
+    TSharedPtr<const FLiveCoreAttachedForms> AttachedForms;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1605,6 +1615,7 @@ public:
     void ContinuePlayerHandoff();
     // Roll declines, models, units and shooting options can recur. Require the
     // immutable offer from the button that the player actually clicked.
+    bool SubmitAttachedForm(const TSharedPtr<const FLiveCoreAttachedForms>& Offer, int32 Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
     void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {})
@@ -1656,6 +1667,7 @@ private:
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         TOptional<FLiveCoreDeploymentPose> RapidPose;
         TSharedPtr<const LiveCoreAttached495::FReviewedPlacement> Attached;
+        FString AttachedFormId;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;
         bool bPairMove = false;
@@ -1776,6 +1788,7 @@ private:
     friend class FLiveCoreAttached495RetryTest;
     friend class FLiveCoreAttached495PlacementTest;
     friend class FLiveCoreAttached495OrderTest;
+    friend class FLiveCoreAttached495FormCommandTest;
     friend class FLiveCorePaidBravery494Test;
     friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreRapidPlacement494Test;

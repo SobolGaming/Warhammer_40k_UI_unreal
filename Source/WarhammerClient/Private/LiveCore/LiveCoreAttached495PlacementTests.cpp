@@ -9,11 +9,12 @@
 
 namespace LiveCoreAttached495Test
 {
-bool Documents(bool bViewerB, bool bPlaced, FString& OutMetadata, FString& OutProjection);
-bool Documents(bool bViewerB, bool bPlaced, FString& OutMetadata, FString& OutProjection, ELiveCoreAttachedEffect First);
+using LiveCoreAttached495::EStage;
+bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutProjection);
+bool Documents(bool bViewerB, EStage Stage, FString& OutMetadata, FString& OutProjection, ELiveCoreAttachedEffect First);
 TArray<FLiveCoreDeploymentPose> ReviewedPoses(const FLiveCoreDeploymentRequest& Offer);
 
-static FString Receipt(const FString& Id, const FString& Before, const FString& After, bool bOrder = false)
+static FString Receipt(const FString& Id, const FString& Before, const FString& After, bool bFinite = false)
 {
     using namespace Warhammer::Migration;
     E01::FReadError Error;
@@ -24,10 +25,23 @@ static FString Receipt(const FString& Id, const FString& Before, const FString& 
         "committed":true,"accepted":true,"session":%s,
         "checkpoint":{"visibility_role":"player","viewer_player_id":"%s","session_revision":%d,
         "projection_state_hash":"%s","event_cursor":"%s"},"event_range":{"from_cursor":"%s","to_cursor":"%s"}})"),
-        *Id, bOrder ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision"), *After,
-        bOrder ? TEXT("player-b") : TEXT("player-a"), Result->GetIntegerField(TEXT("session_revision")),
+        *Id, bFinite ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision"), *After,
+        bFinite ? TEXT("player-b") : TEXT("player-a"), Result->GetIntegerField(TEXT("session_revision")),
         *Result->GetStringField(TEXT("projection_state_hash")), *Result->GetStringField(TEXT("event_cursor")),
         *Source->GetStringField(TEXT("event_cursor")), *Result->GetStringField(TEXT("event_cursor")));
+}
+
+static bool HasFormButtons(const FLiveCoreState& State)
+{
+    const auto& Offer = State.AttachedForms;
+    return State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm &&
+        State.ViewerPlayerId == TEXT("player-b") && State.RequestType == TEXT("select_faction_rule_battle_round_option") &&
+        State.RequestId == TEXT("view-request-") + FString::ChrN(64, '0') && State.ProjectionRevision == 88 &&
+        !State.AttachedOrder && State.Options.IsEmpty() && !State.OpeningButtonOffer() &&
+        Offer && Offer->ProjectionVersion == State.ProjectionVersion && Offer->Choices.Num() == 3 &&
+        Offer->Choices[0].Label.Equals(TEXT("Wreathed in Shadows (Aura, Psychic)"), ESearchCase::CaseSensitive) &&
+        Offer->Choices[1].Label.Equals(TEXT("Pall of Despair (Aura, Psychic)"), ESearchCase::CaseSensitive) &&
+        Offer->Choices[2].Label.Equals(TEXT("Shadow Lord (Aura, Psychic)"), ESearchCase::CaseSensitive);
 }
 
 static bool MatchesPlacement(const FString& Body, const FLiveCoreDeploymentRequest& Issue,
@@ -75,8 +89,8 @@ bool FLiveCoreAttached495PlacementTest::RunTest(const FString&)
 {
     using namespace LiveCoreAttached495Test;
     FString AMeta, AView, BMeta, BView, AResult, ABoard, BResult, BBoard;
-    if (!Documents(false, false, AMeta, AView) || !Documents(true, false, BMeta, BView) ||
-        !Documents(false, true, AResult, ABoard) || !Documents(true, true, BResult, BBoard))
+    if (!Documents(false, EStage::Deployment, AMeta, AView) || !Documents(true, EStage::Deployment, BMeta, BView) ||
+        !Documents(false, EStage::Order, AResult, ABoard) || !Documents(true, EStage::Order, BResult, BBoard))
     { AddError(TEXT("Could not construct attached player checkpoints.")); return false; }
 
     // A bare 422 does not prove that Core rejected this particular command.
@@ -213,7 +227,7 @@ bool FLiveCoreAttached495PlacementTest::RunTest(const FString&)
     {
         return State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced && State.Error.IsEmpty() &&
             State.Models.Num() == 12 && !State.UnplacedModelCount && !State.Deployment && !State.AttachedDeployment &&
-            State.Options.IsEmpty() && State.SetupPrompt(true, false).IsSet() &&
+            !State.AttachedForms && State.Options.IsEmpty() && State.SetupPrompt(true, false).IsSet() &&
             (State.ViewerPlayerId == TEXT("player-a") ? !State.AttachedOrder && State.RequestId.IsEmpty() :
                 State.AttachedOrder && State.RequestType == TEXT("resolve_sequencing_order") && !State.RequestId.IsEmpty());
     };
@@ -238,14 +252,14 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
     using namespace LiveCoreAttached495Test;
     using EFirst = ELiveCoreAttachedEffect;
     FString Setup, Initial, AMeta, ABoard, BMeta, BBoard;
-    if (!Documents(false, false, Setup, Initial) || !Documents(false, true, AMeta, ABoard) ||
-        !Documents(true, true, BMeta, BBoard))
+    if (!Documents(false, EStage::Deployment, Setup, Initial) || !Documents(false, EStage::Order, AMeta, ABoard) ||
+        !Documents(true, EStage::Order, BMeta, BBoard))
     { AddError(TEXT("Missing synthetic deployment or sequencing documents.")); return false; }
 
     for (const auto First : {EFirst::Commander, EFirst::Shadow})
     {
         FString AResult, AForm, BResult, BForm;
-        if (!Documents(false, true, AResult, AForm, First) || !Documents(true, true, BResult, BForm, First))
+        if (!Documents(false, EStage::Form, AResult, AForm, First) || !Documents(true, EStage::Form, BResult, BForm, First))
         { AddError(TEXT("Missing synthetic form documents.")); return false; }
         auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
         Client->State.Endpoint = TEXT("http://127.0.0.1:19159");
@@ -275,7 +289,7 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         const auto Handoff = [&](const FString& Meta, const FString& View)
         {
             if (!TestTrue(TEXT("Handoff conceals the entire previous delivery"), Client->BeginPlayerHandoff() &&
-                State.bHandoffPending && !State.AttachedOrder && !State.PublicPoints && State.Models.IsEmpty() &&
+                State.bHandoffPending && !State.AttachedOrder && !State.AttachedForms && !State.PublicPoints && State.Models.IsEmpty() &&
                 State.RequestId.IsEmpty() && !State.SetupPrompt(true, false))) { return false; }
             Client->HandleExistingReply(200, Meta, TEXT("session-test"));
             return Reply(View) && State.Error.IsEmpty() && !State.bHandoffPending;
@@ -283,7 +297,7 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         const auto Refresh = [&](const FString& Meta, const FString& View)
         {
             Client->Refresh();
-            return !State.AttachedOrder && State.RequestId.IsEmpty() && Reply(Meta) && Reply(View) && State.Error.IsEmpty();
+            return !State.AttachedOrder && !State.AttachedForms && State.RequestId.IsEmpty() && Reply(Meta) && Reply(View) && State.Error.IsEmpty();
         };
         const auto Board = [&](int32 CommandB)
         {
@@ -295,7 +309,7 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         const auto Waiting = [&]()
         {
             const auto Prompt = State.SetupPrompt(true, false);
-            return Board(0) && State.ViewerPlayerId == TEXT("player-a") && !State.AttachedOrder &&
+            return Board(0) && State.ViewerPlayerId == TEXT("player-a") && !State.AttachedOrder && !State.AttachedForms &&
                 State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && Prompt && FString(Prompt->Detail).Contains(TEXT("Player B"));
         };
 
@@ -379,24 +393,220 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
                 !TestTrue(TEXT("Repair by reading B's form checkpoint"), Refresh(BResult, BForm))) { return false; }
         }
         else if (!Reply(BForm)) { return false; }
-        const auto Form = [&]()
+        const auto Form = [&](bool bViewerB)
         {
             const auto Prompt = State.SetupPrompt(true, false);
             return Board(First == EFirst::Commander ? 1 : 0) && State.Error.IsEmpty() && !State.bUnknown &&
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm && !State.AttachedOrder &&
-                State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && Prompt && FString(Prompt->Title).Contains(TEXT("Shadow Form"));
+                Prompt && FString(Prompt->Detail).Contains(TEXT("Shadow Form")) &&
+                (bViewerB ? HasFormButtons(State) && FString(Prompt->Title).Contains(TEXT("Shadow Form")) :
+                    State.ViewerPlayerId == TEXT("player-a") && !State.AttachedForms && State.RequestId.IsEmpty() &&
+                    State.RequestType.IsEmpty() && FString(Prompt->Title).Contains(TEXT("Waiting for Player B")));
         };
-        if (!TestTrue(TEXT("B stops before choosing a form"), Form() && State.AcceptedActionCount == 1 && !Client->PendingCommand) ||
-            !TestTrue(TEXT("B refreshes the result"), Refresh(BResult, BForm) && Form()) ||
-            !TestTrue(TEXT("A sees the same points and board without B's receipt"), Handoff(AResult, AForm) && Form() &&
+        if (!TestTrue(TEXT("B stops before choosing a form"), Form(true) && State.AcceptedActionCount == 1 && !Client->PendingCommand) ||
+            !TestTrue(TEXT("B refreshes the result"), Refresh(BResult, BForm) && Form(true)) ||
+            !TestTrue(TEXT("A sees the same points and board without B's receipt"), Handoff(AResult, AForm) && Form(false) &&
                 State.AcceptedActionCount == 0 && !State.bLastCommandHasOutcome) ||
-            !TestTrue(TEXT("A refreshes and B returns to a read-only form"), Refresh(AResult, AForm) && Form() &&
-                Handoff(BResult, BForm) && Form())) { return false; }
+            !TestTrue(TEXT("A refreshes and B returns to three form buttons"), Refresh(AResult, AForm) && Form(false) &&
+                Handoff(BResult, BForm) && Form(true))) { return false; }
         Client->SubmitOption(TEXT("catalog-shadow-form:08a0b31ed26719ce"));
         Client->ReconcileUnknown();
         TestTrue(TEXT("No form command or repeated order"), !Client->SubmitAttachedOrder(Current, First) &&
             !Client->PendingCommand && Posts == (bRecover ? 3 : 2));
         Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495FormCommandTest,
+    "Warhammer.LiveCore.Unit.Attached495.FormCommand",
+    EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+
+bool FLiveCoreAttached495FormCommandTest::RunTest(const FString&)
+{
+    using namespace LiveCoreAttached495Test;
+    using EFirst = ELiveCoreAttachedEffect;
+    FString Setup, Initial, AOrderMeta, AOrder, BOrderMeta, BOrder, AMoveMeta, AMove, BMoveMeta, BMove;
+    if (!Documents(false, EStage::Deployment, Setup, Initial) ||
+        !Documents(false, EStage::Order, AOrderMeta, AOrder) || !Documents(true, EStage::Order, BOrderMeta, BOrder) ||
+        !Documents(false, EStage::Movement, AMoveMeta, AMove) || !Documents(true, EStage::Movement, BMoveMeta, BMove))
+    { AddError(TEXT("Missing synthetic placement, order or Movement.")); return false; }
+
+    const TCHAR* Ids[] = {TEXT("catalog-shadow-form:08a0b31ed26719ce"), TEXT("catalog-shadow-form:0a79fd4936eced08"),
+        TEXT("catalog-shadow-form:201675cb390e5562")};
+    const auto RunCase = [&](EFirst First, int32 Choice, const FString& AFormMeta, const FString& AForm,
+        const FString& BFormMeta, const FString& BForm)
+    {
+        auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
+        Client->State.Endpoint = TEXT("http://127.0.0.1:19159");
+        const auto& State = Client->GetState();
+        int32 Posts = 0;
+        Client->BlockedReplyForTests.Emplace();
+        Client->RequestAttemptForTests = [&](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+        {
+            TestFalse(TEXT("Only player traffic"), bAdmin);
+            if (bMutation)
+            {
+                ++Posts;
+                TestTrue(TEXT("Commands only"), Verb == TEXT("POST") && Path == TEXT("/sessions/session-test/commands"));
+            }
+            else { TestTrue(TEXT("Read only"), Verb == TEXT("GET")); }
+        };
+        const auto Reply = [&](const FString& Text)
+        {
+            if (!State.bBusy || !Client->BlockedReplyForTests.GetValue())
+            { AddError(TEXT("Missing synthetic request.")); return false; }
+            auto Callback = MoveTemp(Client->BlockedReplyForTests.GetValue());
+            Client->State.bBusy = false;
+            Client->State.LastHttpStatus = 200;
+            Callback(200, Text);
+            return true;
+        };
+        const auto NoControls = [&]()
+        {
+            return !State.AttachedForms && !State.AttachedOrder && !State.AttachedDeployment && !State.Deployment &&
+                !State.OpeningButtonOffer() && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
+        };
+        const auto Handoff = [&](const FString& Meta, const FString& View)
+        {
+            if (!Client->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls() ||
+                !State.ViewerPlayerId.IsEmpty() || State.PublicPoints || !State.Models.IsEmpty() ||
+                State.bLastCommandHasOutcome || !State.LastOutcomeCode.IsEmpty() || State.SetupPrompt(true, false)) { return false; }
+            Client->HandleExistingReply(200, Meta, TEXT("session-test"));
+            return Reply(View) && State.Error.IsEmpty() && !State.bHandoffPending &&
+                State.AcceptedActionCount == 0 && !State.bLastCommandHasOutcome && State.LastOutcomeCode.IsEmpty();
+        };
+        const auto Refresh = [&](const FString& Meta, const FString& View)
+        {
+            Client->Refresh();
+            return NoControls() && !State.PublicPoints && State.Models.IsEmpty() &&
+                Reply(Meta) && Reply(View) && State.Error.IsEmpty();
+        };
+
+        Client->HandleExistingReply(200, Setup, TEXT("session-test"));
+        if (!Reply(Initial) || !TestTrue(TEXT("A opens the attached placement"), State.Deployment.IsSet())) { return false; }
+        const auto Placement = State.Deployment.GetValue();
+        const auto Poses = ReviewedPoses(Placement);
+        if (!TestTrue(TEXT("Only a committed placement opens the order"),
+            Client->SubmitDeployment(Placement, Poses) && Client->PendingCommand && Posts == 1 &&
+            Reply(Receipt(Client->PendingCommand->Id, Setup, AOrderMeta)) && Reply(AOrder) &&
+            Handoff(BOrderMeta, BOrder) && State.AttachedOrder && !State.AttachedForms)) { return false; }
+        const auto Order = State.AttachedOrder;
+        if (!TestTrue(TEXT("Only a committed order opens B's form"),
+            Client->SubmitAttachedOrder(Order, First) && Client->PendingCommand && Posts == 2 &&
+            Reply(Receipt(Client->PendingCommand->Id, BOrderMeta, BFormMeta, true)) && Reply(BForm) &&
+            HasFormButtons(State) && State.bLastCommandAccepted)) { return false; }
+        const auto Original = State.AttachedForms;
+        if (!TestTrue(TEXT("The previous buttons expire even at the same revision"),
+            Refresh(BFormMeta, BForm) && HasFormButtons(State) && Original != State.AttachedForms &&
+            !Client->SubmitAttachedForm(Original, Choice))) { return false; }
+        const auto Refreshed = State.AttachedForms;
+        if (!TestTrue(TEXT("A cannot act on B's captured buttons or see the order receipt"),
+            Handoff(AFormMeta, AForm) && State.ViewerPlayerId == TEXT("player-a") && NoControls() &&
+            !Client->SubmitAttachedForm(Refreshed, Choice)) ||
+            !TestTrue(TEXT("A return to B requires a fresh click"), Handoff(BFormMeta, BForm) && HasFormButtons(State) &&
+                Refreshed != State.AttachedForms && !Client->SubmitAttachedForm(Refreshed, Choice))) { return false; }
+
+        const auto Current = State.AttachedForms;
+        Client->SubmitOption(Ids[Choice]);
+        TestFalse(TEXT("No invalid button index"), Client->SubmitAttachedForm(Current, INDEX_NONE) ||
+            Client->SubmitAttachedForm(Current, Current->Choices.Num()));
+        auto Substitute = MakeShared<FLiveCoreAttachedForms>(*Current);
+        Swap(Substitute->Choices[Choice].Id, Substitute->Choices[(Choice + 1) % 3].Id);
+        TestFalse(TEXT("Labels cannot be rebound to another form"), Client->SubmitAttachedForm(Substitute, Choice));
+        Client->State.AttachedForms = Substitute;
+        TestFalse(TEXT("A substituted presentation cannot replace the checkpoint"), Client->SubmitAttachedForm(Substitute, Choice));
+        Client->State.AttachedForms = Current;
+        const FString Alias = State.RequestId;
+        Client->State.RequestId = TEXT("view-request-") + FString::ChrN(64, '9');
+        TestFalse(TEXT("A's private alias cannot select B's form"), Client->SubmitAttachedForm(Current, Choice));
+        Client->State.RequestId = Alias;
+        ++Client->State.ProjectionVersion;
+        TestFalse(TEXT("Stale projection version"), Client->SubmitAttachedForm(Current, Choice));
+        --Client->State.ProjectionVersion;
+        ++Client->State.SessionRevision;
+        ++Client->State.ProjectionRevision;
+        TestFalse(TEXT("Stale checkpoint despite matching display revisions"), Client->SubmitAttachedForm(Current, Choice));
+        --Client->State.SessionRevision;
+        --Client->State.ProjectionRevision;
+
+        if (!TestTrue(TEXT("Dispatch once and immediately retire all three buttons"), Posts == 2 &&
+            Client->SubmitAttachedForm(Current, Choice) && Posts == 3 && Client->PendingCommand &&
+            State.bBusy && NoControls() && State.Models.IsEmpty() && !State.PublicPoints &&
+            !Client->SubmitAttachedForm(Current, Choice) && !Client->SubmitAttachedForm(Current, (Choice + 1) % 3))) { return false; }
+        const auto& Pending = Client->PendingCommand.GetValue();
+        const FString Sent = Pending.Body, Id = Pending.Id;
+        TSharedPtr<FJsonObject> Root;
+        Warhammer::Migration::E01::FReadError Error;
+        if (!TestTrue(TEXT("Capture B's exact command, request, option and visible revision"),
+            !Id.IsEmpty() && Pending.ViewerPlayerId == TEXT("player-b") && Pending.ExpectedRevision == 88 &&
+            Pending.FirstEffect == EFirst::None && Pending.AttachedFormId.Equals(Ids[Choice], ESearchCase::CaseSensitive) &&
+            Warhammer::Migration::E01::ParseObject(Sent, Root, Error) && Root->Values.Num() == 7 &&
+            Root->GetStringField(TEXT("command_id")) == Id && Root->GetStringField(TEXT("result_id")) == Id + TEXT("-result") &&
+            Root->GetStringField(TEXT("session_id")) == TEXT("session-test") && Root->GetStringField(TEXT("request_id")) == Alias &&
+            Root->GetIntegerField(TEXT("expected_session_revision")) == 88)) { return false; }
+        const auto Submission = Root->GetObjectField(TEXT("submission"));
+        TestTrue(TEXT("The sole payload is the issued finite choice"), Submission->Values.Num() == 2 &&
+            Submission->GetStringField(TEXT("submission_kind")) == TEXT("finite_option") &&
+            Submission->GetStringField(TEXT("option_id")).Equals(Ids[Choice], ESearchCase::CaseSensitive));
+
+        const FString Success = Receipt(Id, BFormMeta, BMoveMeta, true);
+        const bool bRecover = First == EFirst::Shadow && Choice == 2;
+        if (bRecover)
+        {
+            const FString Wrong = Receipt(Id, AFormMeta, BMoveMeta, true);
+            if (!Reply(Wrong) || !TestTrue(TEXT("A receipt starting at A's cursor stays unresolved"),
+                State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && NoControls() &&
+                !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() && Posts == 3 &&
+                !Client->SubmitAttachedForm(Current, Choice))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Only an explicit identical replay as B"), Posts == 4 && Client->PendingCommand &&
+                Client->PendingCommand->ViewerPlayerId == TEXT("player-b") && Client->PendingCommand->Id == Id &&
+                Client->PendingCommand->Body.Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+        }
+        if (!Reply(Success) || !TestTrue(TEXT("Wait for the board after the verified form receipt"),
+            State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.AcceptedActionCount == 1 && State.bBusy && NoControls() && !Client->PendingCommand)) { return false; }
+        if (bRecover)
+        {
+            if (!Reply(BForm) || !TestTrue(TEXT("A stale GET cannot reopen a committed form"), !State.Error.IsEmpty() &&
+                State.Models.IsEmpty() && NoControls() && Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
+                !Client->SubmitAttachedForm(Current, Choice) && Refresh(BMoveMeta, BMove))) { return false; }
+        }
+        else if (!Reply(BMove)) { return false; }
+
+        const auto Movement = [&](bool bViewerB)
+        {
+            const auto Prompt = State.SetupPrompt(true, false);
+            return State.Error.IsEmpty() && !State.bUnknown && !State.bCanReconcile && NoControls() &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement &&
+                State.Phase == TEXT("battle / movement") && Prompt && FString(Prompt->Title).Contains(TEXT("Movement")) &&
+                FString(Prompt->Detail).Contains(TEXT("Player A")) && FString(Prompt->Detail).Contains(TEXT("Leader")) &&
+                State.ViewerPlayerId == (bViewerB ? TEXT("player-b") : TEXT("player-a")) &&
+                State.ProjectionRevision == (bViewerB ? 99 : 114) && State.Models.Num() == 12 && !State.UnplacedModelCount &&
+                State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 2 &&
+                !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB;
+        };
+        if (!TestTrue(TEXT("B refreshes the read-only Movement stop"), Movement(true) && Refresh(BMoveMeta, BMove) && Movement(true)) ||
+            !TestTrue(TEXT("A gets the same board without B's form receipt"), Handoff(AMoveMeta, AMove) && Movement(false) &&
+                Refresh(AMoveMeta, AMove) && Movement(false))) { return false; }
+        Client->SubmitOption(Placement.UnitId);
+        Client->ReconcileUnknown();
+        TestTrue(TEXT("No Movement command, replay, repeated order or form"), Handoff(BMoveMeta, BMove) && Movement(true) &&
+            !Client->SubmitAttachedOrder(Order, First) && !Client->SubmitAttachedForm(Current, Choice) &&
+            !Client->PendingCommand && Posts == (bRecover ? 4 : 3));
+        Client->Shutdown();
+        return true;
+    };
+    for (const auto First : {EFirst::Commander, EFirst::Shadow})
+    {
+        FString AFormMeta, AForm, BFormMeta, BForm;
+        if (!Documents(false, EStage::Form, AFormMeta, AForm, First) || !Documents(true, EStage::Form, BFormMeta, BForm, First))
+        { AddError(TEXT("Missing synthetic Shadow Form choice.")); return false; }
+        for (int32 Choice = 0; Choice < 3; ++Choice)
+        {
+            if (!RunCase(First, Choice, AFormMeta, AForm, BFormMeta, BForm)) { return false; }
+        }
     }
     return true;
 }

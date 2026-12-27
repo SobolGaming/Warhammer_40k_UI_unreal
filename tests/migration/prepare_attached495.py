@@ -6,6 +6,8 @@ no public session listing. Never retry a mutation. Discard the host on failure.
 --verify-placement reads both players' histories and the first Command phase.
 --verify-commander and --verify-shadow start from the same setup receipt and
 check one additional order choice, stopping at B's unanswered form request.
+Append wreathed, pall or lord to either order mode to verify that exact form
+and stop at A's first unanswered Movement choice.
 """
 
 import hashlib
@@ -48,10 +50,16 @@ RESERVE = "select_reserve_declaration"
 SELECT, PLACE = "select_deployment_unit", "submit_deployment_placement"
 ORDER = "resolve_sequencing_order"
 FORM = "select_faction_rule_battle_round_option"
+MOVE = "select_movement_unit"
+BATTLE_CHOICES = (ORDER, FORM, MOVE)
 COMMANDER = "faction-app:chaos-daemons:datasheet:belakor:strategic-commander"
 BELAKOR_RULE = "gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:"
 SHADOW = BELAKOR_RULE + "6"
 FORMS = tuple(BELAKOR_RULE + number for number in ("8", "9", "10"))
+WREATHED, PALL, LORD = FORMS
+FORM_MODES = {order + name: (order, source)
+              for order in (VERIFY_COMMANDER, VERIFY_SHADOW)
+              for name, source in (("wreathed", WREATHED), ("pall", PALL), ("lord", LORD))}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
 FIXED = dict(mode="fixed", fixed_mission_ids=["assassination", "bring_it_down"])
@@ -165,7 +173,8 @@ def shadow_catalog(records):
             require(source not in entries or entries[source]["ir_hash"] == rule["ir_hash"],
                     "ambiguous Shadow Form source")
             entries[source] = dict(record_id=record.record_id, ability_id=ability.ability_id,
-                                   name=ability.name, ir_hash=rule["ir_hash"])
+                                   name=ability.name, ir_hash=rule["ir_hash"],
+                                   rule_id=rule["rule_id"], clauses=rule["clauses"])
     require(set(entries) == {SHADOW, *FORMS}, "missing Shadow Form catalog entry")
     return entries
 
@@ -266,7 +275,7 @@ def command(ctx, actor, revision, submission, request_id=None):
 
 
 def waiting(actor, family, key):
-    return dict(stage="battle" if family in (ORDER, FORM) else "setup", status_kind="waiting_for_decision",
+    return dict(stage="battle" if family in BATTLE_CHOICES else "setup", status_kind="waiting_for_decision",
                 actor_id=actor, decision_type=family, pending_request_id=key, message=None, payload=None)
 
 
@@ -284,7 +293,7 @@ def pending(ctx, viewer, actor, family):
                                   event_cursor=meta["event_cursor"], projection_state_hash=state_hash))
             and fields(view, dict(projection_schema="game-view-v14-viewer-identities", viewer_role="player",
                                   viewer_player_id=viewer, game_id=ctx.game,
-                                  stage="battle" if family in (ORDER, FORM) else "setup",
+                                  stage="battle" if family in BATTLE_CHOICES else "setup",
                                   player_ids=list(PLAYERS),
                                   mission_setup=ctx.mission, projection_state_hash=state_hash,
                                   rules_catalog=dict(ctx.catalog, projection_schema="rules-catalog-view-v2")))
@@ -300,8 +309,8 @@ def pending(ctx, viewer, actor, family):
     return meta, view
 
 
-def board(ctx, view, placed, attached=()):
-    stage = (dict(current_setup_step=None, active_player_id=A, current_battle_phase="command", battle_round=1,
+def board(ctx, view, placed, attached=(), phase="command"):
+    stage = (dict(current_setup_step=None, active_player_id=A, current_battle_phase=phase, battle_round=1,
                   pending_proposal=None) if attached else
              dict(current_setup_step="deploy_armies", active_player_id=None, current_battle_phase=None, battle_round=0))
     missions = [dict(FIXED, player_id=p, hidden=False, selected=True) for p in PLAYERS]
@@ -490,9 +499,28 @@ ORDER_EVENTS = {
 }
 
 
-def placement_history(ctx, viewer, old, meta, mode):
+FORM_EVENTS = ("decision_recorded", "rule_execution_aura_evaluated", "rule_execution_aura_evaluated",
+               "catalog_shadow_form_selected")
+COMMAND_EVENTS = (
+    "timing_window_resolved", "timing_window_opened", "timing_window_resolved",
+    "objective_marker_phase_start_proximity_snapshot", "timing_window_opened", "timing_window_resolved",
+    "command_phase_start_synchronous_hooks_completed", "command_phase_start_effect_pass_completed",
+    "command_phase_start_boundary_completed", "command_points_gained", "command_points_gained",
+    "command_step_started", "command_phase_scoring_hooks_resolved", "battle_shock_step_snapshot_created",
+    "battle_shock_step_completed", "timing_window_opened", "timing_window_resolved",
+    "end_boundary_objective_control_determined", "timing_window_opened", "timing_window_resolved",
+    "battle_phase_completed", "timing_window_opened", "timing_window_resolved",
+    "objective_marker_phase_start_proximity_snapshot", "movement_phase_entered", "decision_requested",
+)
+
+
+def placement_history(ctx, viewer, old, meta, order, form):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
+    expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
+    if form:
+        deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
+        expected_types += FORM_EVENTS + deferred + COMMAND_EVENTS
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
     events = delta["events"]
@@ -508,7 +536,7 @@ def placement_history(ctx, viewer, old, meta, mode):
             and all(re.fullmatch("view-event-" + reader.SHA, e["event_id"])
                     and type(e["sequence_number"]) is int and e["sequence_number"] == i
                     for i, e in enumerate(events, old["revision"] + 1))
-            and tuple(e["event_type"] for e in events) == PLACEMENT_EVENTS + ORDER_EVENTS[mode],
+            and tuple(e["event_type"] for e in events) == expected_types,
             "incomplete or unexpected placement history")
     return [event["payload"] for event in events], [event["event_id"] for event in events]
 
@@ -523,7 +551,7 @@ def reviewed_placements(ctx, proposal):
         model_placement(A, HARP, models[-1], 25, 55)]
 
 
-def recorded_placement(ctx, view, history):
+def recorded_placement(ctx, view, history, phase):
     record, effect, placed = history[:3]
     issued, result = record["request"], record["result"]
     proposal = issued["payload"]["proposal_request"]
@@ -559,20 +587,39 @@ def recorded_placement(ctx, view, history):
             and matches(batch, dict(placements=transitions, displacements=[], removals=[]))
             and matches(resolution["transition_batch"], batch), "wrong placement transitions")
     physical_board(ctx, view, attached)
-    board(ctx, view, placed=True, attached=attached)
+    board(ctx, view, placed=True, attached=attached, phase=phase)
     return attached
 
 
-def command_points(view, gains=()):
+def expected_gain(player, number, source_id, kind):
+    source = dict(battle_round=1, player_id=player, source_id=source_id, source_kind=kind)
+    transaction = dict(source, amount=1, cap_exempt=kind == "command_phase_start",
+                       transaction_id=f"command-point:{player}:round-01:{number:06d}")
+    return dict(source, status="applied", requested_amount=1, applied_amount=1,
+                capped_reason=None, transaction=transaction)
+
+
+def command_points(view, gains=(), command=()):
     ledger = [dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS]
     if gains:
         gain, = gains
-        source = dict(battle_round=1, player_id=B, source_id=COMMANDER, source_kind="other")
-        transaction = dict(source, amount=1, cap_exempt=False, transaction_id=f"command-point:{B}:round-01:000001")
-        expected = dict(source, status="applied", requested_amount=1, applied_amount=1,
-                        capped_reason=None, transaction=transaction)
+        expected = expected_gain(B, 1, COMMANDER, "other")
         require(digest(gain) == digest(expected), "wrong Strategic Commander gain")
-        ledger[1].update(command_points=1, transactions=[transaction])
+        ledger[1].update(command_points=1, transactions=[expected["transaction"]])
+    if command:
+        # The two standard gains must be the exact prefix of Core's Command step.
+        source = f"gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-{A}"
+        standard = [expected_gain(p, i, source, "command_phase_start") for i, p in enumerate(PLAYERS, 1)]
+        index = COMMAND_EVENTS.index("command_step_started")
+        anchor = dict(game_id=view["game_id"], battle_round=1, active_player_id=A, phase="command",
+                      command_point_gains=standard)
+        require(len(gains) == 1 and digest(command[index - 2:index + 1]) == digest([*standard, anchor]),
+                "wrong Command step gains")
+        for row, gain in zip(ledger, standard, strict=True):
+            row["command_points"] += 1
+            row["transactions"].append(gain["transaction"])
+        scores = [dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS]
+        require(digest(view["public_victory_point_ledgers"]) == digest(scores), "unexpected score change")
     # Unlike pose coordinates, CP, quantities and rounds must be JSON integers.
     require(digest(view["public_command_point_ledgers"]) == digest(ledger), "wrong command point history")
 
@@ -627,18 +674,21 @@ def sequencing(ctx, history):
     return req
 
 
-def recorded_order(ctx, order, history, mode):
-    record = history[0]
+def recorded_choice(record, issued, option, reason):
     result = record["result"]
+    expected = dict(actor_id=B, decision_type=issued["decision_type"], request_id=issued["request_id"],
+                    result_id=result["result_id"], selected_option_id=option["option_id"], payload=option["payload"])
+    require(re.fullmatch("view-record-" + reader.SHA, record["record_id"])
+            and re.fullmatch("view-result-" + reader.SHA, result["result_id"])
+            and digest(record["request"]) == digest(issued) and digest(result) == digest(expected), reason)
+    return result
+
+
+def recorded_order(ctx, order, history, mode):
     source = COMMANDER if mode == VERIFY_COMMANDER else SHADOW
     participant, = (p for p in order["payload"]["participants"] if p["source_rule_id"] == source)
     option, = (o for o in order["options"] if o["payload"]["selected_participant_id"] == participant["participant_id"])
-    expected = dict(actor_id=B, decision_type=ORDER, request_id=order["request_id"], result_id=result["result_id"],
-                    selected_option_id=option["option_id"], payload=option["payload"])
-    require(re.fullmatch("view-record-" + reader.SHA, record["record_id"])
-            and re.fullmatch("view-result-" + reader.SHA, result["result_id"])
-            and digest(record["request"]) == digest(order) and digest(result) == digest(expected),
-            "wrong recorded sequencing choice")
+    recorded_choice(history[0], order, option, "wrong recorded sequencing choice")
     return shadow_request(ctx, history)
 
 
@@ -665,16 +715,116 @@ def shadow_request(ctx, history):
     return form
 
 
+def recorded_form(ctx, issued, source, history, ids):
+    record, first, second, selected = history
+    option, = (o for o in issued["options"] if o["payload"]["selected_shadow_form_source_id"] == source)
+    result = recorded_choice(record, issued, option, "wrong recorded Shadow Form")
+    link = dict(request_id=issued["request_id"], result_id=result["result_id"],
+                selected_shadow_form_source_id=source)
+    entry = ctx.shadow_catalog[source]
+    origin = ctx.shadow_catalog[SHADOW]
+    common = dict(link, source_rule_id=SHADOW, hook_id="catalog-ir:shadow-form-choice",
+                  selected_shadow_form_rule_ir_hash=entry["ir_hash"])
+    effect = selected["selection_effect"]
+    payload = dict(common, effect_kind="catalog_shadow_form_selection", source_rule_ir_hash=origin["ir_hash"],
+                   source_catalog_record_id=origin["record_id"], selected_catalog_record_id=entry["record_id"],
+                   selected_option_id=option["option_id"])
+    # Effect IDs are opaque and can embed the original result. Only the typed
+    # request and result references are aliases in this viewer's history.
+    expected_effect = dict(effect_id=effect["effect_id"], source_rule_id=SHADOW, owner_player_id=B,
+                           target_unit_instance_ids=[ENEMY], started_battle_round=1, started_phase="command",
+                           expiration=dict(expiration_kind="end_battle_round", battle_round=1, phase=None, player_id=None),
+                           effect_payload=payload)
+    require(effect["effect_id"].strip() and digest(effect) == digest(expected_effect)
+            and fields(selected, dict(common, game_id=ctx.game, battle_round=1, phase="command",
+                                      player_id=B, source_unit_instance_id=ENEMY))
+            and type(selected["battle_round"]) is int, "wrong Shadow Form selection effect")
+    defender, = ctx.members[ENEMY]
+    trigger = dict(link, source="catalog_shadow_form_selection")
+    context = dict(game_id=ctx.game, player_id=B, active_player_id=A, battle_round=1, phase="command",
+                   source_unit_instance_id=ENEMY, source_model_instance_id=defender, trigger_payload=trigger,
+                   record_persisting_effects=False)
+    return check_auras(entry, source, selected, [first, second], ids[1:3], context)
+
+
+def check_auras(entry, source, selected, auras, ids, context):
+    execution = selected["rule_execution"]
+    clauses = entry["clauses"]
+    effects = execution["effect_payloads"]
+    # In this fixture the two friendly auras reach the lone defender. Neither
+    # enemy aura reaches the attached unit on the opposite deployment edge.
+    targets = [] if source == PALL else [ENEMY]
+    persisted = selected["created_persisting_effect_ids"]
+    events = [dict(event_id=key, event_type="rule_execution_aura_evaluated", payload=aura)
+              for key, aura in zip(ids, auras, strict=True)]
+    require(len(clauses) == 2 and isinstance(effects, list) and len(effects) == 2
+            and isinstance(persisted, list) and len(persisted) == (2 if targets else 0)
+            and all(value.strip() for value in persisted)
+            and len(set(persisted + [selected["selection_effect"]["effect_id"]])) == len(persisted) + 1
+            and fields(execution, dict(status="applied", reason=None, rule_id=entry["rule_id"], source_id=source,
+                                       rule_ir_hash=entry["ir_hash"], victory_point_transactions=[],
+                                       command_point_transactions=[], applied_clause_ids=[c["clause_id"] for c in clauses]))
+            and digest(execution["replay_payload"]) == digest(dict(event_count=2, executed_clause_count=2))
+            and digest(execution["aura_evaluations"]) == digest(auras)
+            and digest(execution["event_records"]) == digest(events), "wrong Shadow Form execution")
+    # The two effects share one viewer-scoped execution window, distinct from
+    # the round-start window that is resolved after both mandatory effects.
+    window = effects[0]["context"]["timing_window_id"]
+    require(re.fullmatch("view-window-" + reader.SHA, window), "wrong aura window")
+    context = dict(context, timing_window_id=window)
+    for aura, clause, effect in zip(auras, clauses, effects, strict=True):
+        rule = dict(rule_id=entry["rule_id"], source_id=source, clause_id=clause["clause_id"],
+                    conditions=clause["conditions"])
+        expected = dict(rule, source_unit_instance_id=ENEMY, affected_unit_instance_ids=targets,
+                        core_rule_source_id="gw-11e-core-aura-psychic:aura-abilities")
+        spec, = clause["effects"]
+        details = dict(rule, effect_kind="generic_rule_execution", rule_ir_hash=entry["ir_hash"], effect_index=0,
+                       target_unit_instance_ids=targets, effect=spec, target=clause["target"], duration=clause["duration"])
+        require(digest(aura) == digest(expected) and digest({k: effect[k] for k in details}) == digest(details)
+                and digest({k: effect["context"][k] for k in context}) == digest(context), "wrong aura evaluation")
+    return window
+
+
+def movement_request(ctx, command, opened, local):
+    require(digest(command[0]) == digest(opened), "wrong resolved round window")
+    turn = dict(game_id=ctx.game, battle_round=1, active_player_id=A)
+    for i, kind in enumerate(COMMAND_EVENTS):
+        if kind == "timing_window_opened":
+            window = command[i]["timing_window"]
+            require(re.fullmatch("view-window-" + reader.SHA, window["window_id"])
+                    and fields(window, turn) and type(window["battle_round"]) is int
+                    and digest(command[i]) == digest(command[i + 1]), "wrong Command or Movement window")
+            local.append(window["window_id"])
+    completed = command[COMMAND_EVENTS.index("battle_phase_completed")]
+    entered = dict(turn, phase="movement")
+    require(fields(completed, dict(turn, completed_phase="command", next_phase="movement"))
+            and type(completed["battle_round"]) is int and digest(command[-2]) == digest(entered),
+            "wrong Command to Movement transition")
+    req = command[-1]
+    payload = dict(entered, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step")
+    unit = dict(unit_instance_id=ATTACHED, component_unit_instance_ids=[CLAWS, HARP],
+                model_instance_ids=sorted(ctx.members[CLAWS] | ctx.members[HARP]), unit_location="battlefield")
+    option = dict(option_id=ATTACHED, label="Daemonettes + Infernal Enrapturess", payload=unit)
+    require(re.fullmatch("view-request-" + reader.SHA, req["request_id"])
+            and req["actor_id"] == A and req["decision_type"] == MOVE
+            and digest(req["payload"]) == digest(payload) and matches(req["options"], [option]),
+            "wrong attached Movement request")
+    local.append(req["request_id"])
+    return req
+
+
 def unanswered(view, issued):
     req = view["pending_decision"]
     ui = req["interaction"]
-    order = issued["decision_type"] == ORDER
-    count = None if order else 1
-    kind = "ordered_sequencing" if order else "opportunity_window"
-    inputs = ["ordered_options" if order else "selected_option"]
+    kind, inputs, count = {
+        ORDER: ("ordered_sequencing", ["ordered_options"], None),
+        FORM: ("opportunity_window", ["selected_option"], 1),
+        MOVE: ("entity_selection", ["selected_entities"], 1),
+    }[issued["decision_type"]]
     variant, = ui["submission_variants"]
     require(digest(reader.decision(req)) == digest(issued)
             and view["battlefield_view"]["interaction"]["request_id"] == issued["request_id"]
+            and (issued["decision_type"] != MOVE or ui["constraints"]["entity_kinds"] == ["unit"])
             and fields(ui, dict(schema_version="interaction-descriptor-v2-variants", submission_kind="finite",
                                 interaction_kind=kind, required_inputs=inputs, proposal_kind=None, selected_entity_ids=[]))
             and fields(variant, dict(variant_id="finite_option", interaction_kind=kind, required_inputs=inputs,
@@ -687,11 +837,15 @@ def unanswered(view, issued):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     public, aliases = [], []
+    order_mode, form = FORM_MODES.get(mode, (mode, None))
+    actor, family = (A, MOVE) if form else (B, ORDER if mode == VERIFY_PLACEMENT else FORM)
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
-        meta, view = pending(ctx, viewer, B, ORDER if mode == VERIFY_PLACEMENT else FORM)
-        history, event_ids = placement_history(ctx, viewer, old, meta, mode)
-        placement, tail = history[:len(PLACEMENT_EVENTS)], history[len(PLACEMENT_EVENTS):]
+        meta, view = pending(ctx, viewer, actor, family)
+        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form)
+        start = len(PLACEMENT_EVENTS)
+        end = start + len(ORDER_EVENTS[order_mode])
+        placement, sequencing_events = history[:start], history[start:end]
         record = history[0]
         issued = record["request"]
         # Metadata outside the lifecycle and checkpoint fields must still
@@ -700,13 +854,8 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        attached = recorded_placement(ctx, view, placement)
+        attached = recorded_placement(ctx, view, placement, "movement" if form else "command")
         order = sequencing(ctx, placement)
-        current = recorded_order(ctx, order, tail, mode) if tail else order
-        unanswered(view, current)
-        # The only possible event between B's record and the next request is
-        # the Commander gain, mandatory exactly on that route (ORDER_EVENTS).
-        command_points(view, tail[1:-2])
         proposal = issued["payload"]["proposal_request"]
         public.append(dict(placements=attached, participants=order["payload"]["participants"],
                            models=view["battlefield_view"]["authoritative"]["models_by_id"]))
@@ -715,8 +864,23 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                  record["record_id"], record["result"]["result_id"], order["request_id"],
                  placement[-3]["timing_window"]["window_id"],
                  history[2]["transition_batch"]["placements"][0]["source_event_id"], *event_ids]
-        if tail:
-            local.extend([tail[0]["record_id"], tail[0]["result"]["result_id"], current["request_id"]])
+        current = order
+        if sequencing_events:
+            current = recorded_order(ctx, order, sequencing_events, order_mode)
+            choice = sequencing_events[0]
+            local.extend([choice["record_id"], choice["result"]["result_id"], current["request_id"]])
+        gains = sequencing_events[1:-2]
+        command = []
+        if form:
+            after_form = end + len(FORM_EVENTS)
+            window = recorded_form(ctx, current, form, history[end:after_form], event_ids[end:after_form])
+            local.extend([history[end]["record_id"], history[end]["result"]["result_id"], window])
+            # Only a Shadow-first history has a deferred gain in this slot.
+            gains.extend(history[after_form:-len(COMMAND_EVENTS)])
+            command = history[-len(COMMAND_EVENTS):]
+            current = movement_request(ctx, command, placement[-3], local)
+        command_points(view, gains, command)
+        unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
         aliases.append(set(local))
     require(aliases[0].isdisjoint(aliases[1]) and matches(*public), "inconsistent player histories")
@@ -771,7 +935,7 @@ def receipt(path, mode):
 
 
 def main(argv):
-    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS)),
+    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES)),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
         mode, name = argv
@@ -789,7 +953,14 @@ def main(argv):
     if argv and mode != FRESH:
         saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        if mode in (VERIFY_COMMANDER, VERIFY_SHADOW):
+        if mode in FORM_MODES:
+            verify_placement(ctx, saved, mode)
+            order, source = FORM_MODES[mode]
+            first = "Strategic Commander" if order == VERIFY_COMMANDER else "Shadow Form"
+            print(f"PASS - both histories confirm {first} first and {ctx.shadow_catalog[source]['name']}, "
+                  "two aura evaluations, A at 1 CP, B at 2 CP, no score change, twelve unchanged poses "
+                  "and A's unanswered attached Movement choice.")
+        elif mode in (VERIFY_COMMANDER, VERIFY_SHADOW):
             verify_placement(ctx, saved, mode)
             choice = "Strategic Commander first, B at 1 CP" if mode == VERIFY_COMMANDER else "Shadow Form first, B at 0 CP"
             print(f"PASS - both histories confirm one attached deployment, eleven reviewed poses, unchanged defender, {choice}, "

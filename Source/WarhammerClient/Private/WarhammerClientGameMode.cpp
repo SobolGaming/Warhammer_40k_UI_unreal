@@ -2151,7 +2151,8 @@ public:
         FString Summary = Warhammer::LiveCore::ModelSummary(View, Scene->SelectedModel, Scene->FocusedOption,
             Scene->OwnerStripes.IsValid() && !Scene->OwnerStripes->IsHidden());
         if ((View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
-            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm) &&
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3133,6 +3134,26 @@ public:
             !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
         {
             AddShooting();
+        }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm && State().AttachedForms)
+        {
+            const auto& Forms = State().AttachedForms;
+            const TWeakPtr<const FLiveCoreAttachedForms> Delivery = Forms;
+            for (int32 Index = 0; Index < Forms->Choices.Num(); ++Index)
+            {
+                TSharedPtr<SButton> FormButton;
+                Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SAssignNew(FormButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                    .OnClicked_Lambda([this, Delivery, Index]()
+                    {
+                        const auto Offer = Delivery.Pin();
+                        if (Offer && Scene && Scene->Session) { Scene->Session->SubmitAttachedForm(Offer, Index); }
+                        return FReply::Handled();
+                    })
+                    [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                        .Text(FText::FromString(Forms->Choices[Index].Label))]];
+                ConsumeDoubleClicks(*FormButton);
+            }
         }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced && State().AttachedOrder)
         {

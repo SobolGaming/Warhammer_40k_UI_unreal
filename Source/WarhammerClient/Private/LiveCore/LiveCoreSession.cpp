@@ -20911,6 +20911,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.bOpeningDeployment = false;
     Candidate.AttachedDeployment.Reset();
     Candidate.AttachedOrder.Reset();
+    Candidate.AttachedForms.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
@@ -21115,8 +21116,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Attached->PublicDigest = PublicDigest;
             Attached->ViewDigest = ViewDigest;
             Attached->Order = Candidate.AttachedOrder;
-            Candidate.DecisionPresentation = Attached->bForm ? ELiveCoreDecisionPresentation::AttachedForm :
-                Attached->bPlaced ? ELiveCoreDecisionPresentation::AttachedPlaced :
+            Attached->FormOffer = Candidate.AttachedForms;
+            using EStage = LiveCoreAttached495::EStage;
+            Candidate.DecisionPresentation =
+                Attached->Stage == EStage::Movement ? ELiveCoreDecisionPresentation::AttachedMovement :
+                Attached->Stage == EStage::Form ? ELiveCoreDecisionPresentation::AttachedForm :
+                Attached->Stage == EStage::Order ? ELiveCoreDecisionPresentation::AttachedPlaced :
                 Candidate.Deployment ? ELiveCoreDecisionPresentation::Deployment : ELiveCoreDecisionPresentation::AttachedDeployment;
             Candidate.MissionSummary = TEXT("Layout 1   /   Both Fixed   /   Assassination + Bring It Down");
             Candidate.Error.Reset();
@@ -22022,6 +22027,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
     State.AttachedDeployment.Reset();
     State.AttachedOrder.Reset();
+    State.AttachedForms.Reset();
     State.SecondaryOffer.Reset();
     State.ReserveOffer.Reset();
     State.ScoutUnitOffer.Reset();
@@ -22089,7 +22095,8 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     if (State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm || State.AttachedDeployment ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement || State.AttachedDeployment ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
@@ -22203,25 +22210,28 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto ReceiptVisibility = Object(Metadata, TEXT("visibility"));
         FString ActualSession, ActualOperation;
         String(Metadata, TEXT("game_id"), Candidate.GameId);
-        // This catalog supports A's placement and B's first effect only.
-        // Check each against the acting player's own previous cursor.
+        // Only placement, order and form advance this catalog. Validate
+        // the exact transition using the acting player's previous cursor.
+        using EStage = LiveCoreAttached495::EStage;
         LiveCoreAttached495::FCheckpoint NextPlacement;
         const auto Range = Object(Parsed.Json, TEXT("event_range"));
         const bool bExpectedCatalog = Attached
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
-                !Attached->bForm && Attached->First == ELiveCoreAttachedEffect::None &&
-                Exact(ExpectedViewerPlayerId, Attached->bPlaced ? TEXT("player-b") : TEXT("player-a")) &&
-                Exact(Operation, Attached->bPlaced ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) &&
+                Attached->Stage != EStage::Movement &&
+                (Attached->Stage == EStage::Form ? Attached->First == ELiveCoreAttachedEffect::Commander ||
+                    Attached->First == ELiveCoreAttachedEffect::Shadow : Attached->First == ELiveCoreAttachedEffect::None) &&
+                Exact(ExpectedViewerPlayerId, Attached->Placed() ? TEXT("player-b") : TEXT("player-a")) &&
+                Exact(Operation, Attached->Placed() ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) &&
                 Attached->Revision == ExpectedRevision && Exact(Attached->Viewer, ExpectedViewerPlayerId) &&
                 Exact(Attached->SessionId, SessionId) && Exact(Attached->GameId, Candidate.GameId) &&
                 LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement) &&
                 Exact(Attached->Ruleset, NextPlacement.Ruleset) && Exact(Attached->SourceHash, NextPlacement.SourceHash) &&
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
-                (Parsed.bAccepted ? (HttpStatus == 200 && Parsed.bCommitted && NextPlacement.bPlaced &&
-                    NextPlacement.bForm == Attached->bPlaced && NextPlacement.Revision > ExpectedRevision &&
+                (Parsed.bAccepted ? (HttpStatus == 200 && Parsed.bCommitted &&
+                    NextPlacement.Follows(Attached->Stage) && NextPlacement.Revision > ExpectedRevision &&
                     !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
                     !Exact(NextPlacement.Cursor, Attached->Cursor)) :
-                    (NextPlacement.bPlaced == Attached->bPlaced && !NextPlacement.bForm &&
+                    (NextPlacement.Stage == Attached->Stage &&
                     !Parsed.bCommitted && NextPlacement.Revision == ExpectedRevision &&
                     Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && Exact(NextPlacement.Cursor, Attached->Cursor) &&
                     Exact(NextPlacement.RequestId, Attached->RequestId))))
@@ -23299,6 +23309,7 @@ bool FLiveCoreSession::CanBeginPlayerHandoff() const
     if (bAttachedSession && State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDeployment &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm &&
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedMovement &&
         !(State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
             State.Deployment && State.Deployment->IsAttachedDeployment())) { return false; }
     if (AcceptedScout && (State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable ||
@@ -23420,7 +23431,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         // Opening this alternate catalog is limited to the deployment request.
         // Every later step requires our last receipt and the reviewed poses.
         // A fresh open cannot infer either from a finished board.
-        if (Fresh.bPlaced != AttachedReceipt.IsValid() || (AttachedReceipt && Fresh.bForm != AttachedReceipt->bForm))
+        if (Fresh.Placed() != AttachedReceipt.IsValid() || (AttachedReceipt && Fresh.Stage != AttachedReceipt->Stage))
         { Fail(TEXT("The attached placement does not match this session's confirmed progress.")); return; }
         if (AttachedReceipt)
         {
@@ -23436,7 +23447,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
-            if ((Fresh.bPlaced && !Previous.bPlaced) || (Fresh.bForm && !Previous.bForm))
+            if (Fresh.Stage < Previous.Stage)
+            { Fail(TEXT("The attached game returned to an earlier step.")); return; }
+            if (Fresh.Stage > Previous.Stage)
             {
                 if (Exact(Pair.Key, ExpectedViewerPlayerId) &&
                     (Fresh.Revision <= Previous.Revision || Exact(Fresh.Cursor, Previous.Cursor) ||
@@ -23916,8 +23929,18 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm)
     {
-        return FLiveCoreActionPrompt{TEXT("Shadow Form"),
-            TEXT("Player B has a Shadow Form choice for Be'lakor. This preview stops before the choice. The board is read-only.")};
+        if (AttachedForms && Exact(ViewerPlayerId, TEXT("player-b")))
+        {
+            return FLiveCoreActionPrompt{TEXT("Shadow Form"),
+                TEXT("Player B chooses one Shadow Form for Be'lakor this round. Core will resolve the remaining effects.")};
+        }
+        return FLiveCoreActionPrompt{TEXT("Waiting for Player B"),
+            TEXT("Hand off to Player B to choose Be'lakor's Shadow Form.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement)
+    {
+        return FLiveCoreActionPrompt{TEXT("Movement"),
+            TEXT("Player A can move the Leader and ten Bodyguards as one unit. This preview stops before unit selection.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment)
     {
@@ -24855,7 +24878,7 @@ bool FLiveCoreSession::SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttac
         !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced ||
         !Exact(ExpectedViewerPlayerId, TEXT("player-b")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
-        !AttachedReceipt || !AttachedReceipt->Expected || !AttachedReceipt->bPlaced || AttachedReceipt->bForm ||
+        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != LiveCoreAttached495::EStage::Order ||
         !Offer || Offer != State.AttachedOrder || Offer->ProjectionVersion != State.ProjectionVersion ||
         !Exact(State.RequestType, TEXT("resolve_sequencing_order")) ||
         State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision ||
@@ -24864,7 +24887,7 @@ bool FLiveCoreSession::SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttac
     // Bind the button to B's current delivery. The placement receipt belongs
     // to A, so never use its revision or request alias to issue B's command.
     const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
-    if (!Previous || !Previous->bPlaced || Previous->bForm || Previous->Order != Offer ||
+    if (!Previous || Previous->Stage != LiveCoreAttached495::EStage::Order || Previous->Order != Offer ||
         Previous->Expected != AttachedReceipt->Expected || Previous->Revision != State.SessionRevision ||
         !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
         !Exact(Previous->GameId, VerifiedGameId) || !Exact(Previous->RequestId, State.RequestId) ||
@@ -24878,6 +24901,42 @@ bool FLiveCoreSession::SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttac
     Command.ExpectedRevision = State.SessionRevision;
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision,
         State.RequestId, First == ELiveCoreAttachedEffect::Commander ? Offer->CommanderId : Offer->ShadowId);
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
+bool FLiveCoreSession::SubmitAttachedForm(const TSharedPtr<const FLiveCoreAttachedForms>& Offer, int32 Choice)
+{
+    check(IsInGameThread());
+    using EStage = LiveCoreAttached495::EStage;
+    if (!bAttachedSession || !bPlayerMode || Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
+        !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm ||
+        !Exact(ExpectedViewerPlayerId, TEXT("player-b")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != EStage::Form ||
+        !Offer || Offer != State.AttachedForms || Offer->ProjectionVersion != State.ProjectionVersion ||
+        !Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")) ||
+        State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision ||
+        Offer->Choices.Num() != 3 || !Offer->Choices.IsValidIndex(Choice)) { return false; }
+
+    // Both commands are B's. The refreshed delivery must still match the
+    // earlier order receipt, including its viewer-local request and cursor.
+    const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
+    if (!Previous || Previous->Stage != EStage::Form || Previous->FormOffer != Offer ||
+        Previous->First != AttachedReceipt->First || Previous->Expected != AttachedReceipt->Expected ||
+        Previous->Revision != State.SessionRevision || Previous->Revision != AttachedReceipt->Revision ||
+        !Exact(Previous->Cursor, AttachedReceipt->Cursor) || !Exact(Previous->ProjectionHash, AttachedReceipt->ProjectionHash) ||
+        !Exact(Previous->RequestId, AttachedReceipt->RequestId) || !Exact(Previous->RequestId, State.RequestId) ||
+        !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
+        !Exact(Previous->GameId, VerifiedGameId) || Offer->Choices[Choice].Id.IsEmpty()) { return false; }
+
+    FPendingCommand Command;
+    Command.AttachedFormId = Offer->Choices[Choice].Id;
+    Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.Operation = TEXT("submit_finite_decision");
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision,
+        State.RequestId, Command.AttachedFormId);
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
@@ -25782,7 +25841,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     {
         const auto* Previous = AttachedViews.Find(ExpectedViewerPlayerId);
         if (Profile != LiveCoreProtocol::ECoreProfile::Core495 || !bPlayerMode || AcceptedScout || AttachedReceipt ||
-            !Previous || (*Previous)->bPlaced || !Exact(VerifiedGameId, Offer.GameId) ||
+            !Previous || (*Previous)->Placed() || !Exact(VerifiedGameId, Offer.GameId) ||
             Choice != ELiveCorePlacementChoice::Offered || !State.AttachedDeployment || !State.Deployment ||
             State.Deployment->AttachedDelivery != Offer.AttachedDelivery || !Offer.IsAttachedDeployment() ||
             Offer.AttachedDelivery->ProjectionVersion != State.ProjectionVersion ||
@@ -25899,12 +25958,19 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     LiveCoreProtocol::FOutcome Outcome; FString Error;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PlacementResult;
     const bool bOrder = Retained.FirstEffect != ELiveCoreAttachedEffect::None;
-    if (Retained.Attached || bOrder)
+    const bool bForm = !Retained.AttachedFormId.IsEmpty();
+    if (Retained.Attached || bOrder || bForm)
     {
+        using EStage = LiveCoreAttached495::EStage;
+        const auto Stage = bForm ? EStage::Form : bOrder ? EStage::Order : EStage::Deployment;
         const auto Previous = AttachedViews.FindRef(Retained.ViewerPlayerId);
-        if (!bAttachedSession || !Previous || Previous->bForm || Previous->bPlaced != bOrder ||
-            AttachedReceipt.IsValid() != bOrder || (bOrder && (Retained.Attached || !Previous->Order ||
-            !Previous->Expected || Previous->Expected != AttachedReceipt->Expected)))
+        if (!bAttachedSession || !Previous || Previous->Stage != Stage ||
+            (bOrder && bForm) || AttachedReceipt.IsValid() != (bOrder || bForm) ||
+            (AttachedReceipt && (Retained.Attached || AttachedReceipt->Stage != Stage ||
+                !Previous->Expected || Previous->Expected != AttachedReceipt->Expected)) ||
+            (bOrder && !Previous->Order) || (bForm && (!Previous->FormOffer ||
+                !Previous->FormOffer->Choices.ContainsByPredicate([&Retained](const FLiveCoreAttachedForms::FChoice& Item)
+                { return Exact(Item.Id, Retained.AttachedFormId); }))))
         { MarkUnknown(TEXT("Missing original attached game checkpoint."), false); return; }
         PlacementResult = MakeShared<LiveCoreAttached495::FCheckpoint>(*Previous);
     }
@@ -26045,6 +26111,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         State.bUnknown = false;
         State.bCanReconcile = false;
         State.Status = bAdministrator ? TEXT("Core rejected the start command.") :
+            bForm ? TEXT("Core rejected the Shadow Form. This preview cannot continue.") :
             bOrder ? TEXT("Core rejected the effect order. This preview cannot continue.") :
             Retained.bInsaneBraveryDecline
             ? TEXT("Core rejected the Insane Bravery decline. Reopen the game to inspect the current decision.") :
@@ -26284,8 +26351,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     {
         // Keep the immutable receipt even if the first GET fails. Only a
         // matching metadata + projection refresh may subsequently publish it.
-        PlacementResult->Expected = bOrder ? AttachedReceipt->Expected : Retained.Attached;
-        PlacementResult->First = Retained.FirstEffect;
+        PlacementResult->Expected = AttachedReceipt ? AttachedReceipt->Expected : Retained.Attached;
+        PlacementResult->First = bForm ? AttachedReceipt->First : Retained.FirstEffect;
         AttachedReceipt = MakeShared<LiveCoreAttached495::FCheckpoint>(*PlacementResult);
         PendingAttached = MoveTemp(PlacementResult);
     }

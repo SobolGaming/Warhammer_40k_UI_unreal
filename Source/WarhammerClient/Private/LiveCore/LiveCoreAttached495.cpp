@@ -18,6 +18,7 @@ constexpr auto PlayerA = TEXT("player-a");
 constexpr auto PlayerB = TEXT("player-b");
 constexpr auto DecisionType = TEXT("submit_deployment_placement");
 constexpr auto SequencingType = TEXT("resolve_sequencing_order");
+constexpr auto MovementType = TEXT("select_movement_unit");
 constexpr auto FormType = TEXT("select_faction_rule_battle_round_option");
 constexpr auto ProposalKind = TEXT("deployment_placement");
 constexpr auto PlacementSchema = TEXT("proposal-payload.schema.json#/$defs/deployment_placement");
@@ -194,17 +195,17 @@ bool Rules(const FObject& Object, const TCHAR* Version)
 bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& Checkpoint)
 {
     const auto Catalog = Child(View, TEXT("rules_catalog"));
-    if (Checkpoint.bForm)
+    if (Checkpoint.Stage >= EStage::Form)
     {
-        if (!Checkpoint.bPlaced || (Checkpoint.First != ELiveCoreAttachedEffect::Commander &&
+        if (!Checkpoint.Placed() || (Checkpoint.First != ELiveCoreAttachedEffect::Commander &&
             Checkpoint.First != ELiveCoreAttachedEffect::Shadow)) { return false; }
     }
     else if (Checkpoint.First != ELiveCoreAttachedEffect::None) { return false; }
-    if (Checkpoint.bPlaced)
+    if (Checkpoint.Placed())
     {
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
             !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), PlayerA) ||
-            !Is(View, TEXT("current_battle_phase"), TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
+            !Is(View, TEXT("current_battle_phase"), Checkpoint.Stage == EStage::Movement ? TEXT("movement") : TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
             !Null(View, TEXT("pending_proposal"))) { return false; }
     }
     else if (Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("setup")) ||
@@ -237,8 +238,18 @@ bool Balance(const FObject& Row, const TCHAR* Player, const TCHAR* Key, int32 Ex
     return true;
 }
 
-// Display the actual ledger balances. Only Commander first has a transaction
-// at the unanswered Shadow Form request.
+bool PointGain(const FObject& Grant, const TCHAR* Player, const TCHAR* Id, bool bCommandStep)
+{
+    return Size(Grant, 7) && Is(Grant, TEXT("transaction_id"), Id) &&
+        Is(Grant, TEXT("player_id"), Player) && Integer(Grant, TEXT("battle_round"), 1) &&
+        Integer(Grant, TEXT("amount"), 1) && Flag(Grant, TEXT("cap_exempt"), bCommandStep) &&
+        Is(Grant, TEXT("source_kind"), bCommandStep ? TEXT("command_phase_start") : TEXT("other")) &&
+        Is(Grant, TEXT("source_id"), bCommandStep ?
+            TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a") : CommanderRule);
+}
+
+// Commander grants once before the Command step, even when resolved second.
+// Read the balances and check each contributing transaction in order.
 bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePublicPoints& Points)
 {
     const auto* Command = Items(View, TEXT("public_command_point_ledgers"), 2);
@@ -249,18 +260,18 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
         const auto Player = Index == 0 ? PlayerA : PlayerB;
         const auto CP = AsObject((*Command)[Index]);
         const auto VP = AsObject((*Victory)[Index]);
-        const bool bGain = Index == 1 && Checkpoint.First == ELiveCoreAttachedEffect::Commander;
-        if (!Balance(CP, Player, TEXT("command_points"), bGain ? 1 : 0, Index == 0 ? Points.CommandA : Points.CommandB) ||
+        const bool bCommandStep = Checkpoint.Stage == EStage::Movement;
+        const bool bCommander = Index == 1 && (bCommandStep || Checkpoint.First == ELiveCoreAttachedEffect::Commander);
+        const int32 Count = int32(bCommandStep) + int32(bCommander);
+        const auto* Gains = Items(CP, TEXT("transactions"), Count);
+        if (!Gains || !Balance(CP, Player, TEXT("command_points"), Count, Index == 0 ? Points.CommandA : Points.CommandB) ||
             !Balance(VP, Player, TEXT("victory_points"), 0, Index == 0 ? Points.VictoryA : Points.VictoryB) ||
-            !Items(VP, TEXT("transactions"), 0) || !Items(CP, TEXT("transactions"), bGain ? 1 : 0)) { return false; }
-        if (bGain)
-        {
-            const auto Grant = Single(CP, TEXT("transactions"));
-            if (!Size(Grant, 7) || !Is(Grant, TEXT("transaction_id"), TEXT("command-point:player-b:round-01:000001")) ||
-                !Is(Grant, TEXT("player_id"), PlayerB) || !Integer(Grant, TEXT("battle_round"), 1) ||
-                !Integer(Grant, TEXT("amount"), 1) || !Flag(Grant, TEXT("cap_exempt"), false) ||
-                !Is(Grant, TEXT("source_id"), CommanderRule) || !Is(Grant, TEXT("source_kind"), TEXT("other"))) { return false; }
-        }
+            !Items(VP, TEXT("transactions"), 0)) { return false; }
+        if (bCommander && !PointGain(AsObject((*Gains)[0]), PlayerB,
+            TEXT("command-point:player-b:round-01:000001"), false)) { return false; }
+        if (bCommandStep && !PointGain(AsObject(Gains->Last()), Player, Index == 0 ?
+            TEXT("command-point:player-a:round-01:000001") : TEXT("command-point:player-b:round-01:000002"), true))
+        { return false; }
     }
     return true;
 }
@@ -753,14 +764,16 @@ FString PublicBaseline(const FObject& View, const FLiveCoreDeploymentRequest& Of
     return Digest(Public);
 }
 
-bool FiniteInteraction(const FObject& Descriptor, bool bForm, std::initializer_list<const TCHAR*> Options)
+bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer_list<const TCHAR*> Options)
 {
     const auto Constraints = Child(Descriptor, TEXT("constraints"));
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
-    const auto Kind = bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
-    const auto Input = bForm ? TEXT("selected_option") : TEXT("ordered_options");
-    const auto Label = bForm ? TEXT("Resolve Opportunity") : TEXT("Confirm Order");
+    const bool bForm = Stage == EStage::Form;
+    const bool bUnit = Stage == EStage::Movement;
+    const auto Kind = bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
+    const auto Input = bUnit ? TEXT("selected_entities") : bForm ? TEXT("selected_option") : TEXT("ordered_options");
+    const auto Label = bUnit ? TEXT("Confirm Selection") : bForm ? TEXT("Resolve Opportunity") : TEXT("Confirm Order");
     return Size(Descriptor, 9) && Is(Descriptor, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
         Is(Descriptor, TEXT("interaction_kind"), Kind) && Null(Descriptor, TEXT("proposal_kind")) &&
         Is(Descriptor, TEXT("submission_kind"), TEXT("finite")) && Items(Descriptor, TEXT("selected_entity_ids"), 0) &&
@@ -770,8 +783,9 @@ bool FiniteInteraction(const FObject& Descriptor, bool bForm, std::initializer_l
         Is(Variant, TEXT("display_label"), Label) && Is(Variant, TEXT("interaction_kind"), Kind) &&
         Null(Variant, TEXT("proposal_schema_ref")) && Strings(Variant, TEXT("required_inputs"), {Input}) &&
         Size(Constraints, 12) && Strings(Constraints, TEXT("candidate_option_ids"), Options) &&
-        Items(Constraints, TEXT("entity_kinds"), 0) && Items(Constraints, TEXT("placement_kinds"), 0) &&
-        (bForm ? Integer(Constraints, TEXT("minimum_selections"), 1) && Integer(Constraints, TEXT("maximum_selections"), 1) :
+        (bUnit ? Strings(Constraints, TEXT("entity_kinds"), {TEXT("unit")}) : Items(Constraints, TEXT("entity_kinds"), 0) != nullptr) &&
+        Items(Constraints, TEXT("placement_kinds"), 0) &&
+        (bForm || bUnit ? Integer(Constraints, TEXT("minimum_selections"), 1) && Integer(Constraints, TEXT("maximum_selections"), 1) :
             Null(Constraints, TEXT("minimum_selections")) && Null(Constraints, TEXT("maximum_selections"))) &&
         Null(Constraints, TEXT("exact_model_count")) && Null(Constraints, TEXT("must_preserve_coherency")) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
@@ -779,15 +793,46 @@ bool FiniteInteraction(const FObject& Descriptor, bool bForm, std::initializer_l
         Is(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
 }
 
-bool RoundStartDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
+bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeploymentRequest& Offer)
+{
+    const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Ref = Single(Selection, TEXT("legal_candidate_refs"));
+    const auto Payload = Child(Decision, TEXT("payload"));
+    const auto Option = Single(Decision, TEXT("options"));
+    const auto Unit = Child(Option, TEXT("payload"));
+    const auto* Models = Items(Unit, TEXT("model_instance_ids"), Offer.Members.Num());
+    if (!Models || Offer.Members.Num() != Guard.Count + Leader.Count ||
+        !Size(Ref, 2) || !Is(Ref, TEXT("reference_id"), Offer.UnitId) ||
+        !Is(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
+        !Size(Payload, 5) || !Is(Payload, TEXT("active_player_id"), PlayerA) || !Integer(Payload, TEXT("battle_round"), 1) ||
+        !Is(Payload, TEXT("game_id"), Offer.GameId) || !Is(Payload, TEXT("phase"), TEXT("movement")) ||
+        !Is(Payload, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
+        !Size(Option, 3) || !Is(Option, TEXT("option_id"), Offer.UnitId) ||
+        !Is(Option, TEXT("label"), TEXT("Daemonettes + Infernal Enrapturess")) ||
+        !Size(Unit, 4) || !Is(Unit, TEXT("unit_instance_id"), Offer.UnitId) ||
+        !Is(Unit, TEXT("unit_location"), TEXT("battlefield")) ||
+        !Strings(Unit, TEXT("component_unit_instance_ids"),
+            {*Offer.Members[0].PhysicalUnitId, *Offer.Members[Guard.Count].PhysicalUnitId}) ||
+        !FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::Movement, {*Offer.UnitId})) { return false; }
+    for (int32 Index = 0; Index < Models->Num(); ++Index)
+    {
+        if (!Is((*Models)[Index], Offer.Members[Index].ModelId)) { return false; }
+    }
+    return true;
+}
+
+bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
 {
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     return Size(Decision, 8) && Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) &&
-        Is(Decision, TEXT("actor_id"), PlayerB) && Is(Decision, TEXT("request_id"), Checkpoint.RequestId) &&
-        Is(Decision, TEXT("decision_type"), Checkpoint.bForm ? FormType : SequencingType) &&
+        Is(Decision, TEXT("actor_id"), Checkpoint.Stage == EStage::Movement ? PlayerA : PlayerB) &&
+        Is(Decision, TEXT("request_id"), Checkpoint.RequestId) &&
+        Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::Movement ? MovementType :
+            Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
         Flag(Decision, TEXT("is_parameterized"), false) && Size(Selection, 5) &&
         Is(Selection, TEXT("request_id"), Checkpoint.RequestId) && Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) &&
-        Items(Selection, TEXT("legal_candidate_refs"), 0) && Items(Selection, TEXT("measurement_overlays"), 0) &&
+        Items(Selection, TEXT("legal_candidate_refs"), Checkpoint.Stage == EStage::Movement ? 1 : 0) &&
+        Items(Selection, TEXT("measurement_overlays"), 0) &&
         Items(Selection, TEXT("path_overlays"), 0);
 }
 
@@ -854,7 +899,7 @@ bool Sequencing(const FObject& Decision, const FCheckpoint& Checkpoint, const FD
         // option can exceed the 256 characters allowed for simple entities.
         (Index == 0 ? Order.CommanderId : Order.ShadowId) = OptionId->AsString();
     }
-    return FiniteInteraction(Child(Decision, TEXT("interaction")), false, {*Order.CommanderId, *Order.ShadowId});
+    return FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::Order, {*Order.CommanderId, *Order.ShadowId});
 }
 
 // Core 49.5.0, december_2026/monster-mash.json, datasheet 000001148.
@@ -892,7 +937,8 @@ bool ShadowSource(const FObject& Payload, const FString& Unit)
         Integer(Payload, TEXT("battle_round"), 1) && Is(Payload, TEXT("source_unit_instance_id"), Unit);
 }
 
-bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FString& DefenderUnit)
+bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FString& DefenderUnit,
+    FLiveCoreAttachedForms& Delivery)
 {
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto* Options = Items(Decision, TEXT("options"), static_cast<int32>(UE_ARRAY_COUNT(Forms)));
@@ -915,8 +961,10 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
             !Is(Choice, TEXT("selected_shadow_form_rule_ir_hash"), Form.Hash) ||
             !Is(Choice, TEXT("selected_catalog_record_id"), CatalogRecord(Form.Ability) + TEXT(":") + Form.Clause) ||
             !Is(Choice, TEXT("selected_ability_id"), Form.Ability)) { return false; }
+        Delivery.Choices.Add(FLiveCoreAttachedForms::FChoice{
+            Field(Option, TEXT("option_id"))->AsString(), Field(Option, TEXT("label"))->AsString()});
     }
-    return FiniteInteraction(Child(Decision, TEXT("interaction")), true, {Forms[0].Id, Forms[1].Id, Forms[2].Id});
+    return FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::Form, {Forms[0].Id, Forms[1].Id, Forms[2].Id});
 }
 }
 
@@ -927,8 +975,15 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     Checked.Viewer = Viewer;
     const auto Visibility = Child(Metadata, TEXT("visibility"));
     const auto Status = Child(Metadata, TEXT("lifecycle_status"));
-    Checked.bPlaced = Is(Status, TEXT("stage"), TEXT("battle"));
-    Checked.bForm = Checked.bPlaced && Is(Status, TEXT("decision_type"), FormType);
+    if (Is(Status, TEXT("stage"), TEXT("battle")))
+    {
+        if (Is(Status, TEXT("decision_type"), SequencingType)) { Checked.Stage = EStage::Order; }
+        else if (Is(Status, TEXT("decision_type"), FormType)) { Checked.Stage = EStage::Form; }
+        else if (Is(Status, TEXT("decision_type"), MovementType)) { Checked.Stage = EStage::Movement; }
+        else { return false; }
+    }
+    else if (!Is(Status, TEXT("stage"), TEXT("setup")) || !Is(Status, TEXT("decision_type"), DecisionType))
+    { return false; }
     const auto Cursor = Field(Metadata, TEXT("event_cursor"));
     Boundary::FReadError Error;
     if ((!Same(Viewer, PlayerA) && !Same(Viewer, PlayerB)) ||
@@ -946,10 +1001,8 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Is(Visibility, TEXT("role"), TEXT("player")) || !Is(Visibility, TEXT("player_id"), Viewer) ||
         !Integer(Visibility, TEXT("delay_revisions"), 0) || !Flag(Visibility, TEXT("may_mutate_lifecycle"), false) ||
         !Flag(Visibility, TEXT("omniscient"), false) || !Flag(Visibility, TEXT("may_submit_decision"), true) ||
-        !Size(Status, 7) || (!Checked.bPlaced && !Is(Status, TEXT("stage"), TEXT("setup"))) ||
-        !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
-        !Is(Status, TEXT("actor_id"), Checked.bPlaced ? PlayerB : PlayerA) ||
-        !Is(Status, TEXT("decision_type"), Checked.bForm ? FormType : Checked.bPlaced ? SequencingType : DecisionType) ||
+        !Size(Status, 7) || !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
+        !Is(Status, TEXT("actor_id"), Checked.Stage == EStage::Order || Checked.Stage == EStage::Form ? PlayerB : PlayerA) ||
         !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
         !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
 
@@ -968,6 +1021,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
 {
     Candidate.AttachedDeployment.Reset();
     Candidate.AttachedOrder.Reset();
+    Candidate.AttachedForms.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -985,7 +1039,8 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Offer.GameId = Checkpoint.GameId;
     FDefenderIds DefenderIds;
     FLiveCoreAttachedOrder Order;
-    if (Checkpoint.bPlaced)
+    FLiveCoreAttachedForms FormOffer;
+    if (Checkpoint.Placed())
     {
         const auto& Original = Checkpoint.Expected->Offer;
         if (!Original.IsAttachedDeployment() || !Original.HasPlacementContext() ||
@@ -995,10 +1050,14 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         const auto Decision = Child(View, TEXT("pending_decision"));
         if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
-            !RoundStartDecision(View, Decision, Checkpoint)) { return false; }
-        if (Checkpoint.bForm)
+            !BattleDecision(View, Decision, Checkpoint)) { return false; }
+        if (Checkpoint.Stage == EStage::Movement)
         {
-            if (!ShadowForm(Decision, Checkpoint, DefenderIds.Unit)) { return false; }
+            if (!Movement(View, Decision, Offer)) { return false; }
+        }
+        else if (Checkpoint.Stage == EStage::Form)
+        {
+            if (!ShadowForm(Decision, Checkpoint, DefenderIds.Unit, FormOffer)) { return false; }
         }
         else if (!Sequencing(Decision, Checkpoint, DefenderIds, Order)) { return false; }
     }
@@ -1019,7 +1078,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Token.PlacedUnitName = UnitName(Child(Units, *Unit), Unit);
     }
 
-    if (!Checkpoint.bPlaced && Same(Checkpoint.Viewer, PlayerA))
+    if (!Checkpoint.Placed() && Same(Checkpoint.Viewer, PlayerA))
     {
         Offer.SessionId = Checkpoint.SessionId;
         Offer.Revision = Checkpoint.Revision;
@@ -1037,7 +1096,14 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
     }
-    else if (Checkpoint.bPlaced && !Checkpoint.bForm && Same(Checkpoint.Viewer, PlayerB))
+    else if (Checkpoint.Stage == EStage::Form && Same(Checkpoint.Viewer, PlayerB))
+    {
+        FormOffer.ProjectionVersion = Candidate.ProjectionVersion;
+        Candidate.AttachedForms = MakeShared<FLiveCoreAttachedForms>(MoveTemp(FormOffer));
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = FormType;
+    }
+    else if (Checkpoint.Stage == EStage::Order && Same(Checkpoint.Viewer, PlayerB))
     {
         Order.ProjectionVersion = Candidate.ProjectionVersion;
         Candidate.AttachedOrder = MakeShared<FLiveCoreAttachedOrder>(MoveTemp(Order));
