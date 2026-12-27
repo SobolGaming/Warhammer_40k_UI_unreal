@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 894, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 895, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,6 +28,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-FORM495-V2 — Shadow Lord.** [Launch a fresh game](../development/p5-attached-form-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first, hand off before selecting a form and verify A has no controls. Return to B and select Shadow Lord once. Check the deferred point, both histories, the read-only stop and clean shutdown.
 
 Leave Movement unanswered. Later effects, cold reopen, other armies and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `36449d4`](evidence/2026-12-27-p5attachedform495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Commander then Wreathed run at `f1807ed` passed the Editor actions and failed history verification. Only A received the ordinary primary scoring checkpoint at the end of Command. The verifier now requires that checkpoint in A’s view, binds it to A’s objective control record and rejects it in B’s view. The original failure stands. Use a fresh game for every rerun. Both reviewers also identified a missing cross-check between the scoring and objective-control records at `b0883f3`. After the correction, all 2,097 checks passed on `36449d4`, including 1,914 offline history tests, 147 additional Python cases, 30 focused Unreal tests and six fresh Editor games. Each order worked with each of the three forms. Both histories showed twelve unchanged poses, two aura evaluations, 1 CP for A, 2 CP for B, zero VP and A’s unanswered Movement choice. Each host recorded twelve successful POSTs and shut down normally. Correct the outdated comment about submitting forms when integrating the parent.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-ORDER495 — Let B choose between Strategic Commander and Shadow Form first
 
