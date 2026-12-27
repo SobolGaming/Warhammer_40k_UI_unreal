@@ -18,8 +18,8 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8 { Deployment, Order, Form, Movement, Action };
 
-// Kept by the session for one authenticated player. Only the public digest,
-// catalog source, ruleset and game identity can be compared across players.
+// Kept for one authenticated player. Compare only public state across players.
+// A private request or cursor collision can invalidate a delivery, never authorize it.
 struct FCheckpoint
 {
     FString SessionId, GameId, Viewer, RequestId;
@@ -34,6 +34,22 @@ struct FCheckpoint
             (Stage == EStage::Form && Prior == EStage::Order) ||
             (Stage == EStage::Movement && Prior == EStage::Form) ||
             (Stage == EStage::Action && Prior == EStage::Movement);
+    }
+    // A player can miss several steps between handoffs. Carry the retired
+    // aliases through both command receipts and subsequent verified reads.
+    TSet<FString> PriorRequests;
+    TSet<FString> PriorCursors;
+    bool BindHistory(const FCheckpoint& Previous)
+    {
+        if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
+        PriorRequests = Previous.PriorRequests;
+        PriorCursors = Previous.PriorCursors;
+        if (Stage != Previous.Stage)
+        {
+            PriorRequests.Add(Previous.RequestId);
+            PriorCursors.Add(Previous.Cursor);
+        }
+        return !PriorRequests.Contains(RequestId) && !PriorCursors.Contains(Cursor);
     }
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;

@@ -997,9 +997,9 @@ bool FLiveCoreAttached495UnitCommandTest::RunTest(const FString&)
         const auto Order = State.AttachedOrder;
         if (!TestTrue(TEXT("B chooses the first effect"),
             Client->SubmitAttachedOrder(Order, First) && Commit(BOrder, BForm, true) && State.AttachedForms)) { return false; }
-        const auto Forms = State.AttachedForms;
+        const auto IssuedForms = State.AttachedForms;
         if (!TestTrue(TEXT("B's form receipt leaves no controls on B's Movement view"),
-            Client->SubmitAttachedForm(Forms, Choice) && Commit(BForm, BMove, true) && Posts == 3 && NoControls() &&
+            Client->SubmitAttachedForm(IssuedForms, Choice) && Commit(BForm, BMove, true) && Posts == 3 && NoControls() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement && State.ProjectionRevision == 99 &&
             State.ViewerPlayerId == TEXT("player-b") && State.Models.Num() == 12)) { return false; }
         const auto Board = State.Models;
@@ -1016,8 +1016,37 @@ bool FLiveCoreAttached495UnitCommandTest::RunTest(const FString&)
             }
             return true;
         };
-        if (!TestTrue(TEXT("A must read A's own Movement offer after B's form"),
-            Handoff(AMove) && Unchanged() && State.AttachedUnit && State.ViewerPlayerId == TEXT("player-a") &&
+        // Even consistent metadata and projection cannot reuse a cursor or request.
+        const auto BeforeReady = Client->AttachedViews.FindRef(TEXT("player-a"));
+        if (!Client->BeginPlayerHandoff() || !BeforeReady) { return false; }
+        const auto RejectHandoff = [&](bool bCursor, TCHAR Alias)
+        {
+            FDelivery Bad = AMove;
+            const auto From = bCursor ? FString::ChrN(64, '8') : TEXT("view-request-") + FString::ChrN(64, 'c');
+            const auto To = bCursor ? FString::ChrN(64, Alias) : TEXT("view-request-") + FString::ChrN(64, Alias);
+            if (Bad.Meta.ReplaceInline(*From, *To, ESearchCase::CaseSensitive) != 1 ||
+                !Bad.View.ReplaceInline(*From, *To, ESearchCase::CaseSensitive)) { return false; }
+            TSharedPtr<FJsonObject> Envelope;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Bad.View, Envelope, Error)) { return false; }
+            const FString OldHash = Envelope->GetStringField(TEXT("projection_state_hash"));
+            const FString NewHash = ProjectionHash(Envelope->GetObjectField(TEXT("projection")));
+            if (NewHash.Len() != 64) { return false; }
+            if (bCursor ? NewHash != OldHash :
+                (Bad.Meta.ReplaceInline(*OldHash, *NewHash, ESearchCase::CaseSensitive) != 1 ||
+                 Bad.View.ReplaceInline(*OldHash, *NewHash, ESearchCase::CaseSensitive) != 2)) { return false; }
+            Client->HandleExistingReply(200, Bad.Meta, TEXT("session-test"));
+            if (State.bBusy && !Reply(Bad.View)) { return false; }
+            return State.bHandoffPending && !State.Error.IsEmpty() && State.Models.IsEmpty() && NoControls() &&
+                Posts == 3 && !Client->PendingAttached && Client->AttachedViews.FindRef(TEXT("player-a")) == BeforeReady;
+        };
+        if (!TestTrue(TEXT("Reject B's cursor before publishing A"), RejectHandoff(true, '7')) ||
+            !TestTrue(TEXT("Reject B's request before publishing A"), RejectHandoff(false, 'd')) ||
+            !TestTrue(TEXT("Reject the retired placement request"), RejectHandoff(false, '1')) ||
+            !TestTrue(TEXT("Reject the retired placement cursor"), RejectHandoff(true, 'c'))) { return false; }
+        Client->HandleExistingReply(200, AMove.Meta, TEXT("session-test"));
+        if (!TestTrue(TEXT("Ready can retry A's own Movement offer after B's form"),
+            Reply(AMove.View) && State.Error.IsEmpty() && !State.bHandoffPending && Unchanged() && State.AttachedUnit && State.ViewerPlayerId == TEXT("player-a") &&
             State.RequestType == TEXT("select_movement_unit") && State.ProjectionRevision == 114 &&
             State.RequestId == TEXT("view-request-") + FString::ChrN(64, 'c') &&
             State.AttachedUnit->UnitId.Equals(Placement.UnitId, ESearchCase::CaseSensitive))) { return false; }

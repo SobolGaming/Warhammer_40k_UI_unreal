@@ -21101,7 +21101,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
             // Only the authoritative public board and public disclosures cross between players.
-            // Never compare view hashes, event counters, or request aliases across viewers.
+            // Private aliases are only checked for collisions, never used to confirm another viewer.
             const auto Public = MakeShared<FJsonObject>();
             Public->SetObjectField(TEXT("board"), Authoritative);
             for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices") })
@@ -22254,6 +22254,8 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
         if (Attached)
         {
+            if (!NextPlacement.BindHistory(*Attached))
+            { OutError = TEXT("The attached response reused a retired request or cursor."); return false; }
             *Attached = MoveTemp(NextPlacement);
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
@@ -23444,6 +23446,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
+            // Do not pin a crossed alias on handoff. Ready must be able to
+            // retry a corrected delivery without reissuing the prior command.
+            if (!Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
+                (Exact(Fresh.Cursor, AttachedReceipt->Cursor) || Exact(Fresh.RequestId, AttachedReceipt->RequestId)))
+            { Fail(TEXT("The attached delivery belongs to another player.")); return; }
             if (Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
                 (Fresh.Revision != AttachedReceipt->Revision || !Exact(Fresh.Cursor, AttachedReceipt->Cursor) ||
                 !Exact(Fresh.RequestId, AttachedReceipt->RequestId) || !Exact(Fresh.ProjectionHash, AttachedReceipt->ProjectionHash)))
@@ -23454,6 +23461,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
+            if (Exact(Pair.Key, ExpectedViewerPlayerId) && !Fresh.BindHistory(Previous))
+            { Fail(TEXT("The attached game reused a retired request or cursor.")); return; }
             if (Fresh.Stage < Previous.Stage)
             { Fail(TEXT("The attached game returned to an earlier step.")); return; }
             if (Fresh.Stage > Previous.Stage)
