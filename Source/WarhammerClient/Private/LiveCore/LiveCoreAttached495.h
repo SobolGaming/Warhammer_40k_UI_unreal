@@ -1,0 +1,25 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class FJsonObject;
+struct FLiveCoreState;
+
+namespace LiveCoreAttached495
+{
+// Kept by the session for one authenticated player. Only the public digest,
+// catalog source, ruleset and game identity can be compared across players.
+struct FCheckpoint
+{
+    FString SessionId, GameId, Viewer, RequestId;
+    FString ProjectionHash, SourceHash, Cursor, Ruleset;
+    FString ViewDigest, PublicDigest;
+    int64 Revision = -1;
+};
+
+// Use the session's canonical JSON comparison, including exact numeric tokens.
+FString Digest(const TSharedPtr<FJsonObject>& Object);
+
+bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
+}

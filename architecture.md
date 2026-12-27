@@ -381,6 +381,16 @@ The selected array index and weak token components belong to one scene delivery.
 
 The [P3c setup helper](tests/migration/prepare_p3c_session.py) runs only in tests. It uses authenticated HTTP to create a separate disposable position, then compares both viewer revisions and hashes on request. P4-DEP1 reuses only its initial position. The [deployment verifier](tests/migration/verify_p4_deployment.py) reads both player views and checks the actual model identities and poses. It cannot mutate a session.
 
+### Inspecting an attached deployment
+
+The opt-in [49.5.0 attached deployment](docs/development/p4-attached-view-495.md) is an existing-session read on the December tournament catalog. Only the authenticated player metadata path can select [this reader](Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495.cpp). Standard creation, outcome parsing and placement submission keep their existing restrictions.
+
+The session verifies the player, game and issued setup checkpoint before parsing the board and public rosters. The reader joins the proposal to the two physical units and eleven model rows in the same rules unit. B’s defender retains its issued pose. A’s undeployed models contribute no scene markers. A gets a count and base summary through the existing setup prompt. B gets a waiting prompt. Neither view populates an editable offer or pending command.
+
+Each viewer keeps a separate revision, request alias, cursor and projection fingerprint for this unanswered placement. Refresh must match that viewer’s read. Handoff clears the screen and checks the new authenticated response against the public board, rosters and missions. Returning players must also match their own checkpoint. Returning to start discards both checkpoints.
+
+The [test helper](tests/migration/prepare_attached495.py) builds the strict rosters in the pinned Python environment and prepares a fresh game over public HTTP. Its private receipt contains a session ID and two checkpoint digests. The [Editor test](Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495IntegrationTests.cpp) only opens, refreshes and hands off. The playable client never imports this helper or the Core runtime.
+
 ### Ordinary unit deployment
 
 `LiveCoreProtocol` checks the public pending decision against the matching proposal, actor, mission, single component and unique disclosed player army. `FLiveCoreDeploymentRequest` carries the proposal digest and one to five ordered members with exact model IDs and individual base radii. The reader checks the full visible physical and rules-unit membership against the request. A missing member, unsupported geometry, split successor or attachment disables the entire editor. The five-row limit belongs to this preview.

@@ -104,7 +104,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its repor
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp,Source/WarhammerClient/Private/WarhammerClientGameMode.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
 if ($taskExpected.Count -ne 530 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
-if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P5-RETURN-HOLD495 source.' }
+if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-ATTACHED-VIEW495 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```
@@ -234,6 +234,77 @@ try {
 }
 ```
 
+### Read-only attached deployment in the Editor
+
+Run this check separately on a new local server before opening the two graphical games. Require one passing test. Player A refreshes the attached group, hands off to B and returns. Six player projections must preserve both checkpoints. The nine POSTs are creation, start and seven setup decisions. The client sends none.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$project = Join-Path (Get-Location).Path 'WarhammerClient.uproject'
+$editor = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$run = Join-Path (Get-Location).Path ('.local/formations495-live-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $run | Out-Null
+$name = 'Warhammer.LiveCore.Setup.AttachedView495'
+$pin = '5429e04139c7378ed6e5e95ee0ec537a90f53a95'
+$build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326'
+$server = $null
+$saved = @{}
+foreach ($key in 'WH_ATTACHED495_SESSION','WH_CORE_BASE_URL','WH_LIVE_CORE_TEST_URL','WH_CORE_ADMIN_TOKEN','WH_CORE_PLAYER_TOKEN','WH_CORE_PLAYER_B_TOKEN') {
+    $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+}
+if ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) { throw 'Use a clean player shell.' }
+try {
+    $server = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Managed -CoreVersion 49.5.0 -Port 19159
+    if (!$server.owned -or $server.status -cne 'READY' -or $server.endpoint -cne 'http://127.0.0.1:19159/') { throw 'Check Managed host readiness.' }
+    $record = Get-Content -LiteralPath $server.receiptPath -Raw | ConvertFrom-Json
+    if (!$record.owned -or $record.status -cne 'READY' -or $record.contractVersion -cne '49.5.0' -or
+        $record.coreCommit -cne $pin -or $record.runtimeBuildId -cne $build -or $record.runtimeResourceCount -ne 3549 -or
+        !$record.health.authenticated -or $record.health.httpStatus -ne 200) { throw 'Check the dedicated host identity.' }
+    $receipt = Join-Path (Get-Location).Path ('.local/attached495-' + [guid]::NewGuid().ToString('N') + '.json')
+    $python = (Resolve-Path -LiteralPath '.local/core-49.5.0/Scripts/python.exe').Path
+    $helper = (Resolve-Path -LiteralPath 'tests/migration/prepare_attached495.py').Path
+    if (Select-String -LiteralPath $record.stderr -Pattern '"POST ' -Quiet) { throw 'Use a fresh pinned host.' }
+    & $python -I -B -S $helper --fresh-empty-loopback-19159 $receipt
+    if ($LASTEXITCODE) { throw 'Stop and retain the setup failure.' }
+    $env:WH_ATTACHED495_SESSION = (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).session_id
+    $env:WH_CORE_ADMIN_TOKEN = $null
+    $env:WH_LIVE_CORE_TEST_URL = $server.endpoint.TrimEnd('/')
+    $options = @($project, '-NullRHI', '-ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False', '-RenderOffScreen', '-unattended', '-nosplash', '-nosound', '-NoCrashDialog',
+        '-NoLiveCoding', '-HttpNoProxy=127.0.0.1', '-WarhammerCoreVersion=49.5.0', "-ReportExportPath=$run\report",
+        "-abslog=$run\editor.log", "-ExecCmds=Automation RunTests $name", '-TestExit=Automation Test Queue Empty')
+    $quoted = ($options | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $client = Start-Process -FilePath $editor -ArgumentList $quoted -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -PassThru
+    try {
+        if (!$client.WaitForExit(240000)) {
+            if (!$client.HasExited) { $client.Kill($true) }
+            throw 'Owned Editor timed out. Retain private logs and discard the game without retrying.'
+        }
+        if ($client.ExitCode -ne 0) { throw 'Editor process failed.' }
+    } finally { $client.Dispose() }
+    $result = Get-Content -LiteralPath (Join-Path $run 'report/index.json') -Raw | ConvertFrom-Json
+    if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne $name -or
+        $result.tests[0].state -cne 'Success' -or $result.tests[0].warnings -ne 0 -or $result.tests[0].errors -ne 0 -or
+        $result.failed -ne 0 -or $result.succeededWithWarnings -ne 0 -or $result.notRun -ne 0 -or $result.inProcess -ne 0) {
+        throw 'Expected exactly one successful Editor test with no warnings.'
+    }
+    & $python -I -B -S $helper --verify $receipt
+    if ($LASTEXITCODE) { throw 'Check both player checkpoints.' }
+    if (@(Select-String -LiteralPath $record.stderr -Pattern '"POST ').Count -ne 9) { throw 'Unexpected command count.' }
+    $result | Select-Object succeeded, failed, notRun
+} finally {
+    try {
+        if ($server -and $server.owned) {
+            $closed = & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 20
+            if ($closed.status -cne 'STOPPED' -or $closed.forcedTermination) { throw 'Inspect owned host shutdown.' }
+            $closed | Select-Object status, forcedTermination
+        }
+    } finally {
+        foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, ($saved[$key] ?? [NullString]::Value), 'Process') }
+    }
+}
+```
+
 ## Open the two test games
 
 Use a fresh server for each case. Finish the standalone Attach control and stop its host first. The following test helper uses the separately prepared [49.5.0 environment](../development/p10-core495-runtime.md) to construct strict rosters, then drives the public API. It creates one disposable game, chooses two Fixed missions for each player, leaves the armies out of reserve, places B’s lone model and selects A’s attached group. Never retry a failed mutation. Discard that host and start fresh.
@@ -260,6 +331,9 @@ try {
     $null = Read-Host 'Press Enter after the client closes'
     & $python -I -B -S $helper --verify $receipt
     if ($LASTEXITCODE) { throw 'Check both player checkpoints.' }
+    if (@(Select-String -LiteralPath $record.stderr -Pattern '"POST ').Count -ne 9) { throw 'Unexpected command count.' }
+    $probe = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/'
+    if ($probe.status -cne 'ATTACHED_HEALTHY' -or $probe.owned) { throw 'Check attachment.' }
 } finally {
     if ($server -and $server.owned) {
         $closed = & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 20

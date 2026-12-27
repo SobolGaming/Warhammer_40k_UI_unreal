@@ -286,6 +286,7 @@ struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidCheckpoint;
 struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
+namespace LiveCoreAttached495 { struct FCheckpoint; }
 struct FLiveCoreOpeningRifle;
 struct FLiveCoreRifleHistory;
 struct FLiveCoreReturnView;
@@ -1019,6 +1020,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     Melee,
     Deployment,
     BattleFormationsComplete,
+    AttachedDeployment,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1150,6 +1152,13 @@ struct FLiveCoreActionPrompt
     const TCHAR* Detail;
 };
 
+// Only the authenticated actor receives this display summary. It has no submission fields.
+struct FLiveCoreAttachedDeployment
+{
+    int32 LeaderCount = 0;
+    int32 BodyguardCount = 0;
+};
+
 struct FLiveCoreState
 {
     bool bBusy = false;
@@ -1176,6 +1185,7 @@ struct FLiveCoreState
     FString RequestType;
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
+    TSharedPtr<const FLiveCoreAttachedDeployment> AttachedDeployment;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1358,6 +1368,7 @@ struct FMetadata
     int64 Revision = -1;
     TOptional<FLiveCoreFinalResult> FinalResult;
     TSharedPtr<FLiveCoreScoutCheckpoint> FirstBattle;
+    TSharedPtr<LiveCoreAttached495::FCheckpoint> Attached;
 };
 
 struct FReturnedViolation
@@ -1431,7 +1442,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
     ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
-    FLiveCoreScoutCheckpoint* Scout = nullptr);
+    FLiveCoreScoutCheckpoint* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1709,6 +1720,9 @@ private:
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
     bool IsRetiredSetupRequest(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
+    // Read-only deployment. The shared board must agree, while each player's aliases
+    // and checkpoint are only comparable with that same player's earlier read.
+    TMap<FString, TSharedPtr<LiveCoreAttached495::FCheckpoint>> AttachedViews;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;
