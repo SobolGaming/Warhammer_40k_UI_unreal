@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 903, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 904, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-SHOOTER495 — Select the attached shooter after either Draught of Terror decision
+
+This draft depends on [PR #256](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/256) at `0c7fe9173221dcf943df0061ff6ff9e2cbf250f3`. Branch `codex/p5-attached-shooter-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [Draught of Terror decision](../development/p5-attached-draught-495.md) in the [49.5.0 preview](../development/p10-core495-runtime.md). Let the active player select the attached unit while keeping the next decision open.
+
+### Implementation
+
+- [ ] After a free decline or a paid use, let only A choose the issued attached shooter. Keep End Shooting unavailable. Check the current request, viewer, turn and formation. Invalidate stale selections on refresh or handoff. Prevent duplicate actions, preserve the exact command for reconciliation and stop on an inconsistent response.
+- [ ] Verify one selection and the matching Shooting type request in both players’ histories. Distinguish each viewer’s own selection reference. Show the sole Normal Shooting option without submitting it. Preserve the prior choice, target and any paid use and effects. Require 1 CP for A after a decline or 0 after a use, 2 CP for B, zero VP each, twelve unchanged positions and no reserves.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-shooter-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both selection paths in live games plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-SHOOTER495-V1 — Select after declining.** [Prepare and launch](../development/p5-attached-shooter-495.md#open-the-two-test-games). Place A’s unit. Choose Strategic Commander first and Wreathed in Shadows. Hold position, decline Overwatch as B and decline Draught as A. Refresh A, check B’s waiting view, return and select the attached unit. Verify the unanswered Normal Shooting choice, histories and shutdown.
+- [ ] **P5-ATTACHED-SHOOTER495-V2 — Select after spending.** [Launch a fresh game](../development/p5-attached-shooter-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and Shadow Lord. Hold as A and decline Overwatch as B. Spend 1 CP on Draught, check privacy on handoff, return and select the unit once. Verify the pending Shooting type, paid result, histories and shutdown.
+
+Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Confirming Normal Shooting, ending Shooting early, other armies, reopening midgame and native Linux remain open.
 
 ## P5-ATTACHED-DRAUGHT495 — Let A use Draught of Terror on the attached unit or decline for free
 
