@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 901, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 902, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-DRAUGHT495 — Let A use Draught of Terror on the attached unit or decline for free
+
+This draft depends on [PR #255](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/255) at `5182499ff295e779cada18617e0ecdcff5894fc9`. Branch `codex/p5-attached-draught-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [declined reaction](../development/p5-attached-decline-495.md) in the [49.5.0 preview](../development/p10-core495-runtime.md). Two fresh development games showed that either answer leaves the same choice of shooter. Only a paid answer creates a public use record and resolves the two effects.
+
+### Implementation
+
+- [ ] Give A the two issued options to decline for free or spend 1 CP on the Leader and Bodyguards together. Check the current viewer, request, revision, target, timing and prior reaction. Invalidate both buttons on refresh and handoff. Reject stale or duplicate actions. Retain the original command for reconciliation and stop on an unexpected response.
+- [ ] Verify the free decline or a single spend and use against both player histories. Require 1 CP for A after declining or 0 CP after use. Keep B at 2 CP, both at 0 VP, all twelve positions unchanged and no reserves. For a paid choice check the public ledger, use, target and both effect events against the issued rule. Show A’s next choice between the attached unit and ending Shooting without issuing either command.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-draught-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both Draught choices in live games plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-DRAUGHT495-V1 — Decline after refresh.** [Prepare and launch](../development/p5-attached-draught-495.md#open-the-two-test-games). Place A’s unit. Choose Strategic Commander first and then Wreathed in Shadows. Keep the unit stationary. Decline Overwatch as B. Refresh A and decline Draught of Terror once. Check both views, histories and shutdown.
+- [ ] **P5-ATTACHED-DRAUGHT495-V2 — Use after handoff.** [Launch a fresh game](../development/p5-attached-draught-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hold as A and decline Overwatch as B. At A’s offer hand off to B and back, check privacy and spend 1 CP once. Verify the target, both effects, balances, unchanged board, two histories and shutdown.
+
+Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Choosing a shooter, completing Shooting, other armies, reopening midgame and native Linux remain open.
 
 ## P5-ATTACHED-DECLINE495 — Let B decline Fire Overwatch after A keeps the attached unit stationary
 
