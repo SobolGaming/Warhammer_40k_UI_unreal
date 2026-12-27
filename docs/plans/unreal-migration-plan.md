@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 896, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 897, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P4-ATTACHED-UNIT495-V2 — Hand off before selection.** [Launch a fresh game](../development/p4-attached-unit-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first and then Shadow Lord. Pass from A to B and back before selecting. Verify A’s single selection, the read-only stop, privacy, both histories and normal shutdown.
 
 Leave the move type unanswered. Resolving the activation, later effects, cold reopen, other armies and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `6c8731f`](evidence/2026-12-27-p4attachedunit495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build at `fda0ad5` failed because a local test variable hid the catalog's Forms declaration. Renaming it fixed compilation. The first review also identified a handoff that could pin another viewer’s cursor, reuse of a consumed placement request, and outdated architecture and test instructions. The 32 focused tests passed at `108dbf2`. Review then identified that earlier requests, including the selection before placement, needed the same protection. The corrected code rejects those collisions before accepting a receipt or displaying a button. Tests cover a retry of Ready and recovery with the original command. The initial build failure and both earlier review decisions remain recorded. Only checks on the corrected revision count toward this draft. Two earlier history runs finished 1,919 cases each but the client branch moved during testing, so both results were excluded. On the frozen revision, 2,100 checks passed, including 1,919 history checks, 147 other Python checks, 32 focused Editor tests and two live Editor games. Both players’ histories showed one attached unit selected with no movement action submitted and all twelve model positions unchanged.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-FORM495 — Let B choose one of three Shadow Forms after either effect order
 
