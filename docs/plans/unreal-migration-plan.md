@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 880, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 881, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,6 +19,8 @@ This draft depends on [PR #244](https://github.com/SobolGaming/Warhammer_40k_UI_
 
 ### Verification
 
+Keep the same client open from declaration to the final check. Refresh and handoff preserve which rifles fired. A new Attach client lacks that history. An existing Core offer may then allow Deep Strike selection or, on an intact board, B’s Movement. Cold reopen does not verify this milestone’s stop. Restoring the partial firing history across launches remains separate work.
+
 Use the fixed Windows playtest directory in the [test instructions](../development/p5-scout-partial-end-495.md#verified-windows-copy) for both packaged checks. Use loopback only. If Windows asks about public network access, leave that decision to the owner and the game open.
 
 - [ ] Pass independent code and requirements reviews and [Windows builds and automated checks](../development/p5-scout-partial-end-495.md#prepare-and-compile). Include two fresh Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0, previous 49.4.0 and default 49.3.0.
@@ -26,6 +28,12 @@ Use the fixed Windows playtest directory in the [test instructions](../developme
 - [ ] **P5-SCOUT-PARTIAL-END495-V2 — Four rifles.** [Deploy Deep Strike first](../development/p5-scout-partial-end-495.md#p5-scout-partial-end495-v2--four-rifles). Reverse the hold order. Select rifles 5, 4, 2 and 1. Hand off during review, rebuild and confirm. Choose the last available group until the automatic last rifle. Check both histories, private dice, allocations and damage. End once and verify both views stop at the next decision.
 
 Codex runs both packaged checks on Windows x64. Use a fresh disposable host for each and one window at a time for up to 30 minutes. Record tester, UTC, source, package, outcomes and shutdown. Keep private screenshots and session data local. Both checks block this PR. No owner retest is required. Windows x64 with two Fixed players on Core 49.5.0. Selecting Deep Strike after a partial volley, paid reactions, continuing past this stop and native Linux testing remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `8c92bb6`](evidence/2026-12-27-p5scoutpartialend495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The Windows Editor built successfully. All ten focused Unit tests passed, including the new partial End Shooting and refusal cases. All 1,849 history tests and 147 additional Python checks passed. These 2,006 checks include synthetic evidence for the skip, privacy and recovery. The new C++ cases exercise Movement and coherency. The history verifier also exercises Insane Bravery.
+
+The code review passed. The requirements review requested explicit receipt creation, staging and a clear sequence between deployment and the seven setup commands. The revised guide includes those steps and records the limitation on reopening the client. The integrated branch still requires independent reviews, both live Fixed games, Tactical controls, the full Windows package suite and both screen checks. Native Linux remains untested.
 
 ## P5-SCOUT-ONE495 — Resolve one opening Scout rifle without a group selection
 

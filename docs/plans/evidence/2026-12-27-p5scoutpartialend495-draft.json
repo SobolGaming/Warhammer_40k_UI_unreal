@@ -1,0 +1,62 @@
+{
+  "source": "8c92bb6739f1f967ece1400c8bffb339fad480d4",
+  "criteria": "0babcc019aa35cfb0b63e8abffcfd9f20d063960",
+  "parent": "23f137d87571febe0ff49b144226a5121ceb5a38",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "windowsEditor": {
+    "passed": 10,
+    "tests": [
+      "Warhammer.LiveCore.Unit.Profile.ScoutEnd495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutEndGuards495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutOne495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutOneReopen495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutPartialEnd495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutPartialEndRefusal495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubset495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetGroups495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetReopen495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutSubsetResolve495"
+    ],
+    "reportSHA256": "45d0b5fcef47e092afeac5cce5404c315185443f41d770d50bb1b07b29a8273a",
+    "buildSHA256": "5c8dd33fad716ba2b64f2d0be752db3b6248f5e1dcbe71625e377e4003f8bf37",
+    "compilerWarnings": []
+  },
+  "initialReviews": {
+    "code": {
+      "result": "PASS",
+      "reportSHA256": "7f8e9b01985496116e757ec60d5a8281c13d306c64182c1de37394dfb08d1ed8",
+      "scope": "Independent read-only source review without inherited conversation, project execution or network access."
+    },
+    "req": {
+      "result": "CHANGES_REQUESTED",
+      "reportSHA256": "f3f7eadbcc952c690f54c55aa27479cf99dc5eecfb707a15f4008b99c763e8c3",
+      "scope": "Independent read-only source review without inherited conversation, project execution or network access."
+    }
+  },
+  "offlineHistory": {
+    "passed": 1849,
+    "logSHA256": "2d02b9e0f1b19281afbd2619d2dfbfecc03e612691d1d9d56c340dbe6057c764"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "f4ae844d64544fe3ae3d2d5d2fbbc6fdaa59bee277824bd965de6a64c5f5e2dd"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "55cadf4fd507cb92e5f86489531fb0ee3e2b8ef1a19e0bffd254c0426b010763"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "772bb3024aa2eb6f380595df694f10923c9906c38ffd179546d6fdbfcff54752"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "ee580b4ce1e7a201ff8e18c1efde8a70a0bf3852b37babe016031f2783a3cec7"
+    }
+  },
+  "scope": "Pre-integration diagnostics only. The requirements review requested clearer instructions for staging a new build and recording both starting player views. Integration, new reviews, live games, package and graphical validation remain open.",
+  "passed": 2006
+}
