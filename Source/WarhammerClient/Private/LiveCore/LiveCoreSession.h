@@ -68,6 +68,16 @@ struct FLiveCoreOption
     bool OffersDesperateEscape() const;
 };
 
+// Physical footprints are distinct from the features they contain.
+// Only Core supplies logical grouping and objective associations.
+struct FLiveCoreTerrainArea
+{
+    FString Id, LogicalId, Classification, TemplateId, ObjectiveId;
+    FVector2D CenterInches = FVector2D::ZeroVector;
+    double RotationDegrees = 0.0;
+    TArray<FVector2D> PolygonInches;
+};
+
 struct FLiveCoreTerrain
 {
     FString Id;
@@ -1343,6 +1353,7 @@ struct FLiveCoreState
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
+    TArray<FLiveCoreTerrainArea> TerrainAreas;
     TArray<FLiveCoreObjective> Objectives;
     TOptional<FLiveCoreDeploymentZones> DeploymentZones;
     // Only actual placed models with supplied poses; undeployed/reserve models stay absent.

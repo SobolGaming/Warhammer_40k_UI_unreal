@@ -37,12 +37,19 @@ public:
             State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDeployment ||
             State.AttachedDeployment.IsValid() != bActor || !State.SetupPrompt(true, false) ||
             State.ProjectionRevision < 0 || State.SessionRevision != State.ProjectionRevision ||
+            State.Terrain.Num() != 30 || State.TerrainAreas.Num() != 16 || State.Objectives.Num() != 6 ||
             State.Models.Num() != 1 || State.UnplacedModelCount != 11 || State.PublicArmyRosters.Num() != 2 ||
             State.AcceptedActionCount || State.bLastCommandHasOutcome || State.Deployment || State.ScoutUnitOffer ||
             !State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty() ||
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh())
         { return Finish(TEXT("Expected a read-only attached deployment and one placed model for this player.")); }
 
+        for (const auto& Marker : State.Objectives)
+        {
+            if (!State.TerrainAreas.ContainsByPredicate([&Marker](const FLiveCoreTerrainArea& Area)
+                { return Area.ObjectiveId.Equals(Marker.Id, ESearchCase::CaseSensitive) && Area.PolygonInches.Num() >= 3; }))
+            { return Finish(TEXT("Missing the linked terrain polygon for an objective.")); }
+        }
         auto& Prior = Revisions[bActor ? 0 : 1];
         if (Prior >= 0 && State.ProjectionRevision != Prior)
         { return Finish(TEXT("This player's checkpoint changed without a command.")); }
@@ -51,7 +58,7 @@ public:
         {
             bRefreshed = true;
             Session->Refresh();
-            if (!State.bBusy || State.AttachedDeployment || State.bHasPublicArmyRosters || !State.Models.IsEmpty())
+            if (!State.bBusy || State.AttachedDeployment || State.bHasPublicArmyRosters || !State.Models.IsEmpty() || !State.TerrainAreas.IsEmpty())
             { return Finish(TEXT("Refresh retained the previous deployment.")); }
             return false;
         }

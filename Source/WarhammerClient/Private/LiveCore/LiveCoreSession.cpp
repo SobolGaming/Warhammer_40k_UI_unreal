@@ -20872,7 +20872,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AttachedDeployment.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
-    Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
+    Candidate.Terrain.Reset(); Candidate.TerrainAreas.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
     Candidate.BattleFocus.Reset();
     Candidate.FuryReaction.Reset();
@@ -21062,10 +21062,21 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (!String(Proposal, TEXT("source_decision_request_id"), Attached->SelectionRequest) ||
                 !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult))
             { OutError = TEXT("Missing source aliases for the attached placement."); return false; }
+            if (Exact(Attached->Cursor, Attached->RequestId) || Exact(Attached->Cursor, Attached->SelectionRequest) ||
+                Exact(Attached->Cursor, Attached->SelectionResult))
+            { OutError = TEXT("The placement cursor reused a decision alias."); return false; }
             // Only the public board and disclosures must agree between players.
             const auto Public = MakeShared<FJsonObject>();
             Public->SetObjectField(TEXT("board"), Authoritative);
-            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices") })
+            // The pending placement has the same ordered inventory for both players.
+            // Never put a request, source alias or player revision in this digest.
+            for (const TCHAR* Key : { TEXT("unit_instance_id"), TEXT("component_unit_instance_ids"), TEXT("model_instance_ids") })
+            {
+                Public->SetField(Key, Field(Proposal, Key));
+            }
+            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("battlefield_state"), TEXT("unit_display_by_id"),
+                TEXT("model_display_by_id"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices"),
+                TEXT("public_secondary_mission_card_states"), TEXT("public_command_point_ledgers"), TEXT("public_victory_point_ledgers") })
             {
                 if (!Field(P, Key)) { OutError = TEXT("Missing attached deployment disclosure."); return false; }
                 Public->SetField(Key, Field(P, Key));
@@ -22050,6 +22061,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
+        State.TerrainAreas.Reset();
         State.bOpeningDeployment = false;
     }
     InvalidateDecisionPresentation(State);
@@ -26155,9 +26167,13 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             const auto& Other = *Pair.Value;
             const auto& Incoming = *PendingAttached;
             if (Exact(Other.Viewer, Incoming.Viewer)) { continue; }
-            if (Exact(Incoming.RequestId, Other.RequestId) || Exact(Incoming.Cursor, Other.Cursor) ||
-                Exact(Incoming.SelectionRequest, Other.RequestId) || Exact(Incoming.RequestId, Other.SelectionRequest) ||
-                Exact(Incoming.SelectionRequest, Other.SelectionRequest) || Exact(Incoming.SelectionResult, Other.SelectionResult))
+            const auto Known = [&Other](const FString& Alias)
+            {
+                return Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
+                    Exact(Alias, Other.SelectionRequest) || Exact(Alias, Other.SelectionResult);
+            };
+            if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
+                Known(Incoming.SelectionRequest) || Known(Incoming.SelectionResult))
             {
                 Error = TEXT("The attached placement reused another player's private alias.");
                 bVerified = false;

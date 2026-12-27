@@ -124,21 +124,23 @@ void AddRosters(FString& Body)
 void AddBoard(FString& Body)
 {
     // Preserve the public layout's decimal tokens across all three board representations.
-    TArray<FString> Markers, ObjectivesById, Areas, AreasById, Features, FeaturesById;
-    const auto AddObjective = [&](const TCHAR* Suffix, const TCHAR* Role, const TCHAR* Coordinates)
+    TArray<FString> Markers, Links, ObjectivesById, Areas, AreasById, Features, FeaturesById;
+    const auto AddObjective = [&](const TCHAR* Suffix, const TCHAR* Area, const TCHAR* Role, const TCHAR* Coordinates)
     {
+        Links.Add(FString::Printf(TEXT(R"({"objective_marker_id":"@layout-%s","objective_role":"%s",
+            "terrain_area_ids":["@layout-terrain-area-%s"]})"), Suffix, Role, Area));
         Markers.Add(FString::Printf(TEXT(R"({"objective_marker_id":"@layout-%s","objective_role":"%s",
             %s,"z_inches":0.0,"marker_diameter_mm":40.0,"measurement_anchor":"center"})"), Suffix, Role, Coordinates));
         ObjectivesById.Add(FString::Printf(TEXT(R"("@layout-%s":{"entity_kind":"objective","objective_id":"@layout-%s",
             "objective_role":"%s","position":{%s,"z_inches":0.0},"marker_diameter_inches":1.5748031496062993,
             "measurement_anchor":"center"})"), Suffix, Suffix, Role, Coordinates));
     };
-    AddObjective(TEXT("attacker-home-01"), TEXT("attacker_home"), TEXT(R"("x_inches":10.9,"y_inches":49.1)"));
-    AddObjective(TEXT("central-01"), TEXT("central"), TEXT(R"("x_inches":21.45,"y_inches":32.95)"));
-    AddObjective(TEXT("central-02"), TEXT("central"), TEXT(R"("x_inches":22.55,"y_inches":27.05)"));
-    AddObjective(TEXT("defender-home-01"), TEXT("defender_home"), TEXT(R"("x_inches":33.1,"y_inches":10.9)"));
-    AddObjective(TEXT("expansion-01"), TEXT("expansion"), TEXT(R"("x_inches":36.0,"y_inches":37.8)"));
-    AddObjective(TEXT("expansion-02"), TEXT("expansion"), TEXT(R"("x_inches":8.0,"y_inches":22.2)"));
+    AddObjective(TEXT("attacker-home-01"), TEXT("03"), TEXT("attacker_home"), TEXT(R"("x_inches":10.9,"y_inches":49.1)"));
+    AddObjective(TEXT("central-01"), TEXT("07"), TEXT("central"), TEXT(R"("x_inches":21.45,"y_inches":32.95)"));
+    AddObjective(TEXT("central-02"), TEXT("10"), TEXT("central"), TEXT(R"("x_inches":22.55,"y_inches":27.05)"));
+    AddObjective(TEXT("defender-home-01"), TEXT("14"), TEXT("defender_home"), TEXT(R"("x_inches":33.1,"y_inches":10.9)"));
+    AddObjective(TEXT("expansion-01"), TEXT("01"), TEXT("expansion"), TEXT(R"("x_inches":36.0,"y_inches":37.8)"));
+    AddObjective(TEXT("expansion-02"), TEXT("16"), TEXT("expansion"), TEXT(R"("x_inches":8.0,"y_inches":22.2)"));
 
     const auto Vertices = [](const TCHAR* Coordinates, bool bReverse)
     {
@@ -154,71 +156,88 @@ void AddBoard(FString& Body)
     };
 
     // Core reverses the mission winding for authoritative areas only.
-    const auto AddArea = [&](const TCHAR* Suffix, const TCHAR* Classification, const TCHAR* Coordinates)
+    const auto AddArea = [&](const TCHAR* Suffix, const TCHAR* Classification, const TCHAR* Logical,
+        const TCHAR* Placement, const TCHAR* Coordinates)
     {
         const FString Id = FString(TEXT("@layout-terrain-area-")) + Suffix;
-        Areas.Add(FString::Printf(TEXT(R"({"terrain_area_id":"%s","classification":"%s","footprint_polygon":[%s]})"),
-            *Id, Classification, *Vertices(Coordinates, false)));
+        Areas.Add(FString::Printf(TEXT(R"({"terrain_area_id":"%s","classification":"%s","logical_terrain_area_id":"@layout-%s",%s,"footprint_polygon":[%s]})"),
+            *Id, Classification, Logical, Placement, *Vertices(Coordinates, false)));
         AreasById.Add(FString::Printf(TEXT(R"("%s":{"entity_kind":"terrain_area","terrain_area_id":"%s",
-            "classification":"%s","footprint":{"kind":"polygon","vertices":[%s]}})"),
-            *Id, *Id, Classification, *Vertices(Coordinates, true)));
+            "classification":"%s","logical_terrain_area_id":"@layout-%s","footprint":{"kind":"polygon","vertices":[%s]}})"),
+            *Id, *Id, Classification, Logical, *Vertices(Coordinates, true)));
     };
-    AddArea(TEXT("01"), TEXT("dense"),
+    AddArea(TEXT("01"), TEXT("dense"), TEXT("terrain-area-01"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_7X11_5","center_x_inches":36.25,"center_y_inches":37.8,"rotation_degrees":90.0)"),
         TEXT(R"(30.5,34.0 30.5,41.0 31.6,41.0 32.2,41.3 32.5,41.25 33.5,41.6 34.0,41.0 34.8,41.0 35.5,41.1 36.2,41.0 37.4,41.5
             38.5,41.0 42.0,41.0 42.0,34.0)"));
-    AddArea(TEXT("02"), TEXT("light"),
+    AddArea(TEXT("02"), TEXT("light"), TEXT("logical-terrain-contact-icon-05"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X2","center_x_inches":7.05,"center_y_inches":33.85,"rotation_degrees":0.0)"),
         TEXT(R"(4.0,35.0 5.0,35.0 5.0,35.2 6.0,35.2 6.0,35.0 10.1,35.0 10.1,33.0 9.2,33.0 8.35,32.5 7.5,33.0 4.0,33.0)"));
-    AddArea(TEXT("03"), TEXT("mixed"),
+    AddArea(TEXT("03"), TEXT("mixed"), TEXT("terrain-area-03"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_7X11_5","center_x_inches":10.75,"center_y_inches":49.2,"rotation_degrees":270.0)"),
         TEXT(R"(16.5,53.0 16.5,46.0 15.4,46.0 14.8,45.7 14.5,45.75 13.5,45.4 13.0,46.0 12.2,46.0 11.5,45.9 10.8,46.0 9.6,45.5
             8.5,46.0 5.0,46.0 5.0,53.0)"));
-    AddArea(TEXT("04"), TEXT("dense"),
+    AddArea(TEXT("04"), TEXT("dense"), TEXT("logical-terrain-contact-icon-05"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X4","center_x_inches":11.25,"center_y_inches":38.25,"rotation_degrees":90.0)"),
         TEXT(R"(9.0,35.0 9.0,41.0 10.3,41.0 11.0,41.5 11.7,41.1 12.0,41.3 12.2,41.0 13.0,41.0 13.0,38.3 13.2,38.2 13.1,37.8
             13.5,37.0 13.0,36.2 13.0,35.0)"));
-    AddArea(TEXT("05"), TEXT("dense"),
+    AddArea(TEXT("05"), TEXT("dense"), TEXT("terrain-area-05"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X2","center_x_inches":36.909919114702,"center_y_inches":48.498687710953,"rotation_degrees":29.459175)"),
         TEXT(R"(33.688691,48.0 34.559397341859,48.491803280029 34.461036685853,48.665944548401 35.331743027711,49.157747828431
             35.430103683717,48.983606560059 38.999999685336,51.00000000818 39.983606245395,49.258587324464
             39.199970537722,48.815964372437 38.705771787158,47.962578413483 37.719769756563,47.979898796387
             34.67229756006,46.258587316283)"));
-    AddArea(TEXT("06"), TEXT("light"),
+    AddArea(TEXT("06"), TEXT("light"), TEXT("terrain-area-06"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X4","center_x_inches":30.328794010558,"center_y_inches":49.155892213533,"rotation_degrees":301.726041)"),
         TEXT(R"(30.533542,53.103433 33.688691748684,47.999999835612 32.5829478964,47.31638405673
             32.250476506278,46.522997155685 31.444732653854,46.495125229297 31.294732653924,46.16725330305
             30.966860727677,46.31725330298 30.286402972425,45.896566669822 28.866585585517,48.193111593797
             28.643885317559,48.172997154914 28.518599220387,48.565811861684 27.757683709603,49.035926300357
             27.762283173478,49.979313201333 27.131253223741,50.99999983421)"));
-    AddArea(TEXT("07"), TEXT("mixed"),
+    AddArea(TEXT("07"), TEXT("mixed"), TEXT("terrain-area-07"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_8X11_5_POLYGON","center_x_inches":21.111837738284,"center_y_inches":33.017477667998,"rotation_degrees":10.01541)"),
         TEXT(R"(15.0,36.0 26.324751658779,37.999999966744 26.672577739952,36.030477939131 26.180197233049,35.943521418837
             16.883684831595,28.208868409838 16.391304324692,28.121911889545 16.008695635402,30.28838611992
             15.307619479795,31.383142816195 15.695652162346,32.060955944772)"));
-    AddArea(TEXT("08"), TEXT("mixed"),
+    AddArea(TEXT("08"), TEXT("mixed"), TEXT("terrain-area-08"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_10X2_5","center_x_inches":22.0,"center_y_inches":42.8,"rotation_degrees":0.0)"),
         TEXT(R"(17.0,44.0 17.5,44.0 17.5,44.1 19.0,44.6 19.5,44.0 24.4,44.0 24.6,44.25 25.3,44.0 27.0,44.0 27.0,41.5
             24.15,41.5 23.85,41.2 22.85,41.0 22.5,41.5 17.0,41.5)"));
-    AddArea(TEXT("09"), TEXT("mixed"),
+    AddArea(TEXT("09"), TEXT("mixed"), TEXT("terrain-area-09"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_10X2_5","center_x_inches":22.0,"center_y_inches":17.2,"rotation_degrees":180.0)"),
         TEXT(R"(27.0,16.0 26.5,16.0 26.5,15.9 25.0,15.4 24.5,16.0 19.6,16.0 19.4,15.75 18.7,16.0 17.0,16.0 17.0,18.5
             19.85,18.5 20.15,18.8 21.15,19.0 21.5,18.5 27.0,18.5)"));
-    AddArea(TEXT("10"), TEXT("mixed"),
+    AddArea(TEXT("10"), TEXT("mixed"), TEXT("terrain-area-10"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_8X11_5_POLYGON","center_x_inches":22.888162261716,"center_y_inches":26.982522332002,"rotation_degrees":190.01541)"),
         TEXT(R"(29.0,24.0 17.675248341221,22.000000033256 17.327422260048,23.969522060869 17.819802766951,24.056478581163
             27.116315168405,31.791131590162 27.608695675308,31.878088110455 27.991304364598,29.71161388008
             28.692380520205,28.616857183805 28.304347837654,27.939044055228)"));
-    AddArea(TEXT("11"), TEXT("light"),
+    AddArea(TEXT("11"), TEXT("light"), TEXT("terrain-area-11"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X4","center_x_inches":13.671205989442,"center_y_inches":10.844107786467,"rotation_degrees":121.726041)"),
         TEXT(R"(13.466458,6.896567 10.311308251316,12.000000164388 11.4170521036,12.68361594327
             11.749523493722,13.477002844315 12.555267346146,13.504874770703 12.705267346076,13.83274669695
             13.033139272323,13.68274669702 13.713597027575,14.103433330178 15.133414414483,11.806888406203
             15.356114682441,11.827002845086 15.481400779613,11.434188138316 16.242316290397,10.964073699643
             16.237716826522,10.020686798667 16.868746776259,9.00000016579)"));
-    AddArea(TEXT("12"), TEXT("dense"),
+    AddArea(TEXT("12"), TEXT("dense"), TEXT("terrain-area-12"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X2","center_x_inches":7.090080885298,"center_y_inches":11.501312289047,"rotation_degrees":209.459175)"),
         TEXT(R"(10.311309,12.0 9.440602658141,11.508196719971 9.538963314147,11.334055451599 8.668256972289,10.842252171569
             8.569896316283,11.016393439941 5.000000314664,8.99999999182 4.016393754605,10.741412675536
             4.800029462278,11.184035627563 5.294228212842,12.037421586517 6.280230243437,12.020101203613
             9.32770243994,13.741412683717)"));
-    AddArea(TEXT("13"), TEXT("dense"),
+    AddArea(TEXT("13"), TEXT("dense"), TEXT("logical-terrain-contact-icon-06"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X4","center_x_inches":32.75,"center_y_inches":21.75,"rotation_degrees":270.0)"),
         TEXT(R"(35.0,25.0 35.0,19.0 33.7,19.0 33.0,18.5 32.3,18.9 32.0,18.7 31.8,19.0 31.0,19.0 31.0,21.7 30.8,21.8 30.9,22.2
             30.5,23.0 31.0,23.8 31.0,25.0)"));
-    AddArea(TEXT("14"), TEXT("mixed"),
+    AddArea(TEXT("14"), TEXT("mixed"), TEXT("terrain-area-14"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_7X11_5","center_x_inches":33.25,"center_y_inches":10.8,"rotation_degrees":90.0)"),
         TEXT(R"(27.5,7.0 27.5,14.0 28.6,14.0 29.2,14.3 29.5,14.25 30.5,14.6 31.0,14.0 31.8,14.0 32.5,14.1 33.2,14.0 34.4,14.5
             35.5,14.0 39.0,14.0 39.0,7.0)"));
-    AddArea(TEXT("15"), TEXT("light"),
+    AddArea(TEXT("15"), TEXT("light"), TEXT("logical-terrain-contact-icon-06"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_6X2","center_x_inches":36.95,"center_y_inches":26.15,"rotation_degrees":180.0)"),
         TEXT(R"(40.0,25.0 39.0,25.0 39.0,24.8 38.0,24.8 38.0,25.0 33.9,25.0 33.9,27.0 34.8,27.0 35.65,27.5 36.5,27.0 40.0,27.0)"));
-    AddArea(TEXT("16"), TEXT("dense"),
+    AddArea(TEXT("16"), TEXT("dense"), TEXT("terrain-area-16"),
+        TEXT(R"("footprint_template_id":"FOOTPRINT_7X11_5","center_x_inches":7.75,"center_y_inches":22.2,"rotation_degrees":270.0)"),
         TEXT(R"(13.5,26.0 13.5,19.0 12.4,19.0 11.8,18.7 11.5,18.75 10.5,18.4 10.0,19.0 9.2,19.0 8.5,18.9 7.8,19.0 6.6,18.5
             5.5,19.0 2.0,19.0 2.0,26.0)"));
 
@@ -313,8 +332,8 @@ void AddBoard(FString& Body)
         TEXT(R"(2.35,19.45 5.35,19.45 5.35,25.45 2.35,25.45)"));
 
     const FString State = FString::Printf(TEXT(R"("terrain_features":[%s])"), *FString::Join(Features, TEXT(",")));
-    Body.ReplaceInline(TEXT("@missionBoard"), *FString::Printf(TEXT(R"("objective_markers":[%s],"terrain_areas":[%s],%s)"),
-        *FString::Join(Markers, TEXT(",")), *FString::Join(Areas, TEXT(",")), *State));
+    Body.ReplaceInline(TEXT("@missionBoard"), *FString::Printf(TEXT(R"("objective_markers":[%s],"objective_terrain_areas":[%s],"terrain_areas":[%s],%s)"),
+        *FString::Join(Markers, TEXT(",")), *FString::Join(Links, TEXT(",")), *FString::Join(Areas, TEXT(",")), *State));
     Body.ReplaceInline(TEXT("@stateBoard"), *State);
     Body.ReplaceInline(TEXT("@authorityBoard"), *FString::Printf(
         TEXT(R"("objectives_by_id":{%s},"terrain_areas_by_id":{%s},"terrain_features_by_id":{%s})"),
@@ -517,6 +536,8 @@ bool FLiveCoreAttached495DeploymentTest::RunTest(const FString&)
     A.Reject(*this, TEXT("Wrong layout throughout"), TEXT("layout-1"), TEXT("layout-3"));
     A.Reject(*this, TEXT("Wrong fixed card"), TEXT("bring_it_down"), TEXT("cleanse"));
     A.Reject(*this, TEXT("Wrong deployment zone"), TEXT(R"("x":44,"y":42)"), TEXT(R"("x":44,"y":43)"));
+    A.Reject(*this, TEXT("Split the logical terrain area"), TEXT("logical-terrain-contact-icon-05"), TEXT("other-logical-area"));
+    A.Reject(*this, TEXT("Rotate the layout area"), TEXT(R"("rotation_degrees":270.0)"), TEXT(R"("rotation_degrees":90.0)"));
     A.Reject(*this, TEXT("No area map"), TEXT("terrain_areas_by_id"), TEXT("missing_areas"));
     A.Reject(*this, TEXT("No terrain map"), TEXT("terrain_features_by_id"), TEXT("missing_terrain"));
     A.Reject(*this, TEXT("Missing objective inventory"), TEXT("objectives_by_id"), TEXT("missing_markers"));
@@ -645,19 +666,41 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 State.ViewerPlayerId == Viewer->Checkpoint.Viewer && State.ProjectionRevision == Viewer->Checkpoint.Revision &&
                 State.AttachedDeployment.IsValid() == (Viewer == &A) && State.SetupPrompt(true, false).IsSet() &&
                 State.Models.Num() == 1 && State.UnplacedModelCount == 11 && State.Objectives.Num() == 6 &&
-                State.Terrain.Num() == 30 && !Client->PendingAttached &&
+                State.Terrain.Num() == 30 && State.TerrainAreas.Num() == 16 &&
+                State.TerrainAreas.FilterByPredicate([](const FLiveCoreTerrainArea& Area)
+                { return !Area.ObjectiveId.IsEmpty() && Area.PolygonInches.Num() >= 3; }).Num() == 6 &&
+                !Client->PendingAttached &&
                 Client->AttachedViews.Num() == Count && Client->AttachedViews.Contains(Viewer->Checkpoint.Viewer);
         };
 
+        const auto RejectLayout = [&](const TCHAR* Label, FString ChangedView)
+        {
+            FString ChangedMeta = First->Meta;
+            return Rehash(ChangedMeta, ChangedView) && Read(ChangedMeta, ChangedView) &&
+                TestTrue(Label, !State.Error.IsEmpty() && State.ProjectionVersion == 0 && State.Models.IsEmpty() &&
+                    State.TerrainAreas.IsEmpty() && !State.AttachedDeployment && !Client->PendingAttached &&
+                    Client->AttachedViews.IsEmpty() && !Client->CanBeginPlayerHandoff());
+        };
+        FString Missing = First->View;
+        if (!TestEqual(TEXT("Remove every association list"), Missing.ReplaceInline(
+            TEXT("objective_terrain_areas"), TEXT("absent"), ESearchCase::CaseSensitive), 3) ||
+            !RejectLayout(TEXT("Missing objective links"), Missing)) { return false; }
+        FString Swapped = First->View;
+        const auto AreaLink = [](const TCHAR* Number)
+        {
+            return FString(TEXT(R"("terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-)")) + Number;
+        };
+        if (Swapped.ReplaceInline(*AreaLink(TEXT("03")), *AreaLink(TEXT("temp"))) != 3 ||
+            Swapped.ReplaceInline(*AreaLink(TEXT("07")), *AreaLink(TEXT("03"))) != 3 ||
+            Swapped.ReplaceInline(*AreaLink(TEXT("temp")), *AreaLink(TEXT("07"))) != 3 ||
+            !RejectLayout(TEXT("Swapped objective links"), Swapped))
+        { AddError(TEXT("Expected three consistent association edits and rejection.")); return false; }
         // No previous public digest can catch this drift on the initial read.
-        FString MovedMeta = First->Meta, MovedView = First->View;
+        FString MovedView = First->View;
         if (!TestEqual(TEXT("Move only the authoritative objective"), MovedView.ReplaceInline(
             TEXT(R"("position":{"x_inches":10.9,"y_inches":49.1,)"),
             TEXT(R"("position":{"x_inches":11.9,"y_inches":49.1,)"), ESearchCase::CaseSensitive), 1) ||
-            !Rehash(MovedMeta, MovedView) || !Read(MovedMeta, MovedView) ||
-            !TestTrue(TEXT("A moved objective cannot establish a verified view"), !State.Error.IsEmpty() &&
-                State.ProjectionVersion == 0 && State.Models.IsEmpty() && !State.AttachedDeployment &&
-                !Client->PendingAttached && Client->AttachedViews.IsEmpty() && !Client->CanBeginPlayerHandoff()) ||
+            !RejectLayout(TEXT("A moved objective cannot establish a verified view"), MovedView) ||
             !Read(First->Meta, First->View) || !TestTrue(TEXT("Recover with the original board"), Verified(First, 1)))
         { return false; }
 
@@ -675,6 +718,16 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
             };
             if (!bReturning)
             {
+                const auto RejectPublicChange = [&](const TCHAR* From, const TCHAR* To, int32 Copies)
+                {
+                    FString Meta = Target->Meta, View = Target->View;
+                    return View.ReplaceInline(From, To, ESearchCase::CaseSensitive) == Copies &&
+                        Rehash(Meta, View) && Read(Meta, View) && Hidden();
+                };
+                if (!TestTrue(TEXT("Same layout on a different battlefield"), RejectPublicChange(
+                        TEXT(R"("battlefield_id":"field")"), TEXT(R"("battlefield_id":"other-field")"), 2)) ||
+                    !TestTrue(TEXT("Consistent local order differs from the first viewer"), RejectPublicChange(
+                        TEXT(R"("circle-2","circle-3")"), TEXT(R"("circle-3","circle-2")"), 3))) { return false; }
                 FString Wrong = Target->Meta;
                 const FString Other = TEXT("view-request-") + FString::ChrN(64, '9');
                 if (!TestEqual(TEXT("Change only the metadata request"),
