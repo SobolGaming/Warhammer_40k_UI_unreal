@@ -201,7 +201,7 @@ struct FLiveCoreOpeningRifle
 
 // This is proof of a completed step, never an inference from the number
 // of survivors, eligible weapons or remaining groups.
-enum class EScoutReturnPath { None, AfterDeep, AllEligible, Subset };
+enum class EScoutReturnPath { None, AfterDeep, AllEligible, Subset, Held };
 enum class EScoutNormalResult { None, RemainingUnitsA, OverwatchA };
 
 // Setup and the supported battle actions share a same-viewer
@@ -305,9 +305,10 @@ struct FLiveCoreScoutDelivery
                 OpeningSubsetCount == 1 && ReturnPath == EScoutReturnPath::None);
     }
     bool SubmitsDeclaration() const { return DeclaresRifles() || Shooting == EShooting::HoldFire; }
+    bool HoldsReturnFire() const { return bAfterScoutShooting && Shooting == EShooting::HoldFire; }
     // Core can also complete Normal Shooting immediately when no targets are available.
     bool CompletesScoutsWithoutAttacks(bool bDeclaration) const
-    { return !bDeclaration && (Shooting == EShooting::Normal || Shooting == EShooting::HoldFire); }
+    { return !bAfterScoutShooting && !bDeclaration && (Shooting == EShooting::Normal || Shooting == EShooting::HoldFire); }
     bool SelectsGroup() const { return Shooting == EShooting::SelectGroup; }
     bool KeepsWound() const { return Shooting == EShooting::KeepWound; }
     bool KeepsSave() const { return Shooting == EShooting::KeepSave; }
@@ -11952,7 +11953,7 @@ bool FLiveCoreShootingOffer::AllowsSelection(ELiveCoreShootingChoice Intent, int
     const bool bSplit = UsesSplitFire();
     const bool bReturn = bOpeningScoutDeclaration && Opening && Opening->bAfterScoutShooting;
     const bool bHold = Intent == ELiveCoreShootingChoice::HoldFire;
-    if (bOpeningScoutDeclaration && ((bReturn && (bHold || (Count != EligibleCount && !AllowsReturnSubset()))) ||
+    if (bOpeningScoutDeclaration && ((bReturn && (bHold || Count != EligibleCount) && !AllowsReturnSubset()) ||
         !Opening || !Opening->DeclaresRifles() || !Opening->Volley ||
         Opening->FixedPair != EOpeningFixedPair::AssassinationBringItDownForBoth ||
         !Exact(ViewerId, bReturn ? TEXT("player-b") : TEXT("player-a")) ||
@@ -18314,7 +18315,9 @@ static bool ScoutStopView(const FObject& View, const FObject& Models, const FObj
             State.OpeningScoutsBattleShocked = ScoutShock(View, Models);
             if (!State.OpeningScoutsBattleShocked.IsSet()) { return false; }
         }
-        const bool bInspect = !Checkpoint.Sent && (Stop == EScoutStop::RoundTwoA ||
+        const bool bHeld = Checkpoint.ReturnPath == EScoutReturnPath::Held;
+        if (bHeld && (!Checkpoint.bVerifiedVolley || Checkpoint.ReturnRifle || Stop != EScoutStop::RoundTwoA)) { return false; }
+        const bool bInspect = !bHeld && !Checkpoint.Sent && (Stop == EScoutStop::RoundTwoA ||
             (Stop == EScoutStop::ReturnMovementA && Checkpoint.ScoutStop == EScoutStop::None && BothScoutSquads(State)));
         if (bInspect && Exact(State.RequestType, MovementAction))
         {
@@ -18327,7 +18330,7 @@ static bool ScoutStopView(const FObject& View, const FObject& Models, const FObj
             const int32 Expected = bSecond ? (Lost == 5 ? 2 : 3) : 1;
             if (!Exact(State.RequestType, Movement) || (!bInspect && Options.Num() != Expected) ||
                 !MovementUnits(Request, Board, Models, Options, State, !bSecond, false, true)) { return false; }
-            if (bInspect || bReturn)
+            if (bInspect || bReturn || bHeld)
             {
                 TArray<FString> Reserved;
                 if (!Exact(State.Options.Last().Id, Vehicle) ||
@@ -18337,6 +18340,8 @@ static bool ScoutStopView(const FObject& View, const FObject& Models, const FObj
         }
         State.Options.Reset();
         State.DecisionPresentation = ELiveCoreDecisionPresentation::ScoutMovementPending;
+        if (bHeld)
+        { State.OpeningScoutPrompt = TEXT("Player B's Scouts held fire. Player A's round two Movement choice is unanswered."); }
     }
     if (bReturn)
     {
@@ -20026,6 +20031,7 @@ static FNextAction AfterAction(const FLiveCoreScoutDelivery& Sent, bool bOverwat
     if (Sent.SelectsGroup() || Sent.KeepsDie())
     { return {bArmour ? Other : Actor, ScoutRollDecision, Actor, 1, Grants}; }
     if (Sent.SelectsShooter()) { return {Actor, ShootType, Actor, 1, bActorB ? 2 : 1}; }
+    if (Sent.HoldsReturnFire()) { return {Other, Movement, Other, 2, 3}; }
     if (Sent.Shooting == EShooting::NormalReturn)
     {
         if (bDeclaration) { return {Actor, DeclareShot, Actor, 1, 2}; }
@@ -20562,9 +20568,11 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 State.FixedShootingOffer && State.WeaponGroups && State.Options.Num() == State.OpeningScoutGroupCount &&
                 Exact(State.RequestId, Expected.NextRequestId) && Exact(State.RequestType, ScoutGroups);
         }
-        if (Sent.Shooting == EShooting::NormalReturn)
+        if (Sent.Shooting == EShooting::NormalReturn || Sent.HoldsReturnFire())
         {
             if (State.FixedShootingOffer || State.FixedMovementOffer || !State.Options.IsEmpty()) { return false; }
+            if (Sent.HoldsReturnFire() && (Expected.bDeclaration || Sent.ReturnPath != EScoutReturnPath::AfterDeep ||
+                Expected.ReturnPath != EScoutReturnPath::Held)) { return false; }
             const bool bReadOnly = !State.Shooting && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
             if (!Expected.bDeclaration)
             {
@@ -22256,6 +22264,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             {
                 Candidate.ScoutStop = EScoutStop::ReturnTypeB;
             }
+            else if (Scout->HoldsReturnFire())
+            {
+                Candidate.ScoutStop = EScoutStop::RoundTwoA;
+            }
             else if (Scout->Shooting == FLiveCoreScoutDelivery::EShooting::NormalReturn)
             {
                 Candidate.ScoutStop = Candidate.bOpeningDeclaration ? EScoutStop::ReturnDeclarationB : EScoutStop::RoundTwoA;
@@ -23306,7 +23318,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 !Exact(Prior->WaitingFinishStep, Next->PublicFixedStep);
             const bool bWaitingForReturn = Prior->WaitingScoutMovement == EStop::ShootingB ||
                 Prior->WaitingScoutMovement == EStop::ReturnTypeB;
-            const bool bReturnAdvance = Next && bWaitingForReturn && Exact(ExpectedViewerPlayerId, TEXT("player-a")) &&
+            // A may have inspected B's declaration. Only the confirmed empty
+            // declaration can advance that pinned view directly to Movement.
+            const bool bAfterHold = Next && Next->bVerifiedVolley && Next->ReturnPath == EScoutReturnPath::Held &&
+                Next->ScoutStop == EStop::RoundTwoA && Prior->WaitingScoutMovement == EStop::ReturnDeclarationB;
+            const bool bReturnAdvance = Next && (bWaitingForReturn || bAfterHold) && Exact(ExpectedViewerPlayerId, TEXT("player-a")) &&
                 ((Next->ScoutStop == EStop::RoundTwoA && Exact(Next->ReopenedActor, TEXT("player-a")) &&
                     Exact(Next->ReopenedDecision, LiveCoreProtocol::Opening495::Movement)) ||
                 (Exact(Next->ReopenedActor, TEXT("player-b")) &&
@@ -23823,6 +23839,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::ScoutMovementPending)
     {
+        if (!OpeningScoutPrompt.IsEmpty()) { return FLiveCoreActionPrompt{TEXT("Movement"), *OpeningScoutPrompt}; }
         if (OpeningScoutsBattleShocked.IsSet())
         {
             return FLiveCoreActionPrompt{TEXT("Movement"), OpeningScoutsBattleShocked.GetValue() ?
@@ -25852,13 +25869,14 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             (AcceptedScout->bCleanupAfterSkip && Retained.Scout->bCleanupAfterSkip &&
                 (Retained.Scout->Coherency || Retained.Scout->bBraveryDecline || AcceptedScout->IsScoutRecovery())));
         // Only a confirmed Normal Deep Strike after the fifth rifle
-        // authorizes a subset. The identical board after skipping does not.
+        // authorizes a subset or Hold fire. Skipping leaves the same board.
         EScoutReturnPath ReturnPath = EScoutReturnPath::None;
         if (bVerifiedVolley && Retained.Scout->Shooting == FLiveCoreScoutDelivery::EShooting::NormalDeep &&
             AcceptedScout->bSelectedDeepLast) { ReturnPath = EScoutReturnPath::AfterDeep; }
         else if (bVerifiedVolley && Retained.Scout->bAfterScoutShooting && !Retained.Scout->PlacedRound)
         {
-            ReturnPath = Retained.Scout->DeclaresRifles() ? Retained.Scout->ReturnPath : AcceptedScout->ReturnPath;
+            ReturnPath = Retained.Scout->HoldsReturnFire() ? EScoutReturnPath::Held :
+                Retained.Scout->DeclaresRifles() ? Retained.Scout->ReturnPath : AcceptedScout->ReturnPath;
         }
         const auto PriorHistory = AcceptedScout ? AcceptedScout->RifleHistory : nullptr;
         const uint64 PriorFailures = AcceptedScout ? AcceptedScout->ScoutArrivalFailures : 0;

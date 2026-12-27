@@ -789,7 +789,7 @@ public:
                                         if (Value.Shooting->AllowsReturnSubset())
                                         {
                                             return FText::FromString(FString::Printf(
-                                                TEXT("Normal shooting   /   Choose one or more rifles to target Player A's Scouts. Selected %d of %d."),
+                                                TEXT("Normal shooting   /   Choose rifles to target Player A's Scouts or hold fire. Selected %d of %d."),
                                                 SelectedShots.Num(), Value.Shooting->EligibleCount));
                                         }
                                         return FText::FromString(FString::Printf(
@@ -2556,7 +2556,9 @@ public:
         const bool bHolding = bReview && ReviewingShot.Holding();
         if (bHolding)
         {
-            Line(TEXT("Hold fire   /   No weapons will fire. This completes the declaration for this unit."), Ice, true);
+            Line(Offer.AllowsReturnSubset() ?
+                TEXT("Hold fire   /   Player B's Scouts will finish Shooting. No weapons will fire.") :
+                TEXT("Hold fire   /   No weapons will fire. This completes the declaration for this unit."), Ice, true);
         }
         else if (Offer.UsesSplitFire())
         {
