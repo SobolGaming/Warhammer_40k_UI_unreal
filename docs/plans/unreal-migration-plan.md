@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 888, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 889, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,14 +16,14 @@ Use the current offer as authority. B’s round-one Scout choice requires two Fi
 
 ### Implementation
 
-- [ ] After A holds all three units, B declines Fire Overwatch and A skips both shooters, let B select the five intact Scouts and choose Normal Move or Remain Stationary. Bind the issued unit, members, starting poses, requests and path witnesses to B. Only B can edit, review or confirm. Keep A’s movement, stationary routes, shooting continuations and earlier profiles working.
-- [ ] Reconcile a submitted path against the original command. On a committed HTTP 422 show the actual failure, preserve the board and require the fresh proposal. Reject stale, duplicate and cross-player actions. Verify five new poses, eight untouched placements, one reserve, four Fixed missions, 2 CP and 0 VP each and the same first unanswered Fire Overwatch for A in both histories. In this session refresh and handoff must preserve the read-only stop.
+- [x] After A holds all three units, B declines Fire Overwatch and A skips both shooters, let B select the five intact Scouts and choose Normal Move or Remain Stationary. Bind the issued unit, members, starting poses, requests and path witnesses to B. Only B can edit, review or confirm. Keep A’s movement, stationary routes, shooting continuations and earlier profiles working.
+- [x] Reconcile a submitted path against the original command. On a committed HTTP 422 show the actual failure, preserve the board and require the fresh proposal. Reject stale, duplicate and cross-player actions. Verify five new poses, eight untouched placements, one reserve, four Fixed missions, 2 CP and 0 VP each and the same first unanswered Fire Overwatch for A in both histories. In this session refresh and handoff must preserve the read-only stop.
 
 ### Verification
 
 Use the [fixed Windows test directory](../development/p4-b-scout-normal-495.md#verified-windows-copy) with a disposable loopback server per run. Keep the same client open through the final stop. A newly attached client may lack the earlier movement history. Reopening does not verify continuation. Only the owner handles Windows Security prompts.
 
-- [ ] Pass independent code and requirements reviews, [automated checks and Windows builds](../development/p4-b-scout-normal-495.md#prepare-and-compile), both Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
+- [x] Pass independent code and requirements reviews, [automated checks and Windows builds](../development/p4-b-scout-normal-495.md#prepare-and-compile), both Fixed Editor games, both Tactical controls, Unit, Camera, offline checks, Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and 49.3.0.
 - [ ] **P4-B-NORMAL495-V1 — Rejected detour.** [Deploy Scouts first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v1--rejected-detour). Hold the vehicle before Deep Strike. Decline for free, end Shooting and select Normal Move as B. Check both views during editing. Submit the detour once. Check HTTP 422, no accepted movement, fresh authority, then submit the five direct paths. Inspect the board, both histories and the read-only stop.
 - [ ] **P4-B-NORMAL495-V2 — Direct move.** [Deploy Deep Strike first](../development/p4-b-scout-normal-495.md#p4-b-normal495-v2--direct-move). Hold Deep Strike before the vehicle. Repeat the free decline and end Shooting. Hand off during review, check that no path leaks to A, rebuild and submit B’s direct move once. Check both histories, points, positions, reaction and shutdown.
 
@@ -31,9 +31,34 @@ Both packaged checks block this PR. Codex runs one game window at a time for up 
 
 ### Checks before parent integration
 
-On 2026-12-27 UTC, Codex checked [source `8667962`](evidence/2026-12-27-p4bscoutnormal495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build failed because the Normal Move test had a misplaced brace and an obsolete check that only A could confirm. Both independent reviews identified this. The code reviewer also found that a reopened game could accept a retry using the rejected path as its source action. The repaired test allowed the moving player to confirm. The final change rejected that conflicting identity and added a regression for each viewer. The final candidate passed all 528 Unit and Camera tests, 1,858 history tests and 147 additional Python checks. These 2,533 checks count the 17 focused tests once. An earlier run of the history suite finished after the source changed. It was excluded and the entire history suite was repeated on the final commit. The verifier’s private prompt needs the full Session ID including `session-`. The live correction and both graphical cases still need to run on the integrated candidate.
+On 2026-12-27 UTC, Codex checked [source `8667962`](evidence/2026-12-27-p4bscoutnormal495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build failed because the Normal Move test had a misplaced brace and an obsolete check that only A could confirm. Both independent reviews identified this. The code reviewer also found that a reopened game could accept a retry using the rejected path as its source action. The repaired test allowed the moving player to confirm. The final change rejected that conflicting identity and added a regression for each viewer. The final candidate passed all 528 Unit and Camera tests, 1,858 history tests and 147 additional Python checks. These 2,533 checks count the 17 focused tests once. An earlier run of the history suite finished after the source changed. It was excluded and the entire history suite was repeated on the final commit. The verifier’s private prompt needs the full Session ID including `session-`. The original draft did not include the live correction or either graphical check.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #246](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/246) uses runtime `80ee4af5e7620097b3b2e6ccb8ec02cc29c6bd75` on Windows x64 with UE 5.8.3. Four dedicated Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Both Fixed games reached B’s first Movement phase after A held all three units, B declined Fire Overwatch and A skipped both shooters. With Scouts first, Core rejected one overlong path with HTTP 422 and accepted its correction. With Deep Strike first, it accepted the direct paths on the first attempt. Both histories confirmed five moved Scouts, thirteen placed models, one in reserve, 2 CP and 0 VP per player and A’s unanswered Fire Overwatch offer on B’s turn. Both player views stayed read-only at that offer. Codex verified [all 2707 automated checks and both independent reviews](evidence/2026-12-27-p4bscoutnormal495-native.json) on 2026-12-27 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,021,575,430 bytes. The executable SHA-256 is `857281f1603e48aabd07a1102d83974946b68f7420128b0a780a40abeaee822f`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p4-b-scout-normal-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+For both checks attach as A after A has kept all three units stationary and before B’s first Fire Overwatch decline.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4bscoutnormal495-outside-copy.json').Path
+$build = '80ee4af5e7620097b3b2e6ccb8ec02cc29c6bd75'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '857281f1603e48aabd07a1102d83974946b68f7420128b0a780a40abeaee822f') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-SCOUT-PARTIAL-END495 — Let A skip Deep Strike after firing one to four Scout rifles
 
