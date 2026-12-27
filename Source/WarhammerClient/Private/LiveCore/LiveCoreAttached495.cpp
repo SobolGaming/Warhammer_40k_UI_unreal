@@ -128,6 +128,13 @@ bool Id(const FObject& Object, const TCHAR* Name, FString& Out)
     return Id(Field(Object, Name), Out);
 }
 
+// Match the pinned 49.5.0 history verifier's cursor alphabet. The token is
+// opaque. A scoped request, record or window can never stand in for it.
+bool AttachedCursor(const FValue& Value, FString& Out)
+{
+    return Id(Value, Out) && Out.Len() == 64 && !Out.Contains(TEXT(".")) && !Out.Contains(TEXT(":"));
+}
+
 bool HexDigest(const FString& Value)
 {
     if (Value.Len() != 64) { return false; }
@@ -1363,8 +1370,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Is(Metadata, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326")) ||
         !Id(Metadata, TEXT("session_id"), Checked.SessionId) || !Id(Metadata, TEXT("game_id"), Checked.GameId) ||
         !Boundary::ReadExactRevision(Field(Metadata, TEXT("session_revision")), Checked.Revision, Error) || Checked.Revision <= 0 ||
-        !Cursor || Cursor->Type != EJson::String || !Cursor->TryGetString(Checked.Cursor) ||
-        Checked.Cursor.TrimStartAndEnd().IsEmpty() || Checked.Cursor.Len() > 2048 ||
+        !AttachedCursor(Cursor, Checked.Cursor) ||
         !Id(Metadata, TEXT("projection_state_hash"), Checked.ProjectionHash) || !HexDigest(Checked.ProjectionHash) ||
         !Is(Metadata, TEXT("session_state"), TEXT("active")) || !Null(Metadata, TEXT("terminal_reason")) ||
         !Null(Metadata, TEXT("last_activity_at")) || !Size(Visibility, 6) ||

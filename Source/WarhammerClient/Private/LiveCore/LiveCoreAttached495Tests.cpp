@@ -2976,11 +2976,26 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             };
             FString Retired = AWarp.Meta;
             FString WrongStage = AWarp.Meta;
+            // Receipt builds the session, checkpoint and event range from this
+            // document. All three copies agree even with a substituted cursor.
+            const FString WarpCursor = FString::ChrN(63, '5') + TEXT("b");
+            FString WindowCursor = AWarp.Meta;
+            FString RecordCursor = AWarp.Meta;
+            const FString RetiredRecord = TEXT("view-record-") + FString::ChrN(64, 'c');
+            if (!TestTrue(TEXT("A retired window or record cannot identify the new history checkpoint"),
+                Type->TimingAliases.Contains(Type->DraughtWindow) && Type->TimingAliases.Contains(RetiredRecord) &&
+                WindowCursor.ReplaceInline(*WarpCursor, *Type->DraughtWindow, ESearchCase::CaseSensitive) == 1 &&
+                RecordCursor.ReplaceInline(*WarpCursor, *RetiredRecord, ESearchCase::CaseSensitive) == 1))
+            { return false; }
             if (!TestTrue(TEXT("Give an advancing receipt A's retired shooter request"),
                 Retired.ReplaceInline(*WarpRequest(false), *Type->ShooterRequest, ESearchCase::CaseSensitive) == 1) ||
                 !TestTrue(TEXT("Substitute an unexpected decision in the Charge receipt"),
                     WrongStage.ReplaceInline(TEXT("use_stratagem"), TEXT("select_shooting_unit"), ESearchCase::CaseSensitive) == 1) ||
                 !TestTrue(TEXT("Timeout retains the exact Normal command"), Reconcile({}, 0)) ||
+                !TestTrue(TEXT("Reject A's Draught timing window as a cursor"),
+                    Reconcile(Receipt(NormalId, AType.Meta, WindowCursor, true))) ||
+                !TestTrue(TEXT("Reject A's Overwatch catalog entry as a cursor"),
+                    Reconcile(Receipt(NormalId, AType.Meta, RecordCursor, true))) ||
                 !TestTrue(TEXT("Reject B's starting cursor"), Reconcile(Receipt(NormalId, BType.Meta, AWarp.Meta, true))) ||
                 !TestTrue(TEXT("Reject B's Charge receipt"), Reconcile(Receipt(NormalId, AType.Meta, BWarp.Meta, true))) ||
                 !TestTrue(TEXT("Reject a parameterized type command"), Reconcile(Receipt(NormalId, AType.Meta, AWarp.Meta, false))) ||
