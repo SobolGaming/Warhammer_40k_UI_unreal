@@ -44,11 +44,15 @@ struct FCheckpoint
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
+    // The first placement can disclose the result of this viewer's unit selection.
+    // Retain it to reject a later paid use or shooter reusing that result.
+    FString SelectionResult;
     TSet<FString> PriorRequests;
     TSet<FString> PriorCursors;
     bool BindHistory(const FCheckpoint& Previous)
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
+        SelectionResult = Previous.SelectionResult;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
         if (Stage != Previous.Stage)
@@ -57,6 +61,9 @@ struct FCheckpoint
             PriorCursors.Add(Previous.Cursor);
         }
         return !RequestId.Equals(Cursor, ESearchCase::CaseSensitive) &&
+            !Cursor.Equals(SelectionResult, ESearchCase::CaseSensitive) &&
+            !Cursor.Equals(Previous.DraughtResult, ESearchCase::CaseSensitive) &&
+            !Cursor.Equals(Previous.ShooterResult, ESearchCase::CaseSensitive) &&
             !PriorRequests.Contains(RequestId) && !PriorCursors.Contains(Cursor) &&
             !PriorRequests.Contains(Cursor) && !PriorCursors.Contains(RequestId);
     }

@@ -953,6 +953,7 @@ bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FSt
         Is(Use, TEXT("use_id"), DraughtUseId) && Is(Use, TEXT("command_point_transaction_id"), DraughtSpendId) &&
         Is(Use, TEXT("request_id"), Checkpoint.DraughtRequest) && Is(Use, TEXT("timing_window_id"), Checkpoint.DraughtWindow) &&
         Alias(Use, TEXT("result_id"), TEXT("view-result-"), Result) && Is(Use, TEXT("player_id"), PlayerA) &&
+        !Same(Result, Checkpoint.SelectionResult) &&
         (Checkpoint.DraughtResult.IsEmpty() || Same(Result, Checkpoint.DraughtResult)) &&
         !Same(Result, Checkpoint.Cursor) && !Checkpoint.PriorCursors.Contains(Result) &&
         Is(Use, TEXT("active_player_id"), PlayerA) && Integer(Use, TEXT("battle_round"), 1) &&
@@ -1011,7 +1012,7 @@ bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoin
     if (!Size(Payload, 8) || !Alias(Payload, TEXT("source_decision_request_id"), TEXT("view-request-"), Request) ||
         !Alias(Payload, TEXT("source_decision_result_id"), TEXT("view-result-"), Result) ||
         Same(Request, Checkpoint.RequestId) || Same(Request, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Request) ||
-        Same(Result, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Result) ||
+        Same(Result, Checkpoint.SelectionResult) || Same(Result, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Result) ||
         (!Checkpoint.ShooterResult.IsEmpty() && !Same(Result, Checkpoint.ShooterResult))) { return false; }
 
     if (!Checkpoint.PriorRequests.Contains(Checkpoint.DraughtRequest) || Same(Request, Checkpoint.DraughtRequest) ||

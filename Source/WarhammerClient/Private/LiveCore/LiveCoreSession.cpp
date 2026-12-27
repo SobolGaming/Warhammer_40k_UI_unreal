@@ -21127,8 +21127,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (!Attached->Placed())
             {
                 // IssuedPlacement verified the unit selection that created this proposal.
+                const auto Proposal = Object(P, TEXT("pending_proposal"));
                 FString SelectionRequest;
-                if (!String(Object(P, TEXT("pending_proposal")), TEXT("source_decision_request_id"), SelectionRequest))
+                if (!String(Proposal, TEXT("source_decision_request_id"), SelectionRequest) ||
+                    !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult) ||
+                    Exact(Attached->Cursor, Attached->SelectionResult) || Exact(Attached->Cursor, SelectionRequest) ||
+                    Exact(Attached->Cursor, Attached->RequestId))
                 { OutError = TEXT("Missing source selection for attached deployment."); return false; }
                 Attached->PriorRequests.Add(SelectionRequest);
             }
@@ -23516,11 +23520,11 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
         const auto Known = [&](const FString& Alias)
         {
             return !Alias.IsEmpty() && (Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
-                Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
+                Exact(Alias, Other.SelectionResult) || Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
                 Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias));
         };
         if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
-            Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
+            Known(Incoming.SelectionResult) || Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
         for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
         for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
         return false;

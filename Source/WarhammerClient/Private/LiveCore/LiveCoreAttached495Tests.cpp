@@ -1579,6 +1579,14 @@ bool FLiveCoreAttached495ShootingTypeTest::RunTest(const FString&)
                 Example.RejectResult(*this, TEXT("Draught and selection need distinct results"),
                     ShooterResult(bViewerB), Checked.DraughtResult, 2);
             }
+            Wrong.SelectionResult = ShooterResult(bViewerB);
+            TestFalse(TEXT("Cannot reuse the deployment result as selection"), ReadProjection(Example.Envelope, Wrong, Rejected));
+            if (bUse)
+            {
+                Wrong.SelectionResult = PaidResult(bViewerB);
+                TestFalse(TEXT("Cannot reuse the deployment result for a paid use"), ReadProjection(Example.Envelope, Wrong, Rejected));
+            }
+            Wrong = Checked;
             Wrong.ShooterRequest = ShooterRequest(!bViewerB);
             TestFalse(TEXT("The selection must match this viewer"), ReadProjection(Example.Envelope, Wrong, Rejected));
             Example.Reject(*this, TEXT("A owns the type metadata"), TEXT(R"("actor_id":"player-a")"),
@@ -2618,6 +2626,13 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         else if (!Reply(AType.View)) { return false; }
         TArray<FDelivery> InvalidTypes;
         InvalidTypes.Add(MoveTemp(InvalidType));
+        const FString DeploymentResult = TEXT("view-result-") + FString::ChrN(64, '5');
+        if (!TestTrue(TEXT("A retains the source result from the opening placement"),
+            Issued->SelectionResult == DeploymentResult) ||
+            !TestTrue(TEXT("Reject A's deployment result as B's selection"),
+                InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), DeploymentResult, 2)) ||
+            (bUse && !TestTrue(TEXT("Reject A's deployment result as B's paid result"),
+                InvalidTypes.Add_GetRef(BType).ReplaceResult(PaidResult(true), DeploymentResult, 1)))) { return false; }
         if (!TestTrue(TEXT("Bind B's view to both copies of A's selection result"),
             InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), ShooterResult(false), 2))) { return false; }
         if (bUse)
