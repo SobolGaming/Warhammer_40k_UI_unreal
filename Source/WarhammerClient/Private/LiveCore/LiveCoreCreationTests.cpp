@@ -1158,7 +1158,8 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
                     State.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden && NoActions(State) &&
                     FString(Prompt->Title) == TEXT("Waiting for a decision"));
                 TestTrue(TEXT("No mission or reserve hints in the waiting view"), Prompt->Detail &&
-                    !FString(Prompt->Detail).Contains(TEXT("Assassination")) && !FString(Prompt->Detail).Contains(TEXT("vehicle")));
+                    FString(Prompt->Detail).Equals(
+                        TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."), ESearchCase::CaseSensitive));
             }
             if (!State.ReserveOffer)
             {

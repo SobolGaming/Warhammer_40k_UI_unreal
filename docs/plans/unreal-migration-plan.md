@@ -40,7 +40,7 @@ Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This cha
 
 On 2026-12-28 UTC, Codex checked [source `3f9381e`](evidence/2026-12-28-p6openingguide495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 156 fresh checks passed. These covered 147 Python tests, seven focused Editor cases and both deployment orders in separate live Core games without graphics. Each host stopped normally. The earlier 2,024 history results from PR #267 cover unchanged Python tests and scripts. They are excluded from this total and the full suite remains required on integration. The initial requirements review flagged a missing source check and a broken slot link. The corrected guide pins all nine command blocks, clarifies how to inspect choices without submitting them and links to the published slot instructions. The guards rejected an unrelated checkout and accepted the exact source.
 
-Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
+Both independent source reviews passed for the earlier draft. The updated tests require the full neutral waiting message through both reserve stages. Checking only the title or a few terms could miss the advice to complete declarations. No gameplay logic changed. Repeat reviews and tests on the integrated branch. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
 
