@@ -171,7 +171,7 @@ if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
 
 Start with the compiled Editor from the build above and a free port. Run each test in a fresh terminal, one at a time. Let the server stop before the next run. Replace the exact test name in the command below for each subsequent run. Keep reports and logs private.
 
-Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once. These are standard setup regression games. The attached group uses its own two separate sessions below.
+Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once. These are standard setup regression games. Use three fresh sessions for the attached group below, two for the free routes and one for the paid Draught stop.
 
 1. `Warhammer.LiveCore.Setup.PairReturnHoldScoutFirst495` with Scouts first and a direct Scout move into rifle range.
 2. `Warhammer.LiveCore.Setup.PairReturnHoldDeepFirst495` with Deep Strike first and a direct Scout move into rifle range.

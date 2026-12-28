@@ -1,0 +1,245 @@
+{
+  "dateUtc": "2026-12-27",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e64b7ebddcf93802e89269a7562d04255520ae32",
+  "criteria": "9a4d5a61eccfff8882dd4c4bf9130c90771ce340",
+  "runtimeSource": "582dedaabee88e4f530506a985ae9b7325124f52",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1020985606,
+    "executableSha256": "8961b4e8ca3a81306971d9f502933848c852ad4f4f19d298236adce3d7fe43ab",
+    "inventory": {
+      "privatePath": ".local/development/p5returnsubset495-outside-copy.json",
+      "sha256": "6ee123bb86ebe11b8181498445a58e3fd13f04619f2dc450acf13006489ea11b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5returnsubset495-package-result.json",
+      "sha256": "319ebdaae7ec7854612c5fd8ebe754e4a64f646d0020418aa7eb93d3661ffc2a"
+    }
+  },
+  "initialWindows": [
+    {
+      "status": "FAILED",
+      "reason": "Windows Security interrupted startup. The 45-minute game limit expired at session setup. The waiting history reader was stopped before its first in-game checkpoint. The supervisor closed only its owned game. No gameplay credit.",
+      "launcher": {
+        "privatePath": ".local/development/p5returnsubset495-visible-20261226T202154Z-a3ee6e35f5cf4ad4978a80b4222ff21c/result.json",
+        "sha256": "a9abe2e4b295639243081ee7d8f279c4a5204a4c10247c2345fb3f65df30a623"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261226T201818Z-ead52b9fd21946dc8a0e567b0ed8b93d/receipt.json",
+        "sha256": "66a63fd096a144b1160d64e1e3282f406421dac2c0033abff72637010e359915"
+      },
+      "stop": {
+        "privatePath": ".local/development/p5returnsubset495-separate-one-windows-prompt/stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      "initialCaptures": 2
+    },
+    {
+      "status": "FAILED",
+      "reason": "Windows Security interrupted startup. The 45-minute game limit expired at session setup. The waiting history reader was stopped before its first in-game checkpoint. The supervisor closed only its owned game. No gameplay credit.",
+      "launcher": {
+        "privatePath": ".local/development/p5returnsubset495-visible-20261226T211055Z-c0da3d391aea4f89bcfd39573ec0de4e/result.json",
+        "sha256": "52d8720fc726dfe07a054e8f17462eccf61711c3d581fd23105047a858cca583"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261226T210721Z-b5aac63bf2e649b286465dcf56d84ed9/receipt.json",
+        "sha256": "392a5d47e9264a45964670d7bae859b3a7a2af43b4a942f7566c583c946fcf3b"
+      },
+      "stop": {
+        "privatePath": ".local/development/p5returnsubset495-separate-one-windows-retry/stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      "initialCaptures": 2
+    },
+    {
+      "status": "FAILED",
+      "reason": "Windows Security interrupted startup. The 45-minute game limit expired at session setup. The waiting history reader was stopped before its first in-game checkpoint. The supervisor closed only its owned game. No gameplay credit.",
+      "launcher": {
+        "privatePath": ".local/development/p5returnsubset495-visible-20261226T234557Z-8b14b199e3af44498c2c4a5979ca698e/result.json",
+        "sha256": "c17602784f6cb5ccf3f0d0cd2b7da1a55b9957162c968f92ac1e25c196d33f8d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261226T234114Z-9a5974fb01934cfaba50724d88fb2678/receipt.json",
+        "sha256": "7d5e2fef73f9996abad57fd5b772c94f45698b8d41a248f3e6463ec6e3656c3c"
+      },
+      "stop": {
+        "privatePath": ".local/development/p5returnsubset495-separate-one-windows-stable/stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      "initialCaptures": 1
+    }
+  ],
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "8961B4E8CA3A81306971D9F502933848C852AD4F4F19D298236ADCE3D7FE43AB",
+    "installation": {
+      "privatePath": ".local/development/p5returnsubset495-current-582deda.json",
+      "sha256": "ac51703fa845dc18da1654ddc98ba7a322ae913b67bffa06a5c9c97421097613"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "cc9495983a4f260173cc73c6d6990c954c5e3f14",
+  "captures": {
+    "count": 322,
+    "acceptedRunCount": 317,
+    "index": {
+      "privatePath": ".local/development/p5returnsubset495-visible-captures/index.json",
+      "sha256": "6fe797b1a3a90b9b933f8f563a1ee7b2dec67af2156888734fd34ced128adb58"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1282,
+      766
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5returnsubset495-separate-one/probe-five-groups-scout-first.json",
+      "sha256": "f494af2765fb1134f7f9a3081ad2b930be35bd0f09aa6c637a6f9bf6abf1395c"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261227T052903Z-8db49c12f1f844c6bd77456a9721e10d/report/index.json",
+      "sha256": "c48db03e170a0099243af51cb646f8362a89668a4562f36d7f37483797348bcb"
+    },
+    "successCommands": 69,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5returnsubset495-separate-one/verify.json",
+      "sha256": "676f740b3944e1a91fac0e3a39a454e1ee7ea6209981c754f560f108a8be1293"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5returnsubset495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T052903Z-8db49c12f1f844c6bd77456a9721e10d/stderr.log",
+      "sha256": "be30d7d59fe81c54e1c02e4b718108e918150a2320ace5833e894efc87d7925c"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5returnsubset495-visible-20261227T053313Z-b30d71db82dc4f5291b7ffedfe439cc5/result.json",
+      "sha256": "3a027ff3f3be17f97d19219540585ecbb9c6c5fa525cb2f2a3c3f308035c7b1d"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T052903Z-8db49c12f1f844c6bd77456a9721e10d/receipt.json",
+      "sha256": "d9affdf3a300a3e25014f22b016587cd85f05a0585e0bc01792388b23bc41f00"
+    },
+    "log": {
+      "privatePath": ".local/development/p5returnsubset495-visible-20261227T053313Z-b30d71db82dc4f5291b7ffedfe439cc5/native.log",
+      "sha256": "46a8f8b299869b49a9d6b65b25f661d36b8e7bf2f74aaf7b8ee1d2ba2344018f"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T05:33:13.8866300Z",
+      "finishedUtc": "2026-12-27T05:56:00.5789901Z",
+      "gameLifetimeSeconds": 1364.1893251,
+      "maximumVisibleSeconds": 2700,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "returnEligible": 4,
+    "returnDeclared": 2,
+    "returnPicks": 1,
+    "returnResolved": 2,
+    "returnWoundsKept": 4,
+    "returnSavesKept": 2,
+    "returnAllocations": 1,
+    "woundsKept": 6,
+    "savesKept": 2,
+    "allocations": 1
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5returnsubset495-separate-two/probe-five-groups-deep-first.json",
+      "sha256": "2b08317901615352c6be9dea87d7c9529dc07980dd92d1b0241d94c4e4565fbc"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261227T055625Z-dc3328b0ed684274ba4f48bcca5a2228/report/index.json",
+      "sha256": "458bc2178e4b47fd5d8d227486f9dafd94b0053d18804c0925e76be0ccdbf219"
+    },
+    "successCommands": 72,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5returnsubset495-separate-two/verify.json",
+      "sha256": "ed4070cf8ee3529a19546ad8a10e8fad99e7c9ac80354dc186d070a1a24d92e8"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5returnsubset495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T055625Z-dc3328b0ed684274ba4f48bcca5a2228/stderr.log",
+      "sha256": "a9b674ee1ccc169312ac83aa3fec850d2cbf0614f01b1fe9f89ba9e0008d95b6"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5returnsubset495-visible-20261227T060005Z-b05e3cd5c1a043f29cbd21bd9579b408/result.json",
+      "sha256": "b6c0966672da612f7a8b1fdc0819e0b771aeac72c79bd82d5d826f2fa5a17259"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T055625Z-dc3328b0ed684274ba4f48bcca5a2228/receipt.json",
+      "sha256": "f8e962862f5a39ab78ece4388a0003796d44dfa495498f33152ff74f847c6f2a"
+    },
+    "log": {
+      "privatePath": ".local/development/p5returnsubset495-visible-20261227T060005Z-b05e3cd5c1a043f29cbd21bd9579b408/native.log",
+      "sha256": "f7c0e57ca2aa2ca03d959bd80bc0ba4bbd564e0505d390586f0a7951fa57f106"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T06:00:05.4426367Z",
+      "finishedUtc": "2026-12-27T06:25:18.6662736Z",
+      "gameLifetimeSeconds": 1510.9485367,
+      "maximumVisibleSeconds": 2700,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "returnEligible": 4,
+    "returnDeclared": 3,
+    "returnPicks": 2,
+    "returnResolved": 3,
+    "returnWoundsKept": 1,
+    "returnSavesKept": 0,
+    "returnAllocations": 0,
+    "woundsKept": 8,
+    "savesKept": 5,
+    "allocations": 2
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/five-240-582deda/prepare.py",
+    "sha256": "4a8dbb1adbec2f52b758756d30330c74b4b6aa4b7d30c572c3566882d5b6a41b"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-RETURN-SUBSET495-V1": "**V1.** A took the first group four times. B allocated the first save to the first defender. Core allocated the second and removed that Scout. Four healthy B Scouts held, A declined Overwatch and B selected the last then first of four rifles. Review stayed disabled at one. Cancel and refresh cleared the draft without a submission. B rebuilt it and confirmed once. The first displayed group’s hit six survived refresh and handoff privately. Both hits were six with distinct prompts. A assigned the first save to the first Scout at (1, 37.2). Core picked the remaining rifle and handled the second save automatically. The inspector showed one wound left on that same Scout. No A casualties, no extra activation or skipped unit. Both views stopped at A’s unanswered round-two Movement choice with 3 CP and 0 VP each.",
+  "P5-RETURN-SUBSET495-V2": "**V2.** A chose the last group four times. B chose the last available defender twice. Core assigned three saves automatically. B lost Scout 005 and the inspector showed one wound left on Scout 004 at (2.8, 17). Four Scouts held and A declined Overwatch. B selected rifles 1, 3 and 4, including the wounded bearer. A could neither see nor submit the draft. Handoff cleared it and refresh confirmed no submission. B rebuilt it and confirmed once. Only those three groups appeared. The last displayed group’s hit two survived refresh and handoff privately. B chose the last group again and Core picked the final rifle. Six hit rolls (2, 2, 5, 2, 2, 2) and a wound roll of 3 led to no saves or casualties for A. No interruption, extra activation or skipped unit. Both views stopped at A’s unanswered round-two Movement choice with 3 CP and 0 VP each.",
+  "limits": "Windows x64 on Core 49.5.0 with two Fixed players. Single rifles, B holding fire, other targets, A choosing a subset, paid reactions, continuing past the partial volley and native Linux testing remain open."
+}
