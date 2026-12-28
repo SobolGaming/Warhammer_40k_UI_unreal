@@ -943,23 +943,23 @@ bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeplo
 }
 
 bool DefenderMovement(const FObject& View, const FObject& Decision,
-    const FLiveCoreDeploymentRequest& Offer, const FDefenderIds& Defender)
+    const FLiveCoreDeploymentRequest& Offer, const FDefenderIds& DefenderIds)
 {
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Ref = Single(Selection, TEXT("legal_candidate_refs"));
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto Option = Single(Decision, TEXT("options"));
     const auto Unit = Child(Option, TEXT("payload"));
-    return Size(Ref, 2) && Is(Ref, TEXT("reference_id"), Defender.Unit) &&
+    return Size(Ref, 2) && Is(Ref, TEXT("reference_id"), DefenderIds.Unit) &&
         Is(Ref, TEXT("reference_kind"), TEXT("decision_option")) &&
         Size(Payload, 5) && Is(Payload, TEXT("active_player_id"), PlayerB) && Integer(Payload, TEXT("battle_round"), 1) &&
         Is(Payload, TEXT("game_id"), Offer.GameId) && Is(Payload, TEXT("phase"), TEXT("movement")) &&
         Is(Payload, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) &&
-        Size(Option, 3) && Is(Option, TEXT("option_id"), Defender.Unit) && Is(Option, TEXT("label"), TEXT("Be'lakor")) &&
-        Size(Unit, 4) && Is(Unit, TEXT("unit_instance_id"), Defender.Unit) && Is(Unit, TEXT("unit_location"), TEXT("battlefield")) &&
-        Strings(Unit, TEXT("component_unit_instance_ids"), {*Defender.Unit}) &&
-        Strings(Unit, TEXT("model_instance_ids"), {*Defender.Model}) &&
-        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::DefenderMovement, {*Defender.Unit});
+        Size(Option, 3) && Is(Option, TEXT("option_id"), DefenderIds.Unit) && Is(Option, TEXT("label"), TEXT("Be'lakor")) &&
+        Size(Unit, 4) && Is(Unit, TEXT("unit_instance_id"), DefenderIds.Unit) && Is(Unit, TEXT("unit_location"), TEXT("battlefield")) &&
+        Strings(Unit, TEXT("component_unit_instance_ids"), {*DefenderIds.Unit}) &&
+        Strings(Unit, TEXT("model_instance_ids"), {*DefenderIds.Model}) &&
+        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::DefenderMovement, {*DefenderIds.Unit});
 }
 
 bool MovementAction(const FObject& Decision, const FLiveCoreDeploymentRequest& Offer)

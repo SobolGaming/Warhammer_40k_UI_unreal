@@ -131,7 +131,7 @@ FString BindViewer(FString Body, bool bViewerB, EStage Stage)
         Stage == EStage::AfterAbilities ? (bViewerB ? TEXT("177") : TEXT("202")) :
         Stage == EStage::BeforeShock ? (bViewerB ? TEXT("170") : TEXT("195")) :
         bDefenderTurn ? (bViewerB ? TEXT("167") : TEXT("192")) :
-        bBinding ? (bViewerB ? TEXT("151") : TEXT("173")) :
+        bBinding ? (bViewerB ? TEXT("151") : TEXT("168")) :
         bWarp ? (bViewerB ? TEXT("139") : TEXT("158")) :
         bShootingType ? (bViewerB ? TEXT("125") : TEXT("143")) :
         bShootingUnit ? (bViewerB ? TEXT("121") : TEXT("138")) :
@@ -3753,7 +3753,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow &&
                 Prompt && FString(Prompt->Title).Contains(TEXT("Binding Shadow")) && FString(Prompt->Detail).Contains(TEXT("Warp Surge")) &&
                 State.Phase == TEXT("battle / fight") && State.ViewerPlayerId == Previous->Viewer &&
-                State.ProjectionRevision == (bViewerB ? 151 : 173) && SameBoard(State, Board) &&
+                State.ProjectionRevision == (bViewerB ? 151 : 168) && SameBoard(State, Board) &&
                 After && After->Stage == EStage::BindingShadow && After->BindingOffer == State.AttachedBinding &&
                 !After->WarpOffer && !After->NormalOffer && !After->DraughtOffer && !After->ShooterOffer &&
                 After->DraughtChoice == EDraught::Pass &&
@@ -3975,6 +3975,28 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             {
                 const auto BeforeHandoff = State.AttachedDeath;
                 TArray<FDelivery> InvalidCommand;
+                if (!bShowTypeToB && Stage == EStage::AfterAbilities)
+                {
+                    // A saw the first offer but missed the second. The intact
+                    // second delivery must fail before fetching its projection.
+                    FDelivery Missed;
+                    const auto SavedA = Client->AttachedViews.FindRef(TEXT("player-a"));
+                    const auto SavedB = Client->AttachedViews.FindRef(TEXT("player-b"));
+                    if (!TestTrue(TEXT("Start a handoff after A missed the second offer"),
+                        Missed.Load(false, EStage::BeforeShock) && SavedA && SavedA->Stage == EStage::DefenderCommand &&
+                        Client->BeginPlayerHandoff() && Hidden())) { return false; }
+                    Client->HandleExistingReply(200, Missed.Meta, TEXT("session-test"));
+                    if (!TestTrue(TEXT("The stale second offer cannot stand in for the third"),
+                        !State.bBusy && State.bHandoffPending && !State.Error.IsEmpty() && Hidden() &&
+                        State.ViewerPlayerId.IsEmpty() && !Client->PendingCommand && !Client->PendingAttached &&
+                        Client->AttachedViews.FindRef(TEXT("player-a")) == SavedA &&
+                        Client->AttachedViews.FindRef(TEXT("player-b")) == SavedB && Posts == ExpectedPosts)) { return false; }
+                    Client->HandleExistingReply(200, ACommand.Meta, TEXT("session-test"));
+                    if (!TestTrue(TEXT("Retry with A's third offer, then return to B"),
+                        Reply(ACommand.View) && CommandView(false, Stage) && Refresh(ACommand) &&
+                        CommandView(false, Stage) && Handoff(BCommand) && CommandView(true, Stage) &&
+                        !Client->SubmitAttachedDeath(BeforeHandoff) && Posts == ExpectedPosts)) { return false; }
+                }
                 const auto InvalidWindow = [&](const FString& Alias)
                 {
                     return InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandWindow(false, Stage), Alias, 2);

@@ -23690,6 +23690,28 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 if (!Own || Own->DraughtRequest.IsEmpty() || Own->DraughtWindow.IsEmpty() ||
                     Own->DraughtEffectDigest.IsEmpty())
                 { Fail(TEXT("No previous Shooting offer for this player.")); return; }
+                // A can miss one or more of B's Command offers. The last
+                // two have the same public shape. Count A's visible events
+                // from A's own Fight checkpoint on the verified free path.
+                if (Exact(ExpectedViewerPlayerId, TEXT("player-a")) && LiveCoreAttached495::DeathWindow(Fresh.Stage))
+                {
+                    using EStage = LiveCoreAttached495::EStage;
+                    const auto VisibleSinceFight = [](EStage Stage)
+                    {
+                        switch (Stage)
+                        {
+                        case EStage::BindingShadow: return 0;
+                        case EStage::DefenderCommand: return 24;
+                        case EStage::BeforeShock: return 27;
+                        case EStage::AfterAbilities: return 34;
+                        default: return INDEX_NONE;
+                        }
+                    };
+                    const int32 Start = VisibleSinceFight(Own->Stage);
+                    const int32 End = VisibleSinceFight(Fresh.Stage);
+                    if (Start < 0 || End < Start || Fresh.Revision - Own->Revision != End - Start)
+                    { Fail(TEXT("The Command offer does not match this player's event history.")); return; }
+                }
                 Fresh.DraughtChoice = AttachedReceipt->DraughtChoice;
                 Fresh.DraughtRequest = Own->DraughtRequest;
                 Fresh.DraughtWindow = Own->DraughtWindow;
