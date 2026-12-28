@@ -8,7 +8,7 @@ Use the clean integrated player guide branch in the primary checkout after the p
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Balanced slot 9.** The HUD adds suggestions without changing command or visibility rules. Test both deployment orders through the suggested setup, plus the complementary combat and Tactical controls. The next scheduled full run is slot 10.
 
-Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (4) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. Defer only `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495` to the next rotation. Run them immediately if a full trigger applies.
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (4) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. Defer `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495` and the three [attached controls](../development/p5-attached-second-command-495.md#dedicated-setup-tests) to slot 10. Those controls are `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495` and `AttachedShadowLordUseShooter495`. On a full trigger, run all five on this candidate in addition to the four required tests. Use the linked Editor commands on the same integrated source.
 
 ## Verified Windows copy
 
@@ -229,7 +229,7 @@ Use one new server per test. Run the following block from a fresh PowerShell 7 t
 | Test | Expected behavior |
 | --- | --- |
 | PairMovementScoutFirst495 and PairMovementDeepFirst495 | A and B see the suggested pair. A sees the vehicle and completion prompts. Both deployment orders still reach Fire Overwatch. |
-| PairReturnHoldDeepFirst495 | Normal Move and return fire still work after Deep Strike deploys first. |
+| PairReturnHoldDeepFirst495 | After Deep Strike deploys first, check Normal Move and combat. B holds fire and A reaches round-two Movement. |
 | FixedMovementScoutFirst495 | Tactical B still works. Suggestions never require following them. |
 
 ```powershell
