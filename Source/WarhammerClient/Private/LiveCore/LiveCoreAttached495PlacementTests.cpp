@@ -244,9 +244,9 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         !Documents(true, true, BMeta, BBoard))
     { AddError(TEXT("Missing synthetic deployment or sequencing documents.")); return false; }
 
-    enum class ECase { Commander, Shadow, Uncommitted, Bare, WrongKind, WrongViewer, StaleCursor, Oversize };
+    enum class ECase { Commander, Shadow, Uncommitted, Bare, WrongKind, WrongViewer, StaleCursor, Oversize, Applied };
     for (const auto Trial : {ECase::Commander, ECase::Shadow, ECase::Uncommitted, ECase::Bare,
-        ECase::WrongKind, ECase::WrongViewer, ECase::StaleCursor, ECase::Oversize})
+        ECase::WrongKind, ECase::WrongViewer, ECase::StaleCursor, ECase::Oversize, ECase::Applied})
     {
         const auto First = Trial == ECase::Commander ? EFirst::Commander : EFirst::Shadow;
         FString AResult, AForm, BResult, BForm;
@@ -365,7 +365,7 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         const FString Success = Receipt(Id, BMeta, BResult, true);
         if (Trial != ECase::Commander && Trial != ECase::Shadow)
         {
-            const bool bUnsupported = Trial == ECase::Bare;
+            const bool bUnsupported = Trial == ECase::Bare || Trial == ECase::Applied;
             const FString Code = bUnsupported ? TEXT("rule_path_unsupported") : TEXT("proposal_invalid");
             TSharedPtr<FJsonObject> Recorded;
             if (!Warhammer::Migration::E01::ParseObject(BResult, Recorded, Error)) { return false; }
@@ -398,6 +398,16 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
             case ECase::WrongViewer:
                 Unbound = Refusal.Replace(TEXT("player-b"), TEXT("player-a"));
                 break;
+            case ECase::Applied:
+            {
+                // A transition limit can stop advancement after applying the choice.
+                Payload->SetStringField(TEXT("unsupported_reason"), TEXT("transition_budget_exhausted"));
+                FString AppliedMeta;
+                if (!FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&AppliedMeta))) { return false; }
+                Unbound = Receipt(Id, BMeta, AppliedMeta, true).Replace(TEXT("command_committed"), *Code)
+                    .Replace(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"));
+                break;
+            }
             case ECase::Oversize:
                 Unbound = Refusal.Replace(TEXT("Order refused."), *FString::ChrN(4097, 'x'));
                 break;

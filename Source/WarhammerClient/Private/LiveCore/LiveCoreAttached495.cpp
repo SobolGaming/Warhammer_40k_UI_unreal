@@ -1062,7 +1062,10 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
     const bool bInvalid = Same(Code, TEXT("proposal_invalid"));
     FString Reason;
     FCheckpoint Checked = Previous;
+    // Core 49.5.0 marks a recorded submission as applied when advancement
+    // stops at its transition budget. A refusal cannot certify that result.
     if ((!bInvalid && !Same(Code, TEXT("rule_path_unsupported"))) ||
+        (!bInvalid && Is(Child(Status, TEXT("payload")), TEXT("unsupported_reason"), TEXT("transition_budget_exhausted"))) ||
         !ReadPlayerIdentity(Metadata, Previous.Viewer, Checked) ||
         !Size(Status, 7) || !Field(Status, TEXT("payload")) ||
         !Is(Status, TEXT("stage"), Previous.bPlaced ? TEXT("battle") : TEXT("setup")) ||
