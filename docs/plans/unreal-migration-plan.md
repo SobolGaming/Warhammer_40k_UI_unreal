@@ -27,6 +27,10 @@ Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check
 
 Leave the form unanswered. Later battle actions, other sequencing windows and native Linux remain open.
 
+### Integrated review
+
+The first integrated candidate `e8fc540` passed the requirements review. Code review found that a contradictory HTTP 422 could disable recovery while Core still reported the original waiting decision. The focused order test reproduced this before the fix. Require a matching command, viewer, event range, changed checkpoint and invalid or unsupported lifecycle before treating a refusal as final. A bare error or contradictory reply must preserve B’s exact command for explicit reconciliation. Repeat both reviews and all checks on the repair.
+
 ### Checks before parent integration
 
 On 2026-12-27 UTC, Codex checked [source `4aa1e7a`](evidence/2026-12-27-p5attachedorder495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,083 checks passed, covering 1,906 history tests, 147 other offline checks, 28 focused Unreal tests and two fresh Editor games. The roster check matched the pinned Core build. A placed all eleven models. Both players saw the same placements and unchanged defender. With Strategic Commander first B had 1 CP. With Shadow Form first B had 0 CP. A had 0 CP in both cases. Both histories confirmed B’s unanswered Shadow Form and eleven successful POSTs per game, including creation. Both hosts stopped normally. The initial candidate passed focus tests and reviews but produced an MSVC C4701 warning in the new balance reader alongside the known Pixel and Origin warnings elsewhere. Initializing the local balance removed the new warning in the rebuilt module.

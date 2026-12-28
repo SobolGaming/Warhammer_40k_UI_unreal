@@ -22249,17 +22249,15 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 Exact(Operation, Attached->bPlaced ? TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) &&
                 Attached->Revision == ExpectedRevision && Exact(Attached->Viewer, ExpectedViewerPlayerId) &&
                 Exact(Attached->SessionId, SessionId) && Exact(Attached->GameId, Candidate.GameId) &&
-                LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement) &&
+                Parsed.bCommitted &&
+                (Parsed.bAccepted ? LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement) :
+                    LiveCoreAttached495::ReadRecordedRejection(Metadata, *Attached, Parsed.Code, NextPlacement)) &&
                 Exact(Attached->Ruleset, NextPlacement.Ruleset) && Exact(Attached->SourceHash, NextPlacement.SourceHash) &&
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
-                (Parsed.bAccepted ? (HttpStatus == 200 && Parsed.bCommitted && NextPlacement.bPlaced &&
+                (!Parsed.bAccepted || (HttpStatus == 200 && NextPlacement.bPlaced &&
                     NextPlacement.bForm == Attached->bPlaced && NextPlacement.Revision > ExpectedRevision &&
                     !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
-                    !Exact(NextPlacement.Cursor, Attached->Cursor)) :
-                    (NextPlacement.bPlaced == Attached->bPlaced && !NextPlacement.bForm &&
-                    !Parsed.bCommitted && NextPlacement.Revision == ExpectedRevision &&
-                    Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && Exact(NextPlacement.Cursor, Attached->Cursor) &&
-                    Exact(NextPlacement.RequestId, Attached->RequestId))))
+                    !Exact(NextPlacement.Cursor, Attached->Cursor))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
             !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !bExpectedCatalog ||
@@ -22273,13 +22271,11 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
         if (Attached)
         {
-            // A bound rejection retains the original deployment checkpoint.
-            if (Parsed.bAccepted)
-            {
-                if (!NextPlacement.BindHistory(*Attached))
-                { OutError = TEXT("The attached response reused a retired alias."); return false; }
-                *Attached = MoveTemp(NextPlacement);
-            }
+            if (Parsed.bAccepted && !NextPlacement.BindHistory(*Attached))
+            { OutError = TEXT("The attached response reused a retired alias."); return false; }
+            // The caller checks the returned cursor against the other viewer
+            // even on a refusal. Only an accepted receipt advances gameplay.
+            *Attached = MoveTemp(NextPlacement);
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
         if (!bAdministrator && HttpStatus == 200 && Candidate.bAccepted && Candidate.bCommitted)

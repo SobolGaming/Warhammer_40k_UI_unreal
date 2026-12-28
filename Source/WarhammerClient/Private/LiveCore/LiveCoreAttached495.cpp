@@ -1021,15 +1021,9 @@ bool FCheckpoint::DistinctAliases() const
         !HasPriorCursor(SelectionResult) && !HasPriorCursor(WindowId);
 }
 
-bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out)
+static bool ReadPlayerIdentity(const FObject& Metadata, const FString& Viewer, FCheckpoint& Checked)
 {
-    Out = {};
-    FCheckpoint Checked;
-    Checked.Viewer = Viewer;
     const auto Visibility = Child(Metadata, TEXT("visibility"));
-    const auto Status = Child(Metadata, TEXT("lifecycle_status"));
-    Checked.bPlaced = Is(Status, TEXT("stage"), TEXT("battle"));
-    Checked.bForm = Checked.bPlaced && Is(Status, TEXT("decision_type"), FormType);
     const auto Cursor = Field(Metadata, TEXT("event_cursor"));
     Boundary::FReadError Error;
     if ((!Same(Viewer, PlayerA) && !Same(Viewer, PlayerB)) ||
@@ -1046,13 +1040,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Null(Metadata, TEXT("last_activity_at")) || !Size(Visibility, 6) ||
         !Is(Visibility, TEXT("role"), TEXT("player")) || !Is(Visibility, TEXT("player_id"), Viewer) ||
         !Integer(Visibility, TEXT("delay_revisions"), 0) || !Flag(Visibility, TEXT("may_mutate_lifecycle"), false) ||
-        !Flag(Visibility, TEXT("omniscient"), false) || !Flag(Visibility, TEXT("may_submit_decision"), true) ||
-        !Size(Status, 7) || (!Checked.bPlaced && !Is(Status, TEXT("stage"), TEXT("setup"))) ||
-        !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
-        !Is(Status, TEXT("actor_id"), Checked.bPlaced ? PlayerB : PlayerA) ||
-        !Is(Status, TEXT("decision_type"), Checked.bForm ? FormType : Checked.bPlaced ? SequencingType : DecisionType) ||
-        !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
-        !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
+        !Flag(Visibility, TEXT("omniscient"), false) || !Flag(Visibility, TEXT("may_submit_decision"), true)) { return false; }
 
     // Public 49.5.0 current_tournament_muster("monster-mash") catalog and
     // RulesetDescriptor.warhammer_40000_eleventh_chapter_approved_2026_27().
@@ -1061,6 +1049,47 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         !Same(Checked.SourceHash, CatalogSourceHash) ||
         !Id(Metadata, TEXT("ruleset_descriptor_hash"), Checked.Ruleset) ||
         !Same(Checked.Ruleset, TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"))) { return false; }
+    return true;
+}
+
+// Core returns a bare error for an uncommitted attempt. A journaled
+// refusal has no pending decision and cannot serve as the next offer.
+bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
+    const FString& Code, FCheckpoint& Out)
+{
+    const auto Status = Child(Metadata, TEXT("lifecycle_status"));
+    const auto Message = Field(Status, TEXT("message"));
+    const bool bInvalid = Same(Code, TEXT("proposal_invalid"));
+    FString Reason;
+    FCheckpoint Checked = Previous;
+    if ((!bInvalid && !Same(Code, TEXT("rule_path_unsupported"))) ||
+        !ReadPlayerIdentity(Metadata, Previous.Viewer, Checked) ||
+        !Size(Status, 7) || !Is(Status, TEXT("stage"), Previous.bPlaced ? TEXT("battle") : TEXT("setup")) ||
+        !Is(Status, TEXT("status_kind"), bInvalid ? TEXT("invalid") : TEXT("unsupported")) ||
+        !Null(Status, TEXT("pending_request_id")) || !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
+        !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
+        !Same(Previous.SessionId, Checked.SessionId) || !Same(Previous.GameId, Checked.GameId) ||
+        Checked.Revision <= Previous.Revision || Same(Previous.Cursor, Checked.Cursor) ||
+        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
+    Out = MoveTemp(Checked);
+    return true;
+}
+
+bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out)
+{
+    Out = {};
+    FCheckpoint Checked;
+    Checked.Viewer = Viewer;
+    const auto Status = Child(Metadata, TEXT("lifecycle_status"));
+    Checked.bPlaced = Is(Status, TEXT("stage"), TEXT("battle"));
+    Checked.bForm = Checked.bPlaced && Is(Status, TEXT("decision_type"), FormType);
+    if (!ReadPlayerIdentity(Metadata, Viewer, Checked) || !Size(Status, 7) ||
+        (!Checked.bPlaced && !Is(Status, TEXT("stage"), TEXT("setup"))) ||
+        !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
+        !Is(Status, TEXT("actor_id"), Checked.bPlaced ? PlayerB : PlayerA) ||
+        !Is(Status, TEXT("decision_type"), Checked.bForm ? FormType : Checked.bPlaced ? SequencingType : DecisionType) ||
+        !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
+        !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
     Out = MoveTemp(Checked);
     return true;
 }
