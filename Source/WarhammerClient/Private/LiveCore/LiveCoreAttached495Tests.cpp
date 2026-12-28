@@ -1062,6 +1062,8 @@ struct FExample
             !Wire::ParseObject(View, Envelope, Error)) { return false; }
         Checkpoint.Expected = MoveTemp(Reviewed);
         Checkpoint.First = First;
+        if (bViewerB && Stage >= EStage::Movement)
+        { Checkpoint.ConfirmedFormIndex = First == EEffect::Commander ? 0 : 2; }
         Candidate.SessionId = Checkpoint.SessionId;
         Candidate.SessionRevision = Candidate.ProjectionRevision = Checkpoint.Revision;
         ++Candidate.ProjectionVersion;
@@ -1090,6 +1092,7 @@ struct FExample
         if (!Checkpoint.BindHistory(Before)) { return false; }
         Checkpoint.Expected = Before.Expected;
         Checkpoint.First = Before.First;
+        Checkpoint.ConfirmedFormIndex = Before.ConfirmedFormIndex;
         Checkpoint.DraughtChoice = Choice;
         Candidate.SessionRevision = Candidate.ProjectionRevision = Checkpoint.Revision;
         ++Candidate.ProjectionVersion;
@@ -3019,9 +3022,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
 
     enum class ERefusal { None, WarpSurge, BindingShadow, DeathDenied };
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bShowTypeToB, bool bShowWarpToB = true,
-        ERefusal Refuse = ERefusal::None)
+        ERefusal Refuse = ERefusal::None, int32 OtherForm = INDEX_NONE)
     {
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
+        const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
         const bool bUse = Choice == EDraught::Use;
         const auto Alternative = bUse ? EDraught::Pass : EDraught::Use;
         auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
@@ -3085,7 +3089,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("B declines Fire Overwatch and sees A's window without controls"),
             BForm.Load(true, EStage::Form, First) && Client->SubmitDeployment(Placement, ReviewedPoses(Placement)) &&
             Commit(Setup, AOrder, false) && Handoff(BOrder) && Client->SubmitAttachedOrder(State.AttachedOrder, First) &&
-            Commit(BOrder, BForm, true) && Client->SubmitAttachedForm(State.AttachedForms, 1) && Commit(BForm, BMove, true) &&
+            Commit(BOrder, BForm, true) && Client->SubmitAttachedForm(State.AttachedForms, FormIndex) && Commit(BForm, BMove, true) &&
             Handoff(AMove) && Client->SubmitAttachedUnit(State.AttachedUnit) && Commit(AMove, AAction, true) &&
             Client->SubmitAttachedHold(State.AttachedHold) && Commit(AAction, AReaction, true) && Handoff(BReaction) &&
             Client->SubmitAttachedDecline(State.AttachedDecline) && Commit(BReaction, BWindow, false) && Posts == 6 &&
@@ -3975,6 +3979,24 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 After->DraughtWindow == Previous->DraughtWindow && After->DraughtEffectDigest == Previous->DraughtEffectDigest &&
                 After->DraughtResult.IsEmpty() && NoOtherAnswer() && !Client->SubmitAttachedBinding(Binding);
         };
+        if (OtherForm != INDEX_NONE)
+        {
+            const auto ReadOnly = [&]()
+            {
+                const auto Prompt = State.SetupPrompt(true, false);
+                const auto Own = Client->AttachedViews.FindRef(TEXT("player-b"));
+                return Prompt && FString(Prompt->Detail).Contains(TEXT("read-only")) && State.Error.IsEmpty() &&
+                    Own && Own->ConfirmedFormIndex == OtherForm && !Own->HasDeathRoute() && !Own->DeathOffer &&
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand &&
+                    ClearedControls(State) && SameBoard(State, Board, 2, 3) && Posts == ExpectedPosts &&
+                    !Client->SubmitAttachedDeath(nullptr) && !Client->PendingCommand;
+            };
+            const bool bStopped = TestTrue(TEXT("Other effect pairs stay read-only through refresh and both handoffs"),
+                ReadOnly() && Refresh(BCommand) && ReadOnly() && Handoff(ACommand) &&
+                CommandView(false, EStage::DefenderCommand) && Handoff(BCommand) && ReadOnly());
+            Client->Shutdown();
+            return bStopped;
+        }
         EStage Stage = EStage::DefenderCommand;
         TSharedPtr<const FLiveCoreAttachedDeath> RetiredDeath;
         TSet<FString> CommandIds{BindingId, WarpId, NormalId, SelectionId, Id};
@@ -4055,6 +4077,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             auto DeathCopy = MakeShared<FLiveCoreAttachedDeath>(*Death);
             TestFalse(TEXT("A copied Death Denied offer has no authority"), Client->SubmitAttachedDeath(DeathCopy));
             auto Forged = MakeShared<FCheckpoint>(*Own);
+            Forged->ConfirmedFormIndex = 1;
+            Client->AttachedViews.Add(TEXT("player-b"), Forged);
+            TestFalse(TEXT("Pall cannot authorize even a genuine Death Denied offer"), Client->SubmitAttachedDeath(Death));
+            Forged->ConfirmedFormIndex = Own->ConfirmedFormIndex;
             Forged->DeathOffer = DeathCopy;
             Client->AttachedViews.Add(TEXT("player-b"), Forged);
             Client->State.AttachedDeath = DeathCopy;
@@ -4182,6 +4208,14 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     for (const auto Choice : {EDraught::Pass, EDraught::Use})
     {
         if (!RunCase(Choice, false, true) || !RunCase(Choice, true, true)) { return false; }
+    }
+    for (const bool bShadowFirst : {false, true})
+    {
+        // Pall of Despair and the opposite route's form retain the prior read-only stop.
+        for (const int32 OtherForm : {1, bShadowFirst ? 0 : 2})
+        {
+            if (!RunCase(EDraught::Pass, bShadowFirst, true, true, ERefusal::None, OtherForm)) { return false; }
+        }
     }
     // On these two routes B last saw Draught or the shooter, never the type.
     if (!RunCase(EDraught::Pass, false, false) || !RunCase(EDraught::Pass, true, false)) { return false; }

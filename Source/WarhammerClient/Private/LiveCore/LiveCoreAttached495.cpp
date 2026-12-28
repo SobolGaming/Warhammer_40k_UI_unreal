@@ -1791,7 +1791,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
     }
-    else if (DeathWindow(Checkpoint.Stage) && Same(Checkpoint.Viewer, PlayerB))
+    else if (DeathWindow(Checkpoint.Stage) && Checkpoint.HasDeathRoute() && Same(Checkpoint.Viewer, PlayerB))
     {
         Candidate.AttachedDeath = MakeShared<FLiveCoreAttachedDeath>(FLiveCoreAttachedDeath{
             BindingOffer.WindowId, BindingOffer.PassId, Candidate.ProjectionVersion, DeathNumber(Checkpoint.Stage)});

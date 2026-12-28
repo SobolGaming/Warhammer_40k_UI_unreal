@@ -92,6 +92,14 @@ struct FCheckpoint
     }
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
+    // ShadowForm verifies the complete ordered catalog. Keep only the index
+    // of B's accepted choice, never a request, option or delivery from B.
+    int32 ConfirmedFormIndex = INDEX_NONE;
+    bool HasDeathRoute() const
+    {
+        return (First == ELiveCoreAttachedEffect::Commander && ConfirmedFormIndex == 0) || // Wreathed
+            (First == ELiveCoreAttachedEffect::Shadow && ConfirmedFormIndex == 2); // Shadow Lord
+    }
     TSharedPtr<const FReviewedPlacement> Expected;
     // B's current delivery only. Refresh replaces this identity even at the same revision.
     TSharedPtr<const FLiveCoreAttachedOrder> Order;

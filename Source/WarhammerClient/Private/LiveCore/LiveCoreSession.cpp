@@ -22384,7 +22384,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
                 Attached->Stage != EStage::DefenderMovement &&
                 (!LiveCoreAttached495::DeathWindow(Attached->Stage) ||
-                    (Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass && Attached->DeathOffer &&
+                    (Attached->HasDeathRoute() && Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass && Attached->DeathOffer &&
                     Attached->DeathOffer->OfferNumber == LiveCoreAttached495::DeathNumber(Attached->Stage) &&
                     Exact(Attached->DeathOffer->PassId, TEXT("decline_stratagem_window")) &&
                     Attached->TimingAliases.FindRef(Attached->DeathOffer->WindowId) == Attached->Stage)) &&
@@ -23676,6 +23676,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
+            if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
+            { Fresh.ConfirmedFormIndex = AttachedReceipt->ConfirmedFormIndex; }
             if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingUnit ||
                 Fresh.Stage == LiveCoreAttached495::EStage::ShootingType ||
                 Fresh.Stage == LiveCoreAttached495::EStage::WarpSurge ||
@@ -24279,6 +24281,8 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         return FLiveCoreActionPrompt{TEXT("Death Denied"), AttachedDeath ?
             TEXT("Binding Shadow declined. First offer for Be'lakor in B's Command phase. Only the free decline is available.") :
+            Exact(ViewerPlayerId, TEXT("player-b")) ?
+            TEXT("Binding Shadow declined. Death Denied is read-only for this effect order and Shadow Form.") :
             TEXT("Player B declined Binding Shadow. Waiting for B's first Command response.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBeforeShock)
@@ -25637,7 +25641,8 @@ bool FLiveCoreSession::SubmitAttachedDeath(const TSharedPtr<const FLiveCoreAttac
 
     // B owns both the preceding receipt and this exact delivery. A new
     // window can use the very same option ID, even in the same phase.
-    if (Own->DeathOffer != Offer || Offer->OfferNumber != LiveCoreAttached495::DeathNumber(Stage) ||
+    if (!Own->HasDeathRoute() || !AttachedReceipt->HasDeathRoute() ||
+        Own->DeathOffer != Offer || Offer->OfferNumber != LiveCoreAttached495::DeathNumber(Stage) ||
         Own->Expected != AttachedReceipt->Expected || Own->First != AttachedReceipt->First ||
         Own->DraughtChoice != AttachedReceipt->DraughtChoice || Own->Revision != State.SessionRevision ||
         !Exact(Own->Viewer, ExpectedViewerPlayerId) || !Exact(Own->SessionId, State.SessionId) ||
@@ -26674,6 +26679,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PlacementResult;
     const bool bOrder = Retained.FirstEffect != ELiveCoreAttachedEffect::None;
     const bool bForm = !Retained.AttachedFormId.IsEmpty();
+    int32 SelectedFormIndex = INDEX_NONE;
     const bool bUnitSelection = !Retained.AttachedUnitId.IsEmpty();
     const bool bHold = !Retained.AttachedHoldId.IsEmpty();
     const bool bAttachedDecline = !Retained.AttachedDeclineWindow.IsEmpty();
@@ -26689,6 +26695,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     {
         using EStage = LiveCoreAttached495::EStage;
         const auto Previous = AttachedViews.FindRef(Retained.ViewerPlayerId);
+        if (bForm && Previous && Previous->FormOffer)
+        {
+            SelectedFormIndex = Previous->FormOffer->Choices.IndexOfByPredicate(
+                [&Retained](const FLiveCoreAttachedForms::FChoice& Item)
+                { return Exact(Item.Id, Retained.AttachedFormId); });
+        }
         const auto Stage = bDeath && Previous ? Previous->Stage :
             bAttachedBinding ? EStage::BindingShadow : bAttachedWarp ? EStage::WarpSurge :
             bAttachedNormal ? EStage::ShootingType :
@@ -26708,6 +26720,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 !Previous->ShooterOffer || !Exact(Previous->ShooterOffer->UnitId, Retained.AttachedShooterId))) ||
             (bDeath && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter ||
                 bAttachedNormal || bAttachedWarp || bAttachedBinding || !LiveCoreAttached495::DeathWindow(Stage) ||
+                !Previous->HasDeathRoute() || !AttachedReceipt || !AttachedReceipt->HasDeathRoute() ||
+                Previous->First != AttachedReceipt->First ||
                 Previous->DeathOffer != Retained.AttachedDeath || Retained.ExpectedRevision != Previous->Revision ||
                 !Exact(Retained.ViewerPlayerId, TEXT("player-b")))) ||
             (bAttachedBinding && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter ||
@@ -26723,9 +26737,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             AttachedReceipt.IsValid() != (bOrder || bAfterOrder) ||
             (AttachedReceipt && (Retained.Attached || AttachedReceipt->Stage != Stage ||
                 !Previous->Expected || Previous->Expected != AttachedReceipt->Expected)) ||
-            (bOrder && !Previous->Order) || (bForm && (!Previous->FormOffer ||
-                !Previous->FormOffer->Choices.ContainsByPredicate([&Retained](const FLiveCoreAttachedForms::FChoice& Item)
-                { return Exact(Item.Id, Retained.AttachedFormId); }))))
+            (bOrder && !Previous->Order) || (bForm && SelectedFormIndex == INDEX_NONE))
         { MarkUnknown(TEXT("Missing original attached game checkpoint."), false); return; }
         PlacementResult = MakeShared<LiveCoreAttached495::FCheckpoint>(*Previous);
     }
@@ -27120,6 +27132,10 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         PlacementResult->Expected = AttachedReceipt ? AttachedReceipt->Expected : Retained.Attached;
         PlacementResult->First = bAfterOrder ?
             AttachedReceipt->First : Retained.FirstEffect;
+        // Later commands can be A's. Carry B's accepted catalog position
+        // through the session receipt independently of A's private view.
+        if (bForm) { PlacementResult->ConfirmedFormIndex = SelectedFormIndex; }
+        else if (bAfterOrder) { PlacementResult->ConfirmedFormIndex = AttachedReceipt->ConfirmedFormIndex; }
         if (bDraught || bShooter || bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath)
         {
             const auto Own = AttachedViews.FindRef(Retained.ViewerPlayerId);
