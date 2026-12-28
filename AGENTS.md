@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Draft **P6-OPENING-GUIDE495** on `codex/p6-opening-guide-495` depends on PR #267 at `b508e96`. Follow [Choose a playable setup from Create a game on Core 49.5.0](docs/development/p6-opening-guide-495.md). Preserve viewer isolation. Stop at B’s unanswered deployment choice after A completes reserve declarations. Keep the default at 49.3.0. Complete the parent before merging.
+Draft **P6-OPENING-GUIDE495** on `codex/p6-opening-guide-495` depends on PR #267 at `71e3daf`. Follow [Choose a playable setup from Create a game on Core 49.5.0](docs/development/p6-opening-guide-495.md). Preserve viewer isolation. Stop at B’s unanswered deployment choice after A completes reserve declarations. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P4-PAIR-ORDER495** on `codex/p4-pair-order-495` depends on PR #266 at `98bae63`. Follow [Choose which unit activates first on Core 49.5.0](docs/development/p4-pair-order-495.md). Preserve viewer isolation. Stop at B’s unanswered Fire Overwatch after A holds all three units. Keep the default at 49.3.0. Complete the parent before merging.
 
