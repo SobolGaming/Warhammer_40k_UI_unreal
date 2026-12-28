@@ -12253,10 +12253,14 @@ static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
     }
     const bool bCreated = bAdmin && IsString(Source, TEXT("session_state"), TEXT("created"));
     if (!bCreated && !IsString(Source, TEXT("session_state"), TEXT("active"))) { return false; }
-    if (!Refusal.IsEmpty() && IsString(Status, TEXT("status_kind"),
-        Exact(Refusal, TEXT("proposal_invalid")) ? TEXT("invalid") : TEXT("unsupported")))
+    if (!Refusal.IsEmpty())
     {
-        if (!Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
+        // Core derives the rejection code from this lifecycle. A contradictory
+        // receipt cannot resolve the retained command, even for a hidden offer.
+        const bool bInvalid = Exact(Refusal, TEXT("proposal_invalid"));
+        if ((!bInvalid && !Exact(Refusal, TEXT("rule_path_unsupported"))) ||
+            !IsString(Status, TEXT("status_kind"), bInvalid ? TEXT("invalid") : TEXT("unsupported")) ||
+            !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
             !Null(Status, TEXT("pending_request_id"))) { return false; }
     }
     else if (!Null(Status, TEXT("message")) || !Null(Status, TEXT("payload"))) { return false; }

@@ -1138,7 +1138,7 @@ struct FSetupSnapshot
 constexpr FSetupSnapshot A0{false, 0, 8}, B0{true, 0, 3}, A1{false, 1, 11}, B1{true, 1, 4},
     A2{false, 2, 15}, B2{true, 2, 13};
 
-enum class EReply { Metadata, Start, Accepted, Recorded, Unrecorded };
+enum class EReply { Metadata, Start, Accepted, Recorded, Unrecorded, Unsupported };
 
 static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kind = EReply::Metadata, const FString& Command = {})
 {
@@ -1170,14 +1170,28 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     Row->SetStringField(TEXT("event_cursor"), Cursor);
     Row->SetStringField(TEXT("projection_state_hash"), Digest);
     const auto Status = Row->GetObjectField(TEXT("lifecycle_status"));
-    Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
-    Status->SetStringField(TEXT("decision_type"), !View.Acting() ? TEXT("hidden_decision") :
-        View.Choices == 2 ? TEXT("select_reserve_declaration") : TEXT("select_secondary_missions"));
-    if (View.Acting())
+    if (Kind == EReply::Recorded || Kind == EReply::Unrecorded || Kind == EReply::Unsupported)
     {
-        Status->SetStringField(TEXT("actor_id"), View.Viewer());
-        Status->SetStringField(TEXT("pending_request_id"), bStart ? NextRequest :
-            View.Choices == 2 ? FormationsRequest : View.bB ? BRequest : ARequest);
+        const bool bUnsupported = Kind == EReply::Unsupported;
+        if (bUnsupported) { Root->SetStringField(TEXT("outcome_code"), TEXT("rule_path_unsupported")); }
+        Status->SetStringField(TEXT("status_kind"), bUnsupported ? TEXT("unsupported") : TEXT("invalid"));
+        Status->SetStringField(TEXT("message"), TEXT("Secondary selection refused."));
+        for (const TCHAR* Key : {TEXT("decision_type"), TEXT("actor_id"), TEXT("pending_request_id")})
+        {
+            Status->SetField(Key, MakeShared<FJsonValueNull>());
+        }
+    }
+    else
+    {
+        Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
+        Status->SetStringField(TEXT("decision_type"), !View.Acting() ? TEXT("hidden_decision") :
+            View.Choices == 2 ? TEXT("select_reserve_declaration") : TEXT("select_secondary_missions"));
+        if (View.Acting())
+        {
+            Status->SetStringField(TEXT("actor_id"), View.Viewer());
+            Status->SetStringField(TEXT("pending_request_id"), bStart ? NextRequest :
+                View.Choices == 2 ? FormationsRequest : View.bB ? BRequest : ARequest);
+        }
     }
     FString Text;
     FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Text));
@@ -1605,7 +1619,7 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
     FScopedOpenCredentials Credentials;
     const auto Metadata = Delivery(Control, B1);
     const auto Body = Setup(Control, B1);
-    for (const auto Kind : {EReply::Accepted, EReply::Unrecorded, EReply::Recorded})
+    for (const auto Kind : {EReply::Accepted, EReply::Unrecorded, EReply::Recorded, EReply::Unsupported})
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
@@ -1649,7 +1663,8 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
         const auto& Id = Command.CommandId;
         if (Kind != EReply::Accepted)
         {
-            const bool bRecorded = Kind == EReply::Recorded;
+            const bool bRecorded = Kind != EReply::Unrecorded;
+            const TCHAR* Refusal = Kind == EReply::Unsupported ? TEXT("rule_path_unsupported") : TEXT("proposal_invalid");
             auto Rejected = B1;
             if (bRecorded) { Rejected.Revision = 9; }
             Attempts.Reset();
@@ -1659,13 +1674,20 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
             Client->Refresh();
             Client->SubmitOption(PairB, Button);
             TestTrue(bRecorded ? TEXT("Recorded refusal stays visible") : TEXT("Unrecorded refusal stays visible"),
-                State.LastHttpStatus == 422 && State.Error.Contains(TEXT("proposal_invalid")) &&
+                State.LastHttpStatus == 422 && State.Error.Contains(Refusal) &&
                 State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted == bRecorded &&
                 State.SessionRevision == Rejected.Revision && State.AcceptedActionCount == 0 &&
                 !State.bUnknown && !State.bCanReconcile && NoActions(State) && !Client->BeginPlayerHandoff() && Attempts.IsEmpty());
             continue;
         }
         const auto Good = Delivery(Control, B2, Kind, Id);
+        TSharedPtr<FJsonObject> Contradiction;
+        if (!Wire::ParseObject(Good, Contradiction, Error)) { return false; }
+        Contradiction->SetBoolField(TEXT("accepted"), false);
+        Contradiction->SetStringField(TEXT("outcome_code"), TEXT("proposal_invalid"));
+        FString HiddenRefusal;
+        if (!FJsonSerializer::Serialize(Contradiction.ToSharedRef(), TJsonWriterFactory<>::Create(&HiddenRefusal)))
+        { return false; }
         const auto Unknown = [&](const TCHAR* Name, int32 Status, const FString& Reply)
         {
             Attempts.Reset();
@@ -1682,6 +1704,11 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
         };
         if (!Unknown(TEXT("Transport loss"), 0, {}) ||
             !Unknown(TEXT("Bare refusal"), 422, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"proposal_invalid","message":"No receipt"}})")) ||
+            !Unknown(TEXT("A hidden next decision cannot confirm a refusal"), 422, HiddenRefusal) ||
+            !Unknown(TEXT("Unsupported status cannot confirm proposal_invalid"), 422,
+                Delivery(Control, B2, EReply::Unsupported, Id).Replace(TEXT("rule_path_unsupported"), TEXT("proposal_invalid"))) ||
+            !Unknown(TEXT("Invalid status cannot confirm rule_path_unsupported"), 422,
+                Delivery(Control, B1, EReply::Unrecorded, Id).Replace(TEXT("proposal_invalid"), TEXT("rule_path_unsupported"))) ||
             !Unknown(TEXT("Wrong refusal policy"), 422, WrongPlayerVisibility(*this,
                 Delivery(Control, B1, EReply::Unrecorded, Id), TEXT("may_submit_decision"))) ||
             !Unknown(TEXT("Mixed receipt version"), 200, Good.Replace(Runtime.Version, Profiles[2].Version)) ||
