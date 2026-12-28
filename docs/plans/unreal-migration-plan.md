@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 900, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 901, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Give only A an editable placement for the ten circular Bodyguards and oval Leader. Label the components, keep the issued order and support individual positions, facings, preview and review. Preserve privacy across refresh and handoff. Retain ordinary placement limits and earlier profiles.
-- [ ] Confirm one complete reviewed placement against the current request. Send the attached rules unit with each physical model and its own unit. Protect against stale or substituted data, duplicate submissions and uncertain responses. Verify the accepted result in both views, including all eleven reviewed poses, the unchanged defender and three physical units. Show B’s first sequencing decision read-only.
+- [x] Give only A an editable placement for the ten circular Bodyguards and oval Leader. Label the components, keep the issued order and support individual positions, facings, preview and review. Preserve privacy across refresh and handoff. Retain ordinary placement limits and earlier profiles.
+- [x] Confirm one complete reviewed placement against the current request. Send the attached rules unit with each physical model and its own unit. Protect against stale or substituted data, duplicate submissions and uncertain responses. Verify the accepted result in both views, including all eleven reviewed poses, the unchanged defender and three physical units. Show B’s first sequencing decision read-only.
 
 ### Verification
 
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-place-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and one new disposable Core 49.5.0 host per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, build, source, package, result and shutdown. Keep private logs, receipts and screenshots local. All three checks block this PR. No owner retest is required.
 
-- [ ] Independent code and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, standard setup regressions, live attached placement, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0 pass.
+- [x] Independent code and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, standard setup regressions, live attached placement, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0 pass.
 - [ ] **P4-ATTACHED-PLACE495-V1 — A starts.** [Prepare and launch](../development/p4-attached-place-495.md#open-the-two-test-games). Check incomplete input, refresh, review and edit. Confirm once. Compare both boards, the poses and waiting state. Verify the server record after closing.
 - [ ] **P4-ATTACHED-PLACE495-V2 — B starts.** [Use a second game](../development/p4-attached-place-495.md#open-the-two-test-games). Check B’s wait, hand off, interrupt A’s draft with another handoff and rebuild. Place the group and check both histories, player views, privacy and shutdown.
 
@@ -31,11 +31,36 @@ Leave B’s sequencing decision unanswered. Subsequent battle actions, Harmonic 
 
 On 2026-12-27 UTC, Codex checked [source `1f435cb`](evidence/2026-12-27-p4attachedplace495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build at `4abf473` failed on three shadowed identifiers. After renaming them, all 26 focused tests passed at `5d90f24`. The first live diagnostic stopped before any write because its receipt used the separate checkout’s path. The corrected run used a fresh host and the prepared runtime’s receipt folder. The final draft also covers an explicit replay after a bare HTTP 422 and rejects a changed projection. All 2,072 checks passed on this source, including 1,898 history tests, 147 other Python checks, 26 focused Unreal tests and one live Editor deployment. Both player histories confirmed the eleven reviewed poses, the unchanged defender and B’s unanswered decision. The client and server exited normally. The ordinary deployment instructions now distinguish the attached example.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
 
 ### Turn membership order
 
-A review of the integrated build `4f660e8` found that the reader expected the defender in the first turn-start row. [Core orders these rows by rules-unit ID](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/primary_turn_start_evidence.py#L1229). In a disposable Core 49.5.0 game with defender army ID `beta`, the service committed all eleven poses and delivered the attached unit first to both players. The previous build passed its original 26 focused tests and offline checks. Packaging finished but the candidate was superseded before installation or play. The new regression failed on the original reader for both viewers. The repaired reader matches the two exact IDs and rejects duplicate or missing memberships. Repeat the independent reviews and all checks on the repair.
+A review of the integrated build `4f660e8` found that the reader expected the defender in the first turn-start row. [Core orders these rows by rules-unit ID](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/primary_turn_start_evidence.py#L1229). In a disposable Core 49.5.0 game with defender army ID `beta`, the service committed all eleven poses and delivered the attached unit first to both players. The previous build passed its original 26 focused tests and offline checks. Packaging finished but the candidate was superseded before installation or play. The new regression failed on the original reader for both viewers. The repaired reader matches the two exact IDs and rejects duplicate or missing memberships. The new test passed for both viewers on the repaired reader, and all 26 focused tests passed. The verification below covers the integrated repair.
+
+### Windows verification
+
+[PR #250](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/250) uses runtime `ba8480ebc62e4ccd46f9cc99f82ecf22d6cd278b` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. The attached game placed ten Bodyguards and one Leader with a single command. Both histories confirmed all eleven poses and B’s unchanged defender. The game stopped at B’s first unanswered Command sequencing choice. Codex verified [all 2758 automated checks and both independent reviews](evidence/2026-12-28-p4attachedplace495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,023,238,918 bytes. The executable SHA-256 is `f78781707286cf6cec50243e49a79c3c24afdeae1bb6d1e8fadd5cde307e6e1e`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p4-attached-place-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4attachedplace495-outside-copy.json').Path
+$build = 'ba8480ebc62e4ccd46f9cc99f82ecf22d6cd278b'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'f78781707286cf6cec50243e49a79c3c24afdeae1bb6d1e8fadd5cde307e6e1e') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
