@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 910, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 911, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-BINDING495-V2 — Handoff after Shadow Lord.** [Repeat with a fresh game](../development/p5-attached-binding-495.md#open-the-two-test-games). Open as B. Choose Shadow Form first and Shadow Lord and follow the same free path. Pass to A before declining Binding Shadow, check that A cannot answer and hand back. Decline once as B. Check Death Denied is read-only for both players, both point totals, privacy, histories and shutdown.
 
 Windows x64 on the Core 49.5.0 preview with both players on Fixed missions, December layout 1. Paid Binding Shadow, answering Death Denied, other rosters, midgame reopening and native Linux remain open. The existing paid Draught limitation still applies.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `ba54a5c`](evidence/2026-12-28-p5attachedbinding495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,164 draft checks passed, including 1,972 history checks, 147 other offline tests, 42 focused Editor tests and three fresh Editor games. Both free paths reached B’s first Death Denied offer with 2 CP for A and 3 for B after creation and nineteen successful POSTs. The paid Draught case stopped before Normal Shooting after creation and sixteen further POSTs. Both player histories agreed in all three games and the owned hosts stopped normally. On `6d7a3e7` the requirements review passed and the code review found missing checks for swapped intermediate player hashes, turn-start terrain and objective witnesses. The new tests reproduced both failures before the repair. The first Editor build also reported existing C4701 warnings for Origin and Pixel in the world proof code. The incremental build did not recompile those files. After integrating the parent, repeat the refusal checks against the corrected command contract from PR #251.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-WARP495 — Decline Warp Surge and inspect B’s Binding Shadow offer
 
