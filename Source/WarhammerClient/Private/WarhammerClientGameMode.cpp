@@ -2157,7 +2157,8 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch ||
-            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow) &&
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3155,6 +3156,27 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .Text(FText::FromString(TEXT("Select Daemonettes + Infernal Enrapturess")))]];
             ConsumeDoubleClicks(*UnitButton);
+        }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow && State().AttachedDraught)
+        {
+            const TWeakPtr<const FLiveCoreAttachedDraught> Delivery = State().AttachedDraught;
+            for (const auto Choice : {ELiveCoreDraughtChoice::Pass, ELiveCoreDraughtChoice::Use})
+            {
+                const auto Caption = Choice == ELiveCoreDraughtChoice::Use ?
+                    TEXT("Use Draught of Terror (1 CP)") : TEXT("Decline (0 CP)");
+                TSharedPtr<SButton> ChoiceButton;
+                Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SAssignNew(ChoiceButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                    .OnClicked_Lambda([this, Delivery, Choice]()
+                    {
+                        const auto Offer = Delivery.Pin();
+                        if (Offer && Scene && Scene->Session) { Scene->Session->SubmitAttachedDraught(Offer, Choice); }
+                        return FReply::Handled();
+                    })
+                    [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                        .Text(FText::FromString(Caption))]];
+                ConsumeDoubleClicks(*ChoiceButton);
+            }
         }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch && State().AttachedDecline)
         {

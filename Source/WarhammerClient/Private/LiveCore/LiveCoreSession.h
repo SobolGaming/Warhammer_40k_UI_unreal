@@ -1053,6 +1053,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedAction,
     AttachedOverwatch,
     AttachedShootingWindow,
+    AttachedShootingUnit,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1226,6 +1227,14 @@ struct FLiveCoreAttachedDecline
     uint64 ProjectionVersion = 0;
 };
 
+enum class ELiveCoreDraughtChoice : uint8 { None, Pass, Use };
+
+struct FLiveCoreAttachedDraught
+{
+    FString UnitId, WindowId, PassId, UseId;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreState
 {
     bool bBusy = false;
@@ -1258,6 +1267,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedUnit> AttachedUnit;
     TSharedPtr<const FLiveCoreAttachedHold> AttachedHold;
     TSharedPtr<const FLiveCoreAttachedDecline> AttachedDecline;
+    TSharedPtr<const FLiveCoreAttachedDraught> AttachedDraught;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1653,6 +1663,7 @@ public:
     bool SubmitAttachedUnit(const TSharedPtr<const FLiveCoreAttachedUnit>& Offer);
     bool SubmitAttachedHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
+    bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
     void SubmitOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {})
@@ -1708,6 +1719,7 @@ private:
         FString AttachedUnitId;
         FString AttachedHoldId;
         FString AttachedDeclineWindow;
+        ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;
         bool bPairMove = false;
@@ -1833,6 +1845,7 @@ private:
     friend class FLiveCoreAttached495UnitCommandTest;
     friend class FLiveCoreAttached495HoldCommandTest;
     friend class FLiveCoreAttached495DeclineCommandTest;
+    friend class FLiveCoreAttached495DraughtCommandTest;
     friend class FLiveCorePaidBravery494Test;
     friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreRapidPlacement494Test;

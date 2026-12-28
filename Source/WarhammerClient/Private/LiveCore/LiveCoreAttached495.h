@@ -18,7 +18,7 @@ struct FReviewedPlacement
 
 // The approved path advances one step per committed command. Refresh and
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
-enum class EStage : uint8 { Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow };
+enum class EStage : uint8 { Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit };
 
 // Kept for one authenticated player. Compare only public state across players.
 // A private alias collision can invalidate a delivery, never authorize it.
@@ -30,7 +30,7 @@ struct FCheckpoint
     // Only retain aliases from projections this player actually saw.
     FString SelectionResult, WindowId;
     FString ReactionWindowId, ReactionRecordId;
-    FString ShootingWindowId, ShootingRecordId;
+    FString ShootingWindowId, ShootingRecordId, DraughtResultId;
     int64 Revision = -1;
     EStage Stage = EStage::Deployment;
     bool Placed() const { return Stage != EStage::Deployment; }
@@ -41,7 +41,8 @@ struct FCheckpoint
             (Stage == EStage::Movement && Prior == EStage::Form) ||
             (Stage == EStage::Action && Prior == EStage::Movement) ||
             (Stage == EStage::Overwatch && Prior == EStage::Action) ||
-            (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch);
+            (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch) ||
+            (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -70,6 +71,9 @@ struct FCheckpoint
         ReactionRecordId = Previous.ReactionRecordId;
         ShootingWindowId = Previous.ShootingWindowId;
         ShootingRecordId = Previous.ShootingRecordId;
+        DraughtRequest = Previous.DraughtRequest;
+        DraughtEffectDigest = Previous.DraughtEffectDigest;
+        DraughtResultId = Previous.DraughtResultId;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
         if (Stage != Previous.Stage)
@@ -90,6 +94,10 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedUnit> UnitOffer;
     TSharedPtr<const FLiveCoreAttachedHold> HoldOffer;
     TSharedPtr<const FLiveCoreAttachedDecline> DeclineOffer;
+    TSharedPtr<const FLiveCoreAttachedDraught> DraughtOffer;
+    ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
+    // Compare the recorded use to this viewer's previous request, never a peer's aliases.
+    FString DraughtRequest, DraughtEffectDigest;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
