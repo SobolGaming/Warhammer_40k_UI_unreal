@@ -840,7 +840,8 @@ bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const 
     return ByUnit.Num() == 3;
 }
 
-bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit, bool bDefenderTurn)
+bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit, bool bDefenderTurn,
+    FString& OutTurnDigest)
 {
     const auto* Snapshots = Items(View, TEXT("primary_rules_unit_turn_start_snapshots"), bDefenderTurn ? 2 : 1);
     if (!Snapshots) { return false; }
@@ -864,7 +865,11 @@ bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FStri
     {
         if (!SameObject(Opening.FindRef(Pair.Key), Pair.Value)) { return false; }
     }
-    return true;
+    // Key by physical unit so a different row order in either view is harmless.
+    const auto Evidence = MakeShared<FJsonObject>();
+    for (const auto& Pair : Opening) { Evidence->SetObjectField(Pair.Key, Pair.Value); }
+    OutTurnDigest = Digest(Evidence);
+    return !OutTurnDigest.IsEmpty();
 }
 
 struct FDefenderIds
@@ -873,7 +878,7 @@ struct FDefenderIds
 };
 
 bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPlacement* Expected,
-    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, bool bDefenderTurn = false)
+    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, FString& OutTurnDigest, bool bDefenderTurn = false)
 {
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto* Rosters = Items(View, TEXT("public_army_rosters"), 2);
@@ -927,7 +932,7 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
         Inventory.CheckUnit(GuardId, Guard, 0, Bodyguards, Offer.ArmyId) &&
         Inventory.CheckUnit(LeaderId, Leader, Guard.Count, Commander, Offer.ArmyId) &&
         Inventory.CheckUnit(DefenderIds.Unit, Defender, INDEX_NONE, Defence, ArmyB) && Inventory.Seen.Num() == 12 &&
-        (!Expected || TurnSnapshots(View, Inventory, DefenderIds.Unit, bDefenderTurn));
+        (!Expected || TurnSnapshots(View, Inventory, DefenderIds.Unit, bDefenderTurn, OutTurnDigest));
 }
 
 // Bind all public geometry (including B's position), physical cards,
@@ -1753,7 +1758,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     return true;
 }
 
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
 {
     Candidate.AttachedDeployment.Reset();
     Candidate.TerrainAreas.Reset();
@@ -1785,6 +1790,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FLiveCoreDeploymentRequest Offer;
     Offer.GameId = Checkpoint.GameId;
     FDefenderIds DefenderIds;
+    FString TurnDigest;
     FLiveCoreAttachedOrder Order;
     FLiveCoreAttachedForms FormOffer;
     FString NormalOption;
@@ -1798,7 +1804,9 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
             !Same(Original.RulesetHash, Checkpoint.Ruleset)) { return false; }
         Offer.UnitId = Original.UnitId;
         const auto Decision = Child(View, TEXT("pending_decision"));
-        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, Checkpoint.Stage == EStage::DefenderCommand) ||
+        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, TurnDigest,
+                Checkpoint.Stage == EStage::DefenderCommand) ||
+            (!Checkpoint.OpeningDigest.IsEmpty() && !Same(Checkpoint.OpeningDigest, TurnDigest)) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
             !BattleDecision(View, Decision, Checkpoint)) { return false; }
         if (Checkpoint.Stage == EStage::Action)
@@ -1838,7 +1846,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
-        !Membership(View, Proposal, nullptr, Offer, DefenderIds)) { return false; }
+        !Membership(View, Proposal, nullptr, Offer, DefenderIds, TurnDigest)) { return false; }
 
     // The common reader only assigns ordinary unit IDs. These physical
     // identities are safe to publish after validating the full attached join.
@@ -1963,6 +1971,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Points.Revision = Candidate.ProjectionRevision;
     Points.ProjectionVersion = Candidate.ProjectionVersion;
     Candidate.PublicPoints = MoveTemp(Points);
+    Checkpoint.OpeningDigest = MoveTemp(TurnDigest);
     return true;
 }
 }

@@ -30,6 +30,15 @@ struct FCheckpoint
     FString SessionId, GameId, Viewer, RequestId;
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
+    // Public turn-start evidence is stable across all stages of this stationary route.
+    // The board digest also includes points, which change at the turn boundary.
+    FString OpeningDigest;
+    bool BindOpening(const FString& Observed)
+    {
+        if (Observed.IsEmpty()) { return true; }
+        if (OpeningDigest.IsEmpty()) { OpeningDigest = Observed; }
+        return OpeningDigest.Equals(Observed, ESearchCase::CaseSensitive);
+    }
     // Only retain aliases from projections this player actually saw.
     FString SelectionResult, WindowId;
     FString ReactionWindowId, ReactionRecordId;
@@ -76,6 +85,7 @@ struct FCheckpoint
     bool BindHistory(const FCheckpoint& Previous)
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
+        if (!BindOpening(Previous.OpeningDigest)) { return false; }
         SelectionResult = Previous.SelectionResult;
         WindowId = Previous.WindowId;
         ReactionWindowId = Previous.ReactionWindowId;
@@ -137,5 +147,5 @@ bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonOb
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
     const FString& Code, FCheckpoint& Out);
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }

@@ -3597,6 +3597,25 @@ class Attached495(unittest.TestCase):
                 meta, data, delta = self.final[p]
                 view = data["projection"]
                 step = [e["payload"] for e in delta["events"]]
+                first = step[6]
+                first_objective = first["primary_objective_turn_start_state"]
+                first_source = first_objective["source_objective_control_record"]
+                # The nested snapshot and record alias can be intact even if the turn has changed.
+                with (self.subTest(mode=mode, p=p, opening="event and objective owner"),
+                      patch.dict(first, active_player_id=B), patch.dict(first_objective, player_id=B),
+                      self.assertRaisesRegex(SystemExit, "wrong A turn-start evidence")):
+                    probe.run(args)
+                for obj, key, value in (
+                        (first, "game_id", "other"), (first, "battle_round", True), (first, "active_player_id", B),
+                        (first_objective, "player_id", B), (first_objective, "active_player_id", B),
+                        (first_objective, "controlled_objective_ids", ["marker"]),
+                        (first_objective, "source_id", "other"), (first_objective, "state_id", "other"),
+                        (first_source, "battlefield_id", "other"), (first_source, "timing", "phase_end"),
+                        (first_source, "results", [])):
+                    section = "event" if obj is first else "objective" if obj is first_objective else "control"
+                    with (self.subTest(mode=mode, p=p, opening=section, key=key), patch.dict(obj, {key: value}),
+                          self.assertRaisesRegex(SystemExit, "wrong A turn-start evidence")):
+                        probe.run(args)
                 evidence, transition, start, resolved, snapshot, opening, closed = step[-16:-9]
                 objective = evidence["primary_objective_turn_start_state"]
                 source = objective["source_objective_control_record"]

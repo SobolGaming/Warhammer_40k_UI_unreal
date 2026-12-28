@@ -21208,6 +21208,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (!Field(P, Key)) { OutError = TEXT("Missing attached deployment disclosure."); return false; }
                 Public->SetField(Key, Field(P, Key));
             }
+            if (Attached->Placed()) { Public->SetStringField(TEXT("turn_start"), Attached->OpeningDigest); }
             const FString PublicDigest = OfferDigest(Public);
             const FString ViewDigest = OfferDigest(P);
             if ((!Attached->PublicDigest.IsEmpty() && !Exact(PublicDigest, Attached->PublicDigest)) ||
@@ -23659,6 +23660,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         { Fail(TEXT("The attached placement does not match this session's confirmed progress.")); return; }
         if (AttachedReceipt)
         {
+            Fresh.OpeningDigest = AttachedReceipt->OpeningDigest;
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
             if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingUnit ||
@@ -23683,6 +23685,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
+            // A handoff can skip several stages. Only the public witnesses may cross viewers.
+            if (!Fresh.BindOpening(Previous.OpeningDigest))
+            { Fail(TEXT("The attached game changed its turn-start evidence.")); return; }
             if (Exact(Pair.Key, ExpectedViewerPlayerId) && !Fresh.BindHistory(Previous))
             { Fail(TEXT("The attached game reused a retired alias.")); return; }
             if (Fresh.Stage < Previous.Stage)

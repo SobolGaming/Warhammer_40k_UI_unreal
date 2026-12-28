@@ -17,6 +17,12 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 - [ ] Let only B decline Binding Shadow for free at the end of A’s Fight phase. Use B’s issued option, viewer, revision, request and window. Keep the paid target read-only. Reject stale and repeated actions. On an uncertain outcome retain the original command for reconciliation.
 - [ ] Verify both players’ histories across the change of turn. Check both turn-start snapshots, unchanged poses and wounds, 0 VP each, and the grant of 1 CP to each player. Show B’s new Death Denied offer in Command as read-only. Distinguish the two requests even though both use the same decision type and actor. Preserve isolation on refresh and handoff.
 
+### Findings during integration
+
+At `2ed283a` the requirements audit passed. Code review identified two gaps. The Windows build, 1,972 histories and 301 launcher checks passed without detecting either. The initial package was never launched. In a focused Editor test both viewers accepted two matching snapshots with a changed objective marker. The repaired client keeps the opening evidence by physical unit through command receipts, refresh and handoff. It rejects changes before publishing the new board and accepts reordered rows. The focused test passed after the repair.
+
+The offline verifier also accepted an opening event that contradicted A’s first turn. Both turns now use the same checks for game, player, round, memberships and objective control. All 48 new mutations reproduced the gap before the change. All 95 tests in the attached history file passed after it. These were synthetic failures in client validation. They do not show that Core emitted inconsistent events.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 1.** After a failed read, Refresh must distinguish the confirmed defender turn from the earlier Binding Shadow delivery. That recovery change requires all seven games. The next scheduled full run is slot 5.

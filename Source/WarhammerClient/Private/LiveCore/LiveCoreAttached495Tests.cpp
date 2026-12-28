@@ -1574,13 +1574,16 @@ struct FExample
         return ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
-    bool DeclineWindow(EStage Next)
+    bool PrepareDecline(EStage Next)
     {
         auto Before = Checkpoint;
         const auto Decision = Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-        if (!Before.BindTiming(Decision) || !LoadShooting(Before, Next, EDraught::Pass) || !Checkpoint.Follows(Before.Stage))
-        { return false; }
-        return ReadProjection(Envelope, Checkpoint, Candidate);
+        return Before.BindTiming(Decision) && LoadShooting(Before, Next, EDraught::Pass) && Checkpoint.Follows(Before.Stage);
+    }
+
+    bool DeclineWindow(EStage Next)
+    {
+        return PrepareDecline(Next) && ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
     void RejectResult(FAutomationTestBase& Test, const TCHAR* Label, const FString& From, const FString& To, int32 Copies) const
@@ -1612,7 +1615,8 @@ struct FExample
             return;
         }
         FLiveCoreState State = Candidate;
-        Test.TestFalse(Label, ReadProjection(Object, Checkpoint, State));
+        auto Bound = Checkpoint;
+        Test.TestFalse(Label, ReadProjection(Object, Bound, State));
         Test.TestTrue(TEXT("Failed reads retain no editor, points or request"), ClearedControls(State) && !State.PublicPoints);
     }
 };
@@ -2717,11 +2721,16 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
     for (const bool bViewerB : {false, true})
     {
         const auto& Checked = Example.Checkpoint;
-        if (!TestTrue(TEXT("B's decline reaches read-only Command with the same terrain and witnesses in reordered units"),
+        if (!TestTrue(TEXT("Carry the confirmed Fight witnesses into Command before reading its first projection"),
             Example.Load(bViewerB, Reviewed, EStage::ShootingWindow, EEffect::Commander) &&
             Example.FinishDraught(EDraught::Pass) && Example.SelectShooter() && Example.FinishNormal() &&
             Example.DeclineWindow(EStage::BindingShadow) && BindingControls(State, bViewerB) &&
-            Example.DeclineWindow(EStage::DefenderCommand) && Checked.Stage == EStage::DefenderCommand &&
+            Example.PrepareDecline(EStage::DefenderCommand) && !Checked.OpeningDigest.IsEmpty())) { return false; }
+        // Both copies can agree with each other yet contradict the earlier Fight view.
+        Example.RejectResult(*this, TEXT("The Command snapshots must preserve the observed marker"),
+            TEXT("marker-1"), TEXT("marker-2"), 2);
+        if (!TestTrue(TEXT("B's decline reaches read-only Command with the same terrain and witnesses in reordered units"),
+            ReadProjection(Example.Envelope, Example.Checkpoint, Example.Candidate) && Checked.Stage == EStage::DefenderCommand &&
             Checked.Follows(EStage::BindingShadow) && !Checked.Follows(EStage::WarpSurge) &&
             !Checked.Follows(EStage::DefenderCommand) && Checked.RequestId == CommandRequest(bViewerB) &&
             Checked.PriorRequests.Contains(BindingRequest(bViewerB)) && Checked.PriorRequests.Contains(WarpRequest(bViewerB)) &&
@@ -4581,6 +4590,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("B's new stratagem is read-only on delivery and refresh"),
             CommandView(true) && Refresh(BCommand) && CommandView(true))) { return false; }
         TArray<FDelivery> InvalidCommand;
+        if (!TestTrue(TEXT("Rehash both Command snapshots with a different terrain area for A"),
+            InvalidCommand.Add_GetRef(ACommand).ReplaceResult(TEXT(R"(["area-1"])"), TEXT(R"(["area-2"])"), 2))) { return false; }
         for (const bool bFromB : {false, true})
         {
             if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
