@@ -675,17 +675,27 @@ bool TurnMembership(const FObject& View, const FInventory& Inventory, const FStr
     const auto* Rows = Items(Snapshot, TEXT("rules_unit_memberships"), 2);
     if (!Rows || !Is(Snapshot, TEXT("game_id"), Inventory.Offer.GameId) ||
         !Is(Snapshot, TEXT("active_player_id"), PlayerA) || !Integer(Snapshot, TEXT("battle_round"), 1)) { return false; }
-    for (int32 Index = 0; Index < 2; ++Index)
+    // Core sorts the snapshot by rules-unit ID. The defender may be on
+    // either side of the attached unit in that order.
+    FObject AttachedRow, DefenderRow;
+    for (const auto& Entry : *Rows)
     {
-        const auto Row = AsObject((*Rows)[Index]);
-        const auto* Components = Items(Row, TEXT("component_memberships"), Index + 1);
-        if (!Components || !Is(Row, TEXT("rules_unit_instance_id"), Index == 0 ? DefenderUnit : Inventory.Offer.UnitId))
-        { return false; }
+        const auto Row = AsObject(Entry);
+        if (!DefenderRow && Is(Row, TEXT("rules_unit_instance_id"), DefenderUnit)) { DefenderRow = Row; }
+        else if (!AttachedRow && Is(Row, TEXT("rules_unit_instance_id"), Inventory.Offer.UnitId)) { AttachedRow = Row; }
+        else { return false; }
+    }
+    if (!DefenderRow || !AttachedRow) { return false; }
+    for (const bool bDefender : {false, true})
+    {
+        const auto* Components = Items(bDefender ? DefenderRow : AttachedRow,
+            TEXT("component_memberships"), bDefender ? 1 : 2);
+        if (!Components) { return false; }
         for (int32 Part = 0; Part < Components->Num(); ++Part)
         {
             const auto Component = AsObject((*Components)[Part]);
-            const auto& UnitId = Index == 0 ? DefenderUnit : Inventory.Offer.Members[Part * Guard.Count].PhysicalUnitId;
-            const int32 Count = Index == 1 && Part == 0 ? Guard.Count : 1;
+            const auto& UnitId = bDefender ? DefenderUnit : Inventory.Offer.Members[Part * Guard.Count].PhysicalUnitId;
+            const int32 Count = !bDefender && Part == 0 ? Guard.Count : 1;
             const auto* Ids = Items(Component, TEXT("evaluated_model_instance_ids"), Count);
             const auto* Card = Items(Child(Inventory.Units, *UnitId), TEXT("model_instance_ids"), Count);
             if (!Ids || !Card || !Is(Component, TEXT("unit_instance_id"), UnitId)) { return false; }

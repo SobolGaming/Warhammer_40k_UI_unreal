@@ -33,6 +33,10 @@ On 2026-12-27 UTC, Codex checked [source `1f435cb`](evidence/2026-12-27-p4attach
 
 Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
 
+### Turn membership order
+
+A review of the integrated build `4f660e8` found that the reader expected the defender in the first turn-start row. [Core orders these rows by rules-unit ID](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/primary_turn_start_evidence.py#L1229). In a disposable Core 49.5.0 game with defender army ID `beta`, the service committed all eleven poses and delivered the attached unit first to both players. The previous build passed its original 26 focused tests and offline checks. Packaging finished but the candidate was superseded before installation or play. The new regression failed on the original reader for both viewers. The repaired reader matches the two exact IDs and rejects duplicate or missing memberships. Repeat the independent reviews and all checks on the repair.
+
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
 [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) merged at 2026-12-27 21:55:14 UTC as `103d1d61cb6df80300e9009e4e67053af7310217`. Branch `codex/p4-attached-view-495` started at `42c1624524219c4442e67bbcb28da4348684df86` and incorporates that merge. Start the [attached group work](../development/p10-core495-runtime.md#reaching-the-new-decisions) with the public placement Core actually offers. Use an existing player session on the 49.5.0 preview and the December tournament catalog on layout 1. Keep 49.3.0 as the default.

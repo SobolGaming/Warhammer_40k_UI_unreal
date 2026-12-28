@@ -990,6 +990,50 @@ bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
     Reviewed->Poses = ReviewedPoses(Reviewed->Offer);
     if (!TestTrue(TEXT("A receives all reviewed poses"), A.Load(false, Reviewed)) ||
         !TestTrue(TEXT("B receives the same public placement with B's own checkpoint"), B.Load(true, Reviewed))) { return false; }
+    // With defender army "beta" Core sorts attached-unit:... first.
+    // Change the opening board too so both players must match the new baseline.
+    const auto RenameDefender = [](const FExample& Input, TSharedPtr<FJsonObject>& Output)
+    {
+        FString Body = Input.View;
+        Wire::FReadError Error;
+        return Body.ReplaceInline(TEXT("army-beta"), TEXT("beta"), ESearchCase::CaseSensitive) > 0 &&
+            Wire::ParseObject(Body, Output, Error);
+    };
+    FExample Alternate;
+    TSharedPtr<FJsonObject> Opening;
+    if (!TestTrue(TEXT("Alternate defender permits reviewed deployment"),
+        Alternate.Load() && RenameDefender(Alternate, Opening) &&
+        ReadProjection(Opening, Alternate.Checkpoint, Alternate.Candidate) && Alternate.Candidate.Deployment.IsSet()))
+    { return false; }
+    auto AlternateReview = MakeShared<FReviewedPlacement>();
+    AlternateReview->Offer = Alternate.Candidate.Deployment.GetValue();
+    AlternateReview->Poses = ReviewedPoses(AlternateReview->Offer);
+    for (const FExample* Example : {&A, &B})
+    {
+        TSharedPtr<FJsonObject> Placed;
+        if (!TestTrue(TEXT("Alternate defender after placement"), RenameDefender(*Example, Placed))) { return false; }
+        const auto& Snapshots = Placed->GetObjectField(TEXT("projection"))->GetArrayField(
+            TEXT("primary_rules_unit_turn_start_snapshots"));
+        if (!TestEqual(TEXT("One opening snapshot"), Snapshots.Num(), 1)) { return false; }
+        const auto Snapshot = Snapshots[0]->AsObject();
+        auto Rows = Snapshot->GetArrayField(TEXT("rules_unit_memberships"));
+        if (!TestEqual(TEXT("Both turn memberships supplied"), Rows.Num(), 2)) { return false; }
+        Rows.Swap(0, 1);
+        Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
+        auto Checkpoint = Example->Checkpoint;
+        Checkpoint.Expected = AlternateReview;
+        auto Candidate = Example->Candidate;
+        TestTrue(TEXT("Both viewers verify the attached unit before the defender"),
+            ReadProjection(Placed, Checkpoint, Candidate));
+        const auto DefenderEntry = Rows[1];
+        Rows[1] = Rows[0];
+        Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
+        TestFalse(TEXT("Duplicate attached membership"), ReadProjection(Placed, Checkpoint, Candidate));
+        Rows[0] = DefenderEntry;
+        Rows[1] = DefenderEntry;
+        Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
+        TestFalse(TEXT("Duplicate defender membership"), ReadProjection(Placed, Checkpoint, Candidate));
+    }
     for (FExample* Example : {&A, &B})
     {
         const auto& State = Example->Candidate;
