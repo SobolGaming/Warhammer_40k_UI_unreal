@@ -22,7 +22,6 @@ constexpr auto PlacementSchema = TEXT("proposal-payload.schema.json#/$defs/deplo
 constexpr auto CatalogVersion = TEXT("warhammer-40000-11th-chaos-daemons-roster-2026-07");
 constexpr auto Layout = TEXT("take-and-hold-vs-purge-the-foe-layout-1");
 constexpr auto AttackerZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-attacker");
-constexpr auto DefenderZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-defender");
 
 bool Same(const FString& Left, const FString& Right)
 {
@@ -236,33 +235,6 @@ bool FixedMissions(const FObject& View, const FObject& Mission)
     return true;
 }
 
-bool Zone(const FObject& MissionZone, const FObject& BoardZones, bool bAttacker)
-{
-    const auto Player = bAttacker ? PlayerA : PlayerB;
-    const auto ZoneId = bAttacker ? AttackerZone : DefenderZone;
-    const auto BoardZone = Child(BoardZones, ZoneId);
-    const auto Shape = Child(MissionZone, TEXT("shape"));
-    const auto BoardShape = Child(BoardZone, TEXT("shape"));
-    const auto* Points = Items(Single(Shape, TEXT("polygons")), TEXT("vertices"), 4);
-    const auto* Polygons = Items(BoardShape, TEXT("polygons"), 1);
-    const auto* BoardPoints = Polygons ? Items((*Polygons)[0], 4) : nullptr;
-    if (!Points || !BoardPoints || !Is(MissionZone, TEXT("deployment_zone_id"), ZoneId) ||
-        !Is(MissionZone, TEXT("player_id"), Player) || !Items(Shape, TEXT("cutouts"), 0) ||
-        !Is(BoardZone, TEXT("entity_kind"), TEXT("deployment_zone")) ||
-        !Is(BoardZone, TEXT("deployment_zone_id"), ZoneId) || !Is(BoardZone, TEXT("owner_player_id"), Player) ||
-        !Items(BoardShape, TEXT("circle_cutouts"), 0) || !Items(BoardShape, TEXT("polygon_cutouts"), 0)) { return false; }
-    for (int32 Index = 0; Index < 4; ++Index)
-    {
-        const double X = Index == 1 || Index == 2 ? 44.0 : 0.0;
-        const double Y = (bAttacker ? 42.0 : 0.0) + (Index < 2 ? 0.0 : 18.0);
-        const auto Point = AsObject((*Points)[Index]);
-        const auto BoardPoint = AsObject((*BoardPoints)[Index]);
-        if (!Dimension(Point, TEXT("x"), X) || !Dimension(Point, TEXT("y"), Y) ||
-            !Dimension(BoardPoint, TEXT("x_inches"), X) || !Dimension(BoardPoint, TEXT("y_inches"), Y)) { return false; }
-    }
-    return true;
-}
-
 bool MissionIds(const FObject& Object)
 {
     return Is(Object, TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-12")) &&
@@ -277,144 +249,62 @@ bool LayoutNumber(const FObject& Row, const TCHAR* Name, double& Out)
     return Value && Value->Type == EJson::Number && Value->TryGetNumber(Out) && FMath::IsFinite(Out);
 }
 
-// Feature provenance includes the preset's complete source and can exceed
-// the entity ID limit. Compare it as opaque text and pin it in the layout hash.
-bool MatchesLayoutSource(const FObject& Row, const FObject& Entity)
-{
-    const auto SourceId = Field(Row, TEXT("source_id"));
-    return SourceId && SourceId->Type == EJson::String && Is(Entity, TEXT("source_id"), SourceId->AsString());
-}
-
-// Core projects world-space polygons with no local transform or dimensions.
-// Only the area boundaries have reversed winding on this layout.
-bool MatchesFootprint(const FObject& Item, const FValue& Shape, bool bReverse)
-{
-    const auto Footprint = Child(Item, TEXT("footprint"));
-    const FArray* Polygon = nullptr;
-    double Rotation;
-    if (!Size(Footprint, 7) || !Is(Footprint, TEXT("kind"), TEXT("polygon")) || !Null(Footprint, TEXT("center")) ||
-        !LayoutNumber(Footprint, TEXT("rotation_degrees"), Rotation) || Rotation != 0.0 ||
-        !Null(Footprint, TEXT("radius_inches")) || !Null(Footprint, TEXT("length_inches")) || !Null(Footprint, TEXT("width_inches")) ||
-        !Shape || !Shape->TryGetArray(Polygon) || Polygon->Num() < 3 || Polygon->Num() > 15) { return false; }
-    const auto* Vertices = Items(Footprint, TEXT("vertices"), Polygon->Num());
-    if (!Vertices) { return false; }
-    for (int32 Index = 0; Index < Polygon->Num(); ++Index)
-    {
-        const int32 Other = bReverse ? Polygon->Num() - Index - 1 : Index;
-        if (!SameObject(AsObject((*Polygon)[Index]), AsObject((*Vertices)[Other]))) { return false; }
-    }
-    return true;
-}
-
-// Bind the part of the December Layout 1 catalog that the client renders.
-// The two deployment zones describe legal placements. The five regions
-// separately describe those zones, both territories and no man's land.
-// Bind both wire formats to the public December Layout 1 preset.
-bool LayoutRegions(const FObject& Mission, const FObject& Board)
-{
-    const auto* Regions = Items(Mission, TEXT("battlefield_regions"), 5);
-    const auto BoardRegions = Child(Board, TEXT("battlefield_regions_by_id"));
-    if (!Regions || !Size(BoardRegions, 5)) { return false; }
-    const auto ById = MakeShared<FJsonObject>();
-    for (const auto& Value : *Regions)
-    {
-        const auto Row = AsObject(Value);
-        FString Key;
-        if (!Id(Row, TEXT("region_id"), Key) || ById->HasField(Key) || !Child(BoardRegions, *Key)) { return false; }
-        ById->SetObjectField(Key, Row);
-    }
-
-    // SHA-256 over canonical {board, mission} maps keyed by region_id,
-    // including source, derivation, ownership, vertices and all cutouts.
-    const auto Pair = MakeShared<FJsonObject>();
-    Pair->SetObjectField(TEXT("mission"), ById);
-    Pair->SetObjectField(TEXT("board"), BoardRegions);
-    return Same(ProjectionHash(Pair),
-        TEXT("873c9a19d306bbc2cc221d2f3ce623dc6c6790f277ecfbb6a495453041671dca"));
-}
-
-// A hash of the received projection alone cannot identify the expected map.
-// Use Core's exact wire numbers, keyed by public IDs, independent of array order.
+// Public, game-independent Layout 1 from the pinned Core 49.5.0 setup.
+// The expected digest covers the complete mission and every static board
+// entity, including zones, region sources, marker links, bounds, walls,
+// floors and individual volumes. Model membership and poses vary by game.
 bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject& Authoritative,
     TArray<FLiveCoreTerrainArea>& Out)
 {
-    const auto* Markers = Items(Mission, TEXT("objective_markers"), 6);
-    const auto* Areas = Items(Mission, TEXT("terrain_areas"), 16);
     const auto* Features = Items(Mission, TEXT("terrain_features"), 30);
     const auto* StateFeatures = Items(State, TEXT("terrain_features"), 30);
-    const auto Objectives = Child(Authoritative, TEXT("objectives_by_id"));
-    const auto BoardAreas = Child(Authoritative, TEXT("terrain_areas_by_id"));
-    const auto Terrain = Child(Authoritative, TEXT("terrain_features_by_id"));
-    if (!LayoutRegions(Mission, Authoritative) || !Markers || !Areas || !Features ||
-        !StateFeatures || !Size(Objectives, 6) ||
-        !Size(BoardAreas, 16) || !Size(Terrain, 30)) { return false; }
+    if (!Features || !StateFeatures || !Size(Authoritative, 6) || !Child(Authoritative, TEXT("models_by_id")))
+    { return false; }
 
-    // This layout has one physical polygon per objective. Reject compound
-    // or remapped objectives instead of inferring grouping from proximity.
+    const auto Board = MakeShared<FJsonObject>();
+    for (const auto& Item : Authoritative->Values)
+    {
+        if (!Same(Item.Key, TEXT("models_by_id"))) { Board->SetField(Item.Key, Item.Value); }
+    }
+    const auto LayoutData = MakeShared<FJsonObject>();
+    LayoutData->SetObjectField(TEXT("mission_setup"), Mission);
+    LayoutData->SetObjectField(TEXT("authoritative"), Board);
+    if (!Same(ProjectionHash(LayoutData),
+        TEXT("89fae5eedab09ff7d6911c173b381d33e500531587942bf6d63103e41bb71c2c"))) { return false; }
+
+    for (int32 Index = 0; Index < Features->Num(); ++Index)
+    {
+        if (!SameObject(AsObject((*Features)[Index]), AsObject((*StateFeatures)[Index]))) { return false; }
+    }
+
+    // Read the verified area polygons directly from Core, preserving its
+    // mapping from each objective marker to one physical area.
     const auto* Associations = Items(Mission, TEXT("objective_terrain_areas"), 6);
-    if (!Associations) { return false; }
+    const auto* Areas = Items(Mission, TEXT("terrain_areas"), 16);
+    if (!Associations || !Areas) { return false; }
     TMap<FString, FString> ObjectiveByArea;
-    TMap<FString, FObject> ByMarker;
     for (const auto& Entry : *Associations)
     {
         const auto Link = AsObject(Entry);
         const auto* Keys = Items(Link, TEXT("terrain_area_ids"), 1);
         FString MarkerId, AreaId;
-        if (!Keys || !Id((*Keys)[0], AreaId) || !Child(BoardAreas, *AreaId) ||
-            !Id(Link, TEXT("objective_marker_id"), MarkerId) || !Child(Objectives, *MarkerId) ||
-            ByMarker.Contains(MarkerId) || ObjectiveByArea.Contains(AreaId)) { return false; }
+        if (!Keys || !Id((*Keys)[0], AreaId) || !Id(Link, TEXT("objective_marker_id"), MarkerId)) { return false; }
         ObjectiveByArea.Add(AreaId, MarkerId);
-        ByMarker.Add(MarkerId, Link);
     }
-    const auto Geometry = MakeShared<FJsonObject>();
-    for (const auto& Value : *Markers)
-    {
-        const auto Marker = AsObject(Value);
-        FString Key, Role;
-        if (!Id(Marker, TEXT("objective_marker_id"), Key) || !Id(Marker, TEXT("objective_role"), Role)) { return false; }
-        const auto Link = ByMarker.FindRef(Key);
-        const auto LinkSource = Field(Link, TEXT("source_id"));
-        if (!Is(Link, TEXT("objective_role"), Role) || !LinkSource || LinkSource->Type != EJson::String) { return false; }
-        const auto Objective = Child(Objectives, *Key);
-        const auto Position = Child(Objective, TEXT("position"));
-        if (!Is(Objective, TEXT("entity_kind"), TEXT("objective")) || !Is(Objective, TEXT("objective_id"), Key) ||
-            !MatchesLayoutSource(Marker, Objective) ||
-            !Is(Objective, TEXT("objective_role"), Role) || !Is(Objective, TEXT("measurement_anchor"), TEXT("center")) ||
-            !Is(Marker, TEXT("measurement_anchor"), TEXT("center")) || !Dimension(Marker, TEXT("marker_diameter_mm"), 40) ||
-            !Dimension(Objective, TEXT("marker_diameter_inches"), 40.0 / 25.4)) { return false; }
-        for (const TCHAR* Axis : {TEXT("x_inches"), TEXT("y_inches"), TEXT("z_inches")})
-        {
-            double Coordinate;
-            if (!LayoutNumber(Position, Axis, Coordinate) || !Dimension(Marker, Axis, Coordinate)) { return false; }
-        }
-        Geometry->SetArrayField(Key, FArray{Field(Marker, TEXT("objective_role")), Field(Objective, TEXT("position")),
-            Field(Link, TEXT("terrain_area_ids")), Field(Marker, TEXT("source_id")), LinkSource});
-    }
-
     TArray<FLiveCoreTerrainArea> Bound;
     for (const auto& Value : *Areas)
     {
         const auto Area = AsObject(Value);
-        FString Key, Classification;
-        if (!Id(Area, TEXT("terrain_area_id"), Key) || !Id(Area, TEXT("classification"), Classification)) { return false; }
-        const auto Item = Child(BoardAreas, *Key);
         const auto Polygon = Field(Area, TEXT("footprint_polygon"));
-        if (!Is(Item, TEXT("entity_kind"), TEXT("terrain_area")) || !Is(Item, TEXT("terrain_area_id"), Key) ||
-            !MatchesLayoutSource(Area, Item) ||
-            !Is(Area, TEXT("source_layout_id"), TEXT("gw_event_companion_v1_take_and_hold_vs_purge_the_foe_layout_1")) ||
-            !Is(Area, TEXT("source_transform"), TEXT("explicit")) || !Is(Area, TEXT("symmetry_axis"), TEXT("none")) ||
-            !Is(Area, TEXT("local_transform"), TEXT("identity")) || !Is(Area, TEXT("terrain_feature_kind"), TEXT("terrain_layout_area")) ||
-            !Is(Item, TEXT("classification"), Classification) || !MatchesFootprint(Item, Polygon, true)) { return false; }
         auto& Row = Bound.AddDefaulted_GetRef();
-        Row.Id = Key;
-        Row.Classification = Classification;
-        Row.ObjectiveId = ObjectiveByArea.FindRef(Key);
-        if (!Id(Area, TEXT("logical_terrain_area_id"), Row.LogicalId) ||
-            !Is(Item, TEXT("logical_terrain_area_id"), Row.LogicalId) ||
+        if (!Polygon || Polygon->Type != EJson::Array ||
+            !Id(Area, TEXT("terrain_area_id"), Row.Id) || !Id(Area, TEXT("classification"), Row.Classification) ||
+            !Id(Area, TEXT("logical_terrain_area_id"), Row.LogicalId) ||
             !Id(Area, TEXT("footprint_template_id"), Row.TemplateId) ||
             !LayoutNumber(Area, TEXT("center_x_inches"), Row.CenterInches.X) ||
             !LayoutNumber(Area, TEXT("center_y_inches"), Row.CenterInches.Y) ||
             !LayoutNumber(Area, TEXT("rotation_degrees"), Row.RotationDegrees)) { return false; }
+        Row.ObjectiveId = ObjectiveByArea.FindRef(Row.Id);
         for (const auto& Vertex : Polygon->AsArray())
         {
             FVector2D Point;
@@ -422,48 +312,7 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
                 !LayoutNumber(AsObject(Vertex), TEXT("y_inches"), Point.Y)) { return false; }
             Row.PolygonInches.Add(Point);
         }
-        Geometry->SetArrayField(Key, FArray{Field(Area, TEXT("classification")), Polygon,
-            Field(Area, TEXT("logical_terrain_area_id")), Field(Area, TEXT("footprint_template_id")),
-            Field(Area, TEXT("center_x_inches")), Field(Area, TEXT("center_y_inches")), Field(Area, TEXT("rotation_degrees")),
-            Field(Area, TEXT("source_id"))});
     }
-    for (int32 Index = 0; Index < Features->Num(); ++Index)
-    {
-        const auto Feature = AsObject((*Features)[Index]);
-        FString Key, Classification, Kind;
-        if (!Id(Feature, TEXT("feature_id"), Key) || !Id(Feature, TEXT("classification"), Classification) ||
-            !Id(Feature, TEXT("feature_kind"), Kind) || !SameObject(Feature, AsObject((*StateFeatures)[Index]))) { return false; }
-        const auto Item = Child(Terrain, *Key);
-        const auto Display = Child(Feature, TEXT("display_geometry"));
-        const auto TemplateId = Field(Display, TEXT("display_template_id"));
-        const auto Polygon = Field(Display, TEXT("footprint_polygon"));
-        const auto Volumes = Field(Item, TEXT("volumes"));
-        const FArray* Parts = nullptr;
-        // This preset catalog uses the same polygon for rules and display.
-        if (!Is(Item, TEXT("entity_kind"), TEXT("terrain_feature")) || !Is(Item, TEXT("terrain_feature_id"), Key) ||
-            !Is(Item, TEXT("classification"), Classification) || !Is(Item, TEXT("terrain_feature_kind"), Kind) ||
-            !MatchesLayoutSource(Feature, Item) || !Is(Display, TEXT("schema_version"), TEXT("terrain-display-v1")) ||
-            !Is(Display, TEXT("coordinate_space"), TEXT("battlefield_inches")) || !Is(Display, TEXT("footprint_kind"), TEXT("polygon")) ||
-            !TemplateId || TemplateId->Type != EJson::String || !MatchesFootprint(Item, Polygon, false) ||
-            !MatchesFootprint(Item, Field(Feature, TEXT("rules_footprint_polygon")), false) ||
-            !Volumes || !Volumes->TryGetArray(Parts) || Parts->IsEmpty()) { return false; }
-        // Match the height reduction used by the normal board reader.
-        double Maximum = -1.0;
-        FValue Height;
-        for (const auto& Part : *Parts)
-        {
-            const auto Token = Field(AsObject(Part), TEXT("height_inches"));
-            double Extent;
-            if (!LayoutNumber(AsObject(Part), TEXT("height_inches"), Extent) || Extent < 0.0) { return false; }
-            if (Extent > Maximum) { Height = Token; Maximum = Extent; }
-        }
-        Geometry->SetArrayField(Key, FArray{Field(Feature, TEXT("classification")), Field(Feature, TEXT("feature_kind")),
-            Polygon, Height, Field(Feature, TEXT("source_id")), TemplateId});
-    }
-    // Canonical SHA-256 of the 6 marker, 16 area and 30 feature records,
-    // including their sources from Core 49.5.0 event_companion_layouts_2026_12.
-    if (!Size(Geometry, 52) || !Same(ProjectionHash(Geometry),
-        TEXT("540c3311411cc0bb3b706ecdfdb3af00974e8cc4571512e2920ca38bef0deca6"))) { return false; }
     Out = MoveTemp(Bound);
     return true;
 }
@@ -494,7 +343,6 @@ bool MissionSetup(const FObject& View, const FObject& Proposal, const FString& G
         Dimension(Bounds, TEXT("min_z_inches"), 0) && Dimension(Bounds, TEXT("max_x_inches"), 44) &&
         Dimension(Bounds, TEXT("max_y_inches"), 60) && Zones && Size(BoardZones, 2) &&
         LayoutGeometry(Mission, State, Child(Board, TEXT("authoritative")), Areas) &&
-        Zone(AsObject((*Zones)[0]), BoardZones, true) && Zone(AsObject((*Zones)[1]), BoardZones, false) &&
         Strings(Proposal, TEXT("deployment_zone_ids"), {AttackerZone}) &&
         SameObject(Single(Proposal, TEXT("legal_deployment_zones")), AsObject((*Zones)[0])) && FixedMissions(View, Mission);
 }

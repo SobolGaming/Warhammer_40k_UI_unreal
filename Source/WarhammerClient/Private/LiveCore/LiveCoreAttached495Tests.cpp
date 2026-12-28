@@ -365,103 +365,230 @@ void AddBoard(FString& Body)
         TEXT(R"(13.5,26.0 13.5,19.0 12.4,19.0 11.8,18.7 11.5,18.75 10.5,18.4 10.0,19.0 9.2,19.0 8.5,18.9 7.8,19.0 6.6,18.5
             5.5,19.0 2.0,19.0 2.0,26.0)"));
 
+    // Canonical decimal tokens from the public 49.5 Layout 1 preset.
+    // Bounds: centre X/Y and width/depth. Each part contains kind, ID,
+    // bottom centre X/Y/Z, width, depth, thickness or height, and rotation.
     const auto AddFeature = [&](const TCHAR* Suffix, const TCHAR* Classification, const TCHAR* Kind,
-        const TCHAR* Archetype, const TCHAR* Height, const TCHAR* Coordinates)
+        const TCHAR* Archetype, const TCHAR* Coordinates, const TCHAR* Bounds, const TCHAR* Parts)
     {
         const FString Id = FString(TEXT("@layout-terrain-area-")) + Suffix;
         const FString Polygon = Vertices(Coordinates, false);
-        // The December placement retains the source of its earlier reviewed terrain preset.
         const FString SourceId = FString::Printf(
             TEXT("@boardSource:terrain-feature-placement:terrain-area-%s:terrain-feature-preset-source:")
             TEXT("gw-11e-warhammer-event-companion-layouts-v1-3-2026-10:full-battlefield-layouts:terrain-archetype:%s:")
             TEXT("be19e97db9124271cae2dba2cdc8ef76992526b67c11505cf7c10c00435d36a7"), Suffix, Archetype);
+        TArray<FString> Box, Rows, Walls, Floors, Volumes;
+        FString(Bounds).ParseIntoArrayWS(Box);
+        FString(Parts).ParseIntoArrayWS(Rows);
+        if (Box.Num() != 4 || Rows.IsEmpty()) { return; }
+        for (const FString& Part : Rows)
+        {
+            TArray<FString> V;
+            Part.ParseIntoArray(V, TEXT(","));
+            if (V.Num() != 9) { return; }
+            const bool bFloor = V[0] == TEXT("floor");
+            (bFloor ? Floors : Walls).Add(FString::Printf(TEXT(R"({"%s_id":"%s","center_x_inches":%s,"center_y_inches":%s,
+                "bottom_z_inches":%s,"width_inches":%s,"depth_inches":%s,"rotation_degrees":%s,"%s":%s})"),
+                *V[0], *V[1], *V[2], *V[3], *V[4], *V[5], *V[6], *V[8],
+                bFloor ? TEXT("thickness_inches") : TEXT("height_inches"), *V[7]));
+            Volumes.Add(FString::Printf(TEXT(R"({"volume_kind":"%s","volume_id":"%s",
+                "bottom_center":{"x_inches":%s,"y_inches":%s,"z_inches":%s},"width_inches":%s,
+                "depth_inches":%s,"rotation_degrees":%s,"height_inches":%s})"),
+                *V[0], *V[1], *V[2], *V[3], *V[4], *V[5], *V[6], *V[8], *V[7]));
+        }
         Features.Add(FString::Printf(TEXT(R"({"feature_id":"%s","classification":"%s","feature_kind":"%s",
-            "source_id":"%s","rules_footprint_polygon":[%s],"display_geometry":{"schema_version":"terrain-display-v1",
-                "coordinate_space":"battlefield_inches","display_template_id":"event-companion-exact-%s",
-                "footprint_kind":"polygon","footprint_polygon":[%s]}})"),
-            *Id, Classification, Kind, *SourceId, *Polygon, Archetype, *Polygon));
+            "footprint_center_x_inches":%s,"footprint_center_y_inches":%s,"footprint_width_inches":%s,"footprint_depth_inches":%s,
+            "walls":[%s],"floors":[%s],"source_id":"%s","rules_footprint_polygon":[%s],
+            "display_geometry":{"schema_version":"terrain-display-v1","coordinate_space":"battlefield_inches",
+                "display_template_id":"event-companion-exact-%s","footprint_kind":"polygon","footprint_polygon":[%s]}})"),
+            *Id, Classification, Kind, *Box[0], *Box[1], *Box[2], *Box[3], *FString::Join(Walls, TEXT(",")),
+            *FString::Join(Floors, TEXT(",")), *SourceId, *Polygon, Archetype, *Polygon));
         FeaturesById.Add(FString::Printf(TEXT(R"("%s":{"entity_kind":"terrain_feature","terrain_feature_id":"%s","source_id":"%s",
             "classification":"%s","terrain_feature_kind":"%s","footprint":{@polygon,"vertices":[%s]},
-            "volumes":[{"height_inches":%s}]})"), *Id, *Id, *SourceId, Classification, Kind, *Polygon, Height));
+            "volumes":[%s]})"), *Id, *Id, *SourceId, Classification, Kind, *Polygon, *FString::Join(Volumes, TEXT(","))));
     };
     const TCHAR* Ruins = TEXT("ruins");
     const TCHAR* Debris = TEXT("battlefield_debris_and_statuary");
-    AddFeature(TEXT("01-component-01"), TEXT("dense"), Ruins, TEXT("ruins-ef"), TEXT("3.0"),
-        TEXT(R"(30.85,34.4 36.85,34.4 36.85,38.9 30.85,38.9)"));
-    AddFeature(TEXT("01-component-02"), TEXT("dense"), Ruins, TEXT("ruins-gh"), TEXT("3.0"),
-        TEXT(R"(41.6,40.55 38.6,40.55 38.6,34.55 41.6,34.55)"));
-    AddFeature(TEXT("02-component-01"), TEXT("light"), Debris, TEXT("light-long-barricade"), TEXT("2.0"),
-        TEXT(R"(4.7,33.45 9.5,33.45 9.5,34.45 4.7,34.45)"));
-    AddFeature(TEXT("03-component-01"), TEXT("light"), Debris, TEXT("light-corner-ef"), TEXT("2.0"),
-        TEXT(R"(8.375,46.425 8.375,48.275 7.7275,48.275 7.7275,47.0725 5.425,47.0725 5.425,46.425)"));
-    AddFeature(TEXT("03-component-02"), TEXT("dense"), Ruins, TEXT("ruins-cd"), TEXT("3.0"),
-        TEXT(R"(16.25,46.45 16.25,52.45 13.25,52.45 13.25,46.45)"));
-    AddFeature(TEXT("04-component-01"), TEXT("dense"), Debris, TEXT("dense-downed-hovercraft"), TEXT("3.5"),
-        TEXT(R"(12.4,35.875 12.4,40.125 11.0,40.125 11.0,35.875)"));
-    AddFeature(TEXT("04-component-02"), TEXT("dense"), Debris, TEXT("dense-tall-crates"), TEXT("3.5"),
-        TEXT(R"(11.15,39.35 9.65,39.35 9.65,36.65 11.15,36.65)"));
-    AddFeature(TEXT("05-component-01"), TEXT("dense"), Debris, TEXT("dense-long-pipes"), TEXT("3.5"),
-        TEXT(R"(34.715832877152,46.283177480285 39.940070928302,49.233997160462 39.104005352252,50.714197941621
-            33.879767301102,47.763378261444)"));
-    AddFeature(TEXT("06-component-01"), TEXT("light"), Debris, TEXT("light-corner-cd"), TEXT("2.0"),
-        TEXT(R"(27.855818600511,50.68376413922 29.012706841695,48.812505312277 29.399717189994,49.051770834886
-            28.482094471419,50.536019313529 29.200827975403,50.980369569802 28.961562452795,51.367379918101)"));
-    AddFeature(TEXT("06-component-02"), TEXT("light"), Debris, TEXT("light-corner-gh"), TEXT("2.0"),
-        TEXT(R"(30.281734722766,46.569696083416 32.748394085553,48.094685128613 32.536736123246,48.437040436724
-            30.412432068569,47.123709353835 30.019352995712,47.759512068898 29.676997687601,47.54785410659)"));
-    AddFeature(TEXT("07-component-01"), TEXT("light"), Debris, TEXT("light-corner-ab"), TEXT("2.0"),
-        TEXT(R"(26.227457836741,37.896259401279 24.60260216396,37.609302884311 24.703036944898,37.040603398837
-            25.759193132206,37.227125134866 25.954410520265,36.121730896868 26.523110005738,36.222165677807)"));
-    AddFeature(TEXT("07-component-02"), TEXT("dense"), Ruins, TEXT("ruins-ab"), TEXT("3.0"),
-        TEXT(R"(15.547509189039,35.870192783037 16.065558187104,31.903881494748 20.527658386429,32.486686617571
-            20.009609388363,36.45299790586)"));
-    AddFeature(TEXT("08-component-01"), TEXT("dense"), Debris, TEXT("dense-industrial-crates"), TEXT("3.5"),
-        TEXT(R"(23.638441483158,43.472690103977 20.188473349405,43.457861884666 20.196854516842,41.507879896023
-            23.646822650595,41.522708115334)"));
-    AddFeature(TEXT("08-component-02"), TEXT("light"), Debris, TEXT("light-end-barricade"), TEXT("2.0"),
-        TEXT(R"(26.952604564347,43.306642787649 23.452636892424,43.291599666609 23.458009435653,42.041611212351
-            26.957977107576,42.056654333391)"));
-    AddFeature(TEXT("08-component-03"), TEXT("light"), Debris, TEXT("light-end-barricade"), TEXT("2.0"),
-        TEXT(R"(20.659368564347,43.293118787649 17.159400892424,43.278075666609 17.164773435653,42.028087212351
-            20.664741107576,42.043130333391)"));
-    AddFeature(TEXT("09-component-01"), TEXT("dense"), Debris, TEXT("dense-industrial-crates"), TEXT("3.5"),
-        TEXT(R"(23.698067483158,18.032274103977 20.248099349405,18.017445884666 20.256480516842,16.067463896023
-            23.706448650595,16.082292115334)"));
-    AddFeature(TEXT("09-component-02"), TEXT("light"), Debris, TEXT("light-end-barricade"), TEXT("2.0"),
-        TEXT(R"(20.683563564347,17.887981787649 17.183595892424,17.872938666609 17.188968435653,16.622950212351
-            20.688936107576,16.637993333391)"));
-    AddFeature(TEXT("09-component-03"), TEXT("light"), Debris, TEXT("light-end-barricade"), TEXT("2.0"),
-        TEXT(R"(26.976799564347,17.901505787649 23.476831892424,17.886462666609 23.482204435653,16.636474212351
-            26.982172107576,16.651517333391)"));
-    AddFeature(TEXT("10-component-01"), TEXT("light"), Debris, TEXT("light-corner-ab"), TEXT("2.0"),
-        TEXT(R"(17.717905497372,22.04410176344 19.34276118017,22.331058223689 19.242326419083,22.899757712669
-            18.186170225264,22.713236013506 17.990952875792,23.818630258319 17.422253386812,23.718195497232)"));
-    AddFeature(TEXT("10-component-02"), TEXT("dense"), Ruins, TEXT("ruins-ab"), TEXT("3.0"),
-        TEXT(R"(28.435947221871,24.172601717563 27.883448713559,28.13426114239 23.42658186063,27.51270032054
-            23.979080368942,23.551040895713)"));
-    AddFeature(TEXT("11-component-01"), TEXT("light"), Debris, TEXT("light-corner-cd"), TEXT("2.0"),
-        TEXT(R"(16.144181399489,9.31623586078 14.987293158305,11.187494687723 14.600282810006,10.948229165114
-            15.517905528581,9.463980686471 14.799172024597,9.019630430198 15.038437547205,8.632620081899)"));
-    AddFeature(TEXT("11-component-02"), TEXT("light"), Debris, TEXT("light-corner-gh"), TEXT("2.0"),
-        TEXT(R"(13.718265277234,13.430303916584 11.251605914447,11.905314871387 11.463263876754,11.562959563276
-            13.587567931431,12.876290646165 13.980647004288,12.240487931102 14.323002312399,12.45214589341)"));
-    AddFeature(TEXT("12-component-01"), TEXT("dense"), Debris, TEXT("dense-long-pipes"), TEXT("3.5"),
-        TEXT(R"(9.284167122848,13.716822519715 4.059929071698,10.766002839538 4.895994647748,9.285802058379
-            10.120232698898,12.236621738556)"));
-    AddFeature(TEXT("13-component-01"), TEXT("dense"), Debris, TEXT("dense-downed-hovercraft"), TEXT("3.5"),
-        TEXT(R"(31.6,24.125 31.6,19.875 33.0,19.875 33.0,24.125)"));
-    AddFeature(TEXT("13-component-02"), TEXT("dense"), Debris, TEXT("dense-tall-crates"), TEXT("3.5"),
-        TEXT(R"(32.85,20.65 34.35,20.65 34.35,23.35 32.85,23.35)"));
-    AddFeature(TEXT("14-component-01"), TEXT("light"), Debris, TEXT("light-corner-ef"), TEXT("2.0"),
-        TEXT(R"(35.625,13.575 35.625,11.725 36.2725,11.725 36.2725,12.9275 38.575,12.9275 38.575,13.575)"));
-    AddFeature(TEXT("14-component-02"), TEXT("dense"), Ruins, TEXT("ruins-cd"), TEXT("3.0"),
-        TEXT(R"(27.75,13.55 27.75,7.55 30.75,7.55 30.75,13.55)"));
-    AddFeature(TEXT("15-component-01"), TEXT("light"), Debris, TEXT("light-long-barricade"), TEXT("2.0"),
-        TEXT(R"(39.3,26.55 34.5,26.55 34.5,25.55 39.3,25.55)"));
-    AddFeature(TEXT("16-component-01"), TEXT("dense"), Ruins, TEXT("ruins-ef"), TEXT("3.0"),
-        TEXT(R"(13.2,25.6 7.2,25.6 7.2,21.1 13.2,21.1)"));
-    AddFeature(TEXT("16-component-02"), TEXT("dense"), Ruins, TEXT("ruins-gh"), TEXT("3.0"),
-        TEXT(R"(2.35,19.45 5.35,19.45 5.35,25.45 2.35,25.45)"));
+    AddFeature(TEXT("01-component-01"), TEXT("dense"), Ruins, TEXT("ruins-ef"),
+        TEXT(R"(30.85,34.4 36.85,34.4 36.85,38.9 30.85,38.9)"),
+        TEXT("33.85 36.65 6.0 4.5"),
+        TEXT(R"(floor,first-floor,32.62,36.17,3.0,3.5,3.5,0.12,0.0
+            floor,ground-floor,32.62,36.17,0.0,3.5,3.5,0.12,0.0
+            floor,second-floor,32.62,36.17,6.0,3.5,3.5,0.12,0.0
+            wall,first-long-solid-wall,33.85,34.47,3.0,5.98,0.12,3.0,0.0
+            wall,first-short-solid-wall,30.92,36.65,3.0,4.48,0.12,3.0,90.0
+            wall,ground-long-solid-wall,33.85,34.47,0.0,5.98,0.12,3.0,0.0
+            wall,ground-short-solid-wall,30.92,36.65,0.0,4.48,0.12,3.0,90.0
+            wall,second-long-solid-wall,33.85,34.47,6.0,5.98,0.12,2.0,0.0
+            wall,second-short-solid-wall,30.92,36.65,6.0,4.48,0.12,2.0,90.0)"));
+    AddFeature(TEXT("01-component-02"), TEXT("dense"), Ruins, TEXT("ruins-gh"),
+        TEXT(R"(41.6,40.55 38.6,40.55 38.6,34.55 41.6,34.55)"),
+        TEXT("40.1 37.55 3.0 6.0"),
+        TEXT(R"(floor,first-floor,40.1,38.78,3.0,2.96,3.5,0.12,180.0
+            floor,ground-floor,40.1,38.78,0.0,2.96,3.5,0.12,180.0
+            wall,first-long-solid-wall,40.1,40.48,3.0,2.98,0.12,2.0,180.0
+            wall,first-short-solid-wall,41.53,37.55,3.0,5.98,0.12,2.0,270.0
+            wall,ground-long-solid-wall,40.1,40.48,0.0,2.98,0.12,3.0,180.0
+            wall,ground-short-solid-wall,41.53,37.55,0.0,5.98,0.12,3.0,270.0)"));
+    AddFeature(TEXT("02-component-01"), TEXT("light"), Debris, TEXT("light-long-barricade"),
+        TEXT(R"(4.7,33.45 9.5,33.45 9.5,34.45 4.7,34.45)"),
+        TEXT("7.1 33.95 4.8 1.0"),
+        TEXT(R"(wall,solid-body,7.1,33.95,0.0,4.78,0.98,2.0,0.0)"));
+    AddFeature(TEXT("03-component-01"), TEXT("light"), Debris, TEXT("light-corner-ef"),
+        TEXT(R"(8.375,46.425 8.375,48.275 7.7275,48.275 7.7275,47.0725 5.425,47.0725 5.425,46.425)"),
+        TEXT("6.9 47.349999999999994 2.95 1.8500000000000014"),
+        TEXT(R"(wall,long-solid-arm,8.05125,47.35,0.0,1.83,0.6275,2.0,90.0
+            wall,short-solid-arm,6.9,46.74875,0.0,2.93,0.6275,2.0,180.0)"));
+    AddFeature(TEXT("03-component-02"), TEXT("dense"), Ruins, TEXT("ruins-cd"),
+        TEXT(R"(16.25,46.45 16.25,52.45 13.25,52.45 13.25,46.45)"),
+        TEXT("14.75 49.45 3.0 6.0"),
+        TEXT(R"(floor,first-floor,14.75,48.22,3.0,3.5,2.96,0.12,90.0
+            floor,ground-floor,14.75,48.22,0.0,3.5,2.96,0.12,90.0
+            wall,first-long-solid-wall,16.18,49.45,3.0,5.98,0.12,2.0,90.0
+            wall,first-short-solid-wall,14.75,46.52,3.0,2.98,0.12,2.0,180.0
+            wall,ground-long-solid-wall,16.18,49.45,0.0,5.98,0.12,3.0,90.0
+            wall,ground-short-solid-wall,14.75,46.52,0.0,2.98,0.12,3.0,180.0)"));
+    AddFeature(TEXT("04-component-01"), TEXT("dense"), Debris, TEXT("dense-downed-hovercraft"),
+        TEXT(R"(12.4,35.875 12.4,40.125 11.0,40.125 11.0,35.875)"),
+        TEXT("11.7 38.0 1.4000000000000004 4.25"),
+        TEXT(R"(wall,solid-body,11.7,38.0,0.0,4.23,1.38,3.5,90.0)"));
+    AddFeature(TEXT("04-component-02"), TEXT("dense"), Debris, TEXT("dense-tall-crates"),
+        TEXT(R"(11.15,39.35 9.65,39.35 9.65,36.65 11.15,36.65)"),
+        TEXT("10.4 38.0 1.5 2.700000000000003"),
+        TEXT(R"(wall,solid-body,10.4,38.0,0.0,1.48,2.68,3.5,180.0)"));
+    AddFeature(TEXT("05-component-01"), TEXT("dense"), Debris, TEXT("dense-long-pipes"),
+        TEXT(R"(34.715832877152,46.283177480285 39.940070928302,49.233997160462 39.104005352252,50.714197941621 33.879767301102,47.763378261444)"),
+        TEXT("36.909919114702 48.498687710953 6.0603036272 4.431020461336004"),
+        TEXT(R"(wall,solid-body,36.909919114702,48.498687710953,0.0,5.98,1.68,3.5,29.459175)"));
+    AddFeature(TEXT("06-component-01"), TEXT("light"), Debris, TEXT("light-corner-cd"),
+        TEXT(R"(27.855818600511,50.68376413922 29.012706841695,48.812505312277 29.399717189994,49.051770834886 28.482094471419,50.536019313529 29.200827975403,50.980369569802 28.961562452795,51.367379918101)"),
+        TEXT("28.6277678952525 50.089942615189 1.5438985894829997 2.554874605824004"),
+        TEXT(R"(wall,long-solid-arm,28.627767895253,49.867767487053,0.0,2.18,0.43499999999999994,2.0,301.726041
+            wall,short-solid-arm,28.528323287957,50.832066854511,0.0,1.28,0.43499999999999994,2.0,31.72604100000001)"));
+    AddFeature(TEXT("06-component-02"), TEXT("light"), Debris, TEXT("light-corner-gh"),
+        TEXT(R"(30.281734722766,46.569696083416 32.748394085553,48.094685128613 32.536736123246,48.437040436724 30.412432068569,47.123709353835 30.019352995712,47.759512068898 29.676997687601,47.54785410659)"),
+        TEXT("31.212695886577002 47.50336826007 3.071396397952004 1.867344353307999"),
+        TEXT(R"(wall,long-solid-arm,31.409235423006,47.50336826007,0.0,2.88,0.38249999999999995,2.0,31.72604100000001
+            wall,short-solid-arm,30.150543859239,47.164604076157,0.0,1.13,0.38249999999999995,2.0,121.72604100000001)"));
+    AddFeature(TEXT("07-component-01"), TEXT("light"), Debris, TEXT("light-corner-ab"),
+        TEXT(R"(26.227457836741,37.896259401279 24.60260216396,37.609302884311 24.703036944898,37.040603398837 25.759193132206,37.227125134866 25.954410520265,36.121730896868 26.523110005738,36.222165677807)"),
+        TEXT("25.562856084849003 37.0089951490735 1.9205078417780008 1.774528504411002"),
+        TEXT(R"(wall,long-solid-arm,25.46524739082,37.468431400058,0.0,1.63,0.5574999999999999,2.0,190.01541
+            wall,short-solid-arm,26.090934178503,37.008995149073,0.0,1.68,0.5574999999999999,2.0,280.01541)"));
+    AddFeature(TEXT("07-component-02"), TEXT("dense"), Ruins, TEXT("ruins-ab"),
+        TEXT(R"(15.547509189039,35.870192783037 16.065558187104,31.903881494748 20.527658386429,32.486686617571 20.009609388363,36.45299790586)"),
+        TEXT("18.037583787734 34.178439700304 4.98014919739 4.549116411112003"),
+        TEXT(R"(floor,first-floor,17.53183861575,34.344336719613,3.0,3.5,3.5,0.12,277.44140799999997
+            floor,ground-floor,17.53183861575,34.344336719613,0.0,3.5,3.5,0.12,277.44140799999997
+            floor,second-floor,17.53183861575,34.344336719613,6.0,3.5,3.5,0.12,277.44140799999997
+            wall,first-long-solid-wall,15.875944135617,33.896102996359,3.0,3.98,0.12,3.0,277.44140799999997
+            wall,first-short-solid-wall,17.787625146168,36.092184896903,3.0,4.48,0.12,3.0,7.441407999999967
+            wall,ground-long-solid-wall,15.875944135617,33.896102996359,0.0,3.98,0.12,3.0,277.44140799999997
+            wall,ground-short-solid-wall,17.787625146168,36.092184896903,0.0,4.48,0.12,3.0,7.441407999999967
+            wall,second-long-solid-wall,15.875944135617,33.896102996359,6.0,3.98,0.12,2.0,277.44140799999997
+            wall,second-short-solid-wall,17.787625146168,36.092184896903,6.0,4.48,0.12,2.0,7.441407999999967)"));
+    AddFeature(TEXT("08-component-01"), TEXT("dense"), Debris, TEXT("dense-industrial-crates"),
+        TEXT(R"(23.638441483158,43.472690103977 20.188473349405,43.457861884666 20.196854516842,41.507879896023 23.646822650595,41.522708115334)"),
+        TEXT("21.917648 42.490285 3.4583493011899975 1.9648102079540024"),
+        TEXT(R"(wall,solid-body,21.917648,42.490285,0.0,3.43,1.93,3.5,180.24626)"));
+    AddFeature(TEXT("08-component-02"), TEXT("light"), Debris, TEXT("light-end-barricade"),
+        TEXT(R"(26.952604564347,43.306642787649 23.452636892424,43.291599666609 23.458009435653,42.041611212351 26.957977107576,42.056654333391)"),
+        TEXT("25.205306999999998 42.674127 3.5053402151519997 1.2650315752979964"),
+        TEXT(R"(wall,solid-body,25.205307,42.674127,0.0,3.48,1.23,2.0,180.24626)"));
+    AddFeature(TEXT("08-component-03"), TEXT("light"), Debris, TEXT("light-end-barricade"),
+        TEXT(R"(20.659368564347,43.293118787649 17.159400892424,43.278075666609 17.164773435653,42.028087212351 20.664741107576,42.043130333391)"),
+        TEXT("18.912070999999997 42.660602999999995 3.5053402151519997 1.2650315752980035"),
+        TEXT(R"(wall,solid-body,18.912071,42.660603,0.0,3.48,1.23,2.0,180.24626)"));
+    AddFeature(TEXT("09-component-01"), TEXT("dense"), Debris, TEXT("dense-industrial-crates"),
+        TEXT(R"(23.698067483158,18.032274103977 20.248099349405,18.017445884666 20.256480516842,16.067463896023 23.706448650595,16.082292115334)"),
+        TEXT("21.977274 17.049869 3.458349301190001 1.9648102079539989"),
+        TEXT(R"(wall,solid-body,21.977274,17.049869,0.0,3.43,1.93,3.5,180.24626)"));
+    AddFeature(TEXT("09-component-02"), TEXT("light"), Debris, TEXT("light-end-barricade"),
+        TEXT(R"(20.683563564347,17.887981787649 17.183595892424,17.872938666609 17.188968435653,16.622950212351 20.688936107576,16.637993333391)"),
+        TEXT("18.936266000000003 17.255466 3.5053402151519997 1.265031575298"),
+        TEXT(R"(wall,solid-body,18.936266,17.255466,0.0,3.48,1.23,2.0,180.24626)"));
+    AddFeature(TEXT("09-component-03"), TEXT("light"), Debris, TEXT("light-end-barricade"),
+        TEXT(R"(26.976799564347,17.901505787649 23.476831892424,17.886462666609 23.482204435653,16.636474212351 26.982172107576,16.651517333391)"),
+        TEXT("25.229502 17.268990000000002 3.5053402151520032 1.265031575298"),
+        TEXT(R"(wall,solid-body,25.229502,17.26899,0.0,3.48,1.23,2.0,180.24626)"));
+    AddFeature(TEXT("10-component-01"), TEXT("light"), Debris, TEXT("light-corner-ab"),
+        TEXT(R"(17.717905497372,22.04410176344 19.34276118017,22.331058223689 19.242326419083,22.899757712669 18.186170225264,22.713236013506 17.990952875792,23.818630258319 17.422253386812,23.718195497232)"),
+        TEXT("18.382507283491 22.9313660108795 1.9205077933580021 1.774528494879"),
+        TEXT(R"(wall,long-solid-arm,18.480115958228,22.471929738054,0.0,1.63,0.5574999999999999,2.0,10.01540799999998
+            wall,short-solid-arm,17.854429186582,22.93136601088,0.0,1.68,0.5574999999999999,2.0,100.01540799999998)"));
+    AddFeature(TEXT("10-component-02"), TEXT("dense"), Ruins, TEXT("ruins-ab"),
+        TEXT(R"(28.435947221871,24.172601717563 27.883448713559,28.13426114239 23.42658186063,27.51270032054 23.979080368942,23.551040895713)"),
+        TEXT("25.9312645412505 25.8426510190515 5.009365361240999 4.583220246676998"),
+        TEXT(R"(floor,first-floor,26.438432336458,25.681155423121,3.0,3.5,3.5,0.12,97.93934100000001
+            floor,ground-floor,26.438432336458,25.681155423121,0.0,3.5,3.5,0.12,97.93934100000001
+            floor,second-floor,26.438432336458,25.681155423121,6.0,3.5,3.5,0.12,97.93934100000001
+            wall,first-long-solid-wall,28.090368927781,26.143762706081,3.0,3.98,0.12,3.0,97.93934100000001
+            wall,first-short-solid-wall,26.19784507151,23.931150346573,3.0,4.48,0.12,3.0,187.939341
+            wall,ground-long-solid-wall,28.090368927781,26.143762706081,0.0,3.98,0.12,3.0,97.93934100000001
+            wall,ground-short-solid-wall,26.19784507151,23.931150346573,0.0,4.48,0.12,3.0,187.939341
+            wall,second-long-solid-wall,28.090368927781,26.143762706081,6.0,3.98,0.12,2.0,97.93934100000001
+            wall,second-short-solid-wall,26.19784507151,23.931150346573,6.0,4.48,0.12,2.0,187.939341)"));
+    AddFeature(TEXT("11-component-01"), TEXT("light"), Debris, TEXT("light-corner-cd"),
+        TEXT(R"(16.144181399489,9.31623586078 14.987293158305,11.187494687723 14.600282810006,10.948229165114 15.517905528581,9.463980686471 14.799172024597,9.019630430198 15.038437547205,8.632620081899)"),
+        TEXT("15.3722321047475 9.910057384811001 1.5438985894829997 2.554874605823999"),
+        TEXT(R"(wall,long-solid-arm,15.372232104747,10.132232512947,0.0,2.18,0.43499999999999994,2.0,121.726041
+            wall,short-solid-arm,15.471676712043,9.167933145489,0.0,1.28,0.43499999999999994,2.0,211.726041)"));
+    AddFeature(TEXT("11-component-02"), TEXT("light"), Debris, TEXT("light-corner-gh"),
+        TEXT(R"(13.718265277234,13.430303916584 11.251605914447,11.905314871387 11.463263876754,11.562959563276 13.587567931431,12.876290646165 13.980647004288,12.240487931102 14.323002312399,12.45214589341)"),
+        TEXT("12.787304113423 12.496631739929999 3.0713963979520003 1.8673443533080007"),
+        TEXT(R"(wall,long-solid-arm,12.590764576994,12.49663173993,0.0,2.88,0.38249999999999995,2.0,211.726041
+            wall,short-solid-arm,13.849456140761,12.835395923843,0.0,1.13,0.38249999999999995,2.0,301.726041)"));
+    AddFeature(TEXT("12-component-01"), TEXT("dense"), Debris, TEXT("dense-long-pipes"),
+        TEXT(R"(9.284167122848,13.716822519715 4.059929071698,10.766002839538 4.895994647748,9.285802058379 10.120232698898,12.236621738556)"),
+        TEXT("7.090080885298001 11.501312289047 6.060303627200001 4.431020461336001"),
+        TEXT(R"(wall,solid-body,7.090080885298,11.501312289047,0.0,5.98,1.68,3.5,209.459175)"));
+    AddFeature(TEXT("13-component-01"), TEXT("dense"), Debris, TEXT("dense-downed-hovercraft"),
+        TEXT(R"(31.6,24.125 31.6,19.875 33.0,19.875 33.0,24.125)"),
+        TEXT("32.3 22.0 1.3999999999999986 4.25"),
+        TEXT(R"(wall,solid-body,32.3,22.0,0.0,4.23,1.38,3.5,270.0)"));
+    AddFeature(TEXT("13-component-02"), TEXT("dense"), Debris, TEXT("dense-tall-crates"),
+        TEXT(R"(32.85,20.65 34.35,20.65 34.35,23.35 32.85,23.35)"),
+        TEXT("33.6 22.0 1.5 2.700000000000003"),
+        TEXT(R"(wall,solid-body,33.6,22.0,0.0,1.48,2.68,3.5,0.0)"));
+    AddFeature(TEXT("14-component-01"), TEXT("light"), Debris, TEXT("light-corner-ef"),
+        TEXT(R"(35.625,13.575 35.625,11.725 36.2725,11.725 36.2725,12.9275 38.575,12.9275 38.575,13.575)"),
+        TEXT("37.1 12.649999999999999 2.950000000000003 1.8499999999999996"),
+        TEXT(R"(wall,long-solid-arm,35.94875,12.65,0.0,1.83,0.6275,2.0,270.0
+            wall,short-solid-arm,37.1,13.25125,0.0,2.93,0.6275,2.0,0.0)"));
+    AddFeature(TEXT("14-component-02"), TEXT("dense"), Ruins, TEXT("ruins-cd"),
+        TEXT(R"(27.75,13.55 27.75,7.55 30.75,7.55 30.75,13.55)"),
+        TEXT("29.25 10.55 3.0 6.000000000000001"),
+        TEXT(R"(floor,first-floor,29.25,11.78,3.0,3.5,2.96,0.12,270.0
+            floor,ground-floor,29.25,11.78,0.0,3.5,2.96,0.12,270.0
+            wall,first-long-solid-wall,27.82,10.55,3.0,5.98,0.12,2.0,270.0
+            wall,first-short-solid-wall,29.25,13.48,3.0,2.98,0.12,2.0,0.0
+            wall,ground-long-solid-wall,27.82,10.55,0.0,5.98,0.12,3.0,270.0
+            wall,ground-short-solid-wall,29.25,13.48,0.0,2.98,0.12,3.0,0.0)"));
+    AddFeature(TEXT("15-component-01"), TEXT("light"), Debris, TEXT("light-long-barricade"),
+        TEXT(R"(39.3,26.55 34.5,26.55 34.5,25.55 39.3,25.55)"),
+        TEXT("36.9 26.05 4.799999999999997 1.0"),
+        TEXT(R"(wall,solid-body,36.9,26.05,0.0,4.78,0.98,2.0,180.0)"));
+    AddFeature(TEXT("16-component-01"), TEXT("dense"), Ruins, TEXT("ruins-ef"),
+        TEXT(R"(13.2,25.6 7.2,25.6 7.2,21.1 13.2,21.1)"),
+        TEXT("10.2 23.35 5.999999999999999 4.5"),
+        TEXT(R"(floor,first-floor,11.43,23.83,3.0,3.5,3.5,0.12,180.0
+            floor,ground-floor,11.43,23.83,0.0,3.5,3.5,0.12,180.0
+            floor,second-floor,11.43,23.83,6.0,3.5,3.5,0.12,180.0
+            wall,first-long-solid-wall,10.2,25.53,3.0,5.98,0.12,3.0,180.0
+            wall,first-short-solid-wall,13.13,23.35,3.0,4.48,0.12,3.0,270.0
+            wall,ground-long-solid-wall,10.2,25.53,0.0,5.98,0.12,3.0,180.0
+            wall,ground-short-solid-wall,13.13,23.35,0.0,4.48,0.12,3.0,270.0
+            wall,second-long-solid-wall,10.2,25.53,6.0,5.98,0.12,2.0,180.0
+            wall,second-short-solid-wall,13.13,23.35,6.0,4.48,0.12,2.0,270.0)"));
+    AddFeature(TEXT("16-component-02"), TEXT("dense"), Ruins, TEXT("ruins-gh"),
+        TEXT(R"(2.35,19.45 5.35,19.45 5.35,25.45 2.35,25.45)"),
+        TEXT("3.8499999999999996 22.45 2.9999999999999996 6.0"),
+        TEXT(R"(floor,first-floor,3.85,21.22,3.0,2.96,3.5,0.12,0.0
+            floor,ground-floor,3.85,21.22,0.0,2.96,3.5,0.12,0.0
+            wall,first-long-solid-wall,3.85,19.52,3.0,2.98,0.12,2.0,0.0
+            wall,first-short-solid-wall,2.42,22.45,3.0,5.98,0.12,2.0,90.0
+            wall,ground-long-solid-wall,3.85,19.52,0.0,2.98,0.12,3.0,0.0
+            wall,ground-short-solid-wall,2.42,22.45,0.0,5.98,0.12,3.0,90.0)"));
 
     const FString State = FString::Printf(TEXT(R"("terrain_features":[%s])"), *FString::Join(Features, TEXT(",")));
     Body.ReplaceInline(TEXT("@missionBoard"), *FString::Printf(TEXT(R"("objective_markers":[%s],"objective_terrain_areas":[%s],"terrain_areas":[%s],%s)"),
@@ -512,11 +639,11 @@ FString Projection(bool bViewerB, bool bGuardFirst = false)
                 "bounds":{"min_x_inches":0,"max_x_inches":44,"min_y_inches":0,"max_y_inches":60,"min_z_inches":0},
                 "authoritative":{@authorityBoard,"battlefield_regions_by_id":{@regionMap},"models_by_id":{@models},"deployment_zones_by_id":{
                     "@layout-attacker":{"entity_kind":"deployment_zone","deployment_zone_id":"@layout-attacker","owner_player_id":"player-a",
-                        "shape":{"polygons":[[{"x_inches":0,"y_inches":42},{"x_inches":44,"y_inches":42},
-                            {"x_inches":44,"y_inches":60},{"x_inches":0,"y_inches":60}]],"circle_cutouts":[],"polygon_cutouts":[]}},
+                        "shape":{"polygons":[[{"x_inches":0.0,"y_inches":42.0}, {"x_inches":44.0,"y_inches":42.0},
+                            {"x_inches":44.0,"y_inches":60.0}, {"x_inches":0.0,"y_inches":60.0}]],"circle_cutouts":[],"polygon_cutouts":[]}},
                     "@layout-defender":{"entity_kind":"deployment_zone","deployment_zone_id":"@layout-defender","owner_player_id":"player-b",
-                        "shape":{"polygons":[[{"x_inches":0,"y_inches":0},{"x_inches":44,"y_inches":0},
-                            {"x_inches":44,"y_inches":18},{"x_inches":0,"y_inches":18}]],"circle_cutouts":[],"polygon_cutouts":[]}}}},
+                        "shape":{"polygons":[[{"x_inches":0.0,"y_inches":0.0}, {"x_inches":44.0,"y_inches":0.0},
+                            {"x_inches":44.0,"y_inches":18.0}, {"x_inches":0.0,"y_inches":18.0}]],"circle_cutouts":[],"polygon_cutouts":[]}}}},
                 "interaction":{"request_id":"view-request-@request","selected_or_acting_entity_ids":["@group"],
                     "legal_candidate_refs":[],"measurement_overlays":[],"path_overlays":[]}},
             "pending_proposal":@proposal,"pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
@@ -544,13 +671,13 @@ FString Projection(bool bViewerB, bool bGuardFirst = false)
     Body.ReplaceInline(TEXT("@schema"), TEXT("proposal-payload.schema.json#/$defs/deployment_placement"));
     Body.ReplaceInline(TEXT("@mission"), TEXT(R"({@map,@missionBoard,"battlefield_regions":[@regionList],"source_version":"1.4","battlefield_layout_id":"@layout",
         "attacker_player_id":"player-a","attacker_battlefield_edge":"north","defender_player_id":"player-b","defender_battlefield_edge":"south",
-        "mission_pool_entry_id":"mission-@layout","battlefield_width_inches":44,"battlefield_depth_inches":60,
+        "mission_pool_entry_id":"mission-@layout","battlefield_width_inches":44.0,"battlefield_depth_inches":60.0,
         "primary_mission_assignments":[{"player_id":"player-a","force_disposition_id":"take-and-hold","primary_mission_id":"primary-immovable-object"},
             {"player_id":"player-b","force_disposition_id":"purge-the-foe","primary_mission_id":"primary-unstoppable-force"}],
         "deployment_zones":[@upper,{"player_id":"player-b","deployment_zone_id":"@layout-defender",
-            "shape":{"polygons":[{"vertices":[{"x":0,"y":0},{"x":44,"y":0},{"x":44,"y":18},{"x":0,"y":18}]}],"cutouts":[]}}]})"));
+            "shape":{"polygons":[{"vertices":[{"x":0.0,"y":0.0},{"x":44.0,"y":0.0},{"x":44.0,"y":18.0},{"x":0.0,"y":18.0}]}],"cutouts":[]}}]})"));
     Body.ReplaceInline(TEXT("@upper"), TEXT(R"({"player_id":"player-a","deployment_zone_id":"@layout-attacker",
-        "shape":{"polygons":[{"vertices":[{"x":0,"y":42},{"x":44,"y":42},{"x":44,"y":60},{"x":0,"y":60}]}],"cutouts":[]}})"));
+        "shape":{"polygons":[{"vertices":[{"x":0.0,"y":42.0},{"x":44.0,"y":42.0},{"x":44.0,"y":60.0},{"x":0.0,"y":60.0}]}],"cutouts":[]}})"));
     Body.ReplaceInline(TEXT("@map"), TEXT(R"("mission_pack_id":"11e-warhammer-event-companion-2026-12",
         "source_id":"gw-11e-warhammer-event-companion-v1-4-2026-12","terrain_layout_id":"@layout","deployment_map_id":"@layout-deployment")"));
     AddRegions(Body);
@@ -673,7 +800,7 @@ bool FLiveCoreAttached495DeploymentTest::RunTest(const FString&)
     A.Reject(*this, TEXT("Wrong setup"), TEXT("deploy_armies"), TEXT("redeploy_units"));
     A.Reject(*this, TEXT("Wrong layout throughout"), TEXT("layout-1"), TEXT("layout-3"));
     A.Reject(*this, TEXT("Wrong fixed card"), TEXT("bring_it_down"), TEXT("cleanse"));
-    A.Reject(*this, TEXT("Wrong deployment zone"), TEXT(R"("x":44,"y":42)"), TEXT(R"("x":44,"y":43)"));
+    A.Reject(*this, TEXT("Wrong deployment zone"), TEXT(R"("x":44.0,"y":42.0)"), TEXT(R"("x":44.0,"y":43.0)"));
     A.Reject(*this, TEXT("Split the logical terrain area"), TEXT("logical-terrain-contact-icon-05"), TEXT("other-logical-area"));
     A.Reject(*this, TEXT("Rotate the layout area"), TEXT(R"("rotation_degrees":270.0)"), TEXT(R"("rotation_degrees":90.0)"));
     A.Reject(*this, TEXT("No area map"), TEXT("terrain_areas_by_id"), TEXT("missing_areas"));
@@ -900,6 +1027,22 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
             return TestEqual(Label, Changed.ReplaceInline(From, To, ESearchCase::CaseSensitive), Copies) &&
                 RejectFirstOpen(Label, MoveTemp(Changed));
         };
+        if (!RejectEdit(TEXT("Zero footprint width with every polygon unchanged"),
+                TEXT(R"("footprint_center_x_inches":33.85,"footprint_center_y_inches":36.65,"footprint_width_inches":6.0)"),
+                TEXT(R"("footprint_center_x_inches":33.85,"footprint_center_y_inches":36.65,"footprint_width_inches":0.0)"), 4) ||
+            !RejectEdit(TEXT("Shifted wall in all mission copies and state"),
+                TEXT(R"("wall_id":"first-long-solid-wall","center_x_inches":33.85)"),
+                TEXT(R"("wall_id":"first-long-solid-wall","center_x_inches":33.84)"), 4) ||
+            !RejectEdit(TEXT("Missing floor collection from the ruins"),
+                TEXT(R"("floors":[{"floor_id":"first-floor","center_x_inches":32.62)"),
+                TEXT(R"("absent":[{"floor_id":"first-floor","center_x_inches":32.62)"), 4) ||
+            !RejectEdit(TEXT("Shifted board floor with unchanged maximum height"),
+                TEXT(R"("bottom_center":{"x_inches":32.62,"y_inches":36.17,"z_inches":3.0})"),
+                TEXT(R"("bottom_center":{"x_inches":32.62,"y_inches":36.17,"z_inches":3.1})")) ||
+            !RejectEdit(TEXT("Board wall begins one inch too high"),
+                TEXT(R"("bottom_center":{"x_inches":33.85,"y_inches":34.47,"z_inches":3.0})"),
+                TEXT(R"("bottom_center":{"x_inches":33.85,"y_inches":34.47,"z_inches":4.0})")))
+        { return false; }
         if (!RejectEdit(TEXT("Missing mission regions"),
                 TEXT(R"("battlefield_regions":)"), TEXT(R"("ignored_regions":)"), 3) ||
             !RejectEdit(TEXT("Missing board regions"),
