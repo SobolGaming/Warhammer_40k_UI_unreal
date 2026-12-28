@@ -1091,11 +1091,15 @@ def recorded_hold(ctx, issued, history, alias):
     return request, end
 
 
-def proximity_snapshot(view, turn, previous, snapshot, alias, name):
+def proximity_snapshot(view, turn, previous, snapshot, alias, name, *, boundary=None):
     # The unit held. Compare Core's two proximity results without computing control in the client.
     phase = dict(turn, phase=name)
     source = snapshot["source_objective_control_record"]
-    alias(source["record_id"], "record")
+    if boundary is None:
+        alias(source["record_id"], "record")
+    else:
+        # movement_request or recorded_hold already registered this viewer's phase-end alias.
+        require(boundary["record_ids"] == [source["record_id"]], f"wrong {name.title()} control reference")
     results = previous["source_objective_control_record"]["results"]
     expected = dict(phase, timing="phase_end", battlefield_id=view["battlefield_state"]["battlefield_id"],
                     record_id=source["record_id"], results=results)
@@ -1727,12 +1731,17 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                 movement = command[-3]
                 source = movement["source_objective_control_record"]
                 boundary = history[unit_end + HOLD_EVENTS.index("end_boundary_objective_control_determined")]
-                require(boundary["record_ids"] == [source["record_id"]], "wrong Movement control reference")
+                if not binding:
+                    require(boundary["record_ids"] == [source["record_id"]], "wrong Movement control reference")
                 public[-1].update(control=source["results"], proximity=movement["objective_ids_by_unit_instance_id"])
                 if binding:
                     # The board is unchanged from A's opening turn through the Movement snapshot.
                     first = placement[PLACEMENT_EVENTS.index("primary_turn_start_evidence_recorded")]
                     opening = dict(game_id=ctx.game, active_player_id=A, battle_round=1)
+                    initial = command[COMMAND_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
+                    control = command[COMMAND_EVENTS.index("end_boundary_objective_control_determined")]
+                    proximity_snapshot(view, opening, movement, initial, alias, "command", boundary=control)
+                    proximity_snapshot(view, opening, initial, movement, alias, "movement", boundary=boundary)
                     binding_turn_start(ctx, view, opening, first, movement, alias)
                 # after_overwatch registers B's issued request along with its one answer.
                 decline_end = hold_end + len(DECLINE_EVENTS)

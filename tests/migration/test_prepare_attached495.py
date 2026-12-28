@@ -1031,6 +1031,15 @@ def binding_frame(viewer, before, commander, form):
     first.update(active_player_id=A, player_id=A, source_id=f"{FIXTURE.game}:primary-turn-start:round-01:player-a",
                  state_id=f"primary-turn-start:{FIXTURE.game}:round-01:player-a")
     first["source_objective_control_record"].update(active_player_id=A, record_id=f"view-record-{ref + 5:064x}")
+    # A's opening phases refer to the viewer's own phase-end records. The unit held.
+    phases = (e["payload"] for e in events if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+    controls = (e["payload"] for e in events if e["event_type"] == "end_boundary_objective_control_determined")
+    for name in ("command", "movement"):
+        phase = dict(prior, phase=name)
+        key = f"objective-proximity:{FIXTURE.game}:round-01:turn:player-a:phase:{name}:start"
+        phase_record = dict(deepcopy(source), **phase, record_id=next(controls)["record_ids"][0])
+        next(phases).update(phase, snapshot_id=key, source_objective_control_record=phase_record, removed_model_ids=[],
+                            objective_ids_by_unit_instance_id={})
     events[6]["payload"] = dict(prior, primary_objective_turn_start_state=first,
                                 primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[0]))
     evidence = dict(turn, primary_objective_turn_start_state=objective,
@@ -3600,6 +3609,25 @@ class Attached495(unittest.TestCase):
                 first = step[6]
                 first_objective = first["primary_objective_turn_start_state"]
                 first_source = first_objective["source_objective_control_record"]
+                other = self.final[B if p == A else A][2]["events"]
+                kind = "objective_marker_phase_start_proximity_snapshot"
+                own = (e for e in delta["events"] if e["event_type"] == kind)
+                foreign = (e["payload"] for e in other if e["event_type"] == kind)
+                for phase in ("Command", "Movement"):
+                    event = next(own)
+                    with (self.subTest(mode=mode, p=p, phase=phase, origin="other viewer"),
+                          patch.dict(event, payload=next(foreign)),
+                          self.assertRaisesRegex(SystemExit, f"wrong {phase} control reference")):
+                        probe.run(args)
+                    with (self.subTest(mode=mode, p=p, phase=phase, origin="wrong active player"),
+                          patch.dict(event["payload"], active_player_id=B),
+                          self.assertRaisesRegex(SystemExit, f"wrong {phase} proximity snapshot")):
+                        probe.run(args)
+                with (self.subTest(mode=mode, p=p, origin="other viewer's next turn"),
+                      patch.dict(next(e for e in delta["events"] if e["event_type"] == kind),
+                                 payload=other[-12]["payload"]),
+                      self.assertRaisesRegex(SystemExit, "wrong Command control reference")):
+                    probe.run(args)
                 # The nested snapshot and record alias can be intact even if the turn has changed.
                 with (self.subTest(mode=mode, p=p, opening="event and objective owner"),
                       patch.dict(first, active_player_id=B), patch.dict(first_objective, player_id=B),

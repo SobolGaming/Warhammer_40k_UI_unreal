@@ -29,6 +29,8 @@ The full Editor run on `8821dab` passed 553 of 554 tests. The placement fixture 
 
 On `1720469` all 554 Editor tests passed and the four packaged resource checks ran from `current`. The requirements audit passed. Code review found that the first turn could reference terrain and objective IDs absent from the board. Positive fixtures now use issued identifiers. The reader checks them against the verified layout, including the distinction between physical and logical areas. Only Core determines proximity. All three focused checks passed with the new first-read cases. The previous runs remain separate from the final evidence.
 
+On `5342d7e` the requirements audit passed. Code review found that the verifier skipped A’s opening Command proximity snapshot. Substituting the other viewer’s later Command payload passed in both routes for both viewers. The verifier now checks the first Command and Movement snapshots against their own phase boundaries and compares Core’s board results across the two. All four substitutions failed as expected after repair. All 95 attached-history tests passed. Recorded first-round snapshots for both players matched their own Command boundaries. No Core defect was observed.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 1.** After a failed read, Refresh must distinguish the confirmed defender turn from the earlier Binding Shadow delivery. That recovery change requires all seven games. The next scheduled full run is slot 5.
