@@ -1,12 +1,37 @@
 # Unreal client migration and development plan
 
-**Revision 927, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 928, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-R496 — Prepare Core 49.6.0 in isolation
+
+This draft depends on [PR #270](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/270) at `7ede8975c774e4b4676bedbf9e3ac90326c2b9c2`. Branch `codex/p10-core496-runtime` starts there. Merge the parent first and check this branch against main before acceptance. Compare [the next Core reference](https://github.com/SobolGaming/Warhammer_40k_AI/commit/275cd2ffc4c140373a54a3c5062a9801fdf471a0) against [49.5.0](../development/p10-core495-runtime.md). Keep each game bound to its original runtime. The [contract review and host guide](../development/p10-core496-runtime.md) describes the changes across 22 upstream commits.
+
+### Implementation
+
+- [ ] Add the exact 49.6.0 profile only to preparation and standalone server startup. Use separate source and environment directories. Require the pinned identity and all 3,617 resources. Leave the shared Core checkout untouched.
+- [ ] Preserve every player, package and observer selection and keep 49.3.0 as default. Reject 49.6.0 for client startup and delayed observation. Refuse mixed versions and malformed provenance.
+- [ ] Document changed session inputs, restrictions on Fixed mission choices, the new parameterized submission and the effects of other changes on supported workflows.
+
+### Verification
+
+Codex runs the [setup and tests](../development/p10-core496-runtime.md) on Windows x64 in PowerShell 7. All three checks block this PR. No owner retest is required. Native Linux remains unverified. Preserve private logs, runs and captures and publish only sanitized results with UTC, source and build identities.
+
+- [ ] Obtain independent code and requirements reviews. Run launcher, history and isolation tests. Recheck contract files, installed resources, source identity and unchanged reference, start Managed 49.6.0, check authenticated unowned Attach and normal shutdown.
+- [ ] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Build the Windows Editor and Game on this candidate, run the Unit and Camera tests and verify every file before launch. Run Resources, Managed and Attach on the 49.5.0 preview and Managed on 49.4.0 and default 49.3.0. Never start the Game with 49.6.0.
+- [ ] **P10-R496-V1 — Check default startup and the opening decision.** [Launch the verified client](../development/p10-core496-runtime.md#default-game-check) on default 49.3.0. Use one visible window for at most ten minutes. Create a game once. Check the first decision and rosters, session response, player after refresh, unchanged CP and clean shutdown.
+
+### Compatibility work after the host
+
+1. **P10-C496** adds an explicit player preview with the new session fixture, version, build and metadata. Verify both players, Managed and Attach, create, reopen and mismatch recovery. Check Tactical privacy before enabling gameplay.
+2. **P2 and P4** verify the new Fixed mission choices and deployment paths. Retain the [Cleanse failure](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) on the old version. Exercise the new legal selections through End Shooting. Recheck terrain restrictions, Rapid Disembark and a corrected movement path after a casualty.
+3. **P5** adds a real fight sacrifice or decline and handles interruptions. Test shared attack decisions, physical re-roll ownership and paid recovery, command targets, casualty scoring and added stratagem opportunities separately. Preserve the unverified Harmonic Alignment and Gift of Chaos requirements from 49.5.0.
+4. **P7 and P8** require separate spectator disclosure, replay and exact-Core recovery checks and native Linux evidence. An authenticated Attach health check alone cannot establish any of these.
 
 ## P6-OPENING-GUIDE495 — Guide both players through missions and reserves in a new game
 

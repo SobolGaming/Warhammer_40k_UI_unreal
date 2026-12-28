@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P10-R496** covers [Set up a standalone Core 49.6.0 host](../development/p10-core496-runtime.md).
+
 **P6-OPENING-GUIDE495** covers [Choose a playable setup from Create a game on Core 49.5.0](../development/p6-opening-guide-495.md).
 
 **P4-PAIR-ORDER495** covers [Choose which unit activates first on Core 49.5.0](../development/p4-pair-order-495.md).
