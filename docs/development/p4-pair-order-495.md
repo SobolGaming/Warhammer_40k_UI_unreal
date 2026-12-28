@@ -160,7 +160,7 @@ try {
 Run the history tests from the repository root before using the server.
 
 ```powershell
-python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+python -I -B tests/migration/run_history_tests.py --expected 2024
 if ($LASTEXITCODE) { throw 'Check history tests.' }
 ```
 

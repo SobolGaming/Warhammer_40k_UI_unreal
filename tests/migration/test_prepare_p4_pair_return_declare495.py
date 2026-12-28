@@ -82,7 +82,7 @@ def offer(history, viewer, eligible, alternatives):
 
 
 def pages(viewer, deep, specs, eligible, alternatives=True, *, selected=None):
-    history = deepcopy(prior.pages(viewer, deep, specs))
+    history = end.loop.clone_history(prior.pages(viewer, deep, specs))
     request, weapons = offer(history, viewer, eligible, alternatives)
     if len(eligible) < 2:
         return history
@@ -200,7 +200,7 @@ class PairReturnDeclare495(unittest.TestCase):
                     ((end.last.INJURY,) + (end.last.EMPTY,) * 4, 5, (0, 2, 3, 4)), (end.volley(0), 5, tuple(range(5)))):
                 with self.subTest(deep=deep, survivors=survivors, eligible=eligible):
                     self.stage(deep, specs, eligible, alternatives=deep)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     self.assertEqual(self.verify(mode), dict(owner=B, actor=B, kind=GROUP, phase="shooting",
                         battle_round=1, cp=2, survivors=survivors, scout_assignments=len(eligible),
                         deep_assignments=2 if deep else 0))
