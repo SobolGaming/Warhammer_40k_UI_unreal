@@ -2158,7 +2158,8 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow ||
-            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit) &&
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3104,6 +3105,16 @@ public:
         }
     }
 
+    bool HasCurrentAttachedShooter() const
+    {
+        const auto& View = State();
+        return View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit &&
+            View.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedShooter && View.AttachedShooter->ProjectionVersion == View.ProjectionVersion &&
+            !View.AttachedShooter->UnitId.IsEmpty() && EditorProjection == View.ProjectionVersion;
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -3116,6 +3127,31 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit)
+        {
+            if (!HasCurrentAttachedShooter()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedShooter> Delivery = State().AttachedShooter;
+            TSharedPtr<SButton> ShooterButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(ShooterButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedShooter && HasCurrentAttachedShooter() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedShooter(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Select attached unit")))]];
+            ConsumeDoubleClicks(*ShooterButton);
+            return;
+        }
         if (State().Unshakeable || State().Options.ContainsByPredicate([](const auto& Row) { return Row.bRequiresUnshakeable; }))
         {
             AddUnshakeable();

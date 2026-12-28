@@ -1054,6 +1054,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedOverwatch,
     AttachedShootingWindow,
     AttachedShootingUnit,
+    AttachedShootingType,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1227,6 +1228,12 @@ struct FLiveCoreAttachedDecline
     uint64 ProjectionVersion = 0;
 };
 
+struct FLiveCoreAttachedShooter
+{
+    FString UnitId;
+    uint64 ProjectionVersion = 0;
+};
+
 enum class ELiveCoreDraughtChoice : uint8 { None, Pass, Use };
 
 struct FLiveCoreAttachedDraught
@@ -1268,6 +1275,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedHold> AttachedHold;
     TSharedPtr<const FLiveCoreAttachedDecline> AttachedDecline;
     TSharedPtr<const FLiveCoreAttachedDraught> AttachedDraught;
+    TSharedPtr<const FLiveCoreAttachedShooter> AttachedShooter;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1663,6 +1671,7 @@ public:
     bool SubmitAttachedUnit(const TSharedPtr<const FLiveCoreAttachedUnit>& Offer);
     bool SubmitAttachedHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
+    bool SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAttachedShooter>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
@@ -1719,6 +1728,7 @@ private:
         FString AttachedUnitId;
         FString AttachedHoldId;
         FString AttachedDeclineWindow;
+        FString AttachedShooterId;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;
