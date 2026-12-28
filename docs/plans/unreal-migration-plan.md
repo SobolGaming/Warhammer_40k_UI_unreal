@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 916, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 917, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,14 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DEFENDER-HOLD495-V2 — Hand off before holding.** [Repeat on a fresh game](../development/p5-attached-defender-hold-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Take the free path, select Be’lakor and hand off to A before choosing the action. Verify the waiting view, refresh and return. Click Remain Stationary once. Check the unchanged board, both point totals, privacy, A’s unanswered Fire Overwatch in both views, histories and shutdown.
 
 Windows x64 and Core 49.5.0 with two Fixed players on December layout 1. Other movement choices, answering Fire Overwatch, other rosters, reopening midgame and native Linux remain open. Preserve the existing paid Draught stop.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `41bb031`](evidence/2026-12-28-p5attacheddefenderhold495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,190 checks passed on the corrected source. These include 1,995 history checks, 147 other Python tests, 45 focused Unreal checks and three fresh local games with normal shutdown. Both free routes stopped at A’s unanswered Fire Overwatch after B remained stationary. The paid Draught control stopped before A chose a shooting type.
+
+The first run failed two fixture assertions. After fixing case-sensitive ID substitution and the expected refusal text, one 45-test run timed out during cleanup and a fresh run passed. In two fresh games on `e5a6464`, the Commander then Wreathed route reached A’s unanswered reaction. Both attempts failed history verification. Core identifies the same objective control record at the opening and close of B’s Movement. The verifier had counted that reference twice. It now checks that the closing record matches the one that player saw at the start. The synthetic fixture reproduces the original failure and rejects a new record or a reference from a different phase or viewer. Earlier attempts are excluded from the passing count.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DEFENDER495 — Select B’s defender and inspect the five Movement actions
 
