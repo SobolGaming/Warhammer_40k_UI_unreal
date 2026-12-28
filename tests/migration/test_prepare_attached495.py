@@ -40,6 +40,8 @@ FORM_CASES = {f"--verify-{order}{name}": (order == "commander", source)
               for name, source in (("wreathed", WREATHED), ("pall", PALL), ("lord", LORD))}
 UNIT_CASES = {"--verify-commanderwreathedunit": (True, WREATHED), "--verify-shadowlordunit": (False, LORD)}
 HOLD_CASES = {"--verify-commanderwreathedhold": (True, WREATHED), "--verify-shadowlordhold": (False, LORD)}
+DECLINE_CASES = {"--verify-commanderwreatheddecline": (True, WREATHED), "--verify-shadowlorddecline": (False, LORD)}
+SYNTHETIC_DRAUGHT = dict(stratagem_id="000008437004", name="Draught of Terror", command_point_cost=1)
 MISSION = dict(mission_pack_id="pack", deployment_map_id="map", terrain_layout_id=probe.LAYOUT, source_id="source",
                deployment_zones=[dict(deployment_zone_id="zone-" + p, player_id=p) for p in (A, B)])
 FIXTURE = probe.Fixture(SESSION, "1" * 64, dict(version="rules"),
@@ -560,6 +562,84 @@ def hold_frame(viewer, before, commander, source):
     refs = [dict(reference_kind="decision_option", reference_id="submit_parameterized_payload")]
     view["battlefield_view"]["interaction"] = dict(request_id=key, selected_or_acting_entity_ids=[],
                                                    legal_candidate_refs=refs, path_overlays=[], measurement_overlays=[])
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def draught_request(phase, ref):
+    trigger = dict(selected_unit_instance_ids=[], shot_unit_instance_ids=[], skipped_unit_instance_ids=[])
+    context = dict(phase, player_id=A, timing_window_id=f"view-window-{ref:064x}",
+                   trigger_kind="during_phase", trigger_payload=trigger)
+    catalog = dict(record_id=f"view-record-{ref + 1:064x}", availability_kind="detachment",
+                   detachment_id="daemonic-incursion", disabled=False, definition=SYNTHETIC_DRAUGHT.copy())
+    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=probe.ATTACHED)
+    options = [
+        dict(option_id="decline_stratagem_window", label="Decline Stratagem Window",
+             payload=dict(submission_kind="decline_stratagem_window")),
+        dict(option_id="use-stratagem:000008437004:target:attached-unit:army-alpha:claws", label="Draught of Terror",
+             payload=dict(submission_kind="use_stratagem", context=deepcopy(context),
+                          catalog_record=catalog, target_binding=binding, effect_selection=None)),
+    ]
+    return dict(actor_id=A, decision_type="use_stratagem", request_id=f"view-request-{ref:064x}",
+                payload=dict(finite=True, stratagem_context=context), options=options)
+
+
+def decline_frame(viewer, before, commander, source):
+    meta, data, delta = hold_frame(viewer, before, commander, source)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 1600 if viewer == A else 1800
+    turn = dict(game_id=FIXTURE.game, active_player_id=A, battle_round=1)
+    result = dict(actor_id=B, request_id=issued["request_id"], decision_type="submit_stratagem_target_proposal",
+                  result_id=f"view-result-{ref:064x}", selected_option_id="submit_parameterized_payload",
+                  payload=dict(submission_kind="decline_stratagem_window"))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    reaction = issued["payload"]["reaction_window"]
+    decline = dict(turn, phase="movement", player_id=B, trigger_kind="end_phase",
+                   decision_type=result["decision_type"], timing_window_id=reaction["timing_window"]["window_id"],
+                   request_id=result["request_id"], result_id=result["result_id"])
+    resumed = dict(parent_phase="movement", parent_step="end_movement_phase_reactions",
+                   decision_record=deepcopy(record), reaction_window=deepcopy(reaction))
+    end = deepcopy(delta["events"][-3]["payload"])
+    transition = dict(turn, completed_phase="movement", next_phase="shooting", phase_body_status="move_units_complete")
+    phase = dict(turn, phase="shooting")
+    # Populate the earlier Movement snapshot only for the history comparison on this route.
+    previous = next(e["payload"] for e in reversed(delta["events"])
+                    if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+    objectives = [dict(objective_id="synthetic", status="uncontrolled", contributors=[])]
+    boundary = next(e["payload"] for e in reversed(delta["events"])
+                    if e["event_type"] == "end_boundary_objective_control_determined")
+    previous.update(source_objective_control_record=dict(record_id=boundary["record_ids"][0], results=objectives),
+                    objective_ids_by_unit_instance_id={})
+    control = dict(phase, record_id=f"view-record-{ref + 2:064x}", timing="phase_end", battlefield_id="board",
+                   results=deepcopy(objectives))
+    proximity = dict(phase, snapshot_id=f"objective-proximity:{FIXTURE.game}:round-01:turn:player-a:phase:shooting:start",
+                     source_objective_control_record=control, removed_model_ids=[], objective_ids_by_unit_instance_id={})
+    descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-01:turn:player-a:phase:shooting:start:descriptor",
+                      trigger_kind="start_phase", phase="shooting", source_rule_id="core-rules-lifecycle-timing",
+                      source_step="shooting", metadata=None)
+    start = dict(timing_window=dict(phase, window_id=f"view-window-{ref + 1:064x}", descriptor=descriptor,
+                                    trigger_event_id=None), resolution_order=[])
+    req = draught_request(phase, ref)
+    key = req["request_id"]
+    opened = dict(phase, player_id=A, request_id=key, phase_body_status="active_shooting_phase_stratagem_pending",
+                  stratagem_context=deepcopy(req["payload"]["stratagem_context"]))
+    sequence = [
+        ("decision_recorded", record), ("stratagem_window_declined", decline), ("reaction_window_resolved", resumed),
+        ("reaction_parent_resumed", deepcopy(resumed)), ("timing_window_resolved", end),
+        ("battle_phase_completed", transition), ("objective_marker_phase_start_proximity_snapshot", proximity),
+        ("timing_window_opened", start), ("timing_window_resolved", deepcopy(start)),
+        ("decision_requested", deepcopy(req)), ("active_shooting_phase_stratagem_window_opened", opened),
+    ]
+    meta["lifecycle_status"].update(actor_id=A, pending_request_id=key, decision_type="use_stratagem")
+    pending = finite_request(req, "opportunity_window", "selected_option", 1)
+    ui = pending["interaction"]
+    ui["display_hints"] = dict(confirm_label="Resolve Opportunity", decline_label="Decline")
+    ui["submission_variants"][0]["display_label"] = "Resolve Opportunity"
+    ui["constraints"].update(entity_kinds=[], placement_kinds=[], maximum_distance_in=None,
+                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
+                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
+    view.update(current_battle_phase="shooting", pending_proposal=None, pending_decision=pending)
+    view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=[])
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -1647,6 +1727,235 @@ class Attached495(unittest.TestCase):
                     (view["public_command_point_ledgers"][0], "command_points", 0),
                     (view["public_command_point_ledgers"][1], "command_points", 1),
                     (view["public_victory_point_ledgers"][1], "victory_points", 1)):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}):
+                    reseal(meta, data, delta)
+                    with self.assertRaises(SystemExit):
+                        probe.run(args)
+            reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def decline_setup(self):
+        self.placed()
+        # Keep the real digest function and exercise it on a small synthetic catalog entry.
+        self.enterContext(patch.dict(probe.main.__globals__, DRAUGHT_DEFINITION_HASH=probe.digest(SYNTHETIC_DRAUGHT)))
+
+    def declined(self, mode):
+        self.final = {p: decline_frame(p, self.after[p], *DECLINE_CASES[mode]) for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_verify_decline_reads_both_histories_only_for_the_two_routes(self):
+        self.decline_setup()
+        saved = self.path.read_bytes()
+        for mode in FORM_CASES:
+            if mode + "decline" not in DECLINE_CASES:
+                with self.subTest(mode=mode), self.assertRaises(SystemExit):
+                    probe.run([mode + "decline", str(self.path)])
+        self.assertEqual(self.reads, [])
+        for mode, (_, source) in DECLINE_CASES.items():
+            with self.subTest(mode=mode):
+                self.held(mode.removesuffix("decline") + "hold")
+                with self.assertRaises(SystemExit):
+                    probe.run([mode, str(self.path)])
+                args = self.declined(mode)
+                self.reads.clear()
+                probe.run(args)
+                self.assertEqual(self.reads, [
+                    (p, f"/sessions/{SESSION}" + suffix) for p in (A, B)
+                    for suffix in ("", "/projection", f"/events?cursor={self.after[p][0]['event_cursor']}&limit=500")])
+                self.assertEqual(self.path.read_bytes(), saved)
+                self.assertIn(CATALOG[source]["name"], self.output.getvalue())
+                self.assertIn("B declining Fire Overwatch once for free", self.output.getvalue())
+                self.assertIn("A's unanswered Draught of Terror in Shooting", self.output.getvalue())
+                for other in (*DECLINE_CASES, *HOLD_CASES, *UNIT_CASES, *FORM_CASES, "--verify-commander",
+                              "--verify-shadow", "--verify-placement", "--verify"):
+                    if other != mode:
+                        with self.assertRaises(SystemExit):
+                            probe.run([other, str(self.path)])
+        for private in (SESSION, FIXTURE.game, "synthetic-only", "private-", "view-", "opaque-", probe.ATTACHED):
+            self.assertNotIn(private, self.output.getvalue())
+        self.post.assert_not_called()
+
+    def test_real_draught_definition_pin_rejects_a_matching_name_id_and_cost_alone(self):
+        self.placed()
+        args = self.declined("--verify-shadowlorddecline")
+        with self.assertRaisesRegex(SystemExit, "wrong Draught of Terror definition"):
+            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_decline_requires_the_single_free_answer_to_the_issued_reaction(self):
+        self.decline_setup()
+        args = self.declined("--verify-commanderwreatheddecline")
+        for p in (A, B):
+            events = self.final[p][2]["events"]
+            hold = events[-18]["payload"]
+            offer, record, declined, resolved, resumed = (e["payload"] for e in events[-12:-7])
+            result = record["result"]
+            for obj, key, value in (
+                    (hold["result"], "selected_option_id", "advance"), (offer, "actor_id", A),
+                    (record["request"], "request_id", request_id(p, 11)), (record, "record_id", "foreign"),
+                    (result, "result_id", "foreign"), (result, "request_id", request_id(p, 10)),
+                    (result, "actor_id", A), (result, "decision_type", "use_stratagem"),
+                    (result, "selected_option_id", "decline_stratagem_window"),
+                    (result["payload"], "submission_kind", "use_stratagem"),
+                    (result["payload"], "target_binding", {}), (result["payload"], "command_point_cost", 1),
+                    (declined, "player_id", A), (declined, "trigger_kind", "during_phase"),
+                    (declined, "request_id", request_id(p, 11)), (declined, "result_id", hold["result"]["result_id"]),
+                    (declined, "timing_window_id", events[-14]["payload"]["timing_window"]["window_id"]),
+                    (resolved, "parent_step", "move_units"), (resolved["reaction_window"], "blocks_parent", False),
+                    (resumed, "parent_phase", "shooting"), (resumed["decision_record"], "record_id", hold["record_id"]),
+                    (resumed["decision_record"]["result"], "payload", {})):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+            # Even if the whole transcript agrees on a different, non-declinable offer, it must fail.
+            changed = json.loads(json.dumps(self.final[p]).replace('"declinable": true', '"declinable": false'))
+            with (patch.dict(self.final, {p: changed}),
+                  self.assertRaisesRegex(SystemExit, "expected the opponent's Fire Overwatch offer")):
+                probe.run(args)
+            for kind, payload in (("decision_recorded", record), ("stratagem_window_declined", declined),
+                                  ("command_points_spent", {}), ("decision_recorded", dict(request=events[-2]["payload"]))):
+                changed = append_events(p, *deepcopy(self.final[p]), [(kind, payload)], 2300)
+                with (self.subTest(p=p, kind=kind), patch.dict(self.final, {p: changed}),
+                      self.assertRaisesRegex(SystemExit, "incomplete or unexpected placement history")):
+                    probe.run(args)
+        self.post.assert_not_called()
+
+    def test_decline_links_both_resolutions_proximity_snapshot_and_shooting_opening(self):
+        self.decline_setup()
+        args = self.declined("--verify-shadowlorddecline")
+        for p in (A, B):
+            events = self.final[p][2]["events"]
+            end, transition, proximity, start, resolved, request, opened = (e["payload"] for e in events[-7:])
+            control = proximity["source_objective_control_record"]
+            movement = next(e["payload"] for e in reversed(events[:-11])
+                            if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+            source = movement["source_objective_control_record"]
+            with (self.subTest(p=p, case="cross-phase alias"),
+                  patch.dict(source, record_id=control["record_id"]),
+                  self.assertRaisesRegex(SystemExit, "wrong Movement control reference")):
+                probe.run(args)
+            # Both snapshots may agree locally while disagreeing with the other player's public evidence.
+            for left, right, key, value in (
+                    (source, control, "results", [{"objective_id": "different"}]),
+                    (movement, proximity, "objective_ids_by_unit_instance_id", {ENEMY: ["different"]})):
+                with (self.subTest(p=p, public=key), patch.dict(left, {key: value}), patch.dict(right, {key: value}),
+                      self.assertRaisesRegex(SystemExit, "inconsistent player histories")):
+                    probe.run(args)
+            for obj, key, value in (
+                    (events[-8], "event_type", "reaction_window_resolved"),
+                    (events[-5], "event_type", "timing_window_opened"), (end, "resolution_order", []),
+                    (end["timing_window"], "window_id", start["timing_window"]["window_id"]),
+                    (transition, "completed_phase", "command"), (transition, "next_phase", "fight"),
+                    (transition, "active_player_id", B), (transition, "phase_body_status", "activation_complete"),
+                    (proximity, "snapshot_id", "foreign"), (proximity, "phase", "movement"),
+                    (proximity, "removed_model_ids", ["defender"]), (proximity, "battle_round", True),
+                    (proximity, "objective_ids_by_unit_instance_id", {ENEMY: ["synthetic"]}),
+                    (control, "timing", "phase_start"), (control, "battlefield_id", "different"),
+                    (control, "record_id", "foreign"), (control, "results", []),
+                    (start["timing_window"]["descriptor"], "trigger_kind", "end_phase"),
+                    (resolved["timing_window"], "window_id", end["timing_window"]["window_id"]),
+                    (opened, "request_id", request_id(p, 11)), (opened, "phase_body_status", "unit_selected"),
+                    (opened, "active_player_id", B), (opened, "player_id", B), (opened, "battle_round", 1.0),
+                    (opened["stratagem_context"], "timing_window_id", start["timing_window"]["window_id"]),
+                    (request, "actor_id", B), (request, "decision_type", "select_shooting_unit")):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+        self.post.assert_not_called()
+
+    def test_decline_aliases_must_be_fresh_and_viewer_local_across_all_copies(self):
+        self.decline_setup()
+        args = self.declined("--verify-shadowlorddecline")
+
+        def aliases(viewer):
+            events = self.final[viewer][2]["events"]
+            record, proximity, start, offer = (events[i]["payload"] for i in (-11, -5, -4, -2))
+            return [record["record_id"], record["result"]["result_id"],
+                    proximity["source_objective_control_record"]["record_id"], start["timing_window"]["window_id"],
+                    offer["request_id"], offer["payload"]["stratagem_context"]["timing_window_id"],
+                    offer["options"][1]["payload"]["catalog_record"]["record_id"]]
+
+        for p, other in ((A, B), (B, A)):
+            events = self.final[p][2]["events"]
+            hold, reaction = (events[i]["payload"] for i in (-18, -12))
+            current = aliases(p)
+            reused = [hold["record_id"], hold["result"]["result_id"], current[0],
+                      events[-14]["payload"]["timing_window"]["window_id"], reaction["request_id"], current[3],
+                      reaction["payload"]["proposal_request"]["catalog_record"]["record_id"]]
+            for replacements, reason in ((reused, "reused player alias"), (aliases(other), "inconsistent player histories")):
+                for original, replacement in zip(current, replacements, strict=True):
+                    changed = json.loads(json.dumps(self.final[p]).replace(original, replacement))
+                    reseal(*changed)
+                    with (self.subTest(p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                          self.assertRaisesRegex(SystemExit, reason)):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_decline_rejects_consistently_substituted_draught_options_and_contexts(self):
+        self.decline_setup()
+        args = self.declined("--verify-commanderwreatheddecline")
+        for p in (A, B):
+            meta, data, delta = self.final[p]
+            req = data["projection"]["pending_decision"]
+            notice = delta["events"][-1]["payload"]
+            event = delta["events"][-2]
+            decline, use = req["options"]
+            payload = use["payload"]
+            binding = payload["target_binding"]
+            catalog = payload["catalog_record"]
+            context = req["payload"]["stratagem_context"]
+            for obj, key, value in (
+                    (req["payload"], "finite", 1), (context, "game_id", "other"), (context, "phase", "movement"),
+                    (context, "active_player_id", B), (context, "player_id", B), (context, "battle_round", 1.0),
+                    (context, "trigger_kind", "start_phase"), (context, "timing_window_id", "foreign"),
+                    (context["trigger_payload"], "selected_unit_instance_ids", [probe.ATTACHED]),
+                    (context["trigger_payload"], "shot_unit_instance_ids", [CLAWS]),
+                    (context["trigger_payload"], "skipped_unit_instance_ids", [HARP]),
+                    (req, "options", req["options"][::-1]), (req, "options", [decline, use, use]),
+                    (decline, "label", "Skip"), (decline["payload"], "submission_kind", "use_stratagem"),
+                    (use, "option_id", "use-stratagem:000008437004:target:" + CLAWS), (use, "label", "Other"),
+                    (payload, "submission_kind", "decline_stratagem_window"), (payload, "effect_selection", {}),
+                    (binding, "target_kind", "enemy_unit"), (binding, "target_unit_instance_id", HARP),
+                    (binding, "target_player_id", B), (catalog, "record_id", "foreign"),
+                    (catalog, "availability_kind", "core"), (catalog, "detachment_id", None),
+                    (catalog, "disabled", True), (catalog["definition"], "command_point_cost", 0)):
+                with (self.subTest(p=p, key=key), patch.dict(obj, {key: value}),
+                      patch.dict(payload, context=deepcopy(context)), patch.dict(notice, stratagem_context=deepcopy(context)),
+                      patch.dict(event, payload=deepcopy(probe.reader.decision(req)))):
+                    reseal(meta, data, delta)
+                    with self.assertRaises(SystemExit):
+                        probe.run(args)
+            reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_decline_stops_at_the_unanswered_finite_opportunity_with_no_spend_or_movement(self):
+        self.decline_setup()
+        args = self.declined("--verify-shadowlorddecline")
+        for p in (A, B):
+            meta, data, delta = self.final[p]
+            view = data["projection"]
+            req = view["pending_decision"]
+            ui = req["interaction"]
+            variant, = ui["submission_variants"]
+            board = view["battlefield_view"]["interaction"]
+            rows = view["battlefield_view"]["authoritative"]["models_by_id"]
+            guards = view["battlefield_state"]["placed_armies"][0]["unit_placements"][0]["model_placements"]
+            for obj, key, value in (
+                    (meta["lifecycle_status"], "actor_id", B), (view, "active_player_id", B),
+                    (view, "current_battle_phase", "movement"), (view, "public_stratagem_use_records", [{}]),
+                    (view, "pending_proposal", {}), (view, "nested_interaction_requests", [{}]),
+                    (req, "is_parameterized", True), (req, "actor_id", B), (req, "options", []),
+                    (req["options"][1]["payload"], "context", {}), (req, "extra", "foreign"),
+                    (ui, "selected_entity_ids", [probe.ATTACHED]), (ui, "submission_kind", "parameterized"),
+                    (ui, "interaction_kind", "entity_selection"), (variant, "proposal_schema_ref", "foreign"),
+                    (variant, "display_label", "Confirm"), (ui["display_hints"], "decline_label", None),
+                    (ui["constraints"], "minimum_selections", True), (ui["constraints"], "candidate_option_ids", []),
+                    (board, "request_id", request_id(p, 11)), (board, "selected_or_acting_entity_ids", [CLAWS]),
+                    (board, "legal_candidate_refs", [{}]), (board, "path_overlays", [{}]),
+                    (rows["leader"]["pose"], "facing_degrees", 1), (rows["defender"]["pose"]["position"], "x_inches", 42),
+                    (rows["guard-0"]["state_context"], "reserve_kind", "strategic_reserves"),
+                    (guards[0]["pose"]["position"], "x", 26), (view["public_command_point_ledgers"][0], "command_points", 0),
+                    (view["public_command_point_ledgers"][1], "command_points", 1),
+                    (view["public_command_point_ledgers"][1], "transactions", []),
+                    (view["public_victory_point_ledgers"][0], "victory_points", 1)):
                 with self.subTest(p=p, key=key), patch.dict(obj, {key: value}):
                     reseal(meta, data, delta)
                     with self.assertRaises(SystemExit):
