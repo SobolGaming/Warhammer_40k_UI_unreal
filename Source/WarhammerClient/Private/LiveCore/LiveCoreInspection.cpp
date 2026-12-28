@@ -655,6 +655,16 @@ FString FBoardHover::Details(const FLiveCoreState& State, bool bCycleOverlapping
     if (!IsCurrent(State)) { return {}; }
     if (bObjective)
     {
+        const auto* Area = State.TerrainAreas.FindByPredicate([this](const FLiveCoreTerrainArea& Candidate)
+        {
+            return Candidate.ObjectiveId.Equals(EntityId, ESearchCase::CaseSensitive);
+        });
+        if (Area)
+        {
+            return FString::Printf(TEXT("Objective   %s\nRole   %s\nObjective footprint   Gold outline")
+                TEXT("\nTerrain area   %s (%s)\nMarker position (in)   X %.3f   Y %.3f   Z %.3f\nMarker diameter (in)   %.3f"),
+                *EntityId, *ObjectiveRole, *Area->Id, *Area->Classification, Position.X, Position.Y, Position.Z, RadiusInches * 2.0);
+        }
         return FString::Printf(TEXT("Objective   %s\nRole   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nDiameter (in)   %.3f"),
             *EntityId, *ObjectiveRole, Position.X, Position.Y, Position.Z, RadiusInches * 2.0);
     }
