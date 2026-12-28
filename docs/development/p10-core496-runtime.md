@@ -1,5 +1,11 @@
 # Core 49.6.0 development host
 
+## Live test selection
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 10.** The tenth slot and a new runtime require all seven on 49.5.0. Exercise the 49.6.0 host in isolation. Do not use the new runtime for gameplay in this milestone. The next scheduled full run is slot 15.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
 ## Scope and compatibility
 
 Use [`275cd2f`](https://github.com/SobolGaming/Warhammer_40k_AI/commit/275cd2ffc4c140373a54a3c5062a9801fdf471a0) from December 28, 2026 as the next reference. The [comparison from 49.5.0](https://github.com/SobolGaming/Warhammer_40k_AI/compare/5429e04139c7378ed6e5e95ee0ec537a90f53a95...275cd2ffc4c140373a54a3c5062a9801fdf471a0) spans 22 commits and 794 files. This milestone covers the standalone host. Start the client on default 49.3.0 or its existing exact profiles. Never move a session between versions.

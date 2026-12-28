@@ -4,6 +4,12 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 Use the clean integrated player guide branch in the primary checkout after the parent merges. For a fresh build start with [Prepare and compile](#prepare-and-compile).
 
+## Live test selection
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Balanced slot 9.** The HUD adds suggestions without changing command or visibility rules. Test both deployment orders through the suggested setup, plus the complementary combat and Tactical controls. The next scheduled full run is slot 10.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (4) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. Defer only `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495` to the next rotation. Run them immediately if a full trigger applies.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
@@ -223,8 +229,8 @@ Use one new server per test. Run the following block from a fresh PowerShell 7 t
 | Test | Expected behavior |
 | --- | --- |
 | PairMovementScoutFirst495 and PairMovementDeepFirst495 | A and B see the suggested pair. A sees the vehicle and completion prompts. Both deployment orders still reach Fire Overwatch. |
-| PairReturnHoldScoutFirst495 and PairReturnHoldDeepFirst495 | Both routes through Normal Move and return fire still work. |
-| FixedMovementScoutFirst495 and TacticalDrawADeepFirst495 | Tactical B and Tactical A still work. Suggestions never require following them. |
+| PairReturnHoldDeepFirst495 | Normal Move and return fire still work after Deep Strike deploys first. |
+| FixedMovementScoutFirst495 | Tactical B still works. Suggestions never require following them. |
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
