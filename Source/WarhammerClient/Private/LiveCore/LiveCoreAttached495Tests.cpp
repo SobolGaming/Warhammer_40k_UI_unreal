@@ -4396,35 +4396,35 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             return true;
         }
 
-        const auto Defender = State.AttachedDefenderUnit;
+        const auto DefenderSelectionOffer = State.AttachedDefenderUnit;
         const auto BSelection = Client->AttachedViews.FindRef(TEXT("player-b"));
         const auto ASelection = Client->AttachedViews.FindRef(TEXT("player-a"));
         const auto Confirmed = Client->AttachedReceipt;
         if (!TestTrue(TEXT("The last free decline and B's current offer must agree"),
-            Defender && Confirmed && BSelection && ASelection && Confirmed->Stage == EStage::DefenderMovement &&
+            DefenderSelectionOffer && Confirmed && BSelection && ASelection && Confirmed->Stage == EStage::DefenderMovement &&
             Confirmed->Viewer == BSelection->Viewer && Confirmed->RequestId == BSelection->RequestId &&
             Confirmed->Cursor == BSelection->Cursor && Confirmed->ProjectionHash == BSelection->ProjectionHash &&
             Confirmed->Revision == BSelection->Revision && Confirmed->Expected == BSelection->Expected &&
             BSelection->RequestId != ASelection->RequestId && BSelection->Cursor != ASelection->Cursor &&
-            !Client->SubmitAttachedUnit(Defender) && !Client->SubmitAttachedDefenderUnit(nullptr) &&
-            !Client->SubmitAttachedDefenderUnit(MakeShared<FLiveCoreAttachedUnit>(*Defender)))) { return false; }
+            !Client->SubmitAttachedUnit(DefenderSelectionOffer) && !Client->SubmitAttachedDefenderUnit(nullptr) &&
+            !Client->SubmitAttachedDefenderUnit(MakeShared<FLiveCoreAttachedUnit>(*DefenderSelectionOffer)))) { return false; }
         auto WrongReceipt = MakeShared<FCheckpoint>(*Confirmed);
         Client->AttachedReceipt = WrongReceipt;
         WrongReceipt->Cursor = ASelection->Cursor;
-        TestFalse(TEXT("A's cursor cannot bind B's selection"), Client->SubmitAttachedDefenderUnit(Defender));
+        TestFalse(TEXT("A's cursor cannot bind B's selection"), Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer));
         WrongReceipt->Cursor = Confirmed->Cursor;
         WrongReceipt->ProjectionHash = ASelection->ProjectionHash;
-        TestFalse(TEXT("An unrelated projection cannot authorize selection"), Client->SubmitAttachedDefenderUnit(Defender));
+        TestFalse(TEXT("An unrelated projection cannot authorize selection"), Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer));
         Client->AttachedReceipt = Confirmed;
         Client->State.RequestId = ASelection->RequestId;
-        TestFalse(TEXT("Require B's request ID"), Client->SubmitAttachedDefenderUnit(Defender));
+        TestFalse(TEXT("Require B's request ID"), Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer));
         Client->State.RequestId = BSelection->RequestId;
         ++Client->State.ProjectionVersion;
-        TestFalse(TEXT("Require the current projection version"), Client->SubmitAttachedDefenderUnit(Defender));
+        TestFalse(TEXT("Require the current projection version"), Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer));
         --Client->State.ProjectionVersion;
         ++Client->State.SessionRevision;
         ++Client->State.ProjectionRevision;
-        TestFalse(TEXT("Require the original player revision"), Client->SubmitAttachedDefenderUnit(Defender));
+        TestFalse(TEXT("Require the original player revision"), Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer));
         --Client->State.SessionRevision;
         --Client->State.ProjectionRevision;
 
@@ -4432,9 +4432,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const int32 BeforeSelect = State.AcceptedActionCount;
         if (!TestTrue(TEXT("One finite command selects B's issued unit and immediately clears all controls"),
             AEnd.Load(false, EStage::DefenderAction) && BEnd.Load(true, EStage::DefenderAction) &&
-            Posts == ExpectedPosts && Client->SubmitAttachedDefenderUnit(Defender) && Posts == ExpectedPosts + 1 &&
+            Posts == ExpectedPosts && Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Posts == ExpectedPosts + 1 &&
             State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
-            !Client->SubmitAttachedDefenderUnit(Defender) && Client->PendingCommand &&
+            !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Client->PendingCommand &&
             !CommandIds.Contains(Client->PendingCommand->Id) && SentOption(*BSelection, TEXT("army-beta:belakor"))))
         { return false; }
         ++ExpectedPosts;
@@ -4449,7 +4449,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 State.Error.Contains(TEXT("422")) && !State.Status.IsEmpty() && !State.bUnknown && !State.bCanReconcile &&
                 !State.bBusy && Hidden() && State.SessionRevision == RefusalRevision &&
                 State.AcceptedActionCount == BeforeSelect && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
-                !Client->SubmitAttachedDefenderUnit(Defender) && Posts == ExpectedPosts);
+                !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Posts == ExpectedPosts);
             Client->Shutdown();
             return bKnown;
         }
@@ -4458,7 +4458,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             const auto Reconcile = [&](const FString& Bad, int32 Status = 200)
             {
                 if (!Reply(Bad, Status) || !State.bUnknown || !State.bCanReconcile || !Hidden() || State.bLastCommandHasOutcome ||
-                    Client->CanBeginPlayerHandoff() || Client->CanRefresh() || Client->SubmitAttachedDefenderUnit(Defender) ||
+                    Client->CanBeginPlayerHandoff() || Client->CanRefresh() || Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) ||
                     Posts != ExpectedPosts || State.AcceptedActionCount != BeforeSelect) { return false; }
                 Client->ReconcileUnknown();
                 ++ExpectedPosts;
@@ -4495,12 +4495,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             Client->PendingAttached->RequestId == CommandRequest(true, EStage::DefenderAction) &&
             Client->PendingAttached->PriorRequests.Contains(BSelection->RequestId) &&
             Client->PendingAttached->PriorCursors.Contains(BSelection->Cursor) &&
-            !Client->SubmitAttachedDefenderUnit(Defender))) { return false; }
+            !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer))) { return false; }
         if (bRecover)
         {
             if (!TestTrue(TEXT("A stale GET cannot reverse the selection or authorize a second POST"),
                 Reply(BCommand.View) && !State.Error.IsEmpty() && Hidden() && !Client->CanBeginPlayerHandoff() &&
-                !Client->SubmitAttachedDefenderUnit(Defender) && Client->CanRefresh() && Refresh(BEnd))) { return false; }
+                !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Client->CanRefresh() && Refresh(BEnd))) { return false; }
         }
         else if (!Reply(BEnd.View)) { return false; }
         const auto ActionView = [&](bool bViewerB)
@@ -4513,7 +4513,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             return After && CommandView(bViewerB, EStage::DefenderAction) && After->Revision - Previous->Revision == 3 &&
                 After->PriorRequests.Contains(Previous->RequestId) && After->PriorCursors.Contains(Previous->Cursor) &&
                 After->PublicDigest == Previous->PublicDigest && After->Expected == Previous->Expected &&
-                !Client->SubmitAttachedDefenderUnit(Defender) && !Client->SubmitAttachedHold(nullptr) &&
+                !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && !Client->SubmitAttachedHold(nullptr) &&
                 !Client->SubmitAttachedDeath(RetiredDeath) && Posts == ExpectedPosts && !Client->PendingCommand;
         };
         FString Skipped = AEnd.Meta;
