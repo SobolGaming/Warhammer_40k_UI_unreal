@@ -579,6 +579,10 @@ def append_hold(viewer, meta, data, delta, *, owner, ref):
     completed = dict(phase, step="move_units", phase_body_status="move_units_complete", unarrived_reserve_count=0)
     control = dict(game_id=FIXTURE.game, battle_round=1, phase="movement", record_ids=[f"view-record-{ref + 1:064x}"],
                    source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")
+    if owner == B:
+        movement = next(e["payload"] for e in reversed(delta["events"])
+                        if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+        control["record_ids"] = [movement["source_objective_control_record"]["record_id"]]
     descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-01:turn:{owner}:phase:movement:end:descriptor",
                       trigger_kind="end_phase", phase="movement", source_rule_id="core-rules-lifecycle-timing",
                       source_step="movement", metadata=None)
@@ -4402,6 +4406,22 @@ class Attached495(unittest.TestCase):
                     changed = json.loads(json.dumps(self.final[p]).replace(local, replacement))
                     reseal(*changed)
                     with patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, reason):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_hold_requires_the_control_record_seen_at_movement_start(self):
+        self.binding_setup()
+        for mode in DEFENDER_HOLD_CASES:
+            args = self.defender_hold(mode)
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                boundary = events[-4]["payload"]
+                earlier = next(e["payload"] for e in reversed(events[:-7])
+                               if e["event_type"] == "end_boundary_objective_control_determined")
+                peer = self.final[other][2]["events"][-4]["payload"]
+                for changed in (["view-record-" + "f" * 64], earlier["record_ids"], peer["record_ids"]):
+                    with (self.subTest(mode=mode, viewer=p, record=changed), patch.dict(boundary, record_ids=changed),
+                          self.assertRaisesRegex(SystemExit, "wrong Movement control reference")):
                         probe.run(args)
         self.post.assert_not_called()
 

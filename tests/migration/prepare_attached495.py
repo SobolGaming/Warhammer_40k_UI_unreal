@@ -1086,7 +1086,7 @@ def recorded_unit(issued, history, local, *, defender=False):
     return action
 
 
-def recorded_hold(ctx, issued, history, alias):
+def recorded_hold(ctx, issued, history, alias, *, movement=None):
     # recorded_unit already bound the actor, unit and every action to this turn.
     owner = issued["actor_id"]
     name = "attached" if owner == A else "Be'lakor"
@@ -1108,8 +1108,12 @@ def recorded_hold(ctx, issued, history, alias):
 
     require(type(events["end_boundary_objective_control_determined"]["battle_round"]) is int,
             "wrong Movement objective control round")
-    p4.end_control(events.__getitem__, alias, ctx.game, "movement")
-    end = p4.open_window(events.__getitem__, alias, turn, "end_phase", "movement")
+    if owner == B:
+        # recorded_death registered this viewer's Movement control record at phase start.
+        end = phase_boundary(events.__getitem__, alias, turn, movement, "movement")
+    else:
+        p4.end_control(events.__getitem__, alias, ctx.game, "movement")
+        end = p4.open_window(events.__getitem__, alias, turn, "end_phase", "movement")
     request = events["decision_requested"]
     payload = request["payload"]
     reaction = payload["reaction_window"]
@@ -1344,6 +1348,7 @@ def phase_boundary(take, alias, turn, snapshot, phase, next_phase=None):
         require(digest(take("timing_window_resolved")) == digest(end)
                 and digest(take("battle_phase_completed")) == digest(transition),
                 f"wrong {phase.title()} to {next_phase.title()} transition")
+    return end
 
 
 def recorded_normal(view, issued, shooting, history, alias):
@@ -1856,7 +1861,9 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
         if defender_hold:
             # Both turns use the same catalog entry for this viewer. Only the
             # first offer registers it, while each window and request is fresh.
-            current, _, catalog = recorded_hold(ctx, current, history[defender_end:], alias)
+            movement = history[binding_end + DEATH_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
+            current, _, catalog = recorded_hold(
+                ctx, current, history[defender_end:], alias, movement=movement)
             require(catalog == overwatch_catalog, "changed Fire Overwatch catalog record")
             alias(current["request_id"], "request")
         command_points(view, gains, command, spend, next_gains=next_gains)
