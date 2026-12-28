@@ -21167,6 +21167,12 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     return true;
 }
 
+static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    return !Exact(Next.Cursor, Earlier.Cursor) && !Exact(Next.Hash, Earlier.Hash) &&
+        (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+}
+
 static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
@@ -21177,14 +21183,12 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         (!Next.ChoiceB.IsEmpty() && !Earlier.ChoiceB.IsEmpty() && !Exact(Next.ChoiceB, Earlier.ChoiceB))) { return false; }
     if (!Exact(Next.Viewer, Earlier.Viewer))
     {
-        return !Exact(Next.Cursor, Earlier.Cursor) && !Exact(Next.Hash, Earlier.Hash) &&
-            (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+        return DistinctCheckpoint(Next, Earlier);
     }
     if (Next.Revision != Earlier.Revision)
     {
         return Next.Revision > Earlier.Revision && Next.Selections > Earlier.Selections &&
-            !Exact(Next.Hash, Earlier.Hash) && !Exact(Next.Cursor, Earlier.Cursor) &&
-            (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+            DistinctCheckpoint(Next, Earlier);
     }
     return (Earlier.Selections == INDEX_NONE || Next.Selections == Earlier.Selections) &&
         Exact(Next.Request, Earlier.Request) && Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash) &&
@@ -27621,10 +27625,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if (Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
+        const auto Other = SetupViews.FindRef(Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a"));
+        // Even a refusal resolves the command. Check viewer scope before applying either outcome.
         if (!Outcome.Setup496 || !Exact(Outcome.GameId, VerifiedGameId) ||
             !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
                 !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
+                (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Outcome.Setup496, *Other)) ||
                 !LiveCoreProtocol::Setup496::Supported(Retained.SecondaryOption) ||
                 (!Outcome.Setup496->Request.IsEmpty() && !Exact(Prior->Request, Outcome.Setup496->Request)) ||
                 (Outcome.bAccepted && Exact(Prior->Hash, Outcome.Setup496->Hash)))))

@@ -1416,8 +1416,34 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
             Command.SessionId == Control.Id && Command.RequestId && *Command.RequestId == (View.bB ? BRequest : ARequest) &&
             Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Option, ESearchCase::CaseSensitive)))
         { return false; }
+        const auto Accepted = Delivery(Control, After, EReply::Accepted, Command.CommandId);
+        if (View.bB)
+        {
+            // Keep B's identity and matching wire fields. Only the checkpoint reuses A's last view.
+            const auto Original = Access::PendingBody(Client.Get());
+            const auto Unknown = [&](const TCHAR* Name, int32 Status, const FString& Reply)
+            {
+                Attempts.Reset();
+                if (!TestTrue(Name, Access::Respond(Client.Get(), Status, Reply) && State.LastHttpStatus == Status &&
+                    State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome &&
+                    State.SessionRevision == B1.Revision && State.AcceptedActionCount == 0 && NoActions(State) &&
+                    Attempts.IsEmpty() && Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive)))
+                { return false; }
+                Client->ReconcileUnknown();
+                return TestTrue(TEXT("B reconciles only the original mission command"),
+                    Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+                    Attempts[0].Verb == TEXT("POST") && Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
+            };
+            constexpr FSetupSnapshot Recorded{true, 1, 9};
+            const auto Refused = Delivery(Control, Recorded, EReply::Recorded, Command.CommandId);
+            if (!Unknown(TEXT("B's acceptance cannot use A's projection hash"), 200, Accepted.Replace(*B2.Digest(), *A1.Digest())) ||
+                !Unknown(TEXT("B's refusal cannot use A's projection hash"), 422, Refused.Replace(*Recorded.Digest(), *A1.Digest())) ||
+                !Unknown(TEXT("B's acceptance cannot use A's cursor"), 200, Accepted.Replace(*B2.Cursor(), *A1.Cursor())) ||
+                !Unknown(TEXT("B's refusal cannot use A's cursor"), 422, Refused.Replace(*Recorded.Cursor(), *A1.Cursor())))
+            { return false; }
+        }
         if (!TestTrue(Label + TEXT(" confirms once and leaves the next private decision hidden"),
-            Access::Respond(Client.Get(), 200, Delivery(Control, After, EReply::Accepted, Command.CommandId)) &&
+            Access::Respond(Client.Get(), 200, Accepted) &&
             Attempts.Num() == 2 && !Attempts.Last().bMutation && !Attempts.Last().bAdministrator &&
             Access::Respond(Client.Get(), 200, Setup(Control, After, true)) && State.bLastCommandAccepted &&
             State.AcceptedActionCount == 1 && State.ProjectionRevision == After.Revision && NoActions(State) &&
