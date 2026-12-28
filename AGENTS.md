@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-ATTACHED-BINDING495** on `codex/p5-attached-binding-495` depends on PR #259 at `062ee75`. Follow [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](docs/development/p5-attached-binding-495.md). Preserve viewer isolation. Stop at B’s unanswered Death Denied offer after A’s turn ends. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P5-ATTACHED-WARP495** on `codex/p5-attached-warp-495` depends on PR #258 at `7176a11`. Follow [Decline Warp Surge after Normal Shooting on Core 49.5.0](docs/development/p5-attached-warp-495.md). Preserve viewer isolation. Stop at B’s unanswered Binding Shadow offer at the end of A’s Fight phase. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P5-ATTACHED-NORMAL495** on `codex/p5-attached-normal-495` depends on PR #257 at `0296023`. Follow [Finish attached Shooting without attacks on Core 49.5.0](docs/development/p5-attached-normal-495.md). Preserve viewer isolation. Stop at A’s unanswered Warp Surge offer after free Draught decline and Normal Shooting. Keep the default at 49.3.0. Complete the parent before merging.
