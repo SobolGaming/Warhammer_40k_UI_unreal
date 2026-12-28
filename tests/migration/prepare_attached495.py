@@ -10,6 +10,8 @@ Append wreathed, pall or lord to either order mode to verify that exact form
 and stop at A's first unanswered Movement choice.
 --verify-commanderwreathedunit and --verify-shadowlordunit also check A's
 selection of the attached unit and leave the Movement action unanswered.
+--verify-commanderwreathedhold and --verify-shadowlordhold check A's
+Remain Stationary result and stop at B's unanswered Fire Overwatch.
 """
 
 import hashlib
@@ -41,6 +43,8 @@ CURSOR = r"[A-Za-z0-9_-]{64}"
 # mission and historical build checks do not apply to this tournament game.
 http_setup = SimpleNamespace(**runpy.run_path(str(HERE / "prepare_p3c_session.py")))
 reader = SimpleNamespace(**runpy.run_path(str(HERE / "prepare_p4_fresh_match.py")))
+# The two fixtures share the end-of-phase timing and public Overwatch contract.
+p4 = SimpleNamespace(**runpy.run_path(str(HERE / "verify_p4_redeploy495.py")))
 matches = reader.matches
 ADMIN = http_setup.ADMIN
 A, B = PLAYERS = reader.PLAYERS
@@ -54,7 +58,7 @@ ORDER = "resolve_sequencing_order"
 FORM = "select_faction_rule_battle_round_option"
 MOVE = "select_movement_unit"
 ACTION = "select_movement_action"
-BATTLE_CHOICES = (ORDER, FORM, MOVE, ACTION)
+BATTLE_CHOICES = (ORDER, FORM, MOVE, ACTION, p4.REACTION)
 COMMANDER = "faction-app:chaos-daemons:datasheet:belakor:strategic-commander"
 BELAKOR_RULE = "gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:"
 SHADOW = BELAKOR_RULE + "6"
@@ -64,6 +68,8 @@ FORM_MODES = {order + name: (order, source)
               for order in (VERIFY_COMMANDER, VERIFY_SHADOW)
               for name, source in (("wreathed", WREATHED), ("pall", PALL), ("lord", LORD))}
 UNIT_MODES = {mode + "unit": mode for mode in (VERIFY_COMMANDER + "wreathed", VERIFY_SHADOW + "lord")}
+HOLD_MODES = {mode + "hold": mode for mode in UNIT_MODES.values()}
+MOVEMENT_MODES = {**UNIT_MODES, **HOLD_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
 FIXED = dict(mode="fixed", fixed_mission_ids=["assassination", "bring_it_down"])
@@ -306,7 +312,7 @@ def pending(ctx, viewer, actor, family):
     req = view["pending_decision"]
     require(req and req["schema_version"] == "decision-request-view-v6-viewer-identities"
             and req["actor_id"] == actor and req["decision_type"] == family
-            and req["is_parameterized"] is (family == PLACE)
+            and req["is_parameterized"] is (family in (PLACE, p4.REACTION))
             and re.fullmatch("view-request-" + reader.SHA, req["request_id"])
             and matches(meta["lifecycle_status"], waiting(actor, family, req["request_id"])),
             "unexpected pending decision")
@@ -314,8 +320,7 @@ def pending(ctx, viewer, actor, family):
 
 
 def board(ctx, view, placed, attached=(), phase="command"):
-    stage = (dict(current_setup_step=None, active_player_id=A, current_battle_phase=phase, battle_round=1,
-                  pending_proposal=None) if attached else
+    stage = (dict(current_setup_step=None, active_player_id=A, current_battle_phase=phase, battle_round=1) if attached else
              dict(current_setup_step="deploy_armies", active_player_id=None, current_battle_phase=None, battle_round=0))
     missions = [dict(FIXED, player_id=p, hidden=False, selected=True) for p in PLAYERS]
     require(type(view["battle_round"]) is int
@@ -517,6 +522,9 @@ COMMAND_EVENTS = (
     "objective_marker_phase_start_proximity_snapshot", "movement_phase_entered", "decision_requested",
 )
 UNIT_EVENTS = ("decision_recorded", "movement_unit_selected", "decision_requested")
+HOLD_EVENTS = ("decision_recorded", "movement_activation_completed", "move_units_completed",
+               "end_boundary_objective_control_determined", "timing_window_opened", "reaction_window_opened",
+               "decision_requested")
 
 
 def scoring_checkpoint(ctx, event, control):
@@ -529,7 +537,7 @@ def scoring_checkpoint(ctx, event, control):
             and type(checkpoint["battle_round"]) is int, "wrong private scoring checkpoint")
 
 
-def placement_history(ctx, viewer, old, meta, order, form, unit_selected):
+def placement_history(ctx, viewer, old, meta, order, form, family):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
@@ -541,8 +549,10 @@ def placement_history(ctx, viewer, old, meta, order, form, unit_selected):
             private_index = expected_types.index("battle_phase_completed")
             expected_types = (expected_types[:private_index] + ("primary_scoring_commit_checkpoint_recorded",)
                               + expected_types[private_index:])
-        if unit_selected:
+        if family in (ACTION, p4.REACTION):
             expected_types += UNIT_EVENTS
+        if family == p4.REACTION:
+            expected_types += HOLD_EVENTS
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
     events = delta["events"]
@@ -872,10 +882,59 @@ def recorded_unit(issued, history, local):
     return action
 
 
+def recorded_hold(ctx, issued, history, local):
+    # placement_history already checked the exact event order and count.
+    events = dict(zip(HOLD_EVENTS, history, strict=True))
+    record = events["decision_recorded"]
+    require(set(record) == {"record_id", "request", "result"}, "wrong attached Movement record")
+    option, = (o for o in issued["options"] if o["option_id"] == "remain_stationary")
+    result = recorded_choice(record, issued, option, "wrong recorded Remain Stationary choice")
+    local.extend([record["record_id"], result["result_id"]])
+    turn = dict(game_id=ctx.game, active_player_id=A, battle_round=1)
+    phase = dict(turn, phase="movement")
+    activation = dict(phase, **option["payload"], request_id=issued["request_id"], result_id=result["result_id"],
+                      phase_body_status="activation_complete")
+    # Unlike Standard, A has only this attached unit and nothing in reserve.
+    completed = dict(phase, step="move_units", phase_body_status="move_units_complete", unarrived_reserve_count=0)
+    require(digest(events["movement_activation_completed"]) == digest(activation)
+            and digest(events["move_units_completed"]) == digest(completed), "wrong attached Movement completion")
+
+    def alias(value, kind):
+        require(re.fullmatch("view-" + kind + "-" + reader.SHA, value), "invalid Overwatch history alias")
+        local.append(value)
+
+    require(type(events["end_boundary_objective_control_determined"]["battle_round"]) is int,
+            "wrong Movement objective control round")
+    p4.end_control(events.__getitem__, alias, ctx.game, "movement")
+    p4.open_window(events.__getitem__, alias, turn, "end_phase", "movement")
+    request = events["decision_requested"]
+    payload = request["payload"]
+    reaction = payload["reaction_window"]
+    alias(request["request_id"], "request")
+    alias(reaction["timing_window"]["window_id"], "window")
+    alias(payload["proposal_request"]["catalog_record"]["record_id"], "record")
+    opening = dict(request_id=request["request_id"], reaction_window=reaction,
+                   parent_phase="movement", parent_step=p4.STEP)
+    require(digest(events["reaction_window_opened"]) == digest(opening), "wrong Fire Overwatch opening")
+    return request
+
+
 def unanswered(view, issued):
     req = view["pending_decision"]
     ui = req["interaction"]
     battlefield = view["battlefield_view"]["interaction"]
+    if issued["decision_type"] == p4.REACTION:
+        p4.overwatch_offer(issued, view["game_id"], view["pending_proposal"])
+        p4.fixed_interaction(ui, [], [reader.SUBMIT], reaction=True)
+        refs = [dict(reference_kind="decision_option", reference_id=reader.SUBMIT)]
+        expected = dict(request_id=issued["request_id"], selected_or_acting_entity_ids=[],
+                        legal_candidate_refs=refs, measurement_overlays=[], path_overlays=[])
+        require(digest(req) == digest(dict(issued, schema_version="decision-request-view-v6-viewer-identities",
+                                           is_parameterized=True, interaction=ui))
+                and digest(battlefield) == digest(expected) and view["public_stratagem_use_records"] == [],
+                "wrong unanswered Fire Overwatch")
+        return
+    require(view["pending_proposal"] is None, "unexpected proposal for finite decision")
     action = issued["decision_type"] == ACTION
     selected = [ATTACHED] if action else []
     kind, inputs, count = {
@@ -913,16 +972,17 @@ def unanswered(view, issued):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     public, aliases = [], []
-    unit_selected = mode in UNIT_MODES
-    order_mode, form = FORM_MODES.get(UNIT_MODES.get(mode, mode), (mode, None))
-    if form:
-        actor, family = A, ACTION if unit_selected else MOVE
+    order_mode, form = FORM_MODES.get(MOVEMENT_MODES.get(mode, mode), (mode, None))
+    if mode in HOLD_MODES:
+        actor, family = B, p4.REACTION
+    elif form:
+        actor, family = A, ACTION if mode in UNIT_MODES else MOVE
     else:
         actor, family = B, ORDER if mode == VERIFY_PLACEMENT else FORM
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
         meta, view = pending(ctx, viewer, actor, family)
-        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, unit_selected)
+        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, family)
         start = len(PLACEMENT_EVENTS)
         end = start + len(ORDER_EVENTS[order_mode])
         placement, sequencing_events = history[:start], history[start:end]
@@ -961,8 +1021,11 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
             gains.extend(history[after_form:command_start])
             command = history[command_start:command_end]
             current = movement_request(ctx, command, placement[-3], local)
-            if unit_selected:
-                current = recorded_unit(current, history[command_end:], local)
+            if mode in MOVEMENT_MODES:
+                unit_end = command_end + len(UNIT_EVENTS)
+                current = recorded_unit(current, history[command_end:unit_end], local)
+                if mode in HOLD_MODES:
+                    current = recorded_hold(ctx, current, history[unit_end:], local)
         command_points(view, gains, command)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
@@ -1019,7 +1082,7 @@ def receipt(path, mode):
 
 
 def main(argv):
-    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *UNIT_MODES)),
+    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *MOVEMENT_MODES)),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
         mode, name = argv
@@ -1037,12 +1100,16 @@ def main(argv):
     if argv and mode != FRESH:
         saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        if mode in FORM_MODES or mode in UNIT_MODES:
+        if mode in FORM_MODES or mode in MOVEMENT_MODES:
             verify_placement(ctx, saved, mode)
-            order, source = FORM_MODES[UNIT_MODES.get(mode, mode)]
+            order, source = FORM_MODES[MOVEMENT_MODES.get(mode, mode)]
             first = "Strategic Commander" if order == VERIFY_COMMANDER else "Shadow Form"
-            stop = ("A's attached unit selection and unanswered Movement action" if mode in UNIT_MODES
-                    else "A's unanswered attached Movement choice")
+            if mode in HOLD_MODES:
+                stop = "A's attached Remain Stationary action with no reserves and B's unanswered Fire Overwatch"
+            elif mode in UNIT_MODES:
+                stop = "A's attached unit selection and unanswered Movement action"
+            else:
+                stop = "A's unanswered attached Movement choice"
             print(f"PASS - both histories confirm {first} first and {ctx.shadow_catalog[source]['name']}, "
                   "two aura evaluations, A at 1 CP, B at 2 CP, no score change, twelve unchanged poses "
                   f"and {stop}.")

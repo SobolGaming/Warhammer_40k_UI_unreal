@@ -39,6 +39,7 @@ FORM_CASES = {f"--verify-{order}{name}": (order == "commander", source)
               for order in ("commander", "shadow")
               for name, source in (("wreathed", WREATHED), ("pall", PALL), ("lord", LORD))}
 UNIT_CASES = {"--verify-commanderwreathedunit": (True, WREATHED), "--verify-shadowlordunit": (False, LORD)}
+HOLD_CASES = {"--verify-commanderwreathedhold": (True, WREATHED), "--verify-shadowlordhold": (False, LORD)}
 MISSION = dict(mission_pack_id="pack", deployment_map_id="map", terrain_layout_id=probe.LAYOUT, source_id="source",
                deployment_zones=[dict(deployment_zone_id="zone-" + p, player_id=p) for p in (A, B)])
 FIXTURE = probe.Fixture(SESSION, "1" * 64, dict(version="rules"),
@@ -471,6 +472,94 @@ def unit_frame(viewer, before, commander, source):
     ui["constraints"]["entity_kinds"] = []
     view["battlefield_view"]["interaction"].update(request_id=key, selected_or_acting_entity_ids=[probe.ATTACHED],
                                                   legal_candidate_refs=[])
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def overwatch_request(phase, ref):
+    step = "end_movement_phase_reactions"
+    window = f"view-window-{ref:064x}"
+    trigger = dict(trigger_window="end_opponent_movement_phase", timing_window_id=window)
+    descriptor = dict(descriptor_id="core-fire-overwatch-end-opponent-movement", trigger_kind="end_phase",
+                      source_step=step, phase="movement", source_rule_id="core:fire-overwatch", metadata=trigger)
+    timing = dict(phase, window_id=window, descriptor=descriptor, trigger_event_id=None)
+    reaction = dict(timing_window=timing, blocks_parent=True, eligible_player_ids=[B])
+    key = f"view-request-{ref:064x}"
+    rule = dict(name="Fire Overwatch", stratagem_id="fire-overwatch", handler_id="core:fire-overwatch",
+                source_id="gw-11e-core-stratagems:core:fire-overwatch", category="strategic_ploy", command_point_cost=1,
+                target_descriptor="One friendly unengaged unit (excluding TITANIC units).",
+                when_descriptor="End of your opponent\u2019s Movement phase.",
+                effect_descriptor="Your unit shoots using Snap Shooting (15.09).",
+                restrictions_descriptor="matched play same stratagem per phase",
+                timing=dict(trigger_kind="end_phase", timing_window_id=None, phase="movement"),
+                target_spec=dict(enumerable=False, target_kind="friendly_unit", required_keywords=[],
+                                 required_keywords_any=[], required_faction_keywords=[], excluded_keywords=[],
+                                 excluded_faction_keywords=[], target_policy_id="out_of_phase_shooting_unit"),
+                restriction_policy=dict(once_per_turn=False, once_per_battle=False, same_stratagem_per_phase=True,
+                                        same_unit_target_per_phase=True, once_per_target_per_phase=False,
+                                        allow_battle_shocked_targets=False), eligible_roll_types=[], effect_payload=None)
+    catalog = dict(record_id=f"view-record-{ref + 2:064x}", availability_kind="core", disabled=False,
+                   detachment_id=None, definition=rule)
+    context = dict(phase, player_id=B, trigger_kind="end_phase", timing_window_id=window, trigger_payload=trigger.copy())
+    identity = dict(request_id=key, actor_id=B, decision_type="submit_stratagem_target_proposal")
+    target = dict(identity, proposal_kind="stratagem_target_binding", context=context, catalog_record=catalog,
+                  target_binding=None, effect_selection=None)
+    handler = dict(declinable=True, proposal_request=target)
+    payload = dict(handler, handler_payload=deepcopy(handler), interrupts_parent=True, reaction_window=reaction,
+                   parent=dict(phase="movement", step=step))
+    option = dict(option_id="submit_parameterized_payload", label="Submit Parameterized Payload",
+                  payload=dict(submission_kind="parameterized"))
+    return dict(identity, payload=payload, options=[option])
+
+
+def overwatch_interaction():
+    schema = "proposal-payload.schema.json#/$defs/stratagem_target_submission"
+    constraints = dict(candidate_option_ids=["submit_parameterized_payload"], minimum_selections=1,
+                       maximum_selections=1, entity_kinds=["target"], placement_kinds=[], maximum_distance_in=None,
+                       minimum_enemy_distance_in=None, must_preserve_coherency=None, may_enter_engagement_range=None,
+                       exact_model_count=None, submission_schema_ref="parameterized-submission.schema.json",
+                       proposal_schema_ref=schema)
+    variant = dict(variant_id="stratagem_target_binding", interaction_kind="entity_selection",
+                   required_inputs=["selected_entities"], display_label="Confirm Selection", proposal_schema_ref=schema)
+    return dict(schema_version="interaction-descriptor-v2-variants", submission_kind="parameterized",
+                interaction_kind="entity_selection", proposal_kind="stratagem_target_binding",
+                required_inputs=["selected_entities"], selected_entity_ids=[], constraints=constraints,
+                submission_variants=[variant], display_hints=dict(confirm_label="Confirm Selection", decline_label=None))
+
+
+def hold_frame(viewer, before, commander, source):
+    meta, data, delta = unit_frame(viewer, before, commander, source)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 1200 if viewer == A else 1400
+    phase = dict(game_id=FIXTURE.game, active_player_id=A, battle_round=1, phase="movement")
+    result = dict(actor_id=A, request_id=issued["request_id"], decision_type="select_movement_action",
+                  result_id=f"view-result-{ref:064x}", selected_option_id="remain_stationary",
+                  payload=deepcopy(issued["options"][2]["payload"]))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    activation = dict(phase, **deepcopy(result["payload"]), request_id=issued["request_id"],
+                      result_id=result["result_id"], phase_body_status="activation_complete")
+    completed = dict(phase, step="move_units", phase_body_status="move_units_complete", unarrived_reserve_count=0)
+    control = dict(game_id=FIXTURE.game, battle_round=1, phase="movement", record_ids=[f"view-record-{ref + 1:064x}"],
+                   source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")
+    descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-01:turn:player-a:phase:movement:end:descriptor",
+                      trigger_kind="end_phase", phase="movement", source_rule_id="core-rules-lifecycle-timing",
+                      source_step="movement", metadata=None)
+    end = dict(timing_window=dict(phase, window_id=f"view-window-{ref + 1:064x}", descriptor=descriptor,
+                                  trigger_event_id=None), resolution_order=["non_mission_rules", "mission_rules"])
+    req = overwatch_request(phase, ref)
+    key = req["request_id"]
+    opened = dict(request_id=key, parent_phase="movement", parent_step="end_movement_phase_reactions",
+                  reaction_window=deepcopy(req["payload"]["reaction_window"]))
+    sequence = [("decision_recorded", record), ("movement_activation_completed", activation),
+                ("move_units_completed", completed), ("end_boundary_objective_control_determined", control),
+                ("timing_window_opened", end), ("reaction_window_opened", opened), ("decision_requested", deepcopy(req))]
+    meta["lifecycle_status"].update(actor_id=B, pending_request_id=key, decision_type=req["decision_type"])
+    view.update(pending_proposal=deepcopy(req["payload"]["proposal_request"]), public_stratagem_use_records=[],
+                pending_decision=dict(req, interaction=overwatch_interaction(), is_parameterized=True,
+                                      schema_version="decision-request-view-v6-viewer-identities"))
+    refs = [dict(reference_kind="decision_option", reference_id="submit_parameterized_payload")]
+    view["battlefield_view"]["interaction"] = dict(request_id=key, selected_or_acting_entity_ids=[],
+                                                   legal_candidate_refs=refs, path_overlays=[], measurement_overlays=[])
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -1358,6 +1447,206 @@ class Attached495(unittest.TestCase):
                     (leader["pose"]["position"], "x", 26), (view["public_command_point_ledgers"][0], "command_points", 0),
                     (view["public_command_point_ledgers"][1], "command_points", 1),
                     (view["public_victory_point_ledgers"][0], "victory_points", 1)):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}):
+                    reseal(meta, data, delta)
+                    with self.assertRaises(SystemExit):
+                        probe.run(args)
+            reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def held(self, mode):
+        self.final = {p: hold_frame(p, self.after[p], *HOLD_CASES[mode]) for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_verify_hold_reads_both_histories_only_for_the_two_routes(self):
+        self.placed()
+        saved = self.path.read_bytes()
+        for mode in FORM_CASES:
+            if mode + "hold" not in HOLD_CASES:
+                with self.subTest(mode=mode), self.assertRaises(SystemExit):
+                    probe.run([mode + "hold", str(self.path)])
+        self.assertEqual(self.reads, [])
+        for mode, (_, source) in HOLD_CASES.items():
+            with self.subTest(mode=mode):
+                self.selected_unit(mode.removesuffix("hold") + "unit")
+                with self.assertRaises(SystemExit):
+                    probe.run([mode, str(self.path)])
+                args = self.held(mode)
+                self.reads.clear()
+                probe.run(args)
+                self.assertEqual(self.reads, [
+                    (p, f"/sessions/{SESSION}" + suffix) for p in (A, B)
+                    for suffix in ("", "/projection", f"/events?cursor={self.after[p][0]['event_cursor']}&limit=500")])
+                self.assertEqual(self.path.read_bytes(), saved)
+                self.assertIn(CATALOG[source]["name"], self.output.getvalue())
+                self.assertIn("Remain Stationary", self.output.getvalue())
+                self.assertIn("B's unanswered Fire Overwatch", self.output.getvalue())
+                for other in (*HOLD_CASES, *UNIT_CASES, *FORM_CASES, "--verify-commander", "--verify-shadow",
+                              "--verify-placement"):
+                    if other != mode:
+                        with self.assertRaises(SystemExit):
+                            probe.run([other, str(self.path)])
+        for private in (SESSION, FIXTURE.game, "synthetic-only", "private-", "view-", "opaque-", probe.ATTACHED):
+            self.assertNotIn(private, self.output.getvalue())
+        self.post.assert_not_called()
+
+    def test_hold_requires_zero_movement_in_the_issued_option_answer_and_completed_activation(self):
+        self.placed()
+        args = self.held("--verify-commanderwreathedhold")
+        for p in (A, B):
+            events = self.final[p][2]["events"]
+            issued, record, activation, completed = (e["payload"] for e in events[-8:-4])
+            result = record["result"]
+            for obj, key, value in (
+                    (events[-7], "event_type", "decision_requested"),
+                    (events[-6], "event_type", "movement_proposal_invalid"),
+                    (record, "record_id", "foreign"), (record, "extra", True), (record["request"], "actor_id", B),
+                    (result, "request_id", request_id(p, 10)), (result, "result_id", "foreign"),
+                    (result, "decision_type", "select_movement_unit"), (result, "actor_id", B),
+                    (result, "selected_option_id", "normal_move"), (result["payload"], "unit_instance_id", HARP),
+                    (result["payload"], "movement_inches", 0.0), (result["payload"], "witness", {}),
+                    (activation, "request_id", request_id(p, 10)), (activation, "result_id", "view-result-" + "f" * 64),
+                    (activation, "unit_instance_id", CLAWS), (activation, "movement_phase_action", "advance"),
+                    (activation, "game_id", "foreign"), (activation, "phase", "command"), (activation, "battle_round", True),
+                    (activation, "active_player_id", B), (activation, "phase_body_status", "unit_selected"),
+                    (activation, "model_movements", [{}]), (activation, "movement_inches", False),
+                    (activation, "witness", {}), (activation, "transition_batch", {}),
+                    (completed, "phase_body_status", "activation_complete"), (completed, "active_player_id", B),
+                    (completed, "step", "reinforcements"), (completed, "unarrived_reserve_count", 1),
+                    (completed, "unarrived_reserve_count", False)):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+            hold = issued["options"][2]["payload"]
+            for key, value in (("movement_inches", 1), ("model_movements", [{}]), ("witness", {}),
+                               ("unit_instance_id", HARP)):
+                with (self.subTest(p=p, key=key), patch.dict(hold, {key: value}),
+                      patch.dict(record, request=deepcopy(issued)), patch.dict(result, payload=deepcopy(hold)),
+                      patch.dict(activation, {key: value}),
+                      self.assertRaisesRegex(SystemExit, "wrong attached Movement action")):
+                    probe.run(args)
+            extra = append_events(p, *deepcopy(self.final[p]), [("decision_recorded", record)], 2000)
+            with (patch.dict(self.final, {p: extra}),
+                  self.assertRaisesRegex(SystemExit, "incomplete or unexpected placement history")):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_movement_end_requires_fresh_control_and_both_linked_windows(self):
+        self.placed()
+        args = self.held("--verify-shadowlordhold")
+        for p, other in ((A, B), (B, A)):
+            events = self.final[p][2]["events"]
+            record, activation, _, control, end, opened, request = (e["payload"] for e in events[-7:])
+            window = end["timing_window"]
+            reaction = opened["reaction_window"]
+            foreign = self.final[other][2]["events"]
+            for obj, key, value in (
+                    (events[-4], "event_type", "timing_window_resolved"), (control, "record_ids", []),
+                    (control, "record_ids", ["foreign"]), (control, "record_ids", [record["record_id"]]),
+                    (control, "source_rule_id", SHADOW), (control, "phase", "command"), (control, "battle_round", 1.0),
+                    (end, "resolution_order", end["resolution_order"][::-1]), (window, "window_id", "foreign"),
+                    (window, "active_player_id", B), (window["descriptor"], "trigger_kind", "start_phase"),
+                    (window["descriptor"], "descriptor_id", "foreign"), (opened, "parent_phase", "shooting"),
+                    (opened, "parent_step", "move_units"), (opened, "request_id", activation["request_id"]),
+                    (reaction, "blocks_parent", False), (reaction, "eligible_player_ids", [A]),
+                    (reaction["timing_window"], "window_id", window["window_id"]),
+                    (request["payload"], "interrupts_parent", False), (request, "actor_id", A)):
+                with self.subTest(p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+            for obj, key, value in (
+                    (record, "record_id", foreign[-7]["payload"]["record_id"]),
+                    (control, "record_ids", foreign[-4]["payload"]["record_ids"]),
+                    (window, "window_id", foreign[-3]["payload"]["timing_window"]["window_id"])):
+                with (self.subTest(p=p, key=key), patch.dict(obj, {key: value}),
+                      self.assertRaisesRegex(SystemExit, "inconsistent player histories")):
+                    probe.run(args)
+            with (patch.dict(window, window_id=reaction["timing_window"]["window_id"]),
+                  self.assertRaisesRegex(SystemExit, "reused player alias")):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_hold_aliases_must_be_fresh_and_local_even_when_every_copy_agrees(self):
+        self.placed()
+        args = self.held("--verify-shadowlordhold")
+
+        def aliases(viewer):
+            proposal = self.final[viewer][1]["projection"]["pending_proposal"]
+            return [proposal["request_id"], proposal["context"]["timing_window_id"],
+                    proposal["catalog_record"]["record_id"]]
+
+        for p, other in ((A, B), (B, A)):
+            events = self.final[p][2]["events"]
+            reused = [events[-8]["payload"]["request_id"], events[-3]["payload"]["timing_window"]["window_id"],
+                      events[-7]["payload"]["record_id"]]
+            for replacements, reason in ((reused, "reused player alias"), (aliases(other), "inconsistent player histories")):
+                for original, replacement in zip(aliases(p), replacements, strict=True):
+                    changed = json.loads(json.dumps(self.final[p]).replace(original, replacement))
+                    reseal(*changed)
+                    with (self.subTest(p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                          self.assertRaisesRegex(SystemExit, reason)):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_hold_rejects_substituted_proposals_even_when_all_copies_match(self):
+        self.placed()
+        args = self.held("--verify-commanderwreathedhold")
+        for p, other in ((A, B), (B, A)):
+            meta, data, delta = self.final[p]
+            view = data["projection"]
+            proposal = view["pending_proposal"]
+            payload = view["pending_decision"]["payload"]
+            catalog = proposal["catalog_record"]
+            context = proposal["context"]
+            foreign = self.final[other][1]["projection"]["pending_proposal"]
+            for obj, key, value in (
+                    (proposal, "actor_id", A), (proposal, "target_binding", {}), (proposal, "effect_selection", {}),
+                    (proposal, "request_id", request_id(p, 11)), (context, "active_player_id", B),
+                    (context, "player_id", A), (context, "timing_window_id", "view-window-" + "e" * 64),
+                    (context["trigger_payload"], "trigger_window", "end_phase"), (catalog, "disabled", True),
+                    (catalog, "record_id", "foreign"), (catalog, "record_id", foreign["catalog_record"]["record_id"]),
+                    (catalog, "record_id", delta["events"][-4]["payload"]["record_ids"][0]),
+                    (catalog["definition"], "stratagem_id", "other"), (catalog["definition"], "command_point_cost", 0)):
+                with (self.subTest(p=p, key=key), patch.dict(obj, {key: value}),
+                      patch.dict(payload, proposal_request=deepcopy(proposal)),
+                      patch.dict(payload["handler_payload"], proposal_request=deepcopy(proposal)),
+                      patch.dict(delta["events"][-1]["payload"], payload=deepcopy(payload))):
+                    reseal(meta, data, delta)
+                    with self.assertRaises(SystemExit):
+                        probe.run(args)
+            reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_hold_stops_at_unanswered_overwatch_on_the_unchanged_battlefield(self):
+        self.placed()
+        args = self.held("--verify-shadowlordhold")
+        for p in (A, B):
+            meta, data, delta = self.final[p]
+            view = data["projection"]
+            req = view["pending_decision"]
+            ui = req["interaction"]
+            limits = ui["constraints"]
+            variant, = ui["submission_variants"]
+            board = view["battlefield_view"]["interaction"]
+            rows = view["battlefield_view"]["authoritative"]["models_by_id"]
+            guards = view["battlefield_state"]["placed_armies"][0]["unit_placements"][0]["model_placements"]
+            for obj, key, value in (
+                    (meta["lifecycle_status"], "actor_id", A), (view, "active_player_id", B),
+                    (view, "current_battle_phase", "shooting"), (view, "public_stratagem_use_records", [{}]),
+                    (view, "pending_proposal", None), (view, "nested_interaction_requests", [{}]),
+                    (req, "is_parameterized", False), (req, "actor_id", A), (req, "options", []),
+                    (req["payload"]["handler_payload"], "declinable", False),
+                    (req["payload"]["proposal_request"], "target_binding", {}),
+                    (ui, "selected_entity_ids", [ENEMY]), (ui, "submission_kind", "finite"),
+                    (ui, "proposal_kind", "deployment_placement"), (variant, "proposal_schema_ref", None),
+                    (limits, "entity_kinds", ["unit"]), (limits, "minimum_selections", 0),
+                    (limits, "candidate_option_ids", ["remain_stationary"]), (board, "request_id", request_id(p, 11)),
+                    (board, "selected_or_acting_entity_ids", [probe.ATTACHED]), (board, "legal_candidate_refs", []),
+                    (board["legal_candidate_refs"][0], "reference_id", "remain_stationary"), (board, "path_overlays", [{}]),
+                    (rows["leader"]["pose"], "facing_degrees", 1), (rows["defender"]["pose"]["position"], "x_inches", 42),
+                    (rows["guard-0"]["state_context"], "reserve_kind", "strategic_reserves"),
+                    (rows["guard-9"], "rules_unit_instance_id", CLAWS), (guards[0]["pose"]["position"], "x", 26),
+                    (view["public_command_point_ledgers"][0], "command_points", 0),
+                    (view["public_command_point_ledgers"][1], "command_points", 1),
+                    (view["public_victory_point_ledgers"][1], "victory_points", 1)):
                 with self.subTest(p=p, key=key), patch.dict(obj, {key: value}):
                     reseal(meta, data, delta)
                     with self.assertRaises(SystemExit):

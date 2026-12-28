@@ -2155,7 +2155,8 @@ public:
         if ((View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement ||
-            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction) &&
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
         {
@@ -3153,6 +3154,22 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .Text(FText::FromString(TEXT("Select Daemonettes + Infernal Enrapturess")))]];
             ConsumeDoubleClicks(*UnitButton);
+        }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAction && State().AttachedHold)
+        {
+            const TWeakPtr<const FLiveCoreAttachedHold> Delivery = State().AttachedHold;
+            TSharedPtr<SButton> HoldButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(HoldButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    if (Offer && Scene && Scene->Session) { Scene->Session->SubmitAttachedHold(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Remain Stationary")))]];
+            ConsumeDoubleClicks(*HoldButton);
         }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm && State().AttachedForms)
         {
