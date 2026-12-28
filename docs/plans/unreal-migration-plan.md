@@ -1,12 +1,78 @@
 # Unreal client migration and development plan
 
-**Revision 896, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 899, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
+
+[PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) merged at 2026-12-27 21:55:14 UTC as `103d1d61cb6df80300e9009e4e67053af7310217`. Branch `codex/p4-attached-view-495` started at `42c1624524219c4442e67bbcb28da4348684df86` and incorporates that merge. Start the [attached group work](../development/p10-core495-runtime.md#reaching-the-new-decisions) with the public placement Core actually offers. Use an existing player session on the 49.5.0 preview and the December tournament catalog on layout 1. Keep 49.3.0 as the default.
+
+### Implementation
+
+- [x] Validate the exact setup, catalog, source, player and deployment request. Match the two physical units and all eleven distinct members to one attached rules unit. Reject mismatches, unsupported shapes and stale or cross-player data. Preserve standard games and the existing placement editor.
+- [x] Let A inspect the Leader’s oval base and the ten Bodyguards’ circular bases by component on the basic HUD. Keep all eleven off the board. Show B’s actual placed model and both public rosters. B waits without A’s proposal details. No placement controls or gameplay writes for either player. Keep refresh and the privacy screen working in both directions.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/4b18fec0e7b604025eec38a918844bdaab40230b/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged checks. Run the [preparation, builds and tests](../development/p4-attached-view-495.md#prepare-and-compile) from a clean revision on Windows x64 with UE 5.8.3. Use one fresh local 49.5.0 host per game. Codex runs each visible case in one window for up to ten minutes. Keep private receipts, logs and captures local. Record tester, UTC, exact source, package, Core build, observations, unchanged checkpoints and cleanup. All three checks passed. No owner retest is required.
+
+- [x] Independent code and requirements reviews, automated verifier and launcher checks, Windows Editor and Game builds, Unit and Camera suites, standard setup regressions, the [read-only attached deployment test](../development/p4-attached-view-495.md#read-only-attached-deployment-in-the-editor), packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and the default 49.3.0 pass.
+- [x] **P4-ATTACHED-VIEW495-V1 — Open as A.** [Prepare and launch](../development/p4-attached-view-495.md#open-the-two-test-games). Verify the six gold objective outlines and hover a marker for its terrain association. Inspect A’s two components and mixed bases, refresh, hand off to B, verify the waiting view and return to A. Close and verify both unchanged player views.
+- [x] **P4-ATTACHED-VIEW495-V2 — Open as B.** [Repeat on a new game](../development/p4-attached-view-495.md#open-the-two-test-games). Start with B’s public board, check the same six objective outlines and a marker’s terrain association, refresh, hand off to A, inspect the attached group and return to B. Check privacy and the same unanswered decision after closing.
+
+A later P4 milestone will cover editing, reviewing and submitting both components together. Harmonic Alignment needs a subsequent battle and revival path. Neither is accepted here. Native Linux execution remains deferred.
+
+### Integration repairs
+
+The first integrated candidate `99a3b57` accepted an incomplete Layout 1 board and shared placement aliases. Its package attempt also failed the ten-second build cleanup check. The supervisor confirmed cleanup. On `bb96fb3`, the rebuild, 1,890 verifier cases and 301 controls passed. All 535 Editor cases reported success, but the runner failed because a descendant needed forced cleanup after Unreal exited. The job was confirmed empty. No packaged run was credited. Further review found that both views could still disagree about battlefield identity or model order and that the board omitted objective boundaries. The next candidate checks both players’ public records, six objective links and the logical membership of all sixteen terrain areas. On `026eeb0` the build and offline checks passed. Review found that a first handoff with a higher revision and a crossed player request could leave Ready rejecting the correct response. We stopped before staging. The attached reader now discards the unverified revision with its metadata on failure. Regression cases exercise this retry in both directions and retain each player’s verified checkpoints. The handoff fix in `adbc521` built successfully and stopped before staging on a separate first-open finding. Initial metadata could lock the client into a game or revision even after the projection failed. The repaired reader binds the session only after the projection agrees. Both starting players exercise a rejected higher revision, a mismatched game, successful reopening and a subsequent failed refresh with recovery. On `6dc17ad` the Windows build, 1,890 history cases, 301 launcher controls, 535 Editor checks and four packaged resource tests from `current` passed. We stopped before the live tests. Requirements review found inconsistent provenance could still pass on first open. The next candidate checks the sources, rules and display polygons, model geometry and the link between the battlefield and this game. Regression cases cover both starting players with recomputed hashes. The build, offline checks, Editor suite and four unattended resource tests passed on `fae7539`. We stopped before live sessions after finding that a model’s display card could still cite another profile’s sources. Both first-open paths now check each unit and model card, point and warlord references, and the native bearer IDs in addition to the geometry records. An attached source with standard catalog labels cannot enter the standard session path. The five focused tests passed on `2e569df`. Review then found that an inconsistent region or a split origin on the defender could pass the first read. Require the five public Layout 1 regions in the mission and board, reject split placements and test the handoff with a roster order that is valid on first open. The Editor build of `306d00d` failed with C4459 because the new test reused two global names. The fixture now has distinct selection names. The five focused checks and an initial inspection with both players passed on `57a2f20`. Review found the maximum feature height and polygon could still agree when individual walls, floors or feature bounds were wrong. The reader now pins the complete static layout from Core, including all ninety volumes. The runtime verifies changing model data separately. The first build of `65528f2` failed with C2664 when comparing a UE JSON key to a string. The reader uses the same length-aware key view as the projection reader. The repaired source passed the automated checks and independent reviews below.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `03227a6`](evidence/2026-12-27-p4attachedview495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The Editor compiled and all 2,037 offline tests passed, including 1,890 history tests and 147 other Python tests. On `4242dbd` the reviewers found a failed handoff could leave stale metadata for a retry and a first delivery could reuse a source selection alias. A checked view now has to match its own metadata before it can become the active checkpoint. The guide also corrects the suite count. On `eeb2a56` MSVC rejected a shared JSON key conversion with C2664 and the code reviewer found a player receipt could repeat the prior revision. The repair uses a string view for the key and tests that each player receipt advances its own revision.
+
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #249](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/249) uses runtime `9e51e473b44aa0e658e8e9cbaa1145c455e2fb83` on Windows x64 with UE 5.8.3. The initial package attempt on this revision failed. UAT exited zero, but a child process remained after ten seconds. The supervisor closed its owned process tree and confirmed cleanup without launching the package. A fresh run after the parallel Editor game exited passed with the same limits. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. The attached Editor game checked the single placed defender, eleven undeployed members and all six terrain-linked objectives in both views. It opened A, handed off to B, returned to A and refreshed at each stop without changing the game. Codex verified [all 2747 automated checks and both independent reviews](evidence/2026-12-28-p4attachedview495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,022,745,862 bytes. The executable SHA-256 is `cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p4-attached-view-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4attachedview495-outside-copy.json').Path
+$build = '9e51e473b44aa0e658e8e9cbaa1145c455e2fb83'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-ATTACHED-VIEW495-V1 and P4-ATTACHED-VIEW495-V2 passed](evidence/2026-12-28-p4attachedview495-visible.json) using Computer Use from 2026-12-28 01:15:55 to 2026-12-28 01:21:23 UTC. Codex launched the Windows x64 copy built from `9e51e47` at checkpoint `413a15f` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. The server log recorded nine setup writes and no writes from the client. Both players retained their original checkpoints.
+
+V1 opened as A. The Action panel showed one oval Leader base, ten circular Bodyguard bases and eleven models still off the board. Both public rosters were scrollable. The inspector identified B’s lone placed model at (40.8, 2.4). Six gold footprints were distinct from the teal areas and grey scenery. Both players’ hover cards linked the defender’s 1.575-inch marker to mixed area 14. On return A also checked the attacker’s marker in mixed area 03. Both handoffs hid the board and actions until Ready. B saw a wait for A without the proposal. Refresh at all three stops kept revision 30 and zero accepted commands. Neither player had placement controls.
+
+V2 opened as B. The Layout 1 / Both Fixed heading, the two public rosters, the six gold outlines and one deployed defender were present. B saw no placement proposal. Only A could see the complete read-only summary of two components with one oval base and ten circular bases. Both handoffs concealed the board, including an active hover card, until Ready. Central markers 01 and 02 identified mixed areas 07 and 10. Expansion markers 01 and 02 identified dense areas 01 and 16. All four showed 1.575-inch diameters. Refresh as B, A and B again preserved the same waiting decision at revision 30 with no placement controls. At the compact window size the header shortened the second mission name with an ellipsis. The attached-unit summary fit in full. Neither game raised a Windows Security prompt.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 43 screenshots. No owner retest is required.
 
 ## P5-RETURN-HOLD495 — Let B hold fire after choosing Normal Shooting
 
@@ -9279,7 +9345,11 @@ Verification:
 
 ## Windows playtest slot
 
-**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. This includes unattended Resources, Managed, Attach, earlier and default Core checks as well as graphical tests. Stage before Resources. Run one game at a time. Keep the build archive and versioned copy intact. This launch policy takes precedence over instructions in earlier guides to run a copy in a new directory.
+**Workstation policy updated 2026-12-27 UTC.** Use one permanent slot for packaged Windows playtests on this workstation. This includes unattended Resources, Managed, Attach, earlier and default Core checks as well as graphical tests. Stage before Resources. Run one game at a time. Keep the complete build archive and versioned copy for each retained build. This launch and retention policy supersedes older instructions to launch from versioned paths or keep specific historical installations indefinitely.
+
+**Local Windows build retention, 2026-12-27 UTC.** Keep the latest five usable builds for quick retests. Count one per PR and keep the latest package for every PR still in progress, including any still awaiting verification. Unbuilt drafts need no placeholder copies. Keep the installed `current` directory intact. At each replacement or milestone close, check the retained list, retire superseded attempts and remove old generated package trees, redundant staging outputs and previous-slot binaries. Preserve all `Saved` data, source, Git revisions, pinned Core runtimes, build receipts, manifests, logs and verification evidence. Validate absolute paths, reject links and exclude active runs before cleanup.
+
+For an older build, use the runtime commit in its evidence and the pinned Core and Unreal versions in its guide. Rebuild in a clean checkout, verify the complete copied package and stage it in `current` before testing. Old prepared paths, including P2b, may have been retired. Keep the original evidence and record the new build identity separately. A rebuild does not establish binary identity with the original.
 
 **Firewall program path**
 
