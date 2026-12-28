@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 914, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 915, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,6 +28,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DEFENDER495-V2 — Hand off before selection.** [Repeat on a fresh game](../development/p5-attached-defender-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Follow the same free path. Before selecting Be’lakor, pass to A, check the waiting view, refresh and return to B. Confirm that B must still select the unit. Check the read-only stop, privacy, both histories and shutdown.
 
 Windows x64 on the Core 49.5.0 preview with Fixed missions and December layout 1. Moving the model, paying for stratagems, resuming midgame, other rosters and native Linux remain open. Preserve the existing paid Draught stop.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `b07677d`](evidence/2026-12-28-p5attacheddefender495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. Codex ran 1,987 history checks, 147 other Python checks, 44 focused Editor tests and three live games. All 2,181 passed. In both free games B selected Be’lakor once after the three declines. Both histories verified five unanswered movement options, twelve unchanged poses and wounds, A at 2 CP, B at 3 CP and no score change. The paid Draught game stopped before the shooting type decision. Each host stopped normally. The earlier review findings and failed build remain in the evidence. The corrected code keeps the previous board and turn snapshots across Refresh after a failed first read. The test now uses a separate name for the selection offer to resolve the compiler error.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DEATH495 — Decline three Death Denied offers and reach B’s Movement phase
 
