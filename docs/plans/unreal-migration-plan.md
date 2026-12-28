@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 911, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 912, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-DEATH495 — Decline three Death Denied offers and reach B’s Movement phase
+
+This draft depends on [PR #260](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/260) at `6ae493ad1ebfb363cc8f30b4b812e4f15c92b073`. Branch `codex/p5-attached-death-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue the [free Binding Shadow decline](../development/p5-attached-binding-495.md) into B’s first Command phase. Preserve the [paid Draught stop](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902).
+
+### Implementation
+
+- [ ] Show B one free decline for each Death Denied offer. Distinguish the opening request, the offer before Battle-shock and the offer after Command abilities. Use a new click, request, revision and window each time. The catalog entry can repeat for the same viewer. A can inspect the board while B acts. Keep the paid target unavailable.
+- [ ] Keep the original command if an outcome is uncertain. Reject stale or copied offers. Check both player histories independently, including the Battle-shock step with zero tests and the transition to Movement. After the third decline show only B’s unanswered selection for Be’lakor. Preserve all twelve poses and wounds, 2 CP for A, 3 CP for B and 0 VP for both.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-death-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Wait for the owner to release the display before starting a visible test. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths and the existing paid stop in live games, setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0. Check that the read-only history collector detects lost events and mixed player histories across pages.
+- [ ] **P5-ATTACHED-DEATH495-V1 — Three separate declines.** [Prepare and launch](../development/p5-attached-death-495.md#open-the-two-test-games). Start as A. Place the attached unit, use Strategic Commander first and Wreathed in Shadows and follow the free path through Binding Shadow. Refresh B before each decline. Submit once per numbered offer and require HTTP 200 each time. Check that the third reaches Movement, the twelve models and point totals agree, both histories pass and the host stops normally.
+- [ ] **P5-ATTACHED-DEATH495-V2 — Hand off between offers.** [Repeat on a fresh game](../development/p5-attached-death-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Follow the same free path. Before each decline hand off to A, check that A cannot act or see B’s receipt and return to B. Verify the current offer number survives refresh. Check the read-only Movement choice for both players, the board, points, histories and normal shutdown.
+
+Only the two free paths on the Core 49.5.0 Windows preview with Fixed missions and December layout 1 are in scope. Paying for a stratagem, choosing B’s unit, changing rosters, reopening midgame and native Linux execution remain open. Keep the paid Draught stop.
 
 ## P5-ATTACHED-BINDING495 — Decline Binding Shadow and inspect B’s Command phase
 
