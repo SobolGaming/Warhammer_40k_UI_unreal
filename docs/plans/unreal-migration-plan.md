@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 941, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 942, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -31,6 +31,12 @@ Codex runs all four checks on Windows x64 in PowerShell 7 against the integrated
 - [ ] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged tests. Run Managed and Attach on 49.6.0 and Managed compatibility checks on 49.5.0, 49.4.0 and the unchanged default. Check server ownership and shutdown.
 - [ ] **P10-C496-V1 — Managed.** [Create a fresh game](../development/p10-core496-client.md#managed-game), play Fixed as A and Tactical as B. Verify the curtain, privacy, rosters, HTTP results, refresh and the read-only stop.
 - [ ] **P10-C496-V2 — Attach.** [Use a separate server](../development/p10-core496-client.md#attached-game) and a fresh session. Verify B waits before A chooses Tactical. Choose a different Fixed pair as B. Check the same stop, handoff, server survival and shutdown.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `f4de33b`](evidence/2026-12-28-client496-draft.json) on Windows x64 using offline checks and UE 5.8.3 headless Editor automation. The first candidate `db3a942` built successfully. Both independent reviews found a startup error that the original synthetic case missed. A successful administrator start could appear in A’s first view. The new client clears those receipt fields before requesting A’s projection. The test checks all three flags, the outcome code and the count of player actions. The launch guide also checks the client branch in every command block. A subsequent review of `da4a394` found a contradictory HTTP 422 could discard a recoverable command. Refusals now require a matching Core lifecycle. The test includes both refusal codes, contradictory replies, and reconciliation with the original command. The original Editor run passed 567 Unit and Camera cases and three resource tests. It emitted two C4701 warnings. The focused run on `da4a394` passed twelve cases. Both early wrappers incorrectly required the game-only StartupResources case in Editor. Those reports are excluded. On `da4a394`, 2,636 distinct offline checks passed, including 2,024 history tests. Only C++ changed after that run. On `f4de33b` the corrected wrapper confirmed a clean Editor build and all twelve focused tests (nine client and three resource cases). Only those twelve count for this revision. The game-only test remains required from `current`.
+
+Both independent source reviews passed. Parent integration, live games, package and visible verification remain open. No native Linux run is claimed.
 
 ## P10-R496 — Prepare Core 49.6.0 in isolation
 

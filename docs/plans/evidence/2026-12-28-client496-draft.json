@@ -1,0 +1,96 @@
+{
+  "source": "f4de33b4058727dba5b933ba63ce1fa207949a50",
+  "criteria": "f3aae2d008111cdb5f5cbd3c72e1b0d77f33f61d",
+  "parent": "90209c9362cbd20a3d27d19a29a456ceea953cbe",
+  "coreVersion": "49.6.0",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "platform": "Win64, Development Editor 5.8.3, NullRHI and offline tests",
+  "independentReviews": {
+    "code": {
+      "sha256": "2f0982ae4c7f77f78738f34b8588a0622104f8b2b67b7fe3f55b638dae809856",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "ce0eef39a213fe7bb206862394b11044aa1baa8d920adb70d69868f7ae159c84",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "offlineHistory": {
+    "passed": 2024,
+    "logSHA256": "609b34438c808e8c638f0446b530e562c1437393f3027d0ec6ced26463556b0a",
+    "runnerBlob": "cccdeb0051f03d72c58a28727f0a5487204406c2",
+    "runnerFrom": "da4a39419ef00bcc64814a342904b99e35b77fb3",
+    "discoverySecs": 95.938,
+    "orderedIdsSHA256": "aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6",
+    "command": "python -I -B tests/migration/run_history_tests.py --expected 2024"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "9d63ba9536002b0470b0f43c68897e9371d256e68ce2268dd1bbf44fffcb58b7"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "5c185e7285baaf2ae6388e0a2a3914bb2e6453e74d14883f8013bd30623ac676"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "b8996a24e70e1c80b9ddd266dfa035024cc170c16b3b44c7d08fe2a5f738a01e"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "fdd3d302eac54014dc64b5719e688ddd3d0cd4d485befa1e163d850c899606d6"
+    }
+  },
+  "offlineLauncher": {
+    "passed": {
+      "Test-CoreRuntimeProfiles": 256,
+      "Test-StartClient": 65,
+      "Test-CoreStartupControls": 46,
+      "Test-CoreDevelopmentCredentials": 12,
+      "Test-CoreStopControls": 13,
+      "Test-ClientPackageGuards": 32,
+      "Test-DelayedSpectator": 41,
+      "test_start_client.py": 31
+    },
+    "reportSHA256": "985b016f3e3753a818835e343e51019af393ac6d9ac048cc14faf25c5b61facc"
+  },
+  "offlineSource": "da4a39419ef00bcc64814a342904b99e35b77fb3",
+  "previousOfflinePassed": 2636,
+  "passed": 12,
+  "windowsEditor": {
+    "buildSHA256": "91bf1d5e3de81f9d991d95211a714ed63dff83a8976275cdfb67f4ad098e14ed",
+    "reportSHA256": "cf623c132497cb6b60aa183affc42b38738f87d6eacf880081a7acd02483744a",
+    "passed": 12,
+    "tests": [
+      "Warhammer.LiveCore.Unit.Creation.WarlordPreset",
+      "Warhammer.LiveCore.Unit.DelayedSpectator.MetadataOnly",
+      "Warhammer.LiveCore.Unit.DelayedSpectator.Policy",
+      "Warhammer.LiveCore.Unit.Profile.LaunchSelection",
+      "Warhammer.LiveCore.Unit.Profile.OpeningCreation496",
+      "Warhammer.LiveCore.Unit.Profile.OpeningGuards496",
+      "Warhammer.LiveCore.Unit.Profile.OpeningMetadata496",
+      "Warhammer.LiveCore.Unit.Profile.OpeningReceipts496",
+      "Warhammer.LiveCore.Unit.Profile.OpeningViews496",
+      "Warhammer.RuntimeData.CanonicalSession",
+      "Warhammer.RuntimeData.CorruptSessionFails",
+      "Warhammer.RuntimeData.MissingSessionFails"
+    ],
+    "compilerWarnings": []
+  },
+  "previousSource": {
+    "commit": "db3a9424dfd9a23533211c3614ce710813e6f0df",
+    "buildSHA256": "2398c57e6b1445daf6248a9f0ee53bd287fd60c33d55a40940ca4ec632a713a4",
+    "reportSHA256": "2b9650d4f232c8ab88ac8210741f328efa2a0cdcdb355acc6e9fce445da67923",
+    "editorPassed": 570,
+    "verdict": "Excluded. Review requested startup receipt changes. The wrapper also expected one game-only resource test in the Editor.",
+    "compilerWarnings": [
+      "C4701",
+      "C4701"
+    ]
+  },
+  "scope": "Current source passes the focused Editor tests and independent reviews. Separate historical offline results are from offlineSource. Only C++ changed between these candidates. The full integrated runs remain required. The launcher and Python totals both include test_start_client, counted once. Installation, live integration tests, package, visible checks and parent integration remain open. No Linux run."
+}
