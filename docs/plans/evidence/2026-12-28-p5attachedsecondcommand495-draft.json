@@ -1,0 +1,155 @@
+{
+  "source": "de2fe2e26e31ff7167923f9b6e72f78f7e634632",
+  "criteria": "ae916c8c79da5651d83a5123aaf52c0c0db24596",
+  "parent": "edbb4c20699121494eb008e8880ebe15073fb141",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "5ddca9546a76fd18e910f0de47842327e773546d672d6785d02cf6eb57ba610b",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "23a106635111fc7d2569adeee7f20ec732698cb43f7d33ffc46a84aa332496e9",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedCommanderWreathedSecondCommand495",
+      "result": "PASS",
+      "reportSHA256": "19f8f9b10550b33c8522979f906b148d1b8d5677998a6e5d50e4093da2628356",
+      "hostSHA256": "c0b5378a319496b7e1e58ac983f3b9c552fd9e7e1c7a4aef02a9ef696b8c5fc3",
+      "hostStop": "Normal",
+      "successHTTP200": 28,
+      "expectedHTTP422": 0,
+      "observations": "AttachedSecondCommand495 PASS posts=20 http=200 models=12 units=3 views=2 cp=3,5 first=Commander form=0 choice=pass second=Shadow form2=1 movement_a=unanswered"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedShadowLordSecondCommand495",
+      "result": "PASS",
+      "reportSHA256": "d370672e4b567c2e95073e39fe0d374638d284c5a1aea1904b30a4d213dcb656",
+      "hostSHA256": "0562d98757ee0e18fec2214ae413231653b11b8a717e078a8851e85093d14c82",
+      "hostStop": "Normal",
+      "successHTTP200": 28,
+      "expectedHTTP422": 0,
+      "observations": "AttachedSecondCommand495 PASS posts=20 http=200 models=12 units=3 views=2 cp=3,5 first=Shadow form=2 choice=pass second=Commander form2=0 movement_a=unanswered"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedShadowLordUseShooter495",
+      "result": "PASS",
+      "reportSHA256": "e5d5d8a7be87b8b29a02682bc4865a8250ec8c955e6ecb014e2fdf18e7489a7f",
+      "hostSHA256": "31dce365e4512dc13b74d25859eec9d3c82dea5c446a0c824d684ccfd22ce917",
+      "hostStop": "Normal",
+      "successHTTP200": 16,
+      "expectedHTTP422": 0,
+      "observations": "AttachedShooter495 PASS posts=8 http=200 models=12 units=3 views=2 cp=0,2 first=Shadow form=2 choice=use type_a=unanswered"
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "f245cf23a65d0faa863c9e5a56d0f2af02b2b9063dd2abde9a3b574cd60fd279",
+    "reportSHA256": "5715515662f3f87515d3662940a77e6c9e0d3a4a2fc7f2ae5bc3322192299118",
+    "passed": 48,
+    "tests": [
+      "Warhammer.LiveCore.Camera.DeploymentGroundRoundTrip",
+      "Warhammer.LiveCore.Unit.Attached495.Action",
+      "Warhammer.LiveCore.Unit.Attached495.BindingShadow",
+      "Warhammer.LiveCore.Unit.Attached495.Checkpoint",
+      "Warhammer.LiveCore.Unit.Attached495.DeathDenied",
+      "Warhammer.LiveCore.Unit.Attached495.DeclineCommand",
+      "Warhammer.LiveCore.Unit.Attached495.DefenderAction",
+      "Warhammer.LiveCore.Unit.Attached495.DefenderCommand",
+      "Warhammer.LiveCore.Unit.Attached495.DefenderOverwatch",
+      "Warhammer.LiveCore.Unit.Attached495.DefenderShooting",
+      "Warhammer.LiveCore.Unit.Attached495.Deployment",
+      "Warhammer.LiveCore.Unit.Attached495.DraughtCommand",
+      "Warhammer.LiveCore.Unit.Attached495.FailedHandoffRetry",
+      "Warhammer.LiveCore.Unit.Attached495.Form",
+      "Warhammer.LiveCore.Unit.Attached495.FormCommand",
+      "Warhammer.LiveCore.Unit.Attached495.HoldCommand",
+      "Warhammer.LiveCore.Unit.Attached495.Movement",
+      "Warhammer.LiveCore.Unit.Attached495.Order",
+      "Warhammer.LiveCore.Unit.Attached495.Overwatch",
+      "Warhammer.LiveCore.Unit.Attached495.Placed",
+      "Warhammer.LiveCore.Unit.Attached495.Prompt",
+      "Warhammer.LiveCore.Unit.Attached495.ReviewAndReceipt",
+      "Warhammer.LiveCore.Unit.Attached495.RoundTwoChoices",
+      "Warhammer.LiveCore.Unit.Attached495.RoundTwoOrder",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingType",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingUnit",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingWindow",
+      "Warhammer.LiveCore.Unit.Attached495.UnitCommand",
+      "Warhammer.LiveCore.Unit.Attached495.Viewers",
+      "Warhammer.LiveCore.Unit.Attached495.WarpSurge",
+      "Warhammer.LiveCore.Unit.Deployment.AttachedDraft495",
+      "Warhammer.LiveCore.Unit.Deployment.CompleteGroup",
+      "Warhammer.LiveCore.Unit.Deployment.ConfirmAndReconcile",
+      "Warhammer.LiveCore.Unit.Deployment.DecimalInput",
+      "Warhammer.LiveCore.Unit.Deployment.DraftLifetime",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalOffer",
+      "Warhammer.LiveCore.Unit.Deployment.GroundMiss",
+      "Warhammer.LiveCore.Unit.Deployment.GroundRay",
+      "Warhammer.LiveCore.Unit.Deployment.GroupEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.GroupOffer",
+      "Warhammer.LiveCore.Unit.Deployment.KeepAmbiguityLocked",
+      "Warhammer.LiveCore.Unit.Deployment.OneShotPick",
+      "Warhammer.LiveCore.Unit.Deployment.PickCurrentOffer",
+      "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularOffer",
+      "Warhammer.LiveCore.Unit.Hud.ActionScroll"
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 2019,
+    "logSHA256": "5174f5e3238430905cfb4b900100c754a824d2df89428fe990c12e345c33b53c"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "b5c8e5417d781f6f73d5e5326cf670f05e79c2eee67550a05b24371fed13b318"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "8925b35d974f6c75a4780de727a2ee0787c0022ece2ac76569fbece6c1f34d2b"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "93924ca238852f46ed2d41b2538b9a1e840ba768175fae3760c88110bdba0251"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "e6b59cd05b0130b7bbda99ae41181fafc3ff7728d74ccb7d20e84cc77e4c9b6c"
+    }
+  },
+  "passed": 2217,
+  "initialFocusedTests": {
+    "source": "174bcaa6863de5b901b7a7da77cf492c03484525",
+    "reportSHA256": "e5b59cb39ab3742f11477a7d9631af0dc29127c05c2b63f939fc53709d5e057a",
+    "reviews": {
+      "code": "7628afc5c65b752e4d237c6877d09ac5bf1066f9c7a2d62c7fd1a62168b0126a",
+      "req": "811ddb51223d3f4c9a93a523e85056facfc179ca4988a93c4197e29d16245eb3"
+    },
+    "result": "FAILED",
+    "passed": 47,
+    "failed": 1,
+    "notRun": 0,
+    "test": "Warhammer.LiveCore.Unit.Attached495.RoundTwoChoices",
+    "failure": "The direct reader test expected a display list that only the full session populates.",
+    "change": "Compare all twelve authoritative model and display records directly in the projection. Separate the balance, history and board assertions. Keep the session comparison of all twelve display models."
+  },
+  "firstHistoryFailure": {
+    "source": "13e5517d5e92eeae48ddbb6c3aead9a786f6b70a",
+    "reportSHA256": "c2b419dbe813c3637d348a65ef0d87b1f590c92246a3de158ab66b721c5736f5",
+    "hostSHA256": "0bf2adedf079d6744d100382807a4c13bec84fbce21b80e6c08850d6e5859a96",
+    "hostStop": "Normal",
+    "result": "FAILED",
+    "reason": "Unreal reached Movement. Separate player history verification failed without a detailed diagnostic. The fixed Shadow Form execution context reproduces a duplicate alias error in the former verifier."
+  },
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 922, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 923, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -30,6 +30,12 @@ Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check
 - [ ] **P5-ATTACHED-SECOND-COMMAND495-V2 — Strategic Commander first in round two.** [Launch a fresh game](../development/p5-attached-second-command-495.md#open-the-two-test-games). Start as B. Play the free route with Shadow Form first and Shadow Lord. After B completes Shooting, check handoff before each choice. Choose Strategic Commander first, verify B at 4 CP and choose Wreathed in Shadows. Check both viewers and histories through the same Movement stop and close normally.
 
 Windows x64 and Core 49.5.0 with Fixed missions on December layout 1. Second-round movement, attacks, paid continuations, other rosters, cold reopen and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `de2fe2e`](evidence/2026-12-28-p5attachedsecondcommand495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. On `174bcaa` the Windows Editor built and 47 of 48 focused tests passed. `RoundTwoChoices` compared an empty display list in a direct reader test. Only the session populates that list. The repaired test compares the twelve authoritative models and public wound records in the order, form and Movement responses, with separate checks for points and history. The full session still checks every displayed model. No production behavior changed. The failed run is excluded from passing totals. On the final draft, 2,019 offline history tests, 147 other Python checks, 48 focused Editor tests and three live games passed (2,217 checks). Both free games reached A’s unanswered round-two Movement with twelve unchanged poses, 3 CP for A and 5 CP for B. B chose Shadow Form first and Pall of Despair in one second round, Strategic Commander first and Wreathed in Shadows in the other. The paid control stopped before Normal Shooting with 0 CP for A and 2 CP for B. Both players’ histories passed in each game. All three independent hosts stopped normally.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DEFENDER-END495 — Complete Shooting as B and inspect the round-two effect order
 
