@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P10-C496** on `codex/p10-core496-client` depends on PR #271 at `7dce759`. Follow [Create, reopen and hand off a Core 49.6.0 game](docs/development/p10-core496-client.md). Preserve viewer isolation. Stop at A’s first unanswered battle formations request. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P10-R496** on `codex/p10-core496-runtime` depends on PR #270 at `81360da`. Follow [Set up a standalone Core 49.6.0 host](docs/development/p10-core496-runtime.md). Preserve viewer isolation. Stop at the default client’s unanswered first setup choice. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P6-OPENING-GUIDE495** on `codex/p6-opening-guide-495` depends on PR #267 at `0a65a32`. Follow [Choose a playable setup from Create a game on Core 49.5.0](docs/development/p6-opening-guide-495.md). Preserve viewer isolation. Stop at B’s unanswered deployment choice after A completes reserve declarations. Keep the default at 49.3.0. Complete the parent before merging.
