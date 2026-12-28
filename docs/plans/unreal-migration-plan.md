@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 918, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 919, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DEFENDER-DECLINE495-V2 — Hand off before declining.** [Use a fresh game](../development/p5-attached-defender-decline-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first, Shadow Lord and the free route. After B holds, pass to A, then back to B before responding. Verify no reaction control or private receipt leaks. Refresh and return to A. Decline once, check B’s Shooting choice and both histories, then close normally.
 
 Windows x64 and Core 49.5.0 with both players on Fixed missions and December layout 1. Firing Overwatch, choosing a shooter for B, other movement options, other rosters, reopening midgame and native Linux remain open. Preserve the paid Draught stop.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `518e28b`](evidence/2026-12-28-p5attacheddefenderdecline495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Windows Editor build on `10d7cb0` failed with MSVC C4883. The synthetic Draught test had grown too large for the optimizer when it reached A’s reaction. The failure is excluded from passing totals. B’s Movement and A’s response now run in a separate test function with the original assertions and compiler settings. The next build on `c6eb1ce` succeeded, but one of 46 focused checks assumed only A could own Shooting metadata. The test now verifies that B’s Shooting choice follows A’s Overwatch decline and cannot follow Draught of Terror. It also rejects an unknown actor and a mismatched decision even after recalculating the projection hash. The repaired draft passed 2,197 checks, including 2,001 history tests, 147 other Python checks, 46 focused Editor checks and three live Editor games. On both free routes A declined Fire Overwatch once. B’s Shooting choice remained unanswered, with twelve models in place, 2 CP for A, 3 CP for B and no change in score. On the paid route A used Draught of Terror and selected the attached unit. The game stopped at A’s Normal Shooting choice. Each host stopped normally.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DEFENDER-HOLD495 — Let B remain stationary and inspect A’s Fire Overwatch
 
