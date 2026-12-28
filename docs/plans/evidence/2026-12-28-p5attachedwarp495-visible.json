@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "45a8211778614aff846db9eebf35d3a0bdb02d10",
+  "criteria": "b9e3e1e4503078fb0620cdad767bb18373e2c649",
+  "runtimeSource": "615912f53eea0e188e0816b2063fc91cb4558766",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1026035974,
+    "executableSha256": "bc3b1fceea00224b94e0469cb3a7151e5d2bedc955e910c7cb55da2546270258",
+    "inventory": {
+      "privatePath": ".local/development/p5attachedwarp495-outside-copy.json",
+      "sha256": "e51d06a7b01534214b4c3b15bf14e1d8106430688b702e6a34d137841c96240c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5attachedwarp495-package-result.json",
+      "sha256": "ca0c1afc002e13ee8841a5accde2609adbeef12028e081d5d5d2c9216f084ff8"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "BC3B1FCEEA00224B94E0469CB3A7151E5D2BEDC955E910C7CB55DA2546270258",
+    "installation": {
+      "privatePath": ".local/development/p5attachedwarp495-current-615912f.json",
+      "sha256": "076bfc2575944e0e02bdc5c32aaaa56ef7cefec0c79b226136911da32a0941d1"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "aa1556faf8cb357b497ff7193be4d1f6b00dcb9c",
+  "captures": {
+    "count": 297,
+    "index": {
+      "privatePath": ".local/development/p5attachedwarp495-visible-captures/index.json",
+      "sha256": "1cf57b45db5407fb16b5a686684fa961731fc8e7c8108af34b40c95ea09db5f7"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 18,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedwarp495-separate-one/verify.json",
+      "sha256": "b3e1fa5692e7d6460bae724533fde776930ab54b8413985e948208bdded25e24"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedwarp495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T194402Z-80f9cc61067a4f5a82b65c45316f1969/stderr.log",
+      "sha256": "ce9bf5cf827a153693bb369a6ebe04ed7b633a91f94b2d4e5d2742df0bccff1a"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedwarp495-visible-20261228T194548Z-855e6ee60a684141947cb1e0ed34e2fd/result.json",
+      "sha256": "4e743390873060b088f159f778a66c55cda36f214c2f9374ef0d468e16737c33"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T194402Z-80f9cc61067a4f5a82b65c45316f1969/receipt.json",
+      "sha256": "5734e073c844f718bb1d9590d41f027239b6a24f5273eb997d4f3560b9516f3f"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedwarp495-visible-20261228T194548Z-855e6ee60a684141947cb1e0ed34e2fd/native.log",
+      "sha256": "b2cce364cfde98f95d8bf63cd2765a91f5d1fbc9f865ebfc975fb92563de8536"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T19:45:48.1788801Z",
+      "finishedUtc": "2026-12-28T19:59:19.7273649Z",
+      "gameLifetimeSeconds": 808.939962,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 18,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedwarp495-separate-two/verify.json",
+      "sha256": "7d0326ae344fc4b6dbaeb353aa8efd61438dcfd6625c59c11553c21076a2241b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedwarp495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T195948Z-5835f31919aa41d089d4e913cc3f153b/stderr.log",
+      "sha256": "db6c74a6bf45d2713dd56019f8013d92c40402189f680f4eb2cf8908ebd7a1a6"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedwarp495-visible-20261228T200138Z-74cc66b9704c4854be4c38a9f0ea2811/result.json",
+      "sha256": "9c68d45d014a10a60c47709ffb6d020611a149cd3885341a221612bdb292f14e"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T195948Z-5835f31919aa41d089d4e913cc3f153b/receipt.json",
+      "sha256": "e1ddf9a0dd0a05b93cb85ebceaa5d85d414fbb22d51ff36d1d55ebe99f924980"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedwarp495-visible-20261228T200138Z-74cc66b9704c4854be4c38a9f0ea2811/native.log",
+      "sha256": "11c786786b1df8ade764ee70c0018161c0ace0009935c92a50ed42f82e335fe7"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T20:01:38.7521517Z",
+      "finishedUtc": "2026-12-28T20:17:03.9904609Z",
+      "gameLifetimeSeconds": 922.742444,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": "tests/migration/prepare_attached495.py",
+    "sha256": "fe445ad57c22cf367a4b540e46386e6c12ed5298a02e2fff0b704aeffcdf8c49"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-ATTACHED-WARP495-V1": "V1 rejected an X-only placement. Refresh cleared it and Edit preserved the complete draft. A placed ten Bodyguards and one Leader together. Inspector and roster matched all three physical units. B chose Strategic Commander first and Wreathed in Shadows. A remained stationary, B declined Overwatch, A declined Draught and confirmed Normal Shooting with no attacks. Refresh preserved the two read-only targets and only A’s free Warp Surge decline. Core accepted it once. Binding Shadow remained unanswered and read-only through both views and handoffs at A revision 136 and B revision 135. A retained 1 CP and B 2 CP with zero VP each and twelve poses unchanged.",
+  "P5-ATTACHED-WARP495-V2": "V2 opened as B. A picked a partial placement on the board and review stopped at the missing second X. The curtain hid the draft, B had no preview or placement controls, and A returned to an empty draft. After reviewing all eleven poses A confirmed the placement once. B chose Shadow Form first and then Shadow Lord. Refresh and additional handoffs kept actions and receipts with their owners. B saw no control at Warp Surge. A’s single free decline returned HTTP 200. Both refreshed views showed read-only Binding Shadow, A at 1 CP, B at 2 CP, zero VP each and twelve unchanged models across three physical units.",
+  "limits": "Windows x64 with two Fixed players on the 49.5.0 December layout 1 preview. Paid Warp Surge, answering Binding Shadow, the paid Draught limitation, other rosters, midgame reopening and native Linux remain open."
+}
