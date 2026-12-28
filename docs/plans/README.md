@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-ATTACHED-VIEW495** covers [Inspect an attached deployment on Core 49.5.0](../development/p4-attached-view-495.md).
+**P4-ATTACHED-VIEW495** in [PR #249](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/249) covers [Inspect an attached deployment on Core 49.5.0](../development/p4-attached-view-495.md). [2747 automated checks](evidence/2026-12-28-p4attachedview495-native.json) passed.
 
 **P5-RETURN-HOLD495** in [PR #248](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/248) covers [Hold fire with B’s surviving Scouts on Core 49.5.0](../development/p5-return-hold-495.md). [2728 automated checks](evidence/2026-12-27-p5returnhold495-native.json) and [both screen checks](evidence/2026-12-27-p5returnhold495-visible.json) passed.
 

@@ -4,19 +4,22 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
+The whole Windows x64 Development package has 50 files and 1,022,745,862 bytes. The executable SHA-256 is `cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p4attachedview495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
+$build = '9e51e473b44aa0e658e8e9cbaa1145c455e2fb83'
 $null = & $publisher -CopyReceipt $receipt -SourceHead $build
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine 'cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -165,6 +168,62 @@ python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE) { throw 'Check the offline tests.' }
 & ./.local/core-49.5.0/Scripts/python.exe -I -B -S ./tests/migration/prepare_attached495.py
 if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
+```
+
+## Reproduce the offline checks
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. These commands check the history verifiers and launcher controls without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+if ($LASTEXITCODE) { throw 'History verifier tests failed.' }
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
+}
+```
+
+### Reproduce the public layout digest
+
+This optional diagnostic uses the pinned 49.5.0 checkout and its installed Python runtime. It creates an empty deployment in memory. It never opens a session or saves a seed. Only the preset and the static board maps enter the digest. The live game supplies model positions separately. This digest covers no player-specific model data.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+@'
+from dataclasses import replace
+import hashlib
+import json
+import runpy
+import secrets
+
+helper = runpy.run_path("tests/migration/prepare_attached495.py")
+helper["identity"]()
+inputs = helper["setup"]()
+from warhammer40k_core.adapters.battlefield_projection import project_battlefield_view
+from warhammer40k_core.engine.deployment import create_empty_deployment_battlefield_state
+from warhammer40k_core.engine.game_state import GameConfig, GameState
+
+state = GameState.from_config(GameConfig(
+    game_id="offline-" + secrets.token_hex(16), private_rng_seed=secrets.token_hex(32), **inputs))
+state = replace(state, battlefield_state=create_empty_deployment_battlefield_state(state=state))
+for player in helper["PLAYERS"]:
+    view = project_battlefield_view(state=state, visible_model_ids=frozenset(),
+        pending_request_id=None, selected_entity_ids=(), legal_option_ids=(), viewer_player_id=player)
+    board = view["authoritative"].copy()
+    assert board.pop("models_by_id") == {}
+    data = dict(mission_setup=inputs["mission_setup"].to_payload(), authoritative=board)
+    raw = json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == "89fae5eedab09ff7d6911c173b381d33e500531587942bf6d63103e41bb71c2c"
+    print(player, digest)
+'@ | & ./.local/core-49.5.0/Scripts/python.exe -I -B -S -
+if ($LASTEXITCODE) { throw 'Verify the installed Core and public layout before testing.' }
 ```
 
 ## Dedicated setup tests
