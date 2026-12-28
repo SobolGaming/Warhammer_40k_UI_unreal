@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 919, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 920, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,11 +19,11 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-draught-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-draught-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both Draught choices in live games plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
-- [ ] **P5-ATTACHED-DRAUGHT495-V1 — Decline after refresh.** [Prepare and launch](../development/p5-attached-draught-495.md#open-the-two-test-games). Place A’s unit. Choose Strategic Commander first and then Wreathed in Shadows. Keep the unit stationary. Decline Overwatch as B. Refresh A and decline Draught of Terror once. Check both views, histories and shutdown.
-- [ ] **P5-ATTACHED-DRAUGHT495-V2 — Use after handoff.** [Launch a fresh game](../development/p5-attached-draught-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hold as A and decline Overwatch as B. At A’s offer hand off to B and back, check privacy and spend 1 CP once. Verify the target, both effects, balances, unchanged board, two histories and shutdown.
+- [x] **P5-ATTACHED-DRAUGHT495-V1 — Decline after refresh.** [Prepare and launch](../development/p5-attached-draught-495.md#open-the-two-test-games). Place A’s unit. Choose Strategic Commander first and then Wreathed in Shadows. Keep the unit stationary. Decline Overwatch as B. Refresh A and decline Draught of Terror once. Check both views, histories and shutdown.
+- [x] **P5-ATTACHED-DRAUGHT495-V2 — Use after handoff.** [Launch a fresh game](../development/p5-attached-draught-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hold as A and decline Overwatch as B. At A’s offer hand off to B and back, check privacy and spend 1 CP once. Verify the target, both effects, balances, unchanged board, two histories and shutdown.
 
 Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Choosing a shooter, completing Shooting, other armies, reopening midgame and native Linux remain open.
 
@@ -56,6 +56,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'd2e23d284b670f268b9cfb3f792911e79913f552d40b1bd59090b0e59bfd6ea0') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P5-ATTACHED-DRAUGHT495-V1 and P5-ATTACHED-DRAUGHT495-V2 passed](evidence/2026-12-28-p5attacheddraught495-visible.json) using Computer Use from 2026-12-28 13:09:32 to 2026-12-28 13:33:18 UTC. Codex launched the Windows x64 copy built from `3e2c2a5` at checkpoint `3474458` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and seven commands from the game. Both histories confirmed the placement, order, form, unit selection, unchanged positions and B’s free Fire Overwatch decline. A declined Draught of Terror in V1 and spent one CP to use it in V2. Both stopped at A’s unanswered Shooting unit choice.
+
+In V1 Refresh discarded a partial placement after Review required the missing Y value. Edit retained all eleven poses. A confirmed once and inspected the Leader, Bodyguard and defender. B chose Strategic Commander and Wreathed in Shadows. A selected the group and kept it stationary. B declined Fire Overwatch. Only A saw the two Draught of Terror choices and a single free decline returned HTTP 200. Refresh and both handoffs preserved the read-only Shooting decision at A revision 102 and B revision 101 with A at 1 CP, B at 2 CP, zero VP each and all twelve poses unchanged.
+
+In V2 B opened first. A picked one position on the board and Review blocked the incomplete draft. Handoff hid the draft from B and cleared the fields for A. A confirmed all eleven placements together after checking the preview, then inspected all three units. B chose Shadow Form first and Shadow Lord. Only A could select the unit and keep it stationary. Only B could decline Fire Overwatch. Only A could use Draught of Terror. A single use returned HTTP 200. Both views showed the 1 CP spend and read-only Shooting decision after Refresh and handoffs at A revision 106 and B revision 105. A had 0 CP and B had 2 CP with zero VP each and all twelve models unchanged. Neither view exposed the other player’s command receipt.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 249 screenshots. No owner retest is required.
 
 ## P5-ATTACHED-DECLINE495 — Let B decline Fire Overwatch after A keeps the attached unit stationary
 
