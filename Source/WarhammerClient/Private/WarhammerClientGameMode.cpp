@@ -2160,6 +2160,9 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBeforeShock ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAfterAbilities ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderMovement ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3149,6 +3152,20 @@ public:
             View.AttachedBinding->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
     }
 
+    bool HasCurrentAttachedDeath() const
+    {
+        const auto& View = State();
+        const int32 Number = View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand ? 1 :
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBeforeShock ? 2 :
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAfterAbilities ? 3 : 0;
+        return Number > 0 && View.AttachedDeath && View.AttachedDeath->OfferNumber == Number &&
+            View.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedDeath->ProjectionVersion == View.ProjectionVersion &&
+            !View.AttachedDeath->WindowId.IsEmpty() &&
+            View.AttachedDeath->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -3161,7 +3178,34 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderMovement) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand ||
+            State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBeforeShock ||
+            State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAfterAbilities)
+        {
+            if (!HasCurrentAttachedDeath()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedDeath> Delivery = State().AttachedDeath;
+            TSharedPtr<SButton> DeathButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(DeathButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedDeath && HasCurrentAttachedDeath() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedDeath(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(FString::Printf(TEXT("Decline Death Denied %d (0 CP)"),
+                        State().AttachedDeath->OfferNumber)))]];
+            ConsumeDoubleClicks(*DeathButton);
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow)
         {
             if (!HasCurrentAttachedBinding()) { return; }

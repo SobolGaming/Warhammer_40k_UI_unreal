@@ -50,6 +50,8 @@ WARP_CASES = {"--verify-commanderwreathedpasswarp": (True, WREATHED),
               "--verify-shadowlordpasswarp": (False, LORD)}
 BINDING_CASES = {"--verify-commanderwreathedpassbinding": (True, WREATHED),
                  "--verify-shadowlordpassbinding": (False, LORD)}
+DEATH_CASES = {"--verify-commanderwreathedpassdeath": (True, WREATHED),
+               "--verify-shadowlordpassdeath": (False, LORD)}
 SYNTHETIC_DEATH = dict(stratagem_id="000009979004", name="DEATH DENIED", command_point_cost=1,
                        source_id="synthetic-death-denied", handler_id="generic:rule-ir")
 SYNTHETIC_PROVIDERS = dict(provider_binding_inventory=[dict(hook_id="synthetic")], provider_dispositions=[],
@@ -708,6 +710,18 @@ def paid_events(view, phase, result, context):
     return events
 
 
+def unit_selection(view, request):
+    pending = view["pending_decision"] = finite_request(request, "entity_selection", "selected_entities", 1)
+    ui = pending["interaction"]
+    ui["display_hints"] = dict(confirm_label="Confirm Selection", decline_label=None)
+    ui["submission_variants"][0]["display_label"] = "Confirm Selection"
+    ui["constraints"].update(entity_kinds=["unit"], placement_kinds=[], maximum_distance_in=None,
+                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
+                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
+    refs = [dict(reference_kind="decision_option", reference_id=o["option_id"]) for o in request["options"]]
+    view["battlefield_view"]["interaction"].update(request_id=request["request_id"], legal_candidate_refs=refs)
+
+
 def shooting_frame(viewer, before, commander, form, paid):
     meta, data, delta = decline_frame(viewer, before, commander, form)
     view = data["projection"]
@@ -738,15 +752,7 @@ def shooting_frame(viewer, before, commander, form, paid):
     request = dict(actor_id=A, decision_type="select_shooting_unit", request_id=key, payload=phase, options=options)
     sequence.append(("decision_requested", deepcopy(request)))
     meta["lifecycle_status"].update(pending_request_id=key, decision_type="select_shooting_unit")
-    pending = view["pending_decision"] = finite_request(request, "entity_selection", "selected_entities", 1)
-    ui = pending["interaction"]
-    ui["display_hints"] = dict(confirm_label="Confirm Selection", decline_label=None)
-    ui["submission_variants"][0]["display_label"] = "Confirm Selection"
-    ui["constraints"].update(entity_kinds=["unit"], placement_kinds=[], maximum_distance_in=None,
-                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
-                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
-    refs = [dict(reference_kind="decision_option", reference_id=o["option_id"]) for o in options]
-    view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=refs)
+    unit_selection(view, request)
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -1075,6 +1081,77 @@ def binding_frame(viewer, before, commander, form):
     view.update(current_battle_phase="command", active_player_id=B, primary_rules_unit_turn_start_snapshots=snapshots,
                 pending_decision=stratagem_request(req))
     view["battlefield_view"]["interaction"].update(request_id=key)
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def death_frame(viewer, before, commander, form):
+    meta, data, delta = binding_frame(viewer, before, commander, form)
+    view = data["projection"]
+    ref = 4200 if viewer == A else 4500
+    turn = dict(game_id=FIXTURE.game, active_player_id=B, battle_round=1)
+    command = dict(turn, phase="command")
+    snapshot = deepcopy(delta["events"][-12]["payload"])
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    sequence = []
+
+    def decline(request, number):
+        result = dict(actor_id=B, decision_type="use_stratagem", request_id=request["request_id"],
+                      result_id=f"view-result-{number:064x}", selected_option_id="decline_stratagem_window",
+                      payload=dict(submission_kind="decline_stratagem_window"))
+        record = dict(record_id=f"view-record-{number:064x}", request=deepcopy(request), result=result)
+        effect = dict(command, player_id=B, trigger_kind="during_phase", decision_type="use_stratagem",
+                      timing_window_id=request["payload"]["stratagem_context"]["timing_window_id"],
+                      request_id=request["request_id"], result_id=result["result_id"])
+        sequence.extend([("decision_recorded", record), ("stratagem_window_declined", effect)])
+
+    def offer(number):
+        options = deepcopy(issued["options"])
+        context = options[1]["payload"]["context"]
+        context["timing_window_id"] = f"view-window-{number:064x}"
+        request = dict(actor_id=B, decision_type="use_stratagem", request_id=f"view-request-{number:064x}",
+                       options=options, payload=dict(finite=True, stratagem_context=deepcopy(context)))
+        sequence.append(("decision_requested", request))
+        return request
+
+    decline(issued, ref)
+    decline(offer(ref + 1), ref + 1)
+    strength = dict(player_id=B, unit_instance_id=ENEMY, current_model_count=1, starting_model_count=1,
+                    single_model_starting_wounds=20, single_model_wounds_remaining=20,
+                    is_at_half_strength=False, is_below_half_strength=False, is_below_starting_strength=False)
+    unit = dict(unit_instance_id=ENEMY, component_unit_instance_ids=[ENEMY], below_half_strength_context=strength,
+                eligibility_reasons=[], forced_test_applications=[], is_battle_shocked=False)
+    shock = dict(command, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=[unit])
+    done = dict(command, battle_shock_results=[], battle_shock_test_count=0, completed_battle_shock_test_request_ids=[])
+    abilities = phase_window(turn, "command", "abilities", ref + 2)
+    abilities["timing_window"]["descriptor"].update(trigger_kind="during_phase", source_step="command_abilities",
+                                                     source_rule_id="rule:08:08.04:1")
+    sequence.extend([("battle_shock_step_snapshot_created", shock), ("battle_shock_step_completed", done),
+                     ("timing_window_opened", abilities), ("timing_window_resolved", deepcopy(abilities))])
+    decline(offer(ref + 3), ref + 3)
+    movement = dict(turn, phase="movement")
+    source = snapshot["source_objective_control_record"]
+    control = dict(game_id=FIXTURE.game, battle_round=1, phase="command", record_ids=[source["record_id"]],
+                   source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")
+    end = phase_window(turn, "command", "end", ref + 4)
+    transition = dict(turn, completed_phase="command", next_phase="movement", phase_body_status="command_phase_complete")
+    start = phase_window(turn, "movement", "start", ref + 5)
+    snapshot.update(movement, snapshot_id=f"objective-proximity:{FIXTURE.game}:round-01:turn:player-b:phase:movement:start")
+    source.update(movement, record_id=f"view-record-{ref + 4:064x}")
+    key = f"view-request-{ref + 4:064x}"
+    mover = dict(unit_instance_id=ENEMY, component_unit_instance_ids=[ENEMY], model_instance_ids=["defender"],
+                 unit_location="battlefield")
+    request = dict(actor_id=B, decision_type="select_movement_unit", request_id=key,
+                   payload=dict(movement, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step"),
+                   options=[dict(option_id=ENEMY, label="Be'lakor", payload=mover)])
+    sequence.extend([
+        ("end_boundary_objective_control_determined", control), ("timing_window_opened", end),
+        ("timing_window_resolved", deepcopy(end)), ("battle_phase_completed", transition),
+        ("timing_window_opened", start), ("timing_window_resolved", deepcopy(start)),
+        ("objective_marker_phase_start_proximity_snapshot", snapshot), ("movement_phase_entered", movement),
+        ("decision_requested", deepcopy(request))])
+    meta["lifecycle_status"].update(pending_request_id=key, decision_type="select_movement_unit")
+    view.update(current_battle_phase="movement")
+    unit_selection(view, request)
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -3723,6 +3800,230 @@ class Attached495(unittest.TestCase):
                         with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
                               self.assertRaisesRegex(SystemExit, reason)):
                             probe.run(args)
+        self.post.assert_not_called()
+
+    def death(self, mode):
+        self.final = {p: death_frame(p, self.after[p], *DEATH_CASES[mode]) for p in (A, B)}
+        self.split = {p: warp_frame(p, self.after[p], *DEATH_CASES[mode])[0] for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_death_reads_both_histories_and_stops_before_b_selects_belakor(self):
+        self.binding_setup()
+        saved = self.path.read_bytes()
+        for mode, (commander, form) in DEATH_CASES.items():
+            args = self.death(mode)
+            self.assertEqual([len(self.final[p][2]["events"]) for p in (A, B)], [151, 149])
+            self.reads.clear()
+            start = self.output.tell()
+            probe.run(args)
+            base = f"/sessions/{SESSION}"
+            self.assertEqual(self.reads, [
+                (p, base + f"/events?cursor={check[p]['event_cursor']}&limit=500")
+                for check in ({p: self.after[p][0] for p in (A, B)}, self.split) for p in (A, B)] +
+                [(p, base + end) for p in (A, B) for end in ("", "/projection")])
+            output = self.output.getvalue()[start:]
+            for expected in ("Strategic Commander first" if commander else "Shadow Form first", CATALOG[form]["name"],
+                             "A at 2 CP", "B at 3 CP", "no score change", "twelve unchanged poses",
+                             "declining Warp Surge once for free", "B declining Binding Shadow once for free",
+                             "declining Death Denied three times for free", "B's Be'lakor Movement choice unanswered"):
+                self.assertIn(expected, output)
+            for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
+                self.assertNotIn(private, output)
+            self.assertEqual(self.path.read_bytes(), saved)
+        self.post.assert_not_called()
+
+    def test_death_rejects_other_routes_lost_events_and_continuations(self):
+        self.binding_setup()
+        for invalid in (PAID + "death", FREE + "bindingdeath", "--verify-commanderpallpassdeath"):
+            with self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertFalse(self.reads)
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for other in (*DEATH_CASES, *BINDING_CASES):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+            for p in (A, B):
+                delta = self.final[p][2]
+                for change in (dict(resync_required=True), dict(revision_retention_limit=100),
+                               dict(events=delta["events"][:-18] + delta["events"][-11:])):
+                    self.reads.clear()
+                    with patch.dict(delta, change), self.assertRaisesRegex(SystemExit, "unexpected placement history"):
+                        probe.run(args)
+                    self.assertTrue(all("/events?" in path for _, path in self.reads))
+                for kind in ("decision_recorded", "stratagem_used", "command_points_spent", "movement_unit_selected"):
+                    changed = append_events(p, *deepcopy(self.final[p]), [(kind, {})], 5100)
+                    with (patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, "unexpected placement")):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def death_mutations(self, args, p, mutations):
+        for obj, key, value in mutations:
+            with self.subTest(mode=args[0], player=p, field=key), patch.dict(obj, {key: value}):
+                reseal(*self.final[p])
+                with self.assertRaises(SystemExit):
+                    probe.run(args)
+        reseal(*self.final[p])
+
+    def test_death_requires_each_issued_free_decline_and_its_effect(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                tail = [e["payload"] for e in self.final[p][2]["events"][-21:]]
+                for index in (0, 3, 10):
+                    record, decline = tail[index:index + 2]
+                    result, request = record["result"], record["request"]
+                    paid = request["options"][1]
+                    with self.subTest(answer=index):
+                        self.death_mutations(args, p, (
+                            (record, "request", tail[3 if index == 0 else 0]["request"]),
+                            (record, "extra", {}), (result, "actor_id", A),
+                            (result, "request_id", tail[-1]["request_id"]),
+                            (record, "result", dict(result, selected_option_id=paid["option_id"], payload=paid["payload"])),
+                            (result, "payload", dict(submission_kind="decline_stratagem_window", command_point_cost=1)),
+                            (decline, "player_id", A), (decline, "active_player_id", A),
+                            (decline, "trigger_kind", "end_phase"), (decline, "phase", "fight"),
+                            (decline, "result_id", f"view-result-{9998:064x}"),
+                            (decline, "timing_window_id", f"view-window-{9998:064x}")))
+        self.post.assert_not_called()
+
+    def test_death_requires_only_the_first_participant_and_one_unchanged_catalog(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                tail = [e["payload"] for e in self.final[p][2]["events"][-21:]]
+                first = tail[0]["request"]["payload"]
+                for index in (2, 9):
+                    request = tail[index]
+                    payload = request["payload"]
+                    option = request["options"][1]
+                    paid = option["payload"]
+                    entry = paid["catalog_record"]
+                    for obj, key, value in (
+                            (request, "actor_id", A), (payload, "finite", 1),
+                            (payload, "timing_participant_id", first["timing_participant_id"]),
+                            (payload, "timing_participant_id", None), (option, "label", "BINDING SHADOW"),
+                            (paid["context"], "timing_window_id", first["stratagem_context"]["timing_window_id"]),
+                            (paid["target_binding"], "target_unit_instance_id", probe.ATTACHED),
+                            (entry, "record_id", f"view-record-{9999:064x}"), (entry, "disabled", True),
+                            (entry["definition"], "command_point_cost", 0)):
+                        # Mutate the matching record as well so equality with the issued request is insufficient.
+                        with (self.subTest(mode=mode, p=p, offer=index, key=key), patch.dict(obj, {key: value}),
+                              patch.dict(tail[index + 1], request=deepcopy(request)),
+                              self.assertRaisesRegex(SystemExit, "wrong renewed Death Denied offer")):
+                            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_death_checks_intact_belakor_and_no_battle_shock_test_between_offers(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                snapshot, done = [e["payload"] for e in self.final[p][2]["events"][-16:-14]]
+                unit, = snapshot["battle_shock_candidate_inventory"]
+                strength = unit["below_half_strength_context"]
+                self.death_mutations(args, p, (
+                    (snapshot, "active_player_id", A), (snapshot, "battle_shock_phase_start_unit_ids", [ENEMY]),
+                    (snapshot, "battle_shock_candidate_inventory", []), (unit, "component_unit_instance_ids", [HARP]),
+                    (unit, "forced_test_applications", [{}]), (unit, "is_battle_shocked", True),
+                    (strength, "current_model_count", True), (strength, "single_model_wounds_remaining", 19),
+                    (strength, "is_below_half_strength", True), (done, "battle_shock_results", [{}]),
+                    (done, "completed_battle_shock_test_request_ids", ["other"]), (done, "battle_shock_test_count", 0.0)))
+        self.post.assert_not_called()
+
+    def test_death_checks_command_abilities_boundary_and_movement_entry_in_order(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                tail = [e["payload"] for e in self.final[p][2]["events"][-21:]]
+                control, transition, snapshot, entry = tail[12], tail[15], tail[18], tail[19]
+                source = snapshot["source_objective_control_record"]
+                self.death_mutations(args, p, (
+                    (tail[7]["timing_window"]["descriptor"], "source_step", "command"),
+                    (tail[8]["timing_window"], "window_id", f"view-window-{9999:064x}"),
+                    (control, "record_ids", [source["record_id"]]), (control, "phase", "movement"),
+                    (tail[13], "resolution_order", []), (tail[14]["timing_window"], "active_player_id", A),
+                    (transition, "completed_phase", "fight"), (transition, "phase_body_status", "movement_phase_complete"),
+                    (tail[16]["timing_window"]["descriptor"], "trigger_kind", "during_phase"),
+                    (tail[17]["timing_window"], "phase", "command"), (source, "results", []),
+                    (snapshot, "removed_model_ids", ["defender"]), (snapshot, "objective_ids_by_unit_instance_id", {ENEMY: []}),
+                    (entry, "battle_round", 1.0), (entry, "active_player_id", A)))
+        self.post.assert_not_called()
+
+    def test_death_requires_bs_only_movement_option_in_the_event_and_projection(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                request = view["pending_decision"]
+                option, = request["options"]
+                unit = option["payload"]
+                for obj, key, value in (
+                        (request["payload"], "source_rule_id", "other"), (request["payload"], "active_player_id", A),
+                        (request, "options", [option, option]), (option, "option_id", probe.ATTACHED),
+                        (option, "label", "other"), (unit, "unit_location", "strategic_reserves"),
+                        (unit, "model_instance_ids", ["leader"]), (unit, "component_unit_instance_ids", [CLAWS])):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          patch.dict(delta["events"][-1], payload=deepcopy(probe.reader.decision(request)))):
+                        reseal(meta, data, delta)
+                        with self.assertRaisesRegex(SystemExit, "wrong Be'lakor Movement request"):
+                            probe.run(args)
+                ui = request["interaction"]
+                field = view["battlefield_view"]["interaction"]
+                self.death_mutations(args, p, (
+                    (request, "actor_id", A), (request, "is_parameterized", True),
+                    (meta["lifecycle_status"], "actor_id", A), (request, "options", []),
+                    (view, "pending_proposal", {}), (view, "nested_interaction_requests", [{}]),
+                    (ui["constraints"], "candidate_option_ids", [probe.ATTACHED]),
+                    (ui["constraints"], "entity_kinds", ["model"]), (ui["constraints"], "minimum_selections", 1.0),
+                    (field, "selected_or_acting_entity_ids", [ENEMY]), (field, "legal_candidate_refs", []),
+                    (field, "path_overlays", [{}])))
+        self.post.assert_not_called()
+
+    def test_death_requires_no_spend_or_board_change_in_both_views(self):
+        self.binding_setup()
+        for mode in DEATH_CASES:
+            args = self.death(mode)
+            for p in (A, B):
+                view = self.final[p][1]["projection"]
+                a, b = view["public_command_point_ledgers"]
+                models = view["battlefield_view"]["authoritative"]["models_by_id"]
+                cards = view["model_display_by_id"]
+                self.death_mutations(args, p, (
+                    (a, "command_points", 1), (b, "command_points", 2), (b, "transactions", b["transactions"][:-1]),
+                    (view, "public_stratagem_use_records", [{}]), (view["public_victory_point_ledgers"][1], "victory_points", 1),
+                    (models["defender"]["pose"], "facing_degrees", 30), (models["guard-0"], "state", "removed"),
+                    (cards["leader"], "wounds_remaining", 2), (cards["defender"], "wounds_remaining", 19),
+                    (view, "current_battle_phase", "command"), (view, "active_player_id", A)))
+        self.post.assert_not_called()
+
+    def test_death_rejects_aliases_shared_across_offers_or_player_histories(self):
+        self.binding_setup()
+
+        def aliases(p, index):
+            tail = self.final[p][2]["events"][-21:]
+            record = tail[index]["payload"]
+            request = record["request"]
+            return (record["record_id"], record["result"]["result_id"], request["request_id"],
+                    request["payload"]["stratagem_context"]["timing_window_id"])
+
+        for mode in DEATH_CASES:
+            self.death(mode)
+            for p, other in ((A, B), (B, A)):
+                for index in (3, 10):
+                    for old, local, shared in zip(aliases(p, index), aliases(p, 0), aliases(other, index), strict=True):
+                        for value, reason in ((local, "reused player alias"), (shared, "inconsistent player histories")):
+                            changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                            reseal(*changed)
+                            with (self.subTest(mode=mode, p=p, index=index, reason=reason),
+                                  patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, reason)):
+                                probe.run([mode, str(self.path)])
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):

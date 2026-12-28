@@ -69,13 +69,23 @@ FString BindingRecord(bool bViewerB)
     return TEXT("view-record-") + FString::ChrN(63, '9') + (bViewerB ? TEXT("a") : TEXT("8"));
 }
 
-FString CommandRequest(bool bViewerB)
+FString CommandRequest(bool bViewerB, EStage Stage = EStage::DefenderCommand)
 {
+    if (Stage == EStage::DefenderMovement)
+    { return TEXT("view-request-") + FString::ChrN(63, '8') + (bViewerB ? TEXT("4") : TEXT("3")); }
+    if (Stage == EStage::AfterAbilities)
+    { return TEXT("view-request-") + FString::ChrN(63, '8') + (bViewerB ? TEXT("2") : TEXT("1")); }
+    if (Stage == EStage::BeforeShock)
+    { return TEXT("view-request-") + FString::ChrN(63, '7') + (bViewerB ? TEXT("f") : TEXT("e")); }
     return TEXT("view-request-") + FString::ChrN(63, '7') + (bViewerB ? TEXT("d") : TEXT("c"));
 }
 
-FString CommandWindow(bool bViewerB)
+FString CommandWindow(bool bViewerB, EStage Stage = EStage::DefenderCommand)
 {
+    if (Stage == EStage::AfterAbilities)
+    { return TEXT("view-window-") + FString::ChrN(63, '6') + (bViewerB ? TEXT("b") : TEXT("a")); }
+    if (Stage == EStage::BeforeShock)
+    { return TEXT("view-window-") + FString::ChrN(63, '6') + (bViewerB ? TEXT("9") : TEXT("8")); }
     return TEXT("view-window-") + FString::ChrN(63, '6') + (bViewerB ? TEXT("7") : TEXT("1"));
 }
 
@@ -98,7 +108,7 @@ FString UnseenResult()
 // revision, cursor and projection hash. Only the catalog and setup constants are shared.
 FString BindViewer(FString Body, bool bViewerB, EStage Stage)
 {
-    const bool bCommand = Stage == EStage::DefenderCommand;
+    const bool bDefenderTurn = Stage >= EStage::DefenderCommand;
     const bool bBinding = Stage == EStage::BindingShadow;
     const bool bWarp = Stage == EStage::WarpSurge;
     const bool bShootingType = Stage == EStage::ShootingType;
@@ -117,7 +127,10 @@ FString BindViewer(FString Body, bool bViewerB, EStage Stage)
     Body.ReplaceInline(TEXT("@identity"), TEXT(R"("session_id":"session-test","game_id":"game-test",
         "session_revision":@revision,"projection_state_hash":"@hash","event_cursor":"@cursor")"));
     Body.ReplaceInline(TEXT("@viewer"), bViewerB ? TEXT("player-b") : TEXT("player-a"));
-    Body.ReplaceInline(TEXT("@revision"), bCommand ? (bViewerB ? TEXT("167") : TEXT("192")) :
+    Body.ReplaceInline(TEXT("@revision"), Stage == EStage::DefenderMovement ? (bViewerB ? TEXT("188") : TEXT("213")) :
+        Stage == EStage::AfterAbilities ? (bViewerB ? TEXT("177") : TEXT("202")) :
+        Stage == EStage::BeforeShock ? (bViewerB ? TEXT("170") : TEXT("195")) :
+        bDefenderTurn ? (bViewerB ? TEXT("167") : TEXT("192")) :
         bBinding ? (bViewerB ? TEXT("151") : TEXT("173")) :
         bWarp ? (bViewerB ? TEXT("139") : TEXT("158")) :
         bShootingType ? (bViewerB ? TEXT("125") : TEXT("143")) :
@@ -129,11 +142,14 @@ FString BindViewer(FString Body, bool bViewerB, EStage Stage)
         bForm ? (bViewerB ? TEXT("88") : TEXT("101")) :
         bOrder ? (bViewerB ? TEXT("81") : TEXT("93")) : (bViewerB ? TEXT("61") : TEXT("73")));
     Body.ReplaceInline(TEXT("@hash"), *FString::ChrN(64, bViewerB ? 'b' : 'a'));
-    if (bCommand)
+    if (bDefenderTurn)
     {
-        Body.ReplaceInline(TEXT("@cursor"), *(FString::ChrN(63, '4') + (bViewerB ? TEXT("e") : TEXT("d"))));
-        Body.ReplaceInline(TEXT("view-request-@request"), *CommandRequest(bViewerB));
-        Body.ReplaceInline(TEXT("@commandWindow"), *CommandWindow(bViewerB));
+        const auto Suffix = Stage == EStage::DefenderMovement ? (bViewerB ? TEXT("6") : TEXT("5")) :
+            Stage == EStage::AfterAbilities ? (bViewerB ? TEXT("8") : TEXT("7")) :
+            Stage == EStage::BeforeShock ? (bViewerB ? TEXT("b") : TEXT("a")) : (bViewerB ? TEXT("e") : TEXT("d"));
+        Body.ReplaceInline(TEXT("@cursor"), *(FString::ChrN(63, '4') + Suffix));
+        Body.ReplaceInline(TEXT("view-request-@request"), *CommandRequest(bViewerB, Stage));
+        Body.ReplaceInline(TEXT("@commandWindow"), *CommandWindow(bViewerB, Stage));
         Body.ReplaceInline(TEXT("view-record-@record"), *CommandRecord(bViewerB));
     }
     if (bBinding)
@@ -203,8 +219,8 @@ FString Metadata(bool bViewerB, EStage Stage)
     if (Stage != EStage::Deployment)
     {
         Body.ReplaceInline(TEXT(R"("stage":"setup")"), TEXT(R"("stage":"battle")"));
-        const bool bDefenderWindow = Stage == EStage::BindingShadow || Stage == EStage::DefenderCommand;
-        if (Stage == EStage::Order || Stage == EStage::Form || Stage == EStage::Overwatch || bDefenderWindow)
+        const bool bDefenderWindow = Stage >= EStage::BindingShadow && Stage <= EStage::AfterAbilities;
+        if (Stage == EStage::Order || Stage == EStage::Form || Stage == EStage::Overwatch || Stage >= EStage::BindingShadow)
         {
             Body.ReplaceInline(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
         }
@@ -213,7 +229,7 @@ FString Metadata(bool bViewerB, EStage Stage)
             Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge || bDefenderWindow ? TEXT("use_stratagem") :
             Stage == EStage::Overwatch ? TEXT("submit_stratagem_target_proposal") :
             Stage == EStage::Action ? TEXT("select_movement_action") :
-            Stage == EStage::Movement ? TEXT("select_movement_unit") :
+            Stage == EStage::Movement || Stage == EStage::DefenderMovement ? TEXT("select_movement_unit") :
             Stage == EStage::Order ? TEXT("resolve_sequencing_order") : TEXT("select_faction_rule_battle_round_option"));
     }
     return BindViewer(MoveTemp(Body), bViewerB, Stage);
@@ -422,6 +438,22 @@ FString UnitInteraction(const TCHAR* Candidates)
                 "must_preserve_coherency":null}})"), Candidates);
 }
 
+FString DefenderMovementDecision()
+{
+    FString Body = TEXT(R"("primary_mission_progress_state":{"markers":[],"condemned_selections":[],"consecration_designations":[]},
+        "public_stratagem_use_records":[],"pending_proposal":null,
+        "pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
+        "request_id":"view-request-@request","actor_id":"player-b","decision_type":"select_movement_unit",
+        "is_parameterized":false,"payload":{"game_id":"game-test","active_player_id":"player-b","battle_round":1,
+            "phase":"movement","source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step"},
+        "options":[{"option_id":"army-beta:defender","label":"Be'lakor","payload":{
+            "unit_instance_id":"army-beta:defender","unit_location":"battlefield","model_instance_ids":["defender-1"],
+            "component_unit_instance_ids":["army-beta:defender"]}}],
+        @interaction}}})");
+    Body.ReplaceInline(TEXT("@interaction"), *UnitInteraction(TEXT(R"("army-beta:defender")")));
+    return Body;
+}
+
 FString MovementDecision()
 {
     FString Body = TEXT(R"("pending_proposal":null,
@@ -565,16 +597,16 @@ FString WarpSurgeDecision()
     return Body;
 }
 
-// The two successive B offers share an actor and decision type. The timing
-// participant, catalog definition and viewer-scoped aliases must all change.
-FString DefenderStratagemDecision(bool bCommand)
+// Only Fight and the opening Command request are part of sequencing batches.
+// The remaining Death Denied offers reuse this viewer's record in new windows.
+FString DefenderStratagemDecision(EStage Stage)
 {
+    const bool bCommand = Stage >= EStage::DefenderCommand;
     FString Body = TEXT(R"("primary_mission_progress_state":{"markers":[],"condemned_selections":[],"consecration_designations":[]},
         "public_stratagem_use_records":[],"pending_proposal":null,
         "pending_decision":{"schema_version":"decision-request-view-v6-viewer-identities",
         "request_id":"view-request-@request","actor_id":"player-b","decision_type":"use_stratagem",
-        "is_parameterized":false,"payload":{"finite":true,"stratagem_context":@context,
-            "timing_participant_id":"stratagem:@batch:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:chaos-daemons:shadow-legion:@rule:phase:@period"},
+        "is_parameterized":false,"payload":{"finite":true,"stratagem_context":@context@participant},
         "options":[{"option_id":"decline_stratagem_window","label":"Decline Stratagem Window",
             "payload":{"submission_kind":"decline_stratagem_window"}},
             {"option_id":"@defenderUse","label":"@title","payload":{
@@ -593,6 +625,8 @@ FString DefenderStratagemDecision(bool bCommand)
                     "excluded_keywords":[],"excluded_faction_keywords":[]},
                 "effect_payload":@effect}}}}],
         @interaction}}})");
+    Body.ReplaceInline(TEXT("@participant"), Stage <= EStage::DefenderCommand ?
+        TEXT(R"(,"timing_participant_id":"stratagem:@batch:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:chaos-daemons:shadow-legion:@rule:phase:@period")") : TEXT(""));
     Body.ReplaceInline(TEXT("@effect"), bCommand ?
         TEXT(R"({"requires_own_turn":true,"rule_ir":{"ir_hash":"6610a856e64124906c531360fdbf59c03960d7699331f0de13b2bede0b3831a5"}})") :
         TEXT(R"({"companion_canonical_rules_unit":true,"companion_faction_pair":["HERETIC ASTARTES","LEGIONES DAEMONICA"],
@@ -666,7 +700,7 @@ constexpr auto GuardTurnEvidence = TEXT(R"("logical_terrain_area_ids":["area-1"]
 FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Reaction = {}, EDraught Choice = EDraught::None)
 {
     const bool bPlaced = Stage != EStage::Deployment;
-    const bool bCommand = Stage == EStage::DefenderCommand;
+    const bool bDefenderTurn = Stage >= EStage::DefenderCommand;
     const bool bCommandPoints = Stage >= EStage::Movement;
     const bool bUse = Stage >= EStage::ShootingUnit && Choice == EDraught::Use;
     FString Body = TEXT(R"({@identity,"schema_version":"session-projection-v10-viewer-identities","visibility_role":"player",
@@ -710,7 +744,8 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
                 "interaction":{"request_id":"view-request-@request","selected_or_acting_entity_ids":[@selected],
                     "legal_candidate_refs":[@reference],"measurement_overlays":[],"path_overlays":[]}},
             "primary_rules_unit_turn_start_snapshots":[@turn],)");
-    Body += bCommand || Stage == EStage::BindingShadow ? DefenderStratagemDecision(bCommand) :
+    Body += Stage == EStage::DefenderMovement ? DefenderMovementDecision() :
+        Stage >= EStage::BindingShadow ? DefenderStratagemDecision(Stage) :
         Stage == EStage::WarpSurge ? WarpSurgeDecision() :
         Stage >= EStage::ShootingUnit ? ShootingDecision(bUse, Stage) :
         Stage == EStage::ShootingWindow ? ShootingWindowDecision() : Stage == EStage::Overwatch ? Reaction :
@@ -733,8 +768,8 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
     Body.ReplaceInline(TEXT("@balanceA"), bCommandPoints ?
         TEXT(R"("command_points":@pointsA,"transactions":[{"player_id":"player-a",@step,"transaction_id":"command-point:player-a:round-01:000001"}@changeA])") :
         TEXT(R"("command_points":0,"transactions":[])"));
-    Body.ReplaceInline(TEXT("@pointsA"), bCommand ? TEXT("2") : bUse ? TEXT("0") : TEXT("1"));
-    Body.ReplaceInline(TEXT("@changeA"), bCommand ?
+    Body.ReplaceInline(TEXT("@pointsA"), bDefenderTurn ? TEXT("2") : bUse ? TEXT("0") : TEXT("1"));
+    Body.ReplaceInline(TEXT("@changeA"), bDefenderTurn ?
         TEXT(R"(,{"player_id":"player-a",@award,"transaction_id":"command-point:player-a:round-01:000002"})") :
         bUse ? TEXT(R"(,{"player_id":"player-a","battle_round":1,"amount":-1,
         "cap_exempt":false,"source_kind":"stratagem_spend","source_id":"stratagem-use:player-a:round-01:000001",
@@ -742,8 +777,8 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
     Body.ReplaceInline(TEXT("@balanceB"), bCommandPoints ?
         TEXT(R"("command_points":@pointsB,"transactions":[@bonus,{"player_id":"player-b",@step,"transaction_id":"command-point:player-b:round-01:000002"}@gainB])") :
         First == EEffect::Commander ? TEXT(R"("command_points":1,"transactions":[@bonus])") : TEXT(R"("command_points":0,"transactions":[])"));
-    Body.ReplaceInline(TEXT("@pointsB"), bCommand ? TEXT("3") : TEXT("2"));
-    Body.ReplaceInline(TEXT("@gainB"), bCommand ?
+    Body.ReplaceInline(TEXT("@pointsB"), bDefenderTurn ? TEXT("3") : TEXT("2"));
+    Body.ReplaceInline(TEXT("@gainB"), bDefenderTurn ?
         TEXT(R"(,{"player_id":"player-b",@award,"transaction_id":"command-point:player-b:round-01:000003"})") : TEXT(""));
     Body.ReplaceInline(TEXT("@bonus"), TEXT(R"({"player_id":"player-b","battle_round":1,"amount":1,"cap_exempt":false,
         "source_id":"@grant","source_kind":"other","transaction_id":"command-point:player-b:round-01:000001"})"));
@@ -755,14 +790,16 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
         TEXT(R"({"reference_kind":"decision_option","reference_id":"@group"},
             {"reference_kind":"decision_option","reference_id":"complete_shooting_phase"})") : Stage == EStage::Overwatch ?
         TEXT(R"({"reference_kind":"decision_option","reference_id":"submit_parameterized_payload"})") : Stage == EStage::Movement ?
-        TEXT(R"({"reference_kind":"decision_option","reference_id":"@group"})") : TEXT(""));
+        TEXT(R"({"reference_kind":"decision_option","reference_id":"@group"})") : Stage == EStage::DefenderMovement ?
+        TEXT(R"({"reference_kind":"decision_option","reference_id":"army-beta:defender"})") : TEXT(""));
     Body.ReplaceInline(TEXT("@selected"), !bPlaced || Stage == EStage::Action || Stage == EStage::ShootingType ?
         TEXT(R"("@group")") : TEXT(""));
     Body.ReplaceInline(TEXT("@phase"), bPlaced ?
         TEXT(R"("stage":"battle","current_setup_step":null,"battle_round":1,"active_player_id":"@active","current_battle_phase":"@battlePhase")") :
         TEXT(R"("stage":"setup","current_setup_step":"deploy_armies","battle_round":0,"active_player_id":null,"current_battle_phase":null)"));
-    Body.ReplaceInline(TEXT("@active"), bCommand ? TEXT("player-b") : TEXT("player-a"));
-    Body.ReplaceInline(TEXT("@battlePhase"), bCommand ? TEXT("command") :
+    Body.ReplaceInline(TEXT("@active"), bDefenderTurn ? TEXT("player-b") : TEXT("player-a"));
+    Body.ReplaceInline(TEXT("@battlePhase"), Stage == EStage::DefenderMovement ? TEXT("movement") :
+        bDefenderTurn ? TEXT("command") :
         Stage == EStage::BindingShadow ? TEXT("fight") : Stage == EStage::WarpSurge ? TEXT("charge") :
         Stage >= EStage::ShootingWindow ? TEXT("shooting") :
         Stage >= EStage::Movement ? TEXT("movement") : TEXT("command"));
@@ -771,7 +808,7 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
         {@attack,"unit_instance_id":"army-alpha:leader","model_placements":[@leadRow]}]},)") : TEXT(""));
     FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,@turnIds
         "rules_unit_memberships":[@rows]})");
-    Snapshot.ReplaceInline(TEXT("@turnIds"), bCommand ?
+    Snapshot.ReplaceInline(TEXT("@turnIds"), bDefenderTurn ?
         TEXT(R"("snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
             "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",)") : TEXT(""));
     // Reverse both kinds of unit row for B without changing the evidence.
@@ -791,7 +828,7 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
         return Result;
     };
     FString Turns = bPlaced ? Turn(false) : FString();
-    if (bCommand) { Turns += TEXT(",") + Turn(true); }
+    if (bDefenderTurn) { Turns += TEXT(",") + Turn(true); }
     Body.ReplaceInline(TEXT("@turn"), *Turns);
     Body.ReplaceInline(TEXT("@proposal"), TEXT(R"({"request_id":"view-request-@request","decision_type":"submit_deployment_placement",
         "actor_id":"player-a","player_id":"player-a","game_id":"game-test","setup_step":"deploy_armies",
@@ -879,9 +916,10 @@ struct FDelivery
     }
 };
 
-bool NoOtherControls(const FLiveCoreState& State, bool bBinding = false)
+bool NoOtherControls(const FLiveCoreState& State, bool bBinding = false, bool bDeath = false)
 {
-    return State.AttachedBinding.IsValid() == bBinding && !State.AttachedUnit && !State.AttachedForms && !State.AttachedOrder &&
+    return State.AttachedBinding.IsValid() == bBinding && State.AttachedDeath.IsValid() == bDeath &&
+        !State.AttachedUnit && !State.AttachedForms && !State.AttachedOrder &&
         !State.AttachedDeployment && !State.Deployment && State.Options.IsEmpty() && !State.OpeningButtonOffer() &&
         !State.FixedMovementOffer && !State.FixedShootingOffer && !State.Shooting && !State.Overwatch && !State.CurrentDecline();
 }
@@ -968,6 +1006,19 @@ bool BindingControls(const FLiveCoreState& State, bool bViewerB)
         !State.AttachedHold && NoOtherControls(State, /*bBinding=*/true);
 }
 
+bool DeathControls(const FLiveCoreState& State, bool bViewerB, EStage Stage)
+{
+    if (!bViewerB) { return State.ViewerPlayerId == TEXT("player-a") && ClearedControls(State); }
+    const auto& Offer = State.AttachedDeath;
+    const int32 Number = Stage == EStage::DefenderCommand ? 1 : Stage == EStage::BeforeShock ? 2 : 3;
+    return State.ViewerPlayerId == TEXT("player-b") && Offer && Offer->ProjectionVersion == State.ProjectionVersion &&
+        Offer->OfferNumber == Number && Offer->WindowId == CommandWindow(true, Stage) &&
+        Offer->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) &&
+        State.RequestId == CommandRequest(true, Stage) && State.RequestType == TEXT("use_stratagem") &&
+        !State.AttachedWarp && !State.AttachedNormal && !State.AttachedShooter && !State.AttachedDraught &&
+        !State.AttachedDecline && !State.AttachedHold && NoOtherControls(State, /*bBinding=*/false, /*bDeath=*/true);
+}
+
 bool NoAttacks(const FLiveCoreState& State)
 {
     return !State.Shooting && !State.WeaponGroups && !State.AttackCount && !State.ShootingDie && !State.ShootingAllocation &&
@@ -1025,16 +1076,16 @@ struct FExample
         Wire::FReadError Error;
         if (!Wire::ParseObject(Meta, Header, Error) || !ReadMetadata(Header, Before.Viewer, Checkpoint) ||
             !Wire::ParseObject(View, Envelope, Error)) { return false; }
-        // Each player has two use_stratagem decisions. Only the preceding receipt distinguishes them.
+        // Several windows share their actor and decision type. Use the preceding receipt.
         if (Stage == EStage::WarpSurge)
         {
             if (Before.Stage != EStage::ShootingType || Checkpoint.Stage != EStage::ShootingWindow) { return false; }
             Checkpoint.Stage = EStage::WarpSurge;
         }
-        if (Stage == EStage::DefenderCommand)
+        if (Stage >= EStage::DefenderCommand && Stage <= EStage::AfterAbilities)
         {
-            if (Before.Stage != EStage::BindingShadow || Checkpoint.Stage != EStage::BindingShadow) { return false; }
-            Checkpoint.Stage = EStage::DefenderCommand;
+            if (Checkpoint.Stage != EStage::BindingShadow) { return false; }
+            Checkpoint.Stage = Stage;
         }
         if (!Checkpoint.BindHistory(Before)) { return false; }
         Checkpoint.Expected = Before.Expected;
@@ -1109,7 +1160,7 @@ struct FExample
         const auto Window = Decision->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
             ->GetStringField(TEXT("timing_window_id"));
         Checkpoint.WarpWindow = Next == EStage::BindingShadow ? Window : Before.WarpWindow;
-        if (Next == EStage::DefenderCommand) { Checkpoint.BindingWindow = Window; }
+        Checkpoint.BindingWindow = Next == EStage::DefenderCommand ? Window : Before.BindingWindow;
         return ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
@@ -1473,8 +1524,13 @@ bool FLiveCoreAttached495MovementTest::RunTest(const FString&)
             MissingOrder.First = EEffect::None;
             auto Rejected = State;
             TestFalse(TEXT("A final board alone does not prove the order"), ReadProjection(Example.Envelope, MissingOrder, Rejected));
-            Example.Reject(*this, TEXT("B cannot own Movement"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"), true);
-            Example.Reject(*this, TEXT("Wrong Movement actor"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+            Example.Reject(*this, TEXT("Unknown Movement actor"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-c")"), true);
+            Example.Header->GetObjectField(TEXT("lifecycle_status"))->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+            FCheckpoint OtherActor;
+            TestTrue(TEXT("B's Movement metadata cannot follow Shadow Form"),
+                ReadMetadata(Example.Header, State.ViewerPlayerId, OtherActor) && OtherActor.Stage == EStage::DefenderMovement &&
+                !OtherActor.Follows(EStage::Form));
+            Example.RejectResult(*this, TEXT("Wrong Movement actor"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"), 1);
             Example.Reject(*this, TEXT("Wrong phase"), TEXT(R"("current_battle_phase":"movement")"), TEXT(R"("current_battle_phase":"command")"));
             Example.Reject(*this, TEXT("Wrong step"), TEXT("move-units-step"), TEXT("reinforcements-step"));
             Example.Reject(*this, TEXT("A later action"), TEXT("select_movement_unit"), TEXT("select_movement_action"));
@@ -2132,7 +2188,7 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
     for (const bool bViewerB : {false, true})
     {
         const auto& Checked = Example.Checkpoint;
-        if (!TestTrue(TEXT("B's decline reaches read-only Command with the same terrain and witnesses in reordered units"),
+        if (!TestTrue(TEXT("B's decline reaches Command with the same terrain and witnesses in reordered units"),
             Example.Load(bViewerB, Reviewed, EStage::ShootingWindow, EEffect::Commander) &&
             Example.FinishDraught(EDraught::Pass) && Example.SelectShooter() && Example.FinishNormal() &&
             Example.DeclineWindow(EStage::BindingShadow) && BindingControls(State, bViewerB) &&
@@ -2140,7 +2196,7 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             Checked.Follows(EStage::BindingShadow) && !Checked.Follows(EStage::WarpSurge) &&
             !Checked.Follows(EStage::DefenderCommand) && Checked.RequestId == CommandRequest(bViewerB) &&
             Checked.PriorRequests.Contains(BindingRequest(bViewerB)) && Checked.PriorRequests.Contains(WarpRequest(bViewerB)) &&
-            Checked.BindingWindow == BindingWindow(bViewerB) && ClearedControls(State) && NoAttacks(State) &&
+            Checked.BindingWindow == BindingWindow(bViewerB) && DeathControls(State, bViewerB, EStage::DefenderCommand) && NoAttacks(State) &&
             State.PublicPoints && State.PublicPoints->CommandA == 2 && State.PublicPoints->CommandB == 3 &&
             !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB && State.PublicPoints->ViewerPlayerId == Checked.Viewer &&
             State.PublicPoints->Revision == Checked.Revision && State.PublicPoints->ProjectionVersion == State.ProjectionVersion))
@@ -2239,6 +2295,85 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             SecondGuard.Replace(TEXT("marker-1"), TEXT("marker-2")), 1);
         Example.RejectResult(*this, TEXT("No witness model change between stationary turns"), SecondGuard,
             SecondGuard.Replace(TEXT("circle-3"), TEXT("circle-2")), 1);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495DeathDeniedTest,
+    "Warhammer.LiveCore.Unit.Attached495.DeathDenied", LiveCoreAttached495Test::Flags)
+bool FLiveCoreAttached495DeathDeniedTest::RunTest(const FString&)
+{
+    using namespace LiveCoreAttached495Test;
+    FExample Example;
+    const auto& State = Example.Candidate;
+    const auto& Checked = Example.Checkpoint;
+    if (!TestTrue(TEXT("Start with the reviewed group"), Example.Load() && State.Deployment)) { return false; }
+    auto Reviewed = MakeShared<FReviewedPlacement>();
+    Reviewed->Offer = State.Deployment.GetValue();
+    Reviewed->Poses = ReviewedPoses(Reviewed->Offer);
+    for (const bool bViewerB : {false, true})
+    {
+        if (!TestTrue(TEXT("Reach Death Denied through the free path"),
+            Example.Load(bViewerB, Reviewed, EStage::ShootingWindow, EEffect::Shadow) &&
+            Example.FinishDraught(EDraught::Pass) && Example.SelectShooter() && Example.FinishNormal() &&
+            Example.DeclineWindow(EStage::BindingShadow) && Example.DeclineWindow(EStage::DefenderCommand) &&
+            DeathControls(State, bViewerB, EStage::DefenderCommand))) { return false; }
+        for (const EStage Next : {EStage::BeforeShock, EStage::AfterAbilities, EStage::DefenderMovement})
+        {
+            const auto Before = Checked;
+            const auto PreviousOffer = State.AttachedDeath;
+            const FString Window = CommandWindow(bViewerB, Before.Stage);
+            if (!TestTrue(TEXT("Each pass retires only this viewer's current request, window and cursor"),
+                Example.DeclineWindow(Next) && Checked.Stage == Next && Checked.Follows(Before.Stage) &&
+                !Checked.Follows(EStage::BindingShadow) && !Checked.Follows(Next) &&
+                Checked.RequestId == CommandRequest(bViewerB, Next) && Checked.PriorRequests.Contains(Before.RequestId) &&
+                Checked.PriorCursors.Contains(Before.Cursor) && Checked.TimingAliases.FindRef(Window) == Before.Stage &&
+                Checked.TimingAliases.FindRef(CommandRecord(bViewerB)) == EStage::DefenderCommand &&
+                Checked.BindingWindow == BindingWindow(bViewerB) && NoAttacks(State) &&
+                State.PublicPoints && State.PublicPoints->CommandA == 2 && State.PublicPoints->CommandB == 3 &&
+                !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB &&
+                State.PublicPoints->ViewerPlayerId == Checked.Viewer && State.PublicPoints->Revision == Checked.Revision &&
+                State.PublicPoints->ProjectionVersion == State.ProjectionVersion)) { return false; }
+
+            Example.RejectResult(*this, TEXT("Only B acts"), TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"), 1);
+            Example.RejectResult(*this, TEXT("No paid use appears"), TEXT(R"("public_stratagem_use_records":[])"),
+                TEXT(R"("public_stratagem_use_records":[{}])"), 1);
+            Example.RejectResult(*this, TEXT("B keeps all three CP"), TEXT(R"("command_points":3)"), TEXT(R"("command_points":2)"), 1);
+            Example.RejectResult(*this, TEXT("The force remains stationary"), TEXT("25.25"), TEXT("25.5"), 2);
+            if (Next == EStage::DefenderMovement)
+            {
+                TestTrue(TEXT("Neither player can select the defender"), ClearedControls(State) &&
+                    !Checked.Follows(EStage::BeforeShock) && Checked.PriorRequests.Contains(CommandRequest(bViewerB)));
+                Example.RejectResult(*this, TEXT("Stay in B's Movement"), TEXT(R"("current_battle_phase":"movement")"),
+                    TEXT(R"("current_battle_phase":"command")"), 1);
+                Example.RejectResult(*this, TEXT("B's Movement candidate cannot be A's Leader"),
+                    TEXT(R"("reference_id":"army-beta:defender")"), TEXT(R"("reference_id":"army-alpha:leader")"), 1);
+                Example.RejectResult(*this, TEXT("Require the physical defender"),
+                    TEXT(R"("component_unit_instance_ids":["army-beta:defender"])"),
+                    TEXT(R"("component_unit_instance_ids":["army-alpha:leader"])"), 1);
+                Example.RejectResult(*this, TEXT("Require exactly the defender model in the Movement payload"),
+                    TEXT(R"("unit_location":"battlefield","model_instance_ids":["defender-1"])"),
+                    TEXT(R"("unit_location":"battlefield","model_instance_ids":["leader-1"])"), 1);
+                continue;
+            }
+            if (!TestTrue(TEXT("Only B can decline the fresh offer, even though the option ID is unchanged"),
+                DeathControls(State, bViewerB, Next) && (!bViewerB || (PreviousOffer && State.AttachedDeath != PreviousOffer &&
+                    State.AttachedDeath->PassId == PreviousOffer->PassId && State.AttachedDeath->WindowId != PreviousOffer->WindowId))))
+            { return false; }
+            const auto Decision = Example.Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+            auto Refreshed = Checked;
+            TestTrue(TEXT("Same-step refresh preserves the new window and original catalog record"),
+                Refreshed.BindTiming(Decision) && Refreshed.BindTiming(Decision) &&
+                Refreshed.TimingAliases.FindRef(CommandWindow(bViewerB, Next)) == Next &&
+                Refreshed.TimingAliases.FindRef(CommandRecord(bViewerB)) == EStage::DefenderCommand);
+            Example.RejectResult(*this, TEXT("No participant after the opening Command batch"),
+                TEXT(R"("stratagem_context":)"), TEXT(R"("timing_participant_id":null,"stratagem_context":)"), 1);
+            Example.RejectResult(*this, TEXT("The decline remains a free finite option"),
+                TEXT(R"("submission_kind":"decline_stratagem_window")"), TEXT(R"("submission_kind":"use_stratagem")"), 1);
+            Example.RejectResult(*this, TEXT("Still check the unavailable paid target"),
+                TEXT(R"("target_unit_instance_id":"army-beta:defender")"), TEXT(R"("target_unit_instance_id":"army-alpha:guard")"), 1);
+            Example.RejectResult(*this, TEXT("Require the new scoped window"), CommandWindow(bViewerB, Next), TEXT("invalid"), 2);
+        }
     }
     return true;
 }
@@ -2882,7 +3017,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         BReaction.Load(true, EStage::Overwatch, EEffect::None, Reaction) &&
         AWindow.Load(false, EStage::ShootingWindow) && BWindow.Load(true, EStage::ShootingWindow))) { return false; }
 
-    enum class ERefusal { None, WarpSurge, BindingShadow };
+    enum class ERefusal { None, WarpSurge, BindingShadow, DeathDenied };
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bShowTypeToB, bool bShowWarpToB = true,
         ERefusal Refuse = ERefusal::None)
     {
@@ -3638,7 +3773,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             Client->SubmitOption(TEXT("use-stratagem:000009979007:target:army-beta:defender"));
             Client->SubmitOption(TEXT("use-stratagem:000009979004:target:army-beta:defender"));
             Client->ReconcileUnknown();
-            return !Client->SubmitAttachedBinding(nullptr) && !Client->SubmitAttachedWarp(Warp) &&
+            return !Client->SubmitAttachedDeath(nullptr) && !Client->SubmitAttachedBinding(nullptr) && !Client->SubmitAttachedWarp(Warp) &&
                 !Client->SubmitAttachedDraught(Current, Choice) &&
                 !Client->PendingCommand && Posts == ExpectedPosts && !State.bBusy;
         };
@@ -3789,22 +3924,34 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         }
         else if (!Reply(BCommand.View)) { return false; }
 
-        const auto CommandView = [&](bool bViewerB)
+        const auto CommandView = [&](bool bViewerB, EStage Stage)
         {
             const auto Prompt = State.SetupPrompt(true, false);
             const auto Previous = bViewerB ? Fight : PeerFight;
             const auto After = Client->AttachedViews.FindRef(Previous->Viewer);
-            return State.Error.IsEmpty() && !State.bUnknown && !State.bCanReconcile && ClearedControls(State) && NoAttacks(State) &&
-                State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand &&
-                Prompt && FString(Prompt->Title) == TEXT("Death Denied") && FString(Prompt->Detail).Contains(TEXT("Binding Shadow")) &&
-                State.Phase == TEXT("battle / command") && State.ViewerPlayerId == Previous->Viewer &&
-                State.ProjectionRevision == (bViewerB ? 167 : 192) && SameBoard(State, Board, 2, 3) &&
-                After && After->Stage == EStage::DefenderCommand && !After->BindingOffer && !After->WarpOffer &&
+            const bool bStop = Stage == EStage::DefenderMovement;
+            const auto Presentation = bStop ? ELiveCoreDecisionPresentation::AttachedDefenderMovement :
+                Stage == EStage::AfterAbilities ? ELiveCoreDecisionPresentation::AttachedAfterAbilities :
+                Stage == EStage::BeforeShock ? ELiveCoreDecisionPresentation::AttachedBeforeShock :
+                ELiveCoreDecisionPresentation::AttachedDefenderCommand;
+            if (!After || !Prompt || State.DecisionPresentation != Presentation ||
+                FString(Prompt->Title) != (bStop ? TEXT("Player B Movement") : TEXT("Death Denied")) ||
+                State.Phase != (bStop ? TEXT("battle / movement") : TEXT("battle / command")) ||
+                (bStop ? !ClearedControls(State) : !DeathControls(State, bViewerB, Stage))) { return false; }
+            if (Stage == EStage::DefenderCommand && (!FString(Prompt->Detail).Contains(TEXT("Binding Shadow")) ||
+                State.ProjectionRevision != (bViewerB ? 167 : 192)))
+            { return false; }
+            return State.Error.IsEmpty() && !State.bUnknown && !State.bCanReconcile && NoAttacks(State) &&
+                State.ViewerPlayerId == Previous->Viewer && State.ProjectionRevision == After->Revision &&
+                State.SessionRevision == After->Revision && SameBoard(State, Board, 2, 3) &&
+                After->Stage == Stage && After->DeathOffer == State.AttachedDeath && !After->BindingOffer && !After->WarpOffer &&
                 !After->NormalOffer && !After->DraughtOffer && !After->ShooterOffer && After->DraughtChoice == EDraught::Pass &&
-                After->RequestId == CommandRequest(bViewerB) && After->PriorRequests.Contains(Previous->RequestId) &&
+                After->RequestId == CommandRequest(bViewerB, Stage) && After->PriorRequests.Contains(Previous->RequestId) &&
                 After->PriorCursors.Contains(Previous->Cursor) && After->BindingWindow == Previous->BindingWindow &&
-                After->TimingAliases.FindRef(CommandWindow(bViewerB)) == EStage::DefenderCommand &&
-                After->TimingAliases.FindRef(CommandRecord(bViewerB)) == EStage::DefenderCommand &&
+                (bStop || After->TimingAliases.FindRef(CommandWindow(bViewerB, Stage)) == Stage) &&
+                ((!bViewerB && bStop && !bShowWarpToB) ?
+                    !After->TimingAliases.Contains(CommandRecord(false)) :
+                    After->TimingAliases.FindRef(CommandRecord(bViewerB)) == EStage::DefenderCommand) &&
                 After->TimingAliases.FindRef(BindingWindow(bViewerB)) == EStage::BindingShadow &&
                 After->TimingAliases.FindRef(BindingRecord(bViewerB)) == EStage::BindingShadow &&
                 After->WarpWindow == Previous->WarpWindow && After->ShooterRequest == Previous->ShooterRequest &&
@@ -3812,21 +3959,177 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 After->DraughtWindow == Previous->DraughtWindow && After->DraughtEffectDigest == Previous->DraughtEffectDigest &&
                 After->DraughtResult.IsEmpty() && NoOtherAnswer() && !Client->SubmitAttachedBinding(Binding);
         };
-        if (!TestTrue(TEXT("B's new stratagem is read-only on delivery and refresh"),
-            CommandView(true) && Refresh(BCommand) && CommandView(true))) { return false; }
-        TArray<FDelivery> InvalidCommand;
-        for (const bool bFromB : {false, true})
+        EStage Stage = EStage::DefenderCommand;
+        TSharedPtr<const FLiveCoreAttachedDeath> RetiredDeath;
+        TSet<FString> CommandIds{BindingId, WarpId, NormalId, SelectionId, Id};
+        for (const auto Next : {EStage::BeforeShock, EStage::AfterAbilities, EStage::DefenderMovement})
         {
-            if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
-                InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandWindow(false), BindingWindow(bFromB), 2) &&
-                InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), BindingRecord(bFromB), 1))) { return false; }
+            const auto OriginalDeath = State.AttachedDeath;
+            if (!TestTrue(TEXT("B must explicitly decline each new offer and refresh replaces the delivery"),
+                CommandView(true, Stage) && !Client->SubmitAttachedDeath(RetiredDeath) && Refresh(BCommand) &&
+                CommandView(true, Stage) && State.AttachedDeath != OriginalDeath && !Client->SubmitAttachedDeath(OriginalDeath)))
+            { return false; }
+
+            // On the route where B missed Charge, A misses all three Command windows.
+            if (bShowWarpToB && (bShowTypeToB || Stage != EStage::BeforeShock))
+            {
+                const auto BeforeHandoff = State.AttachedDeath;
+                TArray<FDelivery> InvalidCommand;
+                const auto InvalidWindow = [&](const FString& Alias)
+                {
+                    return InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandWindow(false, Stage), Alias, 2);
+                };
+                for (const bool bFromB : {false, true})
+                {
+                    if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
+                        InvalidWindow(BindingWindow(bFromB)) &&
+                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), BindingRecord(bFromB), 1)))
+                    { return false; }
+                    if (Stage != EStage::DefenderCommand &&
+                        !TestTrue(TEXT("The opening window cannot identify another offer"), InvalidWindow(CommandWindow(bFromB))))
+                    { return false; }
+                }
+                if (Stage != EStage::DefenderCommand &&
+                    !TestTrue(TEXT("A new timing window must keep the original catalog entry"),
+                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false),
+                            TEXT("view-record-") + FString::ChrN(64, '1'), 1))) { return false; }
+                if (!TestTrue(TEXT("A cannot borrow B's window or catalog record or answer B's offer"),
+                    InvalidWindow(CommandWindow(true, Stage)) &&
+                    InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), CommandRecord(true), 1) &&
+                    Handoff(ACommand, InvalidCommand) && CommandView(false, Stage) && !Client->SubmitAttachedDeath(BeforeHandoff) &&
+                    Refresh(ACommand) && CommandView(false, Stage)) ||
+                    !TestTrue(TEXT("Handback invalidates B's previous button without submitting"),
+                        Handoff(BCommand) && CommandView(true, Stage) && State.AttachedDeath != BeforeHandoff &&
+                        !Client->SubmitAttachedDeath(BeforeHandoff) && Posts == ExpectedPosts)) { return false; }
+            }
+            const auto Death = State.AttachedDeath;
+            const auto Own = Client->AttachedViews.FindRef(TEXT("player-b"));
+            const auto Peer = Client->AttachedViews.FindRef(TEXT("player-a"));
+            if (!TestTrue(TEXT("Use only B's current delivery and the last accepted receipt"),
+                Own && Peer && Own->DeathOffer == Death && !Peer->DeathOffer && Client->AttachedReceipt &&
+                Client->AttachedReceipt->Stage == Stage && Client->AttachedReceipt->Viewer == TEXT("player-b") &&
+                Own->RequestId != Peer->RequestId && !Peer->TimingAliases.Contains(Death->WindowId))) { return false; }
+            auto Shared = MakeShared<FCheckpoint>(*Peer);
+            Shared->TimingAliases.Add(Death->WindowId, Stage);
+            Client->AttachedViews.Add(TEXT("player-a"), Shared);
+            TestFalse(TEXT("Check for another viewer's window again at submission"), Client->SubmitAttachedDeath(Death));
+            Client->AttachedViews.Add(TEXT("player-a"), Peer);
+            auto DeathCopy = MakeShared<FLiveCoreAttachedDeath>(*Death);
+            TestFalse(TEXT("A copied Death Denied offer has no authority"), Client->SubmitAttachedDeath(DeathCopy));
+            auto Forged = MakeShared<FCheckpoint>(*Own);
+            Forged->DeathOffer = DeathCopy;
+            Client->AttachedViews.Add(TEXT("player-b"), Forged);
+            Client->State.AttachedDeath = DeathCopy;
+            DeathCopy->WindowId = RetiredDeath ? RetiredDeath->WindowId : Binding->WindowId;
+            TestFalse(TEXT("A previous window cannot use the same decline again"), Client->SubmitAttachedDeath(DeathCopy));
+            DeathCopy->WindowId = Death->WindowId;
+            DeathCopy->PassId = TEXT("use-stratagem:000009979004:target:army-beta:defender");
+            TestFalse(TEXT("The free decline cannot pay for Death Denied"), Client->SubmitAttachedDeath(DeathCopy));
+            DeathCopy->PassId = Death->PassId;
+            ++DeathCopy->OfferNumber;
+            TestFalse(TEXT("The offer number must match the verified step"), Client->SubmitAttachedDeath(DeathCopy));
+            Client->AttachedViews.Add(TEXT("player-b"), Own);
+            Client->State.AttachedDeath = Death;
+            Client->State.RequestId = Peer->RequestId;
+            TestFalse(TEXT("A's request cannot authorize Death Denied"), Client->SubmitAttachedDeath(Death));
+            Client->State.RequestId = Own->RequestId;
+            ++Client->State.ProjectionVersion;
+            TestFalse(TEXT("Require B's current delivery"), Client->SubmitAttachedDeath(Death));
+            --Client->State.ProjectionVersion;
+            ++Client->State.SessionRevision;
+            ++Client->State.ProjectionRevision;
+            TestFalse(TEXT("Require B's issued revision"), Client->SubmitAttachedDeath(Death));
+            --Client->State.SessionRevision;
+            --Client->State.ProjectionRevision;
+
+            FDelivery ANext, BNext;
+            const int32 BeforeDeath = State.AcceptedActionCount;
+            if (!TestTrue(TEXT("Both players have independent next deliveries"), ANext.Load(false, Next) && BNext.Load(true, Next)) ||
+                !TestTrue(TEXT("One command retires the free button without submitting the next choice"),
+                    Posts == ExpectedPosts && Client->SubmitAttachedDeath(Death) && Posts == ExpectedPosts + 1 &&
+                    State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
+                    !Client->SubmitAttachedDeath(Death) && Client->PendingCommand) ||
+                !TestTrue(TEXT("Send B's issued finite decline once with a fresh ID"),
+                    SentOption(*Own, Death->PassId) && Client->PendingCommand->AttachedDeath == Death &&
+                    Client->PendingCommand->AttachedBindingId.IsEmpty() && !CommandIds.Contains(Client->PendingCommand->Id)))
+            { return false; }
+            ++ExpectedPosts;
+            const FString DeathId = Client->PendingCommand->Id, DeathBody = Client->PendingCommand->Body;
+            CommandIds.Add(DeathId);
+            if (Refuse == ERefusal::DeathDenied && Stage == EStage::BeforeShock)
+            {
+                if (!Reply(Refusal(DeathId, BCommand), 422)) { return false; }
+                Client->ReconcileUnknown();
+                const bool bKnown = TestTrue(TEXT("A refusal in the second window stays visible and cannot be retried"),
+                    State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+                    State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
+                    State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Death Denied")) &&
+                    !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
+                    State.SessionRevision == Own->Revision && State.AcceptedActionCount == BeforeDeath &&
+                    !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDeath(Death) &&
+                    Posts == ExpectedPosts);
+                Client->Shutdown();
+                return bKnown;
+            }
+            if (bRecover)
+            {
+                const auto Reconcile = [&](const FString& Bad, int32 Status = 200)
+                {
+                    if (!Reply(Bad, Status) || !State.bUnknown || !State.bCanReconcile || !Hidden() || State.bLastCommandHasOutcome ||
+                        Client->CanBeginPlayerHandoff() || Client->CanRefresh() || Client->SubmitAttachedDeath(Death) ||
+                        Posts != ExpectedPosts || State.AcceptedActionCount != BeforeDeath) { return false; }
+                    Client->ReconcileUnknown();
+                    ++ExpectedPosts;
+                    return Posts == ExpectedPosts && Client->PendingCommand && Client->PendingCommand->Id == DeathId &&
+                        Client->PendingCommand->AttachedDeath == Death &&
+                        Client->PendingCommand->Body.Equals(DeathBody, ESearchCase::CaseSensitive) && SentOption(*Own, Death->PassId);
+                };
+                FString Retired = BNext.Meta, Borrowed = BNext.Meta, Extra = BNext.Meta;
+                const FString NextRequest = CommandRequest(true, Next);
+                const int32 Revision = Next == EStage::BeforeShock ? 170 : Next == EStage::AfterAbilities ? 177 : 188;
+                if (!TestTrue(TEXT("Prepare stale and borrowed request IDs and an extra visible event"),
+                    Retired.ReplaceInline(*NextRequest, *CommandRequest(true), ESearchCase::CaseSensitive) == 1 &&
+                    Borrowed.ReplaceInline(*NextRequest, *Peer->RequestId, ESearchCase::CaseSensitive) == 1 &&
+                    Extra.ReplaceInline(*FString::Printf(TEXT(R"("session_revision":%d)"), Revision),
+                        *FString::Printf(TEXT(R"("session_revision":%d)"), Revision + 1),
+                        ESearchCase::CaseSensitive) == 1) ||
+                    !TestTrue(TEXT("A timeout retains this exact window"), Reconcile({}, 0)) ||
+                    !TestTrue(TEXT("An advanced refusal cannot settle this pass"), Reconcile(Refusal(DeathId, BNext), 422)) ||
+                    !TestTrue(TEXT("The first request cannot recur"), Reconcile(Receipt(DeathId, BCommand.Meta, Retired, true))) ||
+                    !TestTrue(TEXT("B cannot inherit A's request"), Reconcile(Receipt(DeathId, BCommand.Meta, Borrowed, true))) ||
+                    !TestTrue(TEXT("The visible event count must match"), Reconcile(Receipt(DeathId, BCommand.Meta, Extra, true))) ||
+                    !TestTrue(TEXT("Require B's starting cursor"), Reconcile(Receipt(DeathId, ACommand.Meta, BNext.Meta, true))) ||
+                    !TestTrue(TEXT("A's receipt cannot settle B's command"), Reconcile(Receipt(DeathId, BCommand.Meta, ANext.Meta, true))) ||
+                    !TestTrue(TEXT("Require a finite decline"), Reconcile(Receipt(DeathId, BCommand.Meta, BNext.Meta, false))) ||
+                    !TestTrue(TEXT("Reject the old command ID"), Reconcile(Receipt(BindingId, BCommand.Meta, BNext.Meta, true))))
+                { return false; }
+            }
+            if (!TestTrue(TEXT("The committed receipt advances one step before the new projection"),
+                Reply(Receipt(DeathId, BCommand.Meta, BNext.Meta, true)) && State.bLastCommandHasOutcome &&
+                State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == BeforeDeath + 1 &&
+                State.bBusy && Hidden() && !Client->PendingCommand && Client->PendingAttached &&
+                Client->PendingAttached->Stage == Next && !Client->PendingAttached->DeathOffer &&
+                Client->PendingAttached->PriorRequests.Contains(Own->RequestId) &&
+                Client->PendingAttached->PriorCursors.Contains(Own->Cursor) && !Client->SubmitAttachedDeath(Death))) { return false; }
+            if (bRecover)
+            {
+                if (!TestTrue(TEXT("A stale projection cannot revive a committed decline"),
+                    Reply(BCommand.View) && !State.Error.IsEmpty() && Hidden() && !Client->CanBeginPlayerHandoff() &&
+                    !Client->SubmitAttachedDeath(Death) && Client->CanRefresh() && Refresh(BNext))) { return false; }
+            }
+            else if (!Reply(BNext.View)) { return false; }
+            RetiredDeath = Death;
+            Stage = Next;
+            ACommand = MoveTemp(ANext);
+            BCommand = MoveTemp(BNext);
         }
-        if (!TestTrue(TEXT("A cannot borrow B's Command window or catalog record"),
-            InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandWindow(false), CommandWindow(true), 2) &&
-            InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), CommandRecord(true), 1) &&
-            Handoff(ACommand, InvalidCommand) && CommandView(false) && Refresh(ACommand) && CommandView(false)) ||
-            !TestTrue(TEXT("B's handback keeps Death Denied unanswered"),
-                Handoff(BCommand) && CommandView(true) && Posts == ExpectedPosts)) { return false; }
+        Client->SubmitOption(TEXT("army-beta:defender"));
+        if (!TestTrue(TEXT("Stop with Movement unanswered on refresh and handoff"),
+            CommandView(true, Stage) && !Client->SubmitAttachedDeath(RetiredDeath) && Refresh(BCommand) &&
+            CommandView(true, Stage) && Handoff(ACommand) && CommandView(false, Stage) &&
+            !Client->SubmitAttachedDeath(RetiredDeath) && Handoff(BCommand) && CommandView(true, Stage) &&
+            !Client->SubmitAttachedUnit(nullptr) && !Client->SubmitAttachedDeath(RetiredDeath) &&
+            Posts == ExpectedPosts && !Client->PendingCommand)) { return false; }
         Client->Shutdown();
         return true;
     };
@@ -3837,7 +4140,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     // On these two routes B last saw Draught or the shooter, never the type.
     if (!RunCase(EDraught::Pass, false, false) || !RunCase(EDraught::Pass, true, false)) { return false; }
     if (!RunCase(EDraught::Pass, false, true, true, ERefusal::WarpSurge) ||
-        !RunCase(EDraught::Pass, false, true, true, ERefusal::BindingShadow)) { return false; }
+        !RunCase(EDraught::Pass, false, true, true, ERefusal::BindingShadow) ||
+        !RunCase(EDraught::Pass, false, true, true, ERefusal::DeathDenied)) { return false; }
     // B can also go directly from Draught to Fight without seeing any of A's intervening offers.
     return RunCase(EDraught::Pass, false, false, false);
 }

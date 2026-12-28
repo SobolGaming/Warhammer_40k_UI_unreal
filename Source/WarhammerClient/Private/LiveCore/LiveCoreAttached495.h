@@ -18,8 +18,19 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow, DefenderCommand
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow,
+    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement
 };
+
+inline bool DeathWindow(EStage Stage)
+{
+    return Stage == EStage::DefenderCommand || Stage == EStage::BeforeShock || Stage == EStage::AfterAbilities;
+}
+
+inline int32 DeathNumber(EStage Stage)
+{
+    return Stage == EStage::DefenderCommand ? 1 : Stage == EStage::BeforeShock ? 2 : Stage == EStage::AfterAbilities ? 3 : 0;
+}
 
 // Kept for one authenticated player. Compare only public state across players.
 // A private request or cursor collision can invalidate a delivery, never authorize it.
@@ -43,7 +54,10 @@ struct FCheckpoint
             (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
             (Stage == EStage::WarpSurge && Prior == EStage::ShootingType) ||
             (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge) ||
-            (Stage == EStage::DefenderCommand && Prior == EStage::BindingShadow);
+            (Stage == EStage::DefenderCommand && Prior == EStage::BindingShadow) ||
+            (Stage == EStage::BeforeShock && Prior == EStage::DefenderCommand) ||
+            (Stage == EStage::AfterAbilities && Prior == EStage::BeforeShock) ||
+            (Stage == EStage::DefenderMovement && Prior == EStage::AfterAbilities);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -53,7 +67,8 @@ struct FCheckpoint
     TSet<FString> PriorRequests;
     TSet<FString> PriorCursors;
     // A refresh may repeat an observed window and its catalog entry. A later
-    // decision, or the other viewer, must have different scoped aliases.
+    // window must be fresh. The three Death Denied requests share one
+    // catalog record per viewer. Never share it between players.
     TMap<FString, EStage> TimingAliases;
     bool BindTiming(const TSharedPtr<FJsonObject>& Decision);
     bool BindHistory(const FCheckpoint& Previous)
@@ -99,6 +114,7 @@ struct FCheckpoint
     FString WarpWindow, BindingWindow;
     TSharedPtr<const FLiveCoreAttachedWarp> WarpOffer;
     TSharedPtr<const FLiveCoreAttachedBinding> BindingOffer;
+    TSharedPtr<const FLiveCoreAttachedDeath> DeathOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
