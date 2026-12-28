@@ -165,15 +165,16 @@ void AddModels(FString& Body)
     Body.ReplaceInline(TEXT("@pose"), TEXT(R"({"position":{"x_inches":40.8,"y_inches":2.4,"z_inches":0},"facing_degrees":0})"));
 }
 
-void AddRosters(FString& Body)
+void AddRosters(FString& Body, bool bGuardFirst)
 {
+    const FString Leader = TEXT(R"({"unit_selection_id":"leader","datasheet_id":"000001589",@equipment,
+        "model_profile_selections":[{"model_profile_id":"000001589:infernal-enrapturess","model_count":1}]})");
+    const FString Guard = TEXT(R"({"unit_selection_id":"guard","datasheet_id":"000001142",@equipment,"model_profile_selections":[
+        {"model_profile_id":"000001142:alluress","model_count":1},{"model_profile_id":"000001142:daemonettes","model_count":9}]})");
     Body.ReplaceInline(TEXT("@rosters"), TEXT(R"([
         {@roster,"army_id":"army-alpha","player_id":"player-a","force_disposition_id":"take-and-hold",
             "detachment_selection":{@faction,"detachment_ids":["daemonic-incursion"]},
-            "unit_selections":[{"unit_selection_id":"leader","datasheet_id":"000001589",@equipment,
-                "model_profile_selections":[{"model_profile_id":"000001589:infernal-enrapturess","model_count":1}]},
-                {"unit_selection_id":"guard","datasheet_id":"000001142",@equipment,"model_profile_selections":[
-                    {"model_profile_id":"000001142:alluress","model_count":1},{"model_profile_id":"000001142:daemonettes","model_count":9}]}],
+            "unit_selections":[@alphaUnits],
             "unit_points":[{"unit_selection_id":"guard","points":90,"source_id":"@guardPrice"},
                 {"unit_selection_id":"leader","points":60,"source_id":"@leaderPrice"}],
             "warlord_selection":{"unit_selection_id":"leader","model_profile_id":"000001589:infernal-enrapturess",
@@ -187,6 +188,8 @@ void AddRosters(FString& Body)
             "warlord_selection":{"unit_selection_id":"defender","model_profile_id":"000001148:belakor-epic-hero",
                 "model_index":1,"source_id":"player-army-list:cavalcade-shadow-bloodthirster:warlord"},
             "attachment_declarations":[]}])"));
+    const FString Selections = bGuardFirst ? Guard + TEXT(",") + Leader : Leader + TEXT(",") + Guard;
+    Body.ReplaceInline(TEXT("@alphaUnits"), *Selections);
     const auto Price = [&](const TCHAR* Token, const TCHAR* Unit)
     {
         const FString Source = FString(TEXT("gw-11e-mfm-2026-12:faction:chaos-daemons:unit:units-")) + Unit;
@@ -202,6 +205,37 @@ void AddRosters(FString& Body)
     Body.ReplaceInline(TEXT("@equipment"), TEXT(R"("mustering_option_selections":[],"wargear_selections":[])"));
     Body.ReplaceInline(TEXT("@book"), TEXT(R"(@catalog,"ruleset_id":{"game":"warhammer_40000","edition":"11e",
         "version":"warhammer-40000-11th-chaos-daemons-roster-2026-07"})"));
+}
+
+void AddRegions(FString& Body)
+{
+    TArray<FString> Setup, Board;
+    const auto Add = [&](const TCHAR* Id, const TCHAR* Kind, const TCHAR* Role, const TCHAR* Derived,
+        const TCHAR* Source, int32 Low, int32 High)
+    {
+        const FString Common = FString::Printf(TEXT(R"("region_id":"@layout-%s","region_kind":"%s","owner_role":%s,"source_id":"@boardSource:region:%s")"),
+            Id, Kind, Role, Source);
+        Setup.Add(FString::Printf(TEXT(R"({%s,"derived_from":[%s],"shape":{"cutouts":[],"polygons":[{"vertices":[
+            {"x":0.0,"y":%d.0},{"x":44.0,"y":%d.0},{"x":44.0,"y":%d.0},{"x":0.0,"y":%d.0}]}]}})"),
+            *Common, Derived, Low, Low, High, High));
+        Board.Add(FString::Printf(TEXT(R"("@layout-%s":{"entity_kind":"battlefield_region",%s,
+            "shape":{"circle_cutouts":[],"polygon_cutouts":[],"polygons":[[
+            {"x_inches":0.0,"y_inches":%d.0},{"x_inches":44.0,"y_inches":%d.0},
+            {"x_inches":44.0,"y_inches":%d.0},{"x_inches":0.0,"y_inches":%d.0}]]}})"),
+            Id, *Common, Low, Low, High, High));
+    };
+    Add(TEXT("attacker-deployment-region"), TEXT("deployment_zone"), TEXT(R"("attacker")"), TEXT(R"("@layout-attacker")"),
+        TEXT("attacker-deployment"), 42, 60);
+    Add(TEXT("attacker-territory"), TEXT("territory"), TEXT(R"("attacker")"), TEXT(R"("attacker_edge_north")"),
+        TEXT("attacker-territory"), 30, 60);
+    Add(TEXT("defender-deployment-region"), TEXT("deployment_zone"), TEXT(R"("defender")"), TEXT(R"("@layout-defender")"),
+        TEXT("defender-deployment"), 0, 18);
+    Add(TEXT("defender-territory"), TEXT("territory"), TEXT(R"("defender")"), TEXT(R"("defender_edge_south")"),
+        TEXT("defender-territory"), 0, 30);
+    Add(TEXT("no-mans-land"), TEXT("no_mans_land"), TEXT("null"), TEXT(R"("@layout-attacker","@layout-defender")"),
+        TEXT("no-mans-land"), 18, 42);
+    Body.ReplaceInline(TEXT("@regionList"), *FString::Join(Setup, TEXT(",")));
+    Body.ReplaceInline(TEXT("@regionMap"), *FString::Join(Board, TEXT(",")));
 }
 
 void AddBoard(FString& Body)
@@ -443,7 +477,7 @@ void AddBoard(FString& Body)
     Body.ReplaceInline(TEXT("@boardKey"), TEXT("gw_event_companion_v1_take_and_hold_vs_purge_the_foe_layout_1"));
 }
 
-FString Projection(bool bViewerB)
+FString Projection(bool bViewerB, bool bGuardFirst = false)
 {
     FString Body = TEXT(R"({@identity,"schema_version":"session-projection-v10-viewer-identities","visibility_role":"player",
         "retention_limit":4096,"revision_retention_limit":4096,
@@ -476,7 +510,7 @@ FString Projection(bool bViewerB)
             "battlefield_view":{"battlefield_id":"game-test:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield","coordinate_space":"battlefield_inches_right_handed_z_up",
                 "schema_version":"battlefield-view-v5-rules-unit-membership","coordinate_spec_version":"battlefield-coordinate-v1",
                 "bounds":{"min_x_inches":0,"max_x_inches":44,"min_y_inches":0,"max_y_inches":60,"min_z_inches":0},
-                "authoritative":{@authorityBoard,"models_by_id":{@models},"deployment_zones_by_id":{
+                "authoritative":{@authorityBoard,"battlefield_regions_by_id":{@regionMap},"models_by_id":{@models},"deployment_zones_by_id":{
                     "@layout-attacker":{"entity_kind":"deployment_zone","deployment_zone_id":"@layout-attacker","owner_player_id":"player-a",
                         "shape":{"polygons":[[{"x_inches":0,"y_inches":42},{"x_inches":44,"y_inches":42},
                             {"x_inches":44,"y_inches":60},{"x_inches":0,"y_inches":60}]],"circle_cutouts":[],"polygon_cutouts":[]}},
@@ -508,7 +542,7 @@ FString Projection(bool bViewerB)
         "model_instance_ids":[@guards,"army-alpha:leader:000001589:infernal-enrapturess:001"],"deployment_zone_ids":["@layout-attacker"],"legal_deployment_zones":[@upper],
         "mission_setup":@mission,@map})"));
     Body.ReplaceInline(TEXT("@schema"), TEXT("proposal-payload.schema.json#/$defs/deployment_placement"));
-    Body.ReplaceInline(TEXT("@mission"), TEXT(R"({@map,@missionBoard,"source_version":"1.4","battlefield_layout_id":"@layout",
+    Body.ReplaceInline(TEXT("@mission"), TEXT(R"({@map,@missionBoard,"battlefield_regions":[@regionList],"source_version":"1.4","battlefield_layout_id":"@layout",
         "attacker_player_id":"player-a","attacker_battlefield_edge":"north","defender_player_id":"player-b","defender_battlefield_edge":"south",
         "mission_pool_entry_id":"mission-@layout","battlefield_width_inches":44,"battlefield_depth_inches":60,
         "primary_mission_assignments":[{"player_id":"player-a","force_disposition_id":"take-and-hold","primary_mission_id":"primary-immovable-object"},
@@ -519,6 +553,7 @@ FString Projection(bool bViewerB)
         "shape":{"polygons":[{"vertices":[{"x":0,"y":42},{"x":44,"y":42},{"x":44,"y":60},{"x":0,"y":60}]}],"cutouts":[]}})"));
     Body.ReplaceInline(TEXT("@map"), TEXT(R"("mission_pack_id":"11e-warhammer-event-companion-2026-12",
         "source_id":"gw-11e-warhammer-event-companion-v1-4-2026-12","terrain_layout_id":"@layout","deployment_map_id":"@layout-deployment")"));
+    AddRegions(Body);
     AddBoard(Body);
     Body.ReplaceInline(TEXT("@layout"), TEXT("take-and-hold-vs-purge-the-foe-layout-1"));
     Body.ReplaceInline(TEXT("@fixed"), TEXT(R"("mode":"fixed","hidden":false,"selected":true,"fixed_mission_ids":["assassination","bring_it_down"])"));
@@ -527,7 +562,7 @@ FString Projection(bool bViewerB)
     Body.ReplaceInline(TEXT("@placed"), TEXT(R"(@army,"unit_instance_id":"army-beta:defender")"));
     Body.ReplaceInline(TEXT("@army"), TEXT(R"("army_id":"army-beta","player_id":"player-b")"));
     AddModels(Body);
-    AddRosters(Body);
+    AddRosters(Body, bGuardFirst);
     Body.ReplaceInline(TEXT("@group"), TEXT("attached-unit:army-alpha:guard"));
     return BindViewer(MoveTemp(Body), bViewerB);
 }
@@ -865,6 +900,24 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
             return TestEqual(Label, Changed.ReplaceInline(From, To, ESearchCase::CaseSensitive), Copies) &&
                 RejectFirstOpen(Label, MoveTemp(Changed));
         };
+        if (!RejectEdit(TEXT("Missing mission regions"),
+                TEXT(R"("battlefield_regions":)"), TEXT(R"("ignored_regions":)"), 3) ||
+            !RejectEdit(TEXT("Missing board regions"),
+                TEXT(R"("battlefield_regions_by_id":)"), TEXT(R"("ignored_regions_by_id":)")) ||
+            !RejectEdit(TEXT("Attacker deployment region changes owner on every copy but the zone does not"),
+                TEXT(R"("region_kind":"deployment_zone","owner_role":"attacker")"),
+                TEXT(R"("region_kind":"deployment_zone","owner_role":"defender")"), 4) ||
+            !RejectEdit(TEXT("Shifted board deployment region"),
+                TEXT(R"({"x_inches":0.0,"y_inches":42.0},{"x_inches":44.0,"y_inches":42.0})"),
+                TEXT(R"({"x_inches":0.0,"y_inches":41.0},{"x_inches":44.0,"y_inches":41.0})")) ||
+            !RejectEdit(TEXT("Unsupported territory derivation in the mission"),
+                TEXT(R"("derived_from":["defender_edge_south"])"), TEXT(R"("derived_from":["attacker_edge_north"])"), 3) ||
+            !RejectEdit(TEXT("Misattributed neutral region in both maps"),
+                TEXT(":region:no-mans-land"), TEXT(":region:defender-territory"), 4) ||
+            !RejectEdit(TEXT("Unexpected split origin on the ordinary defender"),
+                TEXT(R"("model_placements":[{"army_id":"army-beta")"),
+                TEXT(R"("model_placements":[{"split_origin":{},"army_id":"army-beta")")))
+        { return false; }
         // Change exactly one card's source list. The IDs, dimensions, geometry
         // records and other cards stay intact, including the other 25 mm models.
         if (!RejectEdit(TEXT("Every copy of the defender ID names a different model"),
@@ -999,6 +1052,34 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                         Meta.ReplaceInline(*Original, *Crossed, ESearchCase::CaseSensitive), 1)) ||
                     !Rehash(Meta, View) || !Read(Meta, View, bPlacement || bReturning) ||
                     !TestTrue(FString::Printf(TEXT("Reject the peer's %s on handoff to %s"), Key, *Target->Checkpoint.Viewer), Hidden()))
+                { return false; }
+            }
+            if (!bReturning)
+            {
+                // Each view joins selections by ID. Only the public digest binds their order across players.
+                FString Meta = Metadata(Target == &B);
+                FString View = Projection(Target == &B, /*bGuardFirst=*/true);
+                if (!Rehash(Meta, View)) { return false; }
+
+                auto Fresh = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
+                Fresh->RequestAttemptForTests = Client->RequestAttemptForTests;
+                Fresh->ExpectedViewerPlayerId = Target->Checkpoint.Viewer;
+                Fresh->State.ViewerPlayerId.Reset();
+                Fresh->State.Endpoint = Client->HandoffEndpoint;
+                const int32 Before = Reads;
+                Fresh->HandleExistingReply(200, Meta, TEXT("session-test"));
+                if (!TestEqual(TEXT("Fresh open requests the reordered projection"), Reads, Before + 1)) { return false; }
+                Fresh->HandleProjectionReply(200, View);
+                const auto& Opened = Fresh->GetState();
+                const bool bOpened = TestTrue(TEXT("A's reversed selections are valid on a fresh open"),
+                    Opened.bHasSession && Opened.Error.IsEmpty() && Opened.ViewerPlayerId == Target->Checkpoint.Viewer &&
+                    Opened.PublicArmyRosters.Num() == 2 &&
+                    Opened.PublicArmyRosters[0].UnitSelectionIds == TArray<FString>{TEXT("guard"), TEXT("leader")});
+                Fresh->Shutdown();
+                if (!bOpened || !Read(Meta, View) ||
+                    !TestEqual(TEXT("The peer's public digest rejects the same projection"), State.Error,
+                        FString(TEXT("The attached deployment changed during inspection."))) ||
+                    !TestTrue(TEXT("A roster mismatch leaves handoff private and retryable"), Hidden()))
                 { return false; }
             }
             if (!Read(Target->Meta, Target->View) ||

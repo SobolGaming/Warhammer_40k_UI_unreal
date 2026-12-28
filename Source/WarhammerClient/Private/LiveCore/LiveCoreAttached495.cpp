@@ -307,6 +307,32 @@ bool MatchesFootprint(const FObject& Item, const FValue& Shape, bool bReverse)
 }
 
 // Bind the part of the December Layout 1 catalog that the client renders.
+// The two deployment zones describe legal placements. The five regions
+// separately describe those zones, both territories and no man's land.
+// Bind both wire formats to the public December Layout 1 preset.
+bool LayoutRegions(const FObject& Mission, const FObject& Board)
+{
+    const auto* Regions = Items(Mission, TEXT("battlefield_regions"), 5);
+    const auto BoardRegions = Child(Board, TEXT("battlefield_regions_by_id"));
+    if (!Regions || !Size(BoardRegions, 5)) { return false; }
+    const auto ById = MakeShared<FJsonObject>();
+    for (const auto& Value : *Regions)
+    {
+        const auto Row = AsObject(Value);
+        FString Key;
+        if (!Id(Row, TEXT("region_id"), Key) || ById->HasField(Key) || !Child(BoardRegions, *Key)) { return false; }
+        ById->SetObjectField(Key, Row);
+    }
+
+    // SHA-256 over canonical {board, mission} maps keyed by region_id,
+    // including source, derivation, ownership, vertices and all cutouts.
+    const auto Pair = MakeShared<FJsonObject>();
+    Pair->SetObjectField(TEXT("mission"), ById);
+    Pair->SetObjectField(TEXT("board"), BoardRegions);
+    return Same(ProjectionHash(Pair),
+        TEXT("873c9a19d306bbc2cc221d2f3ce623dc6c6790f277ecfbb6a495453041671dca"));
+}
+
 // A hash of the received projection alone cannot identify the expected map.
 // Use Core's exact wire numbers, keyed by public IDs, independent of array order.
 bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject& Authoritative,
@@ -319,7 +345,8 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
     const auto Objectives = Child(Authoritative, TEXT("objectives_by_id"));
     const auto BoardAreas = Child(Authoritative, TEXT("terrain_areas_by_id"));
     const auto Terrain = Child(Authoritative, TEXT("terrain_features_by_id"));
-    if (!Markers || !Areas || !Features || !StateFeatures || !Size(Objectives, 6) ||
+    if (!LayoutRegions(Mission, Authoritative) || !Markers || !Areas || !Features ||
+        !StateFeatures || !Size(Objectives, 6) ||
         !Size(BoardAreas, 16) || !Size(Terrain, 30)) { return false; }
 
     // This layout has one physical polygon per objective. Reject compound
@@ -671,7 +698,7 @@ bool VisibleCard(const FObject& Card, const FString& UnitId, const FUnitSpec& Sp
 bool DefenderPose(const FObject& Pose, bool bBoard)
 {
     const auto Position = Child(Pose, TEXT("position"));
-    return Size(Pose, 2) && Size(Position, 3) &&
+    return Size(Pose, 2) && Size(Position, 3) && (bBoard || Size(Child(Pose, TEXT("facing")), 1)) &&
         Dimension(Position, bBoard ? TEXT("x_inches") : TEXT("x"), 40.8) &&
         Dimension(Position, bBoard ? TEXT("y_inches") : TEXT("y"), 2.4) &&
         Dimension(Position, bBoard ? TEXT("z_inches") : TEXT("z"), 0) &&
@@ -683,7 +710,8 @@ bool DefenderPlacement(const FObject& State, const FString& ArmyId, FString& Uni
     const auto Army = Single(State, TEXT("placed_armies"));
     const auto Unit = Single(Army, TEXT("unit_placements"));
     const auto Model = Single(Unit, TEXT("model_placements"));
-    return Items(State, TEXT("removed_model_ids"), 0) && Is(Army, TEXT("player_id"), PlayerB) &&
+    return Size(Army, 3) && Size(Unit, 4) && Size(Model, 5) &&
+        Items(State, TEXT("removed_model_ids"), 0) && Is(Army, TEXT("player_id"), PlayerB) &&
         Is(Army, TEXT("army_id"), ArmyId) && Is(Unit, TEXT("army_id"), ArmyId) && Is(Model, TEXT("army_id"), ArmyId) &&
         Is(Unit, TEXT("player_id"), PlayerB) && Is(Model, TEXT("player_id"), PlayerB) &&
         Id(Unit, TEXT("unit_instance_id"), UnitId) && Is(Model, TEXT("unit_instance_id"), UnitId) &&
