@@ -555,7 +555,10 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& Out, FString& Error)
 }
 bool StandardCatalog495(const TSharedPtr<FJsonObject>& O)
 {
-    return IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
+    // A relabeled December source cannot enter the ordinary session path
+    // and commit its identity before we have verified a projection.
+    return !IsString(O, TEXT("source_hash"), LiveCoreAttached495::CatalogSourceHash) &&
+        IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
         IsString(O, TEXT("source_package_id"), TEXT("data-package:core-v2:phase9a-canonical:0.1.0"));
 }
 bool Build495(const TSharedPtr<FJsonObject>& O)
@@ -20948,7 +20951,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AttachedDefenderEnd.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
-    Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
+    Candidate.Terrain.Reset(); Candidate.TerrainAreas.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
     Candidate.BattleFocus.Reset();
     Candidate.FuryReaction.Reset();
@@ -21134,23 +21137,80 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
                 !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate, &TurnDigest))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
-            if (!Attached->Placed())
+            // Only verified public disclosures must agree across viewers. Keep
+            // timing windows and catalog record aliases out of the digest.
+            const auto Public = MakeShared<FJsonObject>();
+            Public->SetObjectField(TEXT("board"), Authoritative);
+            if (Attached->Stage == LiveCoreAttached495::EStage::Order)
             {
-                // IssuedPlacement verified the unit selection that created this proposal.
+                const auto Payload = Object(Object(P, TEXT("pending_decision")), TEXT("payload"));
+                const auto Window = Object(Object(Payload, TEXT("sequencing_conflict")), TEXT("timing_window"));
+                if (!String(Window, TEXT("window_id"), Attached->WindowId))
+                { OutError = TEXT("Missing sequencing window for the attached placement."); return false; }
+                Public->SetField(TEXT("participants"), Field(Payload, TEXT("participants")));
+            }
+            else if (Attached->Stage == LiveCoreAttached495::EStage::Overwatch)
+            {
+                const auto Proposal = Object(P, TEXT("pending_proposal"));
+                if (!String(Object(Proposal, TEXT("context")), TEXT("timing_window_id"), Attached->ReactionWindowId) ||
+                    !String(Object(Proposal, TEXT("catalog_record")), TEXT("record_id"), Attached->ReactionRecordId))
+                { OutError = TEXT("Missing Fire Overwatch aliases for the attached unit."); return false; }
+            }
+            else if (Attached->Stage == LiveCoreAttached495::EStage::ShootingWindow)
+            {
+                const auto ShootingDecision = Object(P, TEXT("pending_decision"));
+                const TArray<TSharedPtr<FJsonValue>>* ShootingOptions = nullptr;
+                if (!Array(ShootingDecision, TEXT("options"), ShootingOptions) || ShootingOptions->Num() != 2 ||
+                    (*ShootingOptions)[1]->Type != EJson::Object)
+                { OutError = TEXT("Missing Draught of Terror option for the attached unit."); return false; }
+                const auto UsePayload = Object((*ShootingOptions)[1]->AsObject(), TEXT("payload"));
+                const auto IssuedDraughtCatalog = Object(UsePayload, TEXT("catalog_record"));
+                if (!String(Object(UsePayload, TEXT("context")), TEXT("timing_window_id"), Attached->ShootingWindowId) ||
+                    !String(IssuedDraughtCatalog, TEXT("record_id"), Attached->ShootingRecordId))
+                { OutError = TEXT("Missing Draught of Terror aliases for the attached unit."); return false; }
+                // Both viewers saw the offer. Bind the effect to each player's own request.
+                Attached->DraughtRequest = Attached->RequestId;
+                Attached->DraughtEffectDigest = LiveCoreAttached495::Digest(
+                    Object(Object(IssuedDraughtCatalog, TEXT("definition")), TEXT("effect_payload")));
+                if (Attached->DraughtEffectDigest.IsEmpty())
+                { OutError = TEXT("Missing Draught of Terror effect binding."); return false; }
+            }
+            else if (Attached->Stage >= LiveCoreAttached495::EStage::ShootingUnit &&
+                Attached->DraughtChoice == ELiveCoreDraughtChoice::Use)
+            {
+                const TArray<TSharedPtr<FJsonValue>>* DraughtUses = nullptr;
+                if (!Array(P, TEXT("public_stratagem_use_records"), DraughtUses) || DraughtUses->Num() != 1 ||
+                    (*DraughtUses)[0]->Type != EJson::Object ||
+                    !String((*DraughtUses)[0]->AsObject(), TEXT("result_id"), Attached->DraughtResultId))
+                { OutError = TEXT("Missing Draught of Terror result alias."); return false; }
+            }
+            else if (!Attached->Placed())
+            {
                 const auto Proposal = Object(P, TEXT("pending_proposal"));
                 FString SelectionRequest;
                 if (!String(Proposal, TEXT("source_decision_request_id"), SelectionRequest) ||
-                    !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult) ||
-                    Exact(Attached->Cursor, Attached->SelectionResult) || Exact(Attached->Cursor, SelectionRequest) ||
-                    Exact(Attached->Cursor, Attached->RequestId))
-                { OutError = TEXT("Missing source selection for attached deployment."); return false; }
+                    !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult))
+                { OutError = TEXT("Missing source aliases for the attached placement."); return false; }
                 Attached->PriorRequests.Add(SelectionRequest);
+                for (const TCHAR* Key : { TEXT("unit_instance_id"), TEXT("component_unit_instance_ids"), TEXT("model_instance_ids") })
+                {
+                    Public->SetField(Key, Field(Proposal, Key));
+                }
             }
-            // Only the authoritative public board and public disclosures cross between players.
-            // Private aliases are only checked for collisions, never used to confirm another viewer.
-            const auto Public = MakeShared<FJsonObject>();
-            Public->SetObjectField(TEXT("board"), Authoritative);
-            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices") })
+            if (Attached->Stage == LiveCoreAttached495::EStage::ShootingType)
+            {
+                // The reader checked both copies. B may have missed the shooter prompt.
+                const auto TypePayload = Object(Object(P, TEXT("pending_decision")), TEXT("payload"));
+                if (!String(TypePayload, TEXT("source_decision_request_id"), Attached->ShooterRequest) ||
+                    !String(TypePayload, TEXT("source_decision_result_id"), Attached->ShooterResult))
+                { OutError = TEXT("Missing source for the attached Shooting selection."); return false; }
+                Attached->PriorRequests.Add(Attached->ShooterRequest);
+            }
+            if (!Attached->DistinctAliases())
+            { OutError = TEXT("The attached deployment reused a player alias."); return false; }
+            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("battlefield_state"), TEXT("unit_display_by_id"),
+                TEXT("model_display_by_id"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices"),
+                TEXT("public_secondary_mission_card_states"), TEXT("public_command_point_ledgers"), TEXT("public_victory_point_ledgers") })
             {
                 if (!Field(P, Key)) { OutError = TEXT("Missing attached deployment disclosure."); return false; }
                 Public->SetField(Key, Field(P, Key));
@@ -21184,60 +21244,6 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Attached->DefenderHoldOffer = Candidate.AttachedDefenderHold;
             Attached->DefenderDeclineOffer = Candidate.AttachedDefenderDecline;
             Attached->DefenderEndOffer = Candidate.AttachedDefenderEnd;
-            if (Attached->Stage == LiveCoreAttached495::EStage::BindingShadow)
-            {
-                const auto Decision = Object(P, TEXT("pending_decision"));
-                const auto Context = Object(Object(Decision, TEXT("payload")), TEXT("stratagem_context"));
-                if (!String(Context, TEXT("timing_window_id"), Attached->BindingWindow))
-                { OutError = TEXT("Missing the verified Fight window."); return false; }
-            }
-            if (Attached->Stage == LiveCoreAttached495::EStage::WarpSurge)
-            {
-                const auto Decision = Object(P, TEXT("pending_decision"));
-                const auto Context = Object(Object(Decision, TEXT("payload")), TEXT("stratagem_context"));
-                FString Window;
-                if (!String(Context, TEXT("timing_window_id"), Window) || Window.IsEmpty() ||
-                    (!Attached->WarpWindow.IsEmpty() && !Exact(Window, Attached->WarpWindow)) ||
-                    Exact(Window, Attached->DraughtWindow) || Exact(Window, Attached->Cursor) ||
-                    Exact(Window, Attached->RequestId) || Attached->PriorRequests.Contains(Window) ||
-                    Attached->PriorCursors.Contains(Window))
-                { OutError = TEXT("The Charge window does not match this player's history."); return false; }
-                Attached->WarpWindow = MoveTemp(Window);
-            }
-            if (Attached->DraughtChoice == ELiveCoreDraughtChoice::Use)
-            {
-                // Once observed, the paid use must keep this viewer's result
-                // through the selection receipt, retry, refresh and handoff.
-                const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
-                if (!Array(P, TEXT("public_stratagem_use_records"), Uses) || Uses->Num() != 1 ||
-                    !String((*Uses)[0]->AsObject(), TEXT("result_id"), Attached->DraughtResult))
-                { OutError = TEXT("Missing the verified Draught result."); return false; }
-            }
-            if (Attached->Stage == LiveCoreAttached495::EStage::ShootingType)
-            {
-                // Both copies were validated by the reader. When B skipped the
-                // shooter prompt this is B's first binding for that selection.
-                const auto Payload = Object(Object(P, TEXT("pending_decision")), TEXT("payload"));
-                if (!String(Payload, TEXT("source_decision_request_id"), Attached->ShooterRequest) ||
-                    !String(Payload, TEXT("source_decision_result_id"), Attached->ShooterResult))
-                { OutError = TEXT("Missing source for the attached Shooting selection."); return false; }
-                Attached->PriorRequests.Add(Attached->ShooterRequest);
-            }
-            if (Attached->Stage == LiveCoreAttached495::EStage::ShootingWindow)
-            {
-                // Both players have their own public view of the choice. Preserve
-                // each binding even when only A is allowed to submit an answer.
-                const auto Decision = Object(P, TEXT("pending_decision"));
-                const auto Context = Object(Object(Decision, TEXT("payload")), TEXT("stratagem_context"));
-                const TArray<TSharedPtr<FJsonValue>>* Issued = nullptr;
-                if (!String(Context, TEXT("timing_window_id"), Attached->DraughtWindow) ||
-                    !Array(Decision, TEXT("options"), Issued) || Issued->Num() != 2)
-                { OutError = TEXT("Missing Shooting window binding."); return false; }
-                const auto Catalog = Object(Object((*Issued)[1]->AsObject(), TEXT("payload")), TEXT("catalog_record"));
-                Attached->DraughtRequest = Attached->RequestId;
-                Attached->DraughtEffectDigest = LiveCoreAttached495::Digest(
-                    Object(Object(Catalog, TEXT("definition")), TEXT("effect_payload")));
-            }
             using EStage = LiveCoreAttached495::EStage;
             Candidate.DecisionPresentation =
                 Attached->Stage == EStage::DefenderCommand ? ELiveCoreDecisionPresentation::AttachedDefenderCommand :
@@ -22242,7 +22248,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
 
 void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
-    if (State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
+    const bool bAttached = State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedMovement ||
@@ -22260,10 +22266,17 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderOverwatch ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderShooting ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder ||
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit || State.AttachedDeployment ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit || State.AttachedDeployment;
+    if (bAttached)
+    {
+        State.Terrain.Reset();
+        State.Objectives.Reset();
+    }
+    if (bAttached ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
+        State.TerrainAreas.Reset();
         State.bOpeningDeployment = false;
     }
     InvalidateDecisionPresentation(State);
@@ -22493,7 +22506,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         if (Attached && Parsed.bAccepted)
         {
             if (!NextPlacement.BindHistory(*Attached))
-            { OutError = TEXT("The attached response reused a retired request or cursor."); return false; }
+            { OutError = TEXT("The attached response reused a retired alias."); return false; }
             *Attached = MoveTemp(NextPlacement);
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
@@ -23682,13 +23695,19 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
         const auto Known = [&](const FString& Alias)
         {
             return !Alias.IsEmpty() && (Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
-                Exact(Alias, Other.DraughtWindow) || Exact(Alias, Other.WarpWindow) || Exact(Alias, Other.BindingWindow) ||
-                Exact(Alias, Other.SelectionResult) || Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
-                Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias) || Other.TimingAliases.Contains(Alias));
+                Exact(Alias, Other.SelectionResult) || Exact(Alias, Other.WindowId) ||
+                Exact(Alias, Other.ReactionWindowId) || Exact(Alias, Other.ReactionRecordId) ||
+                Exact(Alias, Other.ShootingWindowId) || Exact(Alias, Other.ShootingRecordId) ||
+                Exact(Alias, Other.DraughtResultId) || Exact(Alias, Other.ShooterResult) ||
+                Exact(Alias, Other.WarpWindow) || Exact(Alias, Other.BindingWindow) || Other.TimingAliases.Contains(Alias) ||
+                Other.HasPriorRequest(Alias) || Other.HasPriorCursor(Alias));
         };
         if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
-            Known(Incoming.DraughtWindow) || Known(Incoming.WarpWindow) || Known(Incoming.BindingWindow) ||
-            Known(Incoming.SelectionResult) || Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
+            Known(Incoming.SelectionResult) || Known(Incoming.WindowId) ||
+            Known(Incoming.ReactionWindowId) || Known(Incoming.ReactionRecordId) ||
+            Known(Incoming.ShootingWindowId) || Known(Incoming.ShootingRecordId) ||
+            Known(Incoming.DraughtResultId) || Known(Incoming.ShooterResult) || Known(Incoming.WarpWindow) ||
+            Known(Incoming.BindingWindow)) { return true; }
         for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
         for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
         for (const auto& Entry : Incoming.TimingAliases) { if (Known(Entry.Key)) { return true; } }
@@ -23728,7 +23747,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         // A fresh open cannot infer either from a finished board.
         // Reject before pinning any data. Ready can retry a corrected handoff.
         if (ConflictsWithOtherViewer(Fresh))
-        { Fail(TEXT("The attached delivery reuses another player's request or cursor.")); return; }
+        { Fail(TEXT("The attached delivery reuses another player's private alias.")); return; }
         if (AttachedReceipt && AttachedReceipt->Stage == LiveCoreAttached495::EStage::WarpSurge &&
             Fresh.Stage == LiveCoreAttached495::EStage::ShootingWindow)
         { Fresh.Stage = LiveCoreAttached495::EStage::WarpSurge; }
@@ -23757,7 +23776,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 Fresh.Stage >= LiveCoreAttached495::EStage::DefenderCommand)
             {
                 const auto Own = AttachedViews.FindRef(ExpectedViewerPlayerId);
-                if (!Own || Own->DraughtRequest.IsEmpty() || Own->DraughtWindow.IsEmpty() ||
+                if (!Own || Own->DraughtRequest.IsEmpty() || Own->ShootingWindowId.IsEmpty() || Own->ShootingRecordId.IsEmpty() ||
                     Own->DraughtEffectDigest.IsEmpty())
                 { Fail(TEXT("No previous Shooting offer for this player.")); return; }
                 // A can miss one or more of B's Command offers. The last
@@ -23812,18 +23831,6 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     { Fail(TEXT("Missing the confirmed transition to B's Shooting phase.")); return; }
                 }
                 Fresh.DraughtChoice = AttachedReceipt->DraughtChoice;
-                Fresh.DraughtRequest = Own->DraughtRequest;
-                Fresh.DraughtWindow = Own->DraughtWindow;
-                Fresh.DraughtEffectDigest = Own->DraughtEffectDigest;
-                Fresh.DraughtResult = Own->DraughtResult;
-                if (Fresh.Stage != LiveCoreAttached495::EStage::ShootingUnit)
-                {
-                    Fresh.ShooterRequest = Own->Stage == LiveCoreAttached495::EStage::ShootingUnit ?
-                        Own->RequestId : Own->ShooterRequest;
-                    Fresh.ShooterResult = Own->ShooterResult;
-                    Fresh.WarpWindow = Own->WarpWindow;
-                    Fresh.BindingWindow = Own->BindingWindow;
-                }
             }
             if (Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
                 (Fresh.Revision != AttachedReceipt->Revision || !Exact(Fresh.Cursor, AttachedReceipt->Cursor) ||
@@ -23836,7 +23843,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
             if (Exact(Pair.Key, ExpectedViewerPlayerId) && !Fresh.BindHistory(Previous))
-            { Fail(TEXT("The attached game reused a retired request or cursor.")); return; }
+            { Fail(TEXT("The attached game reused a retired alias.")); return; }
             if (Fresh.Stage < Previous.Stage)
             { Fail(TEXT("The attached game returned to an earlier step.")); return; }
             if (Fresh.Stage > Previous.Stage)
@@ -23881,6 +23888,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         PublishProjection(MoveTemp(Waiting->Candidate));
         return;
     }
+    // Initial attached metadata can name the GET but cannot establish a
+    // game, player or revision until the matching projection also validates.
+    const bool bOpeningAttached = Metadata.Attached && !State.bHasSession && !State.bHandoffPending;
     if (State.bHandoffPending)
     {
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
@@ -24082,9 +24092,12 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 }
             }
         }
-        HandoffMinimumRevision = Metadata.Revision;
+        // The attached reader binds the candidate to this read's metadata.
+        // Keep that provisional revision in PendingAttached only. A rejected
+        // first read must not raise the floor for the next Ready attempt.
+        if (!Metadata.Attached) { HandoffMinimumRevision = Metadata.Revision; }
     }
-    else
+    else if (!bOpeningAttached)
     {
         if (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision))
         { Fail(TEXT("Player metadata changed the session or regressed this viewer's revision.")); return; }
@@ -24093,13 +24106,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     }
     PendingFinalResult = MoveTemp(Metadata.FinalResult);
     bCompletedSession = PendingFinalResult.IsSet();
-    VerifiedGameId = Metadata.GameId;
-    // Do not pin an alias from metadata until the projection confirms it.
-    // A failed first handoff must leave Ready free to retry with a valid pair.
-    bAttachedSession = Metadata.Attached.IsValid();
+    if (!bOpeningAttached) { VerifiedGameId = Metadata.GameId; }
     PendingAttached = MoveTemp(Metadata.Attached);
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { AcceptedScout = MoveTemp(Metadata.FirstBattle); }
-    State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
+    State.Status = bOpeningAttached ? TEXT("Checking the attached deployment for this player…") :
+        TEXT("Existing session verified. Reading the expected player's current projection…");
     // The projection attempt has no HTTP status of its own yet.
     State.LastHttpStatus = 0;
     // An active view can advance. A final view must match its exact checkpoint.
@@ -24430,7 +24441,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder)
     {
         return FLiveCoreActionPrompt{TEXT("Round 2 effect order"),
-            TEXT("Player B must choose Strategic Commander or Shadow Form first. Both choices are read-only in this preview.")};
+            TEXT("Player A's turn. Player B chooses Strategic Commander or Shadow Form first. This preview is read-only.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment)
     {
@@ -25522,6 +25533,7 @@ bool FLiveCoreSession::SubmitAttachedDecline(const TSharedPtr<const FLiveCoreAtt
     // revision, request and cursor. Never turn this offer into a Scout shooting command.
     const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
     if (!Previous || Previous->Stage != EStage::Overwatch || Previous->DeclineOffer != Offer ||
+        !Exact(Previous->ReactionWindowId, Offer->WindowId) ||
         Previous->First != AttachedReceipt->First || Previous->Expected != AttachedReceipt->Expected ||
         Previous->Revision != State.SessionRevision ||
         !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
@@ -25565,8 +25577,9 @@ bool FLiveCoreSession::SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAtt
         Previous->Revision != State.SessionRevision || !Exact(Previous->Viewer, ExpectedViewerPlayerId) ||
         !Exact(Previous->SessionId, State.SessionId) || !Exact(Previous->GameId, VerifiedGameId) ||
         !Exact(Previous->RequestId, State.RequestId) || ConflictsWithOtherViewer(*Previous) ||
-        !Exact(Offer->UnitId, Previous->Expected->Offer.UnitId) || !Exact(Offer->WindowId, Previous->DraughtWindow) ||
-        !Exact(Previous->DraughtRequest, State.RequestId) || Previous->DraughtEffectDigest.IsEmpty() ||
+        !Exact(Offer->UnitId, Previous->Expected->Offer.UnitId) || !Exact(Offer->WindowId, Previous->ShootingWindowId) ||
+        !Exact(Previous->DraughtRequest, State.RequestId) || Previous->ShootingRecordId.IsEmpty() ||
+        Previous->DraughtEffectDigest.IsEmpty() || !Previous->DistinctAliases() ||
         !Exact(Offer->PassId, TEXT("decline_stratagem_window")) ||
         !Exact(Offer->UseId, TEXT("use-stratagem:000008437004:target:") + Offer->UnitId)) { return false; }
 
@@ -25607,9 +25620,14 @@ bool FLiveCoreSession::SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAtt
         !Exact(Own->ProjectionHash, AttachedReceipt->ProjectionHash) || ConflictsWithOtherViewer(*Own) ||
         !Exact(Offer->UnitId, Own->Expected->Offer.UnitId) || Own->DraughtChoice != AttachedReceipt->DraughtChoice ||
         (Own->DraughtChoice != ELiveCoreDraughtChoice::Use && Own->DraughtChoice != ELiveCoreDraughtChoice::Pass) ||
-        (Own->DraughtChoice == ELiveCoreDraughtChoice::Use) != !Own->DraughtResult.IsEmpty() ||
-        !Own->PriorRequests.Contains(Own->DraughtRequest) || Own->DraughtWindow.IsEmpty() ||
-        Own->DraughtEffectDigest.IsEmpty() || State.PublicPoints->CommandA != (Own->DraughtChoice == ELiveCoreDraughtChoice::Use ? 0 : 1))
+        (Own->DraughtChoice == ELiveCoreDraughtChoice::Use) != !Own->DraughtResultId.IsEmpty() ||
+        !Own->DistinctAliases() || !Own->PriorRequests.Contains(Own->DraughtRequest) ||
+        Own->ShootingWindowId.IsEmpty() || Own->ShootingRecordId.IsEmpty() ||
+        !Exact(Own->DraughtRequest, AttachedReceipt->DraughtRequest) ||
+        !Exact(Own->ShootingWindowId, AttachedReceipt->ShootingWindowId) ||
+        !Exact(Own->ShootingRecordId, AttachedReceipt->ShootingRecordId) ||
+        Own->DraughtEffectDigest.IsEmpty() || !Exact(Own->DraughtEffectDigest, AttachedReceipt->DraughtEffectDigest) ||
+        State.PublicPoints->CommandA != (Own->DraughtChoice == ELiveCoreDraughtChoice::Use ? 0 : 1))
     { return false; }
 
     FPendingCommand Command;
@@ -25644,13 +25662,16 @@ TSharedPtr<const LiveCoreAttached495::FCheckpoint> FLiveCoreSession::CurrentFree
         !Exact(Own->GameId, VerifiedGameId) || !Exact(Own->RequestId, State.RequestId) ||
         !Exact(Own->RequestId, AttachedReceipt->RequestId) || !Exact(Own->Cursor, AttachedReceipt->Cursor) ||
         !Exact(Own->ProjectionHash, AttachedReceipt->ProjectionHash) || ConflictsWithOtherViewer(*Own) ||
-        Own->DraughtChoice != AttachedReceipt->DraughtChoice || Own->DraughtChoice != ELiveCoreDraughtChoice::Pass ||
-        !Own->DraughtResult.IsEmpty() || !Own->PriorRequests.Contains(Own->DraughtRequest) ||
-        Own->DraughtWindow.IsEmpty() || Own->DraughtEffectDigest.IsEmpty() ||
+        Own->DraughtChoice != AttachedReceipt->DraughtChoice ||
+        Own->DraughtChoice != ELiveCoreDraughtChoice::Pass || !Own->DraughtResultId.IsEmpty() ||
+        !Own->DistinctAliases() || !Own->PriorRequests.Contains(Own->DraughtRequest) ||
+        Own->ShootingWindowId.IsEmpty() || Own->ShootingRecordId.IsEmpty() ||
         !Exact(Own->DraughtRequest, AttachedReceipt->DraughtRequest) ||
-        !Exact(Own->DraughtWindow, AttachedReceipt->DraughtWindow) ||
-        !Exact(Own->DraughtEffectDigest, AttachedReceipt->DraughtEffectDigest) ||
-        Own->ShooterResult.IsEmpty() || !Own->PriorRequests.Contains(Own->ShooterRequest) ||
+        !Exact(Own->ShootingWindowId, AttachedReceipt->ShootingWindowId) ||
+        !Exact(Own->ShootingRecordId, AttachedReceipt->ShootingRecordId) ||
+        Own->DraughtEffectDigest.IsEmpty() || !Exact(Own->DraughtEffectDigest, AttachedReceipt->DraughtEffectDigest) ||
+        Own->ShooterResult.IsEmpty() ||
+        !Own->PriorRequests.Contains(Own->ShooterRequest) ||
         !Exact(Own->ShooterRequest, AttachedReceipt->ShooterRequest))
     { return nullptr; }
     return Own;
@@ -25688,7 +25709,7 @@ bool FLiveCoreSession::SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttach
         !Exact(State.Phase, TEXT("battle / charge")) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
         !Offer || Own->WarpOffer != Offer || Offer != State.AttachedWarp ||
         Offer->ProjectionVersion != State.ProjectionVersion || !Exact(Offer->PassId, TEXT("decline_stratagem_window")) ||
-        Offer->WindowId.IsEmpty() || !Exact(Offer->WindowId, Own->WarpWindow) || Exact(Own->WarpWindow, Own->DraughtWindow) ||
+        Offer->WindowId.IsEmpty() || !Exact(Offer->WindowId, Own->WarpWindow) || Exact(Own->WarpWindow, Own->ShootingWindowId) ||
         Own->TimingAliases.FindRef(Own->WarpWindow) != EStage::WarpSurge ||
         !Exact(Own->ShooterResult, AttachedReceipt->ShooterResult))
     { return false; }
@@ -26994,6 +27015,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             (bHold && (bOrder || bForm || bUnitSelection || !Previous->HoldOffer ||
                 !Exact(Previous->HoldOffer->OptionId, Retained.AttachedHoldId))) ||
             (bAttachedDecline && (bOrder || bForm || bUnitSelection || bHold || !Previous->DeclineOffer ||
+                !Exact(Previous->ReactionWindowId, Retained.AttachedDeclineWindow) ||
                 !Exact(Previous->DeclineOffer->WindowId, Retained.AttachedDeclineWindow))) ||
             (bDraught && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || !Previous->DraughtOffer ||
                 (Retained.DraughtChoice != ELiveCoreDraughtChoice::Use && Retained.DraughtChoice != ELiveCoreDraughtChoice::Pass))) ||
@@ -27047,7 +27069,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         Retained.Deployment ? Retained.Deployment->RapidPlacement.Get() : nullptr, Retained.Scout.Get(), PlacementResult.Get()))
     { MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Error), false); return; }
     if (PlacementResult && !Outcome.bError && ConflictsWithOtherViewer(*PlacementResult))
-    { MarkUnknown(TEXT("The attached response reuses another player's request or cursor."), false); return; }
+    { MarkUnknown(TEXT("The attached response reuses another player's private alias."), false); return; }
     if (Outcome.bError)
     {
         State.bLastCommandHasOutcome = false; State.LastOutcomeCode = Outcome.Code;
@@ -27442,24 +27464,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         else if (bAfterOrder) { PlacementResult->ConfirmedFormIndex = AttachedReceipt->ConfirmedFormIndex; }
         if (bDraught || bShooter || bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd)
         {
-            const auto Own = AttachedViews.FindRef(Retained.ViewerPlayerId);
-            if (bShooter)
-            {
-                PlacementResult->ShooterRequest = Own->RequestId;
-                PlacementResult->DraughtResult = Own->DraughtResult;
-            }
-            if (bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->PublicDigest = Own->PublicDigest; }
-            if (bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->BindingWindow = Own->BindingWindow; }
-            if (bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->WarpWindow = Own->WarpWindow; }
-            if (bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd)
-            {
-                PlacementResult->ShooterRequest = Own->ShooterRequest;
-                PlacementResult->ShooterResult = Own->ShooterResult;
-            }
-            PlacementResult->DraughtChoice = bDraught ? Retained.DraughtChoice : Own->DraughtChoice;
-            PlacementResult->DraughtRequest = Own->DraughtRequest;
-            PlacementResult->DraughtWindow = Own->DraughtWindow;
-            PlacementResult->DraughtEffectDigest = Own->DraughtEffectDigest;
+            if (bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->PublicDigest = AttachedViews.FindRef(Retained.ViewerPlayerId)->PublicDigest; }
+            PlacementResult->DraughtChoice = bDraught ? Retained.DraughtChoice : AttachedReceipt->DraughtChoice;
         }
         AttachedReceipt = MakeShared<LiveCoreAttached495::FCheckpoint>(*PlacementResult);
         PendingAttached = MoveTemp(PlacementResult);
@@ -27477,7 +27483,9 @@ void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> H
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { State.MissionSummary.Reset(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    Request(TEXT("GET"), TEXT("/sessions/") + (State.bHandoffPending ? HandoffSessionId : State.SessionId) + TEXT("/projection"), ECredential::Player, FString(), false,
+    const FString& ReadSession = State.bHandoffPending ? HandoffSessionId :
+        (PendingAttached && !State.bHasSession ? PendingAttached->SessionId : State.SessionId);
+    Request(TEXT("GET"), TEXT("/sessions/") + ReadSession + TEXT("/projection"), ECredential::Player, FString(), false,
         [Weak, History = MoveTemp(History)](int32 Status, const FString& Text) mutable
         {
             if (const auto Self = Weak.Pin()) { Self->HandleProjectionReply(Status, Text, MoveTemp(History)); }
@@ -27501,7 +27509,16 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bHandoff)
     {
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
-        Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
+        Candidate.SessionRevision = PendingAttached ? PendingAttached->Revision : HandoffMinimumRevision;
+        Candidate.bHasSession = true;
+    }
+    const bool bOpeningAttached = PendingAttached && !bHandoff && !State.bHasSession;
+    if (bOpeningAttached)
+    {
+        Candidate.SessionId = PendingAttached->SessionId;
+        Candidate.SessionRevision = PendingAttached->Revision;
+        Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
+        Candidate.bHasSession = true;
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     // Stage handoffs, rifle observations and arrivals until both the revealed
@@ -27516,11 +27533,12 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { CheckedScout = MakeShared<FLiveCoreScoutCheckpoint>(*AcceptedScout); }
     if (bAttachedSession && !PendingAttached)
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
-    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
+    const FString& ReadGame = bOpeningAttached ? PendingAttached->GameId : VerifiedGameId;
+    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, ReadGame,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
     if (bVerified && PendingAttached && ConflictsWithOtherViewer(*PendingAttached))
     {
-        Error = TEXT("The attached projection reuses another player's request, result, cursor or timing window.");
+        Error = TEXT("The attached projection reuses another player's private alias.");
         bVerified = false;
     }
     // A handoff drops the previous viewer's command. Keep both revealed
@@ -27762,6 +27780,11 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     if (PendingAttached)
     {
+        if (!bAttachedSession)
+        {
+            VerifiedGameId = PendingAttached->GameId;
+            bAttachedSession = true;
+        }
         AttachedViews.Add(ExpectedViewerPlayerId, PendingAttached);
         PendingAttached.Reset();
     }

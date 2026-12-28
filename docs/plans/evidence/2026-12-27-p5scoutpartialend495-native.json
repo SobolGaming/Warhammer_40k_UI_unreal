@@ -1,0 +1,308 @@
+{
+  "dateUtc": "2026-12-27",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "05cf44041c19d98efc412a7960f9543974748bb5",
+  "criteria": "0babcc019aa35cfb0b63e8abffcfd9f20d063960",
+  "runtimeSource": "3da3d08b62acb77a049de9c46dda563525ca0089",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1021402886,
+    "executableSha256": "b0e40bae127477d525e4f83cfb418a17179a3bcba0ec1ffa3a7626ccd91a834a",
+    "inventory": {
+      "privatePath": ".local/development/p5scoutpartialend495-outside-copy.json",
+      "sha256": "0bd7f8118de67a02d32818f92fa5f4a3794be2c720a3da99e7aeb89d5262aecc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5scoutpartialend495-package-result.json",
+      "sha256": "e2eb0a454f3cbc54de4de3c0f4f02cc6c23f02029542ce6e2e9ff615a93b708d"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261227T170712Z-d34eb743/uat-stdout.log",
+      "sha256": "f3129e71c3d558e6d0c1ef099dfa9674c0e04522ba99ccc27219e09a3e1b5ae6"
+    },
+    "startedUtc": "2026-12-27T17:07:12.1702912Z",
+    "finishedUtc": "2026-12-27T17:11:17.0657691Z",
+    "installedCopy": {
+      "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "verifiedFiles": 50,
+      "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c",
+      "verification": "All five packaged test reports selected this executable. At evidence collection each installed file matched its recorded size and SHA-256, was independent of the archived build and had a single hard link. No symbolic links or directory junctions along the installed paths."
+    }
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 46,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 13,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5scoutpartialend495-offline.json",
+    "sha256": "69352bbcd765291dfc743d85d8d411b327addb39498621542be3f3c5d8373097"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261227T173136Z-68a4411c6ca54348ab9dfc676446f0f6/result.json",
+        "sha256": "e6ca1365f7cae6e99076e8253c2c2b6e179d815e9e0bd41dd8d009ec07d0432d"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261227T173151Z-b37e1a523ea3465dbc3a7a41fd6734cd/result.json",
+        "sha256": "db86567918ffedca185affeef8e17e51102f61e05a6126b37c7f57d05e986d5f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173152Z-b5fd77b7e7ea48289cafc67579a5e1c6/receipt.json",
+        "sha256": "07fc00fc53f8e46ede4458f3a214cd39832efd7356b673506e6d24781f351ffd"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "UnitAndCamera": {
+      "passed": 524,
+      "report": {
+        "privatePath": ".local/development/p5scoutpartialend495-unit-20261227T171121Z/result.json",
+        "sha256": "1aee5d4e6c56d44736d1692f7ede7eeced79549f82c4b4bf2836b606d16fd263"
+      },
+      "log": {
+        "privatePath": ".local/development/p5scoutpartialend495-unit-20261227T171121Z/native.log",
+        "sha256": "c0f81a025f977e1b5c27965d383ee8befca4a35caa149e8ac77faa31550680e0"
+      },
+      "isolation": "Home Screen disabled for this Editor test process only with -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0. Usage reporting disabled for this process using -ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False. No warning filter."
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261227T173236Z-50feb5bf2b2b4fc7ba010b657f8a1172/result.json",
+        "sha256": "f81e79ce72d6a7b945d95b45ef7360daf6a8e0ed64eebb6e2d4f0c1b9ddc24d7"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5scoutpartialend495-attach-result.json",
+        "sha256": "499690c17f0256e7473ffeaf5f4a72be0284dea637dbcc5345a4ff59660b0108"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173223Z-ee09bde5e59348f4ad78f4d071937081/receipt.json",
+        "sha256": "69104879527d820f10840d896ec5e071ccf98a16f156695dbb3239115bf8707b"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261227T173333Z-5de962f631304eb19142232acc05a568/result.json",
+        "sha256": "57e7b045ca3af782140983eb36427231f8ca34a4558402be64c18bd8e0581cba"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173334Z-d540b40ff59e47cdad4f988e1b998131/receipt.json",
+        "sha256": "773a39b91b979f000984344fc03976679d94c9b71d7d9231409bd32269cdc483"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261227T173300Z-17c5b9e46e9b45f7afa1d8182921dad3/result.json",
+        "sha256": "1c95955ac5e118345870c51002c8047996feb67048c1a15b9e8514a2554d5080"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173300Z-8bcdb8b4c2d14c47845b8e48db37f6c8/receipt.json",
+        "sha256": "b6b69405eb64b72b345319d8dbcebc945dd262407cb1ae643e70496d246837aa"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "PairScoutPartialEndDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5scoutpartialend495-pairdeep.json",
+        "sha256": "feaedca566be336d4251e05ac1140db0570e657377722c4bc2345b828c91a263"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-8dae6537b49645bbaa0744ba77ae51b5/report/index.json",
+        "sha256": "2336d7f3f2c97f70301576094ad3fdbf5800a561d81cdb39f3ad2d39bb326d5a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173424Z-7efa999f37164b1b97dbeb6e5ce693e6/receipt.json",
+        "sha256": "2199860b3e9e16e069c93ee47c653575a81b5f296a4eea71a77b639386b8ebea"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-8dae6537b49645bbaa0744ba77ae51b5/editor.log",
+        "sha256": "ab44f2a7d8974b3048e1b864bb4aade6e498cadafe4f35de64e9bd3c2bc499bb"
+      },
+      "outcome": "P5-SCOUT-PARTIAL-END495 order=deep-first moved=5 holds=deep,vehicle declines=1 scouts=normal target=B-scouts eligible=5 selected=4 picks=5,4,2,1 declarations=1 groups=4,3,2,automatic pick=last group-answers=3 attacks=8 hits-kept=8 wounds-kept=2 saves-kept=0 allocations=0 automatic=0 defended-rifles=0 shooting-ends=1 skipped=deep accepted=39 next=movement-b-unanswered round=1 turn=B actor=B read-only=both placed=13 reserve=1 destroyed=0 wounded=0 cp-each=2 vp-each=0 commands=40 player-posts=41 handoffs=78 projection-reads=225",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261227T173424Z-7efa999f37164b1b97dbeb6e5ce693e6/stderr.log",
+        "sha256": "a8823be0972432927f953e7fae7f03b358f3c1a7435eb0ddb4bc837d8cdb2e8a"
+      },
+      "post200": 40,
+      "post201": 1,
+      "post422": 2
+    },
+    "PairScoutPartialEndScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5scoutpartialend495-pairscout.json",
+        "sha256": "4470e94bc01b590127b9dd3479ca41659ff473790b4bd67930b86dd64519963f"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-7e214a58872f4c4fb021d185e27309c6/report/index.json",
+        "sha256": "7c5b076e14544351a44dc145a16b953e1e4e6397266606e599ecd6a0f0d4ce15"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T174103Z-3aaa2e6e063b490e9a3bcb9b60b95ddd/receipt.json",
+        "sha256": "ad1a87c2c319ad87b754bf2298605e3dc15777811703587965aad0f54a8d3592"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-7e214a58872f4c4fb021d185e27309c6/editor.log",
+        "sha256": "acab282c4e7d905636cfa9b6144f0b8e0a1ccd10a1c0163a5ef6ecd5084becb3"
+      },
+      "outcome": "P5-SCOUT-PARTIAL-END495 order=scout-first moved=5 holds=vehicle,deep declines=1 scouts=normal target=B-scouts eligible=5 selected=1 picks=1 declarations=1 groups=automatic pick=automatic group-answers=0 attacks=2 hits-kept=2 wounds-kept=1 saves-kept=1 allocations=1 automatic=0 defended-rifles=1 shooting-ends=1 skipped=deep accepted=31 next=movement-b-unanswered round=1 turn=B actor=B read-only=both placed=13 reserve=1 destroyed=0 wounded=1 cp-each=2 vp-each=0 commands=32 player-posts=33 handoffs=64 projection-reads=181",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261227T174103Z-3aaa2e6e063b490e9a3bcb9b60b95ddd/stderr.log",
+        "sha256": "38638ad8755f20f318ad35a360d926ef309a4a6e017fd4276f65ac9b49affec2"
+      },
+      "post200": 32,
+      "post201": 1,
+      "post422": 2
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5scoutpartialend495-fixedscout.json",
+        "sha256": "5c93917f5595cd72c4f0406738f486fcf3aade5903c968f76fa71dcb1567e7a7"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-24d65a7dcded444393a45d47035222eb/report/index.json",
+        "sha256": "5aee4c9ab54c971bee1986e05e17255b84a400851e4200da4dac96ce2f38adf4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T173842Z-1655b36fe8234c1f9b8db4facd9d4319/receipt.json",
+        "sha256": "e7afdaf1257e6abd4f46cbc8df5a955887e0466b3349ab309399f11fdf65c9fb"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-24d65a7dcded444393a45d47035222eb/editor.log",
+        "sha256": "b7be7ede9bc1f303bbd5c85f51298d881de54277f53e7665c27f1b46ade35782"
+      },
+      "next": "public-new-orders-b",
+      "outcome": "P5-KEEP495 player=B order=scout-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=2 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261227T173842Z-1655b36fe8234c1f9b8db4facd9d4319/stderr.log",
+        "sha256": "78655bb5451bd08f2d1bd1e88ad1f737376dc602ee58769442684fa3ac192192"
+      },
+      "post200": 26,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5scoutpartialend495-drawadeep.json",
+        "sha256": "97229e8a745fdcf1994b95ad42a68521c38a36d637ba9aa980def0dc0f6722ce"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-ecea460b4e3e423d9b31b374dada7821/report/index.json",
+        "sha256": "f4aec5174a97baedb3c03af42d222bc56b32264a972e12f327cc7f95d4468bb1"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261227T174413Z-81575dcf173e4c1d92d39afa0ce31676/receipt.json",
+        "sha256": "036e87e4392b1845a0579fd38aa9d01ba66ecf84e950b4c2676c56c6cee1084f"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-ecea460b4e3e423d9b31b374dada7821/editor.log",
+        "sha256": "9600810a1eeaa867c6061a72eb96f6e4261eee5b7b46583ce78361c2ad719636"
+      },
+      "next": "public-new-orders-a",
+      "outcome": "P5-KEEP495 player=A order=deep-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "movement": "P4-TACTICAL-HOLDS495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261227T174413Z-81575dcf173e4c1d92d39afa0ce31676/stderr.log",
+        "sha256": "58270871d9a2a48d635942d09f8f02f2e28f3dc392d7c07856d875e619429654"
+      },
+      "post200": 24,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1849,
+    "report": {
+      "privatePath": ".local/development/p5scoutpartialend495-verifier.json",
+      "sha256": "b9b1db2a62fdaeadf37d50fefff0466a26cbb562447fe5232c8d0fed42e73496"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2694,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5scoutpartialend495-code.md",
+      "sha256": "e2aa38cbc4a1534b2a4dbe4377363c01881709f982990366d2834fefa7685f8f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5scoutpartialend495-req.md",
+      "sha256": "717b62a44d73486adade9e505492c4a655060f6b12fa37a209c7a65c94d05512"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-scout-partial-end-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with two Fixed players on Core 49.5.0. Selecting Deep Strike after a partial volley, paid reactions, continuing past this stop and native Linux testing remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261227T173152Z-b5fd77b7e7ea48289cafc67579a5e1c6/stderr.log",
+        "sha256": "8f2bb1ea6abd4b4ffd1710956e00e117a88dfdf7d1a6ae393c00424a0e2954ff"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261227T173223Z-ee09bde5e59348f4ad78f4d071937081/stderr.log",
+        "sha256": "60f9f7cd9d9cc591a461fbf64c668f482bb27449a5bbd2bcd69c1225c8df5db9"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261227T173334Z-d540b40ff59e47cdad4f988e1b998131/stderr.log",
+        "sha256": "3b0ad39d923c3f46a751e3d7d0af72719f8e3558ad59cc1ed2f88a19efcb6a7d"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261227T173300Z-8bcdb8b4c2d14c47845b8e48db37f6c8/stderr.log",
+        "sha256": "4f02085c03c94617f7d635a5c7f570fe2bce6b3e88c8b1d7b29374d3ec801cdd"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}

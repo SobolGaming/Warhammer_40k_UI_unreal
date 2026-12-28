@@ -29,15 +29,11 @@ class PairReturnOne495(unittest.TestCase):
         if chosen is None:
             chosen = 0 if deep else 2
         order = (4, 2, 3, 0, 1) if len(eligible) <= 3 else (2, 4, 1, 3, 0)
-        self.pages = {}
-        for viewer in (A, B):
-            history = deepcopy(volley.pages(viewer, deep, (spec,), volley.end.volley(losses), eligible=eligible,
-                                           selected=(chosen,), **kwargs))
+        volley.loop.stage_history(self, volley.pages, deep, (spec,), volley.end.volley(losses),
+                                  eligible=eligible, selected=(chosen,), **kwargs)
+        for viewer, history in self.pages.items():
             indices = order if viewer == B else (4, 3, 2, 1, 0)
             subset.bind_offer(history, [i for i in indices if i < 5 - losses])
-            self.pages[viewer] = history
-        self.calls.clear()
-        self.index = 0
 
     def verify(self, mode=SCOUT_FIRST, verifier=probe.verify_pair_return_one):
         return subset.PairReturnSubset495.verify(self, mode, verifier)
@@ -51,7 +47,7 @@ class PairReturnOne495(unittest.TestCase):
                 with self.subTest(deep=deep, eligible=eligible):
                     losses = max(0, 4 - len(eligible))
                     self.stage(deep, eligible, spec, losses=losses)
-                    before = deepcopy((self.saved, self.pages))
+                    before = volley.loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertEqual((self.saved, self.pages), before)
                     self.assertEqual(self.index, 14)
