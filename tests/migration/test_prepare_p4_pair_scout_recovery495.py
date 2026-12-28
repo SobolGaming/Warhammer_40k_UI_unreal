@@ -61,7 +61,7 @@ class PairScoutRecovery495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, removed=removed, survivors=survivors):
                     self.stage(deep, specs, removed, faces)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     shock = None if faces is None else dict(dice=list(faces), total=sum(faces), passed=sum(faces) >= 6)
                     expected = dict(owner=B, actor=A, kind=hold.OVERWATCH, phase="movement", battle_round=1,
                                     cp=2, survivors=survivors, coherency_answers=len(removed), shock=shock)

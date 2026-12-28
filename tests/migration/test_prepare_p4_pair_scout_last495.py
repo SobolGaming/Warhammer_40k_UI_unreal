@@ -54,7 +54,7 @@ def wipeout(pages, view, events, add):
 def pages(viewer, deep, specs, wrong_choice=None):
     # Reuse the fourth page's sole automatic record, adding the fifth
     # batch's two dice and first offer before splitting at the prompt.
-    history = deepcopy(auto.pages(viewer, deep, specs[:4]))
+    history = loop.clone_history(auto.pages(viewer, deep, specs[:4]))
     old_meta, old_data, old_delta = history[-1]
     prior = loop.pages(viewer, deep, specs[:4])[-1]
     meta, data, delta = loop.rifle(prior, viewer, deep, 5, specs[4], any(s[1] for s in specs[:4]), None, wrong_choice)
@@ -124,9 +124,7 @@ class PairScoutLast495(unittest.TestCase):
     setUp = loop.PairScoutLoop495.setUp
 
     def stage(self, deep=False, specs=DEFAULT, **kwargs):
-        self.pages = {p: deepcopy(pages(p, deep, specs, **kwargs)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, **kwargs)
 
     def advance(self):
         self.index += 1
@@ -148,7 +146,7 @@ class PairScoutLast495(unittest.TestCase):
                           (LOSS,) * 3 + (INJURY, LOSS), (EMPTY, EMPTY, INJURY, INJURY, INJURY)):
                 with self.subTest(deep=deep, specs=specs):
                     self.stage(deep, specs)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     shots = self.verify(mode)
                     self.assertEqual(before, (self.saved, self.pages))
                     self.assertEqual([shot["pool"] for shot in shots], [1, 3, 0, 4, 2] if deep else [3, 1, 4, 0, 2])

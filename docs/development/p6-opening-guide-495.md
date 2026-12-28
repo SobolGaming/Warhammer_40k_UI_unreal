@@ -2,7 +2,7 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
-Stage the clean source `3f9381e30c77a530a89c29d951c72e30a93363b3` in `C:\SWDev\warhammer\Warhammer_40k_UI_unreal` before using these instructions. This draft was built separately in `Warhammer_40k_UI_unreal_next`. Do not switch an active checkout or publish another milestone’s package. For a fresh build start with [Prepare and compile](#prepare-and-compile). Recheck the source and replace this pin when integrating the parent.
+Use the clean integrated player guide branch in the primary checkout after the parent merges. For a fresh build start with [Prepare and compile](#prepare-and-compile).
 
 ## Verified Windows copy
 
@@ -11,7 +11,8 @@ Use the workstation’s fixed test directory. Keep the build-specific copy for v
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -36,7 +37,8 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -55,7 +57,8 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -115,7 +118,8 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -136,7 +140,8 @@ Run the [host and launcher controls](../development/p10-core495-runtime.md#autom
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -154,7 +159,8 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -178,7 +184,8 @@ In terminal 1 start the pinned development server. Leave the terminal open until
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
@@ -199,12 +206,13 @@ Run the history tests from the repository root before using the server.
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
-python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+python -I -B tests/migration/run_history_tests.py --expected 2024
 if ($LASTEXITCODE) { throw 'Check history tests.' }
 ```
 
@@ -221,7 +229,8 @@ Use one new server per test. Run the following block from a fresh PowerShell 7 t
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$expectedSource = git rev-parse --verify 'codex/p6-opening-guide-495'
+if ($LASTEXITCODE) { throw 'Use the clean integrated guide branch.' }
 $actualSource = git rev-parse --verify HEAD
 if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
 $changes = git status --porcelain

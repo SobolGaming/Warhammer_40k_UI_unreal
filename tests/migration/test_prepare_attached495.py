@@ -417,6 +417,7 @@ def form_selection(issued, source, ref, first_sequence, *, aura_window):
         context = dict(game_id=FIXTURE.game, player_id=B, active_player_id=A, battle_round=number, phase="command",
                        source_unit_instance_id=ENEMY, source_model_instance_id="defender",
                        timing_window_id=aura_window,
+                       target_player_id=None, target_unit_instance_ids=[],
                        trigger_payload=dict(link, source="catalog_shadow_form_selection"), record_persisting_effects=False)
         effects.append(dict(rule, effect_kind="generic_rule_execution", rule_ir_hash=entry["ir_hash"], effect_index=0,
                             target_unit_instance_ids=list(targets), target=clause["target"], duration=clause["duration"],
@@ -424,6 +425,7 @@ def form_selection(issued, source, ref, first_sequence, *, aura_window):
     execution = dict(rule_id=entry["rule_id"], source_id=source, rule_ir_hash=entry["ir_hash"], status="applied",
                      reason=None, applied_clause_ids=[aura["clause_id"] for aura in auras],
                      victory_point_transactions=[], command_point_transactions=[], aura_evaluations=deepcopy(auras),
+                     created_persisting_effects=[], target_bindings=[],
                      effect_payloads=effects, event_records=records, replay_payload=dict(event_count=2, executed_clause_count=2))
     selected = dict(common, game_id=FIXTURE.game, player_id=B, source_unit_instance_id=ENEMY, phase="command",
                     battle_round=number, selection_effect=effect, rule_execution=execution,
@@ -495,7 +497,9 @@ def move_frame(viewer, before, commander, source):
     view.update(current_battle_phase="movement", pending_decision=finite_request(req, "entity_selection", "selected_entities", 1),
                 public_victory_point_ledgers=[dict(player_id=p, victory_points=0, transactions=[]) for p in (A, B)])
     view["pending_decision"]["interaction"]["constraints"]["entity_kinds"] = ["unit"]
-    view["battlefield_view"]["interaction"]["request_id"] = key
+    view["battlefield_view"]["interaction"].update(
+        request_id=key, selected_or_acting_entity_ids=[], measurement_overlays=[], path_overlays=[],
+        legal_candidate_refs=[dict(reference_kind="decision_option", reference_id=probe.ATTACHED)])
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -675,7 +679,10 @@ def append_decline(viewer, meta, data, delta, *, owner, ref):
                     if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
     if owner == A:
         objectives = deepcopy(SYNTHETIC_OBJECTIVES)
-        previous.update(source_objective_control_record=dict(results=objectives), objective_ids_by_unit_instance_id={})
+        boundary = next(e["payload"] for e in reversed(delta["events"])
+                        if e["event_type"] == "end_boundary_objective_control_determined")
+        previous.update(source_objective_control_record=dict(record_id=boundary["record_ids"][0], results=objectives),
+                        objective_ids_by_unit_instance_id={})
     control = dict(phase, record_id=f"view-record-{ref + 2:064x}", timing="phase_end", battlefield_id="board",
                    results=deepcopy(previous["source_objective_control_record"]["results"]))
     snapshot_id = f"objective-proximity:{FIXTURE.game}:round-01:turn:{owner}:phase:shooting:start"
@@ -2005,6 +2012,10 @@ class Attached495(unittest.TestCase):
                 records = execution["event_records"]
                 for obj, key, value in (
                         (selected, "created_persisting_effect_ids", ["unexpected"]),
+                        (execution, "created_persisting_effects", [selected["selection_effect"]]),
+                        (execution, "target_bindings", [dict(unit_instance_id=HARP)]),
+                        (effects[0]["context"], "target_player_id", A),
+                        (effects[1]["context"], "target_unit_instance_ids", [HARP]),
                         (execution, "status", "invalid"), (execution, "source_id", WREATHED),
                         (execution, "rule_ir_hash", "1" * 64), (execution, "applied_clause_ids", []),
                         (execution, "aura_evaluations", execution["aura_evaluations"][::-1]),
@@ -2143,6 +2154,11 @@ class Attached495(unittest.TestCase):
                     (ui, "interaction_kind", "opportunity_window"), (ui, "required_inputs", ["selected_option"]),
                     (ui["constraints"], "entity_kinds", ["model"]), (ui["constraints"], "candidate_option_ids", []),
                     (view["battlefield_view"]["interaction"], "request_id", request_id(p, 9)),
+                    (view["battlefield_view"]["interaction"], "selected_or_acting_entity_ids", [HARP]),
+                    (view["battlefield_view"]["interaction"], "legal_candidate_refs",
+                     [dict(reference_kind="decision_option", reference_id=HARP)]),
+                    (view["battlefield_view"]["interaction"], "measurement_overlays", [{}]),
+                    (view["battlefield_view"]["interaction"], "path_overlays", [{}]),
                     (rows["guard-1"]["pose"]["position"], "y_inches", 56),
                     (rows["defender"]["pose"], "facing_degrees", 1), (leader["pose"]["position"], "x", 26)):
                 with self.subTest(p=p, key=key), patch.dict(obj, {key: value}):
@@ -2614,6 +2630,20 @@ class Attached495(unittest.TestCase):
             events = self.final[p][2]["events"]
             end, transition, proximity, start, resolved, request, opened = (e["payload"] for e in events[-7:])
             control = proximity["source_objective_control_record"]
+            movement = next(e["payload"] for e in reversed(events[:-11])
+                            if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+            source = movement["source_objective_control_record"]
+            with (self.subTest(p=p, case="cross-phase alias"),
+                  patch.dict(source, record_id=control["record_id"]),
+                  self.assertRaisesRegex(SystemExit, "wrong Movement control reference")):
+                probe.run(args)
+            # Both snapshots may agree locally while disagreeing with the other player's public evidence.
+            for left, right, key, value in (
+                    (source, control, "results", [{"objective_id": "different"}]),
+                    (movement, proximity, "objective_ids_by_unit_instance_id", {ENEMY: ["different"]})):
+                with (self.subTest(p=p, public=key), patch.dict(left, {key: value}), patch.dict(right, {key: value}),
+                      self.assertRaisesRegex(SystemExit, "inconsistent player histories")):
+                    probe.run(args)
             for obj, key, value in (
                     (events[-8], "event_type", "reaction_window_resolved"),
                     (events[-5], "event_type", "timing_window_opened"), (end, "resolution_order", []),

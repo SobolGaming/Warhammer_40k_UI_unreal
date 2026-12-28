@@ -55,7 +55,7 @@ def prefix(viewer, deep, attacks, faces):
     return meta, data, delta
 
 
-def tail(viewer, page, deep, attacks, faces, passed, choice):
+def tail(viewer, page, deep, attacks, faces, passed, choice, *, damage_only=False):
     meta, data, delta = deepcopy(page)
     view = data["projection"]
     history = delta["events"]
@@ -135,6 +135,10 @@ def tail(viewer, page, deep, attacks, faces, passed, choice):
                         occurrence_id=alias("derived"), source_id="view-derived-" + probe.digest([viewer, model]))
             add("primary_battlefield_departure_recorded", dict(turn, primary_battlefield_departure_state=edge))
     else:
+        if damage_only:
+            # The rifle loop supplies its own completion and next request.
+            # Avoid rebuilding the whole game to produce two discarded events.
+            return meta, data, delta
         add("attack_sequence_models_attacked", dict(turn, sequence_id=attack["sequence_id"], attack_phase="shooting",
             attacking_unit_instance_id=UNIT, model_instance_ids=[attack["attacker_model_instance_id"]]))
         pending = saves.replies(viewer, deep, attacks=(MISS, MISS))[1]["projection"]["pending_decision"]
