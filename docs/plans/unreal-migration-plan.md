@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 907, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 908, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-WARP495 — Decline Warp Surge and inspect B’s Binding Shadow offer
+
+This draft depends on [PR #258](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/258) at `7176a11dfb054e1302f691d99150eadd0e7a9975`. Branch `codex/p5-attached-warp-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [Normal Shooting](../development/p5-attached-normal-495.md) after the free Draught decline. Keep the [paid Draught limitation](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902) visible.
+
+### Implementation
+
+- [ ] Let only A decline Warp Surge for free, using the issued finite option after Normal Shooting. Keep the two paid targets read-only. Bind the request, player, revision, window and current offer. Block stale or repeated actions. Reconcile an uncertain receipt using the original command.
+- [ ] Verify both histories and both public views through Charge and Fight. Keep the twelve models, three physical units, scores and command points unchanged. Verify B’s distinct Binding Shadow window, participant and friendly target. Leave both answers unavailable. Keep private aliases isolated on refresh and handoff. Preserve earlier stops and other profiles.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-warp-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Wait for the owner to release the display before starting a visible test. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free decline paths and the existing paid stop in live games, setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-WARP495-V1 — Decline after Wreathed in Shadows.** [Prepare and launch](../development/p5-attached-warp-495.md#open-the-two-test-games). Start as A, place the group, choose Strategic Commander first and Wreathed in Shadows, hold still, decline Overwatch and Draught, select the unit and confirm Normal Shooting. Refresh A, decline Warp Surge once and check HTTP 200, the twelve positions, CP 1 and 2, zero VP, the unanswered Fight offer, both histories and shutdown.
+- [ ] **P5-ATTACHED-WARP495-V2 — Handoff after Shadow Lord.** [Repeat with a fresh game](../development/p5-attached-warp-495.md#open-the-two-test-games). Open as B. Choose Shadow Form first and Shadow Lord, then follow the same free path. Hand off before declining Warp Surge. Verify B cannot submit it. Return to A, decline once and check B’s read-only Binding Shadow, unchanged points, privacy, both histories and shutdown.
+
+Windows x64 with two Fixed players on the 49.5.0 December layout 1 preview. Paid Warp Surge, answering Binding Shadow, the paid Draught limitation, other rosters, midgame reopening and native Linux remain open.
 
 ## P5-ATTACHED-NORMAL495 — Confirm Normal Shooting after declining Draught of Terror
 

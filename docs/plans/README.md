@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-ATTACHED-WARP495** covers [Decline Warp Surge after Normal Shooting on Core 49.5.0](../development/p5-attached-warp-495.md).
+
 **P5-ATTACHED-NORMAL495** covers [Finish attached Shooting without attacks on Core 49.5.0](../development/p5-attached-normal-495.md).
 
 **P5-ATTACHED-SHOOTER495** covers [Choose the attached unit for Shooting on Core 49.5.0](../development/p5-attached-shooter-495.md).
