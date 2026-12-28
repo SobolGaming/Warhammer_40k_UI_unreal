@@ -1981,8 +1981,13 @@ bool FLiveCoreAttached495ShootingUnitTest::RunTest(const FString&)
             TestFalse(TEXT("The board alone cannot confirm a choice"), ReadProjection(Example.Envelope, Wrong, Rejected));
             Wrong.DraughtChoice = bUse ? EDraught::Pass : EDraught::Use;
             TestFalse(TEXT("The ledger must match A's command"), ReadProjection(Example.Envelope, Wrong, Rejected));
-            Example.Reject(*this, TEXT("A owns the metadata"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"), true);
-            Example.Reject(*this, TEXT("A owns the decision"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+            Example.Reject(*this, TEXT("Unknown Shooting actor"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-c")"), true);
+            Example.Header->GetObjectField(TEXT("lifecycle_status"))->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+            FCheckpoint OtherActor;
+            TestTrue(TEXT("B's Shooting selection follows A's Overwatch decline, never A's Draught of Terror"),
+                ReadMetadata(Example.Header, State.ViewerPlayerId, OtherActor) && OtherActor.Stage == EStage::DefenderShooting &&
+                !OtherActor.Follows(EStage::ShootingWindow) && OtherActor.Follows(EStage::DefenderOverwatch));
+            Example.RejectResult(*this, TEXT("A owns the decision"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"), 1);
             Example.Reject(*this, TEXT("Still in Shooting"), TEXT(R"("current_battle_phase":"shooting")"),
                 TEXT(R"("current_battle_phase":"movement")"));
             Example.Reject(*this, TEXT("The shooter is the group"), TEXT(R"("payload":{"unit_instance_id":"attached-unit:army-alpha:guard"})"),
