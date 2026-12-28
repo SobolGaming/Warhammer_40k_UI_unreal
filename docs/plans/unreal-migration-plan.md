@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 907, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 908, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,11 +21,11 @@ The first Commander then Wreathed run at `f1807ed` passed the Editor actions and
 
 ### Verification
 
-Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-form-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-form-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, all six live combinations plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
-- [ ] **P5-ATTACHED-FORM495-V1 — Wreathed in Shadows.** [Prepare and launch](../development/p5-attached-form-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first, refresh and select Wreathed in Shadows once. Verify privacy, both histories and the read-only Movement stop.
-- [ ] **P5-ATTACHED-FORM495-V2 — Shadow Lord.** [Launch a fresh game](../development/p5-attached-form-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first, hand off before selecting a form and verify A has no controls. Return to B and select Shadow Lord once. Check the deferred point, both histories, the read-only stop and clean shutdown.
+- [x] **P5-ATTACHED-FORM495-V1 — Wreathed in Shadows.** [Prepare and launch](../development/p5-attached-form-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first, refresh and select Wreathed in Shadows once. Verify privacy, both histories and the read-only Movement stop.
+- [x] **P5-ATTACHED-FORM495-V2 — Shadow Lord.** [Launch a fresh game](../development/p5-attached-form-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first, hand off before selecting a form and verify A has no controls. Return to B and select Shadow Lord once. Check the deferred point, both histories, the read-only stop and clean shutdown.
 
 Leave Movement unanswered. Later effects, cold reopen, other armies and native Linux remain open.
 
@@ -58,6 +58,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine '4570d1ea917f559e0c1258b587c800899b1c693f57de5dc80a09a75799926de9') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P5-ATTACHED-FORM495-V1 and P5-ATTACHED-FORM495-V2 passed](evidence/2026-12-28-p5attachedform495-visible.json) using Computer Use from 2026-12-28 07:35:16 to 2026-12-28 07:51:05 UTC. Codex launched the Windows x64 copy built from `c545f6e` at checkpoint `6dceb7b` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and exactly one placement, one order and one form selection from the game. Both histories confirmed the selected form, aura evaluations, poses, command points and A’s unanswered Movement request.
+
+In V1, Review identified a missing Y. Refresh cleared that draft at revision 30. A reviewed all eleven placements twice, with Edit preserving each coordinate. One confirmation returned HTTP 200 at revision 43. The roster and inspector showed the Leader at (25, 55), the last Bodyguard at (31.4, 56.06) and the defender at (40.8, 2.4). Only B could choose the order. Strategic Commander first put B at 1 CP and A at 0 at revision 47. B saw all three named forms after refresh and handoff. A saw only a wait. Wreathed in Shadows returned HTTP 200. Both viewers reached the read-only Movement prompt with twelve models, A at 1 CP and B at 2 CP, no VP and no selection. Refresh and private handoffs retained each viewer’s revision, 78 for A and 77 for B.
+
+In V2, B opened without deployment controls. A picked (26.786, 55.034) on the board. Review flagged the missing second X. Handoff cleared the draft before A reviewed all eleven placements at revision 30. Confirm returned HTTP 200 once at revision 43. The inspector and three roster entries agreed with the Leader, Bodyguards and defender. Refresh and a round trip kept both order buttons exclusive to B. Shadow Form first returned HTTP 200 at revision 46 with both players at 0 CP. B retained the three named forms across refresh and handoff. A could inspect the public roster while waiting. Shadow Lord returned HTTP 200 and reached read-only Movement with twelve models, A at 1 CP, B at 2 CP and no VP. Refresh and handoffs preserved A’s revision 78 and B’s 77 without choosing a unit.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 198 screenshots. No owner retest is required.
 
 ## P5-ATTACHED-ORDER495 — Let B choose between Strategic Commander and Shadow Form first
 
