@@ -190,7 +190,9 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **[Deploy an attached unit](docs/development/p4-attached-place-495.md)** in the Core 49.5.0 preview. Open the prepared layout 1 game as A. Enter positions for ten Bodyguards and the Leader or pick points on the board. Review all eleven models and confirm once. Both players can inspect the result.
 
-**[Choose the first effect](docs/development/p5-attached-order-495.md)** in the same game. Hand off to B to resolve Strategic Commander or Shadow Form first. Core reports B’s current command points. Both routes stop before B chooses a form. Keep the client open through the handoffs so it can verify both commands.
+**[Choose the first effect](docs/development/p5-attached-order-495.md)** in the same game. Hand off to B to resolve Strategic Commander or Shadow Form first. Core reports B’s current command points. Keep this client open through placement and both choices so it can verify each command.
+
+**[Choose a Shadow Form](docs/development/p5-attached-form-495.md)** as B after either order. Choose Wreathed in Shadows, Pall of Despair or Shadow Lord. Core resolves the effects. Check A at 1 CP and B at 2 CP. A’s first Movement choice is read-only.
 
 **P4-DEP3 adds board input for ordinary deployment of one to five models.** Start a game and follow the [five-model walkthrough](docs/development/p4-board-deployment-testing.md#p4b-v1--input-and-privacy). Type X and Y in inches, or choose **Pick X/Y** for a model and click once on the board. The client fills only that row’s coordinates. You can edit them and enter a facing in degrees. Review the pink markers, then edit, cancel or confirm the entire unit. Only Core determines legality. A generic HTTP 422 locks further changes until explicit reconciliation and verification of the unchanged offer. This ordinary deployment flow covers unsplit units without a Leader. Use the 49.5.0 preview above for the supported attached unit.
 

@@ -16,6 +16,10 @@ struct FReviewedPlacement
     TArray<FLiveCoreDeploymentPose> Poses;
 };
 
+// The approved path advances one step per committed command. Refresh and
+// handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
+enum class EStage : uint8 { Deployment, Order, Form, Movement };
+
 // Kept by the session for one authenticated player. Check private aliases
 // only for collisions. A peer's values can never authorize a delivery.
 struct FCheckpoint
@@ -26,8 +30,14 @@ struct FCheckpoint
     // Only retained when this viewer saw the deployment or the sequencing window.
     FString SelectionResult, WindowId;
     int64 Revision = -1;
-    bool bPlaced = false;
-    bool bForm = false;
+    EStage Stage = EStage::Deployment;
+    bool Placed() const { return Stage != EStage::Deployment; }
+    bool Follows(EStage Prior) const
+    {
+        return (Stage == EStage::Order && Prior == EStage::Deployment) ||
+            (Stage == EStage::Form && Prior == EStage::Order) ||
+            (Stage == EStage::Movement && Prior == EStage::Form);
+    }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
     TSet<FString> PriorRequests;
@@ -48,13 +58,12 @@ struct FCheckpoint
     }
     bool BindHistory(const FCheckpoint& Previous)
     {
-        if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || (Previous.bPlaced && !bPlaced) ||
-            (Previous.bForm && !bForm)) { return false; }
+        if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
         SelectionResult = Previous.SelectionResult;
         WindowId = Previous.WindowId;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
-        if (bPlaced != Previous.bPlaced || bForm != Previous.bForm)
+        if (Stage != Previous.Stage)
         {
             PriorRequests.Add(Previous.RequestId);
             PriorCursors.Add(Previous.Cursor);
@@ -67,6 +76,7 @@ struct FCheckpoint
     TSharedPtr<const FReviewedPlacement> Expected;
     // B's current delivery only. Refresh replaces this identity even at the same revision.
     TSharedPtr<const FLiveCoreAttachedOrder> Order;
+    TSharedPtr<const FLiveCoreAttachedForms> FormOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
