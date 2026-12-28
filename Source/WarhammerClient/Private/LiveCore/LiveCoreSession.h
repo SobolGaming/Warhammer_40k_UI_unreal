@@ -1104,7 +1104,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningPrivateChoice,
     OpeningHiddenChoice,
     OpeningReplacement,
-    OpeningCommandComplete
+    OpeningCommandComplete,
+    BattleFormationsPending
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1168,6 +1169,7 @@ struct FLiveCoreMovementOrder
 };
 struct FLiveCoreCleanse;
 struct FLiveCoreOpeningOffer;
+struct FLiveCoreSetup496;
 struct FLiveCoreOpeningChoices;
 
 // Display only. The finite options and their submission route remain Core's.
@@ -1343,6 +1345,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreBattleTurn> BattleTurn;
     TSharedPtr<const FLiveCoreCleanse> Cleanse;
     TSharedPtr<const FLiveCoreOpeningOffer> SecondaryOffer;
+    TSharedPtr<const FLiveCoreSetup496> Setup496;
     TSharedPtr<const FLiveCoreOpeningOffer> ReserveOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> ScoutUnitOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> RedeployOffer;
@@ -1476,6 +1479,7 @@ struct FLiveCoreState
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
+        if (Setup496) { return SecondaryOffer; }
         if (ScoutCoherencyOffer) { return ScoutCoherencyOffer; }
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
@@ -1503,7 +1507,7 @@ struct FLiveCoreState
 namespace LiveCoreProtocol
 {
 // The payload schemas are shared. A live session trusts exactly one runtime.
-enum class ECoreProfile : uint8 { Invalid, Core493, Core494, Core495 };
+enum class ECoreProfile : uint8 { Invalid, Core493, Core494, Core495, Core496 };
 ECoreProfile ParseCoreProfile(const TCHAR* CommandLine);
 
 struct FMetadata
@@ -1514,6 +1518,7 @@ struct FMetadata
     TOptional<FLiveCoreFinalResult> FinalResult;
     TSharedPtr<FLiveCoreScoutCheckpoint> FirstBattle;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> Attached;
+    TSharedPtr<const FLiveCoreSetup496> Setup496 = {};
 };
 
 struct FReturnedViolation
@@ -1572,6 +1577,8 @@ struct FOutcome
     // A terminal player command supplies the result for the matching final projection.
     TOptional<FLiveCoreFinalResult> FinalResult = {};
     FString FinalMetadataDigest = {};
+    TSharedPtr<const FLiveCoreSetup496> Setup496 = {};
+    FString SetupFromCursor = {};
 };
 
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError);
@@ -1810,6 +1817,8 @@ private:
         FString InvalidDeploymentResponse;
         bool bReplayedInvalidPlacement = false;
         FString ReserveRequestId;
+        FString SecondaryOption;
+        FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
@@ -1856,6 +1865,9 @@ private:
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
     FString VerifiedOpeningChoices; // Digest of both public choices, only after reveal.
+    // Retain only viewer-specific checkpoints. Never retain a playable offer across a handoff.
+    TMap<FString, TSharedPtr<const FLiveCoreSetup496>> SetupViews;
+    TSharedPtr<const FLiveCoreSetup496> PendingSetup;
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
     // A handoff keeps the verified checkpoint and the size of any selection

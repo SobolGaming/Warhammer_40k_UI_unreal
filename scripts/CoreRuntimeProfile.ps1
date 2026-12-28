@@ -38,7 +38,7 @@ function Get-CoreRuntimeProfile {
             legacyProvenance = $false
         }
     }
-    # Only standalone host preparation and startup support 49.6.0.
+    # Opt-in player preview through secondary selection only. No delayed observers.
     if ($Version -eq '49.6.0') {
         return [pscustomobject]@{
             version = $Version

@@ -782,6 +782,8 @@ public:
                         case ELiveCoreDecisionPresentation::GameComplete:
                             return FText::FromString(Warhammer::LiveCore::FinalResultDetails(Value) +
                                 TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
+                        case ELiveCoreDecisionPresentation::BattleFormationsPending:
+                            return FText::FromString(TEXT("Secondary missions are set. The 49.6 preview ends before reserve declarations."));
                         case ELiveCoreDecisionPresentation::NoPending:
                             return FText::FromString(TEXT("Core reports no pending decision."));
                         case ELiveCoreDecisionPresentation::Hidden:

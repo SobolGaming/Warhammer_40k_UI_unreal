@@ -102,6 +102,16 @@ struct FLiveCoreOpeningChoices
     EOpeningFixedPair Pair;
 };
 
+// One authenticated viewer's setup checkpoint. A masked request has no alias.
+// Choices are present only when Core disclosed them to this viewer.
+struct FLiveCoreSetup496
+{
+    FString Session, Game, Viewer, Hash, Cursor, Request, Digest;
+    int64 Revision = -1;
+    int32 Selections = INDEX_NONE;
+    FString ChoiceA, ChoiceB;
+};
+
 // The last physical copy. A viewer-local row can retain its weapon alias.
 struct FLiveCoreLastRifle
 {
@@ -580,6 +590,9 @@ bool Identity(const TSharedPtr<FJsonObject>& O, LiveCoreProtocol::ECoreProfile P
     case LiveCoreProtocol::ECoreProfile::Core495:
         // Creation and command receipts remain restricted to the standard catalog.
         return StandardCatalog495(O) && Build495(O);
+    case LiveCoreProtocol::ECoreProfile::Core496:
+        return IsString(O, TEXT("server_contract_version"), TEXT("49.6.0")) &&
+            IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd"));
     default:
         return false;
     }
@@ -12150,7 +12163,8 @@ ECoreProfile ParseCoreProfile(const TCHAR* CommandLine)
             !Argument.RemoveFromStart(TEXT("-WarhammerCoreVersion=")))
         { return ECoreProfile::Invalid; }
         bSeen = true;
-        if (Argument == TEXT("49.5.0") || Argument == TEXT("\"49.5.0\"")) { Selected = ECoreProfile::Core495; }
+        if (Argument == TEXT("49.6.0") || Argument == TEXT("\"49.6.0\"")) { Selected = ECoreProfile::Core496; }
+        else if (Argument == TEXT("49.5.0") || Argument == TEXT("\"49.5.0\"")) { Selected = ECoreProfile::Core495; }
         else if (Argument == TEXT("49.4.0") || Argument == TEXT("\"49.4.0\"")) { Selected = ECoreProfile::Core494; }
         else if (Argument != TEXT("49.3.0") && Argument != TEXT("\"49.3.0\"")) { return ECoreProfile::Invalid; }
     }
@@ -12181,13 +12195,109 @@ bool ValidateSessionId(const FString& Input, FString& OutError)
     OutError.Reset(); return true;
 }
 
+namespace Setup496
+{
+using FObject = TSharedPtr<FJsonObject>;
+using FRows = TArray<TSharedPtr<FJsonValue>>;
+constexpr TCHAR RulesetHash[] = TEXT("fac267ba1d5dab070a4ffc1f0e7f515e96a9ca5fa4bcb1e694b7777e1041427d");
+
+static bool Ruleset(const FObject& Source, const TCHAR* Version)
+{
+    const auto Id = Object(Source, TEXT("ruleset_id"));
+    return IsString(Id, TEXT("game"), TEXT("warhammer_40000")) && IsString(Id, TEXT("edition"), TEXT("11e")) &&
+        IsString(Id, TEXT("version"), Version) && Id->Values.Num() == 3;
+}
+
+static bool Catalog(const FObject& Source)
+{
+    return StandardCatalog495(Source) &&
+        IsString(Source, TEXT("source_hash"), TEXT("d919008fb1caec80042499fc0dc728c71330c5e38f4976fb8cc630bb49aee3de"));
+}
+
+static bool Checkpoint(const FObject& Source, FLiveCoreSetup496& Out)
+{
+    return String(Source, TEXT("session_id"), Out.Session) && SafeId(Out.Session) &&
+        String(Source, TEXT("game_id"), Out.Game) && SafeId(Out.Game) && Exact(Out.Session, TEXT("session-") + Out.Game) &&
+        Revision(Source, TEXT("session_revision"), Out.Revision) &&
+        String(Source, TEXT("projection_state_hash"), Out.Hash) && FightHexId(Out.Hash) &&
+        String(Source, TEXT("event_cursor"), Out.Cursor) && LiveCoreAttackOutcome::Cursor(Out.Cursor);
+}
+
+// Shared by creation, existing-session reads and command receipts. Identity()
+// checked the exact runtime. The catalog and the game use different ruleset IDs.
+static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
+    TSharedPtr<const FLiveCoreSetup496>& Out, const FString& Refusal = {})
+{
+    auto View = MakeShared<FLiveCoreSetup496>();
+    const auto Policy = Object(Source, TEXT("visibility"));
+    const auto Status = Object(Source, TEXT("lifecycle_status"));
+    FString Timestamp;
+    bool Mutate, Submit, Omniscient;
+    if (Source->Values.Num() != 21 || !Catalog(Source) || !Ruleset(Source, TEXT("core-v2-setup-prebattle-ui-smoke")) ||
+        !IsString(Source, TEXT("ruleset_descriptor_hash"), RulesetHash) || !ExactStrings(Source, TEXT("rules_overlay_ids"), {}) ||
+        !IsString(Source, TEXT("engine_version"), TEXT("0.1.0")) || !String(Source, TEXT("created_at"), Timestamp) ||
+        !Null(Source, TEXT("terminal_reason")) || !Checkpoint(Source, *View) ||
+        !Scope(Policy, bAdmin, Viewer) || Policy->Values.Num() != 6 ||
+        !IsString(Status, TEXT("stage"), TEXT("setup")) || Status->Values.Num() != 7) { return false; }
+    if (bAdmin)
+    {
+        if (!String(Source, TEXT("last_activity_at"), Timestamp) || !MatchesInteger(Policy, TEXT("delay_revisions"), 0) ||
+            !Boolean(Policy, TEXT("may_mutate_lifecycle"), Mutate) || !Mutate ||
+            !Boolean(Policy, TEXT("may_submit_decision"), Submit) || Submit ||
+            !Boolean(Policy, TEXT("omniscient"), Omniscient) || !Omniscient) { return false; }
+    }
+    else
+    {
+        if (!Null(Source, TEXT("last_activity_at")) || !PlayerVisibilityFlags(Policy)) { return false; }
+        View->Viewer = Viewer;
+    }
+    const bool bCreated = bAdmin && IsString(Source, TEXT("session_state"), TEXT("created"));
+    if (!bCreated && !IsString(Source, TEXT("session_state"), TEXT("active"))) { return false; }
+    if (!Refusal.IsEmpty() && IsString(Status, TEXT("status_kind"),
+        Exact(Refusal, TEXT("proposal_invalid")) ? TEXT("invalid") : TEXT("unsupported")))
+    {
+        if (!Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
+            !Null(Status, TEXT("pending_request_id"))) { return false; }
+    }
+    else if (!Null(Status, TEXT("message")) || !Null(Status, TEXT("payload"))) { return false; }
+    else if (bCreated)
+    {
+        if (!IsString(Status, TEXT("status_kind"), TEXT("advanced")) || !Null(Status, TEXT("decision_type")) ||
+            !Null(Status, TEXT("actor_id")) || !Null(Status, TEXT("pending_request_id"))) { return false; }
+    }
+    else
+    {
+        if (!IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision"))) { return false; }
+        if (!bAdmin && IsString(Status, TEXT("decision_type"), TEXT("hidden_decision")))
+        {
+            if (!Null(Status, TEXT("actor_id")) || !Null(Status, TEXT("pending_request_id"))) { return false; }
+            // B may be waiting before A's choice or after the reveal. Only the projection can tell.
+            if (Exact(Viewer, TEXT("player-a"))) { View->Selections = 1; }
+        }
+        else
+        {
+            const TCHAR* Actor = bAdmin ? TEXT("player-a") : *Viewer;
+            const bool bReserve = !bAdmin && Exact(Viewer, TEXT("player-a")) &&
+                IsString(Status, TEXT("decision_type"), TEXT("select_reserve_declaration"));
+            if ((!bReserve && !IsString(Status, TEXT("decision_type"), TEXT("select_secondary_missions"))) ||
+                !IsString(Status, TEXT("actor_id"), Actor) || !String(Status, TEXT("pending_request_id"), View->Request) ||
+                !ScoringAlias(View->Request, TEXT("view-request-"))) { return false; }
+            View->Selections = bReserve ? 2 : Exact(Actor, TEXT("player-a")) ? 0 : 1;
+        }
+    }
+    Out = View;
+    return true;
+}
+}
+
 bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError, ECoreProfile Profile)
 {
     TSharedPtr<FJsonObject> O; FMetadata Candidate;
     if (!Parse(Text, O, OutError)) { return false; }
     if (!Identity(O, Profile) || !String(O, TEXT("session_id"), Candidate.SessionId) || !SafeId(Candidate.SessionId) ||
         !String(O, TEXT("game_id"), Candidate.GameId) || Candidate.GameId.TrimStartAndEnd().IsEmpty() || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
-        Candidate.Revision != 0 || !IsString(O, TEXT("session_state"), TEXT("created")) || !Scope(Object(O, TEXT("visibility")), true))
+        Candidate.Revision != 0 || !IsString(O, TEXT("session_state"), TEXT("created")) || !Scope(Object(O, TEXT("visibility")), true) ||
+        (Profile == ECoreProfile::Core496 && !Setup496::Metadata(O, {}, true, Candidate.Setup496)))
     {
         OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core build."); return false;
     }
@@ -12544,6 +12654,8 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
     if (!String(O, TEXT("session_state"), Lifecycle))
     { OutError = TEXT("Existing session metadata has no supported lifecycle state."); return false; }
     const auto Status = Object(O, TEXT("lifecycle_status"));
+    if (Profile == ECoreProfile::Core496 && !Setup496::Metadata(O, ExpectedViewerPlayerId, false, Candidate.Setup496))
+    { OutError = TEXT("Core 49.6.0 requires the standard game and a current setup decision for this player."); return false; }
     if (Profile == ECoreProfile::Core495 && !Candidate.Attached && !Exact(Lifecycle, TEXT("terminal")) && (!Exact(Lifecycle, TEXT("active")) ||
         (!IsString(Status, TEXT("stage"), TEXT("setup")) &&
             !Opening495::FirstBattleMetadata(O, Status, ExpectedViewerPlayerId, Candidate))))
@@ -15086,13 +15198,14 @@ static bool StandardBoard(const TSharedPtr<FJsonObject>& Models, const FString& 
     return Count == Models->Values.Num();
 }
 
-static bool StandardRosters(const FLiveCoreState& State)
+static bool StandardRosters(const FLiveCoreState& State, bool bPrivateSetup = false)
 {
     if (State.PublicArmyRosters.Num() != 2 || !Exact(DisclosedArmyId(State, TEXT("player-a")), TEXT("army-alpha")) ||
         !Exact(DisclosedArmyId(State, TEXT("player-b")), TEXT("army-beta"))) { return false; }
     for (const auto& Army : State.PublicArmyRosters)
     {
-        if (!Army.bAttachmentsDisclosed || !Army.bStartingCargoDisclosed ||
+        const bool bDisclosed = !bPrivateSetup || Exact(Army.PlayerId, State.ViewerPlayerId);
+        if (Army.bAttachmentsDisclosed != bDisclosed || Army.bStartingCargoDisclosed != bDisclosed ||
             !Army.Attachments.IsEmpty() || !Army.StartingCargo.IsEmpty()) { return false; }
         int32 Count = 0;
         for (const auto& Unit : ScoutArrivalUnits)
@@ -19033,9 +19146,13 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
 }
 
 static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Models, const FString& Game,
-    const TArray<TSharedPtr<FJsonValue>>& Choices, FLiveCoreState& State, const FLiveCoreScoutCheckpoint* Checkpoint)
+    const TArray<TSharedPtr<FJsonValue>>& Choices, FLiveCoreState& State, const FLiveCoreScoutCheckpoint* Checkpoint,
+    bool bSecondaryOnly = false)
 {
     const bool bFormations = IsString(View, TEXT("current_setup_step"), Formations);
+    // Only the two private setup steps share a reader with the 49.6 preview.
+    if (bSecondaryOnly && (Checkpoint || !IsString(View, TEXT("stage"), TEXT("setup")) ||
+        (!bFormations && !IsString(View, TEXT("current_setup_step"), Type)))) { return false; }
     if (bFormations || IsString(View, TEXT("current_setup_step"), Type))
     {
         for (const auto& Army : State.PublicArmyRosters)
@@ -19106,6 +19223,7 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
         bVolley || bAfterScouts ? &State.OpeningDestroyedScoutIds : nullptr,
         bReturnResolution || bReturnStop || (bAfterScouts && !MatchesInteger(View, TEXT("battle_round"), 1)) ?
             &State.OpeningDestroyedAlphaScoutIds : nullptr)) { return false; }
+    if (bSecondaryOnly && (bDeployment || Undeployed.Num() != static_cast<int32>(UE_ARRAY_COUNT(ScoutArrivalUnits)))) { return false; }
     State.OpeningDestroyedScoutIds.Sort();
     State.OpeningDestroyedAlphaScoutIds.Sort();
     if (Choices.Num() == 2)
@@ -19182,6 +19300,20 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     if (bFormations)
     {
         if (!BindReserveFigures(View, Payload, Models, *Options, Game, State)) { return false; }
+        if (bSecondaryOnly)
+        {
+            const auto Detail = Object(Payload, TEXT("reserve_declaration_request"));
+            if (Ids.Num() != 3 || !Ids.Contains(TEXT("declare_deep_strike:army-alpha:deep-strike-unit")) ||
+                !Ids.Contains(TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit")) ||
+                !MatchesInteger(Detail, TEXT("current_strategic_reserves_points"), 0) ||
+                !IsString(Detail, TEXT("ruleset_descriptor_hash"), Setup496::RulesetHash)) { return false; }
+            // Validate the first formation request, but never create a reserve offer.
+            State.Options.Reset();
+            State.RequestId.Reset();
+            State.RequestType.Reset();
+            State.DecisionPresentation = ELiveCoreDecisionPresentation::BattleFormationsPending;
+            return true;
+        }
     }
     else if (!Ids.Contains(TEXT("tactical"))) { return false; }
     if (bFormations) { State.ReserveOffer = BindFinite(State, Game); }
@@ -20916,6 +21048,146 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
 }
 }
 
+namespace Setup496
+{
+static bool Roster(const FObject& Army)
+{
+    const bool bA = IsString(Army, TEXT("player_id"), TEXT("player-a"));
+    const auto Detachment = Object(Army, TEXT("detachment_selection"));
+    const FRows* Units = nullptr;
+    if (!IsString(Army, TEXT("catalog_id"), TEXT("phase9a-canonical")) || Army->Values.Num() != 16 ||
+        !IsString(Army, TEXT("source_package_id"), TEXT("data-package:core-v2:phase9a-canonical:0.1.0")) ||
+        !Ruleset(Army, TEXT("core-v2-phase9a")) || !IsString(Army, TEXT("battle_size"), TEXT("strike_force")) ||
+        !IsString(Army, TEXT("force_disposition_id"), bA ? TEXT("take-and-hold") : TEXT("purge-the-foe")) ||
+        !Null(Army, TEXT("warlord_selection")) || !Null(Army, TEXT("points_source_package_id")) ||
+        !ExactStrings(Army, TEXT("unit_points"), {}) || !ExactStrings(Army, TEXT("enhancement_point_values"), {}) ||
+        !ExactStrings(Army, TEXT("enhancement_assignments"), {}) ||
+        !IsString(Detachment, TEXT("faction_id"), TEXT("core-marine-force")) || Detachment->Values.Num() != 4 ||
+        !ExactStrings(Detachment, TEXT("detachment_ids"), {TEXT("core-combined-arms")}) ||
+        !ExactStrings(Detachment, TEXT("enhancement_ids"), {}) || !ExactStrings(Detachment, TEXT("stratagem_ids"), {}) ||
+        !Array(Army, TEXT("unit_selections"), Units)) { return false; }
+    for (const auto& Value : *Units)
+    {
+        // PublicRosters already established unique, well-formed selections.
+        const auto Unit = Value->AsObject();
+        const FRows* Profiles = nullptr;
+        FString Id;
+        if (!String(Unit, TEXT("unit_selection_id"), Id) || Unit->Values.Num() != 5 ||
+            !ExactStrings(Unit, TEXT("mustering_option_selections"), {}) || !ExactStrings(Unit, TEXT("wargear_selections"), {}) ||
+            !Array(Unit, TEXT("model_profile_selections"), Profiles) || Profiles->Num() != 1 ||
+            (*Profiles)[0]->Type != EJson::Object) { return false; }
+        const auto Profile = (*Profiles)[0]->AsObject();
+        const FString FullId = (bA ? TEXT("army-alpha:") : TEXT("army-beta:")) + Id;
+        const FScoutArrivalUnit* Expected = nullptr;
+        for (const auto& Row : ScoutArrivalUnits) { if (Exact(Row.Id, FullId)) { Expected = &Row; break; } }
+        if (!Expected || !IsString(Unit, TEXT("datasheet_id"), Expected->Sheet) ||
+            !MatchesInteger(Profile, TEXT("model_count"), Expected->Count) || Profile->Values.Num() != 2 ||
+            !IsString(Profile, TEXT("model_profile_id"), Exact(Id, TEXT("scout-redeploy-unit")) ? TEXT("core-intercessor-like") :
+                Exact(Id, TEXT("deep-strike-unit")) ? TEXT("core-deep-strike-model") : TEXT("core-vehicle-monster"))) { return false; }
+    }
+    return true;
+}
+
+static bool Supported(const FString& Option)
+{
+    return Exact(Option, TEXT("tactical")) || Exact(Option, TEXT("fixed:a-grievous-blow:assassination")) ||
+        Exact(Option, TEXT("fixed:a-grievous-blow:bring-it-down")) || Exact(Option, TEXT("fixed:assassination:bring-it-down"));
+}
+
+static bool Missions(const FObject& View, const FRows& Choices, FLiveCoreSetup496& Out)
+{
+    // ReadChoices checked the exact shape and the visibility of each row.
+    // Before reveal B gets neither the mode nor any hint of A's card count.
+    const FRows* Cards = nullptr;
+    if (!Array(View, TEXT("public_secondary_mission_card_states"), Cards)) { return false; }
+    int32 NextCard = 0;
+    for (int32 Index = 0; Index < Choices.Num(); ++Index)
+    {
+        const auto Choice = Choices[Index]->AsObject();
+        if (Choices.Num() == 1 && Exact(Out.Viewer, TEXT("player-b"))) { continue; }
+        TArray<FString> Fixed;
+        if (!Opening495::ReadMissions(Choice, Fixed)) { return false; }
+        auto& Selected = Index == 0 ? Out.ChoiceA : Out.ChoiceB;
+        Selected = Fixed.IsEmpty() ? TEXT("tactical") : TEXT("fixed:") + FString::Join(Fixed, TEXT(":"));
+        if (!Supported(Selected)) { return false; }
+        for (const auto& Mission : Fixed)
+        {
+            if (!Cards->IsValidIndex(NextCard) || (*Cards)[NextCard]->Type != EJson::Object) { return false; }
+            const auto Card = (*Cards)[NextCard++]->AsObject();
+            bool Hidden;
+            if (!IsString(Card, TEXT("player_id"), Index == 0 ? TEXT("player-a") : TEXT("player-b")) ||
+                Card->Values.Num() != 10 || !Boolean(Card, TEXT("hidden"), Hidden) || Hidden ||
+                !IsString(Card, TEXT("mode"), TEXT("fixed")) || !IsString(Card, TEXT("secondary_mission_id"), *Mission) ||
+                !MatchesInteger(Card, TEXT("battle_round"), 1) || !IsString(Card, TEXT("status"), TEXT("active")) ||
+                !Null(Card, TEXT("source_result_id")) || !Null(Card, TEXT("scored_transaction_id")) ||
+                !Null(Card, TEXT("discarded_result_id")) || !Null(Card, TEXT("selection_payload"))) { return false; }
+        }
+    }
+    return NextCard == Cards->Num();
+}
+
+static bool Projection(const FObject& Envelope, const FObject& View, const FObject& Models,
+    const FRows& Choices, FLiveCoreState& State)
+{
+    const auto Reference = Object(View, TEXT("rules_catalog"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const FRows* Rosters = nullptr;
+    int64 Events, Revisions;
+    auto Current = MakeShared<FLiveCoreSetup496>();
+    Current->Viewer = State.ViewerPlayerId;
+    Current->Selections = Choices.Num();
+    if (!Checkpoint(Envelope, *Current) || Envelope->Values.Num() != 10 ||
+        !Revision(Envelope, TEXT("retention_limit"), Events) || !Events ||
+        !Revision(Envelope, TEXT("revision_retention_limit"), Revisions) || !Revisions ||
+        !Catalog(Reference) || Reference->Values.Num() != 5 || !Ruleset(Reference, TEXT("core-v2-phase9a")) ||
+        !IsString(Reference, TEXT("projection_schema"), TEXT("rules-catalog-view-v2")) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
+        Board->Values.Num() != 5 || !Opening495::StandardRosters(State, true) ||
+        !Array(View, TEXT("public_army_rosters"), Rosters) || Rosters->Num() != 2 ||
+        !Roster((*Rosters)[0]->AsObject()) || !Roster((*Rosters)[1]->AsObject()) ||
+        !Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, true) ||
+        !Missions(View, Choices, *Current)) { return false; }
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Hidden &&
+        !String(Object(View, TEXT("pending_decision")), TEXT("request_id"), Current->Request)) { return false; }
+    // The common reader checks uniqueness and validates every ID, label and
+    // payload against the interaction. Require the complete 49.6 inventory.
+    const bool bChoosing = Choices.Num() < 2 &&
+        Exact(Current->Viewer, Choices.IsEmpty() ? TEXT("player-a") : TEXT("player-b"));
+    if (bChoosing != State.SecondaryOffer.IsValid() || State.ReserveOffer ||
+        (!bChoosing && (!State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty()))) { return false; }
+    if (bChoosing && (State.Options.Num() != 4 ||
+        State.Options.ContainsByPredicate([](const auto& Row) { return !Supported(Row.Id); }))) { return false; }
+    Current->Digest = OfferDigest(View);
+    State.Setup496 = Current;
+    return true;
+}
+
+static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
+        Next.Selections < Earlier.Selections) { return false; }
+    // At reveal Core must agree with each previously verified private choice.
+    // Never compare another player's unexposed choice or visible-event count.
+    if ((!Next.ChoiceA.IsEmpty() && !Earlier.ChoiceA.IsEmpty() && !Exact(Next.ChoiceA, Earlier.ChoiceA)) ||
+        (!Next.ChoiceB.IsEmpty() && !Earlier.ChoiceB.IsEmpty() && !Exact(Next.ChoiceB, Earlier.ChoiceB))) { return false; }
+    if (!Exact(Next.Viewer, Earlier.Viewer))
+    {
+        return !Exact(Next.Cursor, Earlier.Cursor) && !Exact(Next.Hash, Earlier.Hash) &&
+            (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+    }
+    if (Next.Revision != Earlier.Revision)
+    {
+        return Next.Revision > Earlier.Revision && Next.Selections > Earlier.Selections &&
+            !Exact(Next.Hash, Earlier.Hash) && !Exact(Next.Cursor, Earlier.Cursor) &&
+            (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+    }
+    return (Earlier.Selections == INDEX_NONE || Next.Selections == Earlier.Selections) &&
+        Exact(Next.Request, Earlier.Request) && Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash) &&
+        (Earlier.Digest.IsEmpty() || Exact(Next.Digest, Earlier.Digest));
+}
+}
+
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
     TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile, const FLiveCoreRapidCheckpoint* Ingress,
@@ -20944,8 +21216,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     FString OuterHash, InnerHash;
     if (!String(O, TEXT("projection_state_hash"), OuterHash) || !String(P, TEXT("projection_state_hash"), InnerHash) || !Exact(OuterHash, InnerHash))
     { OutError = TEXT("Projection checkpoint hash mismatch."); return false; }
-    if (Profile != ECoreProfile::Core493 && Profile != ECoreProfile::Core494 && Profile != ECoreProfile::Core495)
+    if (Profile != ECoreProfile::Core493 && Profile != ECoreProfile::Core494 && Profile != ECoreProfile::Core495 &&
+        Profile != ECoreProfile::Core496)
     { OutError = TEXT("Unsupported Core profile."); return false; }
+    if (Profile == ECoreProfile::Core496 && (Scout || Ingress || History || !IsString(P, TEXT("stage"), TEXT("setup")) ||
+        (OutState.Setup496 && !Exact(OutState.Setup496->Viewer, ExpectedViewerPlayerId)) ||
+        !Exact(OutState.SessionId, SessionId) || !IsString(O, TEXT("game_id"), *ExpectedGameId)))
+    { OutError = TEXT("Core 49.6.0 requires this player's standard setup projection."); return false; }
     if (Profile == ECoreProfile::Core495 && (Ingress || History || !SafeId(ExpectedGameId) || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
         !Exact(OutState.SessionId, SessionId) || !FightHexId(OuterHash) ||
         (IsString(P, TEXT("stage"), TEXT("complete")) != (Scout && Scout->bTerminal))))
@@ -20954,6 +21231,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
     Candidate.bDisplayDeclineSnapshot = false;
     Candidate.SecondaryOffer.Reset();
+    Candidate.Setup496.Reset();
     Candidate.ReserveOffer.Reset();
     Candidate.ScoutUnitOffer.Reset();
     Candidate.RedeployOffer.Reset();
@@ -21172,6 +21450,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.PublicPoints = ReadPublicPoints(P, SessionId, Candidate);
     const TArray<TSharedPtr<FJsonValue>>* Choices = nullptr;
     if (!Array(P, TEXT("public_secondary_mission_choices"), Choices)) { OutError = TEXT("Missing scoped mission choices."); return false; }
+    if (Profile == ECoreProfile::Core496)
+    {
+        if (!Setup496::Projection(O, P, Models, *Choices, Candidate))
+        { OutError = TEXT("Core 49.6.0 returned an unsupported roster, mission selection or setup decision."); return false; }
+        Candidate.Error = Candidate.RecordedCommandError;
+        OutState = MoveTemp(Candidate); OutError.Reset(); return true;
+    }
     if (Profile == ECoreProfile::Core495)
     {
         if (Attached)
@@ -22233,6 +22518,8 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.AttachedDefenderDecline.Reset();
     State.AttachedDefenderEnd.Reset();
     State.SecondaryOffer.Reset();
+    if (State.Setup496) { State.MissionSummary.Reset(); }
+    State.Setup496.Reset();
     State.ReserveOffer.Reset();
     State.ScoutUnitOffer.Reset();
     State.RedeployOffer.Reset();
@@ -22571,6 +22858,22 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 (Parsed.bCommitted ? Parsed.SessionRevision.GetValue() < ExpectedRevision : Parsed.SessionRevision.GetValue() != ExpectedRevision)))
         { OutError = TEXT("Command receipt identity, viewer, Core build or revision does not match the retained command."); return false; }
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
+        if (Profile == ECoreProfile::Core496)
+        {
+            // The chooser sees a masked next decision. The administrator sees A's
+            // first request, but that alias can never authorize a player command.
+            if (Scout || Ingress || Attached || bHitDecline ||
+                !Exact(Operation, bAdministrator ? TEXT("start_session") : TEXT("submit_finite_decision")) ||
+                (bAdministrator && ExpectedRevision != 0) ||
+                !Setup496::Metadata(Metadata, ExpectedViewerPlayerId, bAdministrator, Candidate.Setup496,
+                    Candidate.bAccepted ? FString() : Candidate.Code) ||
+                !String(Range, TEXT("from_cursor"), Candidate.SetupFromCursor) ||
+                !LiveCoreAttackOutcome::Cursor(Candidate.SetupFromCursor) ||
+                (Candidate.bAccepted && (!IsString(Metadata, TEXT("session_state"), TEXT("active")) ||
+                    Candidate.Revision <= ExpectedRevision || Exact(Candidate.SetupFromCursor, Candidate.Setup496->Cursor) ||
+                    (bAdministrator ? Candidate.Setup496->Selections != 0 : !Candidate.Setup496->Request.IsEmpty()))))
+            { OutError = TEXT("The Core 49.6.0 receipt does not confirm the expected setup transition."); return false; }
+        }
         if (Attached && Parsed.bAccepted)
         {
             if (!NextPlacement.BindHistory(*Attached))
@@ -23452,11 +23755,12 @@ FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
       bPlayerMode(CommandLine && !FParse::Param(CommandLine, TEXT("DelayedSpectator")))
 {
     if (Profile == LiveCoreProtocol::ECoreProfile::Invalid ||
-        (Profile == LiveCoreProtocol::ECoreProfile::Core495 && !bPlayerMode))
+        (!bPlayerMode && (Profile == LiveCoreProtocol::ECoreProfile::Core495 ||
+            Profile == LiveCoreProtocol::ECoreProfile::Core496)))
     {
         bStopped = true;
         State.Status = TEXT("Core connection disabled.");
-        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion=49.3.0, -WarhammerCoreVersion=49.4.0 or -WarhammerCoreVersion=49.5.0 option. Spectator mode requires 49.3.0 or 49.4.0.");
+        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion option for 49.3.0, 49.4.0, 49.5.0 or 49.6.0. Spectator mode requires 49.3.0 or 49.4.0.");
     }
 }
 FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
@@ -23464,6 +23768,7 @@ void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfB
 void FLiveCoreSession::Fail(const FString& Message)
 {
     PendingFinalResult.Reset(); PendingFinalView.Reset();
+    PendingSetup.Reset();
     PendingAttached.Reset();
     // A failed handoff read must not publish even partially validated next-viewer
     // metadata, or resurrect any previous viewer snapshot. Ready remains retryable.
@@ -23628,6 +23933,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
+    PendingSetup.Reset(); SetupViews.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -23636,6 +23942,8 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
 bool FLiveCoreSession::CanBeginPlayerHandoff() const
 {
     check(IsInGameThread());
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496 && (!State.Setup496 || PendingSetup ||
+        State.Setup496 != SetupViews.FindRef(ExpectedViewerPlayerId))) { return false; }
     if (bAttachedSession && State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDeployment &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm &&
@@ -23739,6 +24047,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
         AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
         VerifiedOpeningChoices.Reset();
+        PendingSetup.Reset(); SetupViews.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -23809,6 +24118,19 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     { Fail(TEXT("Player metadata changed the verified game identity.")); return; }
     if (!VerifiedGameId.IsEmpty() && Metadata.Attached.IsValid() != bAttachedSession)
     { Fail(TEXT("The existing session changed its deployment catalog.")); return; }
+    if (Metadata.Setup496)
+    {
+        const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
+        if ((Prior && Metadata.Revision < Prior->Revision) ||
+            (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision)))
+        { Fail(TEXT("Setup metadata regressed this player's verified revision.")); return; }
+        // A failed first open or handoff must not pin unpaired metadata.
+        PendingSetup = MoveTemp(Metadata.Setup496);
+        State.Status = TEXT("Checking this player's current setup with Core…");
+        State.LastHttpStatus = 0;
+        FetchProjection();
+        return;
+    }
     if (Metadata.Attached)
     {
         auto& Fresh = *Metadata.Attached;
@@ -24219,6 +24541,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
+    PendingSetup.Reset(); SetupViews.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -24315,7 +24638,10 @@ void FLiveCoreSession::PostCreation(ECreatePreset Preset)
     TSharedPtr<FJsonObject> Payload; FString Error;
     if (Preset == ECreatePreset::Canonical)
     {
-        if (!LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error))
+        const bool bLoaded = Profile == LiveCoreProtocol::ECoreProfile::Core496
+            ? LiveCoreRuntimeData::ReadSessionCreate496(LiveCoreRuntimeData::SessionCreatePath496(), Payload, Error)
+            : LiveCoreRuntimeData::ReadCanonicalSessionCreate(LiveCoreRuntimeData::CanonicalSessionCreatePath(), Payload, Error);
+        if (!bLoaded)
         { Fail(Error); return; }
         State.Status = TEXT("Creating one canonical development session…");
     }
@@ -24360,6 +24686,7 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     FPendingCommand Command; Command.Id = TEXT("unreal-start-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.Body = LiveCoreProtocol::MakeStartCommand(Metadata.SessionId, Command.Id); Command.Operation = TEXT("start_session");
     Command.ExpectedRevision = 0; Command.Credential = ECredential::Administrator;
+    if (Metadata.Setup496) { Command.SetupCursor = Metadata.Setup496->Cursor; }
     PendingCommand = MoveTemp(Command); SendPendingCommand();
 }
 FString FLiveCoreState::PlayerHeader() const
@@ -24771,6 +25098,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
             ? TEXT("The Core 49.5.0 preview ends here. Player A's Tactical mission draw remains unanswered.")
             : TEXT("The Core 49.5.0 preview ends here. Player A's first Movement choice remains unanswered.")};
     }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsPending)
+    {
+        return FLiveCoreActionPrompt{TEXT("Secondary missions selected"),
+            TEXT("The Core 49.6.0 preview ends here. Player A's battle formations remain unanswered.")};
+    }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete)
     {
         return FLiveCoreActionPrompt{TEXT("Battle formations complete"),
@@ -24966,6 +25298,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     };
     if (Exact(RequestType, TEXT("select_secondary_missions")) && Exact(Phase, TEXT("setup / select_secondary_missions")))
     {
+        if (Setup496 && SecondaryOffer)
+        {
+            return FLiveCoreActionPrompt{TEXT("Choose secondary missions"),
+                TEXT("Choose Tactical or one of the three Fixed pairs. Submit now locks in your choice.")};
+        }
         // The standard 49.5 player reader binds SecondaryOffer. Recommend the same
         // route to either player without consulting the other player's missions.
         constexpr TCHAR FirstPair[] = TEXT("fixed:assassination:bring_it_down");
@@ -26110,6 +26447,28 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496)
+    {
+        FPendingCommand Command;
+        const auto& View = State.Setup496;
+        if (!bPlayerMode || ActiveRequest || !ButtonOffer || ButtonOffer != State.SecondaryOffer ||
+            !View || View != SetupViews.FindRef(ExpectedViewerPlayerId) || PendingSetup ||
+            View->Revision != State.SessionRevision || View->Revision < 0 || View->Revision >= E01::MaximumExactRevision ||
+            !Exact(View->Request, State.RequestId) || !Exact(View->Viewer, ExpectedViewerPlayerId) ||
+            !Exact(View->Session, State.SessionId) || !Exact(View->Game, VerifiedGameId) ||
+            View->Selections != (Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? 0 : 1) ||
+            AlreadyAcceptedSetup(State.RequestId) || !LiveCoreProtocol::Setup496::Supported(OptionId) ||
+            !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId, Command.Scout) ||
+            Command.Scout) { return; }
+        Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        Command.Operation = TEXT("submit_finite_decision");
+        Command.ExpectedRevision = View->Revision;
+        Command.SetupCursor = View->Cursor;
+        Command.SecondaryOption = OptionId;
+        Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, View->Revision, View->Request, OptionId);
+        BeginPlayerCommand(MoveTemp(Command));
+        return;
+    }
     if (ButtonOffer && (Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
         ButtonOffer != State.OpeningButtonOffer())) { return; }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495)
@@ -26630,6 +26989,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     ELiveCoreShootingChoice Choice, const TArray<FLiveCoreRifleTarget>& Targets)
 {
     check(IsInGameThread());
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496) { return false; }
     const bool bOpening = Profile == LiveCoreProtocol::ECoreProfile::Core495;
     if (bOpening != Offer.bOpeningScoutDeclaration || bStopped || bCompletedSession ||
         PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId))
@@ -26831,7 +27191,7 @@ bool FLiveCoreSession::SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Qua
 bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index)
 {
     check(IsInGameThread());
-    if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { return false; }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 || Profile == LiveCoreProtocol::ECoreProfile::Core496) { return false; }
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
@@ -27000,6 +27360,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
     check(IsInGameThread());
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496) { return false; }
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || State.bHandoffPending || !State.bHasSession ||
         PendingCommand.IsSet() || ActiveRequest.IsValid()) { return false; }
     if (bAttachedSession)
@@ -27253,6 +27614,22 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
         return;
     }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496)
+    {
+        const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
+        if (!Outcome.Setup496 || !Exact(Outcome.GameId, VerifiedGameId) ||
+            !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
+            (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
+                !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
+                !LiveCoreProtocol::Setup496::Supported(Retained.SecondaryOption) ||
+                (!Outcome.Setup496->Request.IsEmpty() && !Exact(Prior->Request, Outcome.Setup496->Request)) ||
+                (Outcome.bAccepted && Exact(Prior->Hash, Outcome.Setup496->Hash)))))
+        {
+            MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+                TEXT("Setup receipt differs from the original command or game.")), false);
+            return;
+        }
+    }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             // The chooser sees secondary_mission_choice_recorded. Only Core knows the size of the advance.
@@ -27355,7 +27732,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
-    if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && !Outcome.bAccepted && !bRecordedRetry)
+    if ((Profile == LiveCoreProtocol::ECoreProfile::Core495 || Profile == LiveCoreProtocol::ECoreProfile::Core496) &&
+        !Outcome.bAccepted && !bRecordedRetry)
     {
         // Keep a bound rejection distinct from uncertainty. Never replay it.
         State.bUnknown = false;
@@ -27633,6 +28011,18 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         AttachedReceipt = MakeShared<LiveCoreAttached495::FCheckpoint>(*PlacementResult);
         PendingAttached = MoveTemp(PlacementResult);
     }
+    if (Outcome.Setup496 && !bAdministrator)
+    {
+        const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
+        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request);
+        auto Accepted = MakeShared<FLiveCoreSetup496>(*Outcome.Setup496);
+        const bool bA = Exact(ExpectedViewerPlayerId, TEXT("player-a"));
+        Accepted->Selections = bA ? 1 : 2;
+        (bA ? Accepted->ChoiceA : Accepted->ChoiceB) = Retained.SecondaryOption;
+        // The receipt resolves this exact command. Keep its binding even if
+        // the next GET fails. Only a verified projection can restore controls.
+        SetupViews.Add(ExpectedViewerPlayerId, Accepted);
+    }
     if (Outcome.bAccepted && !Retained.ReserveRequestId.IsEmpty())
     { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
@@ -27646,7 +28036,7 @@ void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> H
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { State.MissionSummary.Reset(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    const FString& ReadSession = State.bHandoffPending ? HandoffSessionId :
+    const FString& ReadSession = PendingSetup ? PendingSetup->Session : State.bHandoffPending ? HandoffSessionId :
         (PendingAttached && !State.bHasSession ? PendingAttached->SessionId : State.SessionId);
     Request(TEXT("GET"), TEXT("/sessions/") + ReadSession + TEXT("/projection"), ECredential::Player, FString(), false,
         [Weak, History = MoveTemp(History)](int32 Status, const FString& Text) mutable
@@ -27696,9 +28086,30 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { CheckedScout = MakeShared<FLiveCoreScoutCheckpoint>(*AcceptedScout); }
     if (bAttachedSession && !PendingAttached)
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
-    const FString& ReadGame = bOpeningAttached ? PendingAttached->GameId : VerifiedGameId;
+    if (PendingSetup)
+    {
+        Candidate.bHasSession = true;
+        Candidate.SessionId = PendingSetup->Session;
+        Candidate.SessionRevision = PendingSetup->Revision;
+        Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
+    }
+    const FString& ReadGame = PendingSetup ? PendingSetup->Game : bOpeningAttached ? PendingAttached->GameId : VerifiedGameId;
     bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, ReadGame,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
+    if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
+    {
+        const auto& Fresh = Candidate.Setup496;
+        bVerified = Fresh && (!PendingSetup || LiveCoreProtocol::Setup496::Follows(*Fresh, *PendingSetup));
+        for (const auto& Prior : SetupViews)
+        {
+            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value)) { bVerified = false; break; }
+        }
+        for (const auto& Retired : AcceptedSetupRequests)
+        {
+            if (Fresh && Retired.Value.Contains(Fresh->Request)) { bVerified = false; }
+        }
+        if (!bVerified) { Error = TEXT("The setup projection differs from the verified player, request or mission choices."); }
+    }
     if (bVerified && PendingAttached && ConflictsWithOtherViewer(*PendingAttached))
     {
         Error = TEXT("The attached projection reuses another player's private alias.");
@@ -27941,6 +28352,12 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
 {
     const bool bHandoff = State.bHandoffPending;
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
+    if (Candidate.Setup496)
+    {
+        VerifiedGameId = Candidate.Setup496->Game;
+        SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
+        PendingSetup.Reset();
+    }
     if (PendingAttached)
     {
         if (!bAttachedSession)
@@ -28076,7 +28493,7 @@ void FLiveCoreSession::Refresh()
     if (CanRefresh())
     {
         State.Status = TEXT("Refreshing the current player view…");
-        if (bCompletedSession || bAttachedSession)
+        if (bCompletedSession || bAttachedSession || Profile == LiveCoreProtocol::ECoreProfile::Core496)
         {
             if (bAttachedSession) { State.MissionSummary.Reset(); }
             LiveCoreProtocol::InvalidateProjectionPresentation(State);
@@ -28104,7 +28521,8 @@ void FLiveCoreSession::ReconcileUnknown()
 void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
-    if (State.OtherUnshakeable || Profile == LiveCoreProtocol::ECoreProfile::Core495)
+    if (State.OtherUnshakeable || Profile == LiveCoreProtocol::ECoreProfile::Core495 ||
+        Profile == LiveCoreProtocol::ECoreProfile::Core496)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { State.MissionSummary.Reset(); }
     State.BattleTurn.Reset();
@@ -28122,5 +28540,6 @@ void FLiveCoreSession::Shutdown()
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
+    PendingSetup.Reset(); SetupViews.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

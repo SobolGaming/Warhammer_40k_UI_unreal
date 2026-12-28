@@ -1,8 +1,8 @@
 # Core development startup
 
-Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p5-scout-finish-495.md) gives the complete build, copy and test commands for the three 49.x profiles. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` unchanged and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
+Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p5-scout-finish-495.md) gives the complete build, copy and test commands for 49.3.0 through 49.5.0. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` unchanged and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
 
-For a standalone host on [49.6.0](p10-core496-runtime.md), use the dedicated preparation and startup instructions. Do not select that profile in the client or package runner. Keep each existing game on its exact runtime.
+For [Core 49.6.0](p10-core496-runtime.md), use the [matching player preview and package tests](p10-core496-client.md). In PowerShell 7, select `-CoreVersion 49.6.0` for Managed or Attach. In Python, use `--core-version 49.6.0` with a matching installation and running service. The preview covers the standard opening through both secondary mission choices. It stops before any reserve declaration. Keep each existing game on its exact runtime. Delayed observers remain limited to 49.3.0 and 49.4.0.
 
 ## Choose a route
 
@@ -117,7 +117,7 @@ A full five-round game with both Scout volleys exceeded a 15-second stop on Wind
 
 ### Preserved previews
 
-P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. A current build defaults to 49.3.0 and accepts 49.4.0 for players and Windows Attach delayed setup status. Choose the version once. Repeated selections are rejected.
+P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. A current build defaults to 49.3.0. Players may also select 49.4.0, 49.5.0 or the 49.6.0 setup preview. Windows Attach delayed setup status is limited to 49.3.0 and 49.4.0. Choose the version once. Repeated selections are rejected.
 
 The old `.local/core-source-44.5.0` / `.local/core-44.5.0` pair and prepared P2b package remain separate. The already prepared workstation command is:
 

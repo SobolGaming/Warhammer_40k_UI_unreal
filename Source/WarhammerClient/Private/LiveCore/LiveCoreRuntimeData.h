@@ -16,6 +16,11 @@ FString CanonicalSessionCreatePath();
 // always supplies CanonicalSessionCreatePath.
 bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
 
+// The 49.6.0 standard session publishes a different Fixed mission pool.
+// Keep the two canonical examples and their checksums separate.
+FString SessionCreatePath496();
+bool ReadSessionCreate496(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError);
+
 // Opt-in Core 49.4.0 layouts B and C. The staged templates contain neither
 // per-game field. The filename selects one exact layout and checksum. This
 // reader adds a fresh private seed under the same safeguards as the canonical

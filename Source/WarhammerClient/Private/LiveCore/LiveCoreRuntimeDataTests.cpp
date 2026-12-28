@@ -84,6 +84,29 @@ bool FLiveCoreRuntimeFixtureTest::RunTest(const FString&)
             LiveCoreRuntimeData::ReadCanonicalSessionCreate(WarlordPath, Second, Error));
         TestFalse(TEXT("Canonical rejection clears output"), Second.IsValid());
     }
+    const FString Path496 = LiveCoreRuntimeData::SessionCreatePath496();
+    TestTrue(TEXT("49.6 has a distinct staged example"), Path496 != Path && Path496.StartsWith(FPaths::ProjectContentDir()));
+    if (!TestTrue(TEXT("Read the packaged 49.6 example"), LiveCoreRuntimeData::ReadSessionCreate496(Path496, Payload, Error)) ||
+        !TestTrue(TEXT("Read 49.6 again for a separate creation"), LiveCoreRuntimeData::ReadSessionCreate496(Path496, Second, Error)))
+    { return false; }
+    const auto Config496 = Payload->GetObjectField(TEXT("config"));
+    TArray<FString> Pool;
+    TestTrue(TEXT("49.6 publishes exactly the three current Fixed missions"),
+        Config496->TryGetStringArrayField(TEXT("fixed_secondary_mission_ids"), Pool) && Pool.Num() == 3 &&
+        Pool[0].Equals(TEXT("a-grievous-blow"), ESearchCase::CaseSensitive) &&
+        Pool[1].Equals(TEXT("assassination"), ESearchCase::CaseSensitive) &&
+        Pool[2].Equals(TEXT("bring-it-down"), ESearchCase::CaseSensitive));
+    const FString Fresh496 = Config496->GetStringField(TEXT("private_rng_seed"));
+    TestTrue(TEXT("49.6 does not reuse the example or another creation's private seed"),
+        Fresh496.Len() == 64 && Fresh496 != Published->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed")) &&
+        Fresh496 != Second->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed")));
+    TestFalse(TEXT("The earlier standard example cannot start a 49.6 game"),
+        LiveCoreRuntimeData::ReadSessionCreate496(Path, Payload, Error));
+    TestFalse(TEXT("A mismatched 49.6 read clears the previous output"), Payload.IsValid());
+    TestFalse(TEXT("The 49.6 example cannot start an earlier game"),
+        LiveCoreRuntimeData::ReadCanonicalSessionCreate(Path496, Second, Error));
+    TestFalse(TEXT("The earlier reader also clears mismatched output"), Second.IsValid());
+    Payload = MakeShared<FJsonObject>();
     TestFalse(TEXT("Canonical bytes cannot be loaded as Warlords"),
         LiveCoreRuntimeData::ReadWarlordSessionCreate(Path, Payload, Error));
     TestFalse(TEXT("Warlord rejection clears output"), Payload.IsValid());
@@ -99,6 +122,9 @@ bool FLiveCoreMissingRuntimeFixtureTest::RunTest(const FString&)
     TestFalse(TEXT("Missing runtime data is a visible local failure"), LiveCoreRuntimeData::ReadCanonicalSessionCreate(Missing, Payload, Error));
     TestFalse(TEXT("No previous payload survives a missing-data failure"), Payload.IsValid());
     TestTrue(TEXT("Missing-data diagnostic identifies runtime data"), Error.Contains(TEXT("runtime session-create data is missing or unreadable")));
+    Payload = MakeShared<FJsonObject>();
+    TestFalse(TEXT("Missing 49.6 data fails locally"), LiveCoreRuntimeData::ReadSessionCreate496(Missing, Payload, Error));
+    TestFalse(TEXT("Missing 49.6 data clears the payload"), Payload.IsValid());
     for (const TCHAR* Filename : {TEXT("warlord-template.json"), TEXT("warlord-c-template.json")})
     {
         Payload = MakeShared<FJsonObject>();
@@ -138,6 +164,15 @@ bool FLiveCoreCorruptRuntimeFixtureTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Write the isolated truncation control"), FFileHelper::SaveArrayToFile(Bytes, *Path))) { return false; }
     TestFalse(TEXT("Truncated data also fails closed"), LiveCoreRuntimeData::ReadCanonicalSessionCreate(Path, Payload, Error));
     TestFalse(TEXT("Truncation cannot publish a payload"), Payload.IsValid());
+
+    if (!TestTrue(TEXT("Use the real 49.6 bytes for the checksum control"),
+        FFileHelper::LoadFileToArray(Bytes, *LiveCoreRuntimeData::SessionCreatePath496())) || Bytes.IsEmpty()) { return false; }
+    Bytes[Bytes.Num() / 2] ^= 1;
+    if (!TestTrue(TEXT("Write the 49.6 checksum control"), FFileHelper::SaveArrayToFile(Bytes, *Path))) { return false; }
+    Payload = MakeShared<FJsonObject>();
+    TestFalse(TEXT("49.6 rejects a same-length changed example"), LiveCoreRuntimeData::ReadSessionCreate496(Path, Payload, Error));
+    TestTrue(TEXT("Failed 49.6 check clears output and reports checksum failure"), !Payload.IsValid() && Error.Contains(TEXT("checksum")));
+
 
     for (bool bLayoutC : {false, true})
     {
