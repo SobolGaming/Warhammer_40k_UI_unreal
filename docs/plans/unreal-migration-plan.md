@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 913, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 914, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,11 +19,11 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-hold-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-hold-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live stationary activations plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
-- [ ] **P4-ATTACHED-HOLD495-V1 — Refresh before holding.** [Prepare and launch](../development/p4-attached-hold-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Select the unit, refresh A’s action and choose Remain Stationary once. Check both read-only views, histories and shutdown.
-- [ ] **P4-ATTACHED-HOLD495-V2 — Hand off before holding.** [Launch a fresh game](../development/p4-attached-hold-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hand off from A to B and back after selection. Verify privacy, one stationary activation, both histories and normal shutdown.
+- [x] **P4-ATTACHED-HOLD495-V1 — Refresh before holding.** [Prepare and launch](../development/p4-attached-hold-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Select the unit, refresh A’s action and choose Remain Stationary once. Check both read-only views, histories and shutdown.
+- [x] **P4-ATTACHED-HOLD495-V2 — Hand off before holding.** [Launch a fresh game](../development/p4-attached-hold-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hand off from A to B and back after selection. Verify privacy, one stationary activation, both histories and normal shutdown.
 
 Leave B’s Fire Overwatch unanswered. Resolving the reaction, moving models, cold reopen, other armies and native Linux remain open.
 
@@ -56,6 +56,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'a53bd719bbddd227256906069e456b49bf72afbe1a8e38421becf79df91221eb') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-ATTACHED-HOLD495-V1 and P4-ATTACHED-HOLD495-V2 passed](evidence/2026-12-28-p4attachedhold495-visible.json) using Computer Use from 2026-12-28 10:12:20 to 2026-12-28 10:30:36 UTC. Codex launched the Windows x64 copy built from `4a1d1c3` at checkpoint `4dc014f` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and exactly one placement, one order, one form, one unit selection and one Remain Stationary command from the game. Both histories confirmed the selected form, aura evaluations, poses, command points, unit selection, no movement and B’s unanswered Fire Overwatch offer.
+
+In V1 Refresh cleared the incomplete draft. Edit kept the reviewed coordinates. A deployed all eleven together and inspected the Leader, Bodyguard and defender. B chose Strategic Commander first for 1 CP and Wreathed in Shadows. A alone could select the attached unit and then Remain Stationary, including after Refresh. Both players saw read-only Fire Overwatch at A revision 88 and B revision 87 after handoffs and Refresh. All twelve poses stayed fixed, A at 1 CP, B at 2 CP and both at zero VP.
+
+In V2 B opened first. A picked a position on the board. Review blocked the incomplete placement, handoff hid it from B and the fields cleared on return. A reviewed all eleven poses before confirming once. A still waited after another handoff. Shadow Form first left both at 0 CP until B chose Shadow Lord. Extra handoffs before selection and before Remain Stationary showed B neither controls nor private receipts. Both players saw the unanswered Fire Overwatch offer without controls after Refresh. All twelve models remained in place at 1 CP for A, 2 CP for B and zero VP.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 223 screenshots. No owner retest is required.
 
 ## P4-ATTACHED-UNIT495 — Let A select the Leader and Bodyguards as one unit for Movement
 
