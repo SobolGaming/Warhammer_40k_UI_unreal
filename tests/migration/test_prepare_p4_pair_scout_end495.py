@@ -76,7 +76,8 @@ def casualty(view, alive, alias):
     return pending
 
 
-def suffix(viewer, pending):
+@cache
+def turn_template(viewer):
     # Start with the existing round's automatic boundaries, giving all its
     # aliases a fresh scope except for the Shooting request on the previous page.
     _, data, delta = loop.declare.prior.normal.replies(viewer, deep=True)
@@ -92,14 +93,18 @@ def suffix(viewer, pending):
             return f"{value[:-64]}{int(value[-64:], 16) + 300000:064x}"
         return value
 
-    events = reissue(history[head:])
+    return reissue(history[head:]), data["projection"]
+
+
+def suffix(viewer, pending):
+    events, projection = loop.clone_history(turn_template(viewer))
     request = probe.fresh.decision(pending)
     record = events[0]["payload"]
     record.update(request=deepcopy(request))
     record["result"].update(request_id=request["request_id"], payload=deepcopy(pending["options"][-1]["payload"]))
     for event in events[1:3]:
         event["payload"].update(skipped_unit_ids=[first.DEEP])
-    return events, data["projection"]
+    return events, projection
 
 
 def empty_turn(events):
@@ -188,9 +193,7 @@ class PairScoutEnd495(unittest.TestCase):
     setUp = loop.PairScoutLoop495.setUp
 
     def stage(self, deep=False, specs=last.DEFAULT, *, broken=False):
-        self.pages = {v: deepcopy(pages(v, deep, specs, broken)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, broken)
 
     def advance(self):
         self.index += 1
@@ -217,7 +220,7 @@ class PairScoutEnd495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, losses=losses, broken=broken):
                     self.stage(deep, volley(losses), broken=broken)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     self.assertEqual(self.verify(mode), dict(actor=actor, owner=owner, kind=kind, phase=phase,
                                      battle_round=2 if cp == 3 else 1, cp=cp, survivors=5 - losses))
                     self.assertEqual((self.saved, self.pages), before)
