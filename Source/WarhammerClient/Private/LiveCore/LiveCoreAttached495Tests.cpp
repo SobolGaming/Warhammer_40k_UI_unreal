@@ -47,6 +47,68 @@ FString Metadata(bool bViewerB)
             "pending_request_id":"view-request-@request","decision_type":"submit_deployment_placement","message":null,"payload":null}})"), bViewerB);
 }
 
+void AddCardSources(FString& Body)
+{
+    // Core 49.5.0 exposes the datasheet sources on each unit. At deployment each
+    // model also carries its profile and the now-public attachment evidence.
+    const auto Put = [&](const TCHAR* Token, const TArray<FString>& Sheet, TArray<FString> Extra = {})
+    {
+        Extra.Append(Sheet);
+        Extra.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
+        const FString MetadataRefs = FString::Printf(TEXT(R"("source_metadata":{@catalog,"source_ids":["%s"]})"),
+            *FString::Join(Extra, TEXT(R"(",")")));
+        Body.ReplaceInline(Token, *MetadataRefs);
+    };
+    const TArray<FString> LeaderRefs = {TEXT("40k-app:v1008:chaos-daemons:infernal-enrapturess")};
+    Put(TEXT("@leaderCard"), LeaderRefs);
+    Put(TEXT("@leaderModel"), LeaderRefs, {TEXT("attached-role:leader"), TEXT("runtime-attached-unit:leader")});
+
+    const TArray<FString> GuardsRefs = {
+        TEXT("data-package:core-v2:december-daemons-muster-audit:2026-12:Datasheets:000001142"),
+        TEXT("data-package:pdf:source-corrections:2026-07:PdfCorrections:000001142:keyword-correction"),
+        TEXT("faction-app:chaos-daemons:army-rules"), TEXT("faction-app:chaos-daemons:datasheet:daemonettes"),
+        TEXT("gw-11e-chaos-daemons-faction-pack-2026-07:datasheet:000001142:pages-106-107")};
+    Put(TEXT("@guardCard"), GuardsRefs);
+    const auto GuardModel = [&](const TCHAR* Token, const TCHAR* Row, const TCHAR* Profile)
+    {
+        Put(Token, GuardsRefs, {
+            FString(TEXT("data-package:core-v2:december-daemons-muster-audit:2026-12:Datasheets_models:000001142:")) + Row,
+            TEXT("gw-11e-mfm-2026-12:faction:chaos-daemons:unit:units-daemonettes:cost:your-unit-costs:1"),
+            TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07:base-size:page-65-chaos-daemons-daemonettes"),
+            FString(TEXT("model-geometry:000001142:")) + Profile,
+            TEXT("pdf:warhammer40000-event-companion:2026-06-12:base-size-guide"), TEXT("runtime-attached-unit:bodyguard")});
+    };
+    GuardModel(TEXT("@alluressModel"), TEXT("1"), TEXT("alluress"));
+    GuardModel(TEXT("@daemonetteModel"), TEXT("2"), TEXT("daemonettes"));
+
+    const FString Review = TEXT("data-package:core-v2:chaos-daemons-exact-roster-official-review:2026-07:");
+    const FString Keyword = Review + TEXT("Datasheets_keywords:000001148:");
+    const TArray<FString> DefenderRefs = {
+        Review + TEXT("Datasheets:000001148"),
+        Keyword + TEXT("Be'lakor:global:false:4615"), Keyword + TEXT("Chaos:global:false:4617"),
+        Keyword + TEXT("Character:global:false:4610"), Keyword + TEXT("Daemon:global:false:4616"),
+        Keyword + TEXT("Epic Hero:global:false:4611"), Keyword + TEXT("Fly:global:false:4612"),
+        Keyword + TEXT("Legiones Daemonica:global:true:4608"), Keyword + TEXT("Monster:global:false:4613"),
+        Keyword + TEXT("Psyker:global:false:4609"),
+        TEXT("data-package:core-v2:chaos-daemons-roster-bridge:2026-07:Datasheets:000001148"),
+        TEXT("data-package:pdf:source-corrections:2026-07:PdfCorrections:000001148:keyword-correction"),
+        TEXT("faction-app:chaos-daemons:army-rules"), TEXT("faction-app:chaos-daemons:datasheet:belakor"),
+        TEXT("gw-11e-chaos-daemons-faction-pack-2026-07:datasheet:000001148:pages-112-113")};
+    Put(TEXT("@defenderCard"), DefenderRefs);
+    Put(TEXT("@defenderModel"), DefenderRefs, {
+        Review + TEXT("Datasheets_models:000001148:1"), Review + TEXT("Datasheets_models_cost:000001148:1"),
+        Review + TEXT("Datasheets_unit_composition:000001148:1"),
+        TEXT("data-package:core-v2:chaos-daemons-roster-bridge:2026-07:Datasheets_models:000001148:1"),
+        TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07:base-size:page-65-chaos-daemons-belakor"),
+        TEXT("model-geometry:000001148:belakor-epic-hero"), TEXT("pdf:warhammer40000-event-companion:2026-06-12:base-size-guide")});
+}
+
+FString GuardMemberId(int32 Slot)
+{
+    if (Slot == 1) { return TEXT("army-alpha:guard:000001142:alluress:001"); }
+    return FString::Printf(TEXT("army-alpha:guard:000001142:daemonettes:%03d"), Slot - 1);
+}
+
 void AddModels(FString& Body)
 {
     TArray<FString> Members, Board, Display;
@@ -55,8 +117,8 @@ void AddModels(FString& Body)
     {
         const bool bDefender = Index == 12;
         const bool bLeader = Index == 11;
-        const FString Id = bDefender ? TEXT("defender-1") : bLeader ? TEXT("leader-1") :
-            FString::Printf(TEXT("circle-%d"), Index);
+        const FString Id = bDefender ? TEXT("army-beta:defender:000001148:belakor-epic-hero:001") : bLeader ? TEXT("army-alpha:leader:000001589:infernal-enrapturess:001") :
+            GuardMemberId(Index);
         if (Index <= 10) { Members.Insert(FString::Printf(TEXT(R"("%s")"), *Id), 0); }
         const TCHAR* Unit = bDefender ? TEXT("army-beta:defender") : bLeader ? TEXT("army-alpha:leader") : TEXT("army-alpha:guard");
         const TCHAR* RadiusX = bDefender ? TEXT("1.968503937007874") : bLeader ? TEXT("1.1811023622047245") : TEXT("0.4921259842519685");
@@ -86,18 +148,20 @@ void AddModels(FString& Body)
         const TCHAR* Base = bLeader ? TEXT(R"("diameter_mm":null,"length_mm":60,"width_mm":35.5)") :
             bDefender ? TEXT(R"("diameter_mm":100,"length_mm":null,"width_mm":null)") :
             TEXT(R"("diameter_mm":25,"length_mm":null,"width_mm":null)");
-        Display.Add(FString::Printf(TEXT(R"("%s":{@visible,"model_instance_id":"%s","unit_instance_id":"%s",
+        const TCHAR* Sources = bDefender ? TEXT("@defenderModel") : bLeader ? TEXT("@leaderModel") :
+            Index == 1 ? TEXT("@alluressModel") : TEXT("@daemonetteModel");
+        Display.Add(FString::Printf(TEXT(R"("%s":{@visible,%s,"model_instance_id":"%s","unit_instance_id":"%s",
             "datasheet_id":"%s","model_profile_id":"%s:%s","starting_wounds":%d,"wounds_remaining":%d,
             "base_size":{"base_size_id":"base-size:%s:%s","kind":"%s",%s},
             "geometry":{"footprint_kind":"%s",%s,"parts":[{"part_id":"base",
                 "footprint_kind":"%s","offset_x_inches":0.0,"offset_y_inches":0.0,"radius_x_inches":%s,"radius_y_inches":%s}]}})"),
-            *Id, *Id, Unit, Sheet, Sheet, Profile, Wounds, Wounds, Sheet, Profile, Kind, Base, Kind, *Provenance, Kind, RadiusX, RadiusY));
+            *Id, Sources, *Id, Unit, Sheet, Sheet, Profile, Wounds, Wounds, Sheet, Profile, Kind, Base, Kind, *Provenance, Kind, RadiusX, RadiusY));
     }
     Body.ReplaceInline(TEXT("@models"), *FString::Join(Board, TEXT(",")));
     Body.ReplaceInline(TEXT("@display"), *FString::Join(Display, TEXT(",")));
     Body.ReplaceInline(TEXT("@guards"), *FString::Join(Members, TEXT(",")));
-    Body.ReplaceInline(TEXT("@visible"), TEXT(R"("visible_status":"visible","redaction":{"hidden":false,"reason":null},
-        "source_metadata":{@catalog})"));
+    Body.ReplaceInline(TEXT("@visible"), TEXT(R"("visible_status":"visible","redaction":{"hidden":false,"reason":null})"));
+    AddCardSources(Body);
     Body.ReplaceInline(TEXT("@pose"), TEXT(R"({"position":{"x_inches":40.8,"y_inches":2.4,"z_inches":0},"facing_degrees":0})"));
 }
 
@@ -110,16 +174,28 @@ void AddRosters(FString& Body)
                 "model_profile_selections":[{"model_profile_id":"000001589:infernal-enrapturess","model_count":1}]},
                 {"unit_selection_id":"guard","datasheet_id":"000001142",@equipment,"model_profile_selections":[
                     {"model_profile_id":"000001142:alluress","model_count":1},{"model_profile_id":"000001142:daemonettes","model_count":9}]}],
-            "unit_points":[{"unit_selection_id":"guard","points":90},{"unit_selection_id":"leader","points":60}],
-            "warlord_selection":{"unit_selection_id":"leader","model_profile_id":"000001589:infernal-enrapturess","model_index":1,"source_id":"fixture"},
+            "unit_points":[{"unit_selection_id":"guard","points":90,"source_id":"@guardPrice"},
+                {"unit_selection_id":"leader","points":60,"source_id":"@leaderPrice"}],
+            "warlord_selection":{"unit_selection_id":"leader","model_profile_id":"000001589:infernal-enrapturess",
+                "model_index":1,"source_id":"player-army-list:monster-mash:warlord"},
             "attachment_declarations":[{"source_unit_selection_id":"leader","bodyguard_unit_selection_id":"guard"}]},
         {@roster,"army_id":"army-beta","player_id":"player-b","force_disposition_id":"purge-the-foe",
             "detachment_selection":{@faction,"detachment_ids":["cavalcade-of-chaos","shadow-legion"]},
             "unit_selections":[{"unit_selection_id":"defender","datasheet_id":"000001148",@equipment,
                 "model_profile_selections":[{"model_profile_id":"000001148:belakor-epic-hero","model_count":1}]}],
-            "unit_points":[{"unit_selection_id":"defender","points":390}],
-            "warlord_selection":{"unit_selection_id":"defender","model_profile_id":"000001148:belakor-epic-hero","model_index":1,"source_id":"fixture"},
+            "unit_points":[{"unit_selection_id":"defender","points":390,"source_id":"@defenderPrice"}],
+            "warlord_selection":{"unit_selection_id":"defender","model_profile_id":"000001148:belakor-epic-hero",
+                "model_index":1,"source_id":"player-army-list:cavalcade-shadow-bloodthirster:warlord"},
             "attachment_declarations":[]}])"));
+    const auto Price = [&](const TCHAR* Token, const TCHAR* Unit)
+    {
+        const FString Source = FString(TEXT("gw-11e-mfm-2026-12:faction:chaos-daemons:unit:units-")) + Unit;
+        const FString Bracket = Source + TEXT(":cost:your-unit-costs");
+        Body.ReplaceInline(Token, *(Source + TEXT(";") + Bracket + TEXT(";") + Bracket + TEXT(":1")));
+    };
+    Price(TEXT("@guardPrice"), TEXT("daemonettes"));
+    Price(TEXT("@leaderPrice"), TEXT("infernal-enrapturess"));
+    Price(TEXT("@defenderPrice"), TEXT("belakor"));
     Body.ReplaceInline(TEXT("@roster"), TEXT(R"(@book,"battle_size":"strike_force","points_source_package_id":"gw-11e-mfm-2026-12",
         "enhancement_assignments":[],"enhancement_point_values":[],"dedicated_transport_manifests":[])"));
     Body.ReplaceInline(TEXT("@faction"), TEXT(R"("faction_id":"chaos-daemons","enhancement_ids":[],"stratagem_ids":[])"));
@@ -386,16 +462,16 @@ FString Projection(bool bViewerB)
             "public_victory_point_ledgers":[{"player_id":"player-a","victory_points":0,"transactions":[]},
                 {"player_id":"player-b","victory_points":0,"transactions":[]}],
             "unit_display_by_id":{
-                "army-alpha:guard":{@visible,"unit_instance_id":"army-alpha:guard","owner_player_id":"player-a",
+                "army-alpha:guard":{@visible,@guardCard,"unit_instance_id":"army-alpha:guard","owner_player_id":"player-a",
                     "datasheet_id":"000001142","model_instance_ids":[@guards]},
-                "army-alpha:leader":{@visible,"unit_instance_id":"army-alpha:leader","owner_player_id":"player-a",
-                    "datasheet_id":"000001589","model_instance_ids":["leader-1"]},
-                "army-beta:defender":{@visible,"unit_instance_id":"army-beta:defender","owner_player_id":"player-b",
-                    "datasheet_id":"000001148","model_instance_ids":["defender-1"]}},
+                "army-alpha:leader":{@visible,@leaderCard,"unit_instance_id":"army-alpha:leader","owner_player_id":"player-a",
+                    "datasheet_id":"000001589","model_instance_ids":["army-alpha:leader:000001589:infernal-enrapturess:001"]},
+                "army-beta:defender":{@visible,@defenderCard,"unit_instance_id":"army-beta:defender","owner_player_id":"player-b",
+                    "datasheet_id":"000001148","model_instance_ids":["army-beta:defender:000001148:belakor-epic-hero:001"]}},
             "model_display_by_id":{@display},
             "battlefield_state":{@stateBoard,"battlefield_id":"game-test:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield","battlefield_width_inches":44,"battlefield_depth_inches":60,
                 "removed_model_ids":[],"placed_armies":[{@army,"unit_placements":[{@placed,
-                    "model_placements":[{@placed,"model_instance_id":"defender-1",
+                    "model_placements":[{@placed,"model_instance_id":"army-beta:defender:000001148:belakor-epic-hero:001",
                         "pose":{"facing":{"degrees":0},"position":{"x":40.8,"y":2.4,"z":0}}}]}]}]},
             "battlefield_view":{"battlefield_id":"game-test:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield","coordinate_space":"battlefield_inches_right_handed_z_up",
                 "schema_version":"battlefield-view-v5-rules-unit-membership","coordinate_spec_version":"battlefield-coordinate-v1",
@@ -429,7 +505,7 @@ FString Projection(bool bViewerB)
         "source_decision_request_id":"view-request-@selection","source_decision_result_id":"view-result-@result",
         "context":{"is_attached_rules_unit":true,"source_rule_id":"core_rules_deploy_armies"},
         "unit_instance_id":"@group","component_unit_instance_ids":["army-alpha:guard","army-alpha:leader"],
-        "model_instance_ids":[@guards,"leader-1"],"deployment_zone_ids":["@layout-attacker"],"legal_deployment_zones":[@upper],
+        "model_instance_ids":[@guards,"army-alpha:leader:000001589:infernal-enrapturess:001"],"deployment_zone_ids":["@layout-attacker"],"legal_deployment_zones":[@upper],
         "mission_setup":@mission,@map})"));
     Body.ReplaceInline(TEXT("@schema"), TEXT("proposal-payload.schema.json#/$defs/deployment_placement"));
     Body.ReplaceInline(TEXT("@mission"), TEXT(R"({@map,@missionBoard,"source_version":"1.4","battlefield_layout_id":"@layout",
@@ -595,11 +671,11 @@ bool FLiveCoreAttached495DeploymentTest::RunTest(const FString&)
     A.Reject(*this, TEXT("Detached context"), TEXT(R"("is_attached_rules_unit":true)"), TEXT(R"("is_attached_rules_unit":false)"));
     A.Reject(*this, TEXT("Wrong parent"), TEXT(R"("bodyguard_unit_selection_id":"guard")"), TEXT(R"("bodyguard_unit_selection_id":"leader")"));
     A.Reject(*this, TEXT("Duplicate component"), TEXT(R"("army-alpha:guard","army-alpha:leader")"), TEXT(R"("army-alpha:guard","army-alpha:guard")"));
-    A.Reject(*this, TEXT("Missing member"), TEXT(R"("circle-10","leader-1")"), TEXT(R"("leader-1")"));
-    A.Reject(*this, TEXT("Repeated member"), TEXT(R"("circle-10","leader-1")"), TEXT(R"("circle-10","circle-10")"));
-    A.Reject(*this, TEXT("Enemy member"), TEXT(R"("circle-10","leader-1")"), TEXT(R"("circle-10","defender-1")"));
-    A.Reject(*this, TEXT("Wrong physical join"), TEXT(R"("model_instance_id":"circle-7","unit_instance_id":"army-alpha:guard")"),
-        TEXT(R"("model_instance_id":"circle-7","unit_instance_id":"army-alpha:leader")"));
+    A.Reject(*this, TEXT("Missing member"), TEXT(R"("army-alpha:guard:000001142:daemonettes:009","army-alpha:leader:000001589:infernal-enrapturess:001")"), TEXT(R"("army-alpha:leader:000001589:infernal-enrapturess:001")"));
+    A.Reject(*this, TEXT("Repeated member"), TEXT(R"("army-alpha:guard:000001142:daemonettes:009","army-alpha:leader:000001589:infernal-enrapturess:001")"), TEXT(R"("army-alpha:guard:000001142:daemonettes:009","army-alpha:guard:000001142:daemonettes:009")"));
+    A.Reject(*this, TEXT("Enemy member"), TEXT(R"("army-alpha:guard:000001142:daemonettes:009","army-alpha:leader:000001589:infernal-enrapturess:001")"), TEXT(R"("army-alpha:guard:000001142:daemonettes:009","army-beta:defender:000001148:belakor-epic-hero:001")"));
+    A.Reject(*this, TEXT("Wrong physical join"), TEXT(R"("model_instance_id":"army-alpha:guard:000001142:daemonettes:006","unit_instance_id":"army-alpha:guard")"),
+        TEXT(R"("model_instance_id":"army-alpha:guard:000001142:daemonettes:006","unit_instance_id":"army-alpha:leader")"));
     A.Reject(*this, TEXT("Another rules unit"), TEXT(R"("rules_unit_instance_id":"attached-unit:army-alpha:guard")"),
         TEXT(R"("rules_unit_instance_id":"army-alpha:guard")"));
     A.Reject(*this, TEXT("Incorrect deployment state"), TEXT(R"("state":"undeployed")"), TEXT(R"("state":"reserves")"));
@@ -729,7 +805,7 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 Client->AttachedViews.Num() == Count && Client->AttachedViews.Contains(Viewer->Checkpoint.Viewer);
         };
 
-        const auto RejectLayout = [&](const TCHAR* Label, FString ChangedView)
+        const auto RejectFirstOpen = [&](const TCHAR* Label, FString ChangedView)
         {
             FString ChangedMeta = First->Meta;
             return Rehash(ChangedMeta, ChangedView) && Read(ChangedMeta, ChangedView) &&
@@ -750,6 +826,16 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->PendingAttached &&
                 Client->ExpectedViewerPlayerId.IsEmpty() && Client->VerifiedGameId.IsEmpty() &&
                 !Client->bAttachedSession && Client->AttachedViews.IsEmpty())) { return false; }
+        FString Relabeled = First->Meta;
+        const int32 BeforeCatalog = Reads;
+        if (!TestTrue(TEXT("Standard catalog identifiers cannot disguise the attached source"),
+            Relabeled.ReplaceInline(TEXT("core-v2:chaos-daemons-monster-mash:2026-11-v995"),
+                TEXT("phase9a-canonical"), ESearchCase::CaseSensitive) == 1 &&
+            Relabeled.ReplaceInline(
+                TEXT("data-package:core-v2-reviewed-app-mirror:reviewed-december-v1008-closed-faction-observations:app-data-1008-observed-2026-12-13"),
+                TEXT("data-package:core-v2:phase9a-canonical:0.1.0"), ESearchCase::CaseSensitive) == 1 &&
+            Read(Relabeled, First->View, true) && Reads == BeforeCatalog && !State.Error.IsEmpty() &&
+            Client->CanCreateSession() && Client->ExpectedViewerPlayerId.IsEmpty())) { return false; }
         FString WrongGame = First->Meta;
         if (!TestEqual(TEXT("Change the initial game in metadata only"), WrongGame.ReplaceInline(
                 TEXT("game-test"), TEXT("game-other"), ESearchCase::CaseSensitive), 1) ||
@@ -760,7 +846,7 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
         FString Missing = First->View;
         if (!TestEqual(TEXT("Remove every association list"), Missing.ReplaceInline(
             TEXT("objective_terrain_areas"), TEXT("absent"), ESearchCase::CaseSensitive), 3) ||
-            !RejectLayout(TEXT("Missing objective links"), Missing)) { return false; }
+            !RejectFirstOpen(TEXT("Missing objective links"), Missing)) { return false; }
         FString Swapped = First->View;
         const auto AreaLink = [](const TCHAR* Number)
         {
@@ -769,39 +855,79 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
         if (Swapped.ReplaceInline(*AreaLink(TEXT("03")), *AreaLink(TEXT("temp"))) != 3 ||
             Swapped.ReplaceInline(*AreaLink(TEXT("07")), *AreaLink(TEXT("03"))) != 3 ||
             Swapped.ReplaceInline(*AreaLink(TEXT("temp")), *AreaLink(TEXT("07"))) != 3 ||
-            !RejectLayout(TEXT("Swapped objective links"), Swapped))
+            !RejectFirstOpen(TEXT("Swapped objective links"), Swapped))
         { AddError(TEXT("Expected three consistent association edits and rejection.")); return false; }
         // No previous public digest can catch this drift on the initial read.
         // Rebind the metadata and both hashes after each edit, for either starting viewer.
-        const auto RejectGeometry = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, int32 Copies = 1)
+        const auto RejectEdit = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, int32 Copies = 1)
         {
             FString Changed = First->View;
             return TestEqual(Label, Changed.ReplaceInline(From, To, ESearchCase::CaseSensitive), Copies) &&
-                RejectLayout(Label, MoveTemp(Changed));
+                RejectFirstOpen(Label, MoveTemp(Changed));
         };
-        if (!RejectGeometry(TEXT("Both battlefield references belong to a different game"),
+        // Change exactly one card's source list. The IDs, dimensions, geometry
+        // records and other cards stay intact, including the other 25 mm models.
+        if (!RejectEdit(TEXT("Every copy of the defender ID names a different model"),
+                TEXT("army-beta:defender:000001148:belakor-epic-hero:001"),
+                TEXT("army-beta:defender:000001148:belakor-epic-hero:002"), 6) ||
+            !RejectEdit(TEXT("Leader unit has no source list"),
+                TEXT(R"(,"source_ids":["40k-app:v1008:chaos-daemons:infernal-enrapturess"])"), TEXT("")) ||
+            !RejectEdit(TEXT("Bodyguard unit cites the defender's datasheet"),
+                TEXT(R"(datasheet:000001142:pages-106-107"])"), TEXT(R"(datasheet:000001148:pages-112-113"])")) ||
+            !RejectEdit(TEXT("Defender unit cites the Bodyguards' datasheet"),
+                TEXT(R"(datasheet:000001148:pages-112-113"])"), TEXT(R"(datasheet:000001142:pages-106-107"])")) ||
+            !RejectEdit(TEXT("Leader model cites a different attachment role"),
+                TEXT("attached-role:leader"), TEXT("attached-role:support")) ||
+            !RejectEdit(TEXT("Leader model sources are out of order"),
+                TEXT(R"("attached-role:leader","runtime-attached-unit:leader")"),
+                TEXT(R"("runtime-attached-unit:leader","attached-role:leader")")) ||
+            !RejectEdit(TEXT("Alluress cites the other Bodyguard profile's source row"),
+                TEXT("Datasheets_models:000001142:1"), TEXT("Datasheets_models:000001142:2")) ||
+            !RejectEdit(TEXT("Alluress card cites another model's geometry without moving it"),
+                TEXT(R"("model-geometry:000001142:alluress","pdf:)"), TEXT(R"("model-geometry:000001142:daemonettes","pdf:)")) ||
+            !RejectEdit(TEXT("Only the seventh Bodyguard cites a different role"),
+                TEXT(R"("runtime-attached-unit:bodyguard"]},"model_instance_id":"army-alpha:guard:000001142:daemonettes:006")"),
+                TEXT(R"("runtime-attached-unit:leader"]},"model_instance_id":"army-alpha:guard:000001142:daemonettes:006")")) ||
+            !RejectEdit(TEXT("Defender model cites an unsupported composition"),
+                TEXT("Datasheets_unit_composition:000001148:1"), TEXT("Datasheets_unit_composition:000001148:2")))
+        { return false; }
+
+        // The public roster's bearer, prices and unit selections stay unchanged.
+        if (!RejectEdit(TEXT("A cites B's Warlord source"),
+                TEXT("player-army-list:monster-mash:warlord"), TEXT("player-army-list:cavalcade-shadow-bloodthirster:warlord")) ||
+            !RejectEdit(TEXT("B cites A's Warlord source"),
+                TEXT("player-army-list:cavalcade-shadow-bloodthirster:warlord"), TEXT("player-army-list:monster-mash:warlord")) ||
+            !RejectEdit(TEXT("Bodyguard points cite a different cost row"),
+                TEXT(R"(units-daemonettes:cost:your-unit-costs:1"})"), TEXT(R"(units-daemonettes:cost:your-unit-costs:2"})")) ||
+            !RejectEdit(TEXT("Leader points cite a different cost row"),
+                TEXT(R"(units-infernal-enrapturess:cost:your-unit-costs:1"})"), TEXT(R"(units-infernal-enrapturess:cost:your-unit-costs:2"})")) ||
+            !RejectEdit(TEXT("Defender points cite a different cost row"),
+                TEXT(R"(units-belakor:cost:your-unit-costs:1"})"), TEXT(R"(units-belakor:cost:your-unit-costs:2"})")))
+        { return false; }
+
+        if (!RejectEdit(TEXT("Both battlefield references belong to a different game"),
                 TEXT("game-test:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield"),
                 TEXT("game-other:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield"), 2) ||
-            !RejectGeometry(TEXT("Moved authoritative objective"),
+            !RejectEdit(TEXT("Moved authoritative objective"),
                 TEXT(R"("position":{"x_inches":10.9,"y_inches":49.1,)"), TEXT(R"("position":{"x_inches":11.9,"y_inches":49.1,)")) ||
-            !RejectGeometry(TEXT("Authoritative objective source disagrees"),
+            !RejectEdit(TEXT("Authoritative objective source disagrees"),
                 TEXT(R"(:objective:attacker-home-01"})"), TEXT(R"(:objective:central-01"})")) ||
-            !RejectGeometry(TEXT("Authoritative area source disagrees"),
+            !RejectEdit(TEXT("Authoritative area source disagrees"),
                 TEXT(R"(:area:terrain-area-01"})"), TEXT(R"(:area:terrain-area-02"})")) ||
-            !RejectGeometry(TEXT("Authoritative feature source disagrees"),
+            !RejectEdit(TEXT("Authoritative feature source disagrees"),
                 TEXT(R"(01-component-01","source_id":"gw-11e-)"), TEXT(R"(01-component-01","source_id":"other-)")) ||
-            !RejectGeometry(TEXT("Feature rules disagree with the display and board in all three missions and the state"),
+            !RejectEdit(TEXT("Feature rules disagree with the display and board in all three missions and the state"),
                 TEXT(R"("rules_footprint_polygon":[{"x_inches":30.85,)"), TEXT(R"("rules_footprint_polygon":[{"x_inches":30.84,)"), 4) ||
-            !RejectGeometry(TEXT("Area polygon has a second rotation"),
+            !RejectEdit(TEXT("Area polygon has a second rotation"),
                 TEXT(R"(terrain-area-01","footprint":{"kind":"polygon","center":null,"rotation_degrees":0.0)"),
                 TEXT(R"(terrain-area-01","footprint":{"kind":"polygon","center":null,"rotation_degrees":90.0)")) ||
-            !RejectGeometry(TEXT("Feature polygon has a radius"),
+            !RejectEdit(TEXT("Feature polygon has a radius"),
                 TEXT(R"("radius_inches":null,"length_inches":null,"width_inches":null,"vertices":[{"x_inches":30.85,)"),
                 TEXT(R"("radius_inches":1.0,"length_inches":null,"width_inches":null,"vertices":[{"x_inches":30.85,)")) ||
-            !RejectGeometry(TEXT("Physical guard source uses another profile with the same radius"),
+            !RejectEdit(TEXT("Physical guard source uses another profile with the same radius"),
                 TEXT(R"("measurement_basis":"base","geometry_source_id":"model-geometry:000001142:alluress")"),
                 TEXT(R"("measurement_basis":"base","geometry_source_id":"model-geometry:000001142:daemonettes")")) ||
-            !RejectGeometry(TEXT("Leader display source disagrees with the physical model"),
+            !RejectEdit(TEXT("Leader display source disagrees with the physical model"),
                 TEXT(R"("footprint_kind":"oval","geometry_source_id":"model-geometry:000001589:infernal-enrapturess")"),
                 TEXT(R"("footprint_kind":"oval","geometry_source_id":"model-geometry:000001142:alluress")")) ||
             !Read(First->Meta, First->View) || !TestTrue(TEXT("Recover with the original board"), Verified(First, 1)))
@@ -837,7 +963,7 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
                 if (!TestTrue(TEXT("Same layout on a different battlefield"), RejectPublicChange(
                         TEXT(R"("battlefield_id":"game-test:take-and-hold-vs-purge-the-foe-layout-1-deployment:battlefield")"), TEXT(R"("battlefield_id":"other-field")"), 2)) ||
                     !TestTrue(TEXT("Consistent local order differs from the first viewer"), RejectPublicChange(
-                        TEXT(R"("circle-2","circle-3")"), TEXT(R"("circle-3","circle-2")"), 3))) { return false; }
+                        TEXT(R"("army-alpha:guard:000001142:daemonettes:001","army-alpha:guard:000001142:daemonettes:002")"), TEXT(R"("army-alpha:guard:000001142:daemonettes:002","army-alpha:guard:000001142:daemonettes:001")"), 3))) { return false; }
                 FString Wrong = Target->Meta;
                 const FString Other = TEXT("view-request-") + FString::ChrN(64, '9');
                 if (!TestEqual(TEXT("Change only the metadata request"),

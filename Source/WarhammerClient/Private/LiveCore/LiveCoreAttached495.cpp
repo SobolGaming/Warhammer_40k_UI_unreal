@@ -536,28 +536,42 @@ struct FUnitSpec
     int32 Points;
     int32 Wounds;
     double LengthMm, WidthMm, HeightMm;
+    const TCHAR* PointsName;
+    // SHA-256 of the complete public source_metadata object in canonical
+    // Core 49.5.0 JSON, separately for the unit and its first model profile.
+    const TCHAR* UnitSources;
+    const TCHAR* FirstProfileSources;
 };
 
-constexpr FUnitSpec Leader{TEXT("000001589"), TEXT("000001589:infernal-enrapturess"), 1, 60, 3, 60, 35.5, 90};
-constexpr FUnitSpec Guard{TEXT("000001142"), TEXT("000001142:alluress"), 10, 90, 1, 25, 25, 40};
-constexpr FUnitSpec Defender{TEXT("000001148"), TEXT("000001148:belakor-epic-hero"), 1, 390, 20, 100, 100, 170};
+constexpr FUnitSpec Leader{TEXT("000001589"), TEXT("000001589:infernal-enrapturess"), 1, 60, 3, 60, 35.5, 90, TEXT("infernal-enrapturess"),
+    TEXT("27607db6237911cb571b106789f6a08e791c5cc0edf805085fb4ceb03baa7bee"),
+    TEXT("e273785c79d1bf4d7d437e37cc0d631c9e164629e390381e6e2cdb9c6fa4c832")};
+constexpr FUnitSpec Guard{TEXT("000001142"), TEXT("000001142:alluress"), 10, 90, 1, 25, 25, 40, TEXT("daemonettes"),
+    TEXT("8c51470c5b903b406110e82b6705f11de013e02cf208b0cc910d3610b6748409"),
+    TEXT("2f110237218924fe5fcf3d22c7b6f7392d43a15f604b8d62a8d75e49aba53ec8")};
+constexpr FUnitSpec Defender{TEXT("000001148"), TEXT("000001148:belakor-epic-hero"), 1, 390, 20, 100, 100, 170, TEXT("belakor"),
+    TEXT("6bdf275fb47716718fe86299ee9dc812a1907298a3d87bd5dc82a712538471e4"),
+    TEXT("8d33d402700ea21aacbfe046d454618f1f128a836609ea37cd45a93d5b032a52")};
 constexpr auto GuardProfile = TEXT("000001142:daemonettes");
+constexpr auto GuardSources = TEXT("a57f550af84ef9f9ebde43c57c9a7a4190e7f6c7335fcfa968f3570324608816");
 
 bool Roster(const FObject& Row, bool bAttacker, FString& Army)
 {
     const auto Detachment = Child(Row, TEXT("detachment_selection"));
     const auto Warlord = Child(Row, TEXT("warlord_selection"));
-    return Source(Row) && Rules(Row, CatalogVersion) && Id(Row, TEXT("army_id"), Army) &&
+    return Size(Row, 16) && Source(Row) && Rules(Row, CatalogVersion) && Id(Row, TEXT("army_id"), Army) &&
         Is(Row, TEXT("player_id"), bAttacker ? PlayerA : PlayerB) &&
         Is(Row, TEXT("force_disposition_id"), bAttacker ? TEXT("take-and-hold") : TEXT("purge-the-foe")) &&
         Is(Row, TEXT("battle_size"), TEXT("strike_force")) &&
         Is(Row, TEXT("points_source_package_id"), TEXT("gw-11e-mfm-2026-12")) &&
         Items(Row, TEXT("enhancement_assignments"), 0) && Items(Row, TEXT("enhancement_point_values"), 0) &&
         Items(Row, TEXT("dedicated_transport_manifests"), 0) && Items(Row, TEXT("attachment_declarations"), bAttacker ? 1 : 0) &&
-        Is(Detachment, TEXT("faction_id"), TEXT("chaos-daemons")) &&
+        Size(Detachment, 4) && Is(Detachment, TEXT("faction_id"), TEXT("chaos-daemons")) &&
         Items(Detachment, TEXT("enhancement_ids"), 0) && Items(Detachment, TEXT("stratagem_ids"), 0) &&
         (bAttacker ? Strings(Detachment, TEXT("detachment_ids"), {TEXT("daemonic-incursion")}) :
             Strings(Detachment, TEXT("detachment_ids"), {TEXT("cavalcade-of-chaos"), TEXT("shadow-legion")})) &&
+        Size(Warlord, 4) && Is(Warlord, TEXT("source_id"), bAttacker ?
+            TEXT("player-army-list:monster-mash:warlord") : TEXT("player-army-list:cavalcade-shadow-bloodthirster:warlord")) &&
         Is(Warlord, TEXT("model_profile_id"), bAttacker ? Leader.FirstProfile : Defender.FirstProfile) &&
         Integer(Warlord, TEXT("model_index"), 1);
 }
@@ -583,10 +597,13 @@ bool SelectionMatches(const FObject& Row, const FString& Army, const FString& Se
     const int32 Units = Is(Row, TEXT("player_id"), PlayerA) ? 2 : 1;
     const auto Selected = BySelection(Row, TEXT("unit_selections"), Units, Selection);
     const auto Price = BySelection(Row, TEXT("unit_points"), Units, Selection);
+    const FString PriceSheet = FString(TEXT("gw-11e-mfm-2026-12:faction:chaos-daemons:unit:units-")) + Spec.PointsName;
+    const FString PriceLine = PriceSheet + TEXT(":cost:your-unit-costs");
     const auto* Profiles = Items(Selected, TEXT("model_profile_selections"), Spec.Count == 1 ? 1 : 2);
-    return Profiles && Is(Selected, TEXT("datasheet_id"), Spec.Sheet) &&
+    return Profiles && Size(Selected, 5) && Is(Selected, TEXT("datasheet_id"), Spec.Sheet) &&
         Items(Selected, TEXT("mustering_option_selections"), 0) && Items(Selected, TEXT("wargear_selections"), 0) &&
-        Integer(Price, TEXT("points"), Spec.Points) &&
+        Size(Price, 3) && Integer(Price, TEXT("points"), Spec.Points) &&
+        Is(Price, TEXT("source_id"), PriceSheet + TEXT(";") + PriceLine + TEXT(";") + PriceLine + TEXT(":1")) &&
         Is(AsObject((*Profiles)[0]), TEXT("model_profile_id"), Spec.FirstProfile) &&
         Integer(AsObject((*Profiles)[0]), TEXT("model_count"), 1) &&
         (Spec.Count == 1 || (Is(AsObject((*Profiles)[1]), TEXT("model_profile_id"), GuardProfile) &&
@@ -637,10 +654,14 @@ bool Geometry(const FObject& Model, const FObject& Card, const FUnitSpec& Spec, 
         Null(Base, TEXT("length_mm")) && Null(Base, TEXT("width_mm"));
 }
 
-bool VisibleCard(const FObject& Card, const FString& UnitId, const FUnitSpec& Spec)
+bool VisibleCard(const FObject& Card, const FString& UnitId, const FUnitSpec& Spec, const TCHAR* ExpectedSources)
 {
     const auto Redaction = Child(Card, TEXT("redaction"));
-    return Source(Child(Card, TEXT("source_metadata"))) && Is(Card, TEXT("unit_instance_id"), UnitId) &&
+    const auto Metadata = Child(Card, TEXT("source_metadata"));
+    // Equal bases do not establish which profile supplied the card. Some
+    // profiles cite catalog entries without an explicit geometry source.
+    return Size(Metadata, 3) && Source(Metadata) && Same(ProjectionHash(Metadata), ExpectedSources) &&
+        Is(Card, TEXT("unit_instance_id"), UnitId) &&
         Is(Card, TEXT("datasheet_id"), Spec.Sheet) && Is(Card, TEXT("visible_status"), TEXT("visible")) &&
         Flag(Redaction, TEXT("hidden"), false) && Null(Redaction, TEXT("reason"));
 }
@@ -682,7 +703,7 @@ struct FInventory
         const auto Owner = bPlaced ? PlayerB : PlayerA;
         const auto Unit = Child(Units, *UnitId);
         const auto* Members = Items(Unit, TEXT("model_instance_ids"), Spec.Count);
-        if (!Members || !VisibleCard(Unit, UnitId, Spec) || !Is(Unit, TEXT("owner_player_id"), Owner)) { return false; }
+        if (!Members || !VisibleCard(Unit, UnitId, Spec, Spec.UnitSources) || !Is(Unit, TEXT("owner_player_id"), Owner)) { return false; }
         for (int32 Index = 0; Index < Spec.Count; ++Index)
         {
             FString Member;
@@ -692,13 +713,18 @@ struct FInventory
             const auto Context = Child(Model, TEXT("state_context"));
             const auto Card = Child(Cards, *Member);
             const auto Profile = Index == 0 ? Spec.FirstProfile : GuardProfile;
+            // Native 49.5.0 muster numbers models from one within each
+            // profile. Check the issued bearer without replacing its ID.
+            const int32 Ordinal = Index == 0 ? 1 : Index;
+            if (!Same(Member, FString::Printf(TEXT("%s:%s:%03d"), *UnitId, Profile, Ordinal))) { return false; }
             if (!Size(Model, 9) || !Is(Model, TEXT("entity_kind"), TEXT("model")) ||
                 !Is(Model, TEXT("model_instance_id"), Member) || !Is(Model, TEXT("unit_instance_id"), UnitId) ||
                 !Is(Model, TEXT("rules_unit_instance_id"), bPlaced ? UnitId : RuleId) || !Is(Model, TEXT("owner_player_id"), Owner) ||
                 !Is(Model, TEXT("state"), bPlaced ? TEXT("placed") : TEXT("undeployed")) ||
                 !(bPlaced ? DefenderPose(Child(Model, TEXT("pose")), true) : Null(Model, TEXT("pose"))) ||
                 !Size(Context, 2) || !Null(Context, TEXT("reserve_kind")) || !Null(Context, TEXT("transport_unit_instance_id")) ||
-                !VisibleCard(Card, UnitId, Spec) || !Is(Card, TEXT("model_instance_id"), Member) ||
+                !VisibleCard(Card, UnitId, Spec, Index == 0 ? Spec.FirstProfileSources : GuardSources) ||
+                !Is(Card, TEXT("model_instance_id"), Member) ||
                 !Is(Card, TEXT("model_profile_id"), Profile) ||
                 !Integer(Card, TEXT("starting_wounds"), Spec.Wounds) || !Integer(Card, TEXT("wounds_remaining"), Spec.Wounds) ||
                 !Geometry(Model, Card, Spec, Profile)) { return false; }
@@ -776,7 +802,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     // RulesetDescriptor.warhammer_40000_eleventh_chapter_approved_2026_27().
     if (!Source(Metadata) || !Rules(Metadata, TEXT("core-v2-phase14a-ca2026-27")) || !Items(Metadata, TEXT("rules_overlay_ids"), 0) ||
         !Id(Metadata, TEXT("source_hash"), Checked.SourceHash) ||
-        !Same(Checked.SourceHash, TEXT("7026d2ec7a1b88fc4ddd6a7d0d3c1a272ab690d5574a580df347f5fa20842570")) ||
+        !Same(Checked.SourceHash, CatalogSourceHash) ||
         !Id(Metadata, TEXT("ruleset_descriptor_hash"), Checked.Ruleset) ||
         !Same(Checked.Ruleset, TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"))) { return false; }
     Out = MoveTemp(Checked);

@@ -555,7 +555,10 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& Out, FString& Error)
 }
 bool StandardCatalog495(const TSharedPtr<FJsonObject>& O)
 {
-    return IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
+    // A relabeled December source cannot enter the ordinary session path
+    // and commit its identity before we have verified a projection.
+    return !IsString(O, TEXT("source_hash"), LiveCoreAttached495::CatalogSourceHash) &&
+        IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
         IsString(O, TEXT("source_package_id"), TEXT("data-package:core-v2:phase9a-canonical:0.1.0"));
 }
 bool Build495(const TSharedPtr<FJsonObject>& O)
