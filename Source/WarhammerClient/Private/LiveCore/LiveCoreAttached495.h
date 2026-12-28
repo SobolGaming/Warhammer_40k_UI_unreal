@@ -19,7 +19,7 @@ struct FReviewedPlacement
 enum class EStage : uint8
 {
     Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow,
-    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction, DefenderOverwatch, DefenderShooting
+    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction, DefenderOverwatch, DefenderShooting, RoundTwoOrder
 };
 
 inline bool DeathWindow(EStage Stage)
@@ -60,7 +60,8 @@ struct FCheckpoint
             (Stage == EStage::DefenderMovement && Prior == EStage::AfterAbilities) ||
             (Stage == EStage::DefenderAction && Prior == EStage::DefenderMovement) ||
             (Stage == EStage::DefenderOverwatch && Prior == EStage::DefenderAction) ||
-            (Stage == EStage::DefenderShooting && Prior == EStage::DefenderOverwatch);
+            (Stage == EStage::DefenderShooting && Prior == EStage::DefenderOverwatch) ||
+            (Stage == EStage::RoundTwoOrder && Prior == EStage::DefenderShooting);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -129,6 +130,7 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedUnit> DefenderOffer;
     TSharedPtr<const FLiveCoreAttachedHold> DefenderHoldOffer;
     TSharedPtr<const FLiveCoreAttachedDecline> DefenderDeclineOffer;
+    TSharedPtr<const FLiveCoreAttachedEnd> DefenderEndOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
