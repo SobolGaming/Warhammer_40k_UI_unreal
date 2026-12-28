@@ -88,3 +88,40 @@ function Get-CoreRuntimeProfile {
         legacyProvenance = $false
     }
 }
+
+function Assert-CoreRuntimeProvenance {
+    param([Collections.IDictionary]$Record, $Profile)
+    if ($Record['status'] -cne 'INSTALLED_RUNTIME_PASS' -or $Record['coreCommit'] -cne $Profile.commit -or
+        $Record['runtimeBuildId'] -cne $Profile.build) {
+        throw 'Prepared Core runtime provenance differs.'
+    }
+    if ($Profile.version -cin @('49.4.0', '49.5.0', '49.6.0')) {
+        # Check the original JSON types before PowerShell can unwrap single-element arrays.
+        foreach ($field in 'contractVersion','coreCommit','runtimeBuildId','status','runtimeRoot','sourceRoot','pythonSha256','basePythonSha256') {
+            if ($Record[$field] -isnot [string]) { throw 'Prepared Core version or provenance type differs.' }
+        }
+        foreach ($field in 'schemaVersion','runtimeResourceCount') {
+            if ($Record[$field] -isnot [int] -and $Record[$field] -isnot [long]) {
+                throw 'Prepared Core version or provenance type differs.'
+            }
+        }
+        # The installation records the prepared source, even when launching from another clean checkout of the same commit.
+        if ($Record['schemaVersion'] -ne 1 -or $Record['contractVersion'] -cne $Profile.version -or
+            $Record['sourceRoot'] -ine $Profile.sourceRoot -or $Record['referenceUnchanged'] -isnot [bool] -or
+            $Record['pythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z' -or $Record['basePythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z') {
+            throw 'Prepared Core version or provenance type differs.'
+        }
+    }
+    if (!$Profile.legacyProvenance -and ($Record['runtimeResourceCount'] -ne $Profile.resourceCount -or
+        !$Record['referenceUnchanged'] -or $Record['runtimeRoot'] -ine $Profile.runtimeRoot)) {
+        throw 'Prepared runtime resource/path provenance differs.'
+    }
+}
+
+function ConvertFrom-CoreRuntimeProvenance {
+    param([string]$Json, $Profile)
+    $record = ConvertFrom-Json -InputObject $Json -AsHashtable -Depth 100 -NoEnumerate -ErrorAction Stop
+    if ($record -isnot [Collections.IDictionary]) { throw 'Expected a Core provenance object.' }
+    Assert-CoreRuntimeProvenance $record $Profile
+    return $record
+}

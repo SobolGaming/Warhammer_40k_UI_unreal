@@ -83,15 +83,14 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     }
     $cases++
 }
-# Run only the Managed provenance checks, with one field changed at a time.
+# Exercise the Managed reader directly without launching a host.
 $tokens = $null; $errors = $null
 $server = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/Start-CoreDevelopmentServer.ps1'), [ref]$tokens, [ref]$errors)
-$guards = @($server.FindAll({ param($node)
-    $node -is [Management.Automation.Language.IfStatementAst] -and
-        $node.Clauses[0].Item1.Extent.Text.Contains('$provenance.')
+$readers = @($server.FindAll({ param($node)
+    $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$provenance'
 }, $true))
-Assert-True ($errors.Count -eq 0 -and $guards.Count -eq 3) 'Expected the Managed runtime provenance guards'
-$checkProvenance = [scriptblock]::Create(($guards.Extent.Text -join [Environment]::NewLine))
+Assert-True ($errors.Count -eq 0 -and $readers.Count -eq 1 -and
+    $readers[0].Right.Extent.Text -ceq 'ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile') 'Expected the Managed runtime provenance reader'
 foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
     $CoreVersion = $runtimeProfile.version
     $expectedCommit = $runtimeProfile.commit
@@ -101,14 +100,38 @@ foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
         status = 'INSTALLED_RUNTIME_PASS'; contractVersion = $CoreVersion; coreCommit = $expectedCommit
         runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount
         runtimeRoot = $runtime; referenceUnchanged = $true
+        schemaVersion = 1; sourceRoot = $runtimeProfile.sourceRoot
+        pythonSha256 = 'A' * 64; basePythonSha256 = 'B' * 64
     }
     foreach ($count in @([int]$runtimeProfile.resourceCount, [long]$runtimeProfile.resourceCount)) {
         $provenance = $valid.Clone()
         $provenance.runtimeResourceCount = $count
-        & $checkProvenance
+        Assert-CoreRuntimeProvenance $provenance $runtimeProfile
+        $cases++
+    }
+    $json = ConvertTo-Json -InputObject $valid -Compress
+    $parsed = ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile
+    Assert-True ($parsed -is [Collections.IDictionary] -and $parsed.sourceRoot -ceq $runtimeProfile.sourceRoot -and
+        $parsed.pythonSha256 -ceq $valid.pythonSha256 -and $parsed.basePythonSha256 -ceq $valid.basePythonSha256) "Invalid parsed profile for $CoreVersion"
+    $cases++
+    foreach ($invalid in @("[$json]", '[]', 'null', '1')) {
+        $failure = $null
+        try { $null = ConvertFrom-CoreRuntimeProvenance $invalid $runtimeProfile } catch { $failure = $_ }
+        Assert-True ($failure -and $failure.Exception.Message -ceq 'Expected a Core provenance object.') "Expected a JSON object for $CoreVersion"
+        $cases++
+    }
+    foreach ($field in 'sourceRoot','schemaVersion','pythonSha256','basePythonSha256') {
+        $missing = $valid.Clone()
+        $missing.Remove($field)
+        $failure = $null
+        try { $null = ConvertFrom-CoreRuntimeProvenance (ConvertTo-Json -InputObject $missing -Compress) $runtimeProfile } catch { $failure = $_ }
+        Assert-True ($failure -and $failure.Exception.Message -ceq 'Prepared Core version or provenance type differs.') "Missing $field for $CoreVersion"
         $cases++
     }
     $badValues = @(
+        @{ schemaVersion = 2; pythonSha256 = 'ABCDE'; basePythonSha256 = 'Z' * 64 }
+        @{ schemaVersion = '1'; runtimeResourceCount = [double]$runtimeProfile.resourceCount }
+        @{ schemaVersion = @(1); sourceRoot = @($valid.sourceRoot); pythonSha256 = @($valid.pythonSha256); basePythonSha256 = @($valid.basePythonSha256) }
         @{ status = 'PREPARATION_FAILED'; referenceUnchanged = $false }
         @{
             status = @($valid.status); contractVersion = @($CoreVersion); coreCommit = @($expectedCommit)
@@ -119,7 +142,7 @@ foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
             if ($other.version -ceq $CoreVersion) { continue }
             @{
                 contractVersion = $other.version; coreCommit = $other.commit; runtimeBuildId = $other.build
-                runtimeResourceCount = $other.resourceCount; runtimeRoot = $other.runtimeRoot
+                runtimeResourceCount = $other.resourceCount; runtimeRoot = $other.runtimeRoot; sourceRoot = $other.sourceRoot
             }
         }
     )
@@ -128,7 +151,7 @@ foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
             $provenance = $valid.Clone()
             $provenance[$field] = $bad[$field]
             $failure = $null
-            try { & $checkProvenance } catch { $failure = $_ }
+            try { $null = ConvertFrom-CoreRuntimeProvenance (ConvertTo-Json -InputObject $provenance -Compress) $runtimeProfile } catch { $failure = $_ }
             Assert-True ($failure -and $failure.Exception.Message -cin @(
                 'Prepared Core runtime provenance differs.', 'Prepared Core version or provenance type differs.',
                 'Prepared runtime resource/path provenance differs.'

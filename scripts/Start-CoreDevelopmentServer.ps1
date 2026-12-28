@@ -254,16 +254,8 @@ try {
     $runtime = $runtimeProfile.runtimeRoot
     Assert-PlainPath $runtime
     $python = Join-Path $runtime 'Scripts/python.exe'
-    $provenance = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw | ConvertFrom-Json -AsHashtable -Depth 100
-    if ($provenance.status -cne 'INSTALLED_RUNTIME_PASS' -or $provenance.coreCommit -cne $expectedCommit -or $provenance.runtimeBuildId -cne $expectedBuild) { throw 'Prepared Core runtime provenance differs.' }
-    # Reject JSON arrays, numeric strings and truthy "false" on every opt-in profile.
-    if ($CoreVersion -cin @('49.4.0', '49.5.0', '49.6.0') -and (
-        $provenance.contractVersion -isnot [string] -or $provenance.contractVersion -cne $CoreVersion -or
-        $provenance.coreCommit -isnot [string] -or $provenance.runtimeBuildId -isnot [string] -or
-        $provenance.status -isnot [string] -or $provenance.runtimeRoot -isnot [string] -or
-        $provenance.referenceUnchanged -isnot [bool] -or
-        ($provenance.runtimeResourceCount -isnot [int] -and $provenance.runtimeResourceCount -isnot [long])
-    )) { throw 'Prepared Core version or provenance type differs.' }
+    $json = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw
+    $provenance = ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile
     $expectedPythonHash = if ($runtimeProfile.legacyProvenance) { '8E0C2B85DAD09707B0DC6A9561F8E7AF0C303A59F9C00A6C0FE6E5829B48018E' } else { $provenance.pythonSha256 }
     if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $config = [IO.File]::ReadAllText((Join-Path $runtime 'pyvenv.cfg'))
@@ -272,7 +264,6 @@ try {
     $basePython = Join-Path ($baseHome.Groups[1].Value.Trim()) 'python.exe'
     $expectedBaseHash = if ($runtimeProfile.legacyProvenance) { '5556F2048A17B14693FFADEB25DC0ADD537933873CEE2CA623CF981CA65A6168' } else { $provenance.basePythonSha256 }
     if ((Get-FileHash -LiteralPath $basePython -Algorithm SHA256).Hash -cne $expectedBaseHash) { throw 'Prepared runtime base interpreter changed.' }
-    if (!$runtimeProfile.legacyProvenance -and ($provenance.runtimeResourceCount -ne $runtimeProfile.resourceCount -or !$provenance.referenceUnchanged -or $provenance.runtimeRoot -ine $runtime)) { throw 'Prepared runtime resource/path provenance differs.' }
     # Availability probe only; Core #589 still limits late Windows co-bind exclusivity.
     $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
     try { $probe.Server.ExclusiveAddressUse = $true; $probe.Start() } finally { $probe.Stop() }
