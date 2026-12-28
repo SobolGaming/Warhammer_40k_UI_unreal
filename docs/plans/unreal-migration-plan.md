@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 908, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 909, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-WARP495-V2 — Handoff after Shadow Lord.** [Repeat with a fresh game](../development/p5-attached-warp-495.md#open-the-two-test-games). Open as B. Choose Shadow Form first and Shadow Lord, then follow the same free path. Hand off before declining Warp Surge. Verify B cannot submit it. Return to A, decline once and check B’s read-only Binding Shadow, unchanged points, privacy, both histories and shutdown.
 
 Windows x64 with two Fixed players on the 49.5.0 December layout 1 preview. Paid Warp Surge, answering Binding Shadow, the paid Draught limitation, other rosters, midgame reopening and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `eef5690`](evidence/2026-12-28-p5attachedwarp495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,151 draft checks passed. These covered 1,960 history cases, 147 other Python checks, 41 focused Editor tests and three fresh Editor games. The pinned setup check confirmed the roster. Both free paths reached B’s Binding Shadow offer at the end of Fight. Each server recorded creation and eighteen further successful requests. The paid Draught path stopped at Normal Shooting after creation and sixteen successful requests. Both histories agreed in every game and the hosts stopped normally. On the earlier build `3437fe7`, MSVC repeated warning C4701 in the existing world proof code. Both reviews passed on that version. The revised candidate adds a synthetic HTTP 422 test to verify that a refusal stays visible and prevents a second submission. The focused build on the revised source emitted no compiler warnings.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-NORMAL495 — Confirm Normal Shooting after declining Draught of Terror
 

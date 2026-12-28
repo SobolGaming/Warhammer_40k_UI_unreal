@@ -1,0 +1,144 @@
+{
+  "source": "eef5690f660270e81e52f6c8039c5ec0938c3667",
+  "criteria": "b9e3e1e4503078fb0620cdad767bb18373e2c649",
+  "parent": "7176a11dfb054e1302f691d99150eadd0e7a9975",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "1b37a43fd88da55daaaa44054397fa9682bf24925b6870734ae5d53ffd686800",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "f407fd50c4d9a9f20fd5809de4219e8d8576fab46bbded5888fcd8b577d5dad0",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedCommanderWreathedPassWarp495",
+      "result": "PASS",
+      "reportSHA256": "f3b9b40d20988568eab6b2d4d07e09712aca814ef8d115f6ab251b7b40f53b6e",
+      "hostSHA256": "cdec997de657ea35ec97b05ead8a521051f3463c3b3c66929d16d3b61fe116da",
+      "hostStop": "Normal",
+      "successHTTP200": 18,
+      "expectedHTTP422": 0,
+      "observations": "AttachedWarp495 PASS posts=10 http=200 models=12 units=3 views=2 cp=1,2 first=Commander form=0 choice=pass binding_b=unanswered"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedShadowLordPassWarp495",
+      "result": "PASS",
+      "reportSHA256": "69484897243ab76ffbb48a8912ad161c1c804cb0421d888f994c45026c3e452f",
+      "hostSHA256": "0852701aa678ed9cd1a493394c75152b26485346d5a501ea1507b06d8f24ed83",
+      "hostStop": "Normal",
+      "successHTTP200": 18,
+      "expectedHTTP422": 0,
+      "observations": "AttachedWarp495 PASS posts=10 http=200 models=12 units=3 views=2 cp=1,2 first=Shadow form=2 choice=pass binding_b=unanswered"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedShadowLordUseShooter495",
+      "result": "PASS",
+      "reportSHA256": "70744403c339b6db0e05f92981e7998cf94b992685eb867d85ab5577953fc90b",
+      "hostSHA256": "8f43f28ca5b666babf864f135379575e333479afaaf02fcc190a72e2b7024173",
+      "hostStop": "Normal",
+      "successHTTP200": 16,
+      "expectedHTTP422": 0,
+      "observations": "AttachedShooter495 PASS posts=8 http=200 models=12 units=3 views=2 cp=0,2 first=Shadow form=2 choice=use type_a=unanswered"
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "63f8cd22598bd28fbb6209c902cf1795a8f2cb3e997405db80a9cfe0416ed6b6",
+    "reportSHA256": "bc85127789d3abc8599ffa182e6434d25a5f6e321ff3cabe5ae6c071041ca0c6",
+    "passed": 41,
+    "tests": [
+      "Warhammer.LiveCore.Camera.DeploymentGroundRoundTrip",
+      "Warhammer.LiveCore.Unit.Attached495.Action",
+      "Warhammer.LiveCore.Unit.Attached495.BindingShadow",
+      "Warhammer.LiveCore.Unit.Attached495.Checkpoint",
+      "Warhammer.LiveCore.Unit.Attached495.DeclineCommand",
+      "Warhammer.LiveCore.Unit.Attached495.Deployment",
+      "Warhammer.LiveCore.Unit.Attached495.DraughtCommand",
+      "Warhammer.LiveCore.Unit.Attached495.FailedHandoffRetry",
+      "Warhammer.LiveCore.Unit.Attached495.Form",
+      "Warhammer.LiveCore.Unit.Attached495.FormCommand",
+      "Warhammer.LiveCore.Unit.Attached495.HoldCommand",
+      "Warhammer.LiveCore.Unit.Attached495.Movement",
+      "Warhammer.LiveCore.Unit.Attached495.Order",
+      "Warhammer.LiveCore.Unit.Attached495.Overwatch",
+      "Warhammer.LiveCore.Unit.Attached495.Placed",
+      "Warhammer.LiveCore.Unit.Attached495.Prompt",
+      "Warhammer.LiveCore.Unit.Attached495.ReviewAndReceipt",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingType",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingUnit",
+      "Warhammer.LiveCore.Unit.Attached495.ShootingWindow",
+      "Warhammer.LiveCore.Unit.Attached495.UnitCommand",
+      "Warhammer.LiveCore.Unit.Attached495.Viewers",
+      "Warhammer.LiveCore.Unit.Attached495.WarpSurge",
+      "Warhammer.LiveCore.Unit.Deployment.AttachedDraft495",
+      "Warhammer.LiveCore.Unit.Deployment.CompleteGroup",
+      "Warhammer.LiveCore.Unit.Deployment.ConfirmAndReconcile",
+      "Warhammer.LiveCore.Unit.Deployment.DecimalInput",
+      "Warhammer.LiveCore.Unit.Deployment.DraftLifetime",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalOffer",
+      "Warhammer.LiveCore.Unit.Deployment.GroundMiss",
+      "Warhammer.LiveCore.Unit.Deployment.GroundRay",
+      "Warhammer.LiveCore.Unit.Deployment.GroupEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.GroupOffer",
+      "Warhammer.LiveCore.Unit.Deployment.KeepAmbiguityLocked",
+      "Warhammer.LiveCore.Unit.Deployment.OneShotPick",
+      "Warhammer.LiveCore.Unit.Deployment.PickCurrentOffer",
+      "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularOffer",
+      "Warhammer.LiveCore.Unit.Hud.ActionScroll"
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 1960,
+    "logSHA256": "f3a4f739e39734c21c91dd8171e493847616bd9a9d4f47e357f198c4112b1298"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "25d36cfaa2151bba5cc7280070c2bc17631a6505811e7dc2c4788680908ce843"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "1a5d53b7a3197f59871509e871ee08f962de8345fac774ef0934c7dc18ce625a"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "9f077c71a8d29484775ddc4292b289a3e4009836c74cae9c786f4e650aa744b3"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "52491f819a5ee728481b0af5378b6f01ee7dd0b17d695327babd61f2b4551b79"
+    }
+  },
+  "passed": 2151,
+  "offlineRoster": {
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326",
+    "helper": "2dba5b25f2fa2fc8ea3793e80db00677047d6749f5bb612a750118724d928398",
+    "result": "PASS"
+  },
+  "previousReview": {
+    "source": "3437fe7203a133c025c38ae862c01cd75db92427",
+    "reports": {
+      "code": "3aa19272a851f656b696b9bf701d8e381e54e31a1c68a6c9a2a21460e7b7e34e",
+      "req": "4f7c0c1316c8cde0875cc66ff4f29076f0cd54e69de5d76185799760752a4740"
+    },
+    "result": "PASS",
+    "change": "Added a synthetic bound HTTP 422 rejection test for the unchanged Charge request.",
+    "buildSHA256": "cbe2a178fea32a8ee035f69d9d03086c5aaea9ab6aa6abcb5d888d64e791938e",
+    "compilerWarnings": [
+      "C4701",
+      "C4701"
+    ]
+  },
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}
