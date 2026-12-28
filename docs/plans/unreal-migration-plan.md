@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 925, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 926, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-OPENING-GUIDE495 — Guide both players through missions and reserves in a new game
+
+This draft depends on [PR #267](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/267) at `7d6e72515bdefc832ae3980ec6cadc9c0c350ed1`. Branch `codex/p6-opening-guide-495` starts there. Merge the parent first and check this branch against main before acceptance.
+
+Players can create a standard 49.5.0 game and end up at a read-only deployment by completing the first reserve offer immediately. Help them find [a route that reaches the result](../development/p5-fixed-result-495.md) from Action. Preserve the [other choices](../development/p2-formations-495.md). Recommendations describe client coverage. They never decide legality or select a button.
+
+### Implementation
+
+- [ ] On each player’s own current secondary mission offer, suggest Fixed / Assassination and Bring It Down to both players as a first game. Keep the warning that submission locks in the choice. Never disclose which missions the other player took.
+- [ ] On A’s current reserve offer explain how to keep deployment interactive. Reserve just the vehicle using Declare Strategic Reserves. With the positive reserve total and only Complete and Deep Strike left, recommend Complete Reserve Declarations and passing to B. Keep costs and labels tied to the actual rows.
+- [ ] Keep stale, unavailable, hidden or mismatched offers free of route recommendations. Keep the same available commands and order, exact viewer and option bindings, refresh and handoff protections, earlier profiles and both mission paths.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, fresh Core setup and gameplay controls, Resources, Managed and Attach 49.5.0, Managed 49.4.0 and default Managed 49.3.0.
+- [ ] **P6-OPENING-GUIDE495-V1 — Follow the suggestion.** [Create and play](../development/p6-opening-guide-495.md#open-the-two-test-games) with the suggested pair on both sides. Check both mission prompts and the two reserve prompts through Refresh and handoffs. Only the vehicle goes into reserve. Verify B can choose the Scouts at deployment and leave the choice unanswered.
+- [ ] **P6-OPENING-GUIDE495-V2 — Take a different route.** [Create a fresh game](../development/p6-opening-guide-495.md#open-the-two-test-games) with Tactical A and Fixed Bring It Down and Cleanse for B. Complete without reserving a unit. Verify the read-only deployment in both views, privacy, the submission count, continued host health and clean shutdown.
+
+Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This change adds no deployment formations, automatic choices, private opponent data or new Core rules. Native Linux remains untested.
 
 ## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
 
