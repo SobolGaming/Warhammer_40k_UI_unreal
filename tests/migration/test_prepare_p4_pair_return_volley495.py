@@ -283,9 +283,7 @@ class PairReturnVolley495(unittest.TestCase):
     def stage(self, deep=False, specs=DEFAULT, opening=None, **kwargs):
         if opening is None:
             opening = end.volley(0) if len(specs) == 5 else end.last.DEFAULT
-        self.pages = {v: deepcopy(pages(v, deep, specs, opening, **kwargs)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, opening, **kwargs)
 
     def advance(self):
         self.index += 1
@@ -307,7 +305,7 @@ class PairReturnVolley495(unittest.TestCase):
             for specs in ((EMPTY, PASS), (LOSS, PASS, INJURY), (INJURY, INJURY, EMPTY), DEFAULT, (EMPTY,) * 5):
                 with self.subTest(deep=deep, count=len(specs)):
                     self.stage(deep, specs)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertEqual((self.saved, self.pages), before)
                     self.assertEqual((stop["kind"], stop["actor"], stop["owner"], stop["battle_round"], stop["cp"]),
@@ -557,7 +555,7 @@ class PairReturnVolley495(unittest.TestCase):
     def test_compatible_individual_histories_must_agree_on_rolls(self):
         self.stage()
         alternate = (INJURY, HANDOFF, (PASS[0], (5, 6), PASS[2]), LOSS)
-        self.pages[B] = deepcopy(pages(B, False, alternate, end.last.DEFAULT))
+        self.pages[B] = loop.clone_history(pages(B, False, alternate, end.last.DEFAULT))
         with self.assertRaisesRegex(SystemExit, "players disagree"):
             self.verify()
         self.assertEqual(self.index, 17)

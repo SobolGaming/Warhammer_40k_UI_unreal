@@ -2,13 +2,14 @@
 
 import io
 import json
+import marshal
 import os
 import runpy
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -27,24 +28,46 @@ LOSS = (WOUND, WOUND), (1, 2), (False, False)
 HANDOFF = (WOUND, CRITICAL), (5, 2), (False, True)
 
 
+def clone_history(history):
+    """Copy nested synthetic pages, including tuples and shared references."""
+    # Only round-trip our own in-memory data. Never read serialized input.
+    return marshal.loads(marshal.dumps(history))
+
+
+def stage_history(case, build, *args, **kwargs):
+    """Keep the cached pages private even when a test mutates nested event data."""
+    case.pages = {v: clone_history(build(v, *args, **kwargs)) for v in (A, B)}
+    case.index = 0
+    case.calls.clear()
+
+
+@cache
+def roster_template(viewer, deep):
+    cards = prior.prefix(viewer, deep, (MISS, MISS), ())[1]["projection"]
+    return {key: cards[key] for key in ("model_display_by_id", "unit_display_by_id", "public_army_rosters")}
+
+
 def opening(viewer, deep):
     page = declare.replies(viewer, deep)
-    cards = prior.prefix(viewer, deep, (MISS, MISS), ())[1]["projection"]
-    for key in ("model_display_by_id", "unit_display_by_id", "public_army_rosters"):
-        page[1]["projection"][key] = cards[key]
+    page[1]["projection"].update(deepcopy(roster_template(viewer, deep)))
     return page
 
 
-def batch(viewer, deep, pool, attacks, faces, issued, revision, number, alive, injured, allocated):
-    # Keep the earlier fixture's public roll and window shapes. Give this
-    # page new aliases and boundaries, preserving the single catalog alias.
+@lru_cache(maxsize=16)
+def roll_template(viewer, deep, pool, attacks, faces):
+    # Cache only the roll events, before the game-specific aliases, sequence
+    # numbers, and surviving model inventory are bound to fresh containers.
     group = prior.saves.wounds.hits.group
     original = group.replies
     with patch.object(group, "replies", side_effect=lambda *a, **k: original(*a, **dict(k, pool=pool))):
         history = prior.prefix(viewer, deep, attacks, faces)[2]["events"]
     start = next(i for i, event in enumerate(history) if event["event_type"] == "decision_recorded"
                  and event["payload"]["result"]["decision_type"] == probe.GROUP)
-    events = history[start:-1 if faces else -2]
+    return history[start:-1 if faces else -2]
+
+
+def batch(viewer, deep, pool, attacks, faces, issued, revision, number, alive, injured, allocated):
+    events = roll_template(viewer, deep, pool, attacks, faces)
     use, = [o for o in events[3]["payload"]["options"] if o["option_id"] != probe.DECLINE]
     catalog = use["payload"]["catalog_record"]["record_id"]
     offset = revision + 1 - events[0]["sequence_number"]
@@ -94,7 +117,9 @@ def allocation_order(alive, chosen, deep):
 
 
 def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_choice):
-    meta, data, delta = deepcopy(previous)
+    # The previous page's events are replaced in full below.
+    meta, data = deepcopy(previous[:2])
+    delta = previous[2].copy()
     view = data["projection"]
     pending = view["pending_decision"]
     cards = view["model_display_by_id"]
@@ -154,8 +179,9 @@ def rifle(previous, viewer, deep, number, spec, allocated, wrong_group, wrong_ch
         source = meta, data, dict(delta, events=[window, wound, dict(event_type="decision_requested", payload=asked)])
         with patch.dict(first.BASE, {viewer: first.BASE[viewer] + number * 10000 + n * 2000}):
             single = (MISS, WOUND) if index else (WOUND, MISS)
-            tail = prior.tail(viewer, source, deep, single, (face,), (passed[n],), MODELS.index(model))
-        events.extend(tail[2]["events"][int(bool(forced)):-2])
+            tail = prior.tail(viewer, source, deep, single, (face,), (passed[n],), MODELS.index(model),
+                              damage_only=True)
+        events.extend(tail[2]["events"][int(bool(forced)):])
         if not chosen and events[-1]["event_type"] == "primary_battlefield_departure_recorded":
             departure.append(events.pop())
         after = tail[1]["projection"]
@@ -234,9 +260,7 @@ class PairScoutLoop495(unittest.TestCase):
         self.saved = probe.prepare(pair=True, in_range=True)
 
     def stage(self, deep=False, specs=(INJURY, HANDOFF, PASS), **kwargs):
-        self.pages = {p: deepcopy(pages(p, deep, specs, **kwargs)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        stage_history(self, pages, deep, specs, **kwargs)
 
     def get(self, viewer, path):
         if hasattr(self, "pages"):
@@ -268,7 +292,12 @@ class PairScoutLoop495(unittest.TestCase):
             for specs in ((EMPTY,) * 3, (PASS,) * 3, (LOSS,) * 3, (INJURY, HANDOFF, PASS)):
                 with self.subTest(deep=deep, specs=specs):
                     self.stage(deep, specs)
-                    old = deepcopy((self.saved, self.pages))
+                    event = self.pages[A][0][2]["events"][0]
+                    old, copied = clone_history(((self.saved, self.pages), event))
+                    # Keep shared references within the snapshot, but isolate
+                    # the payload from mutations made by the verifier.
+                    self.assertIs(copied, old[1][A][0][2]["events"][0])
+                    self.assertIsNot(copied["payload"], event["payload"])
                     shots = self.verify(mode)
                     self.assertEqual(old, (self.saved, self.pages))
                     self.assertEqual([s["pool"] for s in shots], [1, 3, 0] if deep else [3, 1, 4])

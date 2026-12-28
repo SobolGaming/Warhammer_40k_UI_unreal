@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c24266325cd9acb0a0f1fc1a5eaa508a04621711",
+  "criteria": "38fd18adf708474ee7bb1fe0e5b830ba4ea146b3",
+  "runtimeSource": "3e2c2a5d9689788fccd131bd89cc39deb1085d34",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1025009926,
+    "executableSha256": "d2e23d284b670f268b9cfb3f792911e79913f552d40b1bd59090b0e59bfd6ea0",
+    "inventory": {
+      "privatePath": ".local/development/p5attacheddraught495-outside-copy.json",
+      "sha256": "5002806bb3a3a9d08be3a214b6be839e5ed0206db588758e60d8ba54d66d8afd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5attacheddraught495-package-result.json",
+      "sha256": "1050c693e3b735d20c7adca9d9f9df02c173493d74b771cb7d667aa8167e41da"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "D2E23D284B670F268B9CFB3F792911E79913F552D40B1BD59090B0E59BFD6EA0",
+    "installation": {
+      "privatePath": ".local/development/p5attacheddraught495-current-3e2c2a5.json",
+      "sha256": "eb7206352db37340fce8226cbbfec3fce19b2ae6e317df742ccb36ebec6ae771"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3474458824696f56e02a8a8572c81bdd9702c7dc",
+  "captures": {
+    "count": 249,
+    "index": {
+      "privatePath": ".local/development/p5attacheddraught495-visible-captures/index.json",
+      "sha256": "1c2ea422ceec5d8ab7ab99ddb63222dd74172d889a3734ee2475397632b038e9"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1420,
+      844
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 15,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attacheddraught495-separate-one/verify.json",
+      "sha256": "72f5930006f62ceccee6216055f13635940d2c5bb12840e5e716153e40196166"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attacheddraught495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T130750Z-856915e2e4d045a7a417127c3d7bbdeb/stderr.log",
+      "sha256": "f17403e14fae5ebc2ee82b1f0575cb193aa0aaa8b3e63bb1ace14f4e4b196d90"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attacheddraught495-visible-20261228T130932Z-013eb4ab1b9542bca33bb27b4ab2ddcb/result.json",
+      "sha256": "ef01c89f6b2ec8275fea3824c2d1dd5bba8fb439237dde15a77fe5913dfb12e8"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T130750Z-856915e2e4d045a7a417127c3d7bbdeb/receipt.json",
+      "sha256": "3159e689f7725443c22ba7f303fc5e759632b1be5788a549c5f73556988d4fe1"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attacheddraught495-visible-20261228T130932Z-013eb4ab1b9542bca33bb27b4ab2ddcb/native.log",
+      "sha256": "aa165580a2b7a42adaed074d7bbd0c2ae6ffacc79c97ffdf63ead81b1473cd9f"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T13:09:32.4262632Z",
+      "finishedUtc": "2026-12-28T13:19:32.4767431Z",
+      "gameLifetimeSeconds": 597.760355,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 15,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attacheddraught495-separate-two/verify.json",
+      "sha256": "b7bb247745a94a56c10ce2552dddcc96716538bbacd32700e17f30af2e722c71"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attacheddraught495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T131958Z-1001d2910a1e417d915e8a7c1db9259c/stderr.log",
+      "sha256": "f46c897366ce47b617ea0408dc68246ea4ceb3079e958ebfa70fdc75508c2be7"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attacheddraught495-visible-20261228T132139Z-aaaaa92aa9d64245bc3b69748ffd8cf8/result.json",
+      "sha256": "b2d328d80e70b4f1a63ad09d1fb82eabe00c82626c422ff9f7ff68a1dab3397c"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T131958Z-1001d2910a1e417d915e8a7c1db9259c/receipt.json",
+      "sha256": "98d13002c73bd1c3fe9c9ef79401ddefcd43620a830481917def614e8acd3111"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attacheddraught495-visible-20261228T132139Z-aaaaa92aa9d64245bc3b69748ffd8cf8/native.log",
+      "sha256": "8e4c8a0cc42e892cd8c0986dc22a20b7cc436ecc483d499cd5c04e7b56fc2627"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T13:21:39.2077797Z",
+      "finishedUtc": "2026-12-28T13:33:18.1085272Z",
+      "gameLifetimeSeconds": 696.5533645,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": "tests/migration/prepare_attached495.py",
+    "sha256": "4b9189bf9b0e296780485b509d354c50d7c4ac0ff107de3bb268443d15dd0e8d"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-ATTACHED-DRAUGHT495-V1": "In V1 Refresh discarded a partial placement after Review required the missing Y value. Edit retained all eleven poses. A confirmed once and inspected the Leader, Bodyguard and defender. B chose Strategic Commander and Wreathed in Shadows. A selected the group and kept it stationary. B declined Fire Overwatch. Only A saw the two Draught of Terror choices and a single free decline returned HTTP 200. Refresh and both handoffs preserved the read-only Shooting decision at A revision 102 and B revision 101 with A at 1 CP, B at 2 CP, zero VP each and all twelve poses unchanged.",
+  "P5-ATTACHED-DRAUGHT495-V2": "In V2 B opened first. A picked one position on the board and Review blocked the incomplete draft. Handoff hid the draft from B and cleared the fields for A. A confirmed all eleven placements together after checking the preview, then inspected all three units. B chose Shadow Form first and Shadow Lord. Only A could select the unit and keep it stationary. Only B could decline Fire Overwatch. Only A could use Draught of Terror. A single use returned HTTP 200. Both views showed the 1 CP spend and read-only Shooting decision after Refresh and handoffs at A revision 106 and B revision 105. A had 0 CP and B had 2 CP with zero VP each and all twelve models unchanged. Neither view exposed the other player’s command receipt.",
+  "limits": "Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Choosing a shooter, completing Shooting, other armies, reopening midgame and native Linux remain open."
+}

@@ -32,7 +32,7 @@ def mirrored_batch(history, viewer, deep, spec, wrong_choice):
     # independently ordered allocation menus. Bind B's actual issued copy,
     # both original hits and the precise window at the previous checkpoint.
     other = B if viewer == A else A
-    template = loop.rifle(loop.opening(other, deep), other, deep, 1, spec, False, None, wrong_choice)[2]["events"]
+    template = loop.pages(other, deep, (spec,), wrong_choice=wrong_choice)[1][2]["events"]
     current = history[14][2]["events"]
     old = template[0]["payload"]["result"]
     selected = current[0]["payload"]["result"]
@@ -213,7 +213,7 @@ class PairReturnRifle495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, eligible=eligible, replace=replace):
                     self.stage(deep, eligible=eligible, specs=specs, replace=replace)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertEqual((stop["kind"], stop["actor"], stop["survivors"], stop["scout_assignments"],
                                       stop["cp"], stop["a_survivors"]), (kind, B, count, len(eligible), 2, 4))

@@ -6,6 +6,8 @@
 #include "LiveCore/LiveCoreAttached495.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/AutomationTest.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 namespace LiveCoreAttached495Test
 {
@@ -256,8 +258,11 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
         !Documents(true, EStage::Order, BMeta, BBoard))
     { AddError(TEXT("Missing synthetic deployment or sequencing documents.")); return false; }
 
-    for (const auto First : {EFirst::Commander, EFirst::Shadow})
+    enum class ECase { Commander, Shadow, Uncommitted, Bare, WrongKind, WrongViewer, StaleCursor, Oversize, Applied };
+    for (const auto Trial : {ECase::Commander, ECase::Shadow, ECase::Uncommitted, ECase::Bare,
+        ECase::WrongKind, ECase::WrongViewer, ECase::StaleCursor, ECase::Oversize, ECase::Applied})
     {
+        const auto First = Trial == ECase::Commander ? EFirst::Commander : EFirst::Shadow;
         FString AResult, AForm, BResult, BForm;
         if (!Documents(false, EStage::Form, AResult, AForm, First) || !Documents(true, EStage::Form, BResult, BForm, First))
         { AddError(TEXT("Missing synthetic form documents.")); return false; }
@@ -276,14 +281,14 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
             }
             else { TestTrue(TEXT("Read only"), Verb == TEXT("GET")); }
         };
-        const auto Reply = [&](const FString& Text)
+        const auto Reply = [&](const FString& Text, int32 Status = 200)
         {
             if (!State.bBusy || !Client->BlockedReplyForTests.GetValue())
             { AddError(TEXT("Missing request to answer.")); return false; }
             auto Callback = MoveTemp(Client->BlockedReplyForTests.GetValue());
             Client->State.bBusy = false;
-            Client->State.LastHttpStatus = 200;
-            Callback(200, Text);
+            Client->State.LastHttpStatus = Status;
+            Callback(Status, Text);
             return true;
         };
         const auto Handoff = [&](const FString& Meta, const FString& View)
@@ -372,6 +377,89 @@ bool FLiveCoreAttached495OrderTest::RunTest(const FString&)
             Submission->GetStringField(TEXT("submission_kind")) == TEXT("finite_option") &&
             Submission->GetStringField(TEXT("option_id")).Equals(Issued, ESearchCase::CaseSensitive));
         const FString Success = Receipt(Id, BMeta, BResult, true);
+        if (Trial != ECase::Commander && Trial != ECase::Shadow)
+        {
+            const bool bUnsupported = Trial == ECase::Bare || Trial == ECase::Applied;
+            const FString Code = bUnsupported ? TEXT("rule_path_unsupported") : TEXT("proposal_invalid");
+            TSharedPtr<FJsonObject> Recorded;
+            if (!Warhammer::Migration::E01::ParseObject(BResult, Recorded, Error)) { return false; }
+            const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
+            Status->SetStringField(TEXT("status_kind"), bUnsupported ? TEXT("unsupported") : TEXT("invalid"));
+            Status->SetStringField(TEXT("message"), TEXT("Order refused."));
+            for (const TCHAR* Field : {TEXT("actor_id"), TEXT("pending_request_id"), TEXT("decision_type")})
+            { Status->SetField(Field, MakeShared<FJsonValueNull>()); }
+            auto Payload = MakeShared<FJsonObject>();
+            Payload->SetStringField(TEXT("violation_code"), TEXT("order_refused"));
+            Status->SetObjectField(TEXT("payload"), Payload);
+            FString RecordedMeta;
+            if (!FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&RecordedMeta))) { return false; }
+            const FString Refusal = Receipt(Id, BMeta, RecordedMeta, true).Replace(TEXT("command_committed"), *Code)
+                .Replace(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"));
+            FString Unbound;
+            switch (Trial)
+            {
+            case ECase::Uncommitted:
+                Unbound = Receipt(Id, BMeta, BMeta, true).Replace(TEXT("command_committed"), *Code)
+                    .Replace(TEXT(R"("committed":true,"accepted":true)"), TEXT(R"("committed":false,"accepted":false)"));
+                break;
+            case ECase::Bare:
+                Unbound = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+                    "error":{"code":"rule_path_unsupported","message":"Order refused."}})");
+                break;
+            case ECase::WrongKind:
+                Unbound = Refusal.Replace(TEXT("proposal_invalid"), TEXT("rule_path_unsupported"));
+                break;
+            case ECase::WrongViewer:
+                Unbound = Refusal.Replace(TEXT("player-b"), TEXT("player-a"));
+                break;
+            case ECase::Applied:
+            {
+                // A transition limit can stop advancement after applying the choice.
+                Payload->SetStringField(TEXT("unsupported_reason"), TEXT("transition_budget_exhausted"));
+                FString AppliedMeta;
+                if (!FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&AppliedMeta))) { return false; }
+                Unbound = Receipt(Id, BMeta, AppliedMeta, true).Replace(TEXT("command_committed"), *Code)
+                    .Replace(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"));
+                break;
+            }
+            case ECase::Oversize:
+                Unbound = Refusal.Replace(TEXT("Order refused."), *FString::ChrN(4097, 'x'));
+                break;
+            case ECase::StaleCursor:
+                Unbound = Refusal.Replace(*FString::ChrN(64, '5'), *FString::ChrN(64, 'f'));
+                break;
+            default: return false;
+            }
+            const auto Retained = [&]()
+            {
+                return Client->PendingCommand && Client->PendingCommand->Id == Id &&
+                    Client->PendingCommand->ViewerPlayerId == TEXT("player-b") &&
+                    Client->PendingCommand->Body.Equals(Sent, ESearchCase::CaseSensitive);
+            };
+            if (!Reply(Unbound, 422) ||
+                !TestTrue(TEXT("Unbound or contradictory 422 keeps B's exact order recoverable"),
+                    State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && Retained() &&
+                    !State.Error.Contains(TEXT("order_refused")) &&
+                    (Trial == ECase::Bare || !State.Error.Contains(TEXT("Order refused."))) &&
+                    !State.bBusy && !State.AttachedOrder && State.Models.IsEmpty() && !State.PublicPoints &&
+                    !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() && Posts == 2 &&
+                    !Client->SubmitAttachedOrder(Current, First))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Only explicit replay of B's unchanged order"), Posts == 3 && Retained()) ||
+                !Reply(Refusal, 422) ||
+                !TestTrue(TEXT("Journaled refusal ends the attempt without opening a new decision"),
+                    !State.bUnknown && !State.bCanReconcile && !State.bBusy && State.bLastCommandHasOutcome &&
+                    State.bLastCommandCommitted && !State.bLastCommandAccepted && State.LastOutcomeCode == Code &&
+                    State.LastHttpStatus == 422 && State.Error.Contains(TEXT("HTTP 422")) && State.Error.Contains(Code) &&
+                    State.Error.Contains(TEXT("Order refused.")) && State.Error.Contains(TEXT("order_refused")) &&
+                    !State.Error.Contains(TEXT("not supplied")) &&
+                    State.AcceptedActionCount == 0 && !State.AttachedOrder && State.Models.IsEmpty() && !State.PublicPoints))
+            { return false; }
+            Client->ReconcileUnknown();
+            TestTrue(TEXT("A known refusal cannot be retried"), !Client->SubmitAttachedOrder(Current, First) && Posts == 3);
+            Client->Shutdown();
+            continue;
+        }
         const bool bRecover = First == EFirst::Shadow;
         if (bRecover)
         {

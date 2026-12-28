@@ -6,6 +6,8 @@ class FJsonObject;
 
 namespace LiveCoreAttached495
 {
+inline constexpr auto CatalogSourceHash = TEXT("7026d2ec7a1b88fc4ddd6a7d0d3c1a272ab690d5574a580df347f5fa20842570");
+
 // Kept privately after confirmation. The other player receives only their
 // own verified projection, never the original player's offer or draft.
 struct FReviewedPlacement
@@ -22,12 +24,16 @@ enum class EStage : uint8
 };
 
 // Kept for one authenticated player. Compare only public state across players.
-// A private request or cursor collision can invalidate a delivery, never authorize it.
+// A private alias collision can invalidate a delivery, never authorize it.
 struct FCheckpoint
 {
     FString SessionId, GameId, Viewer, RequestId;
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
+    // Only retain aliases from projections this player actually saw.
+    FString SelectionResult, WindowId;
+    FString ReactionWindowId, ReactionRecordId;
+    FString ShootingWindowId, ShootingRecordId, DraughtResultId;
     int64 Revision = -1;
     EStage Stage = EStage::Deployment;
     bool Placed() const { return Stage != EStage::Deployment; }
@@ -47,11 +53,22 @@ struct FCheckpoint
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
-    // The first placement can disclose the result of this viewer's unit selection.
-    // Retain it to reject a later paid use or shooter reusing that result.
-    FString SelectionResult;
     TSet<FString> PriorRequests;
-    TSet<FString> PriorCursors;
+    TArray<FString> PriorCursors;
+    // A cursor is opaque. FString's default equality would fold case.
+    bool HasPriorCursor(const FString& Value) const
+    {
+        return PriorCursors.ContainsByPredicate([&Value](const FString& Entry)
+        { return Value.Equals(Entry, ESearchCase::CaseSensitive); });
+    }
+    bool HasPriorRequest(const FString& Value) const
+    {
+        for (const auto& Entry : PriorRequests)
+        {
+            if (Value.Equals(Entry, ESearchCase::CaseSensitive)) { return true; }
+        }
+        return false;
+    }
     // A refresh may repeat an observed window and its catalog entry. A later
     // decision, or the other viewer, must have different scoped aliases.
     TMap<FString, EStage> TimingAliases;
@@ -60,6 +77,20 @@ struct FCheckpoint
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
         SelectionResult = Previous.SelectionResult;
+        WindowId = Previous.WindowId;
+        ReactionWindowId = Previous.ReactionWindowId;
+        ReactionRecordId = Previous.ReactionRecordId;
+        ShootingWindowId = Previous.ShootingWindowId;
+        ShootingRecordId = Previous.ShootingRecordId;
+        DraughtRequest = Previous.DraughtRequest;
+        DraughtEffectDigest = Previous.DraughtEffectDigest;
+        DraughtResultId = Previous.DraughtResultId;
+        // A used the shooter request. B may first see it with the type decision.
+        ShooterRequest = Stage >= EStage::ShootingType && Previous.Stage == EStage::ShootingUnit ?
+            Previous.RequestId : Previous.ShooterRequest;
+        ShooterResult = Previous.ShooterResult;
+        WarpWindow = Previous.WarpWindow;
+        BindingWindow = Previous.BindingWindow;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
         TimingAliases = Previous.TimingAliases;
@@ -68,13 +99,9 @@ struct FCheckpoint
             PriorRequests.Add(Previous.RequestId);
             PriorCursors.Add(Previous.Cursor);
         }
-        return !RequestId.Equals(Cursor, ESearchCase::CaseSensitive) &&
-            !Cursor.Equals(SelectionResult, ESearchCase::CaseSensitive) &&
-            !Cursor.Equals(Previous.DraughtResult, ESearchCase::CaseSensitive) &&
-            !Cursor.Equals(Previous.ShooterResult, ESearchCase::CaseSensitive) &&
-            !PriorRequests.Contains(RequestId) && !PriorCursors.Contains(Cursor) &&
-            !PriorRequests.Contains(Cursor) && !PriorCursors.Contains(RequestId);
+        return DistinctAliases();
     }
+    bool DistinctAliases() const;
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
     TSharedPtr<const FReviewedPlacement> Expected;
@@ -88,12 +115,10 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedDraught> DraughtOffer;
     ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
     // Compare the recorded use to this viewer's previous request, never a peer's aliases.
-    FString DraughtRequest, DraughtWindow, DraughtEffectDigest;
+    FString DraughtRequest, DraughtEffectDigest;
     TSharedPtr<const FLiveCoreAttachedShooter> ShooterOffer;
     // Keep the selection's source aliases after retiring the shooter offer.
     FString ShooterRequest, ShooterResult;
-    // First seen with this viewer's own public stratagem use record.
-    FString DraughtResult;
     TSharedPtr<const FLiveCoreAttachedNormal> NormalOffer;
     // B can first see the game again in Fight. Never borrow A's Charge alias.
     FString WarpWindow, BindingWindow;
@@ -110,5 +135,7 @@ FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
     const FString& RequestId);
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
+bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
+    const FString& Code, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }
