@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 924, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 925, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -29,6 +29,12 @@ Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check
 - [ ] **P4-PAIR-ORDER495-V2 — Vehicle first.** [Launch a fresh game](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Scouts first. Hold the vehicle, Deep Strike then Scouts. Verify the last activation offers only Remain Stationary, the reserve has no board position, the reaction is unanswered, both histories agree and shutdown is clean.
 
 Windows x64 with the standard Core 49.5.0 roster and both players on the Fixed mission path. New Normal Move paths, changing the order with Tactical cards, later turns, midgame recovery and native Linux remain separate work.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `f5565b6`](evidence/2026-12-28-p4pairorder495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,206 checks passed across 2,024 synthetic histories, 147 other Python checks, 29 focused Editor tests and six live games with rendering disabled. Each game used a new local Core host. The six possible hold orders all left Fire Overwatch unanswered, with 13 models placed, one reserve and both players still at one command point and zero victory points. Each host stopped normally. The guard for reopening on a Scout action checks that only a hold is offered and covers a refused hold. The successful holds in these games start from an issued unit list.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-SECOND-COMMAND495 — Resolve B’s effect order and Shadow Form in round two
 
