@@ -91,13 +91,16 @@ function Get-CoreRuntimeProfile {
 
 function Assert-CoreRuntimeProvenance {
     param([Collections.IDictionary]$Record, $Profile)
-    if ($Record['status'] -cne 'INSTALLED_RUNTIME_PASS' -or $Record['coreCommit'] -cne $Profile.commit -or
-        $Record['runtimeBuildId'] -cne $Profile.build) {
+    # PowerShell string comparisons can ignore embedded NULs and other characters.
+    $exact = [StringComparer]::Ordinal
+    if ($Record['status'] -isnot [string] -or !$exact.Equals($Record['status'], 'INSTALLED_RUNTIME_PASS') -or
+        $Record['coreCommit'] -isnot [string] -or !$exact.Equals($Record['coreCommit'], $Profile.commit) -or
+        $Record['runtimeBuildId'] -isnot [string] -or !$exact.Equals($Record['runtimeBuildId'], $Profile.build)) {
         throw 'Prepared Core runtime provenance differs.'
     }
     if (!$Profile.legacyProvenance) {
         # Check the original JSON types before PowerShell can unwrap single-element arrays.
-        foreach ($field in 'contractVersion','coreCommit','runtimeBuildId','status','runtimeRoot','sourceRoot','pythonSha256','basePythonSha256') {
+        foreach ($field in 'contractVersion','runtimeRoot','sourceRoot','pythonSha256','basePythonSha256') {
             if ($Record[$field] -isnot [string]) { throw 'Prepared Core version or provenance type differs.' }
         }
         foreach ($field in 'schemaVersion','runtimeResourceCount') {
@@ -106,13 +109,14 @@ function Assert-CoreRuntimeProvenance {
             }
         }
         # The installation records the prepared source, even when launching from another clean checkout of the same commit.
-        if ($Record['schemaVersion'] -ne 1 -or $Record['contractVersion'] -cne $Profile.version -or
-            $Record['sourceRoot'] -ine $Profile.sourceRoot -or $Record['referenceUnchanged'] -isnot [bool] -or
+        $paths = if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { $exact }
+        if ($Record['schemaVersion'] -ne 1 -or !$exact.Equals($Record['contractVersion'], $Profile.version) -or
+            !$paths.Equals($Record['sourceRoot'], $Profile.sourceRoot) -or $Record['referenceUnchanged'] -isnot [bool] -or
             $Record['pythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z' -or $Record['basePythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z') {
             throw 'Prepared Core version or provenance type differs.'
         }
         if ($Record['runtimeResourceCount'] -ne $Profile.resourceCount -or !$Record['referenceUnchanged'] -or
-            $Record['runtimeRoot'] -ine $Profile.runtimeRoot) {
+            !$paths.Equals($Record['runtimeRoot'], $Profile.runtimeRoot)) {
             throw 'Prepared runtime resource/path provenance differs.'
         }
     }

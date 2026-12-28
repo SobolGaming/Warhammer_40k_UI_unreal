@@ -141,6 +141,12 @@ foreach ($runtimeProfile in @($current, $candidate, $setup, $hostOnly)) {
         @{ schemaVersion = '1'; runtimeResourceCount = [double]$runtimeProfile.resourceCount }
         @{ schemaVersion = @(1); sourceRoot = @($valid.sourceRoot); pythonSha256 = @($valid.pythonSha256); basePythonSha256 = @($valid.basePythonSha256) }
         @{ status = 'PREPARATION_FAILED'; referenceUnchanged = $false }
+        # Change each identity independently. A culture-sensitive comparison can ignore U+0000.
+        @{
+            status = $valid.status + [char]0; contractVersion = $CoreVersion + [char]0
+            coreCommit = $expectedCommit + [char]0; runtimeBuildId = $expectedBuild + [char]0
+            sourceRoot = $valid.sourceRoot + [char]0; runtimeRoot = $runtime + [char]0
+        }
         @{
             status = @($valid.status); contractVersion = @($CoreVersion); coreCommit = @($expectedCommit)
             runtimeBuildId = @($expectedBuild); runtimeResourceCount = [string]$runtimeProfile.resourceCount
