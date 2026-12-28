@@ -386,7 +386,7 @@ def reseal(meta, data, delta):
     delta["projection_state_hash"] = meta["projection_state_hash"]
 
 
-def form_selection(issued, source, ref, first_sequence):
+def form_selection(issued, source, ref, first_sequence, *, aura_window):
     number = issued["payload"]["battle_round"]
     option = next(o for o in issued["options"] if o["payload"]["selected_shadow_form_source_id"] == source)
     result = dict(actor_id=B, request_id=issued["request_id"], decision_type="select_faction_rule_battle_round_option",
@@ -416,7 +416,7 @@ def form_selection(issued, source, ref, first_sequence):
                             event_type="rule_execution_aura_evaluated", payload=deepcopy(aura)))
         context = dict(game_id=FIXTURE.game, player_id=B, active_player_id=A, battle_round=number, phase="command",
                        source_unit_instance_id=ENEMY, source_model_instance_id="defender",
-                       timing_window_id=f"view-window-{ref:064x}",
+                       timing_window_id=aura_window,
                        trigger_payload=dict(link, source="catalog_shadow_form_selection"), record_persisting_effects=False)
         effects.append(dict(rule, effect_kind="generic_rule_execution", rule_ir_hash=entry["ir_hash"], effect_index=0,
                             target_unit_instance_ids=list(targets), target=clause["target"], duration=clause["duration"],
@@ -438,7 +438,8 @@ def move_frame(viewer, before, commander, source):
     issued = deepcopy(probe.reader.decision(view["pending_decision"]))
     ref = 600 if viewer == A else 700
     turn = dict(game_id=FIXTURE.game, active_player_id=A, battle_round=1)
-    sequence = form_selection(issued, source, ref, meta["session_revision"] + 1)
+    sequence = form_selection(issued, source, ref, meta["session_revision"] + 1,
+                              aura_window=f"view-window-{ref:064x}")
     ledgers = view["public_command_point_ledgers"]
 
     def gain(player, kind, origin, count):
@@ -1358,7 +1359,9 @@ def append_second_form(viewer, meta, data, delta, commander, source):
     command = dict(turn, phase="command")
     ref = 9000 if viewer == A else 9300
     issued = deepcopy(probe.reader.decision(view["pending_decision"]))
-    sequence = form_selection(issued, source, ref, meta["session_revision"] + 1)
+    first = next(e["payload"] for e in delta["events"] if e["event_type"] == "catalog_shadow_form_selected")
+    window = first["rule_execution"]["effect_payloads"][0]["context"]["timing_window_id"]
+    sequence = form_selection(issued, source, ref, meta["session_revision"] + 1, aura_window=window)
 
     def award(player, kind, origin):
         ledger = view["public_command_point_ledgers"][int(player == B)]
@@ -5317,15 +5320,34 @@ class Attached495(unittest.TestCase):
                     (execution["event_records"][1], "event_id", original["rule_execution"]["event_records"][1]["event_id"])))
         self.post.assert_not_called()
 
+    def test_second_command_requires_the_same_viewers_catalog_aura_window(self):
+        self.binding_setup()
+        for mode in SECOND_COMMAND_CASES:
+            args = self.second_command(mode)
+            forms = {p: [e["payload"]["rule_execution"]["effect_payloads"] for e in self.final[p][2]["events"]
+                         if e["event_type"] == "catalog_shadow_form_selected"] for p in (A, B)}
+            for p, other in ((A, B), (B, A)):
+                first, second = forms[p]
+                local = first[0]["context"]["timing_window_id"]
+                foreign = forms[other][0][0]["context"]["timing_window_id"]
+                self.assertNotEqual(local, foreign)
+                self.assertEqual([effect["context"]["timing_window_id"] for effect in second], [local, local])
+                for window in (foreign, f"view-window-{98765:064x}"):
+                    with (self.subTest(mode=mode, player=p, foreign=window == foreign),
+                          patch.dict(second[0]["context"], timing_window_id=window),
+                          patch.dict(second[1]["context"], timing_window_id=window),
+                          self.assertRaisesRegex(SystemExit, "changed Shadow Form execution window")):
+                        probe.run(args)
+        self.post.assert_not_called()
+
     def test_second_command_rejects_consistently_reused_window_request_result_and_record_aliases(self):
         self.binding_setup()
 
         def aliases(p, index):
             tail = self.second_tail(p)
             command = tail[8:]
-            context = tail[index + 3]["rule_execution"]["effect_payloads"][0]["context"]
             return (tail[0]["record_id"], tail[0]["result"]["result_id"], tail[index]["request"]["request_id"],
-                    tail[index]["record_id"], tail[index]["result"]["result_id"], context["timing_window_id"],
+                    tail[index]["record_id"], tail[index]["result"]["result_id"],
                     *(command[i]["timing_window"]["window_id"] for i in (1, 4, 15, 18, -5)),
                     *(command[i]["source_objective_control_record"]["record_id"] for i in (3, -3)),
                     command[-1]["request_id"])

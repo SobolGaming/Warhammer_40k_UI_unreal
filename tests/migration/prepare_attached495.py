@@ -1780,7 +1780,8 @@ def recorded_defender_end(ctx, view, viewer, issued, shooting, history, alias):
     return sequencing_order(ctx, request, opened["timing_window"], 2), opened, fight
 
 
-def recorded_second_command(ctx, view, viewer, issued, opened, fight, history, ids, alias, order, source):
+def recorded_second_command(ctx, view, viewer, issued, opened, fight, history, ids, alias, order, source,
+                            *, first_aura_window):
     # The request came from B's Shooting completion. Resolve that exact window
     # after both effects. Only Commander first can grant CP before the form.
     split = len(ORDER_EVENTS[order])
@@ -1788,7 +1789,9 @@ def recorded_second_command(ctx, view, viewer, issued, opened, fight, history, i
     form = recorded_order(ctx, issued, history[:split], order, battle_round=2)
     alias(form["request_id"], "request")
     window = recorded_form(ctx, form, source, history[split:after], ids[split:after], battle_round=2)
-    alias(window, "window")
+    # Core uses the same catalog-shadow-form-selection context for every round.
+    # Its viewer alias was registered in round one. Phase windows are still fresh.
+    require(window == first_aura_window, "changed Shadow Form execution window")
     for record in (history[0], history[split]):
         require(set(record) == {"record_id", "request", "result"}, "wrong round-two decision record")
         alias(record["record_id"], "record")
@@ -2047,8 +2050,8 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
         second_gains = ()
         if form:
             after_form = end + len(FORM_EVENTS)
-            window = recorded_form(ctx, current, form, history[end:after_form], event_ids[end:after_form])
-            local.extend([history[end]["record_id"], history[end]["result"]["result_id"], window])
+            first_aura_window = recorded_form(ctx, current, form, history[end:after_form], event_ids[end:after_form])
+            local.extend([history[end]["record_id"], history[end]["result"]["result_id"], first_aura_window])
             # Only a Shadow-first history has a deferred gain in this slot.
             command_start = after_form + (1 if order_mode == VERIFY_SHADOW else 0)
             command_end = command_start + len(COMMAND_EVENTS)
@@ -2120,7 +2123,8 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                         # A's payloads only. Align the second aura IDs from the end.
                         tail = history[stop:]
                         current, second_gains = recorded_second_command(
-                            ctx, view, viewer, current, opened, fight, tail, event_ids[-len(tail):], alias, *second[1:])
+                            ctx, view, viewer, current, opened, fight, tail, event_ids[-len(tail):], alias, *second[1:],
+                            first_aura_window=first_aura_window)
             else:
                 alias(current["request_id"], "request")
         command_points(view, gains, command, spend, next_gains=next_gains, second_gains=second_gains)
