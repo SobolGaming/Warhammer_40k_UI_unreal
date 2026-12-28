@@ -27,6 +27,8 @@ At `8821dab` the requirements audit passed and code review found two further gap
 
 The full Editor run on `8821dab` passed 553 of 554 tests. The placement fixture renamed a defender while retaining the turn record from the original deployment. It now verifies that the existing record rejects this change, starts the independent example from fresh metadata and checks both row orders. Focused Editor checks for placement, Binding Shadow and the Command view passed after this correction. No package from either earlier attempt ran.
 
+On `1720469` all 554 Editor tests passed and the four packaged resource checks ran from `current`. The requirements audit passed. Code review found that the first turn could reference terrain and objective IDs absent from the board. Positive fixtures now use issued identifiers. The reader checks them against the verified layout, including the distinction between physical and logical areas. Only Core determines proximity. All three focused checks passed with the new first-read cases. The previous runs remain separate from the final evidence.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 1.** After a failed read, Refresh must distinguish the confirmed defender turn from the earlier Binding Shadow delivery. That recovery change requires all seven games. The next scheduled full run is slot 5.

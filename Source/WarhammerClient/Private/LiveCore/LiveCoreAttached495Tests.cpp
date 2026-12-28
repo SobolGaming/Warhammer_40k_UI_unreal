@@ -1143,8 +1143,18 @@ FString ShootingDecision(bool bUse, EStage Stage)
     return Body;
 }
 
-constexpr auto GuardTurnEvidence = TEXT(R"("logical_terrain_area_ids":["area-1"],"objective_marker_witnesses":[
-    {"objective_marker_id":"marker-1","model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"]}])");
+// The layout links the attacker home objective to area 03. Limit edits to
+// the turn evidence so that the pinned layout itself stays byte-for-byte intact.
+constexpr auto GuardAreas = TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03"])");
+constexpr auto OtherAreas = TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-logical-terrain-contact-icon-05"])");
+constexpr auto GuardMarker = TEXT(R"("objective_marker_id":"take-and-hold-vs-purge-the-foe-layout-1-attacker-home-01","model_instance_ids":)");
+constexpr auto OtherMarker = TEXT(R"("objective_marker_id":"take-and-hold-vs-purge-the-foe-layout-1-central-01","model_instance_ids":)");
+const FString& GuardTurnEvidence()
+{
+    static const FString Evidence = FString(GuardAreas) + TEXT(R"(,"objective_marker_witnesses":[{)") + GuardMarker +
+        TEXT(R"(["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"]}])");
+    return Evidence;
+}
 
 FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst = false,
     const FString& Reaction = {}, EDraught Choice = EDraught::None)
@@ -1270,7 +1280,7 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst 
         Result.ReplaceInline(TEXT("@leader"), TEXT(R"({"unit_instance_id":"army-alpha:leader","evaluated_model_instance_ids":["army-alpha:leader:000001589:infernal-enrapturess:001"],
             "logical_terrain_area_ids":[],"objective_marker_witnesses":[]})"));
         Result.ReplaceInline(TEXT("@bodyguards"), TEXT(R"({"unit_instance_id":"army-alpha:guard","evaluated_model_instance_ids":[@guards],@evidence})"));
-        Result.ReplaceInline(TEXT("@evidence"), GuardTurnEvidence);
+        Result.ReplaceInline(TEXT("@evidence"), *GuardTurnEvidence());
         return Result;
     };
     FString Turns = bPlaced ? Turn(false) : FString();
@@ -1831,6 +1841,27 @@ bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
         TestFalse(TEXT("Duplicate defender membership"), ReadProjection(Placed, Checkpoint, Candidate));
     }
+    // Check the first delivery, with no previous witnesses to compare against.
+    FExample Unseen = A;
+    if (!TestTrue(TEXT("Fresh placement metadata"),
+        ReadMetadata(A.Header, A.Candidate.ViewerPlayerId, Unseen.Checkpoint))) { return false; }
+    Unseen.Checkpoint.Expected = Reviewed;
+    Unseen.RejectResult(*this, TEXT("Reject an unknown logical area from the outset"), GuardAreas,
+        TEXT(R"("logical_terrain_area_ids":["area-1"])"), 1);
+    Unseen.RejectResult(*this, TEXT("Physical area 02 is not itself a logical area"), GuardAreas,
+        TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-02"])"), 1);
+    Unseen.RejectResult(*this, TEXT("Reject an unknown objective from the outset"), GuardMarker,
+        TEXT(R"("objective_marker_id":"marker-1","model_instance_ids":)"), 1);
+    FDelivery Different{A.Meta, A.View};
+    TSharedPtr<FJsonObject> DifferentView;
+    Wire::FReadError DifferentError;
+    if (!TestTrue(TEXT("Prepare a different valid pair of references for a fresh turn"),
+        Different.ReplaceResult(GuardAreas, OtherAreas, 1) && Different.ReplaceResult(GuardMarker, OtherMarker, 1) &&
+        Wire::ParseObject(Different.View, DifferentView, DifferentError))) { return false; }
+    Unseen.Checkpoint.ProjectionHash = DifferentView->GetStringField(TEXT("projection_state_hash"));
+    TestTrue(TEXT("A first read can reference a shared logical area and another marker on the layout"),
+        ReadProjection(DifferentView, Unseen.Checkpoint, Unseen.Candidate));
+
     const auto& Offer = B.Candidate.AttachedOrder;
     const auto& Options = B.Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"));
     if (!TestTrue(TEXT("B receives both issued IDs with B's alias and delivery"), Offer && Options.Num() == 2 &&
@@ -2738,7 +2769,7 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             Example.PrepareDecline(EStage::DefenderCommand) && !Checked.OpeningDigest.IsEmpty())) { return false; }
         // Both copies can agree with each other yet contradict the earlier Fight view.
         Example.RejectResult(*this, TEXT("The Command snapshots must preserve the observed marker"),
-            TEXT("marker-1"), TEXT("marker-2"), 2);
+            GuardMarker, OtherMarker, 2);
         if (!TestTrue(TEXT("B's decline reaches read-only Command with the same terrain and witnesses in reordered units"),
             ReadProjection(Example.Envelope, Example.Checkpoint, Example.Candidate) && Checked.Stage == EStage::DefenderCommand &&
             Checked.Follows(EStage::BindingShadow) && !Checked.Follows(EStage::WarpSurge) &&
@@ -2823,12 +2854,13 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             TEXT(R"("logical_terrain_area_ids":[])"), TEXT(R"("logical_terrain_area_ids":null)"), 4);
         Example.RejectResult(*this, TEXT("Objective evidence must be an array"),
             TEXT(R"("objective_marker_witnesses":[])"), TEXT(R"("objective_marker_witnesses":{})"), 4);
-        Example.RejectResult(*this, TEXT("Area IDs are strings"), TEXT(R"(["area-1"])"), TEXT("[1]"), 2);
-        Example.RejectResult(*this, TEXT("No duplicate areas"), TEXT(R"(["area-1"])"), TEXT(R"(["area-1","area-1"])"), 2);
-        Example.RejectResult(*this, TEXT("Require a marker ID"), TEXT(R"("objective_marker_id":"marker-1")"),
-            TEXT(R"("objective_marker_id":"")"), 2);
-        Example.RejectResult(*this, TEXT("No duplicate markers"), TEXT(R"("objective_marker_id":"marker-1")"),
-            TEXT(R"("objective_marker_id":"marker-1","model_instance_ids":["army-alpha:guard:000001142:daemonettes:001"]},{"objective_marker_id":"marker-1")"), 2);
+        Example.RejectResult(*this, TEXT("Area IDs are strings"), GuardAreas, TEXT(R"("logical_terrain_area_ids":[1])"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate areas"), GuardAreas,
+            TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03","take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03"])"), 2);
+        Example.RejectResult(*this, TEXT("Require a marker ID"), GuardMarker,
+            TEXT(R"("objective_marker_id":"","model_instance_ids":)"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate markers"), GuardMarker,
+            FString(GuardMarker) + TEXT(R"(["army-alpha:guard:000001142:daemonettes:001"]},{)") + GuardMarker, 2);
         const FString WitnessModels = TEXT(R"("model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"])");
         Example.RejectResult(*this, TEXT("Witnesses must name a model"), WitnessModels, TEXT(R"("model_instance_ids":[])"), 2);
         Example.RejectResult(*this, TEXT("No repeated witness models"), WitnessModels,
@@ -2836,11 +2868,11 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
         Example.RejectResult(*this, TEXT("Witnesses belong to the evaluated component"), WitnessModels,
             TEXT(R"("model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:leader:000001589:infernal-enrapturess:001"])"), 2);
         // The guard is the last component only in B's snapshot.
-        const FString SecondGuard = FString(GuardTurnEvidence) + TEXT("}]");
+        const FString SecondGuard = GuardTurnEvidence() + TEXT("}]");
         Example.RejectResult(*this, TEXT("No terrain change between stationary turns"), SecondGuard,
-            SecondGuard.Replace(TEXT("area-1"), TEXT("area-2")), 1);
+            SecondGuard.Replace(GuardAreas, OtherAreas), 1);
         Example.RejectResult(*this, TEXT("No marker change between stationary turns"), SecondGuard,
-            SecondGuard.Replace(TEXT("marker-1"), TEXT("marker-2")), 1);
+            SecondGuard.Replace(GuardMarker, OtherMarker), 1);
         Example.RejectResult(*this, TEXT("No witness model change between stationary turns"), SecondGuard,
             SecondGuard.Replace(TEXT("army-alpha:guard:000001142:daemonettes:002"), TEXT("army-alpha:guard:000001142:daemonettes:001")), 1);
     }
@@ -4623,7 +4655,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             CommandView(true) && Refresh(BCommand) && CommandView(true))) { return false; }
         TArray<FDelivery> InvalidCommand;
         if (!TestTrue(TEXT("Rehash both Command snapshots with a different terrain area for A"),
-            InvalidCommand.Add_GetRef(ACommand).ReplaceResult(TEXT(R"(["area-1"])"), TEXT(R"(["area-2"])"), 2))) { return false; }
+            InvalidCommand.Add_GetRef(ACommand).ReplaceResult(GuardAreas, OtherAreas, 2))) { return false; }
         for (const bool bFromB : {false, true})
         {
             if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),

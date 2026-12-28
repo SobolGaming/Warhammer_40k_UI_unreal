@@ -686,6 +686,7 @@ struct FInventory
     const FReviewedPlacement* Expected;
     FLiveCoreDeploymentRequest& Offer;
     FString& DefenderModel;
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas;
     TSet<FString> Seen;
 
     bool CheckUnit(const FString& UnitId, const FUnitSpec& Spec, int32 Offset,
@@ -771,7 +772,8 @@ struct FInventory
     }
 };
 
-bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
+bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated,
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas)
 {
     const auto* Areas = Items(Field(Component, TEXT("logical_terrain_area_ids")));
     const auto* Witnesses = Items(Field(Component, TEXT("objective_marker_witnesses")));
@@ -780,7 +782,11 @@ bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
     for (const auto& Area : *Areas)
     {
         FString AreaId;
-        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId)) { return false; }
+        // Core determines proximity. Check only that its references belong to
+        // this layout. Several physical areas can share a logical area.
+        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId) ||
+            !LayoutAreas.ContainsByPredicate([&AreaId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.LogicalId, AreaId); })) { return false; }
         AreaIds.Add(AreaId);
     }
     for (const auto& Value : *Witnesses)
@@ -789,7 +795,9 @@ bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
         const auto* Models = Items(Field(Witness, TEXT("model_instance_ids")));
         FString MarkerId;
         if (!Size(Witness, 2) || !Id(Witness, TEXT("objective_marker_id"), MarkerId) || MarkerIds.Contains(MarkerId) ||
-            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num()) { return false; }
+            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num() ||
+            !LayoutAreas.ContainsByPredicate([&MarkerId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.ObjectiveId, MarkerId); })) { return false; }
         MarkerIds.Add(MarkerId);
         TSet<FString> ModelIds;
         for (const auto& Model : *Models)
@@ -829,7 +837,7 @@ bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const 
             const int32 Count = Same(UnitId, GuardUnit) ? Guard.Count : 1;
             const auto* Ids = Items(Component, TEXT("evaluated_model_instance_ids"), Count);
             const auto* Card = Items(Child(Inventory.Units, *UnitId), TEXT("model_instance_ids"), Count);
-            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids)) { return false; }
+            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids, Inventory.LayoutAreas)) { return false; }
             for (int32 Slot = 0; Slot < Count; ++Slot)
             {
                 if (!Is((*Ids)[Slot], (*Card)[Slot]->AsString())) { return false; }
@@ -875,7 +883,8 @@ struct FDefenderIds
 };
 
 bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPlacement* Expected,
-    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, FString& OutTurnDigest, bool bDefenderTurn = false)
+    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, const TArray<FLiveCoreTerrainArea>& LayoutAreas,
+    FString& OutTurnDigest, bool bDefenderTurn = false)
 {
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto* Rosters = Items(View, TEXT("public_army_rosters"), 2);
@@ -923,7 +932,7 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
 
     const auto Board = Child(Child(View, TEXT("battlefield_view")), TEXT("authoritative"));
     FInventory Inventory{Child(View, TEXT("unit_display_by_id")), Child(View, TEXT("model_display_by_id")),
-        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, {}};
+        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, LayoutAreas, {}};
     return Size(Inventory.Units, 3) && !Field(Inventory.Units, *Offer.UnitId) &&
         Size(Inventory.Models, 12) && Size(Inventory.Cards, 12) &&
         Inventory.CheckUnit(GuardId, Guard, 0, Bodyguards, Offer.ArmyId) &&
@@ -1801,7 +1810,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkp
             !Same(Original.RulesetHash, Checkpoint.Ruleset)) { return false; }
         Offer.UnitId = Original.UnitId;
         const auto Decision = Child(View, TEXT("pending_decision"));
-        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, TurnDigest,
+        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, Areas, TurnDigest,
                 Checkpoint.Stage == EStage::DefenderCommand) ||
             (!Checkpoint.OpeningDigest.IsEmpty() && !Same(Checkpoint.OpeningDigest, TurnDigest)) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
@@ -1843,7 +1852,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkp
         { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
-        !Membership(View, Proposal, nullptr, Offer, DefenderIds, TurnDigest)) { return false; }
+        !Membership(View, Proposal, nullptr, Offer, DefenderIds, Areas, TurnDigest)) { return false; }
 
     // The common reader only assigns ordinary unit IDs. These physical
     // identities are safe to publish after validating the full attached join.
