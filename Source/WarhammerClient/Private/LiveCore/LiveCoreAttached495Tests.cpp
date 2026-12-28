@@ -983,7 +983,8 @@ struct FDelivery
     // Keep the metadata and both hashes valid so only the changed history can cause rejection.
     bool ReplaceResult(const FString& From, const FString& To, int32 Copies)
     {
-        return From != To && View.ReplaceInline(*From, *To, ESearchCase::CaseSensitive) == Copies &&
+        return !From.Equals(To, ESearchCase::CaseSensitive) &&
+            View.ReplaceInline(*From, *To, ESearchCase::CaseSensitive) == Copies &&
             BindProjectionHash(Meta, View);
     }
 };
@@ -4493,7 +4494,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
                     State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
                     State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Death Denied")) &&
-                    State.Error.Contains(TEXT("Stratagem decline refused.")) && !State.Error.Contains(TEXT("not supplied")) &&
+                    State.Error.Contains(TEXT("Decision refused.")) && !State.Error.Contains(TEXT("not supplied")) &&
                     !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
                     State.SessionRevision == RefusalRevision && State.AcceptedActionCount == BeforeDeath &&
                     !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDeath(Death) &&
