@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 938, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 939, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -34,6 +34,16 @@ Codex runs the [setup and tests](../development/p10-core496-runtime.md) on Windo
 2. **P2 and P4** verify the new Fixed mission choices and deployment paths. Retain the [Cleanse failure](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) on the old version. Exercise the new legal selections through End Shooting. Recheck terrain restrictions, Rapid Disembark and a corrected movement path after a casualty.
 3. **P5** adds a real fight sacrifice or decline and handles interruptions. Test shared attack decisions, physical re-roll ownership and paid recovery, command targets, casualty scoring and added stratagem opportunities separately. Preserve the unverified Harmonic Alignment and Gift of Chaos requirements from 49.5.0.
 4. **P7 and P8** require separate spectator disclosure, replay and exact-Core recovery checks and native Linux evidence. An authenticated Attach health check alone cannot establish any of these.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `9a9f6cb`](evidence/2026-12-28-core496-draft.json) on Windows x64 using offline launcher and history controls. All 2,628 distinct checks passed, including 2,024 histories, 488 launcher controls and 116 additional Python checks. The history runner merged from main at `4a58bae` ran directly from this branch. The 31 Python launcher checks shared by both suites count once.
+
+Reviewers found that `3e09bd8` could accept mixed source paths or incomplete installation records and PowerShell could unwrap array values. The first repair, `93b681e`, could still accept repeated version fields or a mismatched default profile. On `0212a1b` the shell still ignored embedded nulls in all six identity strings and paths. Codex reproduced each case with a copy of a valid record and confirmed rejection after switching to ordinal comparisons. The corrected reader checks the root, duplicate names including escaped aliases, field types and exact provenance for development installations, preserving the historical 44.3.33 format. Codex also checked the committed reader against all six existing installation records from 44.3.33 through 49.5.0. All six were accepted. These compatibility checks do not prove startup on the new build.
+
+The profile cases reuse the reader and vary one field per failure without starting a process. During development five warm runs on the shared workstation measured a median of 102 ms for the original 108 controls and 149 ms for 171. A second comparison measured 149 ms for those 171 controls and 202 ms for the next 230, including the default profile and duplicate fields. The final comparison measured 239 ms for 230 cases and 285 ms for all 254. These timings are approximate and reflect other live tests on the same workstation.
+
+Both independent source reviews passed. Integration, standalone host checks, package and visible verification remain open. No native Linux run is claimed.
 
 ## P6-OPENING-GUIDE495 — Guide both players through missions and reserves in a new game
 
