@@ -4,9 +4,9 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 ## Live test selection
 
-[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Balanced slot 1.** The new Binding Shadow decline changes attached-unit turn and command point validation. Include the paid stop because its early snapshots and point history use those checks. The next scheduled full run is slot 5.
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 1.** After a failed read, Refresh must distinguish the confirmed defender turn from the earlier Binding Shadow delivery. That recovery change requires all seven games. The next scheduled full run is slot 5.
 
-Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (5) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `AttachedCommanderWreathedPassBinding495`, `AttachedShadowLordPassBinding495`, `AttachedShadowLordUseShooter495`. Defer only `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495` to the next rotation. Run them immediately if a full trigger applies.
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedPassBinding495`, `AttachedShadowLordPassBinding495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred.
 
 ## Verified Windows copy
 
@@ -177,10 +177,12 @@ if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
 
 Start with the compiled Editor from the build above and a free port. Run each test in a fresh terminal, one at a time. Let the server stop before the next run. Replace the exact test name in the command below for each subsequent run. Keep reports and logs private.
 
-Run the two standard games below from creation. Check the placement refusal, replay, correction and both private views. Then use three fresh sessions for the attached group below. In a full run also use the two deferred names above, changing only the test name.
+Run four fresh games. Each starts at creation. Check the placement refusal, replay, correction and both private views. These full routes include the earlier setup cases. Count each full route once. These are standard setup regression games. Use three fresh sessions for the attached group below, two for the free routes and one for the paid Draught stop.
 
-1. `Warhammer.LiveCore.Setup.PairReturnHoldDeepFirst495` with Deep Strike first and a direct Scout move into rifle range.
-2. `Warhammer.LiveCore.Setup.FixedMovementScoutFirst495` with Tactical B as a control.
+1. `Warhammer.LiveCore.Setup.PairReturnHoldScoutFirst495` with Scouts first and a direct Scout move into rifle range.
+2. `Warhammer.LiveCore.Setup.PairReturnHoldDeepFirst495` with Deep Strike first and a direct Scout move into rifle range.
+3. `Warhammer.LiveCore.Setup.FixedMovementScoutFirst495` with Tactical B as a control.
+4. `Warhammer.LiveCore.Setup.TacticalDrawADeepFirst495` with Tactical A as a control.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -189,7 +191,7 @@ $project = Join-Path (Get-Location).Path 'WarhammerClient.uproject'
 $editor = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $run = Join-Path (Get-Location).Path ('.local/formations495-live-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $run | Out-Null
-$name = 'Warhammer.LiveCore.Setup.PairReturnHoldDeepFirst495'
+$name = 'Warhammer.LiveCore.Setup.PairReturnHoldScoutFirst495'
 $pin = '5429e04139c7378ed6e5e95ee0ec537a90f53a95'
 $build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326'
 $server = $null
