@@ -3419,6 +3419,23 @@ class Attached495(unittest.TestCase):
         return deepcopy(dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
                              from_revision=mid["session_revision"]))
 
+    def test_binding_rejects_projection_hashes_reused_across_player_histories(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for player, other in ((A, B), (B, A)):
+                # The final pages still match each authenticated projection. A
+                # mixed checkpoint must fail before either final board is read.
+                for source in (self.after[other][0], self.split[other], self.final[other][0]):
+                    self.reads.clear()
+                    with (self.subTest(mode=mode, player=player, revision=source["session_revision"]),
+                          patch.dict(self.split[player], projection_state_hash=source["projection_state_hash"]),
+                          self.assertRaisesRegex(SystemExit, "unexpected placement history")):
+                        probe.run(args)
+                    self.assertTrue(all("/events?" in path for _, path in self.reads))
+            probe.run(args)
+        self.post.assert_not_called()
+
     def test_binding_streams_both_histories_from_placement_and_stops_at_death_denied(self):
         self.binding_setup()
         saved = self.path.read_bytes()

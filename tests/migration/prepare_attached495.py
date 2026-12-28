@@ -667,7 +667,10 @@ def collect_history(ctx, baseline, expected):
     # or fetch a second view from the game client. No input or background thread.
     deadline = time.monotonic() + 33 * 60
     seen = {baseline[p]["cursor"] for p in PLAYERS}
-    require(len(seen) == len(PLAYERS) and all(expected[p] for p in PLAYERS), HISTORY_ERROR)
+    # Core hashes the viewer identity too. Keep earlier pages in this check
+    # even when the next poll overwrites a player's latest checkpoint.
+    owners = {baseline[p]["projection"]: p for p in PLAYERS}
+    require(len(seen) == len(owners) == len(PLAYERS) and all(expected[p] for p in PLAYERS), HISTORY_ERROR)
     parts = {p: ([], baseline[p]) for p in PLAYERS}
     while True:
         complete = True
@@ -679,6 +682,7 @@ def collect_history(ctx, baseline, expected):
             # Leave room for reader.get's 30-second loopback timeout.
             require(time.monotonic() + 30 <= deadline, "attached history timed out")
             page, end = history_page(ctx, viewer, start, remaining, seen)
+            require(owners.setdefault(end["projection"], viewer) == viewer, HISTORY_ERROR)
             events.extend(page)
             parts[viewer] = events, end
             if len(page) != len(remaining):

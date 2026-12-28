@@ -660,6 +660,9 @@ FString ShootingDecision(bool bUse, EStage Stage)
     return Body;
 }
 
+constexpr auto GuardTurnEvidence = TEXT(R"("logical_terrain_area_ids":["area-1"],"objective_marker_witnesses":[
+    {"objective_marker_id":"marker-1","model_instance_ids":["circle-1","circle-3"]}])");
+
 FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Reaction = {}, EDraught Choice = EDraught::None)
 {
     const bool bPlaced = Stage != EStage::Deployment;
@@ -767,16 +770,28 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, const FString& Re
         {@attack,"unit_instance_id":"army-alpha:guard","model_placements":[@guardRows]},
         {@attack,"unit_instance_id":"army-alpha:leader","model_placements":[@leadRow]}]},)") : TEXT(""));
     FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,@turnIds
-        "rules_unit_memberships":[{"rules_unit_instance_id":"army-beta:defender","component_memberships":[
-            {"unit_instance_id":"army-beta:defender","evaluated_model_instance_ids":["defender-1"]}]},
-            {"rules_unit_instance_id":"@group","component_memberships":[
-                {"unit_instance_id":"army-alpha:guard","evaluated_model_instance_ids":[@guards]},
-                {"unit_instance_id":"army-alpha:leader","evaluated_model_instance_ids":["leader-1"]}]}]})");
+        "rules_unit_memberships":[@rows]})");
     Snapshot.ReplaceInline(TEXT("@turnIds"), bCommand ?
         TEXT(R"("snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
             "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",)") : TEXT(""));
-    FString Turns = bPlaced ? Snapshot.Replace(TEXT("@turnOwner"), TEXT("player-a")) : FString();
-    if (bCommand) { Turns += TEXT(",") + Snapshot.Replace(TEXT("@turnOwner"), TEXT("player-b")); }
+    // Reverse both kinds of unit row for B without changing the evidence.
+    const auto Turn = [&](bool bSecond)
+    {
+        FString Result = Snapshot.Replace(TEXT("@turnOwner"), bSecond ? TEXT("player-b") : TEXT("player-a"));
+        Result.ReplaceInline(TEXT("@rows"), bSecond ? TEXT("@attached,@defender") : TEXT("@defender,@attached"));
+        Result.ReplaceInline(TEXT("@defender"), TEXT(R"({"rules_unit_instance_id":"army-beta:defender","component_memberships":[
+            {"unit_instance_id":"army-beta:defender","evaluated_model_instance_ids":["defender-1"],
+             "logical_terrain_area_ids":[],"objective_marker_witnesses":[]}]})"));
+        Result.ReplaceInline(TEXT("@attached"), TEXT(R"({"rules_unit_instance_id":"@group","component_memberships":[@parts]})"));
+        Result.ReplaceInline(TEXT("@parts"), bSecond ? TEXT("@leader,@bodyguards") : TEXT("@bodyguards,@leader"));
+        Result.ReplaceInline(TEXT("@leader"), TEXT(R"({"unit_instance_id":"army-alpha:leader","evaluated_model_instance_ids":["leader-1"],
+            "logical_terrain_area_ids":[],"objective_marker_witnesses":[]})"));
+        Result.ReplaceInline(TEXT("@bodyguards"), TEXT(R"({"unit_instance_id":"army-alpha:guard","evaluated_model_instance_ids":[@guards],@evidence})"));
+        Result.ReplaceInline(TEXT("@evidence"), GuardTurnEvidence);
+        return Result;
+    };
+    FString Turns = bPlaced ? Turn(false) : FString();
+    if (bCommand) { Turns += TEXT(",") + Turn(true); }
     Body.ReplaceInline(TEXT("@turn"), *Turns);
     Body.ReplaceInline(TEXT("@proposal"), TEXT(R"({"request_id":"view-request-@request","decision_type":"submit_deployment_placement",
         "actor_id":"player-a","player_id":"player-a","game_id":"game-test","setup_step":"deploy_armies",
@@ -2117,7 +2132,7 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
     for (const bool bViewerB : {false, true})
     {
         const auto& Checked = Example.Checkpoint;
-        if (!TestTrue(TEXT("Only B's Binding Shadow decline advances to B's read-only Command offer"),
+        if (!TestTrue(TEXT("B's decline reaches read-only Command with the same terrain and witnesses in reordered units"),
             Example.Load(bViewerB, Reviewed, EStage::ShootingWindow, EEffect::Commander) &&
             Example.FinishDraught(EDraught::Pass) && Example.SelectShooter() && Example.FinishNormal() &&
             Example.DeclineWindow(EStage::BindingShadow) && BindingControls(State, bViewerB) &&
@@ -2196,6 +2211,34 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             TEXT("other-game:primary-rules-unit-turn-start:round-01:player-b"), 1);
         Example.RejectResult(*this, TEXT("Both turn starts retain the Leader"), TEXT(R"("evaluated_model_instance_ids":["leader-1"])"),
             TEXT(R"("evaluated_model_instance_ids":["defender-1"])"), 2);
+        Example.RejectResult(*this, TEXT("Require terrain evidence even when empty"),
+            TEXT(R"("logical_terrain_area_ids":[],)"), TEXT(""), 4);
+        Example.RejectResult(*this, TEXT("Require objective evidence even when empty"),
+            TEXT(R"(,"objective_marker_witnesses":[])"), TEXT(""), 4);
+        Example.RejectResult(*this, TEXT("Terrain evidence must be an array"),
+            TEXT(R"("logical_terrain_area_ids":[])"), TEXT(R"("logical_terrain_area_ids":null)"), 4);
+        Example.RejectResult(*this, TEXT("Objective evidence must be an array"),
+            TEXT(R"("objective_marker_witnesses":[])"), TEXT(R"("objective_marker_witnesses":{})"), 4);
+        Example.RejectResult(*this, TEXT("Area IDs are strings"), TEXT(R"(["area-1"])"), TEXT("[1]"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate areas"), TEXT(R"(["area-1"])"), TEXT(R"(["area-1","area-1"])"), 2);
+        Example.RejectResult(*this, TEXT("Require a marker ID"), TEXT(R"("objective_marker_id":"marker-1")"),
+            TEXT(R"("objective_marker_id":"")"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate markers"), TEXT(R"("objective_marker_id":"marker-1")"),
+            TEXT(R"("objective_marker_id":"marker-1","model_instance_ids":["circle-2"]},{"objective_marker_id":"marker-1")"), 2);
+        const FString WitnessModels = TEXT(R"("model_instance_ids":["circle-1","circle-3"])");
+        Example.RejectResult(*this, TEXT("Witnesses must name a model"), WitnessModels, TEXT(R"("model_instance_ids":[])"), 2);
+        Example.RejectResult(*this, TEXT("No repeated witness models"), WitnessModels,
+            TEXT(R"("model_instance_ids":["circle-1","circle-1"])"), 2);
+        Example.RejectResult(*this, TEXT("Witnesses belong to the evaluated component"), WitnessModels,
+            TEXT(R"("model_instance_ids":["circle-1","leader-1"])"), 2);
+        // The guard is the last component only in B's snapshot.
+        const FString SecondGuard = FString(GuardTurnEvidence) + TEXT("}]");
+        Example.RejectResult(*this, TEXT("No terrain change between stationary turns"), SecondGuard,
+            SecondGuard.Replace(TEXT("area-1"), TEXT("area-2")), 1);
+        Example.RejectResult(*this, TEXT("No marker change between stationary turns"), SecondGuard,
+            SecondGuard.Replace(TEXT("marker-1"), TEXT("marker-2")), 1);
+        Example.RejectResult(*this, TEXT("No witness model change between stationary turns"), SecondGuard,
+            SecondGuard.Replace(TEXT("circle-3"), TEXT("circle-2")), 1);
     }
     return true;
 }

@@ -71,10 +71,16 @@ bool Size(const FObject& Object, int32 Count)
     return Object && Object->Values.Num() == Count;
 }
 
-const FArray* Items(const FValue& Value, int32 Count)
+const FArray* Items(const FValue& Value)
 {
     const FArray* Array = nullptr;
-    return Value && Value->Type == EJson::Array && Value->TryGetArray(Array) && Array->Num() == Count ? Array : nullptr;
+    return Value && Value->Type == EJson::Array && Value->TryGetArray(Array) ? Array : nullptr;
+}
+
+const FArray* Items(const FValue& Value, int32 Count)
+{
+    const auto* Array = Items(Value);
+    return Array && Array->Num() == Count ? Array : nullptr;
 }
 
 const FArray* Items(const FObject& Object, const TCHAR* Name, int32 Count)
@@ -684,46 +690,85 @@ struct FInventory
     }
 };
 
-// Each turn start independently records which physical units and
-// evaluated models belong to each rules unit.
+bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
+{
+    const auto* Areas = Items(Field(Component, TEXT("logical_terrain_area_ids")));
+    const auto* Witnesses = Items(Field(Component, TEXT("objective_marker_witnesses")));
+    if (!Areas || !Witnesses) { return false; }
+    TSet<FString> AreaIds, MarkerIds;
+    for (const auto& Area : *Areas)
+    {
+        FString AreaId;
+        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId)) { return false; }
+        AreaIds.Add(AreaId);
+    }
+    for (const auto& Value : *Witnesses)
+    {
+        const auto Witness = AsObject(Value);
+        const auto* Models = Items(Field(Witness, TEXT("model_instance_ids")));
+        FString MarkerId;
+        if (!Size(Witness, 2) || !Id(Witness, TEXT("objective_marker_id"), MarkerId) || MarkerIds.Contains(MarkerId) ||
+            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num()) { return false; }
+        MarkerIds.Add(MarkerId);
+        TSet<FString> ModelIds;
+        for (const auto& Model : *Models)
+        {
+            FString ModelId;
+            if (!Id(Model, ModelId) || ModelIds.Contains(ModelId) ||
+                !Evaluated.ContainsByPredicate([&](const FValue& Item) { return Is(Item, ModelId); })) { return false; }
+            ModelIds.Add(ModelId);
+        }
+    }
+    return true;
+}
+
+// Bind each physical component to its rules unit independently of row order.
 bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const FString& DefenderUnit,
-    const TCHAR* ActivePlayer)
+    const TCHAR* ActivePlayer, TMap<FString, FObject>& ByUnit)
 {
     const auto* Rows = Items(Snapshot, TEXT("rules_unit_memberships"), 2);
     if (!Rows || !Is(Snapshot, TEXT("game_id"), Inventory.Offer.GameId) ||
         !Is(Snapshot, TEXT("active_player_id"), ActivePlayer) || !Integer(Snapshot, TEXT("battle_round"), 1)) { return false; }
-    for (int32 Index = 0; Index < 2; ++Index)
+    const auto& GuardUnit = Inventory.Offer.Members[0].PhysicalUnitId;
+    const auto& LeaderUnit = Inventory.Offer.Members.Last().PhysicalUnitId;
+    for (const auto& Value : *Rows)
     {
-        const auto Row = AsObject((*Rows)[Index]);
-        const auto* Components = Items(Row, TEXT("component_memberships"), Index + 1);
-        if (!Components || !Is(Row, TEXT("rules_unit_instance_id"), Index == 0 ? DefenderUnit : Inventory.Offer.UnitId))
-        { return false; }
-        for (int32 Part = 0; Part < Components->Num(); ++Part)
+        const auto Row = AsObject(Value);
+        const bool bDefender = Is(Row, TEXT("rules_unit_instance_id"), DefenderUnit);
+        const auto* Components = Items(Row, TEXT("component_memberships"), bDefender ? 1 : 2);
+        if (!Size(Row, 2) || !Components ||
+            (!bDefender && !Is(Row, TEXT("rules_unit_instance_id"), Inventory.Offer.UnitId))) { return false; }
+        for (const auto& Part : *Components)
         {
-            const auto Component = AsObject((*Components)[Part]);
-            const auto& UnitId = Index == 0 ? DefenderUnit : Inventory.Offer.Members[Part * Guard.Count].PhysicalUnitId;
-            const int32 Count = Index == 1 && Part == 0 ? Guard.Count : 1;
+            const auto Component = AsObject(Part);
+            FString UnitId;
+            if (!Size(Component, 4) || !Id(Component, TEXT("unit_instance_id"), UnitId) || ByUnit.Contains(UnitId) ||
+                (bDefender ? !Same(UnitId, DefenderUnit) : !Same(UnitId, GuardUnit) && !Same(UnitId, LeaderUnit)))
+            { return false; }
+            const int32 Count = Same(UnitId, GuardUnit) ? Guard.Count : 1;
             const auto* Ids = Items(Component, TEXT("evaluated_model_instance_ids"), Count);
             const auto* Card = Items(Child(Inventory.Units, *UnitId), TEXT("model_instance_ids"), Count);
-            if (!Ids || !Card || !Is(Component, TEXT("unit_instance_id"), UnitId)) { return false; }
+            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids)) { return false; }
             for (int32 Slot = 0; Slot < Count; ++Slot)
             {
                 if (!Is((*Ids)[Slot], (*Card)[Slot]->AsString())) { return false; }
             }
+            ByUnit.Add(UnitId, Component);
         }
     }
-    return true;
+    return ByUnit.Num() == 3;
 }
 
 bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit, bool bDefenderTurn)
 {
     const auto* Snapshots = Items(View, TEXT("primary_rules_unit_turn_start_snapshots"), bDefenderTurn ? 2 : 1);
     if (!Snapshots) { return false; }
+    TMap<FString, FObject> Opening, DefenderStart;
     for (int32 Index = 0; Index < Snapshots->Num(); ++Index)
     {
         const auto Snapshot = AsObject((*Snapshots)[Index]);
         const auto Active = Index == 0 ? PlayerA : PlayerB;
-        if (!TurnMembership(Snapshot, Inventory, DefenderUnit, Active)) { return false; }
+        if (!TurnMembership(Snapshot, Inventory, DefenderUnit, Active, Index == 0 ? Opening : DefenderStart)) { return false; }
         if (bDefenderTurn)
         {
             const FString Suffix = FString(TEXT(":round-01:")) + Active;
@@ -732,6 +777,11 @@ bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FStri
                 !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
             { return false; }
         }
+    }
+    // Nobody moved on this path. Compare Core's evidence without recomputing proximity.
+    for (const auto& Pair : DefenderStart)
+    {
+        if (!SameObject(Opening.FindRef(Pair.Key), Pair.Value)) { return false; }
     }
     return true;
 }
