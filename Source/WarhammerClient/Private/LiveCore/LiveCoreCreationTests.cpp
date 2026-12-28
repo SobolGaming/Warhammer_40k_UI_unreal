@@ -7,6 +7,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiveCore/LiveCoreTestJson.h"
 #include "Misc/AutomationTest.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
@@ -368,6 +369,8 @@ struct FControl
     int32 InterruptedPool = INDEX_NONE;
     FString LoneScoutWitness;
 
+    TSharedPtr<FJsonObject> ShootingBoard(FAutomationTestBase& Test, int32 Revision, bool bViewerB, bool bMoved) const;
+
     bool Load(FAutomationTestBase& Test)
     {
         if (!LoadActivePlayerMetadata(Test, Active, Id, &Created)) { return false; }
@@ -407,6 +410,9 @@ struct FControl
             bAccepted ? TEXT("command_committed") : TEXT("proposal_invalid"), *Metadata,
             Revision, bAdmin ? TEXT("administrator") : TEXT("player"), *Player, *Cursor, *Hash, *Cursor);
     }
+
+private:
+    mutable TSharedPtr<const FJsonObject> ShootingTemplates[2][2];
 };
 }
 
@@ -7615,7 +7621,10 @@ bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
 bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
-bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
+bool BuildScoutDeclaration(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, const FString& Game);
+bool BuildScoutGroups(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, int32 Count);
+bool BuildScoutRoll(TSharedPtr<FJsonObject>& Pending, int32 Face, int32 Attack, bool bWound);
+bool BuildScoutAllocationRequest(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, int32 Face);
 }
 
 namespace Profile495Tests
@@ -7954,12 +7963,11 @@ static bool SetScoutBoltProfile(const TArray<TSharedPtr<FJsonValue>>& Weapons)
     return true;
 }
 
-static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const TSharedPtr<FJsonObject>& View,
+static bool ShotGroups(const FControl& Control, const TSharedPtr<FJsonObject>& View,
     const TSharedPtr<FJsonObject>& Proposal, bool bViewerB, const TArray<int32>& Slots)
 {
-    TSharedPtr<FJsonObject> Fixture;
-    if (!LiveCoreDeclarationTest::LoadInPhaseOrder(Test, Fixture, 5, false)) { return false; }
-    const auto Request = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    TSharedPtr<FJsonObject> Request;
+    if (!LiveCoreDeclarationTest::BuildScoutGroups(View, Request, 5)) { return false; }
     Request->SetStringField(TEXT("request_id"), ShotAlias(EScoutShot::Groups, bViewerB));
     const auto Payload = Request->GetObjectField(TEXT("payload"));
     Payload->SetStringField(TEXT("game_id"), Control.Game);
@@ -8030,14 +8038,32 @@ static bool ShotGroups(FAutomationTestBase& Test, const FControl& Control, const
     return true;
 }
 
+// PairStages[1] depends only on the session, game, viewer and moved board.
+// DeploymentProjection writes the revision only on the outer envelope. Copy
+// before setting it or applying any shot, casualty or interrupted-pool edits.
+TSharedPtr<FJsonObject> FControl::ShootingBoard(FAutomationTestBase& Test, int32 Revision,
+    bool bViewerB, bool bMoved) const
+{
+    auto& Source = ShootingTemplates[bViewerB][bMoved];
+    if (!Source || Source->GetStringField(TEXT("session_id")) != Id || Source->GetStringField(TEXT("game_id")) != Game)
+    {
+        Wire::FReadError Error;
+        TSharedPtr<FJsonObject> Board;
+        if (!Wire::ParseObject(PairRoundView(Test, *this, PairStages[1], 0, bViewerB, bMoved), Board, Error)) { return {}; }
+        Source = MoveTemp(Board);
+    }
+    const auto Copy = LiveCoreTestJson::CopyObject(Source);
+    Copy->SetNumberField(TEXT("session_revision"), Revision);
+    return Copy;
+}
+
 // Vary Core's offered inventory independently of the positions. The client
 // may only use the issued candidates and never computes range or visibility.
-static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control, EScoutShot Step,
+static TSharedPtr<FJsonObject> BuildShotProjection(FAutomationTestBase& Test, const FControl& Control, EScoutShot Step,
     int32 Revision, bool bViewerB, bool bMoved, bool bPartial = false, const TArray<int32>& Slots = {})
 {
-    TSharedPtr<FJsonObject> Root, Fixture;
-    Wire::FReadError Error;
-    if (!Wire::ParseObject(PairRoundView(Test, Control, PairStages[1], Revision, bViewerB, bMoved), Root, Error)) { return {}; }
+    const auto Root = Control.ShootingBoard(Test, Revision, bViewerB, bMoved);
+    if (!Root) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Field = View->GetObjectField(TEXT("battlefield_view"));
     const auto Board = Field->GetObjectField(TEXT("interaction"));
@@ -8061,12 +8087,14 @@ static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control
         Board->SetArrayField(TEXT("legal_candidate_refs"), {Refs[0], Refs[2]});
         Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->
             SetArrayField(TEXT("candidate_option_ids"), {MakeShared<FJsonValueString>(MoveDeep), MakeShared<FJsonValueString>(EndShooting)});
-        return DrawJson(Root);
+        return Root;
     }
     Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(MoveScouts)});
     Board->SetArrayField(TEXT("legal_candidate_refs"), {});
     if (Step == EScoutShot::Type)
     {
+        TSharedPtr<FJsonObject> Fixture;
+        Wire::FReadError Error;
         if (!Wire::ParseObject(PairView(Test, Control, Revision, EHold::ScoutAction, bViewerB), Fixture, Error)) { return {}; }
         const auto UI = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
             GetObjectField(TEXT("interaction"));
@@ -8085,17 +8113,17 @@ static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control
         Row->SetStringField(TEXT("label"), TEXT("Normal Shooting"));
         Row->SetObjectField(TEXT("payload"), Data);
         Request->SetArrayField(TEXT("options"), {MakeShared<FJsonValueObject>(Row)});
-        return DrawJson(Root);
+        return Root;
     }
-    if (!LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Fixture, Control.Game, false, false)) { return {}; }
-    const auto Pending = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    ShotCards(View);
+    TSharedPtr<FJsonObject> Pending;
+    if (!LiveCoreDeclarationTest::BuildScoutDeclaration(View, Pending, Control.Game)) { return {}; }
     const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
     Pending->SetStringField(TEXT("request_id"), Id);
     Proposal->SetStringField(TEXT("request_id"), Id);
     Proposal->SetStringField(TEXT("source_decision_request_id"), Source);
     Proposal->SetStringField(TEXT("source_decision_result_id"), Result);
     Proposal->SetStringField(TEXT("ruleset_descriptor_hash"), Rules);
-    ShotCards(View);
     const auto Unavailable = Proposal->GetArrayField(TEXT("target_candidates"))[2];
     if (!LiveCoreDeclarationTest::ScoutRifles(View, Proposal, BetaScouts, TEXT("normal"), true) ||
         !SetScoutBoltProfile(Proposal->GetArrayField(TEXT("available_weapons")))) { return {}; }
@@ -8124,26 +8152,28 @@ static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control
     Proposal->SetArrayField(TEXT("target_candidates"), MoveTemp(Targets));
     if (Step == EScoutShot::Groups)
     {
-        return ShotGroups(Test, Control, View, Proposal, bViewerB, Slots) ? DrawJson(Root) : FString();
+        if (!ShotGroups(Control, View, Proposal, bViewerB, Slots)) { return {}; }
+        return Root;
     }
     View->SetObjectField(TEXT("pending_decision"), Pending);
     View->SetObjectField(TEXT("pending_proposal"), Proposal);
-    return DrawJson(Root);
+    return Root;
 }
 
-static FString HitProjection(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
-    bool bViewerB, int32 Face, int32 Pool, bool bMoved = true, int32 Attack = 1, bool bWound = false,
-    int32 Boundary = INDEX_NONE)
+static FString ShotProjection(FAutomationTestBase& Test, const FControl& Control, EScoutShot Step,
+    int32 Revision, bool bViewerB, bool bMoved, bool bPartial = false, const TArray<int32>& Slots = {})
 {
-    TSharedPtr<FJsonObject> Root, Fixture;
-    Wire::FReadError Error;
-    if (!Wire::ParseObject(PairRoundView(Test, Control, PairStages[1], Revision, bViewerB, bMoved), Root, Error) ||
-        !(bWound ? LiveCoreDeclarationTest::LoadScoutWound(Test, Fixture, Face, Attack) :
-            LiveCoreDeclarationTest::LoadNormalHit(Test, Fixture, Face, Attack))) { return {}; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    ShotCards(View);
-    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-    const auto Request = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Root = BuildShotProjection(Test, Control, Step, Revision, bViewerB, bMoved, bPartial, Slots);
+    return Root ? DrawJson(Root) : FString();
+}
+
+// Saves and allocations need the roll, not another copy of the battlefield.
+// Apply the viewer's aliases to the request before inserting it into a board.
+static FString ScoutRollRequest(const FControl& Control, int32 Revision, bool bViewerB,
+    int32 Face, int32 Pool, int32 Attack, bool bWound, int32 Boundary = INDEX_NONE)
+{
+    TSharedPtr<FJsonObject> Request;
+    if (!LiveCoreDeclarationTest::BuildScoutRoll(Request, Face, Attack, bWound)) { return {}; }
     const auto Alias = PairStages[bWound ? 0 : Attack == 1 ? 5 : 6].Request(bViewerB);
     const auto Payload = Request->GetObjectField(TEXT("payload"));
     const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
@@ -8162,11 +8192,7 @@ static FString HitProjection(FAutomationTestBase& Test, const FControl& Control,
         Submission->SetField(TEXT("legal_action_fingerprint"), Payload->TryGetField(TEXT("legal_action_fingerprint")));
     }
     Request->SetStringField(TEXT("request_id"), Alias);
-    View->SetObjectField(TEXT("pending_decision"), Request);
-    Board->SetStringField(TEXT("request_id"), Alias);
-    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
-    Board->SetArrayField(TEXT("legal_candidate_refs"), {});
-    FString Body = DrawJson(Root).Replace(TEXT("game-Test"), *Control.Game)
+    FString Body = DrawJson(Request).Replace(TEXT("game-Test"), *Control.Game)
         .Replace(TEXT(":pool-001:"), *FString::Printf(TEXT(":pool-%03d:"), Pool + 1));
     if (bViewerB || bWound)
     {
@@ -8182,6 +8208,39 @@ static FString HitProjection(FAutomationTestBase& Test, const FControl& Control,
         }
     }
     return Body;
+}
+
+static TSharedPtr<FJsonObject> ScoutRollBoard(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bViewerB, bool bMoved, const TSharedPtr<FJsonObject>& Request)
+{
+    const auto Root = Control.ShootingBoard(Test, Revision, bViewerB, bMoved);
+    if (!Root) { return {}; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    ShotCards(View);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    View->SetObjectField(TEXT("pending_decision"), Request);
+    Board->SetField(TEXT("request_id"), Request->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {});
+    return Root;
+}
+
+static TSharedPtr<FJsonObject> BuildHitProjection(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bViewerB, int32 Face, int32 Pool, bool bMoved, int32 Attack, bool bWound, int32 Boundary)
+{
+    TSharedPtr<FJsonObject> Request;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(ScoutRollRequest(Control, Revision, bViewerB, Face, Pool, Attack, bWound, Boundary),
+        Request, Error)) { return {}; }
+    return ScoutRollBoard(Test, Control, Revision, bViewerB, bMoved, Request);
+}
+
+static FString HitProjection(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bViewerB, int32 Face, int32 Pool, bool bMoved = true, int32 Attack = 1, bool bWound = false,
+    int32 Boundary = INDEX_NONE)
+{
+    const auto Root = BuildHitProjection(Test, Control, Revision, bViewerB, Face, Pool, bMoved, Attack, bWound, Boundary);
+    return Root ? DrawJson(Root) : FString();
 }
 
 static bool ScoutEndChoice(const FLiveCoreState& State, bool bViewerB, const FString& Alias)
@@ -9440,14 +9499,12 @@ static FString RifleStatus(const FControl& Control, ERifleStep Step, int32 Revis
     return Step == ERifleStep::Four ? Result.Replace(ShotDecision(EScoutShot::Hit), ShotDecision(EScoutShot::Groups)) : Result;
 }
 
-static FString FourRifles(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+static TSharedPtr<FJsonObject> BuildFourRifles(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
     bool bViewerB, int32 Omit = ChosenPool, int32 Count = 4, const TArray<int32>& Slots = {},
     const TArray<int32>& Remaining = {})
 {
-    TSharedPtr<FJsonObject> Root;
-    Wire::FReadError Error;
-    if (!Wire::ParseObject(ShotProjection(Test, Control, EScoutShot::Groups, Revision, bViewerB, true, false, Slots), Root, Error))
-    { return {}; }
+    const auto Root = BuildShotProjection(Test, Control, EScoutShot::Groups, Revision, bViewerB, true, false, Slots);
+    if (!Root) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Alias = PairStages[0].Request(bViewerB);
@@ -9470,7 +9527,15 @@ static FString FourRifles(FAutomationTestBase& Test, const FControl& Control, in
         SetArrayField(TEXT("candidate_option_ids"), Ids);
     Ids.Swap(0, Count - 1);
     Pending->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("group_ids"), Ids);
-    return DrawJson(Root);
+    return Root;
+}
+
+static FString FourRifles(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bViewerB, int32 Omit = ChosenPool, int32 Count = 4, const TArray<int32>& Slots = {},
+    const TArray<int32>& Remaining = {})
+{
+    const auto Root = BuildFourRifles(Test, Control, Revision, bViewerB, Omit, Count, Slots, Remaining);
+    return Root ? DrawJson(Root) : FString();
 }
 
 static bool FirstHitReady(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control, int32 Face)
@@ -9872,29 +9937,22 @@ static FString WoundStatus(const FControl& Control, EWoundReply Reply, int32 Rev
 
 // Synthetic successors preserve the same physical board. Each window gets
 // distinct identities even when both wounds have the same face.
-static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control, EWoundReply Reply,
-    int32 Revision, bool bViewerB, int32 Attack, int32 Face, int32 Boundary = INDEX_NONE)
+static TSharedPtr<FJsonObject> BuildWoundRoll(FAutomationTestBase& Test, const FControl& Control, EWoundReply Reply,
+    int32 Revision, bool bViewerB, int32 Attack, int32 Face, int32 Boundary, bool bSecondSave)
 {
-    const auto Alias = WoundAlias(Reply, bViewerB);
-    if (Reply == EWoundReply::Groups)
-    {
-        return FourRifles(Test, Control, Revision, bViewerB).Replace(PairStages[0].Request(bViewerB), Alias);
-    }
     const bool bArmour = Reply == EWoundReply::Armour;
-    TSharedPtr<FJsonObject> Root, Pending;
+    TSharedPtr<FJsonObject> Pending;
     Wire::FReadError Error;
-    if (!Wire::ParseObject(HitProjection(Test, Control, Revision, bViewerB, Face, ChosenPool, true,
-        Attack, true, Boundary), Root, Error)) { return {}; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    FString Request = DrawJson(View->GetObjectField(TEXT("pending_decision")));
+    FString Request = ScoutRollRequest(Control, Revision, bViewerB, Face, ChosenPool, Attack, true, Boundary);
     for (const auto* Prefix : {TEXT("view-roll-"), TEXT("view-event-"), TEXT("view-window-"), TEXT("view-derived-")})
     {
-        const TCHAR Token = bViewerB ? (bArmour ? TEXT('7') : TEXT('9')) : bArmour ? TEXT('2') : TEXT('1');
+        const TCHAR Token = bSecondSave ? (bViewerB ? TEXT('6') : TEXT('3')) :
+            bViewerB ? (bArmour ? TEXT('7') : TEXT('9')) : bArmour ? TEXT('2') : TEXT('1');
         Request.ReplaceInline(*(FString(Prefix) + FString::ChrN(64, bViewerB ? TEXT('8') : TEXT('0'))),
             *(FString(Prefix) + FString::ChrN(64, Token)));
     }
-    Request.ReplaceInline(*FString::ChrN(64, TEXT('4')), *FString::ChrN(64, bArmour ? TEXT('c') : TEXT('a')));
-    Request.ReplaceInline(*FString::ChrN(64, TEXT('5')), *FString::ChrN(64, bArmour ? TEXT('d') : TEXT('b')));
+    Request.ReplaceInline(*FString::ChrN(64, TEXT('4')), *FString::ChrN(64, bArmour && !bSecondSave ? TEXT('c') : TEXT('a')));
+    Request.ReplaceInline(*FString::ChrN(64, TEXT('5')), *FString::ChrN(64, bArmour && !bSecondSave ? TEXT('d') : TEXT('b')));
     if (bArmour)
     {
         Request.ReplaceInline(TEXT("attack_sequence.wound"), TEXT("attack_sequence.save.armour"));
@@ -9904,9 +9962,13 @@ static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control
         Request.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
     }
     if (!Wire::ParseObject(Request, Pending, Error)) { return {}; }
+    Pending->SetStringField(TEXT("request_id"), bSecondSave ? (bViewerB ? ActionRequest : BattleRequest) :
+        WoundAlias(Reply, bViewerB));
+    const auto Root = ScoutRollBoard(Test, Control, Revision, bViewerB, true, Pending);
+    if (!Root) { return {}; }
     if (bArmour)
     {
-        PlacedGrants(View, 1);
+        PlacedGrants(Root->GetObjectField(TEXT("projection")), 1);
         // The actor, target and reroll controller are B, but it is A's turn.
         const auto Payload = Pending->GetObjectField(TEXT("payload"));
         const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
@@ -9917,10 +9979,18 @@ static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control
         Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"))->
             SetObjectField(TEXT("context"), Context);
     }
-    Pending->SetStringField(TEXT("request_id"), Alias);
-    View->SetObjectField(TEXT("pending_decision"), Pending);
-    View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetStringField(TEXT("request_id"), Alias);
-    return DrawJson(Root);
+    return Root;
+}
+
+static FString WoundReplyView(FAutomationTestBase& Test, const FControl& Control, EWoundReply Reply,
+    int32 Revision, bool bViewerB, int32 Attack, int32 Face, int32 Boundary = INDEX_NONE)
+{
+    if (Reply == EWoundReply::Groups)
+    {
+        return FourRifles(Test, Control, Revision, bViewerB).Replace(PairStages[0].Request(bViewerB), WoundAlias(Reply, bViewerB));
+    }
+    const auto Root = BuildWoundRoll(Test, Control, Reply, Revision, bViewerB, Attack, Face, Boundary, false);
+    return Root ? DrawJson(Root) : FString();
 }
 
 static bool FirstWoundReady(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
@@ -10241,39 +10311,30 @@ static FString DefenceStatus(const FControl& Control, int32 Revision, bool bB, b
 static FString SaveView(FAutomationTestBase& Test, const FControl& Control, int32 Revision, bool bB,
     int32 Attack, int32 Face, bool bSecond, int32 Boundary = INDEX_NONE)
 {
-    FString View = WoundReplyView(Test, Control, EWoundReply::Armour, Revision, bB, Attack, Face, Boundary);
-    if (!bSecond) { return View; }
-    View.ReplaceInline(WoundAlias(EWoundReply::Armour, bB), bB ? ActionRequest : BattleRequest);
-    for (const auto* Prefix : {TEXT("view-roll-"), TEXT("view-event-"), TEXT("view-window-"), TEXT("view-derived-")})
-    {
-        View.ReplaceInline(*(FString(Prefix) + FString::ChrN(64, bB ? TEXT('7') : TEXT('2'))),
-            *(FString(Prefix) + FString::ChrN(64, bB ? TEXT('6') : TEXT('3'))));
-    }
-    View.ReplaceInline(*FString::ChrN(64, TEXT('c')), *FString::ChrN(64, TEXT('a')));
-    View.ReplaceInline(*FString::ChrN(64, TEXT('d')), *FString::ChrN(64, TEXT('b')));
-    return View;
+    const auto Root = BuildWoundRoll(Test, Control, EWoundReply::Armour, Revision, bB, Attack, Face, Boundary, bSecond);
+    return Root ? DrawJson(Root) : FString();
 }
 
 // Reuse the finite allocation shape, replacing the Overwatch identities
 // with those of the selected Standard rifle and this viewer's original dice.
-static FString AllocationView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+static TSharedPtr<FJsonObject> BuildAllocationView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
     bool bB, int32 Attack, int32 Face, bool bSecond, int32 Wound = 5)
 {
-    TSharedPtr<FJsonObject> Root, Shape, Groups;
+    const auto Root = BuildWoundRoll(Test, Control, EWoundReply::Armour, Revision, bB, Attack, Face, INDEX_NONE, bSecond);
+    const auto Groups = BuildShotProjection(Test, Control, EScoutShot::Groups, 124, false, true);
+    if (!Root || !Groups) { return {}; }
+    TSharedPtr<FJsonObject> Request;
     Wire::FReadError Error;
-    if (!Wire::ParseObject(SaveView(Test, Control, Revision, bB, Attack, Face, bSecond), Root, Error) ||
-        !LiveCoreDeclarationTest::LoadScoutAllocation(Test, Shape, Face) ||
-        !Wire::ParseObject(ShotProjection(Test, Control, EScoutShot::Groups, 124, false, true), Groups, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
+    if (!LiveCoreDeclarationTest::BuildScoutAllocationRequest(View, Request, Face)) { return {}; }
     const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-    const auto Request = Shape->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Payload = Request->GetObjectField(TEXT("payload"));
-    const auto Roll = [](const TSharedPtr<FJsonObject>& Data)
+    const auto Roll = [](const TSharedPtr<FJsonObject>& Decision)
     {
-        return Data->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"))->
+        return Decision->GetObjectField(TEXT("payload"))->
             GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
     };
-    const auto Save = Roll(View);
+    const auto Save = Roll(View->GetObjectField(TEXT("pending_decision")));
     FString Representative, ContextId, Sequence, Suffix;
     if (!Save->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"))->GetStringField(TEXT("reason"))
             .Split(TEXT(" from "), &Representative, &ContextId) ||
@@ -10303,9 +10364,9 @@ static FString AllocationView(FAutomationTestBase& Test, const FControl& Control
         TSharedPtr<FJsonObject> Original;
         const auto Step = Context->GetObjectField(bWound ? TEXT("wound_roll") : TEXT("hit_roll"));
         const int32 Value = bWound ? Wound : 6;
-        if (!Wire::ParseObject(HitProjection(Test, Control, Revision, bB, Value, ChosenPool, true, Attack, bWound),
+        if (!Wire::ParseObject(ScoutRollRequest(Control, Revision, bB, Value, ChosenPool, Attack, bWound),
             Original, Error)) { return {}; }
-        Step->SetObjectField(TEXT("roll_state"), Roll(Original->GetObjectField(TEXT("projection"))));
+        Step->SetObjectField(TEXT("roll_state"), Roll(Original));
         // HitProjection gives both wounds the same synthetic alias. B sees
         // distinct original wound rolls even when their faces are equal.
         if (bB && bWound && Attack == 2)
@@ -10369,7 +10430,14 @@ static FString AllocationView(FAutomationTestBase& Test, const FControl& Control
     Scope->SetArrayField(TEXT("alive_model_ids"), Members);
     Payload->SetArrayField(TEXT("legal_model_ids"), Members);
     View->SetObjectField(TEXT("pending_decision"), Request);
-    return DrawJson(Root);
+    return Root;
+}
+
+static FString AllocationView(FAutomationTestBase& Test, const FControl& Control, int32 Revision,
+    bool bB, int32 Attack, int32 Face, bool bSecond, int32 Wound = 5)
+{
+    const auto Root = BuildAllocationView(Test, Control, Revision, bB, Attack, Face, bSecond, Wound);
+    return Root ? DrawJson(Root) : FString();
 }
 
 static bool AllocationReady(const FLiveCoreState& State, int32 Attack, int32 Face, const TCHAR* Request = DeployRequest)
@@ -11298,47 +11366,50 @@ struct FLoopStep
         return Token(bViewerB, Kind).Mid(1) + TEXT("9");
     }
 
-    FString View(FAutomationTestBase& Test, const FControl& Control, bool bViewerB) const
+    TSharedPtr<FJsonObject> Build(FAutomationTestBase& Test, const FControl& Control, bool bViewerB) const
     {
-        FString Body;
+        TSharedPtr<FJsonObject> Root;
         switch (Kind)
         {
         case ELoopStep::Groups:
-            Body = FourRifles(Test, Control, Revision, bViewerB, ChosenPool,
+            Root = BuildFourRifles(Test, Control, Revision, bViewerB, ChosenPool,
                 Slots.IsEmpty() ? (Pool == ChosenPool ? 4 : Pool == 0 ? 3 : 2) : Remaining.Num(), Slots, Remaining);
             break;
         case ELoopStep::Hit:
         case ELoopStep::Wound:
-            Body = HitProjection(Test, Control, Revision, bViewerB, Face, Pool, true, Attack, Kind == ELoopStep::Wound, Boundary);
+            Root = BuildHitProjection(Test, Control, Revision, bViewerB, Face, Pool, true, Attack, Kind == ELoopStep::Wound, Boundary);
             break;
         case ELoopStep::Save:
-            Body = SaveView(Test, Control, Revision, bViewerB, Attack, Face, Attack == 2);
+            Root = BuildWoundRoll(Test, Control, EWoundReply::Armour, Revision, bViewerB, Attack, Face, INDEX_NONE, Attack == 2);
             break;
         case ELoopStep::Allocate:
-            Body = AllocationView(Test, Control, Revision, bViewerB, Attack, Face, Attack == 2);
+            Root = BuildAllocationView(Test, Control, Revision, bViewerB, Attack, Face, Attack == 2);
             break;
         case ELoopStep::Finished:
-            Body = ShotProjection(Test, Control, EScoutShot::Remaining, Revision, bViewerB, true);
+            Root = BuildShotProjection(Test, Control, EScoutShot::Remaining, Revision, bViewerB, true);
             break;
         case ELoopStep::DeepType:
-            Body = ShotProjection(Test, Control, EScoutShot::Type, Revision, bViewerB, true);
+            Root = BuildShotProjection(Test, Control, EScoutShot::Type, Revision, bViewerB, true);
             break;
         }
+        if (!Root) { return {}; }
+        Wire::FReadError Error;
+        const auto Data = Root->GetObjectField(TEXT("projection"));
         const int32 Lost = Damage / 2;
         const int32 PriorLost = Lost - (bAfterForced ? 1 : 0);
         if (Kind == ELoopStep::Save || Kind == ELoopStep::Allocate)
         {
+            FString Body = DrawJson(Data->GetObjectField(TEXT("pending_decision")));
             Body.ReplaceInline(TEXT(":pool-004:"), *FString::Printf(TEXT(":pool-%03d:"), Pool + 1));
             if (PriorLost)
             {
                 Body.ReplaceInline(TEXT("armour save for army-beta:scout-redeploy-unit:1 "),
                     *FString::Printf(TEXT("armour save for %s:%d "), BetaScouts, PriorLost + 1));
             }
+            TSharedPtr<FJsonObject> Decision;
+            if (!Wire::ParseObject(Body, Decision, Error)) { return {}; }
+            Data->SetObjectField(TEXT("pending_decision"), Decision);
         }
-        TSharedPtr<FJsonObject> Root;
-        Wire::FReadError Error;
-        if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
-        const auto Data = Root->GetObjectField(TEXT("projection"));
         if (Kind == ELoopStep::DeepType) { ShotCards(Data); }
         PlacedGrants(Data, 1);
         const auto Field = Data->GetObjectField(TEXT("battlefield_view"));
@@ -11374,16 +11445,15 @@ struct FLoopStep
                 Context->SetStringField(TEXT("source_decision_result_id"),
                     TEXT("view-result-") + FString::ChrN(64, bViewerB ? TEXT('7') : TEXT('8')));
             }
-            return DrawJson(Root);
+            return Root;
         }
-        if (Kind == ELoopStep::Groups || Kind == ELoopStep::Finished) { return DrawJson(Root); }
+        if (Kind == ELoopStep::Groups || Kind == ELoopStep::Finished) { return Root; }
         const auto Payload = Request->GetObjectField(TEXT("payload"));
         if (Kind == ELoopStep::Allocate)
         {
-            TSharedPtr<FJsonObject> Groups;
-            if (!Wire::ParseObject(Slots.IsEmpty() ? FourRifles(Test, Control, Revision, false) :
-                ShotProjection(Test, Control, EScoutShot::Groups, Revision, bViewerB, true, false, Slots), Groups, Error))
-            { return {}; }
+            const auto Groups = Slots.IsEmpty() ? BuildFourRifles(Test, Control, Revision, false) :
+                BuildShotProjection(Test, Control, EScoutShot::Groups, Revision, bViewerB, true, false, Slots);
+            if (!Groups) { return {}; }
             const auto AttackRow = Payload->GetObjectField(TEXT("attack_context"));
             const auto& GroupRows = Groups->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
                 GetArrayField(TEXT("options"));
@@ -11405,7 +11475,7 @@ struct FLoopStep
             const auto Save = Payload->GetObjectField(TEXT("save_die"));
             Save->SetObjectField(TEXT("attack_context"), AttackRow);
             BindRoll(Save, ELoopStep::Save);
-            if (bFirstBatch) { return DrawJson(Root); }
+            if (bFirstBatch) { return Root; }
 
             const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
             auto Original = Group->GetArrayField(TEXT("model_ids"));
@@ -11435,7 +11505,7 @@ struct FLoopStep
             const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
             Context->SetArrayField(TEXT("alive_model_ids"), Alive);
             Context->SetArrayField(TEXT("already_allocated_model_ids"), Alive);
-            return DrawJson(Root);
+            return Root;
         }
 
         // Keep each duplicated opportunity binding coherent while giving
@@ -11461,7 +11531,13 @@ struct FLoopStep
         TSharedPtr<FJsonObject> Updated;
         if (!Wire::ParseObject(Changed, Updated, Error)) { return {}; }
         Data->SetObjectField(TEXT("pending_decision"), Updated);
-        return DrawJson(Root);
+        return Root;
+    }
+
+    FString View(FAutomationTestBase& Test, const FControl& Control, bool bViewerB) const
+    {
+        const auto Root = Build(Test, Control, bViewerB);
+        return Root ? DrawJson(Root) : FString();
     }
 };
 
@@ -11659,9 +11735,10 @@ constexpr TCHAR ReplacementDecline[] = TEXT("decline_target_replacement");
 // request and decline repeat the same eight fields, without Core's commitment.
 static FString ReplacementView(FAutomationTestBase& Test, const FControl& Control, const FLoopStep& End, bool bB)
 {
-    TSharedPtr<FJsonObject> Root, Finite;
+    const auto Root = End.Build(Test, Control, bB);
+    TSharedPtr<FJsonObject> Finite;
     Wire::FReadError Error;
-    if (!Wire::ParseObject(End.View(Test, Control, bB), Root, Error) ||
+    if (!Root ||
         !Wire::ParseObject(PairView(Test, Control, End.Revision, EHold::ScoutAction, bB), Finite, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Request = View->GetObjectField(TEXT("pending_decision"));
@@ -13131,6 +13208,7 @@ struct FScoutEnd
     int32 AlphaDamage = 0, ReturnStartA = 0, ReturnStartB = 0;
     bool bAfterPartial = false;
     bool bAfterReturnHold = false;
+    bool operator==(const FScoutEnd&) const = default;
     int32 Removed() const { return Damage / 2 + AlphaDamage / 2; }
     bool Fight() const { return Stop == EView::ScoutCoherencyPending; }
     bool Bravery() const { return Stop == EView::ScoutBraveryPending; }
@@ -13318,11 +13396,12 @@ struct FScoutEnd
     FString Projection(FAutomationTestBase& Test, const FControl& Control, bool bB, const FPairStage* Alternate = nullptr) const
     {
         const auto Next = Step(bB);
-        TSharedPtr<FJsonObject> Root, Template;
+        const auto Root = Next.Build(Test, Control, bB);
+        TSharedPtr<FJsonObject> Template;
         Wire::FReadError Error;
         const auto& Stage = Alternate ? *Alternate : Second() ? SecondMovement[SecondIndex()] :
             PairStages[ShootingB() ? 5 : Reaction() ? 4 : Movement == EHold::ScoutAction ? 3 : 2];
-        if (!Wire::ParseObject(Next.View(Test, Control, bB), Root, Error) ||
+        if (!Root ||
             (Bravery() ? !LiveCoreBraveryTest::Build(Test, Template) :
             !Wire::ParseObject(PairRoundView(Test, Control, Stage, Next.Revision, bB)
                 .Replace(Stage.Request(bB), *Next.Id(bB)), Template, Error)))
@@ -14160,6 +14239,7 @@ struct FReturnShot
     // Original physical rows, never the displayed group order. Empty keeps
     // the existing all-eligible fixtures.
     TArray<int32> SelectedSlots = {};
+    bool operator==(const FReturnShot&) const = default;
 
     static FString ReturnSequence(bool bB)
     {
@@ -14284,7 +14364,7 @@ struct FReturnShot
         return true;
     }
 
-    bool Groups(FAutomationTestBase& Test, const FControl& Control, const TSharedPtr<FJsonObject>& Data,
+    bool Groups(const FControl& Control, const TSharedPtr<FJsonObject>& Data,
         const TSharedPtr<FJsonObject>& Proposal, bool bB) const
     {
         // Gather only legal Scout contributions in B's original physical order,
@@ -14305,10 +14385,9 @@ struct FReturnShot
             { Copies.Add(Copy); Sights.Add((*Target)->AsObject()); }
             ++Slot;
         }
-        TSharedPtr<FJsonObject> Fixture;
+        TSharedPtr<FJsonObject> Request;
         if (Copies.Num() != ScoutCount() || ScoutCount() < 2 ||
-            !LiveCoreDeclarationTest::LoadInPhaseOrder(Test, Fixture, ScoutCount(), false)) { return false; }
-        const auto Request = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+            !LiveCoreDeclarationTest::BuildScoutGroups(Data, Request, ScoutCount())) { return false; }
         Request->SetStringField(TEXT("request_id"), Step(bB).Id(bB));
         Request->SetStringField(TEXT("actor_id"), TEXT("player-b"));
         const auto Payload = Request->GetObjectField(TEXT("payload"));
@@ -14359,11 +14438,10 @@ struct FReturnShot
     FString View(FAutomationTestBase& Test, const FControl& Control, bool bB) const
     {
         const auto Next = Step(bB);
-        TSharedPtr<FJsonObject> Root, Fixture;
-        Wire::FReadError Error;
-        if (!Wire::ParseObject(Next.View(Test, Control, bB), Root, Error) ||
-            !Wire::ParseObject(ShotProjection(Test, Control, bDeclaration ? EScoutShot::Declaration : EScoutShot::Type,
-                Next.Revision, bB, true), Fixture, Error)) { return {}; }
+        const auto Root = Next.Build(Test, Control, bB);
+        const auto Fixture = BuildShotProjection(Test, Control, bDeclaration ? EScoutShot::Declaration : EScoutShot::Type,
+            Next.Revision, bB, true);
+        if (!Root || !Fixture) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
         Data->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
         PlacedGrants(Data, 2);
@@ -14392,7 +14470,7 @@ struct FReturnShot
             Proposal->SetStringField(TEXT("request_id"), Next.Id(bB));
             if (!Matrix(Data, Proposal, bB)) { return {}; }
             Data->SetObjectField(TEXT("pending_proposal"), Proposal);
-            if (bGroups && !Groups(Test, Control, Data, Proposal, bB)) { return {}; }
+            if (bGroups && !Groups(Control, Data, Proposal, bB)) { return {}; }
         }
         else
         {
@@ -14523,9 +14601,10 @@ struct FReturnHit
     {
         auto Next = Step(bB);
         Next.Boundary = Boundary;
-        TSharedPtr<FJsonObject> Root, Roll;
+        const auto Root = Next.Build(Test, Control, bB);
+        if (!Root) { return {}; }
+        TSharedPtr<FJsonObject> Roll;
         Wire::FReadError Error;
-        if (!Wire::ParseObject(Next.View(Test, Control, bB), Root, Error)) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
         Data->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
         PlacedGrants(Data, 2);
@@ -14590,6 +14669,36 @@ static int32 ReturnFace(const FReturnShot& Groups)
     return Groups.ScoutCount() == 2 || (Groups.ScoutCount() == 1 && Groups.Choice.Damage == 1) ? 1 : 6;
 }
 
+// The declaration and original board stay fixed while the volley consumes
+// pools. Keep the two viewers' aliases separate, and clone before changing
+// any rows, wounds or interaction data. Lifetime is one synthetic scenario.
+struct FReturnInventory
+{
+    FAutomationTestBase& Test;
+    const FControl& Control;
+    TOptional<FReturnShot> Offer;
+    TSharedPtr<const FJsonObject> ByViewer[2];
+
+    TSharedPtr<FJsonObject> Copy(const FReturnShot& Source, bool bB)
+    {
+        if (!Offer || !(*Offer == Source))
+        {
+            Offer = Source;
+            ByViewer[0].Reset();
+            ByViewer[1].Reset();
+        }
+        auto& Original = ByViewer[bB];
+        if (!Original)
+        {
+            TSharedPtr<FJsonObject> Root;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Source.View(Test, Control, bB), Root, Error)) { return {}; }
+            Original = MoveTemp(Root);
+        }
+        return LiveCoreTestJson::CopyObject(Original);
+    }
+};
+
 // Synthetic only. Reverse the two players on the public roll and allocation
 // fixtures, then rebind the rifle to the viewer's actual group inventory.
 struct FReturnStep
@@ -14640,9 +14749,11 @@ struct FReturnStep
         if (EarlierPools.IsEmpty() && !bLast && Type == ELoopStep::Hit && Attack == 1) { return Prefix + TEXT("face0123"); }
         return Prefix + FString::Printf(TEXT("ab%02d%02d%02d"), Pool(), Attack, static_cast<int32>(Type));
     }
-    FString View(FAutomationTestBase& Test, const FControl& Control, bool bB, bool bAlternative = true) const
+    FString View(FReturnInventory& Inputs, bool bB, bool bAlternative = true) const
     {
         using K = ELoopStep;
+        auto& Test = Inputs.Test;
+        const auto& Control = Inputs.Control;
         auto Current = Step(bB);
         auto Base = Current;
         if (Kind == K::Groups) { Base.Kind = K::Finished; }
@@ -14652,16 +14763,20 @@ struct FReturnStep
             Base.bFirstBatch = false;
             Base.bAfterForced = bAfterForced;
         }
-        TSharedPtr<FJsonObject> Root, Inventory;
+        TSharedPtr<FJsonObject> Root;
         Wire::FReadError Error;
         // One rifle has no group offer. Recover its synthetic contribution
         // directly from the declaration, with this viewer's weapon alias.
         auto SourceOffer = Origin.Groups;
         const bool bOne = SourceOffer.ScoutCount() == 1;
         if (bOne) { SourceOffer.bGroups = false; }
-        if (!Wire::ParseObject(Kind == K::Finished && !Successor ? ReplacementView(Test, Control, Base, bB) :
-            Base.View(Test, Control, bB), Root, Error) ||
-            !Wire::ParseObject(SourceOffer.View(Test, Control, bB), Inventory, Error)) { return {}; }
+        if (Kind == K::Finished && !Successor)
+        {
+            if (!Wire::ParseObject(ReplacementView(Test, Control, Base, bB), Root, Error)) { return {}; }
+        }
+        else { Root = Base.Build(Test, Control, bB); }
+        const auto Inventory = Inputs.Copy(SourceOffer, bB);
+        if (!Root || !Inventory) { return {}; }
         const auto Data = Root->GetObjectField(TEXT("projection"));
         const auto Board = Data->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
         if (bSeries)
@@ -14952,12 +15067,10 @@ static bool ReachReturnVolley(FAutomationTestBase& Test, const Profile495Tests::
 
 // The damaged board is unchanged by declaration. Alter one issued fact
 // at a time, including cases that are structurally valid in isolation.
-static FString ChangedReturnGroup(const FString& Body, int32 Fault)
+static FString ChangedReturnGroup(const TSharedPtr<FJsonObject>& Original, int32 Fault)
 {
     using namespace Profile495Tests;
-    TSharedPtr<FJsonObject> Root;
-    Wire::FReadError Error;
-    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
+    const auto Root = LiveCoreTestJson::CopyObject(Original);
     const auto Data = Root->GetObjectField(TEXT("projection"));
     const auto Request = Data->GetObjectField(TEXT("pending_decision"));
     const auto& Rows = Request->GetArrayField(TEXT("options"));
@@ -15011,13 +15124,14 @@ static FString ChangedReturnGroup(const FString& Body, int32 Fault)
 }
 
 static bool FollowReturnHit(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
-    FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FReturnShot& Groups)
+    FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FReturnShot& Groups,
+    const FString& GroupsViewB)
 {
     using namespace Profile495Tests;
     auto& State = Access::MutableState(Client);
     const auto Stale = State.OpeningButtonOffer();
     Client.Refresh();
-    if (!Access::Respond(Client, 200, Groups.View(Test, Control, true)) || !Groups.Matches(State, true)) { return false; }
+    if (!Access::Respond(Client, 200, GroupsViewB) || !Groups.Matches(State, true)) { return false; }
     // This synthetic ID identifies a physical pool independent of the row
     // order. Exercise the two ends, including the pair with a missing rifle.
     const int32 Pool = ReturnPool(Groups.ScoutCount());
@@ -15097,7 +15211,8 @@ static bool FollowReturnHit(FAutomationTestBase& Test, const Profile495Tests::FC
     Changed.Groups.Choice.Damage ^= 1;
     auto Other = Hit;
     Other.Pool = (Pool + 1) % Groups.ScoutCount();
-    for (const auto& Bad : {Changed.View(Test, Control, true), Other.View(Test, Control, true),
+    const auto OtherB = Other.View(Test, Control, true);
+    for (const auto& Bad : {Changed.View(Test, Control, true), OtherB,
         Hit.View(Test, Control, true, Groups.Step(true).Revision),
         Body.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:other:")),
         Body.Replace(TEXT("attack-001"), TEXT("attack-002")),
@@ -15118,32 +15233,37 @@ static bool FollowReturnHit(FAutomationTestBase& Test, const Profile495Tests::FC
         Access::Respond(Client, 200, Body) && Hit.Matches(State, true) &&
         State.AcceptedActionCount == Good.AcceptedActionCount + 1 &&
         !Attempts.ContainsByPredicate([](const auto& Item) { return Item.bMutation; }))) { return false; }
+    auto Drift = Hit;
+    Drift.Face = 3;
+    const auto ViewA = Hit.View(Test, Control, false);
+    const auto StatusA = Hit.Status(Control, false);
+    const auto StatusB = Hit.Status(Control, true);
+    TArray<FString> BadA{Drift.View(Test, Control, false), Other.View(Test, Control, false)};
+    const TArray<FString> BadB{Drift.View(Test, Control, true), OtherB};
+    if (Groups.ScoutCount() < 5)
+    {
+        BadA.Add(ViewA.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:other:")));
+        BadA.Add(Hit.View(Test, Control, false, Groups.Step(false).Revision));
+    }
     for (const bool bB : {false, true, false})
     {
-        const auto View = Hit.View(Test, Control, bB);
+        const auto& View = bB ? Body : ViewA;
+        const auto& Status = bB ? StatusB : StatusA;
         Attempts.Reset();
         Client.SubmitOption(Id, Offer);
         Client.SubmitOption(KeepHit);
         Client.SubmitOption(TEXT("use-stratagem:command-reroll:target:army-beta:scout-redeploy-unit"));
         if (!Attempts.IsEmpty() || !Client.BeginPlayerHandoff() || !NoActions(State) || State.HasOpeningScoutDie() ||
             !State.Models.IsEmpty()) { return false; }
-        auto Drift = Hit;
-        Drift.Face = 3;
-        TArray<FString> BadViews{Drift.View(Test, Control, bB), Other.View(Test, Control, bB)};
-        if (!bB && Groups.ScoutCount() < 5)
-        {
-            BadViews.Add(View.Replace(TEXT("attack-sequence:"), TEXT("attack-sequence:other:")));
-            BadViews.Add(Hit.View(Test, Control, false, Groups.Step(false).Revision));
-        }
-        for (const auto& Bad : BadViews)
+        for (const auto& Bad : bB ? BadB : BadA)
         {
             Client.ContinuePlayerHandoff();
-            if (Bad.IsEmpty() || Bad == View || !Access::Respond(Client, 200, Hit.Status(Control, bB)) ||
+            if (Bad.IsEmpty() || Bad == View || !Access::Respond(Client, 200, Status) ||
                 !Access::Respond(Client, 200, Bad) ||
                 !State.bHandoffPending || State.Error.IsEmpty() || !NoActions(State) || State.HasOpeningScoutDie()) { return false; }
         }
         Client.ContinuePlayerHandoff();
-        if (!Access::Respond(Client, 200, Hit.Status(Control, bB)) ||
+        if (!Access::Respond(Client, 200, Status) ||
             !Access::Respond(Client, 200, View) || !Hit.Matches(State, bB)) { return false; }
         Client.Refresh();
         if (!Test.TestTrue(TEXT("A remains masked and B sees the same free choice"),
@@ -15393,7 +15513,9 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
         Other.SelectedSlots.Reset();
         BadViews.Add(Other.View(Test, Control, true));
     }
-    for (int32 Fault = 0; Fault < 12; ++Fault) { BadViews.Add(ChangedReturnGroup(Body, Fault)); }
+    TSharedPtr<FJsonObject> OriginalGroups;
+    if (!Wire::ParseObject(Body, OriginalGroups, Error)) { return false; }
+    for (int32 Fault = 0; Fault < 12; ++Fault) { BadViews.Add(ChangedReturnGroup(OriginalGroups, Fault)); }
     for (const auto& Bad : BadViews)
     {
         if (Bad == Body || Bad.IsEmpty() || !Access::Respond(Client, 200, Bad) || State.Error.IsEmpty() ||
@@ -15404,11 +15526,13 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
         Access::Respond(Client, 200, Body) && Groups.Matches(State, true) &&
         State.AcceptedActionCount == Good.AcceptedActionCount + 1)) { return false; }
     // A may next see B's hit without observing any intermediate selection.
-    if (bChooseGroup && Groups.ScoutCount() == 5) { return FollowReturnHit(Test, Control, Client, Attempts, Groups); }
+    if (bChooseGroup && Groups.ScoutCount() == 5) { return FollowReturnHit(Test, Control, Client, Attempts, Groups, Body); }
     const auto Initial = State.OpeningButtonOffer();
+    const auto ViewA = Groups.View(Test, Control, false);
     for (const bool bB : {false, true})
     {
-        const auto View = Groups.View(Test, Control, bB);
+        const auto& View = bB ? Body : ViewA;
+        const auto Status = Groups.Status(Control, bB);
         Attempts.Reset();
         Client.SubmitOption(TEXT("attack-group:1111111111111111"));
         Client.SubmitOption(KeepHit);
@@ -15416,16 +15540,19 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
             !State.OpeningScoutPrompt.IsEmpty() || Review.Confirm(Client)) { return false; }
         if (!bB)
         {
+            TSharedPtr<FJsonObject> MaskedGroups;
+            if (!Wire::ParseObject(View, MaskedGroups, Error)) { return false; }
             for (int32 Fault = 0; Fault <= 4; ++Fault)
             {
                 Client.ContinuePlayerHandoff();
-                if (!Access::Respond(Client, 200, Groups.Status(Control, false)) ||
-                    !Access::Respond(Client, 200, ChangedReturnGroup(View, Fault)) ||
+                const auto Bad = ChangedReturnGroup(MaskedGroups, Fault);
+                if (Bad.IsEmpty() || Bad == View || !Access::Respond(Client, 200, Status) ||
+                    !Access::Respond(Client, 200, Bad) ||
                     !State.bHandoffPending || State.Error.IsEmpty() || !NoActions(State)) { return false; }
             }
         }
         Client.ContinuePlayerHandoff();
-        if (!Access::Respond(Client, 200, Groups.Status(Control, bB)) || !Access::Respond(Client, 200, View) ||
+        if (!Access::Respond(Client, 200, Status) || !Access::Respond(Client, 200, View) ||
             !Groups.Matches(State, bB) || Review.Confirm(Client)) { return false; }
         Client.Refresh();
         if (!Test.TestTrue(TEXT("Both viewers retain the same public pools under independent aliases"),
@@ -15434,7 +15561,7 @@ static bool FollowReturnGroups(FAutomationTestBase& Test, const Profile495Tests:
         Client.SubmitOption(TEXT("attack-group:1111111111111111"), Initial);
         if (!Test.TestTrue(TEXT("Neither A nor B can use B's old rifle button"), Attempts.IsEmpty())) { return false; }
     }
-    return !bChooseGroup || FollowReturnHit(Test, Control, Client, Attempts, Groups);
+    return !bChooseGroup || FollowReturnHit(Test, Control, Client, Attempts, Groups, Body);
 }
 
 static bool FollowReturnHold(FAutomationTestBase& Test, const Profile495Tests::FControl& Control, FLiveCoreSession& Client,
@@ -15572,7 +15699,7 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
     const FScoutEnd Second{Choice.Damage, ELiveCoreDecisionPresentation::ScoutMovementPending, false, EHold::FirstUnit, true};
     auto& State = Access::MutableState(Client);
     const auto OldChoice = State.OpeningButtonOffer();
-    const auto Pass = [&](bool bB, bool bType)
+    const auto Pass = [&](bool bB, bool bType, const FString& BodyB)
     {
         if (!Client.BeginPlayerHandoff() || !NoActions(State) || State.OpeningReturnRifles ||
             !State.OpeningReturnTargets.IsEmpty() || !State.OpeningScoutPrompt.IsEmpty() || !State.Models.IsEmpty()) { return false; }
@@ -15580,22 +15707,23 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
         if (bNoAttacks && !bType)
         {
             return Access::Respond(Client, 200, Second.Status(Control, bB)) &&
-                Access::Respond(Client, 200, Second.Projection(Test, Control, bB)) && Second.Matches(State, bB, true);
+                Access::Respond(Client, 200, bB ? BodyB : Second.Projection(Test, Control, false)) && Second.Matches(State, bB, true);
         }
         const auto& Step = bType ? Type : Declaration;
-        const auto Body = Step.View(Test, Control, bB);
+        const auto Status = Step.Status(Control, bB);
+        const auto Body = bB ? BodyB : Step.View(Test, Control, false);
         if (!bB)
         {
             // Reject the other player's valid aliases even when the board matches.
             const auto Bad = bType || Choice.Damage == 0 ?
                 Body.Replace(*Choice.Step(false).Id(false), *Choice.Step(true).Id(true)) :
                 Body.Replace(*Step.Result(false), *Step.Result(true));
-            if (Bad == Body || !Access::Respond(Client, 200, Step.Status(Control, false)) ||
+            if (Bad == Body || !Access::Respond(Client, 200, Status) ||
                 !Access::Respond(Client, 200, Bad) || State.Error.IsEmpty() || !NoActions(State) ||
                 !State.bHandoffPending || !State.Models.IsEmpty()) { return false; }
             Client.ContinuePlayerHandoff();
         }
-        return Access::Respond(Client, 200, Step.Status(Control, bB)) &&
+        return Access::Respond(Client, 200, Status) &&
             Access::Respond(Client, 200, Body) && Step.Matches(State, bB);
     };
     for (const bool bType : {true, false})
@@ -15703,7 +15831,7 @@ static bool FollowReturnShot(FAutomationTestBase& Test, const Profile495Tests::F
         }
         if (StaleShot && !StaleReview.Begin(StaleShot, Picks, Intent)) { return false; }
         if (!Test.TestTrue(TEXT("Separate viewer aliases and unchanged survivors through refresh and both handoffs"),
-            Pass(false, bType) && !StaleReview.Confirm(Client) && Pass(true, bType))) { return false; }
+            Pass(false, bType, Body) && !StaleReview.Confirm(Client) && Pass(true, bType, Body))) { return false; }
         if (!bType)
         {
             if (StaleShot && (StaleReview.Confirm(Client) || Client.SubmitShooting(*StaleShot, Picks, Intent))) { return false; }
@@ -15869,7 +15997,7 @@ static TArray<Profile495Tests::FReturnStep> ReturnRifleSteps(const Profile495Tes
 }
 static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests::FControl& Control,
     FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, const Profile495Tests::FReturnShot& Groups,
-    EScoutArrivalTest Scenario, Profile495Tests::FScoutEnd& RoundTwo)
+    EScoutArrivalTest Scenario, Profile495Tests::FScoutEnd& RoundTwo, FString& ObservedHitA, FString& ObservedSaveB)
 {
     using namespace Profile495Tests;
     using K = ELoopStep;
@@ -15905,6 +16033,15 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         !First.Matches(State, true)) { return false; }
 
     const auto Steps = ReturnRifleSteps(First, Scenario);
+    FReturnInventory Inputs{Test, Control};
+    if (Scenario == EScoutArrivalTest::TwoSquads || Scenario == EScoutArrivalTest::TwoSquadsRetry)
+    {
+        // Both players saw these requests while the other player was deciding.
+        const auto* Save = Steps.FindByPredicate([](const auto& Row) { return Row.Kind == K::Save; });
+        if (!Save) { return false; }
+        ObservedHitA = First.Step(false).Id(false);
+        ObservedSaveB = Save->Step(true).Id(true);
+    }
     const auto& Last = Steps.Last();
     const bool bMovement = Groups.SelectedSlots.IsEmpty() && Last.Successor &&
         *Last.Successor == V::ScoutMovementPending && Last.AlphaDamage <= 5;
@@ -16047,7 +16184,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
                 if (Attempts.Num() != 1 || !Attempts[0].bMutation || Access::PendingBody(Client) != Body) { return false; }
             }
         }
-        const auto View = Step.View(Test, Control, bActorB, bAlternative);
+        const auto View = Step.View(Inputs, bActorB, bAlternative);
         Attempts.Reset();
         if (View.IsEmpty() || !Access::Respond(Client, 200, Receipt) || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || !Access::RetiredForCurrentViewer(Client, Good.RequestId) ||
@@ -16075,7 +16212,9 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         }
         if (Step.Kind == K::Groups)
         {
-            for (int32 Fault : {2, 4}) { BadViews.Add(ChangedReturnGroup(View, Fault)); }
+            TSharedPtr<FJsonObject> OriginalGroups;
+            if (!Wire::ParseObject(View, OriginalGroups, Error)) { return false; }
+            for (int32 Fault : {2, 4}) { BadViews.Add(ChangedReturnGroup(OriginalGroups, Fault)); }
         }
         if (bSeries && Step.Kind == K::Hit && Step.Attack == 1)
         {
@@ -16093,7 +16232,7 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
             {
                 auto Other = Step;
                 Other.Attack = 3 - Step.Attack;
-                BadViews.Add(Other.View(Test, Control, bActorB));
+                BadViews.Add(Other.View(Inputs, bActorB));
             }
         }
         if (Count == 1 && Step.Kind == K::Allocate)
@@ -16176,11 +16315,18 @@ static bool ResolveReturnRifle(FAutomationTestBase& Test, const Profile495Tests:
         // Include a direct transition with no optional intervening handoffs.
         if (Step.Successor && Scenario == EScoutArrivalTest::TwoSquadsRetry && !bActorB) { continue; }
         if ((Count == 5 || (bSeries && Count == 4)) && Step.ActingB() == bActorB && &Step != &Steps.Last()) { continue; }
+        // Every handback to a given player gets the very same projection and
+        // metadata. Still deliver each read and check the newly applied state.
+        const bool bInitialViewer = bActorB;
+        const auto OtherView = Step.View(Inputs, !bInitialViewer, bAlternative);
+        const auto InitialStatus = Step.Status(Control, bInitialViewer);
+        const auto OtherStatus = Step.Status(Control, !bInitialViewer);
         for (int32 I = 0; I < (Step.ActingB() == bActorB ? 2 : 3); ++I)
         {
             bActorB = !bActorB;
+            const bool bInitial = bActorB == bInitialViewer;
             if (!Test.TestTrue(TEXT("Public evidence agrees across different viewer aliases and revisions"),
-                Pass(bActorB, Step.Status(Control, bActorB), Step.View(Test, Control, bActorB, bAlternative),
+                Pass(bActorB, bInitial ? InitialStatus : OtherStatus, bInitial ? View : OtherView,
                     Step.Kind == K::Allocate) && Check(Step, bActorB)))
             { return false; }
         }
@@ -16266,11 +16412,11 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
             if (!Client->BeginPlayerHandoff() || !NoActions(State) || !State.Models.IsEmpty() ||
                 State.OpeningButtonOffer() || !State.OpeningDestroyedScoutIds.IsEmpty()) { return false; }
             Client->ContinuePlayerHandoff();
+            const auto Status = Step.Status(Control, bB);
             if (Step.bAfterB)
             {
                 if (bB && bTwoSquads)
                 {
-                    const auto Status = Step.Status(Control, true);
                     for (const auto& Observed : {Reaction.Step(true).Id(true), ObservedSaveB})
                     {
                         const auto Stale = Status.Replace(*Step.Step(true).Id(true), *Observed);
@@ -16282,13 +16428,13 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
                 }
                 auto Changed = Step;
                 Changed.Damage ^= 1;
-                if (!Access::Respond(Client.Get(), 200, Step.Status(Control, bB)) ||
+                if (!Access::Respond(Client.Get(), 200, Status) ||
                     !Access::Respond(Client.Get(), 200, Changed.Projection(Test, Control, bB)) ||
                     State.Error.IsEmpty() || !State.bHandoffPending || !NoActions(State) || !State.Models.IsEmpty())
                 { return false; }
                 Client->ContinuePlayerHandoff();
             }
-            return Access::Respond(Client.Get(), 200, Step.Status(Control, bB)) &&
+            return Access::Respond(Client.Get(), 200, Status) &&
                 Access::Respond(Client.Get(), 200, Step.Projection(Test, Control, bB)) && Step.Matches(State, bB);
         };
         const auto Advance = [&](const TCHAR* Option, const FScoutEnd& Next, bool bB)
@@ -16393,16 +16539,10 @@ static bool RunScoutRoundTwo(FAutomationTestBase& Test, EScoutArrivalTest Stop)
                 bChooseGroup, bDeep, bRefusal)) { return false; }
             if (bHold) { Client->Shutdown(); continue; }
             Declaration.bGroups = true;
-            if (bResolve && !bRefusal && !ResolveReturnRifle(Test, Control, Client.Get(), Attempts, Declaration, Stop, RoundTwo))
+            if (bResolve && !bRefusal && !ResolveReturnRifle(Test, Control, Client.Get(), Attempts, Declaration, Stop,
+                RoundTwo, ObservedHitA, ObservedSaveB))
             { return false; }
             if (!bTwoSquads) { Client->Shutdown(); continue; }
-            // Both players saw these requests while the other player was deciding.
-            const FReturnHit First{Declaration, ReturnPool(Declaration.ScoutCount()), ReturnFace(Declaration)};
-            ObservedHitA = First.Step(false).Id(false);
-            const auto Steps = ReturnRifleSteps(First, Stop);
-            const auto* Save = Steps.FindByPredicate([](const auto& Row) { return Row.Kind == ELoopStep::Save; });
-            if (!Save) { return false; }
-            ObservedSaveB = Save->Step(true).Id(true);
         }
         else if (!Test.TestTrue(TEXT("A verified B skip enables the Scout continuation"),
             Advance(EndShooting, Stage(0), true) && Switch(Stage(0), false))) { return false; }
@@ -17831,6 +17971,7 @@ bool FLiveCoreScoutReturnRifleReopen495Test::RunTest(const FString&)
             }
         }
     }
+    FReturnInventory Inputs{*this, Control};
     for (const auto& Step : Inspect)
     {
         TArray<FOpenRequestAttempt> Attempts;
@@ -17838,6 +17979,8 @@ bool FLiveCoreScoutReturnRifleReopen495Test::RunTest(const FString&)
         Access::HoldRequests(Client.Get(), Attempts);
         Client->OpenExistingSession(Endpoint, Control.Id);
         const auto& State = Client->GetState();
+        const auto ViewA = Step.View(Inputs, false, false);
+        const auto StatusA = Step.Status(Control, false);
         for (const bool bB : {false, true, false})
         {
             if (State.bHasSession)
@@ -17845,8 +17988,8 @@ bool FLiveCoreScoutReturnRifleReopen495Test::RunTest(const FString&)
                 if (!Client->BeginPlayerHandoff()) { return false; }
                 Client->ContinuePlayerHandoff();
             }
-            if (!Access::Respond(Client.Get(), 200, Step.Status(Control, bB)) ||
-                !Access::Respond(Client.Get(), 200, Step.View(*this, Control, bB, false)) || !State.Error.IsEmpty() ||
+            if (!Access::Respond(Client.Get(), 200, bB ? Step.Status(Control, true) : StatusA) ||
+                !Access::Respond(Client.Get(), 200, bB ? Step.View(Inputs, true, false) : ViewA) || !State.Error.IsEmpty() ||
                 !State.BattleTurn || !NoActions(State) || State.OpeningButtonOffer()) { return false; }
             Attempts.Reset();
             Client->SubmitOption(KeepHit);
@@ -19752,9 +19895,9 @@ static FString ScoutBoardView(FAutomationTestBase& Test, const FControl& Control
     bool bB, const FString& Issued, int32 Grants, bool bPlaced, bool bSurvivors, int32 AlphaDamage)
 {
     Wire::FReadError Error;
-    TSharedPtr<FJsonObject> Root, Template;
-    if (!Wire::ParseObject(Board.View(Test, Control, bB), Root, Error) ||
-        !Wire::ParseObject(Issued, Template, Error)) { return {}; }
+    const auto Root = Board.Build(Test, Control, bB);
+    TSharedPtr<FJsonObject> Template;
+    if (!Root || !Wire::ParseObject(Issued, Template, Error)) { return {}; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Source = Template->GetObjectField(TEXT("projection"));
     const auto Field = View->GetObjectField(TEXT("battlefield_view"));

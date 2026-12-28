@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "103d1d61cb6df80300e9009e4e67053af7310217",
+  "criteria": "85eade49c6426ed940485970b13cda0e552a5e28",
+  "runtimeSource": "9e51e473b44aa0e658e8e9cbaa1145c455e2fb83",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1022745862,
+    "executableSha256": "cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da",
+    "inventory": {
+      "privatePath": ".local/development/p4attachedview495-outside-copy.json",
+      "sha256": "957a02a609fa56a2442405471e92331b912e4dc3abb8b9be4289dd7a2a1560a6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4attachedview495-package-result.json",
+      "sha256": "3ec240c266b38e702b5f157bf3854c45024d0fd435352e99c34bafb0b968af2d"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "CEA0D10AA1391E7B6B4854F38B5EC633FD6328DA51FE1A514D6DCFECCD54D7DA",
+    "installation": {
+      "privatePath": ".local/development/p4attachedview495-current-9e51e47.json",
+      "sha256": "1e927eb9477148ec70a967ab87fe5221ff1e30f094ba54418bf508866726929c"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "413a15fcd46ce111d7afd94d2a7cdb88da2f8368",
+  "captures": {
+    "count": 43,
+    "index": {
+      "privatePath": ".local/development/p4attachedview495-visible-captures/index.json",
+      "sha256": "75b9d69f510cde2511a4173879965603d41af588edc48d289257215d30932047"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1420,
+      846
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 8,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p4attachedview495-separate-one/verify.json",
+      "sha256": "f4ee6a9ce805d2e3383cb043372572f4d0a35529efd98e1665ed5b61e8288d5a"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4attachedview495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T011415Z-3993f4d11e4d42b6995da1bb61a8d186/stderr.log",
+      "sha256": "d1016cb37374b166cedf2ccab684c05d374b759f76443330990d290cc6991fda"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4attachedview495-visible-20261228T011555Z-f528a25c41bb4350b8a0b6d2a7616916/result.json",
+      "sha256": "452939cad94288b568dd09d8e3e7532836bc8c92d1254769b4481ceeac3ddf60"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T011415Z-3993f4d11e4d42b6995da1bb61a8d186/receipt.json",
+      "sha256": "dbe6ca565f6f7909e6c0b1163092022087a16b3b4f7c8de9eacb522387c1caa2"
+    },
+    "log": {
+      "privatePath": ".local/development/p4attachedview495-visible-20261228T011555Z-f528a25c41bb4350b8a0b6d2a7616916/native.log",
+      "sha256": "77fece255bb4388c1f78e354033af9cea4f4e7f9ba54e2a7d80650307efc63b9"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T01:15:55.9021731Z",
+      "finishedUtc": "2026-12-28T01:17:54.5647043Z",
+      "gameLifetimeSeconds": 116.3760838,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 8,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p4attachedview495-separate-two/verify.json",
+      "sha256": "18f6c4553437a2595a8e6b9a8486d62f60c4aa6efa9e386d2fde090adb0cd19a"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4attachedview495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T011821Z-ea0bb0d991e1421eac85e1bfaabb778e/stderr.log",
+      "sha256": "a60114d02d80f1adc4655fd4c287aa93d845b88b58c31515c8f6303eda0d73dd"
+    },
+    "launch": {
+      "privatePath": ".local/development/p4attachedview495-visible-20261228T011959Z-d869c21d9c284879a2e0126d0c0decaa/result.json",
+      "sha256": "a21b3a31be0f58cbfa03295b91d4cabb852041c988f48e88128f95ab6b5ccac6"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T011821Z-ea0bb0d991e1421eac85e1bfaabb778e/receipt.json",
+      "sha256": "261cd2ac67184da581c2eef5b07dada5c083fcc1f1a57e41f0520f1ba81cef89"
+    },
+    "log": {
+      "privatePath": ".local/development/p4attachedview495-visible-20261228T011959Z-d869c21d9c284879a2e0126d0c0decaa/native.log",
+      "sha256": "9d9c3b8b090f22029b404eb8b4b9886bf2c9fd734126e7817a6b8d66ec50da14"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T01:19:59.4370381Z",
+      "finishedUtc": "2026-12-28T01:21:23.0378259Z",
+      "gameLifetimeSeconds": 81.1749118,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": "tests/migration/prepare_attached495.py",
+    "sha256": "7760e1c8e42675da46005f14f2eb27e49e91391edc91af4b8066997629171e82"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P4-ATTACHED-VIEW495-V1": "V1 opened as A. The Action panel showed one oval Leader base, ten circular Bodyguard bases and eleven models still off the board. Both public rosters were scrollable. The inspector identified B’s lone placed model at (40.8, 2.4). Six gold footprints were distinct from the teal areas and grey scenery. Both players’ hover cards linked the defender’s 1.575-inch marker to mixed area 14. On return A also checked the attacker’s marker in mixed area 03. Both handoffs hid the board and actions until Ready. B saw a wait for A without the proposal. Refresh at all three stops kept revision 30 and zero accepted commands. Neither player had placement controls.",
+  "P4-ATTACHED-VIEW495-V2": "V2 opened as B. The Layout 1 / Both Fixed heading, the two public rosters, the six gold outlines and one deployed defender were present. B saw no placement proposal. Only A could see the complete read-only summary of two components with one oval base and ten circular bases. Both handoffs concealed the board, including an active hover card, until Ready. Central markers 01 and 02 identified mixed areas 07 and 10. Expansion markers 01 and 02 identified dense areas 01 and 16. All four showed 1.575-inch diameters. Refresh as B, A and B again preserved the same waiting decision at revision 30 with no placement controls. At the compact window size the header shortened the second mission name with an ellipsis. The attached-unit summary fit in full. Neither game raised a Windows Security prompt.",
+  "limits": "Windows x64 on the 49.5.0 December layout 1 test game only. Placement, revival and native Linux execution remain open."
+}

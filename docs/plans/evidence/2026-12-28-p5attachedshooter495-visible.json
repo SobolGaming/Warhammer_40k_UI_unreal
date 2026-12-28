@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c95e8d59ef0e34996cfe228b49bec99c84e9b254",
+  "criteria": "a426fc0abdb2c8f76fbbc19c2ce4c23bd6ee7003",
+  "runtimeSource": "131486de1256e39c1c47bbc93ab49fca14211824",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1025200902,
+    "executableSha256": "1f8fdd39e199072ee28644d22220f9b20c17937caf2eb1bfe9dbedd9523a19e4",
+    "inventory": {
+      "privatePath": ".local/development/p5attachedshooter495-outside-copy.json",
+      "sha256": "1a6d374909af1d0935148ec581974200d291e2755b214cab1a182f2580134e4c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5attachedshooter495-package-result.json",
+      "sha256": "f9c00acb172ef899dcaa56f7cf6f45c705cf14b0d30e42cf47c8be7659e3966f"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "1F8FDD39E199072EE28644D22220F9B20C17937CAF2EB1BFE9DBEDD9523A19E4",
+    "installation": {
+      "privatePath": ".local/development/p5attachedshooter495-current-131486d.json",
+      "sha256": "faef63f1f995cb28da22d7bba3fb443334a5fc2d043e0d1bdcdae5cb3dbccae7"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3573dda78a17c5c490bcbf2ee90a77271e7334e7",
+  "captures": {
+    "count": 266,
+    "index": {
+      "privatePath": ".local/development/p5attachedshooter495-visible-captures/index.json",
+      "sha256": "911d4295df345400b9cc49e4e2419e9f90573ed74ded51ebc1d9026d5e30c172"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1420,
+      844
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 16,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedshooter495-separate-one/verify.json",
+      "sha256": "9baaa5b9cf25fddaeb47bfd278ad65d50cd15285e71adaf5994dd0dfaa926468"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedshooter495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T144215Z-773a4de9f5b14d38b515cf2d76b94e91/stderr.log",
+      "sha256": "47dabd0b417ba543d8e500c4233c1265cb4d69ff4a13c8ffbd967b1fd4474900"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedshooter495-visible-20261228T144358Z-ccc1119b2b3b421abfc9ec4b4b74200a/result.json",
+      "sha256": "4a6ced08d0c45511ff5be9dba58d27f2bfb6798304c10a28ebb0d13313ac72ef"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T144215Z-773a4de9f5b14d38b515cf2d76b94e91/receipt.json",
+      "sha256": "d2411fe5d548e1057365f845bd8d9126d03389903ba046b89462ed63d8979af0"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedshooter495-visible-20261228T144358Z-ccc1119b2b3b421abfc9ec4b4b74200a/native.log",
+      "sha256": "39f304a571eb80b3b3f91a57bd3afca7d043ebf2d9d43b34006f394166b355df"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T14:43:58.2562657Z",
+      "finishedUtc": "2026-12-28T14:54:46.3356641Z",
+      "gameLifetimeSeconds": 645.7464789,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 16,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedshooter495-separate-two/verify.json",
+      "sha256": "59d899115126e0f315d865d0c238ae4437c769b226e95a46e91e0b728886c199"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedshooter495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T145515Z-0614ede81ed943988ce32665e005cab4/stderr.log",
+      "sha256": "e3945e98d7ae771e01bcbad0a7554f860378d91ebd55b5cea8148877ac9798d6"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedshooter495-visible-20261228T145656Z-55d04412ca9e491d8b8aa28946546858/result.json",
+      "sha256": "95e89f006d77a8d684b7680636f619098c4c6b2419c4f9a5b7b4c3a00cc1c09a"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T145515Z-0614ede81ed943988ce32665e005cab4/receipt.json",
+      "sha256": "7a0e8ae9ae67b41b19062eb4521d6011082f834d2df6c7928b390ace9898ef90"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedshooter495-visible-20261228T145656Z-55d04412ca9e491d8b8aa28946546858/native.log",
+      "sha256": "e83846535be1296ab3b776c2de252fa82678b16cf1bfbee0178db209b0269eda"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T14:56:56.7149836Z",
+      "finishedUtc": "2026-12-28T15:09:45.8017065Z",
+      "gameLifetimeSeconds": 766.6063671,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": "tests/migration/prepare_attached495.py",
+    "sha256": "a6ce0a8819972a3b9421c25748e2195f22c485fe0c616d4f247f24730de755af"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-ATTACHED-SHOOTER495-V1": "In V1 Review blocked an incomplete row and Refresh cleared the draft. Edit kept the reviewed deployment. A placed the Leader and ten Bodyguards once. The inspector and roster matched all three units. B chose Strategic Commander first and Wreathed in Shadows. A held the group stationary and B declined Fire Overwatch. A declined Draught for free and alone could select the attached unit. Core accepted that selection once. Both views kept Normal Shooting read-only across refreshes and handoffs at A revision 106 and B revision 105. A retained 1 CP, B retained 2 CP, both stayed at 0 VP and all twelve poses were unchanged.",
+  "P5-ATTACHED-SHOOTER495-V2": "In V2 B had no placement controls. A picked a board position and Review blocked the incomplete draft. Handoff hid the draft and cleared the fields. A reviewed all eleven poses and confirmed once. B chose Shadow Form first and Shadow Lord. Only A could hold the attached unit stationary, and only B could decline Fire Overwatch. A spent 1 CP on Draught, then selected the attached shooter once. After refresh and handoff both views showed Normal Shooting as read-only at A revision 110 and B revision 109. A had 0 CP and B had 2 CP. Both had 0 VP, with all twelve poses unchanged.",
+  "limits": "Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Confirming Normal Shooting, ending Shooting early, other armies, reopening midgame and native Linux remain open."
+}
