@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 912, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 913, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] At A’s move-type offer, expose only the issued Remain Stationary option. Check the current viewer, revision, request, receipt and selection of all eleven members. Retire old controls on refresh and handoff. Reject duplicates, preserve uncertain commands for reconciliation and stop on unexpected replies. Leave Advance and Normal Move unavailable.
-- [ ] Require unchanged poses for all twelve models and no reserve, 1 CP for A, 2 CP for B and 0 VP. Verify both player histories from selection through the stationary activation, objective control and B’s Fire Overwatch offer. Check the complete reaction, including the catalog, window and battlefield reference. Both players may inspect it. Neither can respond.
+- [x] At A’s move-type offer, expose only the issued Remain Stationary option. Check the current viewer, revision, request, receipt and selection of all eleven members. Retire old controls on refresh and handoff. Reject duplicates, preserve uncertain commands for reconciliation and stop on unexpected replies. Leave Advance and Normal Move unavailable.
+- [x] Require unchanged poses for all twelve models and no reserve, 1 CP for A, 2 CP for B and 0 VP. Verify both player histories from selection through the stationary activation, objective control and B’s Fire Overwatch offer. Check the complete reaction, including the catalog, window and battlefield reference. Both players may inspect it. Neither can respond.
 
 ### Verification
 
 Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-hold-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live stationary activations plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live stationary activations plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
 - [ ] **P4-ATTACHED-HOLD495-V1 — Refresh before holding.** [Prepare and launch](../development/p4-attached-hold-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Select the unit, refresh A’s action and choose Remain Stationary once. Check both read-only views, histories and shutdown.
 - [ ] **P4-ATTACHED-HOLD495-V2 — Hand off before holding.** [Launch a fresh game](../development/p4-attached-hold-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Hand off from A to B and back after selection. Verify privacy, one stationary activation, both histories and normal shutdown.
 
@@ -31,7 +31,31 @@ Leave B’s Fire Overwatch unanswered. Resolving the reaction, moving models, co
 
 On 2026-12-27 UTC, Codex checked [source `9222bfe`](evidence/2026-12-27-p4attachedhold495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The 1,925 history checks and 147 other Python checks passed. The Editor build and 34 focused cases passed. In two live Editor games, A chose Remain Stationary on the attached unit. Both histories confirmed all twelve positions, 1 CP for A, 2 CP for B, no reserve or score change and B’s unanswered Fire Overwatch offer. These 2,108 checks cover the draft.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #254](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/254) uses runtime `4a1d1c3288336991bd35fb395bc538b8aff3a3bb` on Windows x64 with UE 5.8.3. The first package failed when a build subprocess stayed open more than ten seconds after Unreal reported success. Cleanup confirmed the entire owned process tree had stopped. Only the fresh build on the same source was eligible for testing. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Two fresh Editor games covered Strategic Commander followed by Wreathed in Shadows and Shadow Form followed by Shadow Lord. In both, A selected the attached unit and chose Remain Stationary once. Both player histories confirmed the same twelve poses, A at 1 CP, B at 2 CP and B’s unanswered Fire Overwatch. Each server recorded fourteen POSTs including setup and stopped normally. Codex verified [all 2794 automated checks and both independent reviews](evidence/2026-12-28-p4attachedhold495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,024,344,326 bytes. The executable SHA-256 is `a53bd719bbddd227256906069e456b49bf72afbe1a8e38421becf79df91221eb`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-attached-hold-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4attachedhold495-outside-copy.json').Path
+$build = '4a1d1c3288336991bd35fb395bc538b8aff3a3bb'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'a53bd719bbddd227256906069e456b49bf72afbe1a8e38421becf79df91221eb') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P4-ATTACHED-UNIT495 — Let A select the Leader and Bodyguards as one unit for Movement
 
