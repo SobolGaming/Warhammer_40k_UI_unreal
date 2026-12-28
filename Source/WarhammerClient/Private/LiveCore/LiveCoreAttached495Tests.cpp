@@ -3675,27 +3675,43 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Client->PendingCommand->Id != NormalId && Client->PendingCommand->Id != Id)) { return false; }
         ++ExpectedPosts;
         const FString WarpId = Client->PendingCommand->Id, WarpBody = Client->PendingCommand->Body;
-        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window)
+        // The journal advances this player's checkpoint even though Core refuses
+        // the decline. No new decision or board is available at that checkpoint.
+        constexpr int32 RefusalRevision = 222;
+        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window) -> FString
         {
-            FString Body = Receipt(CommandId, Window.Meta, Window.Meta, true);
-            TestTrue(TEXT("Synthesize a bound, uncommitted 422"),
+            TSharedPtr<FJsonObject> Recorded;
+            Wire::FReadError Error;
+            if (!TestTrue(TEXT("Read the issuing player's window"), Wire::ParseObject(Window.Meta, Recorded, Error)))
+            { return {}; }
+            Recorded->SetNumberField(TEXT("session_revision"), RefusalRevision);
+            Recorded->SetStringField(TEXT("event_cursor"), FString::ChrN(62, '3') + TEXT("ac"));
+            Recorded->SetStringField(TEXT("projection_state_hash"), FString::ChrN(62, 'c') + TEXT("12"));
+            const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
+            Status->SetStringField(TEXT("status_kind"), TEXT("unsupported"));
+            Status->SetStringField(TEXT("message"), TEXT("Stratagem decline refused."));
+            for (const TCHAR* Field : {TEXT("actor_id"), TEXT("pending_request_id"), TEXT("decision_type")})
+            { Status->SetField(Field, MakeShared<FJsonValueNull>()); }
+            FString RecordedMeta;
+            if (!TestTrue(TEXT("Write the recorded refusal"),
+                FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&RecordedMeta))))
+            { return {}; }
+            FString Body = Receipt(CommandId, Window.Meta, RecordedMeta, true);
+            TestTrue(TEXT("Synthesize a journaled 422 without accepting the decline"),
                 Body.ReplaceInline(TEXT("command_committed"), TEXT("rule_path_unsupported"), ESearchCase::CaseSensitive) == 1 &&
-                Body.ReplaceInline(TEXT(R"("committed":true,"accepted":true)"),
-                    TEXT(R"("committed":false,"accepted":false)"), ESearchCase::CaseSensitive) == 1);
+                Body.ReplaceInline(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"), ESearchCase::CaseSensitive) == 1);
             return Body;
         };
         if (Refuse == ERefusal::WarpSurge)
         {
-            // An uncommitted outcome repeats A's Charge metadata. Its
-            // use_stratagem request must not be mistaken for Draught.
             if (!Reply(Refusal(WarpId, AWarp), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A bound Charge rejection stays visible and cannot be replayed"),
-                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
                 State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
                 State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Warp Surge")) &&
                 !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
-                State.SessionRevision == Charge->Revision && State.AcceptedActionCount == BeforeWarp &&
+                State.SessionRevision == RefusalRevision && State.AcceptedActionCount == BeforeWarp &&
                 !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedWarp(Warp) &&
                 Posts == ExpectedPosts);
             Client->Shutdown();
@@ -3867,11 +3883,11 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             if (!Reply(Refusal(BindingId, BBinding), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A bound Fight rejection is visible and cannot be replayed"),
-                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
                 State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
                 State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Binding Shadow")) &&
                 !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
-                State.SessionRevision == Fight->Revision && State.AcceptedActionCount == BeforeBinding &&
+                State.SessionRevision == RefusalRevision && State.AcceptedActionCount == BeforeBinding &&
                 !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedBinding(Binding) &&
                 Posts == ExpectedPosts);
             Client->Shutdown();
@@ -3898,7 +3914,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 OldCursor.ReplaceInline(*(FString::ChrN(63, '4') + TEXT("e")), *Other->Cursor, ESearchCase::CaseSensitive) == 1) ||
                 !TestTrue(TEXT("Timeout retains B's exact decline"), Reconcile({}, 0)) ||
                 !TestTrue(TEXT("A's refusal cannot settle B's decline"), Reconcile(Refusal(BindingId, ABinding), 422)) ||
-                !TestTrue(TEXT("An advanced 422 cannot settle B's decline"), Reconcile(Refusal(BindingId, BCommand), 422)) ||
+                !TestTrue(TEXT("A refusal starting in Command cannot settle B's Fight decline"), Reconcile(Refusal(BindingId, BCommand), 422)) ||
                 !TestTrue(TEXT("Command still belongs to B"), Reconcile(Receipt(BindingId, BBinding.Meta, WrongActor, true))) ||
                 !TestTrue(TEXT("Command cannot repeat Draught"), Reconcile(Receipt(BindingId, BBinding.Meta, Retired, true))) ||
                 !TestTrue(TEXT("No reuse of A's Fight request"), Reconcile(Receipt(BindingId, BBinding.Meta, Shared, true))) ||
@@ -4083,11 +4099,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 if (!Reply(Refusal(DeathId, BCommand), 422)) { return false; }
                 Client->ReconcileUnknown();
                 const bool bKnown = TestTrue(TEXT("A refusal in the second window stays visible and cannot be retried"),
-                    State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+                    State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
                     State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
                     State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Death Denied")) &&
+                    State.Error.Contains(TEXT("Stratagem decline refused.")) && !State.Error.Contains(TEXT("not supplied")) &&
                     !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
-                    State.SessionRevision == Own->Revision && State.AcceptedActionCount == BeforeDeath &&
+                    State.SessionRevision == RefusalRevision && State.AcceptedActionCount == BeforeDeath &&
                     !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDeath(Death) &&
                     Posts == ExpectedPosts);
                 Client->Shutdown();
@@ -4106,6 +4123,11 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                         Client->PendingCommand->AttachedDeath == Death &&
                         Client->PendingCommand->Body.Equals(DeathBody, ESearchCase::CaseSensitive) && SentOption(*Own, Death->PassId);
                 };
+                const FString Unrecorded = Receipt(DeathId, BCommand.Meta, BCommand.Meta, true)
+                    .Replace(TEXT("command_committed"), TEXT("rule_path_unsupported"))
+                    .Replace(TEXT(R"("committed":true,"accepted":true)"), TEXT(R"("committed":false,"accepted":false)"));
+                const FString NoReceipt = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+                    "error":{"code":"rule_path_unsupported","message":"No recorded command."}})");
                 FString Retired = BNext.Meta, Borrowed = BNext.Meta, Extra = BNext.Meta;
                 const FString NextRequest = CommandRequest(true, Next);
                 const int32 Revision = Next == EStage::BeforeShock ? 170 : Next == EStage::AfterAbilities ? 177 : 188;
@@ -4116,7 +4138,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                         *FString::Printf(TEXT(R"("session_revision":%d)"), Revision + 1),
                         ESearchCase::CaseSensitive) == 1) ||
                     !TestTrue(TEXT("A timeout retains this exact window"), Reconcile({}, 0)) ||
-                    !TestTrue(TEXT("An advanced refusal cannot settle this pass"), Reconcile(Refusal(DeathId, BNext), 422)) ||
+                    !TestTrue(TEXT("A contradictory refusal retains the original pass"), Reconcile(Unrecorded, 422)) ||
+                    !TestTrue(TEXT("A bare HTTP 422 cannot settle a pass"), Reconcile(NoReceipt, 422)) ||
+                    !TestTrue(TEXT("A refusal starting in the next window cannot settle this pass"), Reconcile(Refusal(DeathId, BNext), 422)) ||
                     !TestTrue(TEXT("The first request cannot recur"), Reconcile(Receipt(DeathId, BCommand.Meta, Retired, true))) ||
                     !TestTrue(TEXT("B cannot inherit A's request"), Reconcile(Receipt(DeathId, BCommand.Meta, Borrowed, true))) ||
                     !TestTrue(TEXT("The visible event count must match"), Reconcile(Receipt(DeathId, BCommand.Meta, Extra, true))) ||

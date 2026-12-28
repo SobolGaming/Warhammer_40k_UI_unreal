@@ -126,5 +126,7 @@ FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
     const FString& RequestId);
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
+bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
+    const FString& Code, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }

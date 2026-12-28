@@ -22356,24 +22356,19 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             if (!LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement)) { return false; }
             // The same player can receive successive use_stratagem decisions.
             // The projection must still prove the phase, actor and every option.
-            if (((Parsed.bAccepted && Attached->Stage == EStage::ShootingType) ||
-                (!Parsed.bAccepted && Attached->Stage == EStage::WarpSurge)) &&
+            if (Attached->Stage == EStage::ShootingType &&
                 NextPlacement.Stage == EStage::ShootingWindow)
             { NextPlacement.Stage = EStage::WarpSurge; }
             if (NextPlacement.Stage == EStage::BindingShadow)
             {
-                // A rejection must retain the current offer. Only an accepted
-                // receipt may bind the next request, even for the same actor.
-                if (!Parsed.bAccepted && LiveCoreAttached495::DeathWindow(Attached->Stage))
-                { NextPlacement.Stage = Attached->Stage; }
-                else if (Parsed.bAccepted && Attached->Stage == EStage::BindingShadow)
+                if (Attached->Stage == EStage::BindingShadow)
                 { NextPlacement.Stage = EStage::DefenderCommand; }
-                else if (Parsed.bAccepted && Attached->Stage == EStage::DefenderCommand)
+                else if (Attached->Stage == EStage::DefenderCommand)
                 { NextPlacement.Stage = EStage::BeforeShock; }
-                else if (Parsed.bAccepted && Attached->Stage == EStage::BeforeShock)
+                else if (Attached->Stage == EStage::BeforeShock)
                 { NextPlacement.Stage = EStage::AfterAbilities; }
             }
-            if (Parsed.bAccepted && LiveCoreAttached495::DeathWindow(Attached->Stage))
+            if (LiveCoreAttached495::DeathWindow(Attached->Stage))
             {
                 // The last two offers have the same shape. Require the observed
                 // events for this exact free path, including the Battle-shock
@@ -22414,17 +22409,15 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                     TEXT("submit_finite_decision") : TEXT("submit_parameterized_decision")) &&
                 Attached->Revision == ExpectedRevision && Exact(Attached->Viewer, ExpectedViewerPlayerId) &&
                 Exact(Attached->SessionId, SessionId) && Exact(Attached->GameId, Candidate.GameId) &&
-                ReadNextAttached() &&
+                Parsed.bCommitted &&
+                (Parsed.bAccepted ? ReadNextAttached() :
+                    LiveCoreAttached495::ReadRecordedRejection(Metadata, *Attached, Parsed.Code, NextPlacement)) &&
                 Exact(Attached->Ruleset, NextPlacement.Ruleset) && Exact(Attached->SourceHash, NextPlacement.SourceHash) &&
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
-                (Parsed.bAccepted ? (HttpStatus == 200 && Parsed.bCommitted &&
+                (!Parsed.bAccepted || (HttpStatus == 200 &&
                     NextPlacement.Follows(Attached->Stage) && NextPlacement.Revision > ExpectedRevision &&
                     !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
-                    !Exact(NextPlacement.Cursor, Attached->Cursor)) :
-                    (NextPlacement.Stage == Attached->Stage &&
-                    !Parsed.bCommitted && NextPlacement.Revision == ExpectedRevision &&
-                    Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && Exact(NextPlacement.Cursor, Attached->Cursor) &&
-                    Exact(NextPlacement.RequestId, Attached->RequestId))))
+                    !Exact(NextPlacement.Cursor, Attached->Cursor))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
             !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !bExpectedCatalog ||
@@ -22436,7 +22429,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 (Parsed.bCommitted ? Parsed.SessionRevision.GetValue() < ExpectedRevision : Parsed.SessionRevision.GetValue() != ExpectedRevision)))
         { OutError = TEXT("Command receipt identity, viewer, Core build or revision does not match the retained command."); return false; }
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
-        if (Attached)
+        if (Attached && Parsed.bAccepted)
         {
             if (!NextPlacement.BindHistory(*Attached))
             { OutError = TEXT("The attached response reused a retired request or cursor."); return false; }
@@ -22737,6 +22730,9 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 Candidate.ReturnedViolations.Add(MoveTemp(Item));
             }
         }
+        // Pass the refusal through the same bounded diagnostic reader as
+        // other commands. Return its cursor for the cross-view check only.
+        if (Attached) { *Attached = MoveTemp(NextPlacement); }
     }
     OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
 }
