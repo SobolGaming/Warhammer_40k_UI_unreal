@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 915, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 916, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,8 +14,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Give only B a free decline on the issued Fire Overwatch offer. Check the active viewer, revision, request, response window and A’s stationary receipt. Keep B’s cursor and revision separate from A’s. Invalidate old controls on refresh or handoff. Reject duplicates, retain uncertain commands for reconciliation and stop on unexpected replies.
-- [ ] Verify both histories through one decline, the reaction resolution, Movement completion and the opening of Shooting. Inspect the free pass and the 1 CP Draught of Terror option targeting A’s attached unit. No player may answer yet. Preserve all twelve poses with no reserve, 1 CP for A, 2 CP for B and 0 VP for both.
+- [x] Give only B a free decline on the issued Fire Overwatch offer. Check the active viewer, revision, request, response window and A’s stationary receipt. Keep B’s cursor and revision separate from A’s. Invalidate old controls on refresh or handoff. Reject duplicates, retain uncertain commands for reconciliation and stop on unexpected replies.
+- [x] Verify both histories through one decline, the reaction resolution, Movement completion and the opening of Shooting. Inspect the free pass and the 1 CP Draught of Terror option targeting A’s attached unit. No player may answer yet. Preserve all twelve poses with no reserve, 1 CP for A, 2 CP for B and 0 VP for both.
 
 During integration the draft verifier accepted six inconsistent synthetic histories. It missed a Movement control reference copied from Shooting and changes to public objective results or unit proximity made in both snapshots for only one player. The verifier now checks the Movement record against that viewer’s phase boundary and compares the public results and proximity across players. Each viewer retains a separate set of private identifiers.
 
@@ -23,7 +23,7 @@ During integration the draft verifier accepted six inconsistent synthetic histor
 
 Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-decline-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live free declines plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live free declines plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
 - [ ] **P5-ATTACHED-DECLINE495-V1 — Refresh before declining.** [Prepare and launch](../development/p5-attached-decline-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Select the unit and keep it stationary. Refresh B, decline once and check A’s unanswered offer in both views, the two histories and shutdown.
 - [ ] **P5-ATTACHED-DECLINE495-V2 — Hand off before declining.** [Launch another game](../development/p5-attached-decline-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first and then Shadow Lord. Select and hold as A. At Fire Overwatch, hand off from B to A and back. Check privacy, one free decline, the two histories and shutdown.
 
@@ -33,7 +33,31 @@ Windows x64 on the December layout 1 Fixed mission fixture on Core 49.5.0. Firin
 
 On 2026-12-27 UTC, Codex checked [source `7e72176`](evidence/2026-12-27-p5attacheddecline495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The development server offered Draught of Terror before shooter selection. The client therefore checks the free pass and the 1 CP attached target but leaves both unanswered. A and B may have different revision numbers. The decline uses B’s own request, cursor and revision after A’s stationary activation. The Editor build repeated warning C4701 about Origin in E02WorldProofGameMode.cpp. On the frozen draft, 2,117 checks passed including 1,932 history tests, 147 other Python checks, 36 focused Editor checks and two live Editor games. Both players’ histories confirmed B declined Fire Overwatch for free in each game. Neither game answered A’s next decision.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #255](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/255) uses runtime `70ebf58dd9934c11c3320182d313d02da0f14727` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Two fresh Editor games covered Strategic Commander followed by Wreathed in Shadows and Shadow Form followed by Shadow Lord. In both games A kept the attached unit stationary, B declined Fire Overwatch once for free, and A’s Draught of Terror remained unanswered in Shooting. Both player histories confirmed twelve unchanged poses, 1 CP for A, 2 CP for B and no score change. Each server recorded fifteen POSTs including setup and stopped normally. Codex verified [all 2803 automated checks and both independent reviews](evidence/2026-12-28-p5attacheddecline495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,024,627,462 bytes. The executable SHA-256 is `3efd70712e795d95df2d9fe2cf79aacb102ebf131ccf10d36dacc1729ba72836`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-attached-decline-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5attacheddecline495-outside-copy.json').Path
+$build = '70ebf58dd9934c11c3320182d313d02da0f14727'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '3efd70712e795d95df2d9fe2cf79aacb102ebf131ccf10d36dacc1729ba72836') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P4-ATTACHED-HOLD495 — Let A keep the attached unit stationary and inspect B’s Fire Overwatch offer
 
