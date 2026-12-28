@@ -19,7 +19,8 @@ struct FReviewedPlacement
 enum class EStage : uint8
 {
     Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow,
-    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction, DefenderOverwatch, DefenderShooting, RoundTwoOrder
+    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction, DefenderOverwatch, DefenderShooting,
+    RoundTwoOrder, RoundTwoForm, RoundTwoMovement
 };
 
 inline bool DeathWindow(EStage Stage)
@@ -61,7 +62,9 @@ struct FCheckpoint
             (Stage == EStage::DefenderAction && Prior == EStage::DefenderMovement) ||
             (Stage == EStage::DefenderOverwatch && Prior == EStage::DefenderAction) ||
             (Stage == EStage::DefenderShooting && Prior == EStage::DefenderOverwatch) ||
-            (Stage == EStage::RoundTwoOrder && Prior == EStage::DefenderShooting);
+            (Stage == EStage::RoundTwoOrder && Prior == EStage::DefenderShooting) ||
+            (Stage == EStage::RoundTwoForm && Prior == EStage::RoundTwoOrder) ||
+            (Stage == EStage::RoundTwoMovement && Prior == EStage::RoundTwoForm);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -96,9 +99,26 @@ struct FCheckpoint
     }
     // Only the session can supply the first effect from a confirmed B command.
     ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
+    // Round one's form still identifies the verified route through B's turn.
+    // Neither viewer can infer the new order from those earlier choices.
+    ELiveCoreAttachedEffect RoundTwoFirst = ELiveCoreAttachedEffect::None;
     // ShadowForm verifies the complete ordered catalog. Keep only the index
     // of B's accepted choice, never a request, option or delivery from B.
     int32 ConfirmedFormIndex = INDEX_NONE;
+    // Cumulative visible events since the offer to skip B's Shooting.
+    // B alone sees the end-of-turn scoring checkpoint. A alone sees the next one.
+    int32 VisibleSinceShooting(EStage Step) const
+    {
+        const bool bPlayerA = Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive);
+        const int32 Opening = bPlayerA ? 36 : 37;
+        if (Step == EStage::DefenderShooting) { return 0; }
+        if (Step == EStage::RoundTwoOrder) { return Opening; }
+        if (RoundTwoFirst != ELiveCoreAttachedEffect::Commander && RoundTwoFirst != ELiveCoreAttachedEffect::Shadow)
+        { return INDEX_NONE; }
+        if (Step == EStage::RoundTwoForm) { return Opening + (RoundTwoFirst == ELiveCoreAttachedEffect::Commander ? 4 : 3); }
+        if (Step == EStage::RoundTwoMovement) { return Opening + (bPlayerA ? 35 : 34); }
+        return INDEX_NONE;
+    }
     bool HasDeathRoute() const
     {
         return (First == ELiveCoreAttachedEffect::Commander && ConfirmedFormIndex == 0) || // Wreathed
@@ -131,6 +151,20 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedHold> DefenderHoldOffer;
     TSharedPtr<const FLiveCoreAttachedDecline> DefenderDeclineOffer;
     TSharedPtr<const FLiveCoreAttachedEnd> DefenderEndOffer;
+
+    bool MatchesRoundTwoReceipt(const FCheckpoint& Receipt) const
+    {
+        const auto Equal = [](const FString& A, const FString& B)
+        { return !A.IsEmpty() && A.Equals(B, ESearchCase::CaseSensitive); };
+        return (Stage == EStage::RoundTwoOrder || Stage == EStage::RoundTwoForm) && Stage == Receipt.Stage &&
+            Viewer.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) && Equal(Viewer, Receipt.Viewer) &&
+            HasDeathRoute() && First == Receipt.First && ConfirmedFormIndex == Receipt.ConfirmedFormIndex &&
+            DraughtChoice == ELiveCoreDraughtChoice::Pass && DraughtChoice == Receipt.DraughtChoice &&
+            RoundTwoFirst == Receipt.RoundTwoFirst && Expected && Expected == Receipt.Expected &&
+            Revision == Receipt.Revision && Equal(Cursor, Receipt.Cursor) && Equal(RequestId, Receipt.RequestId) &&
+            Equal(ProjectionHash, Receipt.ProjectionHash) && Equal(PublicDigest, Receipt.PublicDigest) &&
+            Equal(GameId, Receipt.GameId) && Equal(SessionId, Receipt.SessionId);
+    }
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.

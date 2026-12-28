@@ -1056,6 +1056,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedDefenderOverwatch,
     AttachedDefenderShooting,
     AttachedRoundTwoOrder,
+    AttachedRoundTwoForm,
+    AttachedRoundTwoMovement,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1789,6 +1791,8 @@ private:
         TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
+        TSharedPtr<const FLiveCoreAttachedOrder> RoundTwoOrder;
+        TSharedPtr<const FLiveCoreAttachedForms> RoundTwoForm;
         bool bArrivalMethods = false;
         bool bPairMove = false;
         bool bVehicleAdvance = false;

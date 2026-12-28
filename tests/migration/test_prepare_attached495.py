@@ -60,6 +60,8 @@ DEFENDER_DECLINE_CASES = {"--verify-commanderwreatheddefenderdecline": (True, WR
                           "--verify-shadowlorddefenderdecline": (False, LORD)}
 DEFENDER_END_CASES = {"--verify-commanderwreatheddefenderend": (True, WREATHED),
                       "--verify-shadowlorddefenderend": (False, LORD)}
+SECOND_COMMAND_CASES = {"--verify-commanderwreathedsecondcommand": (False, PALL),
+                        "--verify-shadowlordsecondcommand": (True, WREATHED)}
 SYNTHETIC_DEATH = dict(stratagem_id="000009979004", name="DEATH DENIED", command_point_cost=1,
                        source_id="synthetic-death-denied", handler_id="generic:rule-ir")
 SYNTHETIC_PROVIDERS = dict(provider_binding_inventory=[dict(hook_id="synthetic")], provider_dispositions=[],
@@ -324,23 +326,30 @@ def final_frame(viewer, before):
 
 def ordered_frame(viewer, before, commander):
     meta, data, delta = final_frame(viewer, before)
+    return append_order(viewer, meta, data, delta, commander, 1, 300 if viewer == A else 400)
+
+
+def append_order(viewer, meta, data, delta, commander, number, ref):
     view = data["projection"]
     order = deepcopy(probe.reader.decision(view["pending_decision"]))
     option = order["options"][0 if commander else 1]
-    ref = 300 if viewer == A else 400
     result = dict(actor_id=B, request_id=order["request_id"], decision_type="resolve_sequencing_order",
                   result_id=f"view-result-{ref:064x}", selected_option_id=option["option_id"],
                   payload=deepcopy(option["payload"]))
     sequence = [("decision_recorded", dict(record_id=f"view-record-{ref:064x}", request=order, result=result))]
     if commander:
-        source = dict(player_id=B, battle_round=1, source_kind="other", source_id=COMMANDER)
-        tx = dict(source, transaction_id="command-point:player-b:round-01:000001", cap_exempt=False, amount=1)
+        ledger = view["public_command_point_ledgers"][1]
+        source = dict(player_id=B, battle_round=number, source_kind="other", source_id=COMMANDER)
+        index = len(ledger["transactions"]) + 1
+        tx = dict(source, transaction_id=f"command-point:player-b:round-{number:02d}:{index:06d}", cap_exempt=False,
+                  amount=1)
         sequence.append(("command_points_gained", dict(source, applied_amount=1, requested_amount=1, status="applied",
                                                        capped_reason=None, transaction=tx)))
-        view["public_command_point_ledgers"][1].update(command_points=1, transactions=[deepcopy(tx)])
-    key = request_id(viewer, 9)
+        ledger["command_points"] += 1
+        ledger["transactions"].append(deepcopy(tx))
+    key = request_id(viewer, 9) if number == 1 else f"view-request-{ref:064x}"
     kind = "select_faction_rule_battle_round_option"
-    common = dict(submission_kind="catalog_shadow_form_selection", battle_round=1, source_unit_instance_id=ENEMY,
+    common = dict(submission_kind="catalog_shadow_form_selection", battle_round=number, source_unit_instance_id=ENEMY,
                   hook_id="catalog-ir:shadow-form-choice")
     payload = dict(common, game_id=FIXTURE.game, active_player_id=A, player_id=B, phase="command",
                    available_shadow_form_source_ids=[WREATHED, PALL, LORD], catalog_record_id="record-Shadow Form",
@@ -353,7 +362,7 @@ def ordered_frame(viewer, before, commander):
                for source in (WREATHED, PALL, LORD)]
     req = dict(actor_id=B, decision_type=kind, request_id=key, payload=payload, options=options)
     sequence.extend([("decision_requested", deepcopy(req)), ("battle_round_start_faction_rule_requested",
-                     dict(actor_id=B, decision_type=kind, request_id=key, game_id=FIXTURE.game, battle_round=1))])
+                     dict(actor_id=B, decision_type=kind, request_id=key, game_id=FIXTURE.game, battle_round=number))])
     meta["lifecycle_status"].update(pending_request_id=key, decision_type=kind)
     view["pending_decision"] = finite_request(req, "opportunity_window", "selected_option", 1)
     view["battlefield_view"]["interaction"]["request_id"] = key
@@ -378,6 +387,7 @@ def reseal(meta, data, delta):
 
 
 def form_selection(issued, source, ref, first_sequence):
+    number = issued["payload"]["battle_round"]
     option = next(o for o in issued["options"] if o["payload"]["selected_shadow_form_source_id"] == source)
     result = dict(actor_id=B, request_id=issued["request_id"], decision_type="select_faction_rule_battle_round_option",
                   result_id=f"view-result-{ref:064x}", selected_option_id=option["option_id"],
@@ -390,9 +400,9 @@ def form_selection(issued, source, ref, first_sequence):
     selection = dict(common, effect_kind="catalog_shadow_form_selection", source_rule_ir_hash="1" * 64,
                      source_catalog_record_id="record-Shadow Form", selected_catalog_record_id=entry["record_id"],
                      selected_option_id=result["selected_option_id"])
-    effect = dict(effect_id="opaque-form-effect", source_rule_id=SHADOW, owner_player_id=B,
-                  target_unit_instance_ids=[ENEMY], started_battle_round=1, started_phase="command",
-                  expiration=dict(expiration_kind="end_battle_round", battle_round=1, phase=None, player_id=None),
+    effect = dict(effect_id=f"opaque-form-effect-{number}", source_rule_id=SHADOW, owner_player_id=B,
+                  target_unit_instance_ids=[ENEMY], started_battle_round=number, started_phase="command",
+                  expiration=dict(expiration_kind="end_battle_round", battle_round=number, phase=None, player_id=None),
                   effect_payload=selection)
     auras, effects, records = [], [], []
     targets = [] if source == PALL else [ENEMY]
@@ -404,7 +414,7 @@ def form_selection(issued, source, ref, first_sequence):
         auras.append(aura)
         records.append(dict(event_id=f"view-event-{ref + first_sequence + index:064x}",
                             event_type="rule_execution_aura_evaluated", payload=deepcopy(aura)))
-        context = dict(game_id=FIXTURE.game, player_id=B, active_player_id=A, battle_round=1, phase="command",
+        context = dict(game_id=FIXTURE.game, player_id=B, active_player_id=A, battle_round=number, phase="command",
                        source_unit_instance_id=ENEMY, source_model_instance_id="defender",
                        timing_window_id=f"view-window-{ref:064x}",
                        trigger_payload=dict(link, source="catalog_shadow_form_selection"), record_persisting_effects=False)
@@ -416,8 +426,8 @@ def form_selection(issued, source, ref, first_sequence):
                      victory_point_transactions=[], command_point_transactions=[], aura_evaluations=deepcopy(auras),
                      effect_payloads=effects, event_records=records, replay_payload=dict(event_count=2, executed_clause_count=2))
     selected = dict(common, game_id=FIXTURE.game, player_id=B, source_unit_instance_id=ENEMY, phase="command",
-                    battle_round=1, selection_effect=effect, rule_execution=execution,
-                    created_persisting_effect_ids=["opaque-aura-1", "opaque-aura-2"] if targets else [])
+                    battle_round=number, selection_effect=effect, rule_execution=execution,
+                    created_persisting_effect_ids=[f"opaque-aura-{number}-{i}" for i in (1, 2)] if targets else [])
     return [("decision_recorded", record), ("rule_execution_aura_evaluated", auras[0]),
             ("rule_execution_aura_evaluated", auras[1]), ("catalog_shadow_form_selected", selected)]
 
@@ -836,7 +846,7 @@ def shooter_frame(viewer, before, commander, form, paid):
 
 
 def phase_window(turn, phase, edge, number):
-    prefix = f"timing-window:{FIXTURE.game}:round-01:turn:{turn['active_player_id']}"
+    prefix = f"timing-window:{FIXTURE.game}:round-{turn['battle_round']:02d}:turn:{turn['active_player_id']}"
     if phase:
         prefix += ":phase:" + phase
     descriptor = dict(descriptor_id=f"{prefix}:{edge}:descriptor", phase=phase,
@@ -998,7 +1008,7 @@ def warp_frame(viewer, before, commander, form, *, paid=False):
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
-def scoring_event(view, turn, control):
+def scoring_event(view, turn, control, *, phase="fight"):
     states = []
     for army in view["battlefield_state"]["placed_armies"]:
         for unit in army["unit_placements"]:
@@ -1014,7 +1024,7 @@ def scoring_event(view, turn, control):
                                    logical_terrain_area_ids=[], wounds_remaining={HARP: 3, CLAWS: 1, ENEMY: 20}[key],
                                    model_placement_json=json.dumps(pose, sort_keys=True, separators=(",", ":")),
                                    source_objective_control_json=oc, resolved_objective_control_json=oc))
-    checkpoint = dict(turn, phase="fight", player_id=turn["active_player_id"], boundary_kind="primary_scoring_commit",
+    checkpoint = dict(turn, phase=phase, player_id=turn["active_player_id"], boundary_kind="primary_scoring_commit",
                       battlefield_id="board",
                       schema_version="primary-mission-boundary-checkpoint-v1", active_primary_marker_jsons=[],
                       active_secondary_mission_ids=["assassination", "bring-it-down"], mission_action_prior_use_jsons=[],
@@ -1339,6 +1349,91 @@ def append_defender_end(viewer, meta, data, delta):
                              may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
     view.update(following, current_battle_phase="command", pending_decision=pending)
     view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=[])
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def append_second_form(viewer, meta, data, delta, commander, source):
+    view = data["projection"]
+    turn = dict(game_id=FIXTURE.game, battle_round=2, active_player_id=A)
+    command = dict(turn, phase="command")
+    ref = 9000 if viewer == A else 9300
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    sequence = form_selection(issued, source, ref, meta["session_revision"] + 1)
+
+    def award(player, kind, origin):
+        ledger = view["public_command_point_ledgers"][int(player == B)]
+        number = len(ledger["transactions"]) + 1
+        common = dict(player_id=player, battle_round=2, source_kind=kind, source_id=origin)
+        tx = dict(common, amount=1, transaction_id=f"command-point:{player}:round-02:{number:06d}",
+                  cap_exempt=kind == "command_phase_start")
+        ledger["transactions"].append(deepcopy(tx))
+        ledger["command_points"] += 1
+        gain = dict(common, status="applied", transaction=tx, applied_amount=1, requested_amount=1, capped_reason=None)
+        sequence.append(("command_points_gained", gain))
+        return deepcopy(gain)
+
+    def window(phase, edge, index):
+        event = phase_window(turn, phase, edge, ref + index)
+        if edge == "abilities":
+            event["timing_window"]["descriptor"].update(trigger_kind="during_phase", source_step="command_abilities",
+                                                        source_rule_id="rule:08:08.04:1")
+        sequence.extend([("timing_window_opened", event), ("timing_window_resolved", deepcopy(event))])
+
+    def snapshot(phase, index):
+        key = f"view-record-{ref + index:064x}"
+        control = dict(turn, phase=phase, timing="phase_end", battlefield_id="board", record_id=key,
+                       results=deepcopy(SYNTHETIC_OBJECTIVES))
+        event = dict(turn, phase=phase, source_objective_control_record=control, removed_model_ids=[],
+                     objective_ids_by_unit_instance_id={},
+                     snapshot_id=f"objective-proximity:{FIXTURE.game}:round-02:turn:player-a:phase:{phase}:start")
+        sequence.append(("objective_marker_phase_start_proximity_snapshot", event))
+        return key
+
+    if not commander:
+        award(B, "other", COMMANDER)
+    opened = next(e["payload"] for e in reversed(delta["events"]) if e["event_type"] == "timing_window_opened")
+    sequence.append(("timing_window_resolved", deepcopy(opened)))
+    window(None, "start", 1)
+    control = snapshot("command", 1)
+    window("command", "start", 2)
+    hooks = dict(command, **deepcopy(SYNTHETIC_PROVIDERS))
+    effect = dict(command, effect_pass_index=1, provider_dispositions=[], provider_registry_fingerprint="c" * 64)
+    sequence.extend([("command_phase_start_synchronous_hooks_completed", hooks),
+                     ("command_phase_start_effect_pass_completed", effect),
+                     ("command_phase_start_boundary_completed", deepcopy(hooks))])
+    origin = "gw-11e-core-rules:command-phase:gain-core-cp:round-02:active-player-a"
+    gains = [award(p, "command_phase_start", origin) for p in (A, B)]
+    strength = dict(player_id=A, unit_instance_id=probe.ATTACHED, current_model_count=11, starting_model_count=11,
+                    single_model_starting_wounds=None, single_model_wounds_remaining=None, is_at_half_strength=False,
+                    is_below_half_strength=False, is_below_starting_strength=False)
+    unit = dict(unit_instance_id=probe.ATTACHED, component_unit_instance_ids=[CLAWS, HARP], is_battle_shocked=False,
+                eligibility_reasons=[], forced_test_applications=[], below_half_strength_context=strength)
+    shock = dict(command, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=[unit])
+    done = dict(command, battle_shock_results=[], battle_shock_test_count=0, completed_battle_shock_test_request_ids=[])
+    sequence.extend([
+        ("command_step_started", dict(command, command_point_gains=gains)),
+        ("command_phase_scoring_hooks_resolved", dict(command, timing="command_step_after_cp_before_battle_shock")),
+        ("battle_shock_step_snapshot_created", shock), ("battle_shock_step_completed", done),
+    ])
+    window("command", "abilities", 3)
+    sequence.append(("end_boundary_objective_control_determined", dict(
+        game_id=FIXTURE.game, battle_round=2, phase="command", record_ids=[control],
+        source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")))
+    window("command", "end", 4)
+    if viewer == A:
+        sequence.append(("primary_scoring_commit_checkpoint_recorded", scoring_event(view, turn, control, phase="command")))
+    sequence.append(("battle_phase_completed", dict(turn, completed_phase="command", next_phase="movement",
+                                                   phase_body_status="command_phase_complete")))
+    window("movement", "start", 5)
+    snapshot("movement", 2)
+    key = f"view-request-{ref:064x}"
+    original = next(e["payload"] for e in delta["events"] if e["event_type"] == "decision_requested"
+                    and e["payload"]["decision_type"] == "select_movement_unit")
+    request = dict(deepcopy(original), request_id=key, payload=dict(original["payload"], battle_round=2))
+    sequence.extend([("movement_phase_entered", dict(turn, phase="movement")), ("decision_requested", deepcopy(request))])
+    meta["lifecycle_status"].update(actor_id=A, pending_request_id=key, decision_type="select_movement_unit")
+    view["current_battle_phase"] = "movement"
+    unit_selection(view, request)
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -5048,6 +5143,308 @@ class Attached495(unittest.TestCase):
                         with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
                               self.assertRaisesRegex(SystemExit, reason)):
                             probe.run(args)
+        self.post.assert_not_called()
+
+    def second_command(self, mode, *, first=None, second=None):
+        route = first or mode.removesuffix("secondcommand") + "defenderend"
+        self.defender_end(route)
+        commander, form = second or SECOND_COMMAND_CASES[mode]
+        self.second_split = {}
+        for p in (A, B):
+            current = append_order(p, *self.final[p], commander, 2, 8100 if p == A else 8400)
+            self.second_split[p] = deepcopy(current[0])
+            self.final[p] = append_second_form(p, *current, commander, form)
+        self.get.side_effect = self.second_read
+        return [mode, str(self.path)]
+
+    def second_read(self, p, path):
+        # Split again between B's two decisions. Neither the initial placement
+        # cursor nor the first page can reach Movement in a single retained page.
+        delta = self.final[p][2]
+        if "/events?" not in path or delta["supplied_cursor"] in path:
+            return self.binding_read(p, path)
+        self.reads.append((p, path))
+        mid = self.second_split[p]
+        begin, end = ((self.split[p], mid) if self.split[p]["event_cursor"] in path else (mid, self.final[p][0]))
+        self.assertEqual(path, f"/sessions/{SESSION}/events?cursor={begin['event_cursor']}&limit=500")
+        start = begin["session_revision"] - delta["from_revision"]
+        stop = end["session_revision"] - delta["from_revision"]
+        return deepcopy(dict(delta, events=delta["events"][start:stop], supplied_cursor=begin["event_cursor"],
+                             from_revision=begin["session_revision"], next_cursor=end["event_cursor"],
+                             to_revision=end["session_revision"], projection_state_hash=end["projection_state_hash"]))
+
+    def second_tail(self, p):
+        return [e["payload"] for e in self.final[p][2]["events"][-(35 if p == A else 34):]]
+
+    def test_second_command_checks_three_pages_for_each_viewer_and_stops_at_movement(self):
+        self.binding_setup()
+        saved = self.path.read_bytes()
+        for mode, (commander, form) in SECOND_COMMAND_CASES.items():
+            args = self.second_command(mode)
+            self.assertEqual([len(self.final[p][2]["events"]) for p in (A, B)], [242, 240])
+            self.assertEqual([self.final[p][0]["session_revision"] - self.second_split[p]["session_revision"]
+                              for p in (A, B)], [31, 30] if commander else [32, 31])
+            self.reads.clear()
+            start = self.output.tell()
+            probe.run(args)
+            base = f"/sessions/{SESSION}"
+            self.assertEqual(self.reads, [
+                (p, base + f"/events?cursor={check[p]['event_cursor']}&limit=500")
+                for check in ({p: self.after[p][0] for p in (A, B)}, self.split, self.second_split) for p in (A, B)] +
+                [(p, base + end) for p in (A, B) for end in ("", "/projection")])
+            output = self.output.getvalue()[start:]
+            for expected in ("Shadow Form first and Shadow Lord in round one" if commander else
+                             "Strategic Commander first and Wreathed in Shadows in round one",
+                             ("Strategic Commander" if commander else "Shadow Form") + " first and "
+                             + CATALOG[form]["name"] + " in round two", "A at 3 CP", "B at 5 CP", "no score change",
+                             "three turn snapshots", "twelve unchanged poses and wounds",
+                             "A's unanswered round-two Movement unit selection"):
+                self.assertIn(expected, output)
+            for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
+                self.assertNotIn(private, output)
+        self.assertEqual(saved, self.path.read_bytes())
+        self.post.assert_not_called()
+
+    def test_second_command_requires_both_exact_routes_and_the_free_draught(self):
+        self.binding_setup()
+        for invalid in (FREE + "secondcommand", PAID + "secondcommand", "--verify-commanderpallsecondcommand",
+                        "--verify-shadowwreathedsecondcommand", "--verify-commanderwreatheddefenderendsecondcommand"):
+            with self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertFalse(self.reads)
+        for mode, (commander, form) in SECOND_COMMAND_CASES.items():
+            other = next(key for key, (first, _) in DEFENDER_END_CASES.items() if first == commander)
+            args = self.second_command(mode, first=other)
+            with self.assertRaisesRegex(SystemExit, "history"):
+                probe.run(args)
+            self.second_command(mode, second=(not commander, form))
+            with self.assertRaisesRegex(SystemExit, "history"):
+                probe.run(args)
+            self.second_command(mode, second=(commander, LORD))
+            with self.assertRaisesRegex(SystemExit, "recorded Shadow Form"):
+                probe.run(args)
+            self.second_command(mode)
+            for other in (*DEFENDER_END_CASES, PAID, *SHOOTER_CASES):
+                with self.assertRaises(SystemExit):
+                    probe.run([other, str(self.path)])
+        self.post.assert_not_called()
+
+    def test_second_command_rejects_missing_events_swapped_private_history_and_a_later_answer(self):
+        self.binding_setup()
+        for mode in SECOND_COMMAND_CASES:
+            args = self.second_command(mode)
+            for p in (A, B):
+                delta = self.final[p][2]
+                for index in range(-len(self.second_tail(p)), 0):
+                    with (self.subTest(mode=mode, p=p, index=index), patch.dict(delta["events"][index], event_type="other"),
+                          self.assertRaisesRegex(SystemExit, "history")):
+                        probe.run(args)
+                with (patch.dict(delta, events=delta["events"][:-1]), self.assertRaisesRegex(SystemExit, "history")):
+                    probe.run(args)
+                extra = append_events(p, *deepcopy(self.final[p]), [("decision_recorded", {})], 10000)
+                with patch.dict(self.final, {p: extra}), self.assertRaisesRegex(SystemExit, "history"):
+                    probe.run(args)
+                peer = self.second_split[B if p == A else A]["projection_state_hash"]
+                with (patch.dict(self.second_split[p], projection_state_hash=peer),
+                      self.assertRaisesRegex(SystemExit, "history")):
+                    probe.run(args)
+            private = self.final[A][2]["events"][-7]
+            self.assertEqual(private["event_type"], "primary_scoring_commit_checkpoint_recorded")
+            with (patch.dict(self.final[B][2]["events"][-7], event_type=private["event_type"]),
+                  self.assertRaisesRegex(SystemExit, "history")):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_second_command_binds_both_answers_to_their_round_and_matching_conflict(self):
+        self.binding_setup()
+        for mode, (commander, _) in SECOND_COMMAND_CASES.items():
+            args = self.second_command(mode)
+            for p in (A, B):
+                tail = self.second_tail(p)
+                events = self.final[p][2]["events"]
+                first_order = events[13]["payload"]
+                recorded = tail[0]
+                second = 4 if commander else 3
+                request, notice, form = tail[second - 2:second + 1]
+                option = recorded["request"]["options"][int(commander)]
+                first_form = next(e["payload"] for e in events if e["event_type"] == "decision_recorded"
+                                  and e["payload"]["request"]["decision_type"] == probe.FORM)
+                self.death_mutations(args, p, (
+                    (first_order["result"], "actor_id", A), (first_form["result"], "selected_option_id", "wrong"),
+                    (recorded, "request", first_order["request"]), (recorded["result"], "actor_id", A),
+                    (recorded["result"], "selected_option_id", option["option_id"]),
+                    (recorded["result"], "payload", option["payload"]), (recorded, "extra", None),
+                    (request, "actor_id", A), (request["payload"], "battle_round", 1),
+                    (request["options"][0]["payload"], "battle_round", 1),
+                    (notice, "request_id", first_form["request"]["request_id"]), (notice, "battle_round", 2.0),
+                    (form, "request", first_form["request"]), (form["result"], "actor_id", A),
+                    (form["result"], "payload", first_form["result"]["payload"]),
+                    (tail[8], "timing_window", events[10]["payload"]["timing_window"])))
+                issued = events[-len(tail) - 2]["payload"]
+                conflict = issued["payload"]["sequencing_conflict"]
+                for obj, key, value in (
+                        (conflict, "active_player_id", B), (conflict, "timing_window", events[10]["payload"]["timing_window"]),
+                        (issued["payload"]["participants"][0]["payload"], "battle_round", 1),
+                        (issued["payload"]["participants"][1], "requirement", "optional")):
+                    with (patch.dict(obj, {key: value}), patch.dict(recorded, request=deepcopy(issued)),
+                          self.assertRaisesRegex(SystemExit, "sequencing window or participants")):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_second_command_checks_form_expiry_aura_targets_and_both_viewer_event_links(self):
+        self.binding_setup()
+        for mode, (commander, _) in SECOND_COMMAND_CASES.items():
+            args = self.second_command(mode)
+            for p in (A, B):
+                tail = self.second_tail(p)
+                index = 4 if commander else 3
+                selected = tail[index + 3]
+                effect, execution = selected["selection_effect"], selected["rule_execution"]
+                aura, other = execution["effect_payloads"]
+                original = next(e["payload"] for e in self.final[p][2]["events"]
+                                if e["event_type"] == "catalog_shadow_form_selected")
+                self.death_mutations(args, p, (
+                    (selected, "battle_round", 1), (selected, "result_id", original["result_id"]),
+                    (effect, "owner_player_id", A), (effect, "started_battle_round", 1),
+                    (effect["expiration"], "battle_round", 1),
+                    (effect["effect_payload"], "request_id", original["request_id"]),
+                    (selected, "created_persisting_effect_ids", [] if commander else ["one", "two"]),
+                    (tail[index + 1], "affected_unit_instance_ids", [probe.ATTACHED]),
+                    (aura, "target_unit_instance_ids", [] if commander else [ENEMY]),
+                    (aura["context"], "battle_round", 1), (other["context"], "timing_window_id", "other"),
+                    (execution, "victory_point_transactions", [{}]), (execution, "command_point_transactions", [{}]),
+                    (execution["event_records"][0], "event_id", execution["event_records"][1]["event_id"]),
+                    (execution["event_records"][1], "event_id", original["rule_execution"]["event_records"][1]["event_id"])))
+        self.post.assert_not_called()
+
+    def test_second_command_rejects_consistently_reused_window_request_result_and_record_aliases(self):
+        self.binding_setup()
+
+        def aliases(p, index):
+            tail = self.second_tail(p)
+            command = tail[8:]
+            context = tail[index + 3]["rule_execution"]["effect_payloads"][0]["context"]
+            return (tail[0]["record_id"], tail[0]["result"]["result_id"], tail[index]["request"]["request_id"],
+                    tail[index]["record_id"], tail[index]["result"]["result_id"], context["timing_window_id"],
+                    *(command[i]["timing_window"]["window_id"] for i in (1, 4, 15, 18, -5)),
+                    *(command[i]["source_objective_control_record"]["record_id"] for i in (3, -3)),
+                    command[-1]["request_id"])
+
+        for mode, (commander, _) in SECOND_COMMAND_CASES.items():
+            args = self.second_command(mode)
+            index = 4 if commander else 3
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                form = next(e["payload"] for e in events if e["event_type"] == "catalog_shadow_form_selected")
+                prior = dict(request=form["request_id"], result=form["result_id"], record=events[13]["payload"]["record_id"],
+                             window=form["rule_execution"]["effect_payloads"][0]["context"]["timing_window_id"])
+                for current, shared in zip(aliases(p, index), aliases(other, index), strict=True):
+                    local = prior[current.split("-")[1]]
+                    for value, reason in ((local, "reused player alias"), (shared, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(current, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_second_command_requires_the_commander_gain_in_order_and_all_eight_transactions(self):
+        self.binding_setup()
+        for mode, (commander, _) in SECOND_COMMAND_CASES.items():
+            args = self.second_command(mode)
+            for p in (A, B):
+                tail = self.second_tail(p)
+                gain, command = tail[1 if commander else 7], tail[8:]
+                a, b, step = command[9:12]
+                view = self.final[p][1]["projection"]
+                left, right = view["public_command_point_ledgers"]
+                self.death_mutations(args, p, (
+                    (gain, "player_id", A), (gain, "applied_amount", True), (gain, "battle_round", 1),
+                    (gain["transaction"], "cap_exempt", True), (gain["transaction"], "amount", 1.0),
+                    (a, "source_id", COMMANDER), (b, "source_kind", "other"),
+                    (step, "command_point_gains", [b, a]), (step, "active_player_id", B),
+                    (left, "command_points", 2), (right, "command_points", 5.0),
+                    (left, "transactions", left["transactions"][1:]),
+                    (right, "transactions", right["transactions"][:-2] + right["transactions"][-2:][::-1]),
+                    (view["public_victory_point_ledgers"][0], "victory_points", 1),
+                    (view["public_victory_point_ledgers"][1], "transactions", [{}])))
+                with (patch.dict(gain["transaction"], transaction_id=right["transactions"][0]["transaction_id"]),
+                      patch.dict(right["transactions"][-2], gain["transaction"])):
+                    reseal(*self.final[p])
+                    with self.assertRaisesRegex(SystemExit, "round-two Strategic Commander gain"):
+                        probe.run(args)
+                reseal(*self.final[p])
+        self.post.assert_not_called()
+
+    def test_second_command_checks_every_phase_window_battle_shock_and_a_private_checkpoint(self):
+        self.binding_setup()
+        for mode in SECOND_COMMAND_CASES:
+            args = self.second_command(mode)
+            for p in (A, B):
+                command = self.second_tail(p)[8:]
+                unit, = command[13]["battle_shock_candidate_inventory"]
+                self.death_mutations(args, p, (
+                    (command[1]["timing_window"], "active_player_id", B), (command[2], "resolution_order", ["other"]),
+                    (command[3], "objective_ids_by_unit_instance_id", {ENEMY: []}),
+                    (command[4]["timing_window"]["descriptor"], "trigger_kind", "start_turn"),
+                    (command[5]["timing_window"], "battle_round", 1), (command[6], "provider_dispositions", [{}]),
+                    (command[7], "effect_pass_index", True), (command[8], "active_player_id", B),
+                    (command[12], "timing", "other"), (unit, "component_unit_instance_ids", [CLAWS]),
+                    (unit["below_half_strength_context"], "current_model_count", 10),
+                    (command[14], "battle_shock_test_count", 1), (command[15]["timing_window"], "phase", "fight"),
+                    (command[16], "resolution_order", ["other"]), (command[17], "record_ids", ["other"]),
+                    (command[18], "resolution_order", []), (command[19]["timing_window"], "battle_round", 1),
+                    (command[-6], "next_phase", "shooting"), (command[-5]["timing_window"], "phase", "command"),
+                    (command[-4]["timing_window"], "active_player_id", B), (command[-3], "removed_model_ids", ["leader"]),
+                    (command[-3]["source_objective_control_record"], "results", []), (command[-2], "battle_round", 2.0)))
+            private = self.second_tail(A)[-7]
+            checkpoint = private["checkpoint"]
+            self.death_mutations(args, A, (
+                (private, "scoring_player_id", B), (private, "objective_control_record_id", "other"),
+                (checkpoint, "battle_round", 1), (checkpoint, "phase", "fight"), (checkpoint, "checkpoint_hash", "other"),
+                (checkpoint["model_states"][0], "wounds_remaining", 0), (checkpoint, "model_states", [])))
+        self.post.assert_not_called()
+
+    def test_second_command_requires_a_single_unanswered_attached_unit_and_unchanged_public_board(self):
+        self.binding_setup()
+        for mode in SECOND_COMMAND_CASES:
+            args = self.second_command(mode)
+            for p in (A, B):
+                meta, data, _ = self.final[p]
+                view = data["projection"]
+                pending = view["pending_decision"]
+                ui = pending["interaction"]
+                board = view["battlefield_view"]
+                models = board["authoritative"]["models_by_id"]
+                snapshots = view["primary_rules_unit_turn_start_snapshots"]
+                cards = view["model_display_by_id"]
+                self.death_mutations(args, p, (
+                    (meta["lifecycle_status"], "actor_id", B), (view, "active_player_id", B), (view, "battle_round", 1),
+                    (view, "current_battle_phase", "command"), (view, "nested_interaction_requests", [{}]),
+                    (view, "pending_proposal", {}), (pending, "is_parameterized", True),
+                    (ui["constraints"], "candidate_option_ids", [ENEMY]), (ui["constraints"], "entity_kinds", ["model"]),
+                    (ui, "selected_entity_ids", [probe.ATTACHED]), (board["interaction"], "path_overlays", [{}]),
+                    (board["interaction"], "legal_candidate_refs", []), (view, "public_stratagem_use_records", [{}]),
+                    (view, "primary_rules_unit_turn_start_snapshots", snapshots[1:]),
+                    *((snapshot, "rules_unit_memberships", []) for snapshot in snapshots),
+                    (view["battlefield_state"], "removed_model_ids", ["leader"]),
+                    (models["leader"]["pose"]["position"], "x_inches", 20),
+                    (models["guard-0"]["pose"], "facing_degrees", 60),
+                    (models["defender"]["pose"]["position"], "y_inches", 10),
+                    (cards["leader"], "wounds_remaining", 2), (cards["guard-0"], "wounds_remaining", 0),
+                    (cards["defender"], "wounds_remaining", 19)))
+                request = self.second_tail(p)[-1]
+                option, = request["options"]
+                for obj, key, value in (
+                        (request, "actor_id", B), (request["payload"], "battle_round", 1), (request, "extra", []),
+                        (request, "options", [option, option]), (option, "option_id", ENEMY),
+                        (option["payload"], "model_instance_ids", ["leader"]),
+                        (option["payload"], "component_unit_instance_ids", [CLAWS])):
+                    with patch.dict(obj, {key: value}), patch.dict(pending, deepcopy(request)):
+                        reseal(*self.final[p])
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(*self.final[p])
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):

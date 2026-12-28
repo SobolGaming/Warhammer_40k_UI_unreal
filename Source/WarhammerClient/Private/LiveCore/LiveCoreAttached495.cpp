@@ -224,8 +224,8 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
     if (Checkpoint.Placed())
     {
         const bool bDefenderTurn = Checkpoint.Stage >= EStage::DefenderCommand;
-        const bool bRoundTwo = Checkpoint.Stage == EStage::RoundTwoOrder;
-        const auto Phase = bRoundTwo ? TEXT("command") :
+        const bool bRoundTwo = Checkpoint.Stage >= EStage::RoundTwoOrder;
+        const auto Phase = Checkpoint.Stage == EStage::RoundTwoMovement ? TEXT("movement") : bRoundTwo ? TEXT("command") :
             Checkpoint.Stage == EStage::DefenderShooting ? TEXT("shooting") :
             Checkpoint.Stage >= EStage::DefenderMovement ? TEXT("movement") :
             bDefenderTurn ? TEXT("command") :
@@ -270,21 +270,27 @@ bool Balance(const FObject& Row, const TCHAR* Player, const TCHAR* Key, int32 Ex
     return true;
 }
 
-bool PointGain(const FObject& Grant, const TCHAR* Player, const TCHAR* Id, bool bCommandStep, bool bDefenderTurn = false)
+bool PointGain(const FObject& Grant, const TCHAR* Player, const TCHAR* Id, bool bCommandStep, bool bDefenderTurn = false,
+    int32 RoundNumber = 1)
 {
     return Size(Grant, 7) && Is(Grant, TEXT("transaction_id"), Id) &&
-        Is(Grant, TEXT("player_id"), Player) && Integer(Grant, TEXT("battle_round"), 1) &&
+        Is(Grant, TEXT("player_id"), Player) && Integer(Grant, TEXT("battle_round"), RoundNumber) &&
         Integer(Grant, TEXT("amount"), 1) && Flag(Grant, TEXT("cap_exempt"), bCommandStep) &&
         Is(Grant, TEXT("source_kind"), bCommandStep ? TEXT("command_phase_start") : TEXT("other")) &&
         Is(Grant, TEXT("source_id"), bDefenderTurn ?
             TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b") : bCommandStep ?
-            TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a") : CommanderRule);
+            (RoundNumber == 2 ? TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-02:active-player-a") :
+                TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a")) : CommanderRule);
 }
 
 // Commander grants once before the Command step, even when resolved second.
 // Read the balances and check each contributing transaction in order.
 bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePublicPoints& Points)
 {
+    const bool bOrderedAgain = Checkpoint.Stage == EStage::RoundTwoForm || Checkpoint.Stage == EStage::RoundTwoMovement;
+    if (bOrderedAgain ? Checkpoint.RoundTwoFirst != ELiveCoreAttachedEffect::Commander &&
+        Checkpoint.RoundTwoFirst != ELiveCoreAttachedEffect::Shadow :
+        Checkpoint.RoundTwoFirst != ELiveCoreAttachedEffect::None) { return false; }
     const bool bPass = Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Pass;
     const bool bUse = Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Use;
     if (Checkpoint.Stage >= EStage::ShootingUnit ? !(bPass || bUse) :
@@ -300,7 +306,11 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
         const bool bCommandStep = Checkpoint.Stage >= EStage::Movement;
         const bool bCommander = Index == 1 && (bCommandStep || Checkpoint.First == ELiveCoreAttachedEffect::Commander);
         const bool bDefenderTurn = Checkpoint.Stage >= EStage::DefenderCommand;
-        const int32 Count = int32(bCommandStep) + int32(bCommander) + int32(bDefenderTurn);
+        const bool bSecondCommand = Checkpoint.Stage == EStage::RoundTwoMovement;
+        const bool bSecondAward = Index == 1 &&
+            (bSecondCommand || Checkpoint.RoundTwoFirst == ELiveCoreAttachedEffect::Commander);
+        const int32 Count = int32(bCommandStep) + int32(bCommander) + int32(bDefenderTurn) +
+            int32(bSecondAward) + int32(bSecondCommand);
         const bool bSpend = Index == 0 && bUse;
         const auto* Gains = Items(CP, TEXT("transactions"), Count + int32(bSpend));
         if (!Gains || !Balance(CP, Player, TEXT("command_points"), Count - int32(bSpend), Index == 0 ? Points.CommandA : Points.CommandB) ||
@@ -321,7 +331,13 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
                 !Is(Spend, TEXT("source_kind"), TEXT("stratagem_spend")) ||
                 !Is(Spend, TEXT("source_id"), DraughtUseId)) { return false; }
         }
-        if (bDefenderTurn && !PointGain(AsObject(Gains->Last()), Player, Index == 0 ?
+        // Balances and transaction ordinals are cumulative across rounds.
+        if (bSecondCommand && !PointGain(AsObject(Gains->Last()), Player, Index == 0 ?
+            TEXT("command-point:player-a:round-02:000003") : TEXT("command-point:player-b:round-02:000005"), true, false, 2))
+        { return false; }
+        if (bSecondAward && !PointGain(AsObject((*Gains)[3]), PlayerB,
+            TEXT("command-point:player-b:round-02:000004"), false, false, 2)) { return false; }
+        if (bDefenderTurn && !PointGain(AsObject((*Gains)[Index + 1]), Player, Index == 0 ?
             TEXT("command-point:player-a:round-01:000002") : TEXT("command-point:player-b:round-01:000003"), true, true))
         { return false; }
         if (bCommandStep && !PointGain(AsObject((*Gains)[int32(bCommander)]), Player, Index == 0 ?
@@ -930,7 +946,7 @@ bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer
         Is(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
 }
 
-bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeploymentRequest& Offer)
+bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeploymentRequest& Offer, int32 RoundNumber)
 {
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Ref = Single(Selection, TEXT("legal_candidate_refs"));
@@ -941,7 +957,7 @@ bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeplo
     if (!Models || Offer.Members.Num() != Guard.Count + Leader.Count ||
         !Size(Ref, 2) || !Is(Ref, TEXT("reference_id"), Offer.UnitId) ||
         !Is(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
-        !Size(Payload, 5) || !Is(Payload, TEXT("active_player_id"), PlayerA) || !Integer(Payload, TEXT("battle_round"), 1) ||
+        !Size(Payload, 5) || !Is(Payload, TEXT("active_player_id"), PlayerA) || !Integer(Payload, TEXT("battle_round"), RoundNumber) ||
         !Is(Payload, TEXT("game_id"), Offer.GameId) || !Is(Payload, TEXT("phase"), TEXT("movement")) ||
         !Is(Payload, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
         !Size(Option, 3) || !Is(Option, TEXT("option_id"), Offer.UnitId) ||
@@ -1397,15 +1413,18 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
             Is(Decision, TEXT("decision_type"), OverwatchType) && Flag(Decision, TEXT("is_parameterized"), true) &&
             ReadOverwatch(View, Decision, Checkpoint.RequestId, bTurnB);
     }
-    return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement &&
-            Checkpoint.Stage < EStage::BindingShadow ? PlayerA : PlayerB) &&
+    const bool bMovement = Checkpoint.Stage == EStage::Movement || Checkpoint.Stage == EStage::RoundTwoMovement ||
+        Checkpoint.Stage == EStage::DefenderMovement;
+    const bool bAActs = (Checkpoint.Stage >= EStage::Movement && Checkpoint.Stage < EStage::BindingShadow) ||
+        Checkpoint.Stage == EStage::RoundTwoMovement;
+    return Is(Decision, TEXT("actor_id"), bAActs ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::ShootingType ? ShootingTypeDecision :
             (Checkpoint.Stage == EStage::ShootingUnit || Checkpoint.Stage == EStage::DefenderShooting) ? ShootingUnitType :
             (Checkpoint.Stage == EStage::ShootingWindow || Checkpoint.Stage == EStage::WarpSurge ||
                 Checkpoint.Stage == EStage::BindingShadow || DeathWindow(Checkpoint.Stage)) ? ShootingWindowType :
             (Checkpoint.Stage == EStage::Action || Checkpoint.Stage == EStage::DefenderAction) ? ActionType :
-            (Checkpoint.Stage == EStage::Movement || Checkpoint.Stage == EStage::DefenderMovement) ? MovementType :
-            Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
+            bMovement ? MovementType :
+            (Checkpoint.Stage == EStage::Form || Checkpoint.Stage == EStage::RoundTwoForm) ? FormType : SequencingType) &&
         Flag(Decision, TEXT("is_parameterized"), false) && Size(Selection, 5) &&
         Is(Selection, TEXT("request_id"), Checkpoint.RequestId) &&
         (Checkpoint.Stage == EStage::DefenderAction ?
@@ -1415,7 +1434,7 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
             Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) != nullptr) &&
         Items(Selection, TEXT("legal_candidate_refs"),
             (Checkpoint.Stage == EStage::ShootingUnit || Checkpoint.Stage == EStage::DefenderShooting) ? 2 :
-            (Checkpoint.Stage == EStage::Movement || Checkpoint.Stage == EStage::DefenderMovement) ? 1 : 0) &&
+            bMovement ? 1 : 0) &&
         Items(Selection, TEXT("measurement_overlays"), 0) &&
         Items(Selection, TEXT("path_overlays"), 0);
 }
@@ -1518,11 +1537,11 @@ constexpr FShadowOption Forms[] = {
         TEXT("000001148:shadow-lord-aura-psychic"), TEXT("belakor-shadow-lord-shadow-legion")}
 };
 
-bool ShadowSource(const FObject& Payload, const FString& Unit)
+bool ShadowSource(const FObject& Payload, const FString& Unit, int32 RoundNumber)
 {
     return Is(Payload, TEXT("submission_kind"), TEXT("catalog_shadow_form_selection")) &&
         Is(Payload, TEXT("hook_id"), TEXT("catalog-ir:shadow-form-choice")) &&
-        Integer(Payload, TEXT("battle_round"), 1) && Is(Payload, TEXT("source_unit_instance_id"), Unit);
+        Integer(Payload, TEXT("battle_round"), RoundNumber) && Is(Payload, TEXT("source_unit_instance_id"), Unit);
 }
 
 bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FString& DefenderUnit,
@@ -1530,7 +1549,8 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
 {
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto* Options = Items(Decision, TEXT("options"), static_cast<int32>(UE_ARRAY_COUNT(Forms)));
-    if (!Options || !Size(Payload, 13) || !ShadowSource(Payload, DefenderUnit) ||
+    const int32 RoundNumber = Checkpoint.Stage == EStage::RoundTwoForm ? 2 : 1;
+    if (!Options || !Size(Payload, 13) || !ShadowSource(Payload, DefenderUnit, RoundNumber) ||
         !Is(Payload, TEXT("player_id"), PlayerB) || !Is(Payload, TEXT("active_player_id"), PlayerA) ||
         !Is(Payload, TEXT("game_id"), Checkpoint.GameId) || !Is(Payload, TEXT("phase"), TEXT("command")) ||
         !Is(Payload, TEXT("catalog_record_id"), CatalogRecord(ShadowAbility)) ||
@@ -1544,7 +1564,7 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
         const auto Option = AsObject((*Options)[Index]);
         const auto Choice = Child(Option, TEXT("payload"));
         if (!Size(Option, 3) || !Is(Option, TEXT("option_id"), Form.Id) || !Is(Option, TEXT("label"), Form.Label) ||
-            !Size(Choice, 8) || !ShadowSource(Choice, DefenderUnit) ||
+            !Size(Choice, 8) || !ShadowSource(Choice, DefenderUnit, RoundNumber) ||
             !Is(Choice, TEXT("selected_shadow_form_source_id"), Form.Rule) ||
             !Is(Choice, TEXT("selected_shadow_form_rule_ir_hash"), Form.Hash) ||
             !Is(Choice, TEXT("selected_catalog_record_id"), CatalogRecord(Form.Ability) + TEXT(":") + Form.Clause) ||
@@ -1760,7 +1780,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Offer.UnitId = Original.UnitId;
         const auto Decision = Child(View, TEXT("pending_decision"));
         if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds,
-                Checkpoint.Stage >= EStage::DefenderCommand, OutTurnDigest, Checkpoint.Stage == EStage::RoundTwoOrder) ||
+                Checkpoint.Stage >= EStage::DefenderCommand, OutTurnDigest, Checkpoint.Stage >= EStage::RoundTwoOrder) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
             !BattleDecision(View, Decision, Checkpoint, DefenderIds.Unit)) { return false; }
         if (Checkpoint.Stage == EStage::Action)
@@ -1769,7 +1789,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         }
         else if (Checkpoint.Stage == EStage::Movement)
         {
-            if (!Movement(View, Decision, Offer)) { return false; }
+            if (!Movement(View, Decision, Offer, 1)) { return false; }
         }
         else if (Checkpoint.Stage == EStage::Form)
         {
@@ -1791,10 +1811,23 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         {
             if (!WarpSurge(View, Decision, Checkpoint, Offer, WarpOffer)) { return false; }
         }
-        else if (Checkpoint.Stage == EStage::RoundTwoOrder)
+        else if (Checkpoint.Stage >= EStage::RoundTwoOrder)
         {
-            if (Checkpoint.BindingWindow.IsEmpty() || !AfterFreeShooting(View, Checkpoint, Offer) ||
-                !Sequencing(Decision, Checkpoint, DefenderIds, Order)) { return false; }
+            if (Checkpoint.BindingWindow.IsEmpty() || !AfterFreeShooting(View, Checkpoint, Offer)) { return false; }
+            switch (Checkpoint.Stage)
+            {
+            case EStage::RoundTwoOrder:
+                if (!Sequencing(Decision, Checkpoint, DefenderIds, Order)) { return false; }
+                break;
+            case EStage::RoundTwoForm:
+                if (!ShadowForm(Decision, Checkpoint, DefenderIds.Unit, FormOffer)) { return false; }
+                break;
+            case EStage::RoundTwoMovement:
+                if (!Movement(View, Decision, Offer, 2)) { return false; }
+                break;
+            default:
+                return false;
+            }
         }
         else if (Checkpoint.Stage == EStage::DefenderShooting)
         {
@@ -1973,14 +2006,16 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.RequestId = Checkpoint.RequestId;
         Candidate.RequestType = MovementType;
     }
-    else if (Checkpoint.Stage == EStage::Form && Same(Checkpoint.Viewer, PlayerB))
+    else if ((Checkpoint.Stage == EStage::Form || (Checkpoint.Stage == EStage::RoundTwoForm &&
+        Checkpoint.HasDeathRoute())) && Same(Checkpoint.Viewer, PlayerB))
     {
         FormOffer.ProjectionVersion = Candidate.ProjectionVersion;
         Candidate.AttachedForms = MakeShared<FLiveCoreAttachedForms>(MoveTemp(FormOffer));
         Candidate.RequestId = Checkpoint.RequestId;
         Candidate.RequestType = FormType;
     }
-    else if (Checkpoint.Stage == EStage::Order && Same(Checkpoint.Viewer, PlayerB))
+    else if ((Checkpoint.Stage == EStage::Order || (Checkpoint.Stage == EStage::RoundTwoOrder &&
+        Checkpoint.HasDeathRoute())) && Same(Checkpoint.Viewer, PlayerB))
     {
         Order.ProjectionVersion = Candidate.ProjectionVersion;
         Candidate.AttachedOrder = MakeShared<FLiveCoreAttachedOrder>(MoveTemp(Order));

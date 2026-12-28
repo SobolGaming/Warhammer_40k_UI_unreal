@@ -21248,6 +21248,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Attached->Stage == EStage::DefenderOverwatch ? ELiveCoreDecisionPresentation::AttachedDefenderOverwatch :
                 Attached->Stage == EStage::DefenderShooting ? ELiveCoreDecisionPresentation::AttachedDefenderShooting :
                 Attached->Stage == EStage::RoundTwoOrder ? ELiveCoreDecisionPresentation::AttachedRoundTwoOrder :
+                Attached->Stage == EStage::RoundTwoForm ? ELiveCoreDecisionPresentation::AttachedRoundTwoForm :
+                Attached->Stage == EStage::RoundTwoMovement ? ELiveCoreDecisionPresentation::AttachedRoundTwoMovement :
                 Attached->Stage == EStage::BindingShadow ? ELiveCoreDecisionPresentation::AttachedBindingShadow :
                 Attached->Stage == EStage::WarpSurge ? ELiveCoreDecisionPresentation::AttachedWarpSurge :
                 Attached->Stage == EStage::ShootingType ? ELiveCoreDecisionPresentation::AttachedShootingType :
@@ -22260,6 +22262,8 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderOverwatch ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderShooting ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoForm ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoMovement ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit || State.AttachedDeployment ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
@@ -22395,7 +22399,19 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 else if (Attached->Stage == EStage::BeforeShock)
                 { NextPlacement.Stage = EStage::AfterAbilities; }
             }
-            // B alone sees the scoring checkpoint as the second round starts.
+            // Metadata reuses the opening decision types in each round. Match
+        // the confirmed predecessor here, then verify the full projection.
+        if (Attached->Stage == EStage::RoundTwoOrder || Attached->Stage == EStage::RoundTwoForm)
+        {
+            const bool bOrder = Attached->Stage == EStage::RoundTwoOrder;
+            if (NextPlacement.Stage != (bOrder ? EStage::Form : EStage::Movement)) { return false; }
+            NextPlacement.Stage = bOrder ? EStage::RoundTwoForm : EStage::RoundTwoMovement;
+            const int32 Before = Attached->VisibleSinceShooting(Attached->Stage);
+            const int32 After = Attached->VisibleSinceShooting(NextPlacement.Stage);
+            if (Before < 0 || After <= Before || NextPlacement.Revision - Attached->Revision != After - Before)
+            { return false; }
+        }
+        // B alone sees the scoring checkpoint as the second round starts.
             if (Attached->Stage == EStage::DefenderShooting)
             {
                 if (NextPlacement.Stage != EStage::Order ||
@@ -22425,7 +22441,11 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto Range = Object(Parsed.Json, TEXT("event_range"));
         const bool bExpectedCatalog = Attached
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
-                Attached->Stage != EStage::RoundTwoOrder &&
+                Attached->Stage != EStage::RoundTwoMovement &&
+            (Attached->Stage < EStage::RoundTwoOrder ||
+                (Attached->HasDeathRoute() && Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass &&
+                    !Attached->BindingWindow.IsEmpty() && !Attached->PublicDigest.IsEmpty() &&
+                    (Attached->Stage == EStage::RoundTwoOrder ? Attached->Order.IsValid() : Attached->FormOffer.IsValid()))) &&
                 (Attached->Stage != EStage::DefenderShooting ||
                     (Attached->HasDeathRoute() && Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass &&
                         Attached->DefenderEndOffer && !Attached->DefenderEndOffer->UnitId.IsEmpty() &&
@@ -22463,7 +22483,8 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 Exact(ExpectedViewerPlayerId, Attached->Stage == EStage::Order || Attached->Stage == EStage::Form ||
                     Attached->Stage == EStage::Overwatch || Attached->Stage == EStage::BindingShadow ||
                     LiveCoreAttached495::DeathWindow(Attached->Stage) || Attached->Stage == EStage::DefenderMovement ||
-                    Attached->Stage == EStage::DefenderAction || Attached->Stage == EStage::DefenderShooting
+                    Attached->Stage == EStage::DefenderAction || Attached->Stage == EStage::DefenderShooting ||
+                Attached->Stage == EStage::RoundTwoOrder || Attached->Stage == EStage::RoundTwoForm
                     ? TEXT("player-b") : TEXT("player-a")) &&
                 Exact(Operation, Attached->Placed() && Attached->Stage != EStage::Overwatch &&
                     Attached->Stage != EStage::DefenderOverwatch ?
@@ -23573,6 +23594,8 @@ bool FLiveCoreSession::CanBeginPlayerHandoff() const
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDefenderOverwatch &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDefenderShooting &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedRoundTwoOrder &&
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedRoundTwoForm &&
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedRoundTwoMovement &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingUnit &&
         !(State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
             State.Deployment && State.Deployment->IsAttachedDeployment())) { return false; }
@@ -23735,9 +23758,14 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         if (AttachedReceipt && LiveCoreAttached495::DeathWindow(AttachedReceipt->Stage) &&
             Fresh.Stage == LiveCoreAttached495::EStage::BindingShadow)
         { Fresh.Stage = AttachedReceipt->Stage; }
-        if (AttachedReceipt && AttachedReceipt->Stage == LiveCoreAttached495::EStage::RoundTwoOrder &&
-            Fresh.Stage == LiveCoreAttached495::EStage::Order)
-        { Fresh.Stage = LiveCoreAttached495::EStage::RoundTwoOrder; }
+        if (AttachedReceipt)
+        {
+            using EStage = LiveCoreAttached495::EStage;
+            if ((AttachedReceipt->Stage == EStage::RoundTwoOrder && Fresh.Stage == EStage::Order) ||
+                (AttachedReceipt->Stage == EStage::RoundTwoForm && Fresh.Stage == EStage::Form) ||
+                (AttachedReceipt->Stage == EStage::RoundTwoMovement && Fresh.Stage == EStage::Movement))
+            { Fresh.Stage = AttachedReceipt->Stage; }
+        }
         if (Fresh.Placed() != AttachedReceipt.IsValid() || (AttachedReceipt && Fresh.Stage != AttachedReceipt->Stage))
         { Fail(TEXT("The attached placement does not match this session's confirmed progress.")); return; }
         if (AttachedReceipt)
@@ -23748,6 +23776,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             Fresh.PublicDigest = AttachedReceipt->PublicDigest;
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
+            Fresh.RoundTwoFirst = AttachedReceipt->RoundTwoFirst;
             if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
             { Fresh.ConfirmedFormIndex = AttachedReceipt->ConfirmedFormIndex; }
             if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingUnit ||
@@ -23794,13 +23823,16 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 if (Fresh.Stage == LiveCoreAttached495::EStage::DefenderOverwatch &&
                     (!AttachedReceipt->HasDeathRoute() || !Exact(AttachedReceipt->Viewer, TEXT("player-b"))))
                 { Fail(TEXT("Missing B's verified stationary action.")); return; }
-                if (Fresh.Stage == LiveCoreAttached495::EStage::RoundTwoOrder)
+                if (Fresh.Stage >= LiveCoreAttached495::EStage::RoundTwoOrder)
                 {
-                    using EStage = LiveCoreAttached495::EStage;
-                    const int32 VisibleEvents = Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? 36 : 37;
+                    // A can miss B's end of Shooting and both round-start commands.
+                    // Measure the interval from the last read by this player only.
+                    const int32 Start = Fresh.VisibleSinceShooting(Own->Stage);
+                    const int32 End = Fresh.VisibleSinceShooting(Fresh.Stage);
                     if (!AttachedReceipt->HasDeathRoute() || !Exact(AttachedReceipt->Viewer, TEXT("player-b")) ||
-                        (Own->Stage != EStage::DefenderShooting && Own->Stage != EStage::RoundTwoOrder) ||
-                        Fresh.Revision - Own->Revision != (Own->Stage == EStage::DefenderShooting ? VisibleEvents : 0))
+                        Start < 0 || End < Start || Fresh.Revision - Own->Revision != End - Start ||
+                        (Own->Stage >= LiveCoreAttached495::EStage::RoundTwoForm &&
+                            Own->RoundTwoFirst != Fresh.RoundTwoFirst))
                     { Fail(TEXT("The second round does not match this player's Shooting history.")); return; }
                 }
                 if (Fresh.Stage == LiveCoreAttached495::EStage::DefenderShooting)
@@ -24429,8 +24461,20 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder)
     {
-        return FLiveCoreActionPrompt{TEXT("Round 2 effect order"),
-            TEXT("Player B must choose Strategic Commander or Shadow Form first. Both choices are read-only in this preview.")};
+        return FLiveCoreActionPrompt{TEXT("Round 2 effect order"), AttachedOrder ?
+            TEXT("Player A's turn. Player B chooses the first effect. Strategic Commander grants 1 CP. Shadow Form opens a choice.") :
+            TEXT("Player A's turn. Waiting for Player B to choose Strategic Commander or Shadow Form first.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoForm)
+    {
+        return FLiveCoreActionPrompt{TEXT("Round 2 Shadow Form"), AttachedForms ?
+            TEXT("Player A's turn. Player B chooses a Shadow Form for Be'lakor. Core resolves the remaining effects.") :
+            TEXT("Player A's turn. Waiting for Player B to choose a Shadow Form for Be'lakor.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoMovement)
+    {
+        return FLiveCoreActionPrompt{TEXT("Round 2 Movement"),
+            TEXT("Player A can move the Leader and ten Bodyguards together. Unit selection is read-only in this preview.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment)
     {
@@ -25364,27 +25408,32 @@ bool FLiveCoreSession::IsRetiredSetupRequest(const FString& RequestId) const
 bool FLiveCoreSession::SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First)
 {
     check(IsInGameThread());
+    using EStage = LiveCoreAttached495::EStage;
+    const bool bSecond = State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder;
+    const EStage Stage = bSecond ? EStage::RoundTwoOrder : EStage::Order;
     if (!bAttachedSession || !bPlayerMode || Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
         !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
-        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced ||
+        (!bSecond && State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced) ||
         !Exact(ExpectedViewerPlayerId, TEXT("player-b")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
-        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != LiveCoreAttached495::EStage::Order ||
+        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != Stage ||
         !Offer || Offer != State.AttachedOrder || Offer->ProjectionVersion != State.ProjectionVersion ||
         !Exact(State.RequestType, TEXT("resolve_sequencing_order")) ||
         State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision ||
         (First != ELiveCoreAttachedEffect::Commander && First != ELiveCoreAttachedEffect::Shadow)) { return false; }
 
-    // Bind the button to B's current delivery. The placement receipt belongs
-    // to A, so never use its revision or request alias to issue B's command.
+    // The first order follows A's placement. The next one follows B's own
+    // Shooting receipt. Issue both against B's latest verified delivery.
     const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
-    if (!Previous || Previous->Stage != LiveCoreAttached495::EStage::Order || Previous->Order != Offer ||
+    if (!Previous || Previous->Stage != Stage || Previous->Order != Offer ||
         Previous->Expected != AttachedReceipt->Expected || Previous->Revision != State.SessionRevision ||
         !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
         !Exact(Previous->GameId, VerifiedGameId) || !Exact(Previous->RequestId, State.RequestId) ||
         Offer->CommanderId.IsEmpty() || Offer->ShadowId.IsEmpty() || Exact(Offer->CommanderId, Offer->ShadowId))
     { return false; }
 
+    if (bSecond && !Previous->MatchesRoundTwoReceipt(*AttachedReceipt)) { return false; }
     FPendingCommand Command;
+    if (bSecond) { Command.RoundTwoOrder = Offer; }
     Command.FirstEffect = First;
     Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.Operation = TEXT("submit_finite_decision");
@@ -25399,11 +25448,13 @@ bool FLiveCoreSession::SubmitAttachedForm(const TSharedPtr<const FLiveCoreAttach
 {
     check(IsInGameThread());
     using EStage = LiveCoreAttached495::EStage;
+    const bool bSecond = State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoForm;
+    const EStage Stage = bSecond ? EStage::RoundTwoForm : EStage::Form;
     if (!bAttachedSession || !bPlayerMode || Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
         !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
-        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm ||
+        (!bSecond && State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedForm) ||
         !Exact(ExpectedViewerPlayerId, TEXT("player-b")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
-        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != EStage::Form ||
+        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != Stage ||
         !Offer || Offer != State.AttachedForms || Offer->ProjectionVersion != State.ProjectionVersion ||
         !Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")) ||
         State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision ||
@@ -25412,7 +25463,7 @@ bool FLiveCoreSession::SubmitAttachedForm(const TSharedPtr<const FLiveCoreAttach
     // Both commands are B's. The refreshed delivery must still match the
     // earlier order receipt, including its viewer-local request and cursor.
     const auto Previous = AttachedViews.FindRef(ExpectedViewerPlayerId);
-    if (!Previous || Previous->Stage != EStage::Form || Previous->FormOffer != Offer ||
+    if (!Previous || Previous->Stage != Stage || Previous->FormOffer != Offer ||
         Previous->First != AttachedReceipt->First || Previous->Expected != AttachedReceipt->Expected ||
         Previous->Revision != State.SessionRevision || Previous->Revision != AttachedReceipt->Revision ||
         !Exact(Previous->Cursor, AttachedReceipt->Cursor) || !Exact(Previous->ProjectionHash, AttachedReceipt->ProjectionHash) ||
@@ -25420,7 +25471,9 @@ bool FLiveCoreSession::SubmitAttachedForm(const TSharedPtr<const FLiveCoreAttach
         !Exact(Previous->Viewer, ExpectedViewerPlayerId) || !Exact(Previous->SessionId, State.SessionId) ||
         !Exact(Previous->GameId, VerifiedGameId) || Offer->Choices[Choice].Id.IsEmpty()) { return false; }
 
+    if (bSecond && !Previous->MatchesRoundTwoReceipt(*AttachedReceipt)) { return false; }
     FPendingCommand Command;
+    if (bSecond) { Command.RoundTwoForm = Offer; }
     Command.AttachedFormId = Offer->Choices[Choice].Id;
     Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.Operation = TEXT("submit_finite_decision");
@@ -26951,6 +27004,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     LiveCoreProtocol::FOutcome Outcome; FString Error;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PlacementResult;
     const bool bOrder = Retained.FirstEffect != ELiveCoreAttachedEffect::None;
+    const bool bRoundTwo = Retained.RoundTwoOrder.IsValid() || Retained.RoundTwoForm.IsValid();
     const bool bForm = !Retained.AttachedFormId.IsEmpty();
     int32 SelectedFormIndex = INDEX_NONE;
     const bool bUnitSelection = !Retained.AttachedUnitId.IsEmpty();
@@ -26967,7 +27021,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     const bool bDefenderDecline = Retained.AttachedDefenderDecline.IsValid();
     const bool bDefenderEnd = Retained.AttachedDefenderEnd.IsValid();
     const bool bDefenderMovement = bDefenderUnit || bDefenderHold;
-    const bool bAfterOrder = bForm || bUnitSelection || bHold || bAttachedDecline || bDraught ||
+    const bool bAfterOrder = bRoundTwo || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught ||
         bShooter || bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd;
     if (Retained.Attached || bOrder || bAfterOrder)
     {
@@ -26979,7 +27033,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 [&Retained](const FLiveCoreAttachedForms::FChoice& Item)
                 { return Exact(Item.Id, Retained.AttachedFormId); });
         }
-        const auto Stage = bDefenderEnd ? EStage::DefenderShooting :
+        const auto Stage = Retained.RoundTwoOrder ? EStage::RoundTwoOrder :
+            Retained.RoundTwoForm ? EStage::RoundTwoForm :
+            bDefenderEnd ? EStage::DefenderShooting :
             bDefenderDecline ? EStage::DefenderOverwatch :
             bDefenderHold ? EStage::DefenderAction :
             bDefenderUnit ? EStage::DefenderMovement : bDeath && Previous ? Previous->Stage :
@@ -26989,6 +27045,10 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             bAttachedDecline ? EStage::Overwatch : bHold ? EStage::Action :
             bUnitSelection ? EStage::Movement : bForm ? EStage::Form : bOrder ? EStage::Order : EStage::Deployment;
         if (!bAttachedSession || !Previous || Previous->Stage != Stage ||
+            (bRoundTwo && (bOrder != Retained.RoundTwoOrder.IsValid() || bForm != Retained.RoundTwoForm.IsValid() ||
+                !AttachedReceipt || !Previous->MatchesRoundTwoReceipt(*AttachedReceipt) ||
+                Previous->Revision != Retained.ExpectedRevision || Previous->Order != Retained.RoundTwoOrder ||
+                Previous->FormOffer != Retained.RoundTwoForm)) ||
             (bOrder && bForm) || (bUnitSelection && (bOrder || bForm || !Previous->UnitOffer ||
                 !Exact(Previous->UnitOffer->UnitId, Retained.AttachedUnitId))) ||
             (bHold && (bOrder || bForm || bUnitSelection || !Previous->HoldOffer ||
@@ -27040,6 +27100,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             (bOrder && !Previous->Order) || (bForm && SelectedFormIndex == INDEX_NONE))
         { MarkUnknown(TEXT("Missing original attached game checkpoint."), false); return; }
         PlacementResult = MakeShared<LiveCoreAttached495::FCheckpoint>(*Previous);
+        if (Retained.RoundTwoOrder) { PlacementResult->RoundTwoFirst = Retained.FirstEffect; }
     }
     if (!LiveCoreProtocol::ReadOutcome(Text, Status, Retained.Id, State.SessionId, Retained.ExpectedRevision,
         bAdministrator, Retained.Operation, Outcome, Error, Retained.ViewerPlayerId,
@@ -27438,9 +27499,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             AttachedReceipt->First : Retained.FirstEffect;
         // Later commands can be A's. Carry B's accepted catalog position
         // through the session receipt independently of A's private view.
-        if (bForm) { PlacementResult->ConfirmedFormIndex = SelectedFormIndex; }
+        if (bRoundTwo)
+        {
+            PlacementResult->RoundTwoFirst = bOrder ? Retained.FirstEffect : AttachedReceipt->RoundTwoFirst;
+        }
+        if (bForm && !bRoundTwo) { PlacementResult->ConfirmedFormIndex = SelectedFormIndex; }
         else if (bAfterOrder) { PlacementResult->ConfirmedFormIndex = AttachedReceipt->ConfirmedFormIndex; }
-        if (bDraught || bShooter || bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd)
+        if (bDraught || bShooter || bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd || bRoundTwo)
         {
             const auto Own = AttachedViews.FindRef(Retained.ViewerPlayerId);
             if (bShooter)
@@ -27448,10 +27513,10 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 PlacementResult->ShooterRequest = Own->RequestId;
                 PlacementResult->DraughtResult = Own->DraughtResult;
             }
-            if (bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->PublicDigest = Own->PublicDigest; }
-            if (bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->BindingWindow = Own->BindingWindow; }
-            if (bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd) { PlacementResult->WarpWindow = Own->WarpWindow; }
-            if (bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd)
+            if (bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd || bRoundTwo) { PlacementResult->PublicDigest = Own->PublicDigest; }
+            if (bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd || bRoundTwo) { PlacementResult->BindingWindow = Own->BindingWindow; }
+            if (bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd || bRoundTwo) { PlacementResult->WarpWindow = Own->WarpWindow; }
+            if (bAttachedNormal || bAttachedWarp || bAttachedBinding || bDeath || bDefenderMovement || bDefenderDecline || bDefenderEnd || bRoundTwo)
             {
                 PlacementResult->ShooterRequest = Own->ShooterRequest;
                 PlacementResult->ShooterResult = Own->ShooterResult;
