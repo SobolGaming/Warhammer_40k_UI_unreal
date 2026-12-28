@@ -23,6 +23,10 @@ At `2ed283a` the requirements audit passed. Code review identified two gaps. The
 
 The offline verifier also accepted an opening event that contradicted A’s first turn. Both turns now use the same checks for game, player, round, memberships and objective control. All 48 new mutations reproduced the gap before the change. All 95 tests in the attached history file passed after it. These were synthetic failures in client validation. They do not show that Core emitted inconsistent events.
 
+At `8821dab` the requirements audit passed and code review found two further gaps. The client now checks the game, round, player and source of each opening snapshot from the first placed view. It rejects successful or refused command receipts that reuse a known projection hash from the other viewer or an earlier decision. The original command remains available for reconciliation. The new synthetic cases cover these replies and a corrected handoff after an invalid Fight view.
+
+The full Editor run on `8821dab` passed 553 of 554 tests. The placement fixture renamed a defender while retaining the turn record from the original deployment. It now verifies that the existing record rejects this change, starts the independent example from fresh metadata and checks both row orders. Focused Editor checks for placement, Binding Shadow and the Command view passed after this correction. No package from either earlier attempt ran.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 1.** After a failed read, Refresh must distinguish the confirmed defender turn from the earlier Binding Shadow delivery. That recovery change requires all seven games. The next scheduled full run is slot 5.

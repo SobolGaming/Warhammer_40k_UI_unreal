@@ -63,6 +63,13 @@ struct FCheckpoint
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
     TSet<FString> PriorRequests;
+    // A projection includes its viewer and issued request. A new decision
+    // cannot point at a projection previously verified for either player.
+    TSet<FString> PriorProjectionHashes;
+    bool HasSeenProjection(const FString& Hash) const
+    {
+        return ProjectionHash.Equals(Hash, ESearchCase::CaseSensitive) || PriorProjectionHashes.Contains(Hash);
+    }
     TArray<FString> PriorCursors;
     // A cursor is opaque. FString's default equality would fold case.
     bool HasPriorCursor(const FString& Value) const
@@ -102,11 +109,13 @@ struct FCheckpoint
         WarpWindow = Previous.WarpWindow;
         BindingWindow = Previous.BindingWindow;
         PriorRequests = Previous.PriorRequests;
+        PriorProjectionHashes = Previous.PriorProjectionHashes;
         PriorCursors = Previous.PriorCursors;
         TimingAliases = Previous.TimingAliases;
         if (Stage != Previous.Stage)
         {
             PriorRequests.Add(Previous.RequestId);
+            PriorProjectionHashes.Add(Previous.ProjectionHash);
             PriorCursors.Add(Previous.Cursor);
         }
         return DistinctAliases();

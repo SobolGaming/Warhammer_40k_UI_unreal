@@ -1253,11 +1253,10 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst 
     Body.ReplaceInline(TEXT("@alpha"), bPlaced ? TEXT(R"({@attack,"unit_placements":[
         {@attack,"unit_instance_id":"army-alpha:guard","model_placements":[@guardRows]},
         {@attack,"unit_instance_id":"army-alpha:leader","model_placements":[@leadRow]}]},)") : TEXT(""));
-    FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,@turnIds
+    const FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,
+        "snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
+        "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",
         "rules_unit_memberships":[@rows]})");
-    Snapshot.ReplaceInline(TEXT("@turnIds"), bCommand ?
-        TEXT(R"("snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
-            "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",)") : TEXT(""));
     // Reverse both kinds of unit row for B without changing the evidence.
     const auto Turn = [&](bool bSecond)
     {
@@ -1807,11 +1806,22 @@ bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
         if (!TestEqual(TEXT("Both turn memberships supplied"), Rows.Num(), 2)) { return false; }
         Rows.Swap(0, 1);
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
-        auto Checkpoint = Example->Checkpoint;
-        Checkpoint.Expected = AlternateReview;
         auto Candidate = Example->Candidate;
+        auto Original = Example->Checkpoint;
+        Original.Expected = AlternateReview;
+        TestFalse(TEXT("Renaming the defender cannot rewrite an observed turn"),
+            ReadProjection(Placed, Original, Candidate));
+        // This is a new deployment. Start from metadata without the original army's witnesses.
+        FCheckpoint Checkpoint;
+        if (!TestTrue(TEXT("Read fresh Order metadata"),
+            ReadMetadata(Example->Header, Example->Candidate.ViewerPlayerId, Checkpoint))) { return false; }
+        Checkpoint.Expected = AlternateReview;
         TestTrue(TEXT("Both viewers verify the attached unit before the defender"),
             ReadProjection(Placed, Checkpoint, Candidate));
+        Rows.Swap(0, 1);
+        Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
+        TestTrue(TEXT("The same evidence in either row order is valid"), ReadProjection(Placed, Checkpoint, Candidate));
+        Rows.Swap(0, 1);
         const auto DefenderEntry = Rows[1];
         Rows[1] = Rows[0];
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
@@ -4301,7 +4311,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         // The journal advances this player's checkpoint even though Core refuses
         // the decline. No new decision or board is available at that checkpoint.
         constexpr int32 RefusalRevision = 222;
-        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window) -> FString
+        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window,
+            const FString& RecordedHash = {}) -> FString
         {
             TSharedPtr<FJsonObject> Recorded;
             Wire::FReadError Error;
@@ -4309,7 +4320,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             { return {}; }
             Recorded->SetNumberField(TEXT("session_revision"), RefusalRevision);
             Recorded->SetStringField(TEXT("event_cursor"), FString::ChrN(62, '3') + TEXT("ac"));
-            Recorded->SetStringField(TEXT("projection_state_hash"), FString::ChrN(62, 'c') + TEXT("12"));
+            Recorded->SetStringField(TEXT("projection_state_hash"),
+                RecordedHash.IsEmpty() ? FString::ChrN(62, 'c') + TEXT("12") : RecordedHash);
             const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
             Status->SetStringField(TEXT("status_kind"), TEXT("unsupported"));
             Status->SetStringField(TEXT("message"), TEXT("Stratagem decline refused."));
@@ -4422,6 +4434,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         // Keep the metadata and hashes consistent while substituting each
         // observed Charge or Shooting alias into B's first Fight projection.
         TArray<FDelivery> InvalidFight;
+        if (!TestTrue(TEXT("B cannot inherit another game's opening snapshot"),
+            InvalidFight.Add_GetRef(BBinding).ReplaceResult(TEXT("game-test:primary-rules-unit-turn-start:round-01:player-a"),
+                TEXT("other-game:primary-rules-unit-turn-start:round-01:player-a"), 1))) { return false; }
         for (const bool bFromB : {false, true})
         {
             const auto Previous = bFromB ? PeerBeforeFight : Charge;
@@ -4530,6 +4545,23 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     Client->PendingCommand->AttachedBindingId == Binding->PassId &&
                     Client->PendingCommand->Body.Equals(BindingBody, ESearchCase::CaseSensitive) && SentOption(*Fight, Binding->PassId);
             };
+            // Receipt() copies the supplied hash to both session and checkpoint.
+            // Reject an internally consistent reference to a different delivery.
+            TSharedPtr<FJsonObject> CommandMetadata;
+            Wire::FReadError ParseError;
+            if (!TestTrue(TEXT("Read B's Command identity"), Wire::ParseObject(BCommand.Meta, CommandMetadata, ParseError)))
+            { return false; }
+            const auto WrongProjection = [&](const FString& Hash)
+            {
+                FString Mixed = BCommand.Meta;
+                const FString Expected = CommandMetadata->GetStringField(TEXT("projection_state_hash"));
+                return Hash != Expected && Mixed.ReplaceInline(*Expected, *Hash, ESearchCase::CaseSensitive) == 1 &&
+                    Reconcile(Receipt(BindingId, BBinding.Meta, Mixed, true)) &&
+                    Reconcile(Refusal(BindingId, BBinding, Hash), 422);
+            };
+            if (!TestTrue(TEXT("Neither a 200 nor a 422 may reuse A's Fight or Charge view or B's previous view"),
+                WrongProjection(PeerFight->ProjectionHash) && WrongProjection(Charge->ProjectionHash) &&
+                WrongProjection(Other->ProjectionHash))) { return false; }
             FString WrongActor = BCommand.Meta, Retired = BCommand.Meta, OldCursor = BCommand.Meta, Shared = BCommand.Meta;
             if (!TestTrue(TEXT("Prepare a wrong actor and reused aliases for B's next offer"),
                 WrongActor.ReplaceInline(TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"), ESearchCase::CaseSensitive) == 1 &&

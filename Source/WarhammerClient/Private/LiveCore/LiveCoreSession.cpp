@@ -22399,7 +22399,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
                 (!Parsed.bAccepted || (HttpStatus == 200 &&
                     NextPlacement.Follows(Attached->Stage) && NextPlacement.Revision > ExpectedRevision &&
-                    !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
+                    !Attached->HasSeenProjection(NextPlacement.ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
                     !Exact(NextPlacement.Cursor, Attached->Cursor))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
@@ -23593,6 +23593,7 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
+        if (Other.HasSeenProjection(Incoming.ProjectionHash)) { return true; }
         // Timing windows, catalog entries and selection results first arrive in the projection.
         const auto Known = [&](const FString& Alias)
         {
@@ -23696,7 +23697,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             {
                 if (Exact(Pair.Key, ExpectedViewerPlayerId) &&
                     (Fresh.Revision <= Previous.Revision || Exact(Fresh.Cursor, Previous.Cursor) ||
-                        Exact(Fresh.RequestId, Previous.RequestId) || Exact(Fresh.ProjectionHash, Previous.ProjectionHash)))
+                        Exact(Fresh.RequestId, Previous.RequestId) || Previous.HasSeenProjection(Fresh.ProjectionHash)))
                 { Fail(TEXT("The player's attached game did not advance.")); return; }
                 continue;
             }

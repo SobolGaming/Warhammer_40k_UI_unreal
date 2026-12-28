@@ -851,14 +851,11 @@ bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FStri
         const auto Snapshot = AsObject((*Snapshots)[Index]);
         const auto Active = Index == 0 ? PlayerA : PlayerB;
         if (!TurnMembership(Snapshot, Inventory, DefenderUnit, Active, Index == 0 ? Opening : DefenderStart)) { return false; }
-        if (bDefenderTurn)
-        {
-            const FString Suffix = FString(TEXT(":round-01:")) + Active;
-            if (!Size(Snapshot, 6) ||
-                !Is(Snapshot, TEXT("snapshot_id"), TEXT("primary-rules-unit-turn-start:") + Inventory.Offer.GameId + Suffix) ||
-                !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
-            { return false; }
-        }
+        const FString Suffix = FString(TEXT(":round-01:")) + Active;
+        if (!Size(Snapshot, 6) ||
+            !Is(Snapshot, TEXT("snapshot_id"), TEXT("primary-rules-unit-turn-start:") + Inventory.Offer.GameId + Suffix) ||
+            !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
+        { return false; }
     }
     // Nobody moved on this path. Compare Core's evidence without recomputing proximity.
     for (const auto& Pair : DefenderStart)
@@ -1717,7 +1714,7 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
         !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
         !Same(Previous.SessionId, Checked.SessionId) || !Same(Previous.GameId, Checked.GameId) ||
         Checked.Revision <= Previous.Revision || Same(Previous.Cursor, Checked.Cursor) ||
-        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
+        Previous.HasSeenProjection(Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
     Out = MoveTemp(Checked);
     return true;
 }
