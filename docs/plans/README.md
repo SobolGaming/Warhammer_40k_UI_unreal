@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-ATTACHED-FORM495** covers [Choose a Shadow Form before moving the attached unit on Core 49.5.0](../development/p5-attached-form-495.md).
+**P5-ATTACHED-FORM495** in [PR #252](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/252) covers [Choose a Shadow Form before moving the attached unit on Core 49.5.0](../development/p5-attached-form-495.md). [2783 automated checks](evidence/2026-12-28-p5attachedform495-native.json) passed.
 
 **P5-ATTACHED-ORDER495** in [PR #251](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/251) covers [Choose the order of Be’lakor’s round-one effects on Core 49.5.0](../development/p5-attached-order-495.md). [2769 automated checks](evidence/2026-12-28-p5attachedorder495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedorder495-visible.json) passed.
 
