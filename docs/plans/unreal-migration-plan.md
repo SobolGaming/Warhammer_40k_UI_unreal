@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 901, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 902, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,11 +19,11 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-place-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and one new disposable Core 49.5.0 host per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, build, source, package, result and shutdown. Keep private logs, receipts and screenshots local. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-place-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and one new disposable Core 49.5.0 host per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, build, source, package, result and shutdown. Keep private logs, receipts and screenshots local. All three checks passed. No owner retest is required.
 
 - [x] Independent code and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, standard setup regressions, live attached placement, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0 pass.
-- [ ] **P4-ATTACHED-PLACE495-V1 — A starts.** [Prepare and launch](../development/p4-attached-place-495.md#open-the-two-test-games). Check incomplete input, refresh, review and edit. Confirm once. Compare both boards, the poses and waiting state. Verify the server record after closing.
-- [ ] **P4-ATTACHED-PLACE495-V2 — B starts.** [Use a second game](../development/p4-attached-place-495.md#open-the-two-test-games). Check B’s wait, hand off, interrupt A’s draft with another handoff and rebuild. Place the group and check both histories, player views, privacy and shutdown.
+- [x] **P4-ATTACHED-PLACE495-V1 — A starts.** [Prepare and launch](../development/p4-attached-place-495.md#open-the-two-test-games). Check incomplete input, refresh, review and edit. Confirm once. Compare both boards, the poses and waiting state. Verify the server record after closing.
+- [x] **P4-ATTACHED-PLACE495-V2 — B starts.** [Use a second game](../development/p4-attached-place-495.md#open-the-two-test-games). Check B’s wait, hand off, interrupt A’s draft with another handoff and rebuild. Place the group and check both histories, player views, privacy and shutdown.
 
 Leave B’s sequencing decision unanswered. Subsequent battle actions, Harmonic Alignment and native Linux checks remain open.
 
@@ -61,6 +61,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'f78781707286cf6cec50243e49a79c3c24afdeae1bb6d1e8fadd5cde307e6e1e') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-ATTACHED-PLACE495-V1 and P4-ATTACHED-PLACE495-V2 passed](evidence/2026-12-28-p4attachedplace495-visible.json) using Computer Use from 2026-12-28 03:46:37 to 2026-12-28 04:00:26 UTC. Codex launched the Windows x64 copy built from `ba8480e` at checkpoint `8e7ac76` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and exactly one placement from the game. Both histories confirmed the submitted poses and B’s unanswered sequencing decision.
+
+V1 opened as A. Review identified the missing Y in row 1. Refresh cleared that draft at revision 30. The complete review showed ten 25 mm circles and one 60 × 35.5 mm oval. Edit removed the pink preview and retained the entries. After a second review, one confirmation returned HTTP 200 at revision 43. Board and roster inspection showed the Leader at (25, 55), the last Bodyguard at (31.4, 56.06) and B’s defender still at (40.8, 2.4).
+
+V2 opened as B. Refresh offered no deployment controls. A picked a position on the board for row 1 and Review flagged the missing X in row 2. The privacy screen hid the draft. B saw no preview or controls, and A returned to empty fields at revision 30. A reviewed all eleven new entries and confirmed once. HTTP 200 brought both views to revision 43. The roster showed 10, 1 and 1 placed. The first Bodyguard was at (27, 55), the Leader at (25, 55) and B’s model at (40.8, 2.4). Both runs retained all twelve models and the read-only Command result through refresh and handoff in both directions.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 179 screenshots. No owner retest is required.
 
 ## P4-ATTACHED-VIEW495 — Inspect a Leader and ten Bodyguards before deployment
 
