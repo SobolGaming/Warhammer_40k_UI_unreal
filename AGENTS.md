@@ -578,7 +578,7 @@ Every test in a required suite adds cost to every future PR. Design for fast exe
 Follow [Balanced live regression](docs/plans/unreal-migration-plan.md#balanced-live-regression) for every migration PR. Before testing, record the merge-order slot, affected paths, required selectors, deferred variants and next full run in the plan, guide and PR. Recheck the selection after integration.
 
 - Always exercise real Core and the framework. Run one long combat route and the complementary short Tactical route, every changed or affected path and both alternatives through the changed ability where applicable. Keep optimized offline, package, compatibility, shutdown, rendered and human checks intact. Use fresh games and the verified `current` installation for all packaged runs.
-- Rotate only unchanged variants. Run all applicable cases every fifth migration PR and immediately on framework, version, privacy or recovery changes, a related failure, uncertain impact or release. A broader milestone requirement wins. Never waive an open failure. Preserve the evidence and count only tests actually run on this candidate.
+- Rotate only unchanged variants. Run all seven gameplay cases and all applicable additional tests every fifth migration PR and immediately on framework, version, privacy or recovery changes, a related failure, uncertain impact or release. A broader milestone requirement wins. Never waive an open failure. Preserve the evidence and count only tests actually run on this candidate.
 
 ## Checkpoints and GitHub
 
