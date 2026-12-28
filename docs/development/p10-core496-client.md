@@ -22,6 +22,9 @@ Use an ordinary reference checkout containing the exact object. This example kee
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -49,6 +52,9 @@ From the repository root run each of the following. Inspect every PASS result. T
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -76,6 +82,9 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -94,6 +103,9 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -154,6 +166,9 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -174,6 +189,9 @@ For packaged Attach start the [separate 49.6.0 server](#separate-server), then r
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -193,6 +211,9 @@ In terminal 1 start the 49.6.0 server for Attach only. Leave the terminal open u
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -220,6 +241,13 @@ After compiling the Editor and preparing the host, run the following three tests
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
+if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $project = Join-Path (Get-Location).Path 'WarhammerClient.uproject'
 $editor = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $run = Join-Path (Get-Location).Path ('.local/client496-live-' + [guid]::NewGuid().ToString('N'))
@@ -280,6 +308,9 @@ try {
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
@@ -307,6 +338,9 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
+if ($LASTEXITCODE) { throw 'Check the client revision.' }
+$expectedSource = git rev-parse --verify 'refs/heads/codex/p10-core496-client'
+if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact integrated player branch revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }

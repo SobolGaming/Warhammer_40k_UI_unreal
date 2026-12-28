@@ -1378,6 +1378,9 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
         Access::Respond(Client.Get(), 200, Start) && Attempts.Num() == 5 && !Attempts.Last().bAdministrator &&
         !Attempts.Last().bMutation && Access::Respond(Client.Get(), 200, Setup(Control, A0, true)) &&
         State.SecondaryOffer && State.SessionRevision == A0.Revision && State.Error.IsEmpty())) { return false; }
+    if (!TestTrue(TEXT("A cannot inherit the administrator's successful start receipt"),
+        !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+        State.LastOutcomeCode.IsEmpty() && State.AcceptedActionCount == 0)) { return false; }
 
     // A chooses Fixed, B chooses Tactical. Check the handoff in both directions.
     const auto First = State.SecondaryOffer;

@@ -28027,7 +28027,19 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Retained.ReserveRequestId); }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
-    if (bAdministrator) { State.SessionRevision = -1; }
+    if (bAdministrator)
+    {
+        State.SessionRevision = -1;
+        if (Profile == LiveCoreProtocol::ECoreProfile::Core496 && Outcome.bAccepted)
+        {
+            // The successful start belongs to the administrator. A's first
+            // projection must not carry a receipt for another principal.
+            State.bLastCommandHasOutcome = false;
+            State.bLastCommandAccepted = false;
+            State.bLastCommandCommitted = false;
+            State.LastOutcomeCode.Reset();
+        }
+    }
     FetchProjection(MoveTemp(History));
 }
 void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> History)
