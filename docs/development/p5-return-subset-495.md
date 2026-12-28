@@ -8,8 +8,18 @@ The whole Windows x64 Development package has 50 files and 1,020,985,606 bytes. 
 
 **V1 and V2** Attach as A to a fresh deployment per check.
 
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific path for package checks and evidence.
+
 ```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5returnsubset495\582deda\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5returnsubset495-outside-copy.json').Path
+$build = '582dedaabee88e4f530506a985ae9b7325124f52'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '8961b4e8ca3a81306971d9f502933848c852ad4f4f19d298236adce3d7fe43ab') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
 ## Prepare and compile
@@ -187,15 +197,13 @@ To reproduce without Editor preparation, start the [separate server](#separate-s
 
 Check each of A’s Movement decisions before confirming it. Use refresh and private handoff in both games before choosing Normal Move. No other unit should move.
 
+[Automated checks](../plans/evidence/2026-12-26-p5returnsubset495-native.json) and [P5-RETURN-SUBSET495-V1 and V2](../plans/evidence/2026-12-27-p5returnsubset495-visible.json) passed. Reproduction is optional.
+
 ## P5-RETURN-SUBSET495-V1 — First rifle group
 
 With the chosen server ready in terminal 1, launch the package from terminal 2.
 
-```powershell
-Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$exe = (Get-Content -Raw -LiteralPath './.local/p5returnsubset495-client-executable.txt').Trim()
-& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
-```
+Use the [verified Windows launch command](#verified-windows-copy) for this run. Check that it identifies the intended build before opening the session.
 
 1. Create one game. As A choose Fixed Assassination and Bring It Down. Hand off through the privacy screen. As B choose Fixed Assassination and Bring It Down. Check both revealed mission pairs. Hand back to A. Wait for HTTP 200 after each submission.
 2. Check A’s reserve choices include completion, Deep Strike and Strategic Reserves. Check 0 of 1,000 points and the two contributions of 0 and 300. Declare Strategic Reserves once. Refresh. Confirm the new offer has only completion and Deep Strike, with 300 points already declared.
@@ -277,11 +285,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5returnsubset495-client-executa
 
 With a fresh 49.5.0 server ready in terminal 1, launch the package from terminal 2.
 
-```powershell
-Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$exe = (Get-Content -Raw -LiteralPath './.local/p5returnsubset495-client-executable.txt').Trim()
-& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
-```
+Use the [verified Windows launch command](#verified-windows-copy) for this run. Check that it identifies the intended build before opening the session.
 
 1. Repeat steps 1–4 in a fresh game. Keep A’s vehicle in Strategic Reserves. This time select Deep Strike first. Enter its three poses from the first table, review and confirm. Check eight placed and six unplaced.
 2. Refresh A and choose the remaining Scouts. Repeat steps 6–7 with all five A Scout poses in the first table. With A’s redeployment still pending, find the game ID under Session. In a fresh PowerShell 7 terminal 3 check both player views. Enter the ID privately at the hidden prompt. Keep this shell open.

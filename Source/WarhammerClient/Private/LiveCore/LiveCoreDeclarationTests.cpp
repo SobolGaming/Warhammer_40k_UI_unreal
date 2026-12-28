@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiveCore/LiveCoreInspection.h"
+#include "LiveCore/LiveCoreTestJson.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Migration/CoreBoundaryEvidence.h"
@@ -15,8 +16,17 @@ namespace LiveCoreDeclarationTest
 namespace Boundary = Warhammer::Migration::E01;
 constexpr EAutomationTestFlags DeclarationFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 
+// Parse constant synthetic input once. Every caller gets its own mutable tree.
+static TSharedPtr<const FJsonObject> ParseTemplate(const FString& Json)
+{
+    TSharedPtr<FJsonObject> Object;
+    Boundary::FReadError Error;
+    if (!Boundary::ParseObject(Json, Object, Error)) { return {}; }
+    return Object;
+}
+
 // Synthetic 49.3 reader control. The two inventories deliberately have opposite orders.
-bool LoadDeclaration(TSharedPtr<FJsonObject>& Root)
+static TSharedPtr<const FJsonObject> ParseDeclarationTemplate()
 {
     FString Json = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","session_id":"session-Test",
@@ -115,8 +125,20 @@ bool LoadDeclaration(TSharedPtr<FJsonObject>& Root)
         "skill":{"characteristic":"ballistic_skill","value_kind":"numeric","raw":3,"base":3,"final":3,"applied_modifier_ids":[]},
         "strength":{"characteristic":"strength","value_kind":"numeric","raw":6,"base":6,"final":6,"applied_modifier_ids":[]},
         "armor_penetration":{"characteristic":"armor_penetration","value_kind":"numeric","raw":-1,"base":-1,"final":-1,"applied_modifier_ids":[]})"));
-    Boundary::FReadError Error;
-    if (!Boundary::ParseObject(Json, Root, Error)) { return false; }
+    return ParseTemplate(Json);
+}
+
+static const TSharedPtr<const FJsonObject>& DeclarationTemplate()
+{
+    static const auto Source = ParseDeclarationTemplate();
+    return Source;
+}
+
+bool LoadDeclaration(TSharedPtr<FJsonObject>& Root)
+{
+    const auto& Source = DeclarationTemplate();
+    if (!Source) { return false; }
+    Root = LiveCoreTestJson::CopyObject(Source);
     // Mutations reach both proposal copies unless a test explicitly replaces one.
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Payload = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
@@ -375,24 +397,11 @@ static void SetCommandGrants(const TSharedPtr<FJsonObject>& Ledger, const TCHAR*
     Ledger->SetArrayField(TEXT("transactions"), MoveTemp(Grants));
 }
 
-// Synthetic in-phase declaration after the other player declines Overwatch.
-static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game,
-    bool bAssault, bool bAllEligible, bool bSecondTurn = false)
+static void SetShootingTurn(const TSharedPtr<FJsonObject>& View, bool bSecondTurn)
 {
-    TSharedPtr<FJsonObject> Fixture;
-    if (!LiveCoreOverwatchTest::Build(Test, Root, Game) || !LoadDeclaration(Fixture)) { return false; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    const auto Pending = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
     const TCHAR* Actor = bSecondTurn ? TEXT("player-b") : TEXT("player-a");
-    const FString Shooter = bSecondTurn ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
-    const FString Enemy = bSecondTurn ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
-    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
     View->SetStringField(TEXT("viewer_player_id"), Actor);
     View->SetStringField(TEXT("active_player_id"), Actor);
-    Pending->SetStringField(TEXT("actor_id"), Actor);
-    Proposal->SetStringField(TEXT("actor_id"), Actor);
-    Proposal->SetStringField(TEXT("active_player_id"), Actor);
     if (bSecondTurn)
     {
         for (const auto& Entry : View->GetArrayField(TEXT("public_command_point_ledgers")))
@@ -403,11 +412,23 @@ static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>
     }
     View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
     View->SetArrayField(TEXT("public_stratagem_use_records"), {});
-    View->SetObjectField(TEXT("pending_decision"), Pending);
-    View->SetObjectField(TEXT("pending_proposal"), Proposal);
-    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-    Board->SetStringField(TEXT("request_id"), Request);
-    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Shooter)});
+}
+
+// Request-only builders let the 49.5 tests supply their own board and viewer.
+static bool BuildInPhaseRequest(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending,
+    const FString& Game, bool bAssault, bool bAllEligible, bool bSecondTurn)
+{
+    const auto& Source = DeclarationTemplate();
+    if (!Source) { return false; }
+    Pending = LiveCoreTestJson::CopyObject(Source->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision")));
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const TCHAR* Actor = bSecondTurn ? TEXT("player-b") : TEXT("player-a");
+    const FString Shooter = bSecondTurn ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    const FString Enemy = bSecondTurn ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    Pending->SetStringField(TEXT("actor_id"), Actor);
+    Proposal->SetStringField(TEXT("actor_id"), Actor);
+    Proposal->SetStringField(TEXT("active_player_id"), Actor);
     Pending->GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_entity_ids"), {MakeShared<FJsonValueString>(Shooter)});
     Pending->SetStringField(TEXT("request_id"), Request);
     Proposal->SetStringField(TEXT("request_id"), Request);
@@ -428,6 +449,29 @@ static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>
         Candidates[I]->AsObject()->SetArrayField(TEXT("targeting_rule_ids"),
             {MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))});
     }
+    return true;
+}
+
+bool BuildScoutDeclaration(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, const FString& Game)
+{
+    return BuildInPhaseRequest(View, Pending, Game, false, false, false);
+}
+
+// Synthetic in-phase declaration after the other player declines Overwatch.
+static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game,
+    bool bAssault, bool bAllEligible, bool bSecondTurn = false)
+{
+    if (!LiveCoreOverwatchTest::Build(Test, Root, Game)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    SetShootingTurn(View, bSecondTurn);
+    TSharedPtr<FJsonObject> Pending;
+    if (!BuildInPhaseRequest(View, Pending, Game, bAssault, bAllEligible, bSecondTurn)) { return false; }
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {Proposal->TryGetField(TEXT("unit_instance_id"))});
     return true;
 }
 
@@ -619,27 +663,28 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     }
     Proposal->SetArrayField(TEXT("target_candidates"), Candidates);
     if (bReplyMatrix) { AddScoutReplyTargets(Root); }
+    const FString InitialWire = DeclarationWire(Root);
     FLiveCoreState State;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
-    const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
+    const auto Read = [&](const FString& Body) { return ReadProjection(Body, State.SessionId, State, Error,
         Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     if (!bAssault && EligibleCount > 0)
     {
         FLiveCoreState Legacy;
         Test.TestTrue(TEXT("No Normal Scout squad editor on 49.3 at any eligible count"),
-            ReadProjection(DeclarationWire(Root), State.SessionId, Legacy, Error, Viewer,
+            ReadProjection(InitialWire, State.SessionId, Legacy, Error, Viewer,
                 TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core493) && !Legacy.Shooting &&
             Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
     }
     if (EligibleCount == 0 || (bAssault && (bAfterArrivals || EligibleCount != 4)) ||
         (bSecondTurn && !bReplyMatrix && (bAssault || bAfterArrivals || EligibleCount != 4)))
     {
-        return Test.TestTrue(TEXT("Unsupported combinations of shooter, type and count stay unavailable"), Read() && !State.Shooting &&
+        return Test.TestTrue(TEXT("Unsupported combinations of shooter, type and count stay unavailable"), Read(InitialWire) && !State.Shooting &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
     }
-    if (!Test.TestTrue(TEXT("The active player may choose the eligible bearers"), Read() && State.Shooting &&
+    if (!Test.TestTrue(TEXT("The active player may choose the eligible bearers"), Read(InitialWire) && State.Shooting &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State.Options.IsEmpty() &&
         !State.Overwatch && State.PublicPoints && State.PublicPoints->CommandA == Balance && State.PublicPoints->CommandB == Balance &&
         State.Shooting->IsInPhaseSquad() && State.Shooting->IsAssault() == bAssault && !State.Shooting->bOverwatchSnap && !State.Shooting->bRangerRifle &&
@@ -757,7 +802,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
         Review.Cancel();
         Test.TestTrue(TEXT("Cancel clears the review"), !Review.Matches(Offer) && !Review.Holding());
     }
-    Test.TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read() &&
+    Test.TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read(InitialWire) &&
         State.Shooting && State.Shooting->Revision == Offer->Revision && !Review.Matches(State.Shooting) &&
         MakeShootingCommand(State, *Offer, Command, {}, Hold).IsEmpty() && MakeShootingCommand(State, *Offer, Command, {0}).IsEmpty());
     Review.Cancel();
@@ -770,7 +815,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
         TArray<int32> Chosen;
         const FString Copy = Reordered[4]->AsObject()->GetStringField(TEXT("weapon_instance_id"));
         Test.TestTrue(TEXT("An available last rifle still requires its own explicit toggle"),
-            Read() && State.Shooting && State.Shooting->EligibleIndex == INDEX_NONE &&
+            Read(DeclarationWire(Root)) && State.Shooting && State.Shooting->EligibleIndex == INDEX_NONE &&
             !State.Shooting->ToggleSelection(Chosen, 0) && Chosen.IsEmpty() &&
             State.Shooting->ToggleSelection(Chosen, 4) && Chosen.Num() == 1 && Chosen[0] == 4 &&
             Review.Begin(State.Shooting, Chosen) && Review.Includes(4) &&
@@ -781,20 +826,20 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     if (bAssault)
     {
         FLiveCoreState Legacy;
-        Test.TestTrue(TEXT("No Assault editor on 49.3"), ReadProjection(DeclarationWire(Root), State.SessionId, Legacy,
+        Test.TestTrue(TEXT("No Assault editor on 49.3"), ReadProjection(InitialWire, State.SessionId, Legacy,
             Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core493) && !Legacy.Shooting);
         const auto RifleProfile = Weapons[0]->AsObject()->GetObjectField(TEXT("weapon_profile"));
         const auto Keywords = RifleProfile->TryGetField(TEXT("keywords"));
         RifleProfile->SetArrayField(TEXT("keywords"), {MakeShared<FJsonValueString>(TEXT("Rapid Fire"))});
-        Test.TestTrue(TEXT("No Assault type without matching rifle keywords"), Read() && !State.Shooting);
+        Test.TestTrue(TEXT("No Assault type without matching rifle keywords"), Read(DeclarationWire(Root)) && !State.Shooting);
         RifleProfile->SetField(TEXT("keywords"), Keywords);
         Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("normal"));
-        Test.TestTrue(TEXT("Assault candidates under a Normal proposal"), Read() && !State.Shooting);
+        Test.TestTrue(TEXT("Assault candidates under a Normal proposal"), Read(DeclarationWire(Root)) && !State.Shooting);
     }
     else
     {
         Proposal->SetStringField(TEXT("selected_shooting_type"), TEXT("assault"));
-        Test.TestTrue(TEXT("Normal candidates under an Assault proposal"), Read() && !State.Shooting);
+        Test.TestTrue(TEXT("Normal candidates under an Assault proposal"), Read(DeclarationWire(Root)) && !State.Shooting);
     }
     return true;
 }
@@ -2795,21 +2840,45 @@ bool FLiveCoreOverwatchSnapScopeTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
+static FString ScoutSequence(bool bInPhase)
+{
+    return FString(bInPhase ? TEXT("attack-sequence:view-result-") :
+        TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
+}
+
+// Both firing orders and dice use the same layout, regardless of the shooter.
+static bool PositionScoutSquads(const TSharedPtr<FJsonObject>& View, bool bFull)
+{
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    for (bool bA : {true, false})
+    {
+        const auto Unit = Units->GetObjectField(bA ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit"));
+        const auto& Squad = Unit->GetArrayField(TEXT("model_instance_ids"));
+        if (Squad.Num() != 5) { return false; }
+        for (int32 I = 0; I < 5; ++I)
+        {
+            const auto Pose = Models->GetObjectField(Squad[I]->AsString())->GetObjectField(TEXT("pose"));
+            const auto Position = Pose->GetObjectField(TEXT("position"));
+            Position->SetNumberField(TEXT("x_inches"), I < 3 ? 1.0 : 2.8);
+            Position->SetNumberField(TEXT("y_inches"), bA ? (bFull && I == 2 ? 37.2 : 39.0 + 1.8 * (I % 3)) : 17.0 - 1.8 * (I % 3));
+            Pose->SetNumberField(TEXT("facing_degrees"), bA ? 0 : 180);
+        }
+    }
+    return true;
+}
+
 // Pool order follows the eligible inventory. The reversed declaration
 // candidates and the issued group options have independent orders.
-static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, ELiveCoreInPhaseSquad Mode,
-    int32 Count, bool bSecondTurn = false)
+static bool SetScoutGroups(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Pending,
+    ELiveCoreInPhaseSquad Mode, int32 Count, bool bSecondTurn)
 {
     const bool bInPhase = Mode != ELiveCoreInPhaseSquad::None;
     const bool bAssault = Mode == ELiveCoreInPhaseSquad::Assault;
     const bool bFull = Count == 5;
-    if (Count < 1 || Count > (bInPhase ? 5 : 4) ||
-        !(bInPhase ? BuildInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault, bFull, bSecondTurn) :
-            LoadSnap(Test, Root, TEXT("game-Test"))))
-    { return false; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
-    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    if (Count < 1 || Count > (bInPhase ? 5 : 4)) { return false; }
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
     const auto UI = Pending->GetObjectField(TEXT("interaction"));
     const auto Limits = UI->GetObjectField(TEXT("constraints"));
     const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
@@ -2836,29 +2905,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
         Rifles.RemoveAt(2);
         Rifles.Add(Extra);
     }
-    if (bInPhase)
-    {
-        // The two turns use the same layout with opposite shooters.
-        const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
-            ->GetObjectField(TEXT("models_by_id"));
-        const auto& Shooters = Units->GetObjectField(Proposal->GetStringField(TEXT("unit_instance_id")))
-            ->GetArrayField(TEXT("model_instance_ids"));
-        if (Shooters.Num() != 5) { return false; }
-        for (int32 I = 0; I < 5; ++I)
-        {
-            for (bool bA : {true, false})
-            {
-                const auto& Squad = bA != bSecondTurn ? Shooters : Members;
-                const auto Pose = Models->GetObjectField(Squad[I]->AsString())->GetObjectField(TEXT("pose"));
-                const auto Position = Pose->GetObjectField(TEXT("position"));
-                Position->SetNumberField(TEXT("x_inches"), I < 3 ? 1.0 : 2.8);
-                Position->SetNumberField(TEXT("y_inches"), bA ? (bFull && I == 2 ? 37.2 : 39.0 + 1.8 * (I % 3)) : 17.0 - 1.8 * (I % 3));
-                Pose->SetNumberField(TEXT("facing_degrees"), bA ? 0 : 180);
-            }
-        }
-    }
-    const FString Sequence = FString(bInPhase ? TEXT("attack-sequence:view-result-") :
-        TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
+    const FString Sequence = ScoutSequence(bInPhase);
     const FString Kind = TEXT("select_attack_weapon_group");
     const auto Context = MakeShared<FJsonObject>();
     Context->SetStringField(TEXT("submission_kind"), Kind);
@@ -2870,7 +2917,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
     Context->SetField(TEXT("attacking_unit_instance_id"), Proposal->TryGetField(TEXT("unit_instance_id")));
     Context->SetStringField(TEXT("target_unit_instance_id"), Target);
 
-    const FString GroupTemplate = TEXT(R"({
+    static const auto GroupTemplate = ParseTemplate(TEXT(R"({
         "target_has_character":false,"total_attacks":2,
         "signature":{"shooting_type":"snap","hit_basis":"hit_target:3","hit_roll_modifier":0,
             "wound_roll_modifiers":[],
@@ -2883,16 +2930,15 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
             "targeting_rule_ids":["core:fire-overwatch","core:snap-shooting"],
             "firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null},
         "contributions":[{"attacks":2,"firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null}]
-    })");
+    })"));
+    if (!GroupTemplate) { return false; }
     const int32 Visible[] = {5, 5, bInPhase ? 3 : 2, 3, 5};
     const int32 InRange[] = {4, 2, 4, 2, 5};
     TArray<TSharedPtr<FJsonValue>> Options, Ids;
     for (int32 Pool : {1, 3, 0, 2, 4})
     {
         if (Pool >= Count) { continue; }
-        TSharedPtr<FJsonObject> Group;
-        Boundary::FReadError Error;
-        if (!Boundary::ParseObject(GroupTemplate, Group, Error)) { return false; }
+        const auto Group = LiveCoreTestJson::CopyObject(GroupTemplate);
         const auto Rifle = Rifles[Pool];
         const auto Signature = Group->GetObjectField(TEXT("signature"));
         if (bInPhase)
@@ -2929,12 +2975,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
         Ids.Add(MakeShared<FJsonValueString>(Id));
     }
     Context->SetArrayField(TEXT("group_ids"), Ids);
-    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
     Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('f')));
-    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
-    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Target)});
-    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
     Pending->SetStringField(TEXT("decision_type"), Kind);
     Pending->SetBoolField(TEXT("is_parameterized"), false);
     Pending->SetObjectField(TEXT("payload"), Context);
@@ -2947,6 +2988,31 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
     Limits->SetStringField(TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
     Variant->SetStringField(TEXT("variant_id"), TEXT("finite_option"));
     for (const auto& Part : {Limits, Variant}) { Part->SetField(TEXT("proposal_schema_ref"), MakeShared<FJsonValueNull>()); }
+    return true;
+}
+
+bool BuildScoutGroups(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, int32 Count)
+{
+    return BuildInPhaseRequest(View, Pending, TEXT("game-Test"), false, Count == 5, false) &&
+        SetScoutGroups(View, Pending, ELiveCoreInPhaseSquad::Normal, Count, false);
+}
+
+static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, ELiveCoreInPhaseSquad Mode,
+    int32 Count, bool bSecondTurn = false)
+{
+    const bool bInPhase = Mode != ELiveCoreInPhaseSquad::None;
+    if (!(bInPhase ? BuildInPhaseSquad(Test, Root, TEXT("game-Test"), Mode == ELiveCoreInPhaseSquad::Assault,
+            Count == 5, bSecondTurn) : LoadSnap(Test, Root, TEXT("game-Test")))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    if ((bInPhase && !PositionScoutSquads(View, Count == 5)) ||
+        !SetScoutGroups(View, Pending, Mode, Count, bSecondTurn)) { return false; }
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"),
+        {Pending->GetObjectField(TEXT("payload"))->TryGetField(TEXT("target_unit_instance_id"))});
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
     return true;
 }
 
@@ -3804,22 +3870,8 @@ bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-// A hit or wound belongs to the shooter, an armour save to the other player.
-// A Snap armour save belongs to B's paid reaction in Movement.
-static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false, bool bDefence = false,
-    bool bSecondTurn = false, const TCHAR* AffectedUnit = nullptr)
+static FString ScoutRollTemplate(bool bSecond)
 {
-    const bool bInPhase = Attack != 0;
-    const TCHAR* Actor = bDefence != bSecondTurn ? TEXT("player-b") : TEXT("player-a");
-    if (!(bSecondTurn ? LoadSecondTurnOrder(Test, Root) : bInPhase ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
-    const FString Target = AffectedUnit ? FString(AffectedUnit) :
-        Order->GetStringField(bInPhase && !bDefence ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
-    const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
-        ->GetArrayField(TEXT("model_instance_ids"));
-    if (AffectedUnit ? Members.IsEmpty() : Members.Num() != 5) { return false; }
-    const FString Sequence = Order->GetStringField(TEXT("sequence_id"));
     FString Json = TEXT(R"({
         "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-$request",
         "decision_type":"use_stratagem","actor_id":"$actor","is_parameterized":false,
@@ -3890,21 +3942,6 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
         "current_values":[$face],"current_total":$face,"rerolls":[],"result_override":null})"));
     Json.ReplaceInline(TEXT("$use"), TEXT("use-stratagem:command-reroll:target:$unit"));
     Json.ReplaceInline(TEXT("$decline"), TEXT("decline_stratagem_window"));
-    Json.ReplaceInline(TEXT("$actor"), Actor);
-    Json.ReplaceInline(TEXT("$active"), bSecondTurn ? TEXT("player-b") : TEXT("player-a"));
-    const FString Reason = bInPhase && !bDefence
-        ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
-        : FString::Printf(TEXT("armour save for $member from $sequence:pool-%03d:attack-%03d"),
-            bSecondTurn && !AffectedUnit ? 1 : 2, bDefence ? Attack : 1);
-    Json.ReplaceInline(TEXT("$reason"), *Reason);
-    Json.ReplaceInline(TEXT("$kind"), bInPhase && !bDefence ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
-    Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
-    Json.ReplaceInline(TEXT("$unit"), *Target);
-    const auto& Representative = AffectedUnit ? Members.Last() : Members[0];
-    Json.ReplaceInline(TEXT("$member"), *Representative->AsString());
-    Json.ReplaceInline(TEXT("$sequence"), *Sequence);
-    Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
-    const bool bSecond = Attack == 2;
     Json.ReplaceInline(TEXT("$number"), bSecond ? TEXT("136") : TEXT("131"));
     Json.ReplaceInline(TEXT("$request"), *FString::ChrN(64, bSecond ? TEXT('9') : TEXT('1')));
     Json.ReplaceInline(TEXT("$record"), *FString::ChrN(64, TEXT('2')));
@@ -3914,16 +3951,83 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
     Json.ReplaceInline(TEXT("$die"), *FString::ChrN(64, bSecond ? TEXT('d') : TEXT('6')));
     Json.ReplaceInline(TEXT("$state"), *FString::ChrN(64, bSecond ? TEXT('e') : TEXT('7')));
     Json.ReplaceInline(TEXT("$fingerprint"), *FString::ChrN(64, bSecond ? TEXT('f') : TEXT('8')));
-    TSharedPtr<FJsonObject> Pending;
+    return Json;
+}
+
+// A hit or wound belongs to the shooter, an armour save to the other player.
+// Only saves name a representative model. The 49.5 hit fixture needs no board.
+static bool BuildRollRequest(TSharedPtr<FJsonObject>& Pending, int32 Face, int32 Attack, bool bWound,
+    bool bDefence, bool bSecondTurn, const TSharedPtr<FJsonObject>& View, const TCHAR* AffectedUnit)
+{
+    const bool bInPhase = Attack != 0;
+    const bool bActorB = bDefence != bSecondTurn;
+    const TCHAR* Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* Target = AffectedUnit ? AffectedUnit :
+        bActorB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    static const FString First = ScoutRollTemplate(false);
+    static const FString Second = ScoutRollTemplate(true);
+    FString Json = Attack == 2 ? Second : First;
+    Json.ReplaceInline(TEXT("$actor"), Actor);
+    Json.ReplaceInline(TEXT("$active"), bSecondTurn ? TEXT("player-b") : TEXT("player-a"));
+    const FString Reason = bInPhase && !bDefence
+        ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
+        : FString::Printf(TEXT("armour save for $member from $sequence:pool-%03d:attack-%03d"),
+            bSecondTurn && !AffectedUnit ? 1 : 2, bDefence ? Attack : 1);
+    Json.ReplaceInline(TEXT("$reason"), *Reason);
+    Json.ReplaceInline(TEXT("$kind"), bInPhase && !bDefence ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
+    Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
+    Json.ReplaceInline(TEXT("$unit"), Target);
+    if (View)
+    {
+        const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
+            ->GetArrayField(TEXT("model_instance_ids"));
+        if (AffectedUnit ? Members.IsEmpty() : Members.Num() != 5) { return false; }
+        const auto& Representative = AffectedUnit ? Members.Last() : Members[0];
+        Json.ReplaceInline(TEXT("$member"), *Representative->AsString());
+    }
+    else if (!bInPhase || bDefence || AffectedUnit) { return false; }
+    Json.ReplaceInline(TEXT("$sequence"), *ScoutSequence(bInPhase));
+    Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
     Boundary::FReadError Error;
-    if (!Boundary::ParseObject(Json, Pending, Error)) { return false; }
-    Root->SetNumberField(TEXT("session_revision"), bSecond ? 137 : 132);
-    View->SetStringField(TEXT("viewer_player_id"), Actor);
+    return Boundary::ParseObject(Json, Pending, Error);
+}
+
+bool BuildScoutRoll(TSharedPtr<FJsonObject>& Pending, int32 Face, int32 Attack, bool bWound)
+{
+    return Attack > 0 && BuildRollRequest(Pending, Face, Attack, bWound, false, false, nullptr, nullptr);
+}
+
+static bool SetScoutReroll(const TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack,
+    bool bWound, bool bDefence, bool bSecondTurn, const TCHAR* AffectedUnit = nullptr)
+{
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    TSharedPtr<FJsonObject> Pending;
+    if (!BuildRollRequest(Pending, Face, Attack, bWound, bDefence, bSecondTurn, View, AffectedUnit)) { return false; }
+    Root->SetNumberField(TEXT("session_revision"), Attack == 2 ? 137 : 132);
+    View->SetField(TEXT("viewer_player_id"), Pending->TryGetField(TEXT("actor_id")));
     View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
     const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
     Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
     Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {});
     return true;
+}
+
+// A roll replaces the entire group request. Keep its board, grants and sequence
+// without constructing a throwaway declaration and every group option.
+static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack,
+    bool bWound = false, bool bDefence = false, bool bSecondTurn = false)
+{
+    if (Attack != 0)
+    {
+        if (!LiveCoreOverwatchTest::Build(Test, Root, TEXT("game-Test"))) { return false; }
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        SetShootingTurn(View, bSecondTurn);
+        if (!PositionScoutSquads(View, false)) { return false; }
+    }
+    else if (!LoadSnap(Test, Root, TEXT("game-Test"))) { return false; }
+    return SetScoutReroll(Root, Face, Attack, bWound, bDefence, bSecondTurn);
 }
 
 bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
@@ -3950,23 +4054,18 @@ using EReplyStep = FLiveCoreShootingDie::EStep;
 static bool LoadReplyDie(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, EReplyStep Step,
     int32 Face, int32 Attack, const TCHAR* AffectedUnit = nullptr)
 {
-    TSharedPtr<FJsonObject> Board;
-    if (!LoadScoutReroll(Test, Root, Face, Attack, Step == EReplyStep::Wound, Step == EReplyStep::Armour, true, AffectedUnit))
-    { return false; }
     if (AffectedUnit)
     {
-        if (!BuildSplitRifles(Test, Board, true)) { return false; }
+        if (!BuildSplitRifles(Test, Root, true)) { return false; }
     }
     else
     {
-        if (!LoadInPhaseSquad(Test, Board, TEXT("game-Test"), false, true) || !PlaceScoutReserves(Board)) { return false; }
-        AddScoutReplyTargets(Board);
+        if (!LoadInPhaseSquad(Test, Root, TEXT("game-Test"), false, true) || !PlaceScoutReserves(Root)) { return false; }
+        AddScoutReplyTargets(Root);
     }
-    const auto Arrived = Board->GetObjectField(TEXT("projection"));
+    if (!SetScoutReroll(Root, Face, Attack, Step == EReplyStep::Wound, Step == EReplyStep::Armour, true, AffectedUnit))
+    { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
-    View->SetField(TEXT("public_command_point_ledgers"), Arrived->TryGetField(TEXT("public_command_point_ledgers")));
-    View->GetObjectField(TEXT("battlefield_view"))->SetObjectField(TEXT("authoritative"),
-        Arrived->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative")));
     const auto Request = View->GetObjectField(TEXT("pending_decision"));
     const auto Payload = Request->GetObjectField(TEXT("payload"));
     const auto Use = Request->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
@@ -4884,20 +4983,13 @@ namespace LiveCoreDeclarationTest
 {
 enum class EAllocationFixture { Overwatch, Opening, Reply, DeepStrikeReply };
 
-static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face,
-    EAllocationFixture Fixture, int32 ReplyAttack = 1)
+static bool SetScoutAllocation(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Pending,
+    int32 Face, EAllocationFixture Fixture, int32 ReplyAttack, TArray<TSharedPtr<FJsonValue>>& Refs)
 {
     const bool bInPhase = Fixture != EAllocationFixture::Overwatch;
     const bool bDeep = Fixture == EAllocationFixture::DeepStrikeReply;
     const bool bReply = Fixture == EAllocationFixture::Reply || bDeep;
     constexpr const TCHAR* Deep = TEXT("army-alpha:deep-strike-unit");
-    if (bReply)
-    {
-        if (!LoadReplyDie(Test, Root, EReplyStep::Armour, Face, ReplyAttack, bDeep ? Deep : nullptr)) { return false; }
-    }
-    else if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
-    const auto View = Root->GetObjectField(TEXT("projection"));
-    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Roll = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
         ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
@@ -4925,8 +5017,7 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
             "legality_reasons":["legal_allocation_group"]},
         "save_die":{}
     })");
-    const FString Sequence = FString(bInPhase ? TEXT("attack-sequence:view-result-") :
-        TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
+    const FString Sequence = ScoutSequence(bInPhase);
     Json.ReplaceInline(TEXT("$sequence"), *Sequence);
     Json.ReplaceInline(TEXT("$minimum"), bInPhase ? TEXT("2") : TEXT("6"));
     Json.ReplaceInline(TEXT("$attacker"), bFiringA ? TEXT("player-a") : TEXT("player-b"));
@@ -4955,7 +5046,7 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
     Payload->GetObjectField(TEXT("allocation_group"))->SetArrayField(TEXT("model_ids"), Members);
 
     const FString Kind = TEXT("select_damage_allocation_model");
-    TArray<TSharedPtr<FJsonValue>> Options, Refs, Ids;
+    TArray<TSharedPtr<FJsonValue>> Options, Ids;
     const TArray<int32> Order = bDeep ? TArray<int32>{1, 2, 0} : TArray<int32>{4, 2, 0, 3, 1};
     for (int32 I : Order)
     {
@@ -4973,15 +5064,11 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
         Refs.Add(MakeShared<FJsonValueObject>(Ref));
         Ids.Add(Members[I]);
     }
-    Root->SetNumberField(TEXT("session_revision"), 137);
     Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
     Pending->SetStringField(TEXT("decision_type"), Kind);
     Pending->SetArrayField(TEXT("options"), MoveTemp(Options));
     Pending->SetObjectField(TEXT("payload"), Payload);
     Payload->SetArrayField(TEXT("legal_model_ids"), Ids);
-    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
-    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
-    Board->SetArrayField(TEXT("legal_candidate_refs"), MoveTemp(Refs));
     const auto UI = Pending->GetObjectField(TEXT("interaction"));
     const auto Limits = UI->GetObjectField(TEXT("constraints"));
     Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
@@ -4996,6 +5083,38 @@ static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObje
         Shape->SetStringField(TEXT("interaction_kind"), TEXT("entity_selection"));
         Shape->SetArrayField(TEXT("required_inputs"), {MakeShared<FJsonValueString>(TEXT("selected_entities"))});
     }
+    return true;
+}
+
+bool BuildScoutAllocationRequest(const TSharedPtr<FJsonObject>& View, TSharedPtr<FJsonObject>& Pending, int32 Face)
+{
+    TArray<TSharedPtr<FJsonValue>> Refs;
+    return BuildRollRequest(Pending, Face, 0, false, false, false, View, nullptr) &&
+        SetScoutAllocation(View, Pending, Face, EAllocationFixture::Overwatch, 1, Refs);
+}
+
+static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face,
+    EAllocationFixture Fixture, int32 ReplyAttack = 1)
+{
+    const bool bDeep = Fixture == EAllocationFixture::DeepStrikeReply;
+    if (Fixture == EAllocationFixture::Reply || bDeep)
+    {
+        if (!LoadReplyDie(Test, Root, EReplyStep::Armour, Face, ReplyAttack,
+            bDeep ? TEXT("army-alpha:deep-strike-unit") : nullptr)) { return false; }
+    }
+    else
+    {
+        const bool bInPhase = Fixture == EAllocationFixture::Opening;
+        if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
+    }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    TArray<TSharedPtr<FJsonValue>> Refs;
+    if (!SetScoutAllocation(View, Pending, Face, Fixture, ReplyAttack, Refs)) { return false; }
+    Root->SetNumberField(TEXT("session_revision"), 137);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("legal_candidate_refs"), MoveTemp(Refs));
     return true;
 }
 

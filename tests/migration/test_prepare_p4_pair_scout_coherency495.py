@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -121,9 +121,7 @@ class PairScoutCoherency495(unittest.TestCase):
 
     def stage(self, deep=False, specs=WOUNDED, *, removed=2, repeat=False):
         removals = () if removed is None else (removed,)
-        self.pages = {v: deepcopy(pages(v, deep, specs, removals, repeat)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, removals, repeat)
 
     def advance(self):
         self.index += 1
@@ -152,7 +150,7 @@ class PairScoutCoherency495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, removed=removed, kind=kind, remaining=remaining):
                     self.stage(deep, specs, removed=removed, repeat=repeat)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertTrue(stop["casualty_chosen"])
                     self.assertEqual(self.index, 7)
@@ -294,7 +292,7 @@ class PairScoutCoherency495(unittest.TestCase):
 
     def test_compatible_histories_must_agree_on_the_casualty(self):
         self.stage(removed=0, repeat=True)
-        self.pages[B] = deepcopy(pages(B, False, WOUNDED, (1,), True))
+        self.pages[B] = loop.clone_history(pages(B, False, WOUNDED, (1,), True))
         with self.assertRaisesRegex(SystemExit, "players disagree after the Scout coherency"):
             self.verify()
 
@@ -327,6 +325,11 @@ class PairScoutCoherency495(unittest.TestCase):
                 self.assertNotIn(private, report)
 
 
+# The repeated-choice policy has its own templates. Keep only the most
+# recent histories for each player and always clone them before editing.
+repeat_pages = lru_cache(maxsize=4)(pages.__wrapped__)
+
+
 class PairScoutRepeat495(unittest.TestCase):
     get = PairScoutCoherency495.get
     advance = PairScoutCoherency495.advance
@@ -343,9 +346,7 @@ class PairScoutRepeat495(unittest.TestCase):
             self.enterContext(patch.object(fixture, "pages", cache(fixture.pages.__wrapped__)))
 
     def stage(self, deep=False, specs=WOUNDED, removals=(0, 1, 3)):
-        self.pages = {v: deepcopy(pages.__wrapped__(v, deep, specs, removals)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, repeat_pages, deep, specs, removals)
 
     def verify(self, mode=REPEAT_ORDERS[0][1]):
         self.index = 0
@@ -367,7 +368,7 @@ class PairScoutRepeat495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, removed=removed, kind=kind):
                     self.stage(deep, specs, removed)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertEqual(self.index, 6 + len(removed))
                     self.assertEqual(stop, dict(owner=B, actor=B, kind=kind, battle_round=1, cp=2,

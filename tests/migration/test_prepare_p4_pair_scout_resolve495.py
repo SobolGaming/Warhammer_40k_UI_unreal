@@ -100,9 +100,7 @@ class PairScoutResolve495(unittest.TestCase):
         # The fixture reverses the remaining options after each rifle.
         if pools is None:
             pools = (0, 2, 1) if deep else (1, 0)
-        self.pages = {p: deepcopy(pages(p, deep, specs, pools, wrong_choice)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, pools, wrong_choice)
 
     def advance(self):
         self.index += 1
@@ -124,7 +122,7 @@ class PairScoutResolve495(unittest.TestCase):
             for spec in (None, EMPTY, PASS, LOSS, INJURY):
                 with self.subTest(deep=deep, spec=spec):
                     self.stage(deep, None if spec is None else (spec,) * count)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     shots = self.verify(mode)
                     self.assertEqual(before, (self.saved, self.pages))
                     self.assertEqual([s["pool"] for s in shots], [0, 2, 1] if deep else [1, 0])
