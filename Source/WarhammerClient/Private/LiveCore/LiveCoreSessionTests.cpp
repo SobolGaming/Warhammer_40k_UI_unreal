@@ -9346,9 +9346,12 @@ bool FLiveCoreOverwatchBinding494Test::RunTest(const FString& Parameters)
             OtherIssued == OtherPayload->GetObjectField(TEXT("handler_payload"))->GetObjectField(TEXT("proposal_request")));
         OtherIssued->GetObjectField(TEXT("context"))->SetStringField(TEXT("game_id"), TEXT("mutated"));
         OtherView->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject()->SetNumberField(TEXT("command_points"), 99);
-        if (!LiveCoreOverwatchTest::Build(*this, Second, TEXT("game-1"))) { return false; }
+        if (!LiveCoreOverwatchTest::BuildFromFixtures(*this, Expected, TEXT("game-1")) ||
+            !LiveCoreOverwatchTest::Build(*this, Second, TEXT("game-1"))) { return false; }
+        const FString Original = Serialize(Expected.ToSharedRef());
         TestTrue(TEXT("Changing nested arrays and objects cannot change another control or its template"),
-            Serialize(Second.ToSharedRef()).Equals(Serialize(Root.ToSharedRef()), ESearchCase::CaseSensitive));
+            Serialize(Root.ToSharedRef()).Equals(Original, ESearchCase::CaseSensitive) &&
+            Serialize(Second.ToSharedRef()).Equals(Original, ESearchCase::CaseSensitive));
     }
     FLiveCoreState State;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
