@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-ATTACHED-SHOOTER495** in [PR #257](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/257) covers [Choose the attached unit for Shooting on Core 49.5.0](../development/p5-attached-shooter-495.md). [2818 automated checks](evidence/2026-12-28-p5attachedshooter495-native.json) passed.
+**P5-ATTACHED-SHOOTER495** in [PR #257](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/257) covers [Choose the attached unit for Shooting on Core 49.5.0](../development/p5-attached-shooter-495.md). [2818 automated checks](evidence/2026-12-28-p5attachedshooter495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedshooter495-visible.json) passed.
 
 **P5-ATTACHED-DRAUGHT495** in [PR #256](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/256) covers [Resolve Draught of Terror before choosing a shooter on Core 49.5.0](../development/p5-attached-draught-495.md). [2812 automated checks](evidence/2026-12-28-p5attacheddraught495-native.json) and [both screen checks](evidence/2026-12-28-p5attacheddraught495-visible.json) passed.
 

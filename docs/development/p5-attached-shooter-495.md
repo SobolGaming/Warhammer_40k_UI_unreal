@@ -332,6 +332,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-28-p5attachedshooter495-native.json) and [P5-ATTACHED-SHOOTER495-V1 and V2](../plans/evidence/2026-12-28-p5attachedshooter495-visible.json) passed. Reproduction is optional.
+
 ## Open the two test games
 
 Use a fresh server for each case. Finish the standalone Attach control and stop its host first. The following test helper uses the separately prepared [49.5.0 environment](../development/p10-core495-runtime.md) to construct strict rosters, then drives the public API. It creates one disposable game, chooses two Fixed missions for each player, leaves the armies out of reserve, places B’s lone model and selects A’s attached group. Never retry a failed mutation. Discard that host and start fresh.
