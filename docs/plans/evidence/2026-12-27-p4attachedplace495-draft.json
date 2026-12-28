@@ -1,0 +1,113 @@
+{
+  "source": "1f435cb848af8e45b31b20eeb8bc3232dfdbb869",
+  "criteria": "6676d1d5616d260878dc606462fd463a5c3e44b8",
+  "parent": "32fb6d36f51f14ace714e57eeca50c7d708e2877",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "ef0e6af41e2148704b86dd365d7d833796d6573916272d0ccc5ef9c8d1c1949c",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "a9c45cea207ac3b083b157b85ed2dd39aca0ac88f2ae3c569b441f82e8051b2b",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.AttachedPlace495",
+      "result": "PASS",
+      "reportSHA256": "3b42e06e1c558a972e8561923f196e2a230fa498a195eb6843c3ed803f8d8d9e",
+      "hostSHA256": "a46977bca6d6327afad0942ecf6b113c08a155c4ba26ef442066daec3fa5a2f2",
+      "hostStop": "Normal",
+      "successHTTP200": 9,
+      "expectedHTTP422": 0,
+      "observations": "One reviewed attached deployment. Both player histories confirm eleven poses, the unchanged defender and the next unanswered sequencing request."
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "fd625ae08744a57c0755e0ba3b7c5765eacde668c14da22b0f409e73a6821618",
+    "reportSHA256": "7f4ce59217db13e10450dd384ac9c2beef78aa467faf7d32dbcccafb102d67a6",
+    "passed": 26,
+    "tests": [
+      "Warhammer.LiveCore.Camera.DeploymentGroundRoundTrip",
+      "Warhammer.LiveCore.Unit.Attached495.Checkpoint",
+      "Warhammer.LiveCore.Unit.Attached495.Deployment",
+      "Warhammer.LiveCore.Unit.Attached495.FailedHandoffRetry",
+      "Warhammer.LiveCore.Unit.Attached495.Placed",
+      "Warhammer.LiveCore.Unit.Attached495.Prompt",
+      "Warhammer.LiveCore.Unit.Attached495.ReviewAndReceipt",
+      "Warhammer.LiveCore.Unit.Attached495.Viewers",
+      "Warhammer.LiveCore.Unit.Deployment.AttachedDraft495",
+      "Warhammer.LiveCore.Unit.Deployment.CompleteGroup",
+      "Warhammer.LiveCore.Unit.Deployment.ConfirmAndReconcile",
+      "Warhammer.LiveCore.Unit.Deployment.DecimalInput",
+      "Warhammer.LiveCore.Unit.Deployment.DraftLifetime",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.EllipticalOffer",
+      "Warhammer.LiveCore.Unit.Deployment.GroundMiss",
+      "Warhammer.LiveCore.Unit.Deployment.GroundRay",
+      "Warhammer.LiveCore.Unit.Deployment.GroupEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.GroupOffer",
+      "Warhammer.LiveCore.Unit.Deployment.KeepAmbiguityLocked",
+      "Warhammer.LiveCore.Unit.Deployment.OneShotPick",
+      "Warhammer.LiveCore.Unit.Deployment.PickCurrentOffer",
+      "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularEnvelope",
+      "Warhammer.LiveCore.Unit.Deployment.RectangularOffer",
+      "Warhammer.LiveCore.Unit.Hud.ActionScroll"
+    ],
+    "compilerWarnings": []
+  },
+  "offlineHistory": {
+    "passed": 1898,
+    "logSHA256": "43bdeefe638d62018eb840bd1ba610270f1e2abd82458c57b584a664f6e2522c"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "9794278bee988763cdf9d6d60cf03b382531ec736224d6fec84388d5f38dec3e"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "e35890c68123bd5a268b249613cea7c512b3a12c4b2f8bd12a0e886067c7dee6"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "16884de3735ab5b5590d66cf62df8c301ae3449bad9ab5b9e185f17adcfabc2a"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "55e1df6f8cdf6856d1e4fc27a2c37809377e6b14e63764ce2fc53af63f8316e5"
+    }
+  },
+  "passed": 2072,
+  "compileFailure": {
+    "source": "4abf473a39ce6a6e93b6040c72348cfe3d7ee8cb",
+    "compile": "FAIL",
+    "buildSHA256": "f79dfa0fe19c8246d22c49f8809cfd33faeaae567d93e1a03e718dd236eb7166",
+    "issue": "MSVC C4459 and C4456 on three shadowed names.",
+    "reviews": {
+      "code": {
+        "sha256": "bfc7f23f6a0a02c502c517407015c392cb9eb24268c69a54996b3eb7c4e6affb",
+        "result": "PASS"
+      },
+      "req": {
+        "sha256": "f533480f5c5aae75812356b76e8b64856606ad1ae6efc543bc9ab02b083db96f",
+        "result": "PASS"
+      }
+    }
+  },
+  "intermediate": {
+    "hostSHA256": "0b6aa3370918a91d1dd278cf195276cbced96c67a33cc1085b0999f81a4e0c22",
+    "source": "5d90f24bd3dd042061fc2ffd66818356e134b63f",
+    "focusedPassed": 26,
+    "reportSHA256": "5d6d028dff75c0f90a9f60494c62ffaecb94421d4935ab2b322f9ef67a38b227",
+    "integration": "Stopped before any command when the separate checkout supplied the receipt outside the runtime root. A fresh host was used for the corrected run."
+  },
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}

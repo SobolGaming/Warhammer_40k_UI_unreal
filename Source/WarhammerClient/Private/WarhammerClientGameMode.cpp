@@ -67,6 +67,14 @@ using Warhammer::LiveCore::CmPerInch;
 using Warhammer::LiveCore::DisplayPoint;
 constexpr double CameraHelpHeight = Warhammer::LiveCore::HudHelpHeight;
 const FLinearColor ObjectiveGold(0.95f, 0.68f, 0.12f);
+
+// The verified attached formation has one oval Leader and circular Bodyguards.
+FString AttachedBaseLabel(const TOptional<FLiveCoreEllipse>& Ellipse, double RadiusInches)
+{
+    return Ellipse
+        ? FString::Printf(TEXT("Leader   /   %.4g × %.4g mm oval"), Ellipse->LengthInches * 25.4, Ellipse->WidthInches * 25.4)
+        : FString::Printf(TEXT("Bodyguard   /   %.4g mm circle"), 2.0 * RadiusInches * 25.4);
+}
 }
 
 class SLiveCorePanel;
@@ -274,7 +282,7 @@ struct FLiveCoreScene
             else if (Member.Ellipse.IsSet())
             {
                 if ((!Draft.Offer->IsEllipticalDeployment() && !Draft.Offer->IsEllipticalNormalMove() &&
-                     !Draft.Offer->IsEllipticalAdvance() && !Draft.Offer->IsFurySurge()) ||
+                     !Draft.Offer->IsEllipticalAdvance() && !Draft.Offer->IsFurySurge() && !Draft.Offer->IsAttachedDeployment()) ||
                     !Record(EllipticalDisc(Location + FVector(0, 0, 1.1), *Member.Ellipse, End.FacingDegrees, Pink))) { break; }
             }
             else if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches, 2.0, Pink))) { break; }
@@ -581,7 +589,8 @@ public:
     TOptional<FLiveCoreActionPrompt> SetupPrompt() const
     {
         const auto& View = State();
-        const bool bWaiting = View.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden ||
+        const bool bWaiting = View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor;
         const bool bDeploying = View.RequestType.Equals(TEXT("select_deployment_unit"), ESearchCase::CaseSensitive) ||
             View.RequestType.Equals(TEXT("submit_deployment_placement"), ESearchCase::CaseSensitive);
@@ -2140,8 +2149,18 @@ public:
                 Row->ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"),
                 *Row->UnitId, *FString::Join(Row->ModelIds, TEXT("\n"))));
         }
-        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel, Scene->FocusedOption,
-            Scene->OwnerStripes.IsValid() && !Scene->OwnerStripes->IsHidden()));
+        const auto& View = State();
+        FString Summary = Warhammer::LiveCore::ModelSummary(View, Scene->SelectedModel, Scene->FocusedOption,
+            Scene->OwnerStripes.IsValid() && !Scene->OwnerStripes->IsHidden());
+        if (View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.Models.IsValidIndex(Scene->SelectedModel))
+        {
+            const auto& Model = View.Models[Scene->SelectedModel];
+            if (Model.OwnerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive))
+            { Summary = AttachedBaseLabel(Model.Ellipse, Model.RadiusInches) + TEXT("\n") + Summary; }
+        }
+        return FText::FromString(Summary);
     }
 
     TSharedRef<SWidget> Inspector()
@@ -3423,6 +3442,11 @@ private:
 
     void AddDeploymentRow(SVerticalBox& Content, const FDeploymentRow& Row, int32 Index, bool bReviewing)
     {
+        const auto& Offer = State().Deployment.GetValue();
+        const auto& Member = Offer.Members[Index];
+        const FString MemberLabel = Offer.AttachedDelivery
+            ? AttachedBaseLabel(Member.Ellipse, Member.RadiusInches) + TEXT("\n") + Row.ModelId
+            : Row.ModelId;
         TSharedPtr<SVerticalBox> Body;
         Content.AddSlot().AutoHeight().Padding(0, 0, 0, 5)
         [SNew(SBorder)
@@ -3436,19 +3460,17 @@ private:
                     [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Model %d"), Index + 1)))]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
-                        // Keep review controls aligned even in a scrolled five-model draft.
+                        // Keep review controls aligned even in a scrolled group draft.
                         .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
                         .Text(FText::FromString(State().Deployment->IsPathMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
                         .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
                 [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
-                    .Text(FText::FromString(Row.ModelId))]
+                    .Text(FText::FromString(MemberLabel))]
             ]];
-        const auto& Offer = State().Deployment.GetValue();
         if (Offer.IsPathMove())
         {
-            const auto& Member = Offer.Members[Index];
             Body->AddSlot().AutoHeight().Padding(0, 0, 0, 4)
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(0.52f, 0.86f, 0.95f))
                 .Text(FText::FromString(FString::Printf(TEXT("Start    X %.15g    Y %.15g    Facing %.15g°"),
@@ -3516,6 +3538,11 @@ private:
         if (!Scene || !State().Deployment.IsSet() || State().bBusy || State().bUnknown ||
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
+        if (Offer.Members.Num() > Offer.MemberLimit() || (Offer.AttachedDelivery &&
+            (!Offer.IsAttachedDeployment() || !State().AttachedDeployment || State().bCanReconcile ||
+             State().DecisionPresentation != ELiveCoreDecisionPresentation::Deployment ||
+             !State().ViewerPlayerId.Equals(Offer.PlayerId, ESearchCase::CaseSensitive) ||
+             Offer.AttachedDelivery->ProjectionVersion != EditorProjection))) { return; }
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
         const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
         const bool bDecline = Draft.PlacementChoice() == ELiveCorePlacementChoice::DeclineCharge;
@@ -3538,7 +3565,8 @@ private:
             : Offer.IsRangerMove() ? TEXT("Path of the Outcast")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
-            : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
+            : Offer.IsRedeployment() ? TEXT("Redeployment")
+            : Offer.AttachedDelivery ? TEXT("Attached deployment") : TEXT("Deployment");
         const FString Heading = Offer.IsChargeMove()
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetSummary())
             : Offer.IsFurySurge()
@@ -3573,6 +3601,7 @@ private:
             : Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
             : (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup()) ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
+            : Offer.AttachedDelivery ? TEXT("Review all 11 placements. Pink markers are advisory. Core checks placement.")
             : Offer.IsEllipticalDeployment()
             ? FString::Printf(TEXT("%s\nPink preview only. Core checks placement."), *Heading)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
@@ -3743,7 +3772,8 @@ private:
     FReply ConfirmDeployment(uint64 Version)
     {
         if (!IsCurrentDraft(Version) || !Scene->Session || Draft.Stage != FDeploymentDraft::EStage::Review ||
-            !Draft.Offer.IsSet() || !Draft.Offer->Matches(*State().Deployment)) { return FReply::Handled(); }
+            !Draft.Offer.IsSet() || Draft.Offer->AttachedDelivery != State().Deployment->AttachedDelivery ||
+            !Draft.Offer->Matches(*State().Deployment)) { return FReply::Handled(); }
         const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
         if (Draft.PlacementChoice() == ELiveCorePlacementChoice::DeclineCharge)
         {

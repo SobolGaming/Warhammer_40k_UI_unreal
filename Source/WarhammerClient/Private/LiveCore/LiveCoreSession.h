@@ -229,6 +229,9 @@ struct FLiveCoreDeploymentMember
     TOptional<FLiveCoreRectangle> Rectangle = {};
     TOptional<FLiveCoreEllipse> Ellipse = {};
 
+    // Only attached deployment has a rules unit distinct from each physical unit.
+    FString PhysicalUnitId = {};
+
     bool HasSupport() const
     {
         if (Ellipse.IsSet())
@@ -246,6 +249,7 @@ struct FLiveCoreDeploymentMember
     bool operator==(const FLiveCoreDeploymentMember& Other) const
     {
         return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches &&
+            PhysicalUnitId.Equals(Other.PhysicalUnitId, ESearchCase::CaseSensitive) &&
             Rectangle == Other.Rectangle && Ellipse == Other.Ellipse &&
             StartInches == Other.StartInches && StartFacingDegrees == Other.StartFacingDegrees &&
             PlacedPoseDigest.Equals(Other.PlacedPoseDigest, ESearchCase::CaseSensitive);
@@ -296,7 +300,7 @@ struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidCheckpoint;
 struct FLiveCoreScoutDelivery;
 struct FLiveCoreScoutCheckpoint;
-namespace LiveCoreAttached495 { struct FCheckpoint; }
+namespace LiveCoreAttached495 { struct FCheckpoint; struct FReviewedPlacement; }
 struct FLiveCoreOpeningRifle;
 struct FLiveCoreRifleHistory;
 struct FLiveCoreReturnView;
@@ -308,12 +312,24 @@ struct FLiveCoreOpeningHandHistory
     FString OwnerCards;
 };
 
-// A single-component ground offer from the current player projection.
-// ProposalDigest binds the entire issued proposal (including mission and zone data)
-// without passing an arbitrary JSON object through the UI or into a submission.
+// Created only on a verified player A delivery. A refresh or handoff
+// invalidates the old review even when the numeric revision stays the same.
+struct FLiveCoreAttachedDelivery
+{
+    FString ProjectionHash;
+    uint64 ProjectionVersion = 0;
+    FString PublicBaseline;
+};
+
+// A ground offer from the current player projection. ProposalDigest binds
+// the full proposal without passing arbitrary JSON through the UI.
 struct FLiveCoreDeploymentRequest
 {
-    static constexpr int32 MaxMembers = 5; // Editor capacity, independent of Core legality.
+    static constexpr int32 MaxMembers = 5; // Ordinary editor capacity, independent of Core legality.
+    static constexpr int32 AttachedMembers = 11;
+    TSharedPtr<const FLiveCoreAttachedDelivery> AttachedDelivery;
+    bool IsAttachedDeployment() const;
+    int32 MemberLimit() const { return IsAttachedDeployment() ? AttachedMembers : MaxMembers; }
     FString SessionId;
     int64 Revision = -1;
     FString PlayerId;
@@ -1031,6 +1047,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     Deployment,
     BattleFormationsComplete,
     AttachedDeployment,
+    AttachedPlaced,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1469,7 +1486,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
     ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidPlacement* Ingress = nullptr,
-    const FLiveCoreScoutDelivery* Scout = nullptr);
+    const FLiveCoreScoutDelivery* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr);
 // Applies a validated known receipt without advancing the applied projection identity.
 // Check a parsed movement receipt against the retained viewer's command before clearing it.
 bool MatchesMovementReceipt(const FOutcome& Outcome, int32 HttpStatus, const FString& GameId, int64 ExpectedRevision);
@@ -1636,6 +1653,7 @@ private:
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         TOptional<FLiveCoreDeploymentPose> RapidPose;
+        TSharedPtr<const LiveCoreAttached495::FReviewedPlacement> Attached;
         bool bArrivalMethods = false;
         bool bPairMove = false;
         bool bVehicleAdvance = false;
@@ -1731,9 +1749,11 @@ private:
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
     bool IsRetiredSetupRequest(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
-    // Read-only deployment. The shared board must agree, while each player's aliases
-    // and checkpoint are only comparable with that same player's earlier read.
+    // Only public data must match across viewers. Each player has separate
+    // authority and must never receive an alias already issued to the other.
+    bool ReusesAttachedAlias(const LiveCoreAttached495::FCheckpoint& Incoming) const;
     bool bAttachedSession = false;
+    TSharedPtr<const LiveCoreAttached495::FCheckpoint> AttachedReceipt;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PendingAttached;
     TMap<FString, TSharedPtr<const LiveCoreAttached495::FCheckpoint>> AttachedViews;
     FString ExpectedViewerPlayerId = TEXT("player-a");
@@ -1752,6 +1772,7 @@ private:
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FLiveCoreAttached495RetryTest;
+    friend class FLiveCoreAttached495PlacementTest;
     friend class FLiveCorePaidBravery494Test;
     friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreRapidPlacement494Test;
