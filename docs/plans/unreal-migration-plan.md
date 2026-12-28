@@ -1,12 +1,33 @@
 # Unreal client migration and development plan
 
-**Revision 921, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 922, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-SECOND-COMMAND495 — Resolve B’s effect order and Shadow Form in round two
+
+This draft depends on [PR #265](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/265) at `edbb4c20699121494eb008e8880ebe15073fb141`. Branch `codex/p5-attached-second-command-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [the end of round one](../development/p5-attached-defender-end-495.md). Preserve the [paid Draught stop](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902).
+
+The first local diagnostic on 2026-12-28 UTC stopped before choosing the second order. It compared both complete options including the timing-window IDs, which Core scopes to each viewer. Two fresh public API games on 49.5.0 verified each local window separately. B changed both the order and form from the first round. Both games reached A’s Movement decision at 3 CP for A and 5 CP for B.
+
+### Implementation
+
+- [ ] Let B choose either effect first and then any of the three issued Shadow Forms. Both prompts name A as the active player and B as the chooser. A waits. Bind each command to B’s latest delivery and the correct round. Preserve the first round’s route and both viewers’ distinct histories. Reject stale, repeated and substituted submissions and reconcile uncertain outcomes with the original command.
+- [ ] Verify the new timing window, three turn-start snapshots, chosen form, two aura evaluations, cumulative command points and A’s scoring checkpoint. Keep all twelve poses and wounds unchanged. Leave A’s next Movement choice read-only. Preserve the previous stops and the paid control.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-second-command-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Windows Editor and Game builds, Unit and Camera suites, both free paths, the paid stop, setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-SECOND-COMMAND495-V1 — Shadow Form first in round two.** [Prepare and launch](../development/p5-attached-second-command-495.md#open-the-two-test-games). Start as A. Play the free route with Strategic Commander first and Wreathed in Shadows. As B, complete Shooting and refresh. Choose Shadow Form first and then Pall of Despair. Check A at 3 CP and B at 5 CP, no VP, twelve models, privacy, the read-only Movement prompt, both histories and shutdown.
+- [ ] **P5-ATTACHED-SECOND-COMMAND495-V2 — Strategic Commander first in round two.** [Launch a fresh game](../development/p5-attached-second-command-495.md#open-the-two-test-games). Start as B. Play the free route with Shadow Form first and Shadow Lord. After B completes Shooting, check handoff before each choice. Choose Strategic Commander first, verify B at 4 CP and choose Wreathed in Shadows. Check both viewers and histories through the same Movement stop and close normally.
+
+Windows x64 and Core 49.5.0 with Fixed missions on December layout 1. Second-round movement, attacks, paid continuations, other rosters, cold reopen and native Linux remain open.
 
 ## P5-ATTACHED-DEFENDER-END495 — Complete Shooting as B and inspect the round-two effect order
 
