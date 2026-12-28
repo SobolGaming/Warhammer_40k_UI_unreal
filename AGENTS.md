@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-ATTACHED-DEFENDER495** on `codex/p5-attached-defender-495` depends on PR #261 at `8c2c4bc`. Follow [Select Be’lakor for Movement on Core 49.5.0](docs/development/p5-attached-defender-495.md). Preserve viewer isolation. Stop at B’s unanswered movement action after selecting Be’lakor. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P5-ATTACHED-DEATH495** on `codex/p5-attached-death-495` depends on PR #260 at `6ae493a`. Follow [Resolve B’s three free Death Denied decisions on Core 49.5.0](docs/development/p5-attached-death-495.md). Preserve viewer isolation. Stop at B’s unanswered Movement selection for Be’lakor. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P5-ATTACHED-BINDING495** on `codex/p5-attached-binding-495` depends on PR #259 at `062ee75`. Follow [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](docs/development/p5-attached-binding-495.md). Preserve viewer isolation. Stop at B’s unanswered Death Denied offer after A’s turn ends. Keep the default at 49.3.0. Complete the parent before merging.
