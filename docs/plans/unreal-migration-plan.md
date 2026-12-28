@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 926, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 927, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,13 +22,19 @@ Players can create a standard 49.5.0 game and end up at a read-only deployment b
 
 ### Verification
 
-Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
+The current draft source is `3f9381e30c77a530a89c29d951c72e30a93363b3`. Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
 
 - [ ] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, fresh Core setup and gameplay controls, Resources, Managed and Attach 49.5.0, Managed 49.4.0 and default Managed 49.3.0.
 - [ ] **P6-OPENING-GUIDE495-V1 — Follow the suggestion.** [Create and play](../development/p6-opening-guide-495.md#open-the-two-test-games) with the suggested pair on both sides. Check both mission prompts and the two reserve prompts through Refresh and handoffs. Only the vehicle goes into reserve. Verify B can choose the Scouts at deployment and leave the choice unanswered.
 - [ ] **P6-OPENING-GUIDE495-V2 — Take a different route.** [Create a fresh game](../development/p6-opening-guide-495.md#open-the-two-test-games) with Tactical A and Fixed Bring It Down and Cleanse for B. Complete without reserving a unit. Verify the read-only deployment in both views, privacy, the submission count, continued host health and clean shutdown.
 
 Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This change adds no deployment formations, automatic choices, private opponent data or new Core rules. Native Linux remains untested.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `3f9381e`](evidence/2026-12-28-p6openingguide495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 156 fresh checks passed. These covered 147 Python tests, seven focused Editor cases and both deployment orders in separate live Core games without graphics. Each host stopped normally. The earlier 2,024 history results from PR #267 cover unchanged Python tests and scripts. They are excluded from this total and the full suite remains required on integration. The initial requirements review flagged a missing source check and a broken slot link. The corrected guide pins all nine command blocks, clarifies how to inspect choices without submitting them and links to the published slot instructions. The guards rejected an unrelated checkout and accepted the exact source.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
 

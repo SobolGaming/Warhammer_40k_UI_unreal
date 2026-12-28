@@ -2,6 +2,8 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+Stage the clean source `3f9381e30c77a530a89c29d951c72e30a93363b3` in `C:\SWDev\warhammer\Warhammer_40k_UI_unreal` before using these instructions. This draft was built separately in `Warhammer_40k_UI_unreal_next`. Do not switch an active checkout or publish another milestone’s package. For a fresh build start with [Prepare and compile](#prepare-and-compile). Recheck the source and replace this pin when integrating the parent.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
@@ -9,6 +11,11 @@ Use the workstation’s fixed test directory. Keep the build-specific copy for v
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p6openingguide495-outside-copy.json').Path
 $build = (git rev-parse HEAD).Trim()
@@ -29,6 +36,11 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $taskUeRoot = 'C:\Program Files\Epic Games\UE_5.8'
 $taskProject = Join-Path (Get-Location).Path 'WarhammerClient.uproject'
 $taskBuild = Join-Path $taskUeRoot 'Engine\Build\BatchFiles\Build.bat'
@@ -43,6 +55,11 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $package = & ./scripts/Build-ClientPackage.ps1 -EngineRoot 'C:\Program Files\Epic Games\UE_5.8'
 if ($package.status -cne 'PACKAGE_CREATED_RUNTIME_UNVERIFIED' -or
     $package.sourceHead -cne (git rev-parse HEAD).Trim() -or (git status --porcelain)) {
@@ -98,6 +115,11 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [guid]::NewGuid().ToString('N'))
 & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -NoTraceServer '-ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False' '-ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0' -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$taskUnitReport" '-ExecCmds=Automation RunTests Warhammer.LiveCore.Unit+Warhammer.LiveCore.Camera.' '-TestExit=Automation Test Queue Empty'
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
@@ -114,6 +136,11 @@ Run the [host and launcher controls](../development/p10-core495-runtime.md#autom
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
 $copyReceipt = (Resolve-Path -LiteralPath (Read-Host 'Full path of the rebuilt package receipt')).Path
 $build = (git rev-parse HEAD).Trim()
@@ -127,6 +154,11 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $copyReceipt = (Resolve-Path -LiteralPath (Read-Host 'Full path of the rebuilt package receipt')).Path
 $record = Get-Content -LiteralPath $copyReceipt -Raw | ConvertFrom-Json
@@ -146,6 +178,11 @@ In terminal 1 start the pinned development server. Leave the terminal open until
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $server = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Managed -CoreVersion 49.5.0 -Port 19159
 try {
     if (!$server.owned -or $server.status -cne 'READY') { throw 'Check readiness.' }
@@ -160,6 +197,13 @@ try {
 Run the history tests from the repository root before using the server.
 
 ```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE) { throw 'Check history tests.' }
 ```
@@ -177,6 +221,11 @@ Use one new server per test. Run the following block from a fresh PowerShell 7 t
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$expectedSource = '3f9381e30c77a530a89c29d951c72e30a93363b3'
+$actualSource = git rev-parse --verify HEAD
+if ($LASTEXITCODE -or $actualSource -cne $expectedSource) { throw "Use the exact source $expectedSource in the primary checkout." }
+$changes = git status --porcelain
+if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout of the specified source.' }
 $project = Join-Path (Get-Location).Path 'WarhammerClient.uproject'
 $editor = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $run = Join-Path (Get-Location).Path ('.local/p6openingguide495-live-' + [guid]::NewGuid().ToString('N'))
@@ -236,9 +285,9 @@ Use Windows x64 and the same clean build as the automated checks. Allow up to 30
 
 Perform each case in a new game with a new host. Record the UTC time, package and source, anonymous observations and exit status. Keep all logs and captures private. Check HTTP 200 after each choice. Do not repeat an uncertain command. At each handoff check the privacy screen before Ready, then check that no previous receipt or private selection is visible.
 
-1. Choose Create a game. As A check the Action prompt suggests Fixed / Assassination and Bring It Down and warns that submitting locks in your choice. Verify all four options still work as selectable rows. Refresh and check the prompt remains. Choose the suggested pair in V1 and Tactical in V2. Submit once.
-2. Verify the waiting view has no suggestion. Hand off to B. Check the same prompt and four options. The text must give no clue which option A took. Choose the suggested pair in V1 and Fixed / Bring It Down and Cleanse in V2. Submit once. Refresh. B cannot make a reserve decision.
+1. Choose Create a game. As A check the Action prompt suggests Fixed / Assassination and Bring It Down and warns that submitting locks in your choice. Inspect all four enabled options without clicking alternatives. Each choice submits immediately. Refresh and check the prompt remains. Click the suggested pair once in V1 or Tactical once in V2.
+2. Verify the waiting view has no suggestion. Hand off to B. Check the same prompt and four options. The text must give no clue which option A took. Click the suggested pair once in V1 or Fixed / Bring It Down and Cleanse once in V2. Refresh. B cannot make a reserve decision.
 3. Hand off to A. Check that the prompt advises reserving the vehicle first and skipping Declare Deep Strike. A still has completion, Deep Strike and Strategic Reserves in the order issued by Core. Check the displayed 0 of 1,000 points and the contributions of 0 and 300. Refresh, pass to B, verify no reserve choices or guidance, then return to A.
-4. **V1** submit Declare Strategic Reserves once. Check 300 points declared, only completion and Deep Strike still available and the new advice to complete, then hand off. Refresh and check the advice again. Pass to B, verify privacy and return to A. Submit Complete Reserve Declarations once. Pass to B. Verify B can select five Scouts for deployment. Leave the offer unanswered.
+4. **V1** submit Declare Strategic Reserves once. Check 300 points declared, only completion and Deep Strike still available and the advice to complete before handing off. While still A, refresh and check the advice again. Pass to B, verify privacy and return to A. Submit Complete Reserve Declarations once. Pass to B. Inspect B’s enabled deployment choice for the five Scouts without clicking it. Leave the offer unanswered.
 5. **V2** submit Complete Reserve Declarations directly at zero points. Verify the read-only deployment with 14 unplaced models. Hand off to B. Check deployment stays read-only.
 6. In both cases refresh as B, return to A and refresh. Verify neither mission nor reserve suggestions remain and no placement was submitted. Close with Alt+F4. In terminal 1 press Enter. Check the Attach probe, normal server shutdown and no forced termination. Expect five POSTs including creation in V1, four in V2.
