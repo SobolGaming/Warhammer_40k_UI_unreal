@@ -141,7 +141,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
         Assert-True ($probe.HostCalls -eq 1 -and $probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 1) 'Opt-in Editor lifecycle changed'
     }
 
-    foreach ($version in @('49.4.1', '49.5', '49.5.1')) {
+    foreach ($version in @('49.4.1', '49.5', '49.5.1', '49.6.0')) {
         $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreVersion = $version } @{} $version
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Unsupported player profile reached a helper or client'
     }

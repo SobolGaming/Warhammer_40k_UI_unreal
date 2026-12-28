@@ -42,7 +42,7 @@ class ManualClientTests(unittest.TestCase):
         self.assertNotEqual(launcher.CORE_PROFILES["44.3.33"][1], launcher.CORE_BUILD)
 
     def test_unsupported_profile_is_rejected_before_runtime_checks(self):
-        for version in ("49.4.1", "49.5", "49.5.1"):
+        for version in ("49.4.1", "49.5", "49.5.1", "49.6.0"):
             with (
                 self.subTest(version=version),
                 patch.object(launcher, "packaged_path") as packaged,
