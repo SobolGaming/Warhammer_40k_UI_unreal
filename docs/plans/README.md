@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-ATTACHED-BINDING495** covers [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](../development/p5-attached-binding-495.md).
+**P5-ATTACHED-BINDING495** in [PR #260](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/260) covers [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](../development/p5-attached-binding-495.md). [2850 automated checks](evidence/2026-12-28-p5attachedbinding495-native.json) passed.
 
 **P5-ATTACHED-WARP495** in [PR #259](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/259) covers [Decline Warp Surge after Normal Shooting on Core 49.5.0](../development/p5-attached-warp-495.md). [2837 automated checks](evidence/2026-12-28-p5attachedwarp495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedwarp495-visible.json) passed.
 
