@@ -2158,6 +2158,7 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3125,6 +3126,17 @@ public:
             View.AttachedNormal->OptionId.Equals(TEXT("normal"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
     }
 
+    bool HasCurrentAttachedWarp() const
+    {
+        const auto& View = State();
+        return View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge &&
+            View.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedWarp && View.AttachedWarp->ProjectionVersion == View.ProjectionVersion &&
+            !View.AttachedWarp->WindowId.IsEmpty() &&
+            View.AttachedWarp->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -3137,7 +3149,31 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge)
+        {
+            if (!HasCurrentAttachedWarp()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedWarp> Delivery = State().AttachedWarp;
+            TSharedPtr<SButton> WarpButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(WarpButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedWarp && HasCurrentAttachedWarp() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedWarp(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Decline Warp Surge (0 CP)")))]];
+            ConsumeDoubleClicks(*WarpButton);
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType)
         {
             if (!HasCurrentAttachedNormal()) { return; }

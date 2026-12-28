@@ -1047,6 +1047,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedShootingUnit,
     AttachedShootingType,
     AttachedWarpSurge,
+    AttachedBindingShadow,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1220,6 +1221,13 @@ struct FLiveCoreAttachedDecline
     uint64 ProjectionVersion = 0;
 };
 
+// Only the free option is exposed, bound to this Charge delivery.
+struct FLiveCoreAttachedWarp
+{
+    FString WindowId, PassId;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreAttachedNormal
 {
     FString UnitId, OptionId;
@@ -1275,6 +1283,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedDraught> AttachedDraught;
     TSharedPtr<const FLiveCoreAttachedShooter> AttachedShooter;
     TSharedPtr<const FLiveCoreAttachedNormal> AttachedNormal;
+    TSharedPtr<const FLiveCoreAttachedWarp> AttachedWarp;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1671,6 +1680,7 @@ public:
     bool SubmitAttachedDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
     bool SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAttachedShooter>& Offer);
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
+    bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
@@ -1729,6 +1739,7 @@ private:
         FString AttachedDeclineWindow;
         FString AttachedShooterId;
         FString AttachedNormalId;
+        FString AttachedWarpId;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;
@@ -1833,6 +1844,7 @@ private:
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PendingAttached;
     TMap<FString, TSharedPtr<const LiveCoreAttached495::FCheckpoint>> AttachedViews;
     bool ConflictsWithOtherViewer(const LiveCoreAttached495::FCheckpoint& Incoming) const;
+    TSharedPtr<const LiveCoreAttached495::FCheckpoint> CurrentFreeShootingView() const;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;

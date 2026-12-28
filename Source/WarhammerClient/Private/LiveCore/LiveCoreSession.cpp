@@ -20938,6 +20938,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AttachedDraught.Reset();
     Candidate.AttachedShooter.Reset();
     Candidate.AttachedNormal.Reset();
+    Candidate.AttachedWarp.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
@@ -21163,6 +21164,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             Attached->DraughtOffer = Candidate.AttachedDraught;
             Attached->ShooterOffer = Candidate.AttachedShooter;
             Attached->NormalOffer = Candidate.AttachedNormal;
+            Attached->WarpOffer = Candidate.AttachedWarp;
+            if (Attached->Stage == LiveCoreAttached495::EStage::BindingShadow)
+            {
+                const auto Decision = Object(P, TEXT("pending_decision"));
+                const auto Context = Object(Object(Decision, TEXT("payload")), TEXT("stratagem_context"));
+                if (!String(Context, TEXT("timing_window_id"), Attached->BindingWindow))
+                { OutError = TEXT("Missing the verified Fight window."); return false; }
+            }
             if (Attached->Stage == LiveCoreAttached495::EStage::WarpSurge)
             {
                 const auto Decision = Object(P, TEXT("pending_decision"));
@@ -21212,6 +21221,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             }
             using EStage = LiveCoreAttached495::EStage;
             Candidate.DecisionPresentation =
+                Attached->Stage == EStage::BindingShadow ? ELiveCoreDecisionPresentation::AttachedBindingShadow :
                 Attached->Stage == EStage::WarpSurge ? ELiveCoreDecisionPresentation::AttachedWarpSurge :
                 Attached->Stage == EStage::ShootingType ? ELiveCoreDecisionPresentation::AttachedShootingType :
                 Attached->Stage == EStage::ShootingUnit ? ELiveCoreDecisionPresentation::AttachedShootingUnit :
@@ -22133,6 +22143,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.AttachedDraught.Reset();
     State.AttachedShooter.Reset();
     State.AttachedNormal.Reset();
+    State.AttachedWarp.Reset();
     State.SecondaryOffer.Reset();
     State.ReserveOffer.Reset();
     State.ScoutUnitOffer.Reset();
@@ -22207,6 +22218,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow ||
         State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit || State.AttachedDeployment ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
@@ -22330,7 +22342,8 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
             if (!LiveCoreAttached495::ReadMetadata(Metadata, ExpectedViewerPlayerId, NextPlacement)) { return false; }
             // The previous command distinguishes two use_stratagem requests.
             // The projection must still prove the phase, actor and every option.
-            if (Parsed.bAccepted && Attached->Stage == EStage::ShootingType &&
+            if (((Parsed.bAccepted && Attached->Stage == EStage::ShootingType) ||
+                (!Parsed.bAccepted && Attached->Stage == EStage::WarpSurge)) &&
                 NextPlacement.Stage == EStage::ShootingWindow)
             { NextPlacement.Stage = EStage::WarpSurge; }
             return true;
@@ -22338,7 +22351,11 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto Range = Object(Parsed.Json, TEXT("event_range"));
         const bool bExpectedCatalog = Attached
             ? (Profile == ECoreProfile::Core495 && !bAdministrator && !Scout && !Ingress && !bHitDecline &&
-                Attached->Stage != EStage::WarpSurge &&
+                Attached->Stage != EStage::BindingShadow &&
+                (Attached->Stage != EStage::WarpSurge ||
+                    (Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass && Attached->WarpOffer &&
+                    Exact(Attached->WarpOffer->PassId, TEXT("decline_stratagem_window")) &&
+                    !Attached->WarpWindow.IsEmpty() && Exact(Attached->WarpOffer->WindowId, Attached->WarpWindow))) &&
                 (Attached->Stage != EStage::ShootingType ||
                     (Attached->DraughtChoice == ELiveCoreDraughtChoice::Pass && Attached->NormalOffer &&
                     Exact(Attached->NormalOffer->OptionId, TEXT("normal")))) &&
@@ -23444,6 +23461,7 @@ bool FLiveCoreSession::CanBeginPlayerHandoff() const
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingWindow &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingType &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedWarpSurge &&
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedBindingShadow &&
         State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingUnit &&
         !(State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
             State.Deployment && State.Deployment->IsAttachedDeployment())) { return false; }
@@ -23553,12 +23571,12 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
         const auto Known = [&](const FString& Alias)
         {
             return !Alias.IsEmpty() && (Exact(Alias, Other.RequestId) || Exact(Alias, Other.Cursor) ||
-                Exact(Alias, Other.DraughtWindow) || Exact(Alias, Other.WarpWindow) ||
+                Exact(Alias, Other.DraughtWindow) || Exact(Alias, Other.WarpWindow) || Exact(Alias, Other.BindingWindow) ||
                 Exact(Alias, Other.SelectionResult) || Exact(Alias, Other.DraughtResult) || Exact(Alias, Other.ShooterResult) ||
                 Other.PriorRequests.Contains(Alias) || Other.PriorCursors.Contains(Alias) || Other.TimingAliases.Contains(Alias));
         };
         if (Known(Incoming.RequestId) || Known(Incoming.Cursor) ||
-            Known(Incoming.DraughtWindow) || Known(Incoming.WarpWindow) ||
+            Known(Incoming.DraughtWindow) || Known(Incoming.WarpWindow) || Known(Incoming.BindingWindow) ||
             Known(Incoming.SelectionResult) || Known(Incoming.DraughtResult) || Known(Incoming.ShooterResult)) { return true; }
         for (const auto& Alias : Incoming.PriorRequests) { if (Known(Alias)) { return true; } }
         for (const auto& Alias : Incoming.PriorCursors) { if (Known(Alias)) { return true; } }
@@ -23611,7 +23629,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             Fresh.First = AttachedReceipt->First;
             if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingUnit ||
                 Fresh.Stage == LiveCoreAttached495::EStage::ShootingType ||
-                Fresh.Stage == LiveCoreAttached495::EStage::WarpSurge)
+                Fresh.Stage == LiveCoreAttached495::EStage::WarpSurge || Fresh.Stage == LiveCoreAttached495::EStage::BindingShadow)
             {
                 const auto Own = AttachedViews.FindRef(ExpectedViewerPlayerId);
                 if (!Own || Own->DraughtRequest.IsEmpty() || Own->DraughtWindow.IsEmpty() ||
@@ -23623,12 +23641,13 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 Fresh.DraughtEffectDigest = Own->DraughtEffectDigest;
                 Fresh.DraughtResult = Own->DraughtResult;
                 if (Fresh.Stage == LiveCoreAttached495::EStage::ShootingType ||
-                    Fresh.Stage == LiveCoreAttached495::EStage::WarpSurge)
+                    Fresh.Stage == LiveCoreAttached495::EStage::WarpSurge || Fresh.Stage == LiveCoreAttached495::EStage::BindingShadow)
                 {
                     Fresh.ShooterRequest = Own->Stage == LiveCoreAttached495::EStage::ShootingUnit ?
                         Own->RequestId : Own->ShooterRequest;
                     Fresh.ShooterResult = Own->ShooterResult;
                     Fresh.WarpWindow = Own->WarpWindow;
+                    Fresh.BindingWindow = Own->BindingWindow;
                 }
             }
             if (Exact(ExpectedViewerPlayerId, AttachedReceipt->Viewer) &&
@@ -24175,7 +24194,13 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge)
     {
         return FLiveCoreActionPrompt{TEXT("Warp Surge"),
-            TEXT("Shooting ended without attacks. Player A can decline or target the Bodyguards or Leader in Charge. This offer is read-only.")};
+            AttachedWarp ? TEXT("Shooting ended without attacks. Decline for free. Paid targets are read-only (Bodyguards or Leader).") :
+                TEXT("Shooting ended without attacks. Waiting for Player A to decline. Paid targets are the Bodyguards or Leader.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow)
+    {
+        return FLiveCoreActionPrompt{TEXT("Binding Shadow"),
+            TEXT("Player A declined Warp Surge for free. Player B can target Be'lakor at the end of Fight. This offer is read-only.")};
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment)
     {
@@ -25368,37 +25393,49 @@ bool FLiveCoreSession::SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAtt
     return true;
 }
 
-bool FLiveCoreSession::SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer)
+// Both commands require the active player's own free Draught path. The
+// next command still has to match the particular offer and phase below.
+TSharedPtr<const LiveCoreAttached495::FCheckpoint> FLiveCoreSession::CurrentFreeShootingView() const
 {
     check(IsInGameThread());
-    using EStage = LiveCoreAttached495::EStage;
     if (!bAttachedSession || !bPlayerMode || Profile != LiveCoreProtocol::ECoreProfile::Core495 ||
         !CanBeginPlayerHandoff() || bCompletedSession || State.bCanReconcile || PendingAttached ||
-        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingType ||
         !Exact(ExpectedViewerPlayerId, TEXT("player-a")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
-        !AttachedReceipt || !AttachedReceipt->Expected || AttachedReceipt->Stage != EStage::ShootingType ||
-        !Exact(AttachedReceipt->Viewer, ExpectedViewerPlayerId) || !Offer || Offer != State.AttachedNormal ||
-        Offer->ProjectionVersion != State.ProjectionVersion || !Exact(State.Phase, TEXT("battle / shooting")) ||
-        !Exact(State.RequestType, TEXT("select_shooting_type")) || !State.PublicPoints ||
-        State.PublicPoints->CommandB != 2 || State.SessionRevision != State.ProjectionRevision ||
-        State.SessionRevision >= E01::MaximumExactRevision)
-    { return false; }
+        !AttachedReceipt || !AttachedReceipt->Expected || !Exact(AttachedReceipt->Viewer, ExpectedViewerPlayerId) ||
+        !State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 2 ||
+        State.SessionRevision != State.ProjectionRevision || State.SessionRevision >= E01::MaximumExactRevision)
+    { return nullptr; }
 
     const auto Own = AttachedViews.FindRef(ExpectedViewerPlayerId);
-    if (!Own || Own->Stage != EStage::ShootingType || Own->NormalOffer != Offer ||
+    if (!Own || Own->Stage != AttachedReceipt->Stage ||
         Own->First != AttachedReceipt->First || Own->Expected != AttachedReceipt->Expected ||
         Own->Revision != State.SessionRevision || Own->Revision != AttachedReceipt->Revision ||
         !Exact(Own->Viewer, ExpectedViewerPlayerId) || !Exact(Own->SessionId, State.SessionId) ||
         !Exact(Own->GameId, VerifiedGameId) || !Exact(Own->RequestId, State.RequestId) ||
         !Exact(Own->RequestId, AttachedReceipt->RequestId) || !Exact(Own->Cursor, AttachedReceipt->Cursor) ||
         !Exact(Own->ProjectionHash, AttachedReceipt->ProjectionHash) || ConflictsWithOtherViewer(*Own) ||
-        !Exact(Offer->UnitId, Own->Expected->Offer.UnitId) || Own->DraughtChoice != AttachedReceipt->DraughtChoice ||
-        Own->DraughtChoice != ELiveCoreDraughtChoice::Pass || !Own->DraughtResult.IsEmpty() ||
-        !Own->PriorRequests.Contains(Own->DraughtRequest) || Own->DraughtWindow.IsEmpty() ||
-        Own->DraughtEffectDigest.IsEmpty() || State.PublicPoints->CommandA != 1 ||
-        !Exact(Offer->OptionId, TEXT("normal")) || Own->ShooterResult.IsEmpty() ||
-        !Own->PriorRequests.Contains(Own->ShooterRequest) ||
+        Own->DraughtChoice != AttachedReceipt->DraughtChoice || Own->DraughtChoice != ELiveCoreDraughtChoice::Pass ||
+        !Own->DraughtResult.IsEmpty() || !Own->PriorRequests.Contains(Own->DraughtRequest) ||
+        Own->DraughtWindow.IsEmpty() || Own->DraughtEffectDigest.IsEmpty() ||
+        !Exact(Own->DraughtRequest, AttachedReceipt->DraughtRequest) ||
+        !Exact(Own->DraughtWindow, AttachedReceipt->DraughtWindow) ||
+        !Exact(Own->DraughtEffectDigest, AttachedReceipt->DraughtEffectDigest) ||
+        Own->ShooterResult.IsEmpty() || !Own->PriorRequests.Contains(Own->ShooterRequest) ||
         !Exact(Own->ShooterRequest, AttachedReceipt->ShooterRequest))
+    { return nullptr; }
+    return Own;
+}
+
+bool FLiveCoreSession::SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer)
+{
+    using EStage = LiveCoreAttached495::EStage;
+    const auto Own = CurrentFreeShootingView();
+    if (!Own || Own->Stage != EStage::ShootingType ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedShootingType ||
+        !Exact(State.Phase, TEXT("battle / shooting")) || !Exact(State.RequestType, TEXT("select_shooting_type")) ||
+        !Offer || Own->NormalOffer != Offer || Offer != State.AttachedNormal ||
+        Offer->ProjectionVersion != State.ProjectionVersion || !Exact(Offer->UnitId, Own->Expected->Offer.UnitId) ||
+        !Exact(Offer->OptionId, TEXT("normal")))
     { return false; }
 
     FPendingCommand Command;
@@ -25408,6 +25445,31 @@ bool FLiveCoreSession::SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAtta
     Command.ExpectedRevision = State.SessionRevision;
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision,
         State.RequestId, Offer->OptionId);
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
+bool FLiveCoreSession::SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer)
+{
+    using EStage = LiveCoreAttached495::EStage;
+    const auto Own = CurrentFreeShootingView();
+    if (!Own || Own->Stage != EStage::WarpSurge ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedWarpSurge ||
+        !Exact(State.Phase, TEXT("battle / charge")) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+        !Offer || Own->WarpOffer != Offer || Offer != State.AttachedWarp ||
+        Offer->ProjectionVersion != State.ProjectionVersion || !Exact(Offer->PassId, TEXT("decline_stratagem_window")) ||
+        Offer->WindowId.IsEmpty() || !Exact(Offer->WindowId, Own->WarpWindow) || Exact(Own->WarpWindow, Own->DraughtWindow) ||
+        Own->TimingAliases.FindRef(Own->WarpWindow) != EStage::WarpSurge ||
+        !Exact(Own->ShooterResult, AttachedReceipt->ShooterResult))
+    { return false; }
+
+    FPendingCommand Command;
+    Command.AttachedWarpId = Offer->PassId;
+    Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.Operation = TEXT("submit_finite_decision");
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision,
+        State.RequestId, Offer->PassId);
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
@@ -26436,10 +26498,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     const bool bDraught = Retained.DraughtChoice != ELiveCoreDraughtChoice::None;
     const bool bShooter = !Retained.AttachedShooterId.IsEmpty();
     const bool bAttachedNormal = !Retained.AttachedNormalId.IsEmpty();
-    if (Retained.Attached || bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal)
+    const bool bAttachedWarp = !Retained.AttachedWarpId.IsEmpty();
+    if (Retained.Attached || bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal || bAttachedWarp)
     {
         using EStage = LiveCoreAttached495::EStage;
-        const auto Stage = bAttachedNormal ? EStage::ShootingType : bShooter ? EStage::ShootingUnit : bDraught ? EStage::ShootingWindow :
+        const auto Stage = bAttachedWarp ? EStage::WarpSurge : bAttachedNormal ? EStage::ShootingType :
+            bShooter ? EStage::ShootingUnit : bDraught ? EStage::ShootingWindow :
             bAttachedDecline ? EStage::Overwatch : bHold ? EStage::Action :
             bUnitSelection ? EStage::Movement : bForm ? EStage::Form : bOrder ? EStage::Order : EStage::Deployment;
         const auto Previous = AttachedViews.FindRef(Retained.ViewerPlayerId);
@@ -26454,10 +26518,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 (Retained.DraughtChoice != ELiveCoreDraughtChoice::Use && Retained.DraughtChoice != ELiveCoreDraughtChoice::Pass))) ||
             (bShooter && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught ||
                 !Previous->ShooterOffer || !Exact(Previous->ShooterOffer->UnitId, Retained.AttachedShooterId))) ||
+            (bAttachedWarp && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter ||
+                bAttachedNormal || !Previous->WarpOffer || !Exact(Previous->WarpOffer->PassId, Retained.AttachedWarpId) ||
+                !Exact(Previous->WarpOffer->WindowId, Previous->WarpWindow))) ||
             (bAttachedNormal && (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter ||
                 Previous->DraughtChoice != ELiveCoreDraughtChoice::Pass || !Previous->NormalOffer ||
                 !Exact(Previous->NormalOffer->OptionId, Retained.AttachedNormalId))) ||
-            AttachedReceipt.IsValid() != (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal) ||
+            AttachedReceipt.IsValid() != (bOrder || bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal || bAttachedWarp) ||
             (AttachedReceipt && (Retained.Attached || AttachedReceipt->Stage != Stage ||
                 !Previous->Expected || Previous->Expected != AttachedReceipt->Expected)) ||
             (bOrder && !Previous->Order) || (bForm && (!Previous->FormOffer ||
@@ -26605,6 +26672,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         State.bUnknown = false;
         State.bCanReconcile = false;
         State.Status = bAdministrator ? TEXT("Core rejected the start command.") :
+            bAttachedWarp ? TEXT("Core rejected the Warp Surge decline. This preview cannot continue.") :
             bAttachedNormal ? TEXT("Core rejected Normal Shooting. This preview cannot continue.") :
             bShooter ? TEXT("Core rejected the attached shooter selection. This preview cannot continue.") :
             bDraught ? TEXT("Core rejected the Draught of Terror decision. This preview cannot continue.") :
@@ -26852,9 +26920,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Keep the immutable receipt even if the first GET fails. Only a
         // matching metadata + projection refresh may subsequently publish it.
         PlacementResult->Expected = AttachedReceipt ? AttachedReceipt->Expected : Retained.Attached;
-        PlacementResult->First = (bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal) ?
+        PlacementResult->First = (bForm || bUnitSelection || bHold || bAttachedDecline || bDraught || bShooter || bAttachedNormal || bAttachedWarp) ?
             AttachedReceipt->First : Retained.FirstEffect;
-        if (bDraught || bShooter || bAttachedNormal)
+        if (bDraught || bShooter || bAttachedNormal || bAttachedWarp)
         {
             const auto Own = AttachedViews.FindRef(Retained.ViewerPlayerId);
             if (bShooter)
@@ -26862,7 +26930,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 PlacementResult->ShooterRequest = Own->RequestId;
                 PlacementResult->DraughtResult = Own->DraughtResult;
             }
-            if (bAttachedNormal)
+            if (bAttachedWarp) { PlacementResult->WarpWindow = Own->WarpWindow; }
+            if (bAttachedNormal || bAttachedWarp)
             {
                 PlacementResult->ShooterRequest = Own->ShooterRequest;
                 PlacementResult->ShooterResult = Own->ShooterResult;
