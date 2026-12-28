@@ -555,7 +555,10 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& Out, FString& Error)
 }
 bool StandardCatalog495(const TSharedPtr<FJsonObject>& O)
 {
-    return IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
+    // A relabeled December source cannot enter the ordinary session path
+    // and commit its identity before we have verified a projection.
+    return !IsString(O, TEXT("source_hash"), LiveCoreAttached495::CatalogSourceHash) &&
+        IsString(O, TEXT("catalog_id"), TEXT("phase9a-canonical")) &&
         IsString(O, TEXT("source_package_id"), TEXT("data-package:core-v2:phase9a-canonical:0.1.0"));
 }
 bool Build495(const TSharedPtr<FJsonObject>& O)
@@ -20912,7 +20915,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.AttachedDeployment.Reset();
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
-    Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
+    Candidate.Terrain.Reset(); Candidate.TerrainAreas.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
     Candidate.BattleFocus.Reset();
     Candidate.FuryReaction.Reset();
@@ -21097,11 +21100,34 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
                 !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
-            // Only the authoritative public board and public disclosures cross between players.
-            // Never compare view hashes, event counters, or request aliases across viewers.
+            // Only verified public disclosures must agree across viewers. Keep
+            // aliases out of the digest, including the sequencing window.
             const auto Public = MakeShared<FJsonObject>();
             Public->SetObjectField(TEXT("board"), Authoritative);
-            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices") })
+            if (Attached->bPlaced)
+            {
+                const auto Payload = Object(Object(P, TEXT("pending_decision")), TEXT("payload"));
+                const auto Window = Object(Object(Payload, TEXT("sequencing_conflict")), TEXT("timing_window"));
+                if (!String(Window, TEXT("window_id"), Attached->WindowId))
+                { OutError = TEXT("Missing sequencing window for the attached placement."); return false; }
+                Public->SetField(TEXT("participants"), Field(Payload, TEXT("participants")));
+            }
+            else
+            {
+                const auto Proposal = Object(P, TEXT("pending_proposal"));
+                if (!String(Proposal, TEXT("source_decision_request_id"), Attached->SelectionRequest) ||
+                    !String(Proposal, TEXT("source_decision_result_id"), Attached->SelectionResult))
+                { OutError = TEXT("Missing source aliases for the attached placement."); return false; }
+                for (const TCHAR* Key : { TEXT("unit_instance_id"), TEXT("component_unit_instance_ids"), TEXT("model_instance_ids") })
+                {
+                    Public->SetField(Key, Field(Proposal, Key));
+                }
+            }
+            if (!Attached->DistinctAliases())
+            { OutError = TEXT("The attached deployment reused a player alias."); return false; }
+            for (const TCHAR* Key : { TEXT("mission_setup"), TEXT("battlefield_state"), TEXT("unit_display_by_id"),
+                TEXT("model_display_by_id"), TEXT("public_army_rosters"), TEXT("public_secondary_mission_choices"),
+                TEXT("public_secondary_mission_card_states"), TEXT("public_command_point_ledgers"), TEXT("public_victory_point_ledgers") })
             {
                 if (!Field(P, Key)) { OutError = TEXT("Missing attached deployment disclosure."); return false; }
                 Public->SetField(Key, Field(P, Key));
@@ -22083,11 +22109,18 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
 
 void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
-    if (State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
-        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced || State.AttachedDeployment ||
+    const bool bAttached = State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDeployment ||
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced || State.AttachedDeployment;
+    if (bAttached)
+    {
+        State.Terrain.Reset();
+        State.Objectives.Reset();
+    }
+    if (bAttached ||
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
+        State.TerrainAreas.Reset();
         State.bOpeningDeployment = false;
     }
     InvalidateDecisionPresentation(State);
@@ -22229,7 +22262,14 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
         if (Attached)
         {
-            *Attached = MoveTemp(NextPlacement);
+            // A bound rejection retains the original deployment checkpoint.
+            if (Parsed.bAccepted)
+            {
+                NextPlacement.RememberPlacement(*Attached);
+                if (!NextPlacement.DistinctAliases())
+                { OutError = TEXT("The placement result reused a player alias."); return false; }
+                *Attached = MoveTemp(NextPlacement);
+            }
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
         if (!bAdministrator && HttpStatus == 200 && Candidate.bAccepted && Candidate.bCommitted)
@@ -23386,6 +23426,14 @@ void FLiveCoreSession::FetchPlayerMetadata(const FString& SessionId)
             if (const auto Self = Weak.Pin()) { Self->HandleExistingReply(Status, Text, SessionId); }
         });
 }
+bool FLiveCoreSession::ReusesAttachedAlias(const LiveCoreAttached495::FCheckpoint& Incoming) const
+{
+    for (const auto& Pair : AttachedViews)
+    {
+        if (!Exact(Pair.Key, Incoming.Viewer) && !Incoming.DistinctAliases(Pair.Value.Get())) { return true; }
+    }
+    return false;
+}
 void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId)
 {
     check(IsInGameThread()); State.LastHttpStatus = Status;
@@ -23425,6 +23473,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
+            if (Fresh.bPlaced && Exact(Pair.Key, ExpectedViewerPlayerId)) { Fresh.RememberPlacement(Previous); }
             if (Fresh.bPlaced && !Previous.bPlaced)
             {
                 if (Exact(Pair.Key, ExpectedViewerPlayerId) &&
@@ -23462,6 +23511,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         PublishProjection(MoveTemp(Waiting->Candidate));
         return;
     }
+    // Initial attached metadata can name the GET but cannot establish a
+    // game, player or revision until the matching projection also validates.
+    const bool bOpeningAttached = Metadata.Attached && !State.bHasSession && !State.bHandoffPending;
     if (State.bHandoffPending)
     {
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
@@ -23663,9 +23715,12 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 }
             }
         }
-        HandoffMinimumRevision = Metadata.Revision;
+        // The attached reader binds the candidate to this read's metadata.
+        // Keep that provisional revision in PendingAttached only. A rejected
+        // first read must not raise the floor for the next Ready attempt.
+        if (!Metadata.Attached) { HandoffMinimumRevision = Metadata.Revision; }
     }
-    else
+    else if (!bOpeningAttached)
     {
         if (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision))
         { Fail(TEXT("Player metadata changed the session or regressed this viewer's revision.")); return; }
@@ -23674,13 +23729,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     }
     PendingFinalResult = MoveTemp(Metadata.FinalResult);
     bCompletedSession = PendingFinalResult.IsSet();
-    VerifiedGameId = Metadata.GameId;
-    // Do not pin an alias from metadata until the projection confirms it.
-    // A failed first handoff must leave Ready free to retry with a valid pair.
-    bAttachedSession = Metadata.Attached.IsValid();
+    if (!bOpeningAttached) { VerifiedGameId = Metadata.GameId; }
     PendingAttached = MoveTemp(Metadata.Attached);
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { AcceptedScout = MoveTemp(Metadata.FirstBattle); }
-    State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
+    State.Status = bOpeningAttached ? TEXT("Checking the attached deployment for this player…") :
+        TEXT("Existing session verified. Reading the expected player's current projection…");
     // The projection attempt has no HTTP status of its own yet.
     State.LastHttpStatus = 0;
     // An active view can advance. A final view must match its exact checkpoint.
@@ -25979,6 +26032,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Charge Move decline receipt has a different game or lacks a committed visible advance.")), false);
         return;
     }
+    if (PlacementResult && ReusesAttachedAlias(*PlacementResult))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("The placement result reused another player's private alias.")), false);
+        return;
+    }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && !Outcome.bAccepted && !bRecordedRetry)
@@ -26242,7 +26301,9 @@ void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> H
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495) { State.MissionSummary.Reset(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    Request(TEXT("GET"), TEXT("/sessions/") + (State.bHandoffPending ? HandoffSessionId : State.SessionId) + TEXT("/projection"), ECredential::Player, FString(), false,
+    const FString& ReadSession = State.bHandoffPending ? HandoffSessionId :
+        (PendingAttached && !State.bHasSession ? PendingAttached->SessionId : State.SessionId);
+    Request(TEXT("GET"), TEXT("/sessions/") + ReadSession + TEXT("/projection"), ECredential::Player, FString(), false,
         [Weak, History = MoveTemp(History)](int32 Status, const FString& Text) mutable
         {
             if (const auto Self = Weak.Pin()) { Self->HandleProjectionReply(Status, Text, MoveTemp(History)); }
@@ -26266,7 +26327,16 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bHandoff)
     {
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
-        Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
+        Candidate.SessionRevision = PendingAttached ? PendingAttached->Revision : HandoffMinimumRevision;
+        Candidate.bHasSession = true;
+    }
+    const bool bOpeningAttached = PendingAttached && !bHandoff && !State.bHasSession;
+    if (bOpeningAttached)
+    {
+        Candidate.SessionId = PendingAttached->SessionId;
+        Candidate.SessionRevision = PendingAttached->Revision;
+        Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
+        Candidate.bHasSession = true;
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     // Stage handoffs, rifle observations and arrivals until both the revealed
@@ -26281,8 +26351,14 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     { CheckedScout = MakeShared<FLiveCoreScoutCheckpoint>(*AcceptedScout); }
     if (bAttachedSession && !PendingAttached)
     { Fail(TEXT("Missing attached deployment checkpoint for this player.")); return; }
-    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
+    const FString& ReadGame = bOpeningAttached ? PendingAttached->GameId : VerifiedGameId;
+    bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, ReadGame,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get());
+    if (bVerified && PendingAttached && ReusesAttachedAlias(*PendingAttached))
+    {
+        Error = TEXT("The attached placement reused another player's private alias.");
+        bVerified = false;
+    }
     // A handoff drops the previous viewer's command. Keep both revealed
     // choices consistent across independent authenticated deliveries.
     if (bVerified && !VerifiedOpeningChoices.IsEmpty() &&
@@ -26522,6 +26598,11 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     if (PendingAttached)
     {
+        if (!bAttachedSession)
+        {
+            VerifiedGameId = PendingAttached->GameId;
+            bAttachedSession = true;
+        }
         AttachedViews.Add(ExpectedViewerPlayerId, PendingAttached);
         PendingAttached.Reset();
     }

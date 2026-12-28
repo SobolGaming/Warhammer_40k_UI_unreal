@@ -66,6 +66,7 @@ namespace
 using Warhammer::LiveCore::CmPerInch;
 using Warhammer::LiveCore::DisplayPoint;
 constexpr double CameraHelpHeight = Warhammer::LiveCore::HudHelpHeight;
+const FLinearColor ObjectiveGold(0.95f, 0.68f, 0.12f);
 
 // The verified attached formation has one oval Leader and circular Bodyguards.
 FString AttachedBaseLabel(const TOptional<FLiveCoreEllipse>& Ellipse, double RadiusInches)
@@ -101,6 +102,7 @@ struct FLiveCoreScene
     TArray<TWeakObjectPtr<AActor>> BoardActors;
     // Kept outside the camera fit and the model/preview collections.
     AActor* DrawBoardStrips(const TArray<FTransform>& Strips, const FLinearColor& Colour);
+    void DrawTerrainAreas(const FLiveCoreState& State, const FVector2D& Centre);
     TWeakObjectPtr<AActor> ZoneAActor;
     TWeakObjectPtr<AActor> ZoneBActor;
     bool bZonesUnavailable = false;
@@ -4666,6 +4668,45 @@ AActor* FLiveCoreScene::DrawBoardStrips(const TArray<FTransform>& Strips, const 
     return Actor;
 }
 
+void FLiveCoreScene::DrawTerrainAreas(const FLiveCoreState& State, const FVector2D& Centre)
+{
+    TArray<FTransform> LayoutEdges, ObjectiveEdges;
+    for (const auto& Area : State.TerrainAreas)
+    {
+        // The projected vertices already include placement and rotation. Keep each physical ring intact.
+        const auto& Ring = Area.PolygonInches;
+        const bool bObjective = !Area.ObjectiveId.IsEmpty();
+        auto& Edges = bObjective ? ObjectiveEdges : LayoutEdges;
+        // Separate the two layers above the grid and zones, below markers and raised features.
+        const double HeightCm = bObjective ? 0.11 : 0.08;
+        const double WidthCm = bObjective ? 0.60 : 0.45;
+        for (int32 Index = 0; Index < Ring.Num(); ++Index)
+        {
+            const FVector From = DisplayPoint(FVector(Ring[Index], 0), Centre);
+            const FVector To = DisplayPoint(FVector(Ring[(Index + 1) % Ring.Num()], 0), Centre);
+            const FVector Delta = To - From;
+            Edges.Emplace(Delta.ToOrientationQuat(), (From + To) * 0.5 + FVector(0, 0, HeightCm),
+                FVector(Delta.Size(), WidthCm, 0.02) / 100.0);
+        }
+    }
+    const auto DrawEdges = [this](const TArray<FTransform>& Edges, const FLinearColor& Colour)
+    {
+        if (Edges.IsEmpty()) { return; }
+        if (AActor* Batch = DrawBoardStrips(Edges, Colour))
+        {
+            BoardActors.Add(Batch);
+            return;
+        }
+        // Preserve the footprints even if the packaged material cannot draw instances.
+        for (const auto& Edge : Edges)
+        {
+            Mesh(Cube.Get(), Edge.GetLocation(), Edge.GetScale3D(), Edge.Rotator(), Colour);
+        }
+    };
+    DrawEdges(LayoutEdges, FLinearColor(0.18f, 0.50f, 0.40f));
+    DrawEdges(ObjectiveEdges, ObjectiveGold);
+}
+
 bool FLiveCoreScene::CanDrawZones() const
 {
     return Session && SceneError.IsEmpty() && Warhammer::LiveCore::CanShowDeploymentZones(
@@ -4799,7 +4840,7 @@ void FLiveCoreScene::RebuildBoard()
     {
         constexpr double Height = Warhammer::LiveCore::ObjectiveHeightCm;
         ObjectiveTokens.Add(Disc(DisplayPoint(Objective.PositionInches, Centre) + FVector(0, 0, Height * 0.5),
-            Objective.RadiusInches, Height, FLinearColor(0.95f, 0.68f, 0.12f)));
+            Objective.RadiusInches, Height, ObjectiveGold));
     }
     TArray<FTransform> Stripes;
     for (int32 Index = 0; Index < State.Models.Num(); ++Index)
@@ -4832,6 +4873,7 @@ void FLiveCoreScene::RebuildBoard()
         FVector(Size.X * CmPerInch * 0.5, Size.Y * CmPerInch * 0.5, 2));
     for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { DisplayBounds += Actor->GetComponentsBoundingBox(true); } }
     CameraNavigation.SetBounds(DisplayBounds);
+    DrawTerrainAreas(State, Centre);
     UpdateCamera();
     RenderedSession = State.SessionId;
     RenderedViewer = State.ViewerPlayerId;
