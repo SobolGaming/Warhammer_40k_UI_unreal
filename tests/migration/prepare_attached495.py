@@ -1179,7 +1179,14 @@ def recorded_normal(view, issued, shooting, history, alias):
     turn = dict(game_id=view["game_id"], active_player_id=A, battle_round=1)
     complete = dict(turn, phase="shooting", phase_body_status="shooting_phase_complete", skipped_unit_ids=[])
     require(digest(take("shooting_phase_completed")) == digest(complete), "wrong attached Shooting completion")
-    p4.end_control(take, alias, view["game_id"], "shooting")
+    # Core's phase-start proximity snapshot uses PHASE_END timing for
+    # the current phase. Its viewer-local control ID was registered when
+    # Shooting opened and must be referenced again at the same phase end.
+    def same_control(value, kind):
+        require(kind == "record" and value == shooting["source_objective_control_record"]["record_id"],
+                "wrong Shooting control reference")
+
+    p4.end_control(take, same_control, view["game_id"], "shooting")
     end = p4.open_window(take, alias, turn, "end_phase", "shooting")
     transition = dict(turn, completed_phase="shooting", next_phase="charge", phase_body_status="shooting_phase_complete")
     require(digest(take("timing_window_resolved")) == digest(end)

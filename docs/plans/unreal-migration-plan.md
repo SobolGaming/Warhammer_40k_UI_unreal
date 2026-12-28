@@ -23,6 +23,8 @@ On 2026-12-27 UTC, three fresh games on Core `5429e04` returned HTTP 409 with `s
 
 ### Verification
 
+Both free paths reached Charge on `520edb6`, but their history checks failed with `reused player alias`. The [phase-start snapshot](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/battle_round_flow.py#L693-L714) and Shooting boundary use the same [objective-control ID](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/objective_control.py#L1056-L1059) within each player's history. The corrected verifier requires that specific match and rejects a different ID, reuse across phases and sharing between players. The earlier failures do not count toward acceptance.
+
 Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-normal-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
 
 - [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths in live games and the existing paid selection stop plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.

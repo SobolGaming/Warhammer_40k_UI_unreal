@@ -795,7 +795,10 @@ def normal_frame(viewer, before, commander, form, *, paid=False):
                       type_request_id=issued["request_id"], type_result_id=result["result_id"],
                       out_of_phase=False, firing_deck_embarked_unit_instance_ids=[])
     closed = dict(shooting, phase_body_status="shooting_phase_complete", skipped_unit_ids=[])
-    control = dict(game_id=FIXTURE.game, battle_round=1, phase="shooting", record_ids=[f"view-record-{ref + 1:064x}"],
+    opening = next(e["payload"] for e in reversed(delta["events"])
+                   if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+    control = dict(game_id=FIXTURE.game, battle_round=1, phase="shooting",
+                   record_ids=[opening["source_objective_control_record"]["record_id"]],
                    source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")
 
     def window(phase, edge, number, order):
@@ -2673,6 +2676,17 @@ class Attached495(unittest.TestCase):
                         (source, "battlefield_id", "other"), (source, "results", []), (source, "phase", "shooting"),
                         (events[-6], "event_type", "battle_phase_completed")):
                     with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                shooting = next(e["payload"]["source_objective_control_record"] for e in events
+                                if e["event_type"] == "objective_marker_phase_start_proximity_snapshot"
+                                and e["payload"].get("phase") == "shooting")
+                self.assertEqual(control["record_ids"], [shooting["record_id"]])
+                # A fresh well-formed ID is wrong on either side of the same phase boundary.
+                fresh = f"view-record-{9001:064x}"
+                for obj, key, value in ((control, "record_ids", [fresh]), (shooting, "record_id", fresh),
+                                        (control, "record_ids", [source["record_id"]])):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          self.assertRaisesRegex(SystemExit, "wrong Shooting control reference")):
                         probe.run(args)
                 for first, second in ((end, resolved), (start, opened)):
                     with (patch.dict(first["timing_window"]["descriptor"], source_rule_id="substitution"),
