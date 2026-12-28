@@ -2,6 +2,12 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+## Live test selection
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full baseline.** All seven 49.5 games have passed on this runtime. Preserve that evidence and both outstanding visible checks. This is the last complete baseline before slot 1. The next scheduled full run is slot 5.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedPassWarp495`, `AttachedShadowLordPassWarp495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred.
+
 ## Verified Windows copy
 
 The whole Windows x64 Development package has 50 files and 1,026,035,974 bytes. The executable SHA-256 is `bc3b1fceea00224b94e0469cb3a7151e5d2bedc955e910c7cb55da2546270258`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
