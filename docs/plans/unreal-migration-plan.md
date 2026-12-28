@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 906, 2026-12-27 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 907, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -32,6 +32,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-NORMAL495-V2 — Inspect the paid stop.** [Repeat with the paid setup](../development/p5-attached-normal-495.md#open-the-two-test-games). Open as B. Choose Shadow Form first and Shadow Lord. Hold, decline Overwatch, pay 1 CP for Draught and select the unit. Verify the known HTTP 409 notice, no Normal Shooting control, no further command, preserved effects, privacy, histories and shutdown.
 
 Windows x64 using the Core 49.5.0 December layout 1 Fixed mission test game. Warp Surge decisions, paid Normal Shooting, early completion, other armies, reopening midgame and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `922759f`](evidence/2026-12-28-p5attachednormal495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,142 draft checks passed. These covered 1,952 history cases, 147 other Python checks, 40 focused Editor tests and three fresh Editor games. The pinned setup check confirmed the roster. Both free paths reached Charge without attacks. Each server recorded the creation and seventeen further successful requests. The paid path recorded the creation and sixteen successful requests. It stopped at Normal Shooting with the earlier HTTP 409 warning. Both histories agreed in all three games and the hosts stopped normally. Review of `bb1fda0` found that prior timing windows or another viewer’s catalog record could reappear in Charge. Review of `94c0ee6` found that a retired alias could serve as a cursor. The corrected reader binds each record and window to its player and step, and verifies the cursor format before confirming a receipt.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-SHOOTER495 — Select the attached shooter after either Draught of Terror decision
 
