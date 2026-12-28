@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 912, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 913, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DEATH495-V2 — Hand off between offers.** [Repeat on a fresh game](../development/p5-attached-death-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Follow the same free path. Before each decline hand off to A, check that A cannot act or see B’s receipt and return to B. Verify the current offer number survives refresh. Check the read-only Movement choice for both players, the board, points, histories and normal shutdown.
 
 Only the two free paths on the Core 49.5.0 Windows preview with Fixed missions and December layout 1 are in scope. Paying for a stratagem, choosing B’s unit, changing rosters, reopening midgame and native Linux execution remain open. Keep the paid Draught stop.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `cc87e4e`](evidence/2026-12-28-p5attacheddeath495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The 1,981 history checks, 147 other Python checks, 43 focused Editor tests and three live games passed, for 2,174 checks. In both free games B declined each of the three offers separately before Movement. The paid control stopped before the shooting type decision. Each run verified both histories and stopped its own host. The earlier results remain in the linked record, including the two compiler failures, the failed synthetic handoff and the requests for source changes. The corrected checks reject a stale second offer during handoff, keep uncertain commands for reconciliation and restrict the free actions to the two verified routes.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-BINDING495 — Decline Binding Shadow and inspect B’s Command phase
 
