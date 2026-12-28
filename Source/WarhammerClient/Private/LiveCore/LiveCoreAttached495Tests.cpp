@@ -3162,7 +3162,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
 
     enum class ERefusal { None, WarpSurge, BindingShadow, DeathDenied, DefenderUnit };
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bShowTypeToB, bool bShowWarpToB = true,
-        ERefusal Refuse = ERefusal::None, bool bSelectDefender = false, int32 OtherForm = INDEX_NONE)
+        ERefusal Refuse = ERefusal::None, bool bSelectDefender = false, int32 OtherForm = INDEX_NONE,
+        EStage AlteredStage = EStage::Deployment)
     {
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
         const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
@@ -3220,6 +3221,36 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         {
             Client->Refresh();
             return Hidden() && Reply(Next.Meta) && Hidden() && Reply(Next.View) && State.Error.IsEmpty();
+        };
+        const auto RejectWitnessTwice = [&](const FString& SentId, const FDelivery& Before, FDelivery Changed)
+        {
+            const auto LastB = Client->AttachedViews.FindRef(TEXT("player-b"));
+            const int32 PostCount = Posts;
+            if (!TestTrue(TEXT("Commit B's receipt with both objective witnesses changed in its matching projection"),
+                LastB && !LastB->PublicDigest.IsEmpty() &&
+                Changed.ReplaceResult(TEXT(R"("objective_marker_id":"marker-1")"),
+                    TEXT(R"("objective_marker_id":"marker-2")"), 2) &&
+                Reply(Receipt(SentId, Before.Meta, Changed.Meta, true)) &&
+                State.bLastCommandAccepted && State.bLastCommandCommitted && !Client->PendingCommand &&
+                Client->PendingAttached && Client->PendingAttached->Stage == AlteredStage &&
+                Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+            for (int32 ReadIndex = 0; ReadIndex < 2; ++ReadIndex)
+            {
+                if (ReadIndex)
+                {
+                    Client->Refresh();
+                    if (!TestTrue(TEXT("Refresh recovers the board check from the original command"),
+                        Hidden() && Reply(Changed.Meta) && Client->PendingAttached &&
+                        Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+                }
+                if (!TestTrue(TEXT("Reject the same changed turn history on initial read and refresh"),
+                    Reply(Changed.View) && State.Error.Contains(TEXT("changed during inspection")) &&
+                    Hidden() && !Client->PendingAttached && !Client->PendingCommand && Client->CanRefresh() &&
+                    !Client->CanBeginPlayerHandoff() && Posts == PostCount &&
+                    Client->AttachedViews.FindRef(TEXT("player-b")) == LastB)) { return false; }
+            }
+            Client->Shutdown();
+            return true;
         };
         const auto Commit = [&](const FDelivery& Before, const FDelivery& After, bool bFinite)
         {
@@ -4325,6 +4356,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     !TestTrue(TEXT("Reject the old command ID"), Reconcile(Receipt(BindingId, BCommand.Meta, BNext.Meta, true))))
                 { return false; }
             }
+            if (Next == AlteredStage)
+            { return RejectWitnessTwice(DeathId, BCommand, BNext); }
             if (!TestTrue(TEXT("The committed receipt advances one step before the new projection"),
                 Reply(Receipt(DeathId, BCommand.Meta, BNext.Meta, true)) && State.bLastCommandHasOutcome &&
                 State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == BeforeDeath + 1 &&
@@ -4452,6 +4485,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 !TestTrue(TEXT("Require the selection ID"), Reconcile(Receipt(BindingId, BCommand.Meta, BEnd.Meta, true))))
             { return false; }
         }
+        if (AlteredStage == EStage::DefenderAction)
+        { return RejectWitnessTwice(DefenderId, BCommand, BEnd); }
         if (!TestTrue(TEXT("A committed selection retires the unit before fetching the actions"),
             Reply(Receipt(DefenderId, BCommand.Meta, BEnd.Meta, true)) && State.bLastCommandHasOutcome &&
             State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == BeforeSelect + 1 &&
@@ -4516,6 +4551,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             if (!RunCase(EDraught::Pass, bShadowFirst, true, true, ERefusal::None, false, OtherForm)) { return false; }
         }
     }
+    if (!RunCase(EDraught::Pass, false, true, true, ERefusal::None, false, INDEX_NONE, EStage::DefenderMovement))
+    { return false; }
+    if (!RunCase(EDraught::Pass, false, true, true, ERefusal::None, true, INDEX_NONE, EStage::DefenderAction))
+    { return false; }
     // On these two routes B last saw Draught or the shooter, never the type.
     if (!RunCase(EDraught::Pass, false, false) || !RunCase(EDraught::Pass, true, false)) { return false; }
     if (!RunCase(EDraught::Pass, false, true, true, ERefusal::WarpSurge) ||

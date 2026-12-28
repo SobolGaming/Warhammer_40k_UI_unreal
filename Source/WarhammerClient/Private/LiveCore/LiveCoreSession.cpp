@@ -23692,6 +23692,10 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         { Fail(TEXT("The attached placement does not match this session's confirmed progress.")); return; }
         if (AttachedReceipt)
         {
+            // A failed first GET leaves both published views one step behind.
+            // Preserve the board and turn-start witnesses bound to the command
+            // so that Refresh cannot accept the same inconsistent projection.
+            Fresh.PublicDigest = AttachedReceipt->PublicDigest;
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
             if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
@@ -23769,7 +23773,12 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 { Fail(TEXT("The player's attached game did not advance.")); return; }
                 continue;
             }
-            if (!Previous.PublicDigest.IsEmpty()) { Fresh.PublicDigest = Previous.PublicDigest; }
+            if (!Previous.PublicDigest.IsEmpty())
+            {
+                if (!Fresh.PublicDigest.IsEmpty() && !Exact(Fresh.PublicDigest, Previous.PublicDigest))
+                { Fail(TEXT("The attached board conflicts with its confirmed history.")); return; }
+                Fresh.PublicDigest = Previous.PublicDigest;
+            }
             if (!Exact(Pair.Key, ExpectedViewerPlayerId)) { continue; }
             if (Fresh.Revision != Previous.Revision || !Exact(Fresh.Cursor, Previous.Cursor) ||
                 !Exact(Fresh.RequestId, Previous.RequestId) || !Exact(Fresh.ProjectionHash, Previous.ProjectionHash))
