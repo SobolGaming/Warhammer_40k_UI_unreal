@@ -561,6 +561,15 @@ Retain the independent three-role discipline: implementer, fresh independent COD
 
 Keep review scope proportionate: changed code, directly used contracts and slice requirements. Expand for concrete findings. Broad transitive SDK and exhaustive profile certification are deferred, not PASS. Ordinary implementation/builds/focused checks do not require elaborate historical packet/phase-GO machinery. Historical failed runs remain failures; closed run authorities do not transfer.
 
+### Keep recurring tests fast
+
+Every test in a required suite adds cost to every future PR. Design for fast execution from the first implementation. Apply this to Unreal automation, Python histories and launcher checks.
+
+- Start with the smallest realistic setup that exercises the behavior. When several assertions use the same state and action, check the related outcomes together. Use named cases or subtests for variations so a failure still identifies the exact input, viewer and step.
+- Build expensive synthetic inputs once per shared starting state. Reuse immutable data and copy only what a case can mutate. Keep viewer, version, order, policy and other relevant inputs distinct. Check that mutations cannot leak between cases. Each test must work alone and in any order.
+- Keep separate cases when combining them would mask a failure, couple independent paths, or reduce fidelity, coverage or diagnostic value. Preserve negative cases, recovery, handoff and privacy checks. Never cache the behavior under test, skip a required client or Core call, or replace a required live or rendered check with a synthetic one.
+- Inspect timings as you add coverage. If a change adds substantial setup, replay or repeated work, measure representative cases and the affected suite before and after. Report the cost or savings in the PR and explain any necessary increase. When consolidating tests, show where the previous assertions and distinct failure paths remain covered. See [measuring test performance](docs/development/unit-test-performance.md).
+
 ## Checkpoints and GitHub
 
 - Commit **and push every coherent checkpoint**, including plan, implementation, fixes and actual verification records. Record actual tests and pending reviews; checkpoints are not acceptance.
