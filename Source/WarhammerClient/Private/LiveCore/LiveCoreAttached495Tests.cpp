@@ -167,9 +167,9 @@ void AddModels(FString& Body)
 
 void AddRosters(FString& Body, bool bGuardFirst)
 {
-    const FString Leader = TEXT(R"({"unit_selection_id":"leader","datasheet_id":"000001589",@equipment,
+    const FString LeaderSelection = TEXT(R"({"unit_selection_id":"leader","datasheet_id":"000001589",@equipment,
         "model_profile_selections":[{"model_profile_id":"000001589:infernal-enrapturess","model_count":1}]})");
-    const FString Guard = TEXT(R"({"unit_selection_id":"guard","datasheet_id":"000001142",@equipment,"model_profile_selections":[
+    const FString GuardSelection = TEXT(R"({"unit_selection_id":"guard","datasheet_id":"000001142",@equipment,"model_profile_selections":[
         {"model_profile_id":"000001142:alluress","model_count":1},{"model_profile_id":"000001142:daemonettes","model_count":9}]})");
     Body.ReplaceInline(TEXT("@rosters"), TEXT(R"([
         {@roster,"army_id":"army-alpha","player_id":"player-a","force_disposition_id":"take-and-hold",
@@ -188,7 +188,7 @@ void AddRosters(FString& Body, bool bGuardFirst)
             "warlord_selection":{"unit_selection_id":"defender","model_profile_id":"000001148:belakor-epic-hero",
                 "model_index":1,"source_id":"player-army-list:cavalcade-shadow-bloodthirster:warlord"},
             "attachment_declarations":[]}])"));
-    const FString Selections = bGuardFirst ? Guard + TEXT(",") + Leader : Leader + TEXT(",") + Guard;
+    const FString Selections = bGuardFirst ? GuardSelection + TEXT(",") + LeaderSelection : LeaderSelection + TEXT(",") + GuardSelection;
     Body.ReplaceInline(TEXT("@alphaUnits"), *Selections);
     const auto Price = [&](const TCHAR* Token, const TCHAR* Unit)
     {
