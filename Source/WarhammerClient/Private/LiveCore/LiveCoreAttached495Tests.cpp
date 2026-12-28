@@ -3090,7 +3090,31 @@ bool FLiveCoreAttached495RoundTwoChoicesTest::RunTest(const FString&)
             BindWindow() && RoundTwoControls(State, bViewerB, Checked.Stage) && Checked.RoundTwoFirst == EEffect::None))
         { return false; }
         const auto Order = Checked;
-        const auto Board = State.Models;
+        // This test calls the projection reader without the session that builds State.Models.
+        // Compare the physical placements and public wounds in the actual response here.
+        // The session tests also compare all twelve display model records with SameBoard.
+        const auto ReadBoard = [&]() -> FString
+        {
+            const auto View = Example.Envelope->GetObjectField(TEXT("projection"));
+            const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->
+                GetObjectField(TEXT("models_by_id"));
+            const auto Display = View->GetObjectField(TEXT("model_display_by_id"));
+            if (Models->Values.Num() != 12 || Display->Values.Num() != 12) { return {}; }
+            for (const auto& Item : Models->Values)
+            {
+                if (!Display->HasField(Item.Key) ||
+                    Item.Value->AsObject()->GetStringField(TEXT("state")) != TEXT("placed")) { return {}; }
+            }
+            return Digest(Models) + Digest(Display);
+        };
+        const FString Board = ReadBoard();
+        if (!TestFalse(TEXT("All twelve placed models have public wound records at the order"), Board.IsEmpty()))
+        { return false; }
+        const auto SamePoints = [&](int32 A, int32 B)
+        {
+            return State.PublicPoints && State.PublicPoints->CommandA == A && State.PublicPoints->CommandB == B &&
+                !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB;
+        };
         const bool bCommander = Again == EEffect::Commander;
         const auto VerifyHistory = [&](const FCheckpoint& Previous)
         {
@@ -3111,9 +3135,11 @@ bool FLiveCoreAttached495RoundTwoChoicesTest::RunTest(const FString&)
             TestFalse(Label, ReadProjection(Example.Envelope, Wrong, Rejected));
             TestTrue(TEXT("History failure clears all controls and points"), ClearedControls(Rejected) && !Rejected.PublicPoints);
         };
-        if (!TestTrue(TEXT("The new order alone determines B's balance and the new form offer"),
-            Example.AdvanceDefender(EStage::RoundTwoForm, {}, Again) && VerifyHistory(Order) &&
-            Checked.Revision - Order.Revision == (bCommander ? 4 : 3) && SameBoard(State, Board, 2, bCommander ? 4 : 3)))
+        if (!TestTrue(TEXT("The second order leads to a fresh form offer"),
+                Example.AdvanceDefender(EStage::RoundTwoForm, {}, Again) && VerifyHistory(Order) &&
+                Checked.Revision - Order.Revision == (bCommander ? 4 : 3)) ||
+            !TestTrue(TEXT("Only Commander first grants B a point before the form"), SamePoints(2, bCommander ? 4 : 3)) ||
+            !TestTrue(TEXT("The form offer preserves all positions and wounds"), ReadBoard() == Board))
         { return false; }
         if (bViewerB)
         {
@@ -3163,10 +3189,12 @@ bool FLiveCoreAttached495RoundTwoChoicesTest::RunTest(const FString&)
                 TEXT(R"("command_points":3)"), TEXT(R"("command_points":4)"), 1);
         }
         const auto BeforeMovement = Checked;
-        if (!TestTrue(TEXT("Both orders reach A's read-only round-two Movement with the same twelve models"),
-            Example.AdvanceDefender(EStage::RoundTwoMovement, {}, Again) && VerifyHistory(BeforeMovement) &&
-            !Checked.Follows(Order.Stage) && Checked.Revision - BeforeMovement.Revision ==
-                (bCommander ? (bViewerB ? 30 : 31) : (bViewerB ? 31 : 32)) && SameBoard(State, Board, 3, 5)))
+        if (!TestTrue(TEXT("Both orders reach A's read-only round-two Movement"),
+                Example.AdvanceDefender(EStage::RoundTwoMovement, {}, Again) && VerifyHistory(BeforeMovement) &&
+                !Checked.Follows(Order.Stage) && Checked.Revision - BeforeMovement.Revision ==
+                    (bCommander ? (bViewerB ? 30 : 31) : (bViewerB ? 31 : 32))) ||
+            !TestTrue(TEXT("Both orders finish the Command step at the same balances"), SamePoints(3, 5)) ||
+            !TestTrue(TEXT("Movement preserves all positions and wounds"), ReadBoard() == Board))
         { return false; }
         Wrong = Checked;
         Wrong.RoundTwoFirst = EEffect::None;
