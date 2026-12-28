@@ -1,12 +1,78 @@
 # Unreal client migration and development plan
 
-**Revision 902, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 905, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-ORDER495 — Let B choose between Strategic Commander and Shadow Form first
+
+[PR #250](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/250) merged at 2026-12-28 04:01:49 UTC as `aada1f063a176826cefcb71698b1fc873479640e`. Branch `codex/p5-attached-order-495` started at `d5ebf44aa377f8144411a616c3fca22390496263` and incorporates that merge. Continue [A’s attached deployment](../development/p4-attached-place-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md) in the December tournament layout 1 example. Two public API checks on 2026-12-27 UTC confirmed that the first choice changes B’s command points while both routes reach the same three Shadow Form options. Both checks used fresh hosts and left the form unanswered. Unreal verification follows separately.
+
+### Implementation
+
+- [x] Show B exactly two active choices for Be’lakor’s mandatory effects at the start of round one. Match each issued option to the right participant, source, defender, timing window and current player. A can inspect the board and see whose choice it is. Preserve the separate attached deployment and other Core profiles.
+- [x] Submit one issued choice as B. Guard against stale, substituted and duplicate actions, preserve uncertain outcomes and keep player-specific data separate. Confirm B’s resulting public command point balance, the same twelve models and poses, and B’s unanswered Shadow Form request. Do not apply the effect or select a form locally.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
+
+- [x] Pass independent source and requirements reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, live Core and earlier setup regressions, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [x] **P5-ATTACHED-ORDER495-V1 — Strategic Commander first.** [Prepare and launch](../development/p5-attached-order-495.md#open-the-two-test-games). Place A’s attached unit and verify A’s wait, B’s two choices, refresh and handoff privacy. Choose Strategic Commander once. Both players must see B at 1 CP and A at 0 CP, the unchanged board and B’s next decision.
+- [x] **P5-ATTACHED-ORDER495-V2 — Shadow Form first.** [Launch a new game](../development/p5-attached-order-495.md#open-the-two-test-games). Open as B, hand off for placement, interrupt B’s order choice with a handoff, return and choose Shadow Form once. Check 0 CP each, both histories, privacy and clean shutdown.
+
+Leave the form unanswered. Later battle actions, other sequencing windows and native Linux remain open.
+
+### Integrated review
+
+The first integrated candidate `e8fc540` passed the requirements review. Code review found that a contradictory HTTP 422 could disable recovery while Core still reported the original waiting decision. The focused order test reproduced this before the fix. Require a matching command, viewer, event range, changed checkpoint and invalid or unsupported lifecycle before treating a refusal as final. A bare error or contradictory reply must preserve B’s exact command for explicit reconciliation. The first repair at `abbfe07` passed all 28 focused Editor tests. Both reviewers then found that a recorded refusal could hide Core’s reason and falsely state that none was supplied. The next repair uses the existing bounded diagnostic reader. The test checks HTTP status, code, message and violation details and rejects foreign or oversized diagnostics. The focused suite passed on `bd23d3e`. The requirements review then identified an exception in Core 49.5.0. The server treats a recorded unsupported result with `unsupported_reason=transition_budget_exhausted` as an applied command. If a refusal also carries that reason, the client now keeps the original command unresolved and available for explicit reconciliation. The synthetic cases include this inconsistent response. The final candidate passed both independent source reviews. Each repair has a separate record of the checks run on that revision.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `4aa1e7a`](evidence/2026-12-27-p5attachedorder495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,083 checks passed, covering 1,906 history tests, 147 other offline checks, 28 focused Unreal tests and two fresh Editor games. The roster check matched the pinned Core build. A placed all eleven models. Both players saw the same placements and unchanged defender. With Strategic Commander first B had 1 CP. With Shadow Form first B had 0 CP. A had 0 CP in both cases. Both histories confirmed B’s unanswered Shadow Form and eleven successful POSTs per game, including creation. Both hosts stopped normally. The initial candidate passed focus tests and reviews but produced an MSVC C4701 warning in the new balance reader alongside the known Pixel and Origin warnings elsewhere. Initializing the local balance removed the new warning in the rebuilt module.
+
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #251](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/251) uses runtime `b8c3de95abde334bf7ed77944eacd15b5a2c8964` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Two attached games each placed the Leader and ten Bodyguards. In one B chose Strategic Commander first and had 1 CP. In the other B chose Shadow Form first and had 0 CP. Each history confirmed that A had 0 CP and that all twelve models stayed in place with B’s Shadow Form decision unanswered. Codex verified [all 2769 automated checks and both independent reviews](evidence/2026-12-28-p5attachedorder495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,023,537,926 bytes. The executable SHA-256 is `97d1e9fe494d98c9db0e03e98dd1f6f386ae40b4cc18c900142eabe1e656bd19`. From a fresh PowerShell 7 terminal use the command below. For a fresh build use the separate rebuilt-package instructions in the guide. Follow [the two game setups](../development/p5-attached-order-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. With the client closed, the command stages this verified build if needed and checks it again before launch. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5attachedorder495-outside-copy.json').Path
+$build = 'b8c3de95abde334bf7ed77944eacd15b5a2c8964'
+$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '97d1e9fe494d98c9db0e03e98dd1f6f386ae40b4cc18c900142eabe1e656bd19') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P5-ATTACHED-ORDER495-V1 and P5-ATTACHED-ORDER495-V2 passed](evidence/2026-12-28-p5attachedorder495-visible.json) using Computer Use from 2026-12-28 06:02:09 to 2026-12-28 06:17:12 UTC. Codex launched the Windows x64 copy built from `b8c3de9` at checkpoint `bdcc4f3` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and exactly one placement and one choice of first effect from the game. Both histories confirmed the poses, command points and B’s unanswered Shadow Form request.
+
+In V1, Review flagged the missing Y in the first row. Refresh cleared the draft at revision 30. A checked ten circular bases and one oval in preview, used Edit to recover the entries and confirmed once after reviewing again. Core accepted the deployment at revision 43. Inspection showed the Leader at (25, 55), the last Bodyguard at (31.4, 56.06) and the defender at (40.8, 2.4). A waited while B saw exactly two choices before and after Refresh. Strategic Commander first returned HTTP 200 at revision 47. Both players saw B at 1 CP and A at 0 CP through refresh and handoff. Neither could answer Shadow Form in this build.
+
+In V2, B opened first and had no placement controls. A picked row 1 on the board. Review flagged the missing X in row 2. Handoff hid the incomplete draft from B and A returned to blank fields at revision 30. A reviewed all eleven positions and confirmed once. At revision 43, the inspector and roster distinguished ten Bodyguards, one Leader and one defender. When B handed off before choosing, A still had no action. Both choices returned for B. Shadow Form first returned HTTP 200 at revision 46. Refresh and handoff in both directions left the form unanswered, both players at 0 CP and all twelve models in place. Each player saw the same three roster entries and no controls from the other view.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 183 screenshots. No owner retest is required.
 
 ## P4-ATTACHED-PLACE495 — Place a Leader and ten Bodyguards in one deployment
 

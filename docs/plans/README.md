@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-ATTACHED-ORDER495** in [PR #251](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/251) covers [Choose the order of Be’lakor’s round-one effects on Core 49.5.0](../development/p5-attached-order-495.md). [2769 automated checks](evidence/2026-12-28-p5attachedorder495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedorder495-visible.json) passed.
+
 **P4-ATTACHED-PLACE495** in [PR #250](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/250) covers [Deploy an attached unit on Core 49.5.0](../development/p4-attached-place-495.md). [2758 automated checks](evidence/2026-12-28-p4attachedplace495-native.json) and [both screen checks](evidence/2026-12-28-p4attachedplace495-visible.json) passed.
 
 **P4-ATTACHED-VIEW495** in [PR #249](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/249) covers [Inspect an attached deployment on Core 49.5.0](../development/p4-attached-view-495.md). [2747 automated checks](evidence/2026-12-28-p4attachedview495-native.json) and [both screen checks](evidence/2026-12-28-p4attachedview495-visible.json) passed.

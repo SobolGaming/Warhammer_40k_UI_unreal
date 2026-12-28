@@ -9,8 +9,9 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 
-// One fresh prepare_attached495.py game per test. Both routes visit A, B and A
-// without a command. Only the placement test confirms and revisits both views.
+// One fresh prepare_attached495.py game per test. Refresh and hand off at
+// each checkpoint. The four routes stop before placement, after placement,
+// or after B submits one of the two possible first effects.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
@@ -21,8 +22,8 @@ constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FAttachedSessionCheck(FAutomationTestBase* InTest, const FString& SessionId, bool bInPlace)
-        : Test(InTest), Id(SessionId), Started(FPlatformTime::Seconds()), bPlace(bInPlace) {}
+    FAttachedSessionCheck(FAutomationTestBase* InTest, const FString& SessionId, bool bInPlace, ELiveCoreAttachedEffect InEffect)
+        : Test(InTest), Id(SessionId), Started(FPlatformTime::Seconds()), bPlace(bInPlace), Effect(InEffect) {}
 
     virtual bool Update() override
     {
@@ -32,7 +33,7 @@ public:
             Requests.Observe(*Session, Id);
             Session->OnChanged.BindLambda([this]()
             {
-                Requests.CaptureReceipt(Session->GetState());
+                Requests.CaptureReceipt(Session->GetState(), bOrdered ? 2 : 1);
                 Draft.OnSessionChanged(Session->GetState());
             });
             Session->OpenExistingSession(Endpoint, Id);
@@ -42,8 +43,9 @@ public:
         { return Finish(TEXT("Timed out checking the attached unit. Discard this game without retrying.")); }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
-        const bool bA = Visit != 1;
-        if (Requests.bUnexpected || Requests.Posts != (bSubmitted ? 1 : 0) || !DraftCleared() ||
+        // Setup and placement start on A. After the order, B sees its own receipt first.
+        const bool bA = (Visit % 2 == 0) != bOrdered;
+        if (Requests.bUnexpected || Requests.Posts != (bOrdered ? 2 : bSubmitted ? 1 : 0) || !DraftCleared() ||
             !Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || !State.Error.IsEmpty() ||
             !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
             !Exact(State.ViewerPlayerId, bA ? TEXT("player-a") : TEXT("player-b")) ||
@@ -69,9 +71,15 @@ public:
         { return Finish(TEXT("Unexpected command outcome or receipt carried across players.")); }
         if (bSubmitted)
         {
-            if (Requests.ReceiptStatus != 200 || (bA && Requests.ReceiptRevision != State.ProjectionRevision) ||
-                !Placed(State))
-            { return Finish(TEXT("Expected one HTTP 200 placement, three units and B's unanswered Command sequence.")); }
+            if (Requests.ReceiptStatus != 200 || (bA != bOrdered && Requests.ReceiptRevision != State.ProjectionRevision) ||
+                !Placed(State, bA))
+            { return Finish(TEXT("Expected three unchanged units, both balances and the correct round-one decision.")); }
+            if (State.AttachedOrder && !bRefreshed) { BeforeRefresh = State.AttachedOrder; }
+            else if (State.AttachedOrder && (!BeforeRefresh || State.AttachedOrder == BeforeRefresh ||
+                !Exact(BeforeRefresh->CommanderId, State.AttachedOrder->CommanderId) ||
+                !Exact(BeforeRefresh->ShadowId, State.AttachedOrder->ShadowId) ||
+                Session->SubmitAttachedOrder(BeforeRefresh, ELiveCoreAttachedEffect::Shadow)))
+            { return Finish(TEXT("Refresh did not retire the original order buttons.")); }
         }
         else if (!Exact(State.Phase, TEXT("setup / deploy_armies")) || State.Models.Num() != 1 || State.UnplacedModelCount != 11 ||
             (bA ? !Editor(State) : State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedDeployment ||
@@ -99,9 +107,34 @@ public:
             { return Finish(TEXT("Refresh retained the previous deployment.")); }
             return false;
         }
-        if (++Visit == 3)
+        ++Visit;
+        if (Visit == 4)
+        {
+            if (bA || !State.AttachedOrder || bOrdered || Effect == ELiveCoreAttachedEffect::None)
+            { return Finish(TEXT("Expected B to choose the first effect after handoff.")); }
+            Requests.ReceiptStatus = -1;
+            Requests.ReceiptRevision = -1;
+            bOrdered = true;
+            const auto Current = State.AttachedOrder;
+            if (!Session->SubmitAttachedOrder(Current, Effect) || Requests.Posts != 2 || !State.bBusy ||
+                !NoControls(State) || Session->SubmitAttachedOrder(Current, Effect))
+            { return Finish(TEXT("Expected one order submission and no further controls.")); }
+            Visit = 0;
+            Revisions[0] = Revisions[1] = -1;
+            bRefreshed = false;
+            BeforeRefresh.Reset();
+            return false;
+        }
+        if (Visit == 3 && (!bSubmitted || bOrdered || Effect == ELiveCoreAttachedEffect::None))
         {
             if (bPlace && !bSubmitted) { return Confirm(State); }
+            if (bOrdered)
+            {
+                Test->AddInfo(Effect == ELiveCoreAttachedEffect::Commander
+                    ? TEXT("AttachedCommander495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,1 form_b=unanswered")
+                    : TEXT("AttachedShadow495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,0 form_b=unanswered"));
+                return Finish(nullptr);
+            }
             Test->AddInfo(bSubmitted
                 ? TEXT("AttachedPlace495 PASS posts=1 http=200 models=12 units=3 views=2 sequencing_b=unanswered")
                 : TEXT("AttachedView495 PASS posts=0 unplaced=11 views=2"));
@@ -125,7 +158,7 @@ private:
 
     static bool NoControls(const FLiveCoreState& State)
     {
-        return !State.Deployment && !State.AttachedDeployment && State.RequestId.IsEmpty() &&
+        return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && State.RequestId.IsEmpty() &&
             State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.OpeningButtonOffer();
     }
 
@@ -216,11 +249,20 @@ private:
         return false;
     }
 
-    bool Placed(const FLiveCoreState& State) const
+    bool Placed(const FLiveCoreState& State, bool bA) const
     {
         const auto Prompt = State.SetupPrompt(true, false);
-        if (State.DecisionPresentation != ELiveCoreDecisionPresentation::AttachedPlaced || !NoControls(State) ||
-            !Prompt || !FString(Prompt->Detail).Contains(TEXT("Player B")) || !FString(Prompt->Detail).Contains(TEXT("Command")) ||
+        const int32 ExpectedCP = bOrdered && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
+        if (!State.PublicPoints || State.PublicPoints->CommandA != 0 || State.PublicPoints->CommandB != ExpectedCP ||
+            State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0 ||
+            State.DecisionPresentation != (bOrdered ? ELiveCoreDecisionPresentation::AttachedForm :
+                ELiveCoreDecisionPresentation::AttachedPlaced) ||
+            !Prompt || !FString(Prompt->Detail).Contains(TEXT("Player B")) ||
+            !FString(Prompt->Detail).Contains(bOrdered ? TEXT("Shadow Form") : TEXT("Command")) ||
+            ((bA || bOrdered) ? !NoControls(State) :
+                (!State.AttachedOrder || State.AttachedOrder->ProjectionVersion != State.ProjectionVersion ||
+                State.RequestId.IsEmpty() || !Exact(State.RequestType, TEXT("resolve_sequencing_order")) ||
+                State.Deployment || State.AttachedDeployment || State.OpeningButtonOffer())) ||
             !Exact(State.Phase, TEXT("battle / command")) || State.Models.Num() != 12 || State.UnplacedModelCount != 0 ||
             Warhammer::LiveCore::PlacedUnitRows(State).Num() != 3) { return false; }
         for (int32 Index = 0; Index < Poses.Num(); ++Index)
@@ -249,6 +291,9 @@ private:
     FString Id;
     double Started;
     bool bPlace;
+    ELiveCoreAttachedEffect Effect;
+    bool bOrdered = false;
+    TSharedPtr<const FLiveCoreAttachedOrder> BeforeRefresh;
     bool bSubmitted = false;
     FLiveCoreSnap494TestAccess Requests;
     FDeploymentDraft Draft;
@@ -261,7 +306,7 @@ private:
     bool bRefreshed = false;
 };
 
-bool Run(FAutomationTestBase& Test, bool bPlace)
+bool Run(FAutomationTestBase& Test, bool bPlace, ELiveCoreAttachedEffect Effect = ELiveCoreAttachedEffect::None)
 {
     const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_ATTACHED495_SESSION"));
     const FString Prefix = TEXT("session-attached495-");
@@ -270,7 +315,7 @@ bool Run(FAutomationTestBase& Test, bool bPlace)
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !Algo::AllOf(Id.Mid(Prefix.Len()), [](TCHAR C) { return FChar::IsHexDigit(C); }))
     { Test.AddError(TEXT("Use a dedicated local attached deployment game on Core 49.5.0.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace));
+    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace, Effect));
     return true;
 }
 }
@@ -287,5 +332,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedPlace495Test,
 bool FLiveCoreAttachedPlace495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommander495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommander495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommander495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadow495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadow495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadow495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow);
 }
 #endif

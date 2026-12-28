@@ -4,6 +4,8 @@
 no public session listing. Never retry a mutation. Discard the host on failure.
 --verify re-reads each player's checkpoint using only authenticated player GETs.
 --verify-placement reads both players' histories and the first Command phase.
+--verify-commander and --verify-shadow start from the same setup receipt and
+check one additional order choice, stopping at B's unanswered form request.
 """
 
 import hashlib
@@ -26,6 +28,8 @@ BUILD = "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a0
 FRESH = "--fresh-empty-loopback-19159"
 VERIFY = "--verify"
 VERIFY_PLACEMENT = "--verify-placement"
+VERIFY_COMMANDER = "--verify-commander"
+VERIFY_SHADOW = "--verify-shadow"
 SESSION = r"session-attached495-[a-f0-9]{32}"
 CURSOR = r"[A-Za-z0-9_-]{64}"
 
@@ -43,6 +47,11 @@ ATTACHED = "attached-unit:army-alpha:claws"
 RESERVE = "select_reserve_declaration"
 SELECT, PLACE = "select_deployment_unit", "submit_deployment_placement"
 ORDER = "resolve_sequencing_order"
+FORM = "select_faction_rule_battle_round_option"
+COMMANDER = "faction-app:chaos-daemons:datasheet:belakor:strategic-commander"
+BELAKOR_RULE = "gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:"
+SHADOW = BELAKOR_RULE + "6"
+FORMS = tuple(BELAKOR_RULE + number for number in ("8", "9", "10"))
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
 FIXED = dict(mode="fixed", fixed_mission_ids=["assassination", "bring_it_down"])
@@ -134,13 +143,35 @@ class Fixture:
     mission: dict
     rosters: list
     members: dict
+    shadow_catalog: dict
 
     @property
     def game(self):
         return self.session.removeprefix("session-")
 
 
+def shadow_catalog(records):
+    # Use the pinned public catalog, independent of anything in the session.
+    # Core's Shadow Form lookup retains the last sorted record for the same
+    # source and RuleIR hash when several clauses implement one ability.
+    entries = {}
+    for record in records:
+        if record.datasheet_id != "000001148":
+            continue
+        ability = record.definition
+        rule = ability.replay_payload["rule_ir"]
+        source = rule["source_id"]
+        if source in (SHADOW, *FORMS):
+            require(source not in entries or entries[source]["ir_hash"] == rule["ir_hash"],
+                    "ambiguous Shadow Form source")
+            entries[source] = dict(record_id=record.record_id, ability_id=ability.ability_id,
+                                   name=ability.name, ir_hash=rule["ir_hash"])
+    require(set(entries) == {SHADOW, *FORMS}, "missing Shadow Form catalog entry")
+    return entries
+
+
 def fixture(inputs, session):
+    from warhammer40k_core.engine.ability_catalog import catalog_ability_records_from_catalog
     from warhammer40k_core.engine.army_mustering import muster_army
 
     catalog = inputs["army_catalog"]
@@ -165,7 +196,8 @@ def fixture(inputs, session):
     reference = dict(catalog_id=catalog.catalog_id, source_package_id=catalog.source_package_id,
                      ruleset_id=catalog.ruleset_id.to_payload(), source_hash=digest(catalog.to_payload()))
     return Fixture(session, inputs["ruleset_descriptor"].descriptor_hash,
-                   inputs["ruleset_descriptor"].ruleset_id.to_payload(), reference, inputs["mission_setup"].to_payload(), rosters, members)
+                   inputs["ruleset_descriptor"].ruleset_id.to_payload(), reference, inputs["mission_setup"].to_payload(),
+                   rosters, members, shadow_catalog(catalog_ability_records_from_catalog(catalog)))
 
 
 def creation(inputs, game):
@@ -234,7 +266,7 @@ def command(ctx, actor, revision, submission, request_id=None):
 
 
 def waiting(actor, family, key):
-    return dict(stage="battle" if family == ORDER else "setup", status_kind="waiting_for_decision",
+    return dict(stage="battle" if family in (ORDER, FORM) else "setup", status_kind="waiting_for_decision",
                 actor_id=actor, decision_type=family, pending_request_id=key, message=None, payload=None)
 
 
@@ -251,7 +283,8 @@ def pending(ctx, viewer, actor, family):
                                   schema_version="session-projection-v10-viewer-identities", session_revision=revision,
                                   event_cursor=meta["event_cursor"], projection_state_hash=state_hash))
             and fields(view, dict(projection_schema="game-view-v14-viewer-identities", viewer_role="player",
-                                  viewer_player_id=viewer, game_id=ctx.game, stage="battle" if family == ORDER else "setup",
+                                  viewer_player_id=viewer, game_id=ctx.game,
+                                  stage="battle" if family in (ORDER, FORM) else "setup",
                                   player_ids=list(PLAYERS),
                                   mission_setup=ctx.mission, projection_state_hash=state_hash,
                                   rules_catalog=dict(ctx.catalog, projection_schema="rules-catalog-view-v2")))
@@ -428,8 +461,9 @@ def checkpoints(ctx, selection=None, committed=None):
             require(matches(meta, committed), "unexpected checkpoint after selection")
         proposal = deployment(ctx, view, selection if viewer == A else None)
         physical_board(ctx, view)
+        command_points(view)
         local = ("request_id", "source_decision_request_id", "source_decision_result_id")
-        aliases.append({proposal[k] for k in local})
+        aliases.append({proposal[k] for k in local} | {meta["event_cursor"]})
         public.append({k: v for k, v in proposal.items() if k not in local})
         checks[viewer] = digest(meta)  # Includes the validated hash of the entire viewer projection.
         require(re.fullmatch(CURSOR, meta["event_cursor"]), "invalid checkpoint cursor")
@@ -448,7 +482,15 @@ PLACEMENT_EVENTS = (
 )
 
 
-def placement_history(ctx, viewer, old, meta):
+ORDER_EVENTS = {
+    VERIFY_PLACEMENT: (),
+    VERIFY_COMMANDER: ("decision_recorded", "command_points_gained", "decision_requested",
+                       "battle_round_start_faction_rule_requested"),
+    VERIFY_SHADOW: ("decision_recorded", "decision_requested", "battle_round_start_faction_rule_requested"),
+}
+
+
+def placement_history(ctx, viewer, old, meta, mode):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
     query = urlencode(dict(cursor=old["cursor"], limit=500))
@@ -466,7 +508,7 @@ def placement_history(ctx, viewer, old, meta):
             and all(re.fullmatch("view-event-" + reader.SHA, e["event_id"])
                     and type(e["sequence_number"]) is int and e["sequence_number"] == i
                     for i, e in enumerate(events, old["revision"] + 1))
-            and tuple(e["event_type"] for e in events) == PLACEMENT_EVENTS,
+            and tuple(e["event_type"] for e in events) == PLACEMENT_EVENTS + ORDER_EVENTS[mode],
             "incomplete or unexpected placement history")
     return [event["payload"] for event in events], [event["event_id"] for event in events]
 
@@ -521,45 +563,135 @@ def recorded_placement(ctx, view, history):
     return attached
 
 
-def sequencing(ctx, view, history):
-    req = view["pending_decision"]
-    key, payload = req["request_id"], req["payload"]
-    conflict, participants = payload["sequencing_conflict"], payload["participants"]
-    window = conflict["timing_window"]
+def command_points(view, gains=()):
+    ledger = [dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS]
+    if gains:
+        gain, = gains
+        source = dict(battle_round=1, player_id=B, source_id=COMMANDER, source_kind="other")
+        transaction = dict(source, amount=1, cap_exempt=False, transaction_id=f"command-point:{B}:round-01:000001")
+        expected = dict(source, status="applied", requested_amount=1, applied_amount=1,
+                        capped_reason=None, transaction=transaction)
+        require(digest(gain) == digest(expected), "wrong Strategic Commander gain")
+        ledger[1].update(command_points=1, transactions=[transaction])
+    # Unlike pose coordinates, CP, quantities and rounds must be JSON integers.
+    require(digest(view["public_command_point_ledgers"]) == digest(ledger), "wrong command point history")
+
+
+def round_request(ctx, history, family):
+    req, notice = history[-2:]
+    key = req["request_id"]
+    require(re.fullmatch("view-request-" + reader.SHA, key)
+            and req["decision_type"] == family and req["actor_id"] == B
+            and type(notice["battle_round"]) is int
+            and matches(notice, dict(actor_id=B, decision_type=family, request_id=key, game_id=ctx.game,
+                                     battle_round=1)), "wrong round-start request")
+    return req
+
+
+def sequencing(ctx, history):
+    req = round_request(ctx, history, ORDER)
     start = history[PLACEMENT_EVENTS.index("battle_started")]
+    window = history[-3]["timing_window"]
+    descriptor = dict(descriptor_id=f"timing-window:{ctx.game}:round-01:battle-round:start:descriptor",
+                      source_rule_id="core-rules-lifecycle-timing", source_step="battle_round",
+                      trigger_kind="start_battle_round", phase=None, metadata=None)
     require(fields(start, dict(game_id=ctx.game, ruleset_descriptor_hash=ctx.rules, active_player_id=A,
                                battle_round=1, first_battle_phase="command", turn_order=list(PLAYERS)))
-            and matches(history[-3]["timing_window"], window)
-            and matches(history[-2], reader.decision(req))
-            and matches(history[-1], dict(actor_id=B, decision_type=ORDER, request_id=key, game_id=ctx.game, battle_round=1))
-            and view["battlefield_view"]["interaction"]["request_id"] == key,
-            "wrong battle start or unanswered decision")
-    require(fields(payload, dict(secret=False, sequencing_model="select_next_participant",
-                                 previously_selected_participant_ids=[]))
-            and fields(conflict, dict(game_id=ctx.game, active_player_id=A, player_ids=list(PLAYERS)))
-            and fields(window, dict(game_id=ctx.game, battle_round=1, active_player_id=A, phase=None))
-            and window["descriptor"]["trigger_kind"] == "start_battle_round"
+            and type(start["battle_round"]) is type(window["battle_round"]) is int
+            and history[-3]["resolution_order"] == []
             and re.fullmatch("view-window-" + reader.SHA, window["window_id"])
-            and len(participants) == 2 and all(fields(item, dict(player_id=B, secret=False, requirement="mandatory"))
-                                                for item in participants), "wrong sequencing window")
+            and matches(window, dict(window_id=window["window_id"], game_id=ctx.game, battle_round=1,
+                                     active_player_id=A, phase=None, trigger_event_id=None, descriptor=descriptor)),
+            "wrong opening timing window")
+    conflict = dict(conflict_id=f"timing-batch:battle-round-start:{ctx.game}:1:generation-0:tier-2",
+                    game_id=ctx.game, active_player_id=A, player_ids=list(PLAYERS), timing_window=window,
+                    sequence_exception_source_id=None)
+    defender, = ctx.members[ENEMY]
+    common = dict(player_id=B, label=None, origin="player", requirement="mandatory", secret=False)
+    participants = [
+        dict(common, participant_id=f"{COMMANDER}:{B}:{defender}:round:1", source_rule_id=COMMANDER,
+             payload=dict(battle_round=1, source_model_id=defender)),
+        dict(common, participant_id=f"{SHADOW}:{ctx.shadow_catalog[SHADOW]['record_id']}:{ENEMY}",
+             source_rule_id=SHADOW, payload=None),
+    ]
+    payload = dict(secret=False, sequencing_model="select_next_participant", previously_selected_participant_ids=[],
+                   sequencing_source_rule_id="gw-11e-core-sequencing:rules-sequencing", eligible_tier=2,
+                   sequencing_conflict=conflict, participants=participants)
+    require(digest(req["payload"]) == digest(payload), "wrong sequencing window or participants")
     ids = [item["participant_id"] for item in participants]
-    choices = ["next:" + item for item in ids]
-    require(len(set(ids)) == 2 and all(item.strip() for item in ids) and conflict["conflict_id"].strip()
-            and [opt["option_id"] for opt in req["options"]] == choices
-            and req["interaction"]["constraints"]["candidate_option_ids"] == choices, "wrong sequencing options")
-    for item, option in zip(ids, req["options"], strict=True):
-        require(matches(option["payload"], dict(deciding_player_id=B, previously_selected_participant_ids=[],
-                        remaining_participant_ids=ids, selected_participant_id=item, timing_window=window,
-                        sequencing_conflict_id=conflict["conflict_id"])), "wrong sequencing participant")
-    return participants
+    options = [dict(option_id="next:" + item, label=item, payload=dict(
+        deciding_player_id=B, previously_selected_participant_ids=[], remaining_participant_ids=ids,
+        selected_participant_id=item, timing_window=window, sequencing_conflict_id=conflict["conflict_id"]))
+        for item in ids]
+    require(digest(req["options"]) == digest(options), "wrong sequencing options")
+    return req
 
 
-def verify_placement(ctx, saved):
+def recorded_order(ctx, order, history, mode):
+    record = history[0]
+    result = record["result"]
+    source = COMMANDER if mode == VERIFY_COMMANDER else SHADOW
+    participant, = (p for p in order["payload"]["participants"] if p["source_rule_id"] == source)
+    option, = (o for o in order["options"] if o["payload"]["selected_participant_id"] == participant["participant_id"])
+    expected = dict(actor_id=B, decision_type=ORDER, request_id=order["request_id"], result_id=result["result_id"],
+                    selected_option_id=option["option_id"], payload=option["payload"])
+    require(re.fullmatch("view-record-" + reader.SHA, record["record_id"])
+            and re.fullmatch("view-result-" + reader.SHA, result["result_id"])
+            and digest(record["request"]) == digest(order) and digest(result) == digest(expected),
+            "wrong recorded sequencing choice")
+    return shadow_request(ctx, history)
+
+
+def shadow_request(ctx, history):
+    form = round_request(ctx, history, FORM)
+    common = dict(submission_kind="catalog_shadow_form_selection", hook_id="catalog-ir:shadow-form-choice",
+                  battle_round=1, source_unit_instance_id=ENEMY)
+    options = []
+    for rule in FORMS:
+        entry = ctx.shadow_catalog[rule]
+        options.append(dict(option_id="catalog-shadow-form:" + digest(rule)[:16], label=entry["name"],
+                            payload=dict(common, selected_shadow_form_source_id=rule,
+                                         selected_shadow_form_rule_ir_hash=entry["ir_hash"],
+                                         selected_catalog_record_id=entry["record_id"],
+                                         selected_ability_id=entry["ability_id"])))
+    options.sort(key=lambda item: item["option_id"])
+    shadow = ctx.shadow_catalog[SHADOW]
+    payload = dict(common, active_player_id=A, player_id=B, game_id=ctx.game, phase="command",
+                   catalog_record_id=shadow["record_id"], source_ability_id=shadow["ability_id"],
+                   source_rule_id=SHADOW, source_rule_ir_hash=shadow["ir_hash"],
+                   available_shadow_form_source_ids=[o["payload"]["selected_shadow_form_source_id"] for o in options])
+    require(digest(form["payload"]) == digest(payload) and digest(form["options"]) == digest(options),
+            "wrong Shadow Form request")
+    return form
+
+
+def unanswered(view, issued):
+    req = view["pending_decision"]
+    ui = req["interaction"]
+    order = issued["decision_type"] == ORDER
+    count = None if order else 1
+    kind = "ordered_sequencing" if order else "opportunity_window"
+    inputs = ["ordered_options" if order else "selected_option"]
+    variant, = ui["submission_variants"]
+    require(digest(reader.decision(req)) == digest(issued)
+            and view["battlefield_view"]["interaction"]["request_id"] == issued["request_id"]
+            and fields(ui, dict(schema_version="interaction-descriptor-v2-variants", submission_kind="finite",
+                                interaction_kind=kind, required_inputs=inputs, proposal_kind=None, selected_entity_ids=[]))
+            and fields(variant, dict(variant_id="finite_option", interaction_kind=kind, required_inputs=inputs,
+                                     proposal_schema_ref=None))
+            and fields(ui["constraints"], dict(candidate_option_ids=[o["option_id"] for o in issued["options"]],
+                                                minimum_selections=count, maximum_selections=count,
+                                                submission_schema_ref="finite-submission.schema.json")),
+            "wrong unanswered decision or interaction")
+
+
+def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     public, aliases = [], []
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
-        meta, view = pending(ctx, viewer, B, ORDER)
-        history, event_ids = placement_history(ctx, viewer, old, meta)
+        meta, view = pending(ctx, viewer, B, ORDER if mode == VERIFY_PLACEMENT else FORM)
+        history, event_ids = placement_history(ctx, viewer, old, meta, mode)
+        placement, tail = history[:len(PLACEMENT_EVENTS)], history[len(PLACEMENT_EVENTS):]
         record = history[0]
         issued = record["request"]
         # Metadata outside the lifecycle and checkpoint fields must still
@@ -568,15 +700,23 @@ def verify_placement(ctx, saved):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        attached = recorded_placement(ctx, view, history)
-        participants = sequencing(ctx, view, history)
+        attached = recorded_placement(ctx, view, placement)
+        order = sequencing(ctx, placement)
+        current = recorded_order(ctx, order, tail, mode) if tail else order
+        unanswered(view, current)
+        # The only possible event between B's record and the next request is
+        # the Commander gain, mandatory exactly on that route (ORDER_EVENTS).
+        command_points(view, tail[1:-2])
         proposal = issued["payload"]["proposal_request"]
-        public.append(dict(placements=attached, participants=participants,
+        public.append(dict(placements=attached, participants=order["payload"]["participants"],
                            models=view["battlefield_view"]["authoritative"]["models_by_id"]))
-        local = [issued["request_id"], proposal["source_decision_request_id"], proposal["source_decision_result_id"],
-                 record["record_id"], record["result"]["result_id"], view["pending_decision"]["request_id"],
-                 history[-3]["timing_window"]["window_id"],
+        local = [old["cursor"], meta["event_cursor"], issued["request_id"],
+                 proposal["source_decision_request_id"], proposal["source_decision_result_id"],
+                 record["record_id"], record["result"]["result_id"], order["request_id"],
+                 placement[-3]["timing_window"]["window_id"],
                  history[2]["transition_batch"]["placements"][0]["source_event_id"], *event_ids]
+        if tail:
+            local.extend([tail[0]["record_id"], tail[0]["result"]["result_id"], current["request_id"]])
         require(len(set(local)) == len(local), "reused player alias")
         aliases.append(set(local))
     require(aliases[0].isdisjoint(aliases[1]) and matches(*public), "inconsistent player histories")
@@ -631,7 +771,7 @@ def receipt(path, mode):
 
 
 def main(argv):
-    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, VERIFY_PLACEMENT)),
+    require(not argv or (len(argv) == 2 and argv[0] in (FRESH, VERIFY, *ORDER_EVENTS)),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
         mode, name = argv
@@ -649,7 +789,12 @@ def main(argv):
     if argv and mode != FRESH:
         saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        if mode == VERIFY_PLACEMENT:
+        if mode in (VERIFY_COMMANDER, VERIFY_SHADOW):
+            verify_placement(ctx, saved, mode)
+            choice = "Strategic Commander first, B at 1 CP" if mode == VERIFY_COMMANDER else "Shadow Form first, B at 0 CP"
+            print(f"PASS - both histories confirm one attached deployment, eleven reviewed poses, unchanged defender, {choice}, "
+                  "A at 0 CP and B's unanswered Shadow Form choice.")
+        elif mode == VERIFY_PLACEMENT:
             verify_placement(ctx, saved)
             print("PASS - both histories confirm one attached deployment, eleven reviewed poses, unchanged defender "
                   "and B's unanswered sequencing decision in round one Command.")

@@ -23,16 +23,50 @@ struct FCheckpoint
     FString SessionId, GameId, Viewer, RequestId;
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
-    FString SelectionRequest, SelectionResult;
-    // Once placed, RequestId and Cursor describe sequencing. Preserve
-    // earlier aliases only if this viewer saw the deployment.
-    FString PlacementRequest, PlacementCursor, WindowId;
+    // Only retained when this viewer saw the deployment or the sequencing window.
+    FString SelectionResult, WindowId;
     int64 Revision = -1;
     bool bPlaced = false;
+    bool bForm = false;
+    // A player can miss several steps between handoffs. Carry the retired
+    // aliases through both command receipts and subsequent verified reads.
+    TSet<FString> PriorRequests;
+    TArray<FString> PriorCursors;
+    // A cursor is opaque. FString's default equality would fold case.
+    bool HasPriorCursor(const FString& Value) const
+    {
+        return PriorCursors.ContainsByPredicate([&Value](const FString& Entry)
+        { return Value.Equals(Entry, ESearchCase::CaseSensitive); });
+    }
+    bool HasPriorRequest(const FString& Value) const
+    {
+        for (const auto& Entry : PriorRequests)
+        {
+            if (Value.Equals(Entry, ESearchCase::CaseSensitive)) { return true; }
+        }
+        return false;
+    }
+    bool BindHistory(const FCheckpoint& Previous)
+    {
+        if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || (Previous.bPlaced && !bPlaced) ||
+            (Previous.bForm && !bForm)) { return false; }
+        SelectionResult = Previous.SelectionResult;
+        WindowId = Previous.WindowId;
+        PriorRequests = Previous.PriorRequests;
+        PriorCursors = Previous.PriorCursors;
+        if (bPlaced != Previous.bPlaced || bForm != Previous.bForm)
+        {
+            PriorRequests.Add(Previous.RequestId);
+            PriorCursors.Add(Previous.Cursor);
+        }
+        return DistinctAliases();
+    }
+    bool DistinctAliases() const;
+    // Only the session can supply the first effect from a confirmed B command.
+    ELiveCoreAttachedEffect First = ELiveCoreAttachedEffect::None;
     TSharedPtr<const FReviewedPlacement> Expected;
-
-    void RememberPlacement(const FCheckpoint& Previous);
-    bool DistinctAliases(const FCheckpoint* Peer = nullptr) const;
+    // B's current delivery only. Refresh replaces this identity even at the same revision.
+    TSharedPtr<const FLiveCoreAttachedOrder> Order;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
@@ -42,5 +76,7 @@ FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
 FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
+bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
+    const FString& Code, FCheckpoint& Out);
 bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }
