@@ -1,0 +1,179 @@
+{
+  "dateUtc": "2026-12-27",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "fab09228da30e8080990ee46deffce8671ae3b35",
+  "criteria": "61af61075bc7831675cc8e250f1d69097cb4ae31",
+  "runtimeSource": "eee778c89c3f9d2dc59f0c66fc811df2d1ab767f",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1021597958,
+    "executableSha256": "d8f75484861d547aa012c2ae9faad462150a023b4cc04091362ab466a2575b21",
+    "inventory": {
+      "privatePath": ".local/development/p5bnormalend495-outside-copy.json",
+      "sha256": "c1ade0e7a7bd6a9049bd95b200611797feb278fb5a789ef8bb7011582048a02a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bnormalend495-package-result.json",
+      "sha256": "d83765ae05f7d25b50a48de11974f288860bde812e2888580eabcf91ea22490d"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "D8F75484861D547AA012C2AE9FAAD462150A023B4CC04091362AB466A2575B21",
+    "installation": {
+      "privatePath": ".local/development/p5bnormalend495-current-eee778c.json",
+      "sha256": "4ddc5be3040c22b1a72659001aa8790eb580403b42b36c8a32b15b3f5fd7a0c4"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "aaf98f8f16f1f6099f4a249fcae23b761785cb78",
+  "captures": {
+    "count": 210,
+    "index": {
+      "privatePath": ".local/development/p5bnormalend495-visible-captures/index.json",
+      "sha256": "531d8115d02160b8d578da4bfe7c2814f931e922861192bce5b91cf2579ecd68"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1420,
+      846
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5bnormalend495-separate-one/probe-verify-pair-scout-first.json",
+      "sha256": "25e8a1ef7813559000482357af68b999cc7ea0947a75c8d914661253e6a2df24"
+    },
+    "orderProof": {
+      "privatePath": ".local/development/p5bnormalend495-separate-one/probe-order.json",
+      "sha256": "3e687599610c00e9047ff1ab5d1f8095fe80bb7dcf9596a5998f44e688840afd"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairDeploymentScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261227T195127Z-7c3d1d576eb8488f9b5ae26d85323cb6/report/index.json",
+      "sha256": "a69753db7c8604d82563a21a1d7c3bdedcbe0bc3d3e18b8a5c27a3047b137194"
+    },
+    "successCommands": 28,
+    "http422": 3,
+    "verification": {
+      "privatePath": ".local/development/p5bnormalend495-separate-one/verify.json",
+      "sha256": "6359e5a4dd6cd6f3d4430f6bdb34ad35df16911ac6ee17d09ecb699a3c6b5f09"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5bnormalend495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T195127Z-7c3d1d576eb8488f9b5ae26d85323cb6/stderr.log",
+      "sha256": "c25451a6edcf4666aa7c37dbb70d0f2057c0e81398832eba69e8dc33deed6c96"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5bnormalend495-visible-20261227T195420Z-f5dd2ddb33e440c8b37a44f8781d4893/result.json",
+      "sha256": "9546e81af15bdc34ffed499bcd219128fc2ec513fb846248427fcb8a4d851b58"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T195127Z-7c3d1d576eb8488f9b5ae26d85323cb6/receipt.json",
+      "sha256": "946dd86242e3a546ec896ddcb634d376b077baae54bac8a878a6647de4d0f793"
+    },
+    "log": {
+      "privatePath": ".local/development/p5bnormalend495-visible-20261227T195420Z-f5dd2ddb33e440c8b37a44f8781d4893/native.log",
+      "sha256": "c3b62c7dc87cfb95e38860c4edc73cf1c663d6feaea18ba112b03ac58136422b"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T19:54:20.9604978Z",
+      "finishedUtc": "2026-12-27T20:03:40.2350862Z",
+      "gameLifetimeSeconds": 556.7197762,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5bnormalend495-separate-two/probe-verify-pair-deep-first.json",
+      "sha256": "99a311d8570dd9e8959d77e3f2a4ffbd704ae2496911d4632bf6748d4f65f6b2"
+    },
+    "orderProof": {
+      "privatePath": ".local/development/p5bnormalend495-separate-two/probe-order.json",
+      "sha256": "1ae1ad5edd77a24e6d09595dab2f58b84d54a7bf1011f7a5174978f227dbdade"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairDeploymentDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261227T200355Z-b68e06d580364e4698859770655978c7/report/index.json",
+      "sha256": "c8234d8416405789bc91bc0a51f51dd2dda3ae8b04f5182c6661a79774acacb5"
+    },
+    "successCommands": 28,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5bnormalend495-separate-two/verify.json",
+      "sha256": "b7163f84bf8f55e97f8760954ad38b13032bee557f61d8766b775ef1f8e85f31"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5bnormalend495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T200355Z-b68e06d580364e4698859770655978c7/stderr.log",
+      "sha256": "e9804617f47ce234163b3fe91e6a646b3bd1f1c4fc35405ed98037a953d580ac"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5bnormalend495-visible-20261227T200647Z-dec17bba30864cfea8da1e6e8ca48ef2/result.json",
+      "sha256": "310b2c584ff2f6e861f5abc441a981dcd35edb1f5f8e335e6ec76d80cdf50db6"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T200355Z-b68e06d580364e4698859770655978c7/receipt.json",
+      "sha256": "caed9b8fc1d8c0de408f7ec848fcc7f64b0588c5bbd615110b4442a57569dfef"
+    },
+    "log": {
+      "privatePath": ".local/development/p5bnormalend495-visible-20261227T200647Z-dec17bba30864cfea8da1e6e8ca48ef2/native.log",
+      "sha256": "3d2860d715905c5a92b3e5b758825fbf057dbc36479761cba77c69b51ba51bd3"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T20:06:47.9235145Z",
+      "finishedUtc": "2026-12-27T20:14:35.6368587Z",
+      "gameLifetimeSeconds": 465.3803002,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/b-normal247-prep/prepare.py",
+    "sha256": "0adbe88ff3e753fb43604031e6cc84eb918ca1b1390ee4ef63bec481832f776f"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-B-NORMAL-END495-V1": "V1 passed. After A skipped both shooters, handing off during editing hid B’s draft. Core rejected the long detour with HTTP 422 and `movement_distance_exceeded`. The client cleared the preview and showed the reason. Core accepted the five corrected 1.5-inch paths once. A alone could decline Fire Overwatch for free and B skipped the Scouts. Both histories confirmed the five moved models, eight unchanged poses, one reserve, four Fixed cards, 3 CP and 0 VP each at A’s unanswered round-two Movement choice.",
+  "P5-B-NORMAL-END495-V2": "V2 passed. With Deep Strike deployed first, B handed off while reviewing five direct paths. The curtain hid the preview and A saw the unchanged board with no draft or confirmation control. B rebuilt the paths after refresh and Core accepted the one-inch move once. Both free declines and both skipped Shooting phases led to the same round-two choice. The history check confirmed both views and the final positions.",
+  "limits": "Windows x64, Core 49.5.0 with both players on Fixed missions and all models intact. This check excludes paid reactions, firing after B’s move, other mission assignments, later turns and native Linux."
+}

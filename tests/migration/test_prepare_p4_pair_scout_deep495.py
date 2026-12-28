@@ -87,9 +87,7 @@ class PairScoutDeep495(unittest.TestCase):
     setUp = end.PairScoutEnd495.setUp
 
     def stage(self, deep=False, specs=end.last.DEFAULT, broken=False):
-        self.pages = {v: deepcopy(pages(v, deep, specs, broken)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        end.loop.stage_history(self, pages, deep, specs, broken)
 
     def advance(self):
         self.index += 1
@@ -114,7 +112,7 @@ class PairScoutDeep495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, losses=losses):
                     self.stage(deep, end.volley(losses), broken)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     self.assertEqual(self.verify(mode), dict(actor=actor, owner=owner, kind=kind, phase=phase,
                                      battle_round=2 if cp == 3 else 1, cp=cp, survivors=5 - losses))
                     self.assertEqual((self.saved, self.pages), before)

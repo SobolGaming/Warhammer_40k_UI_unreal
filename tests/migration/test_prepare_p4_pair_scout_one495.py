@@ -37,9 +37,7 @@ class PairScoutOne495(unittest.TestCase):
     advance = resolve.PairScoutResolve495.advance
 
     def stage(self, deep=False, spec=resolve.LOSS, **kwargs):
-        self.pages = {p: deepcopy(pages(p, deep, spec, **kwargs)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        resolve.loop.stage_history(self, pages, deep, spec, **kwargs)
 
     def verify(self, mode=SCOUT_FIRST):
         self.index = 0
@@ -63,7 +61,7 @@ class PairScoutOne495(unittest.TestCase):
                                   (resolve.LOSS, [True, False])):
                 with self.subTest(deep=deep, spec=spec):
                     self.stage(deep, spec)
-                    before = deepcopy((self.saved, self.pages))
+                    before = resolve.loop.clone_history((self.saved, self.pages))
                     shot = self.verify(mode)
                     self.assertEqual(before, (self.saved, self.pages))
                     self.assertEqual((shot["pool"], len(shot["faces"]), len(shot["effects"])), (0, 2, 2))

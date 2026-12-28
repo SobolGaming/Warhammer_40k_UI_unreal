@@ -134,7 +134,7 @@ class PairScoutBravery495(unittest.TestCase):
             ):
                 with self.subTest(deep=deep, removed=removed, faces=faces):
                     self.stage(deep, specs, removed, faces)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     stop = self.verify(mode)
                     self.assertEqual(stop, dict(owner=B, actor=B, kind=end.UNIT, phase="movement", battle_round=1,
                                                 cp=2, survivors=survivors, coherency_answers=len(removed),
