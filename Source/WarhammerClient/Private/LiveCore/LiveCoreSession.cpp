@@ -22269,12 +22269,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 (Parsed.bCommitted ? Parsed.SessionRevision.GetValue() < ExpectedRevision : Parsed.SessionRevision.GetValue() != ExpectedRevision)))
         { OutError = TEXT("Command receipt identity, viewer, Core build or revision does not match the retained command."); return false; }
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
-        if (Attached)
+        if (Attached && Parsed.bAccepted)
         {
-            if (Parsed.bAccepted && !NextPlacement.BindHistory(*Attached))
+            if (!NextPlacement.BindHistory(*Attached))
             { OutError = TEXT("The attached response reused a retired alias."); return false; }
-            // The caller checks the returned cursor against the other viewer
-            // even on a refusal. Only an accepted receipt advances gameplay.
             *Attached = MoveTemp(NextPlacement);
             OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
         }
@@ -22572,6 +22570,9 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 Candidate.ReturnedViolations.Add(MoveTemp(Item));
             }
         }
+        // Pass the refusal through the same bounded diagnostic reader as
+        // other commands. Return its cursor for the cross-view check only.
+        if (Attached) { *Attached = MoveTemp(NextPlacement); }
     }
     OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
 }

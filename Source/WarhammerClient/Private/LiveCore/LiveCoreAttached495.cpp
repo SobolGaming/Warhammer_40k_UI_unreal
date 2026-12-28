@@ -1064,7 +1064,8 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
     FCheckpoint Checked = Previous;
     if ((!bInvalid && !Same(Code, TEXT("rule_path_unsupported"))) ||
         !ReadPlayerIdentity(Metadata, Previous.Viewer, Checked) ||
-        !Size(Status, 7) || !Is(Status, TEXT("stage"), Previous.bPlaced ? TEXT("battle") : TEXT("setup")) ||
+        !Size(Status, 7) || !Field(Status, TEXT("payload")) ||
+        !Is(Status, TEXT("stage"), Previous.bPlaced ? TEXT("battle") : TEXT("setup")) ||
         !Is(Status, TEXT("status_kind"), bInvalid ? TEXT("invalid") : TEXT("unsupported")) ||
         !Null(Status, TEXT("pending_request_id")) || !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
         !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||

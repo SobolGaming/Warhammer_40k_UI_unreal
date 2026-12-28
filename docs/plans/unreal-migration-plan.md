@@ -29,7 +29,7 @@ Leave the form unanswered. Later battle actions, other sequencing windows and na
 
 ### Integrated review
 
-The first integrated candidate `e8fc540` passed the requirements review. Code review found that a contradictory HTTP 422 could disable recovery while Core still reported the original waiting decision. The focused order test reproduced this before the fix. Require a matching command, viewer, event range, changed checkpoint and invalid or unsupported lifecycle before treating a refusal as final. A bare error or contradictory reply must preserve B’s exact command for explicit reconciliation. Repeat both reviews and all checks on the repair.
+The first integrated candidate `e8fc540` passed the requirements review. Code review found that a contradictory HTTP 422 could disable recovery while Core still reported the original waiting decision. The focused order test reproduced this before the fix. Require a matching command, viewer, event range, changed checkpoint and invalid or unsupported lifecycle before treating a refusal as final. A bare error or contradictory reply must preserve B’s exact command for explicit reconciliation. The first repair at `abbfe07` passed all 28 focused Editor tests. Both reviewers then found that a recorded refusal could hide Core’s reason and falsely state that none was supplied. The next repair uses the existing bounded diagnostic reader. The test checks HTTP status, code, message and violation details and rejects foreign or oversized diagnostics. Repeat both reviews and the automated and graphical checks on that source.
 
 ### Checks before parent integration
 
