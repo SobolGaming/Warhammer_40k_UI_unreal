@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 923, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 924, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
+
+This draft depends on [PR #266](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/266) at `cb4ee0fe1e9eb05e03e97212b918ae70a352e5cd`. Branch `codex/p4-pair-order-495` starts there. Merge the parent first and check this branch against main before acceptance.
+
+Return to [the standard two-player match](../development/p4-fixed-pair-495.md) with both players on Fixed missions. Core issues three units in the opening Movement phase. A can already activate the Scouts first. Let A also start with Deep Strike or the vehicle in Strategic Reserves. This determines which unit acts first regardless of deployment order.
+
+### Implementation
+
+- [ ] Show the active player the remaining units in Core’s order with their original IDs, exact membership and locations. B waits. Keep all six orders possible when each unit remains stationary. A hold must remove exactly the selected unit from a known inventory. Keep the vehicle in reserve and leave all thirteen positions unchanged.
+- [ ] Bind each submission to the current viewer and offer. Preserve original-command recovery. Reject stale controls, duplicate rows, changed membership or order and inconsistent follow-up decisions. A later Scout activation offers Remain Stationary. Keep the existing Scout-first Normal Move when the selection proves all three units were available. When a client opens directly at the action choice, it cannot prove which units have already moved. Offer only Remain Stationary there. Preserve the separate path editor for a Normal Move that Core has already issued.
+- [ ] Keep the existing deployment, mission, attack, reaction, mixed Tactical, round-two and attached-unit routes. The two new checks stop before B answers the reaction. No additional Overwatch command is part of this milestone.
+
+### Verification
+
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-pair-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, all six stationary orders, Scout-first Normal Move and mixed controls, Resources and the 49.5.0 Managed and Attach, 49.4.0 Managed and default 49.3.0 Managed checks.
+- [ ] **P4-PAIR-ORDER495-V1 — Deep Strike first.** [Prepare and launch](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Deep Strike first. Hold Deep Strike, Scouts and vehicle. Refresh after selection and check both players at each handoff. Verify the unchanged board, both histories and shutdown.
+- [ ] **P4-PAIR-ORDER495-V2 — Vehicle first.** [Launch a fresh game](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Scouts first. Hold the vehicle, Deep Strike then Scouts. Verify the last activation offers only Remain Stationary, the reserve has no board position, the reaction is unanswered, both histories agree and shutdown is clean.
+
+Windows x64 with the standard Core 49.5.0 roster and both players on the Fixed mission path. New Normal Move paths, changing the order with Tactical cards, later turns, midgame recovery and native Linux remain separate work.
 
 ## P5-ATTACHED-SECOND-COMMAND495 — Resolve B’s effect order and Shadow Form in round two
 
