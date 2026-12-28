@@ -771,6 +771,7 @@ def recorded_form(ctx, issued, source, history, ids):
     trigger = dict(link, source="catalog_shadow_form_selection")
     context = dict(game_id=ctx.game, player_id=B, active_player_id=A, battle_round=1, phase="command",
                    source_unit_instance_id=ENEMY, source_model_instance_id=defender, trigger_payload=trigger,
+                   target_player_id=None, target_unit_instance_ids=[],
                    record_persisting_effects=False)
     return check_auras(entry, source, selected, [first, second], ids[1:3], context)
 
@@ -791,7 +792,8 @@ def check_auras(entry, source, selected, auras, ids, context):
             and len(set(persisted + [selected["selection_effect"]["effect_id"]])) == len(persisted) + 1
             and fields(execution, dict(status="applied", reason=None, rule_id=entry["rule_id"], source_id=source,
                                        rule_ir_hash=entry["ir_hash"], victory_point_transactions=[],
-                                       command_point_transactions=[], applied_clause_ids=[c["clause_id"] for c in clauses]))
+                                       command_point_transactions=[], target_bindings=[], created_persisting_effects=[],
+                                       applied_clause_ids=[c["clause_id"] for c in clauses]))
             and digest(execution["replay_payload"]) == digest(dict(event_count=2, executed_clause_count=2))
             and digest(execution["aura_evaluations"]) == digest(auras)
             and digest(execution["event_records"]) == digest(events), "wrong Shadow Form execution")
@@ -893,7 +895,11 @@ def unanswered(view, issued):
                 "wrong attached Movement action interaction")
     require(digest(reader.decision(req)) == digest(issued)
             and battlefield["request_id"] == issued["request_id"]
-            and (issued["decision_type"] != MOVE or ui["constraints"]["entity_kinds"] == ["unit"])
+            and (issued["decision_type"] != MOVE or (
+                ui["constraints"]["entity_kinds"] == ["unit"]
+                and fields(view["battlefield_view"]["interaction"], dict(
+                    selected_or_acting_entity_ids=[], measurement_overlays=[], path_overlays=[],
+                    legal_candidate_refs=[dict(reference_kind="decision_option", reference_id=ATTACHED)]))))
             and fields(ui, dict(schema_version="interaction-descriptor-v2-variants", submission_kind="finite",
                                 interaction_kind=kind, required_inputs=inputs, proposal_kind=None,
                                 selected_entity_ids=selected))

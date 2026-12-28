@@ -1,0 +1,171 @@
+{
+  "dateUtc": "2026-12-27",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "fae18e0d1f39721d762b79e69db1198109f3a363",
+  "criteria": "f21e93fc04feafa00a266f67fa87165d644a3f27",
+  "runtimeSource": "16ea5e0571a732855e9108753855f26522b0674f",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1021176582,
+    "executableSha256": "30dc06f99c3db6dbb5d86c730d6132d045975e74cf160bd0e6512f6a993496ef",
+    "inventory": {
+      "privatePath": ".local/development/p5scoutsubset495-outside-copy.json",
+      "sha256": "064f61bfb8a5be1d603c8ec15a1ae4dbd70fad4739c8bcc872da02301f1afd0a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5scoutsubset495-package-result.json",
+      "sha256": "30e37700af9e5b01237aeb1ae38fabe34032020a9f65aa5c84d35ea309f81e73"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "30DC06F99C3DB6DBB5D86C730D6132D045975E74CF160BD0E6512F6A993496EF",
+    "installation": {
+      "privatePath": ".local/development/p5scoutsubset495-current-16ea5e0.json",
+      "sha256": "a6bbe468e5d5b7ee4826043bd1790f83e438ea9085358b3e147b69ee241779e0"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "abae67317018354d44633266045edb6aa1102a90",
+  "captures": {
+    "count": 108,
+    "index": {
+      "privatePath": ".local/development/p5scoutsubset495-visible-captures/index.json",
+      "sha256": "2f43a8ddf792cb6533c0e0282e17f3922ca0f75b1bbec129953f87070b2462de"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1420,
+      846
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-one/probe-rifle-range-scout-first.json",
+      "sha256": "6f75e759828f70ce71eb37a75c1f0bf10d0c06e57fb54338e34bf14a350c3455"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeScoutFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261227T143103Z-63504d9ddbd54d46ba3f1ee8d7a178cf/report/index.json",
+      "sha256": "904df667ab3ad86eacbb7f639de7692c5023e7893324ac4efa0884c1ae6e34fe"
+    },
+    "successCommands": 26,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-one/verify.json",
+      "sha256": "8a4e300586008d372f1adad8816a33444a0cd0d491f2e1cf6b52c88c4ae3e32e"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T143103Z-63504d9ddbd54d46ba3f1ee8d7a178cf/stderr.log",
+      "sha256": "c8fdebe103f90c646ea345cfa956ac1f1679c3f937d2c61c6820753a9f0ca089"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutsubset495-visible-20261227T143255Z-98b421abe3444f56812cd1142ec222e4/result.json",
+      "sha256": "2180a9b4af059b73193a468a2ecf0d55dac2e5a88ff5c8e7c2646b761746c553"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T143103Z-63504d9ddbd54d46ba3f1ee8d7a178cf/receipt.json",
+      "sha256": "d3416c065465862e9ec0b7dca3f8b7c7de107e1cc1b44bcce7e5cba03af1f20b"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutsubset495-visible-20261227T143255Z-98b421abe3444f56812cd1142ec222e4/native.log",
+      "sha256": "50bd4d17c42625b3879c456b92efd5c3fe9fb2d3f8d4bb26dfc68662bab4494e"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T14:32:55.1807450Z",
+      "finishedUtc": "2026-12-27T14:37:26.3945646Z",
+      "gameLifetimeSeconds": 268.5947555,
+      "maximumVisibleSeconds": 1200,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "previousActions": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-two/probe-rifle-range-deep-first.json",
+      "sha256": "cc3afac16171b5df04bb2765dc491cf7ec3fd9eeb9f2be9fcbe4c1ac4b38cfde"
+    },
+    "preparedBy": "Warhammer.LiveCore.Setup.PairScoutRangeDeepFirst495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/scout-range-fixture/run-20261227T143746Z-64aa4b11a209451686a0a1ac48fbac73/report/index.json",
+      "sha256": "6b9b48b270f166c421df2893d222aa064bcf6f7f911f9638152d815d055d7fa5"
+    },
+    "successCommands": 26,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-two/verify.json",
+      "sha256": "f9fe5b2b7c13b1a59675a516a5cc844916f51bc8368579212e9b9d5e7fe9bf41"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5scoutsubset495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261227T143746Z-64aa4b11a209451686a0a1ac48fbac73/stderr.log",
+      "sha256": "04d0d185b0460a1ea109f0d37948a4b7acc050ee7e36f709939dffbf644c89d0"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5scoutsubset495-visible-20261227T144005Z-c45b1fa46cc94cd088b52e0190616d7f/result.json",
+      "sha256": "5e35b80cd4a1c6b7cfe604c6b62a2da8f068f3c54d1f129524f3b8cf1087ba9b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261227T143746Z-64aa4b11a209451686a0a1ac48fbac73/receipt.json",
+      "sha256": "75571898d49c5b75d6185e81aba38107639e61af07f8844d30ee1bfe10657209"
+    },
+    "log": {
+      "privatePath": ".local/development/p5scoutsubset495-visible-20261227T144005Z-c45b1fa46cc94cd088b52e0190616d7f/native.log",
+      "sha256": "34c55b34970a30a094bbb74be34daa7b101a87c3e81b9dcc5cbe324fbba1d092"
+    },
+    "observation": {
+      "startedUtc": "2026-12-27T14:40:05.5132467Z",
+      "finishedUtc": "2026-12-27T14:45:02.1954157Z",
+      "gameLifetimeSeconds": 294.3175686,
+      "maximumVisibleSeconds": 1200,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": ".local/development/ending-draft/range-242-prep/prepare.py",
+    "sha256": "3b8d4dd6bdc99e3fca65a39e8fcffbe44d987f5bfd28b2e52d7b326cb72464c0"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-SCOUT-SUBSET495-V1": "V1 passed with Scouts deployed first. A held the vehicle before Deep Strike. B declined Fire Overwatch for free. A chose the Scouts and Normal Shooting. Selecting the fifth rifle alone left Review disabled. Adding the first rifle showed rifles 1 and 5 in order against B’s Scouts. Cancel returned to the editable draft. Refresh cleared both choices with no command sent. A rebuilt the selection and confirmed once. Core returned HTTP 200. Both refreshed views showed two read-only rifle groups, 13 unchanged placements and one reserve. The histories agreed on the target, all four Fixed cards, 1 CP and 0 VP each. No dice rolled.",
+  "P5-SCOUT-SUBSET495-V2": "V2 passed with Deep Strike deployed before the Scouts. A held Deep Strike before the vehicle. B declined Fire Overwatch for free. A selected the fifth, third and first rifles for Normal Shooting. Review listed 1, 3 and 5 against B’s Scouts. Hand off hid the review. B saw no draft or submission controls. A returned to zero selections. Refresh preserved the empty form. A rebuilt and confirmed once with HTTP 200. Both refreshed views showed three read-only groups. Both histories confirmed the original order, target, unchanged board, four Fixed cards, one reserve, 1 CP and 0 VP each. No dice rolled.",
+  "limits": "Windows x64 on Core 49.5.0 with two Fixed players. A single opening rifle, resolution after a partial opening declaration, other targets and native Linux execution remain open."
+}

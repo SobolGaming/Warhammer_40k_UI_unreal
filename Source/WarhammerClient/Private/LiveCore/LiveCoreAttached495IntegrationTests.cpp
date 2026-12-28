@@ -61,6 +61,15 @@ public:
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || !SameDefender(State))
         { return Finish(TEXT("Expected a fresh player view, public rosters and B's unchanged defender.")); }
 
+        if (State.Terrain.Num() != 30 || State.TerrainAreas.Num() != 16 || State.Objectives.Num() != 6)
+        { return Finish(TEXT("Expected the full Layout 1 terrain and all six objectives.")); }
+        for (const auto& Marker : State.Objectives)
+        {
+            if (!State.TerrainAreas.ContainsByPredicate([&Marker](const FLiveCoreTerrainArea& Area)
+                { return Area.ObjectiveId.Equals(Marker.Id, ESearchCase::CaseSensitive) && Area.PolygonInches.Num() >= 3; }))
+            { return Finish(TEXT("Missing the linked terrain polygon for an objective.")); }
+        }
+
         // Receipt flags belong to the player who sent the command and expire on handoff.
         const bool bReceipt = Step != EStep::Deployment && Visit == 0;
         if (State.bLastCommandHasOutcome != bReceipt || State.bLastCommandAccepted != bReceipt ||
@@ -117,7 +126,7 @@ public:
         {
             bRefreshed = true;
             Session->Refresh();
-            if (!State.bBusy || !NoControls(State) || !DraftCleared() || State.bHasPublicArmyRosters || !State.Models.IsEmpty())
+            if (!State.bBusy || !NoControls(State) || !DraftCleared() || !BoardCleared(State))
             { return Finish(TEXT("Refresh retained the previous deployment.")); }
             return false;
         }
@@ -192,7 +201,7 @@ public:
             !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
             State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
             State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
-            State.bHasPublicArmyRosters || !State.Models.IsEmpty() || !State.SessionId.IsEmpty() ||
+            !BoardCleared(State) || !State.SessionId.IsEmpty() ||
             !State.ViewerPlayerId.IsEmpty() || !State.MissionSummary.IsEmpty() || State.SetupPrompt(true, false))
         { return Finish(TEXT("Player handoff did not conceal the previous view.")); }
         Session->ContinuePlayerHandoff();
@@ -200,6 +209,12 @@ public:
     }
 
 private:
+    static bool BoardCleared(const FLiveCoreState& State)
+    {
+        return !State.bHasPublicArmyRosters && State.Models.IsEmpty() && State.Terrain.IsEmpty() &&
+            State.TerrainAreas.IsEmpty() && State.Objectives.IsEmpty();
+    }
+
     // The submitting viewer sees the result first. A places and selects the
     // unit. B chooses the order and form. The initial open is also A's.
     bool StartsWithA() const
