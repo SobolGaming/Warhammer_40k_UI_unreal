@@ -24951,6 +24951,16 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     };
     if (Exact(RequestType, TEXT("select_secondary_missions")) && Exact(Phase, TEXT("setup / select_secondary_missions")))
     {
+        // The standard 49.5 player reader binds SecondaryOffer. Recommend the same
+        // route to either player without consulting the other player's missions.
+        constexpr TCHAR FirstPair[] = TEXT("fixed:assassination:bring_it_down");
+        TSharedPtr<const FLiveCoreScoutDelivery> Unused;
+        if (SecondaryOffer && !ReserveOffer && Offers(TEXT("tactical")) &&
+            LiveCoreProtocol::Opening495::Current(*this, SecondaryOffer->GameId, ViewerPlayerId, FirstPair, Unused))
+        {
+            return FLiveCoreActionPrompt{TEXT("Choose secondary missions"),
+                TEXT("For a first game, both players can choose Fixed / Assassination and Bring It Down. Submit now locks in your choice.")};
+        }
         const bool bFixed = Options.ContainsByPredicate([](const FLiveCoreOption& Item)
         { return Item.bAvailable && Item.Id.StartsWith(TEXT("fixed:"), ESearchCase::CaseSensitive); });
         return FLiveCoreActionPrompt{TEXT("Choose secondary missions"), bFixed && Offers(TEXT("tactical"))
@@ -24959,6 +24969,40 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (Exact(RequestType, TEXT("select_reserve_declaration")) && Exact(Phase, TEXT("setup / declare_battle_formations")))
     {
+        // This preview can deploy the Scouts when only the vehicle is in reserve.
+        // Use the complete issued offer and the same viewer-bound totals as the buttons.
+        constexpr TCHAR Complete[] = TEXT("complete_reserve_declarations");
+        constexpr TCHAR Vehicle[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
+        constexpr TCHAR Deep[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit");
+        TSharedPtr<const FLiveCoreScoutDelivery> Unused;
+        if (ReserveOffer && !SecondaryOffer && Exact(ViewerPlayerId, TEXT("player-a")) && Offers(Deep) &&
+            LiveCoreProtocol::Opening495::Current(*this, ReserveOffer->GameId, ViewerPlayerId, Complete, Unused))
+        {
+            const auto FiguresFor = [this](const TCHAR* Id) -> const FLiveCoreReserveFigures*
+            {
+                const auto* Row = Options.FindByPredicate([Id](const auto& Item) { return Exact(Item.Id, Id); });
+                if (!Row || !Row->ReserveFigures) { return nullptr; }
+                const auto& Points = Row->ReserveFigures.GetValue();
+                return Exact(Points.ViewerId, ViewerPlayerId) && Exact(Points.RequestId, RequestId) &&
+                    Exact(Points.OptionId, Id) ? &Points : nullptr;
+            };
+            const auto* Other = FiguresFor(Deep);
+            const auto* Strategic = FiguresFor(Vehicle);
+            if (Other && Other->Contribution == 0 && Other->Current == Other->After)
+            {
+                if (Options.Num() == 3 && Strategic && Strategic->Current == 0 && Other->Current == 0 &&
+                    Strategic->Limit == Other->Limit && Strategic->Contribution > 0 && Strategic->After == Strategic->Contribution)
+                {
+                    return FLiveCoreActionPrompt{TEXT("Declare reserves"),
+                        TEXT("To play through deployment, choose Declare Strategic Reserves for the vehicle first. Skip Declare Deep Strike.")};
+                }
+                if (Options.Num() == 2 && Other->Current > 0)
+                {
+                    return FLiveCoreActionPrompt{TEXT("Declare reserves"),
+                        TEXT("Choose Complete Reserve Declarations now, then hand off to Player B to deploy the Scouts.")};
+                }
+            }
+        }
         return FLiveCoreActionPrompt{TEXT("Declare reserves"), Offers(TEXT("complete_reserve_declarations"))
             ? TEXT("Submit one declaration at a time. Choose Complete Reserve Declarations when finished.")
             : TEXT("Submit now sends the selected reserve declaration.")};
