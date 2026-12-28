@@ -18,7 +18,7 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow, DefenderCommand
 };
 
 // Kept for one authenticated player. Compare only public state across players.
@@ -42,7 +42,8 @@ struct FCheckpoint
             (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow) ||
             (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
             (Stage == EStage::WarpSurge && Prior == EStage::ShootingType) ||
-            (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge);
+            (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge) ||
+            (Stage == EStage::DefenderCommand && Prior == EStage::BindingShadow);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -97,6 +98,7 @@ struct FCheckpoint
     // B can first see the game again in Fight. Never borrow A's Charge alias.
     FString WarpWindow, BindingWindow;
     TSharedPtr<const FLiveCoreAttachedWarp> WarpOffer;
+    TSharedPtr<const FLiveCoreAttachedBinding> BindingOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.

@@ -48,6 +48,13 @@ NORMAL_CASES = {"--verify-commanderwreathedpassnormal": (True, WREATHED),
                 "--verify-shadowlordpassnormal": (False, LORD)}
 WARP_CASES = {"--verify-commanderwreathedpasswarp": (True, WREATHED),
               "--verify-shadowlordpasswarp": (False, LORD)}
+BINDING_CASES = {"--verify-commanderwreathedpassbinding": (True, WREATHED),
+                 "--verify-shadowlordpassbinding": (False, LORD)}
+SYNTHETIC_DEATH = dict(stratagem_id="000009979004", name="DEATH DENIED", command_point_cost=1,
+                       source_id="synthetic-death-denied", handler_id="generic:rule-ir")
+SYNTHETIC_PROVIDERS = dict(provider_binding_inventory=[dict(hook_id="synthetic")], provider_dispositions=[],
+                           provider_registry_fingerprint="c" * 64)
+SYNTHETIC_FORMATION = [json.dumps(dict(component_unit_instance_ids=[CLAWS, HARP]))]
 SYNTHETIC_SURGE = dict(stratagem_id="000008437003", name="Warp Surge", command_point_cost=1,
                        source_id="synthetic-warp-surge", handler_id="generic:rule-ir")
 SYNTHETIC_BINDING = dict(stratagem_id="000009979007", name="BINDING SHADOW", command_point_cost=1,
@@ -290,7 +297,7 @@ def final_frame(viewer, before):
                  visibility_role="player", command_id=None, supplied_cursor=cursor(viewer, old),
                  next_cursor=meta["event_cursor"], from_revision=old, to_revision=revision,
                  projection_state_hash=meta["projection_state_hash"], has_more=False, resync_required=False,
-                 resync_reason=None, events=[
+                 resync_reason=None, retention_limit=4096, revision_retention_limit=128, events=[
                      dict(event_id=f"view-event-{ref + i:064x}", sequence_number=i, event_type=t, payload=p)
                      for i, (t, p) in enumerate(sequence, old + 1)])
     return meta, data, delta
@@ -783,9 +790,12 @@ def shooter_frame(viewer, before, commander, form, paid):
 
 
 def phase_window(turn, phase, edge, number):
-    prefix = f"timing-window:{FIXTURE.game}:round-01:turn:player-a:phase:{phase}:{edge}"
-    descriptor = dict(descriptor_id=prefix + ":descriptor", trigger_kind=edge + "_phase", phase=phase,
-                      source_rule_id="core-rules-lifecycle-timing", source_step=phase, metadata=None)
+    prefix = f"timing-window:{FIXTURE.game}:round-01:turn:{turn['active_player_id']}"
+    if phase:
+        prefix += ":phase:" + phase
+    descriptor = dict(descriptor_id=f"{prefix}:{edge}:descriptor", phase=phase,
+                      trigger_kind=edge + ("_phase" if phase else "_turn"),
+                      source_rule_id="core-rules-lifecycle-timing", source_step=phase or "player_turn", metadata=None)
     timing = dict(turn, phase=phase, window_id=f"view-window-{number:064x}", descriptor=descriptor,
                   trigger_event_id=None)
     return dict(timing_window=timing, resolution_order=["non_mission_rules", "mission_rules"] if edge == "end" else [])
@@ -936,6 +946,134 @@ def warp_frame(viewer, before, commander, form, *, paid=False):
     ]
     meta["lifecycle_status"].update(pending_request_id=key, actor_id=B)
     view.update(current_battle_phase="fight", pending_decision=stratagem_request(request))
+    view["battlefield_view"]["interaction"].update(request_id=key)
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def scoring_event(view, turn, control):
+    states = []
+    for army in view["battlefield_state"]["placed_armies"]:
+        for unit in army["unit_placements"]:
+            key = unit["unit_instance_id"]
+            points = {HARP: 1, CLAWS: 2, ENEMY: 5}[key]
+            oc = json.dumps(dict(applied_modifier_ids=[], base=points, raw=points, final=points,
+                                 characteristic="objective_control", value_kind="numeric"),
+                            sort_keys=True, separators=(",", ":"))
+            for pose in unit["model_placements"]:
+                states.append(dict(alive=True, presence="battlefield", component_unit_instance_id=key,
+                                   rules_unit_instance_id=probe.ATTACHED if key != ENEMY else ENEMY,
+                                   owner_player_id=army["player_id"], model_instance_id=pose["model_instance_id"],
+                                   logical_terrain_area_ids=[], wounds_remaining={HARP: 3, CLAWS: 1, ENEMY: 20}[key],
+                                   model_placement_json=json.dumps(pose, sort_keys=True, separators=(",", ":")),
+                                   source_objective_control_json=oc, resolved_objective_control_json=oc))
+    checkpoint = dict(turn, phase="fight", player_id=A, boundary_kind="primary_scoring_commit", battlefield_id="board",
+                      schema_version="primary-mission-boundary-checkpoint-v1", active_primary_marker_jsons=[],
+                      active_secondary_mission_ids=["assassination", "bring-it-down"], mission_action_prior_use_jsons=[],
+                      attached_unit_formation_jsons=deepcopy(SYNTHETIC_FORMATION), shot_unit_instance_ids=[],
+                      advanced_unit_state_jsons=[], battle_shocked_unit_instance_ids=[], fell_back_unit_state_jsons=[],
+                      objective_control_modifier_sources=[], model_states=sorted(states, key=lambda m: m["model_instance_id"]))
+    key = probe.digest(checkpoint)
+    checkpoint.update(checkpoint_hash=key, checkpoint_id="primary-mission-boundary:" + key)
+    return dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
+                objective_control_record_id=control)
+
+
+def binding_frame(viewer, before, commander, form):
+    meta, data, delta = warp_frame(viewer, before, commander, form)
+    view = data["projection"]
+    ref = 3600 if viewer == A else 3800
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    result = dict(actor_id=B, decision_type="use_stratagem", request_id=issued["request_id"],
+                  result_id=f"view-result-{ref:064x}", selected_option_id="decline_stratagem_window",
+                  payload=dict(submission_kind="decline_stratagem_window"))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    prior = dict(game_id=FIXTURE.game, battle_round=1, active_player_id=A)
+    turn = dict(prior, active_player_id=B)
+    decline = dict(prior, player_id=B, phase="fight", result_id=result["result_id"], decision_type="use_stratagem",
+                   request_id=issued["request_id"], trigger_kind="end_phase",
+                   timing_window_id=issued["payload"]["stratagem_context"]["timing_window_id"])
+    events = delta["events"]
+    complete = deepcopy(events[-5]["payload"])
+    complete["phase_body_status"] = "fight_phase_complete"
+    complete["fight_phase_state"]["phase_complete"] = True
+    complete["fight_phase_state"]["step_states"][-1]["status"] = "complete"
+    control = f"view-record-{ref + 1:064x}"
+    boundary = dict(events[-4]["payload"], record_ids=[control])
+
+    end = phase_window(prior, None, "end", ref)
+    start = phase_window(turn, None, "start", ref + 1)
+    command = dict(turn, phase="command")
+    opened = phase_window(turn, "command", "start", ref + 2)
+    snapshot = deepcopy(events[-11]["payload"])
+    snapshot.update(command, snapshot_id=f"objective-proximity:{FIXTURE.game}:round-01:turn:player-b:phase:command:start")
+    source = snapshot["source_objective_control_record"]
+    source.update(command, record_id=f"view-record-{ref + 2:064x}")
+    objective = dict(turn, player_id=B, controlled_objective_ids=[],
+                     source_id=f"{FIXTURE.game}:primary-turn-start:round-01:player-b",
+                     state_id=f"primary-turn-start:{FIXTURE.game}:round-01:player-b",
+                     source_objective_control_record=dict(deepcopy(source), timing="turn_start",
+                                                          record_id=f"view-record-{ref + 3:064x}"))
+    units = [dict(rules_unit_instance_id=rule, component_memberships=[
+        dict(unit_instance_id=key, evaluated_model_instance_ids=sorted(MEMBERS[key]), logical_terrain_area_ids=[],
+             objective_marker_witnesses=[]) for key in members])
+        for rule, members in ((ENEMY, [ENEMY]), (probe.ATTACHED, [CLAWS, HARP]))]
+    snapshots = [dict(turn, active_player_id=p, rules_unit_memberships=deepcopy(units),
+                      snapshot_id=f"primary-rules-unit-turn-start:{FIXTURE.game}:round-01:{p}",
+                      source_id=f"{FIXTURE.game}:primary-rules-unit-turn-start:round-01:{p}") for p in (A, B)]
+    first = deepcopy(objective)
+    first.update(active_player_id=A, player_id=A, source_id=f"{FIXTURE.game}:primary-turn-start:round-01:player-a",
+                 state_id=f"primary-turn-start:{FIXTURE.game}:round-01:player-a")
+    first["source_objective_control_record"].update(active_player_id=A, record_id=f"view-record-{ref + 5:064x}")
+    events[6]["payload"] = dict(prior, primary_objective_turn_start_state=first,
+                                primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[0]))
+    evidence = dict(turn, primary_objective_turn_start_state=objective,
+                    primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[1]))
+    transition = dict(turn, completed_phase="fight", next_phase="command", phase_body_status="fight_phase_complete")
+    hooks = dict(command, **deepcopy(SYNTHETIC_PROVIDERS))
+    effect = dict(command, effect_pass_index=1, provider_dispositions=[], provider_registry_fingerprint="c" * 64)
+    gains = []
+    for i, row in enumerate(view["public_command_point_ledgers"], 2):
+        actor = row["player_id"]
+        origin = dict(player_id=actor, battle_round=1, source_kind="command_phase_start",
+                      source_id="gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b")
+        tx = dict(origin, transaction_id=f"command-point:{actor}:round-01:{i:06d}", amount=1, cap_exempt=True)
+        gains.append(dict(origin, status="applied", applied_amount=1, requested_amount=1, capped_reason=None,
+                          transaction=deepcopy(tx)))
+        row["command_points"] += 1
+        row["transactions"].append(tx)
+    key = f"view-request-{ref:064x}"
+    context = dict(command, player_id=B, trigger_kind="during_phase", timing_window_id=f"view-window-{ref + 3:064x}")
+    participant = (f"stratagem:command-stratagems:{FIXTURE.game}:1:player-b:player-b:"
+                   "gw-11e-phase17s-faction-stratagem-activation-2026-27:"
+                   "phase17s:stratagem:chaos-daemons:shadow-legion:000009979004:phase:command")
+    options = deepcopy(issued["options"])
+    options[1].update(option_id="use-stratagem:000009979004:target:" + ENEMY, label="DEATH DENIED")
+    options[1]["payload"].update(context=deepcopy(context))
+    options[1]["payload"]["catalog_record"].update(record_id=f"view-record-{ref + 4:064x}",
+                                                   definition=deepcopy(SYNTHETIC_DEATH))
+    req = dict(actor_id=B, request_id=key, decision_type="use_stratagem", options=options,
+               payload=dict(finite=True, stratagem_context=context, timing_participant_id=participant))
+    notice = dict(command, player_id=B, request_id=key, stratagem_context=deepcopy(context),
+                  timing_participant_id=participant)
+    sequence = [
+        ("decision_recorded", record), ("stratagem_window_declined", decline), ("fight_phase_completed", complete),
+        ("timing_window_resolved", deepcopy(events[-3]["payload"])),
+        ("end_boundary_objective_control_determined", boundary), ("timing_window_opened", end)]
+    if viewer == A:
+        sequence.append(("primary_scoring_commit_checkpoint_recorded", scoring_event(view, prior, control)))
+    sequence.extend([
+        ("timing_window_resolved", deepcopy(end)), ("primary_turn_start_evidence_recorded", evidence),
+        ("battle_phase_completed", transition), ("timing_window_opened", start),
+        ("timing_window_resolved", deepcopy(start)), ("objective_marker_phase_start_proximity_snapshot", snapshot),
+        ("timing_window_opened", opened), ("timing_window_resolved", deepcopy(opened)),
+        ("command_phase_start_synchronous_hooks_completed", hooks), ("command_phase_start_effect_pass_completed", effect),
+        ("command_phase_start_boundary_completed", deepcopy(hooks)), ("command_points_gained", gains[0]),
+        ("command_points_gained", gains[1]), ("command_step_started", dict(command, command_point_gains=deepcopy(gains))),
+        ("command_phase_scoring_hooks_resolved", dict(command, timing="command_step_after_cp_before_battle_shock")),
+        ("decision_requested", deepcopy(req)), ("command_phase_stratagem_requested", notice)])
+    meta["lifecycle_status"].update(pending_request_id=key)
+    view.update(current_battle_phase="command", active_player_id=B, primary_rules_unit_turn_start_snapshots=snapshots,
+                pending_decision=stratagem_request(req))
     view["battlefield_view"]["interaction"].update(request_id=key)
     return append_events(viewer, meta, data, delta, sequence, ref)
 
@@ -2916,6 +3054,79 @@ class Attached495(unittest.TestCase):
         self.final = {p: warp_frame(p, self.after[p], *WARP_CASES[mode], paid=paid) for p in (A, B)}
         return [mode, str(self.path)]
 
+    def history_pages(self, mode):
+        self.warp(mode)
+        baseline = probe.receipt(self.path, mode)["baseline"]
+        route, order, form = probe.form_route(mode)
+        expected = {p: probe.placement_events(p, order, form, route, shooter=True, normal=True, warp=True)
+                    for p in (A, B)}
+        pages = {}
+        for p in (A, B):
+            full, old = self.final[p][2], baseline[p]
+            idle = dict(full, events=[], next_cursor=old["cursor"], to_revision=old["revision"],
+                        projection_state_hash=old["projection"])
+            split = len(probe.PLACEMENT_EVENTS)
+            placed = final_frame(p, self.after[p])[0]
+            first = dict(full, events=full["events"][:split], next_cursor=placed["event_cursor"],
+                         to_revision=placed["session_revision"], projection_state_hash=placed["projection_state_hash"])
+            tail = dict(full, events=full["events"][split:], supplied_cursor=placed["event_cursor"],
+                        from_revision=placed["session_revision"])
+            pages[p] = [idle, first, tail] if p == A else [first, tail]
+        return baseline, expected, pages
+
+    def test_history_idle_and_independent_advances_reach_authenticated_final_views(self):
+        self.warp_setup()
+        saved = self.path.read_bytes()
+        for mode in WARP_CASES:
+            baseline, expected, pages = self.history_pages(mode)
+
+            def read(p, path):
+                delta = pages[p].pop(0)
+                self.assertEqual(path, f"/sessions/{SESSION}/events?cursor={delta['supplied_cursor']}&limit=500")
+                return delta
+
+            with patch.object(probe.reader, "get", read), patch.object(probe.time, "sleep") as sleep:
+                collected = probe.collect_history(FIXTURE, baseline, expected)
+            self.assertEqual([args.args for args in sleep.call_args_list], [(3,), (3,)])
+            self.assertEqual(pages, {A: [], B: []})
+            self.reads.clear()
+            probe.verify_placement(FIXTURE, json.loads(saved), mode, collected=collected)
+            self.assertEqual(self.reads, [(p, f"/sessions/{SESSION}" + end) for p in (A, B) for end in ("", "/projection")])
+            for p in (A, B):
+                for key, value in (("cursor", cursor(p, 1)), ("projection", "a" * 64), ("revision", 1)):
+                    with patch.dict(collected[p][1], {key: value}), self.assertRaisesRegex(SystemExit, "unexpected placement"):
+                        probe.history_events(FIXTURE, p, baseline[p], self.final[p][0], expected[p], collected)
+        self.assertEqual(self.path.read_bytes(), saved)
+        self.post.assert_not_called()
+
+    def test_history_rejects_idle_drift_resync_and_alias_reuse_across_players_and_pages(self):
+        self.warp_setup()
+        baseline, expected, pages = self.history_pages(next(iter(WARP_CASES)))
+        idle, first, tail = pages[A]
+        for row, field, wrong in (
+                (idle, "next_cursor", cursor(A, 1)), (idle, "projection_state_hash", "a" * 64),
+                (tail, "resync_required", True), (tail, "supplied_cursor", baseline[A]["cursor"]),
+                (tail, "next_cursor", pages[B][0]["next_cursor"]), (tail, "revision_retention_limit", 127),
+                (tail["events"][0], "event_id", first["events"][0]["event_id"]),
+                (tail["events"][0], "event_id", pages[B][0]["events"][0]["event_id"]),
+                (tail["events"][0], "event_type", "unexpected")):
+            with self.subTest(field=field), patch.dict(row, {field: wrong}):
+                pending = {p: iter(v) for p, v in pages.items()}
+                with (patch.object(probe.reader, "get", lambda p, _: next(pending[p])),
+                      patch.object(probe.time, "sleep"), self.assertRaisesRegex(SystemExit, "unexpected placement")):
+                    probe.collect_history(FIXTURE, baseline, expected)
+        self.post.assert_not_called()
+
+    def test_history_times_out_without_starting_a_late_read(self):
+        self.warp_setup()
+        baseline, expected, pages = self.history_pages(next(iter(WARP_CASES)))
+        with (patch.object(probe.time, "monotonic", side_effect=[0, 0, 33 * 60]),
+              patch.object(probe.reader, "get", return_value=pages[A][0]) as read,
+              self.assertRaisesRegex(SystemExit, "timed out")):
+            probe.collect_history(FIXTURE, baseline, expected)
+        read.assert_called_once()
+        self.post.assert_not_called()
+
     def test_warp_reads_both_histories_without_writing_or_disclosing_private_aliases(self):
         self.warp_setup()
         saved = self.path.read_bytes()
@@ -3178,6 +3389,323 @@ class Attached495(unittest.TestCase):
                             probe.run(args)
                 reseal(meta, data, delta)
             probe.run(args)
+        self.post.assert_not_called()
+
+    def binding_setup(self):
+        self.warp_setup()
+        self.enterContext(patch.dict(probe.main.__globals__, DEATH_DENIED_DEFINITION_HASH=probe.digest(SYNTHETIC_DEATH),
+                                     COMMAND_PROVIDERS_HASH=probe.digest(SYNTHETIC_PROVIDERS),
+                                     ATTACHED_FORMATION_HASH=probe.digest(SYNTHETIC_FORMATION)))
+        self.enterContext(patch.object(probe.time, "sleep"))
+        self.get.side_effect = self.binding_read
+
+    def binding(self, mode):
+        self.final = {p: binding_frame(p, self.after[p], *BINDING_CASES[mode]) for p in (A, B)}
+        self.split = {p: warp_frame(p, self.after[p], *BINDING_CASES[mode])[0] for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def binding_read(self, p, path):
+        if "/events?" not in path:
+            return self.read(p, path)
+        self.reads.append((p, path))
+        delta = self.final[p][2]
+        mid = self.split[p]
+        base = f"/sessions/{SESSION}/events?cursor="
+        split = mid["session_revision"] - delta["from_revision"]
+        if path == base + delta["supplied_cursor"] + "&limit=500":
+            return deepcopy(dict(delta, events=delta["events"][:split], next_cursor=mid["event_cursor"],
+                                 to_revision=mid["session_revision"], projection_state_hash=mid["projection_state_hash"]))
+        self.assertEqual(path, base + mid["event_cursor"] + "&limit=500")
+        return deepcopy(dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
+                             from_revision=mid["session_revision"]))
+
+    def test_binding_streams_both_histories_from_placement_and_stops_at_death_denied(self):
+        self.binding_setup()
+        saved = self.path.read_bytes()
+        for mode, (commander, form) in BINDING_CASES.items():
+            self.reads.clear()
+            args = self.binding(mode)
+            self.assertEqual([len(self.final[p][2]["events"]) for p in (A, B)], [130, 128])
+            start = self.output.tell()
+            probe.run(args)
+            base = f"/sessions/{SESSION}"
+            self.assertEqual(self.reads, [
+                (p, base + f"/events?cursor={check[p]['event_cursor']}&limit=500")
+                for check in ({p: self.after[p][0] for p in (A, B)}, self.split) for p in (A, B)] +
+                [(p, base + end) for p in (A, B) for end in ("", "/projection")])
+            output = self.output.getvalue()[start:]
+            for expected in ("Strategic Commander first" if commander else "Shadow Form first", CATALOG[form]["name"],
+                             "A at 2 CP", "B at 3 CP", "no score change", "twelve unchanged poses",
+                             "declining Warp Surge once for free", "B declining Binding Shadow once for free",
+                             "leaving Death Denied unanswered in B's Command phase"):
+                self.assertIn(expected, output)
+            for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
+                self.assertNotIn(private, output)
+            self.assertEqual(self.path.read_bytes(), saved)
+        self.post.assert_not_called()
+
+    def test_binding_distinguishes_routes_and_rejects_retention_loss_before_reading_the_board(self):
+        self.binding_setup()
+        for invalid in ("--verify-shadowlordusebinding", FREE + "warpbinding", "--verify-commanderpallpassbinding"):
+            with self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertFalse(self.reads)
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for other in (*BINDING_CASES, *WARP_CASES, *NORMAL_CASES):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+            for p in (A, B):
+                delta = self.final[p][2]
+                for change in (dict(resync_required=True), dict(has_more=True), dict(revision_retention_limit=100)):
+                    self.reads.clear()
+                    with patch.dict(delta, change), self.assertRaisesRegex(SystemExit, "unexpected placement history"):
+                        probe.run(args)
+                    self.assertTrue(all("/events?" in path for _, path in self.reads))
+                for kind in ("decision_recorded", "stratagem_used", "command_points_spent", "battle_shock_step_completed"):
+                    changed = append_events(p, *deepcopy(self.final[p]), [(kind, {})], 4400)
+                    with (patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, "unexpected placement")):
+                        probe.run(args)
+        self.get.side_effect = self.read
+        for mode in WARP_CASES:
+            with patch.object(probe.main.__globals__["time"], "monotonic", side_effect=AssertionError):
+                probe.run(self.warp(mode))
+        self.post.assert_not_called()
+
+    def test_binding_requires_bs_exact_free_answer_and_both_ends_of_as_fight_window(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                offset = -24 if p == A else -23
+                rows = [e["payload"] for e in events[offset:]]
+                record, decline, done, resolved, control, end = rows[:6]
+                foreign = self.final[other][2]["events"][-22 if p == A else -23]["payload"]
+                result = record["result"]
+                state = done["fight_phase_state"]
+                for obj, key, value in (
+                        (record, "extra", {}), (record, "request", rows[-2]), (record, "record_id", ""),
+                        (result, "actor_id", A), (result, "payload", {}), (result, "request_id", foreign["request_id"]),
+                        (decline, "player_id", A), (decline, "active_player_id", B), (decline, "phase", "command"),
+                        (decline, "trigger_kind", "during_phase"), (decline, "battle_round", True),
+                        *((decline, key, foreign[key]) for key in ("request_id", "result_id", "timing_window_id")),
+                        (done, "phase_body_status", "consolidate_step_completed"), (done, "active_player_id", B),
+                        (state, "phase_complete", 1), (state, "attack_sequence", {}), (state, "current_step", "fight"),
+                        (state["step_states"][-1], "status", "active"), (resolved, "resolution_order", []),
+                        (resolved["timing_window"], "window_id", decline["timing_window_id"]),
+                        (control, "battle_round", 1.0), (control, "phase", "command"),
+                        (end["timing_window"]["descriptor"], "source_step", "fight"),
+                        (events[offset + 1], "event_type", "stratagem_used")):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                paid = record["request"]["options"][1]
+                with (patch.dict(result, selected_option_id=paid["option_id"], payload=paid["payload"]),
+                      self.assertRaisesRegex(SystemExit, "wrong Binding Shadow answer")):
+                    probe.run(args)
+                for i, j in ((offset + 3, -17), (-17, -13), (-14, -11), (-13, -10)):
+                    with (self.subTest(mode=mode, p=p, swapped=(i, j)), patch.dict(events[i], payload=rows[j]),
+                          patch.dict(events[j], payload=rows[i]), self.assertRaises(SystemExit)):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_binding_requires_only_as_private_end_turn_score_and_the_original_model_states(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            events = self.final[A][2]["events"]
+            scoring = events[-18]["payload"]
+            checkpoint = scoring["checkpoint"]
+            for obj, key, value in (
+                    (events[-18], "event_type", "timing_window_resolved"), (scoring, "scoring_player_id", B),
+                    (scoring, "objective_control_record_id", events[-28]["payload"]["record_ids"][0]),
+                    (checkpoint, "checkpoint_hash", "d" * 64), (checkpoint, "checkpoint_id", "other"),
+                    (checkpoint, "active_secondary_mission_card_jsons", [])):
+                with self.subTest(mode=mode, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                    probe.run(args)
+            # A correctly resealed checkpoint still has to agree with the public board.
+            models = checkpoint["model_states"]
+            for obj, key, value in (
+                    (checkpoint, "phase", "command"), (checkpoint, "battle_round", True),
+                    (checkpoint, "model_states", models[:-1]), (checkpoint, "attached_unit_formation_jsons", []),
+                    (checkpoint, "active_secondary_mission_ids", []), (checkpoint, "shot_unit_instance_ids", [CLAWS]),
+                    (models[0], "alive", 1), (models[1], "model_placement_json", models[0]["model_placement_json"]),
+                    (models[-1], "wounds_remaining", 2), (models[0], "component_unit_instance_id", HARP)):
+                with self.subTest(mode=mode, key=key), patch.dict(obj, {key: value}):
+                    hashed = probe.digest({k: v for k, v in checkpoint.items() if k not in ("checkpoint_id", "checkpoint_hash")})
+                    with (patch.dict(checkpoint, checkpoint_hash=hashed, checkpoint_id="primary-mission-boundary:" + hashed),
+                          self.assertRaises(SystemExit)):
+                        probe.run(args)
+            with (patch.dict(self.final[B][2]["events"][-17], event_type=events[-18]["event_type"], payload=scoring),
+                  self.assertRaisesRegex(SystemExit, "unexpected placement")):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_binding_checks_both_turn_snapshots_and_command_proximity_before_scoring(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                step = [e["payload"] for e in delta["events"]]
+                evidence, transition, start, resolved, snapshot, opening, closed = step[-16:-9]
+                objective = evidence["primary_objective_turn_start_state"]
+                source = objective["source_objective_control_record"]
+                for obj, key, value in (
+                        (step[6]["primary_rules_unit_turn_start_snapshot"], "active_player_id", B),
+                        (evidence, "active_player_id", A), (objective, "controlled_objective_ids", ["marker"]),
+                        (objective, "player_id", A), (source, "timing", "phase_end"), (source, "results", []),
+                        (transition, "active_player_id", A), (transition, "completed_phase", "charge"),
+                        (start["timing_window"], "active_player_id", A), (resolved["timing_window"], "battle_round", 1.0),
+                        (snapshot, "objective_ids_by_unit_instance_id", {ENEMY: ["marker"]}),
+                        (snapshot, "removed_model_ids", ["guard-1"]), (snapshot, "snapshot_id", "other"),
+                        (snapshot["source_objective_control_record"], "results", []),
+                        (opening["timing_window"], "phase", "fight"), (closed, "resolution_order", ["mission_rules"])):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                snapshots = view["primary_rules_unit_turn_start_snapshots"]
+                for i in (0, 1):
+                    item = snapshots[i]
+                    defender, attached = item["rules_unit_memberships"]
+                    guards, leader = attached["component_memberships"]
+                    for obj, key, value in (
+                            (item, "battle_round", True), (item, "snapshot_id", snapshots[1 - i]["snapshot_id"]),
+                            (defender, "rules_unit_instance_id", probe.ATTACHED),
+                            (attached, "component_memberships", [guards]),
+                            (guards, "evaluated_model_instance_ids", ["guard-1"] * 10),
+                            (leader, "unit_instance_id", CLAWS), (leader, "objective_marker_witnesses", [{}])):
+                        witness = step[6] if i == 0 else evidence
+                        with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                              patch.dict(witness, primary_rules_unit_turn_start_snapshot=deepcopy(item))):
+                            reseal(meta, data, delta)
+                            with self.assertRaisesRegex(SystemExit, "wrong first-round turn memberships"):
+                                probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_binding_checks_bs_command_hooks_gains_and_final_ledgers_on_an_intact_board(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                hooks, effect, boundary, first, second, step, scoring = [e["payload"] for e in delta["events"][-9:-2]]
+                for obj, key, value in (
+                        (hooks, "provider_dispositions", [{}]), (effect, "effect_pass_index", True),
+                        (effect, "provider_registry_fingerprint", "d" * 64), (boundary, "provider_binding_inventory", []),
+                        (first, "player_id", B), (first, "applied_amount", True), (second, "requested_amount", 1.0),
+                        (second["transaction"], "cap_exempt", 1), (second["transaction"], "source_id", "other"),
+                        (step, "command_point_gains", [second, first]), (step, "active_player_id", A),
+                        (scoring, "timing", "other"), (scoring, "battle_round", True)):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                        probe.run(args)
+                a, b = view["public_command_point_ledgers"]
+                models = view["battlefield_view"]["authoritative"]["models_by_id"]
+                cards = view["model_display_by_id"]
+                for obj, key, value in (
+                        (view, "current_battle_phase", "fight"), (view, "active_player_id", A),
+                        (a, "command_points", 1), (b, "command_points", 3.0), (a, "transactions", a["transactions"][:-1]),
+                        (b["transactions"][-1], "amount", True), (view["public_victory_point_ledgers"][0], "victory_points", 1),
+                        (view, "public_stratagem_use_records", [{}]), (cards["leader"], "wounds_remaining", 2),
+                        (models["defender"]["pose"]["position"], "x_inches", 41),
+                        (models["guard-1"], "unit_instance_id", HARP), (view["battlefield_state"], "removed_model_ids", ["leader"])):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(meta, data, delta)
+            probe.run(args)
+        self.post.assert_not_called()
+
+    def test_binding_requires_the_exact_death_denied_catalog_participant_and_target_in_both_views(self):
+        self.binding_setup()
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            with (patch.dict(probe.main.__globals__, DEATH_DENIED_DEFINITION_HASH=probe.DEATH_DENIED_DEFINITION_HASH),
+                  self.assertRaisesRegex(SystemExit, "wrong Death Denied definition")):
+                probe.run(args)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                req = view["pending_decision"]
+                payload = req["payload"]
+                context = payload["stratagem_context"]
+                decline, use = req["options"]
+                entry = use["payload"]["catalog_record"]
+                target = use["payload"]["target_binding"]
+                notice = delta["events"][-1]["payload"]
+                previous = delta["events"][-25 if p == A else -24]["payload"]
+                for obj, key, value in (
+                        (payload, "finite", 1), (payload, "timing_participant_id", previous["timing_participant_id"]),
+                        (payload, "timing_participant_id", payload["timing_participant_id"].replace(FIXTURE.game, "other")),
+                        (context, "phase", "fight"), (context, "player_id", A), (context, "active_player_id", A),
+                        (context, "trigger_kind", "end_phase"), (context, "battle_round", 1.0),
+                        (req, "options", [use, decline]), (req, "options", [decline]), (decline, "option_id", "pass"),
+                        (use, "label", "BINDING SHADOW"), (use, "option_id", use["option_id"].replace(ENEMY, HARP)),
+                        (use["payload"], "effect_selection", {}), (entry, "detachment_id", "other"),
+                        (entry, "disabled", 0), (entry["definition"], "command_point_cost", True),
+                        (entry["definition"], "source_id", "other"), (target, "target_player_id", A),
+                        (target, "target_kind", "enemy_unit"), (target, "target_unit_instance_id", probe.ATTACHED)):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          patch.dict(use["payload"], context=deepcopy(context)),
+                          patch.dict(notice, stratagem_context=deepcopy(context),
+                                     timing_participant_id=payload["timing_participant_id"]),
+                          patch.dict(delta["events"][-2], payload=deepcopy(probe.reader.decision(req)))):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(meta, data, delta)
+                for obj, key, value in (
+                        (notice, "timing_participant_id", "other"), (notice, "request_id", previous["request_id"]),
+                        (notice["stratagem_context"], "timing_window_id", f"view-window-{9999:064x}"),
+                        (meta["lifecycle_status"], "actor_id", A), (req, "actor_id", A), (req, "is_parameterized", True),
+                        (view, "pending_proposal", {}), (view, "nested_interaction_requests", [{}]),
+                        (req["interaction"]["constraints"], "candidate_option_ids", []),
+                        (view["battlefield_view"]["interaction"], "selected_or_acting_entity_ids", [ENEMY])):
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}):
+                        reseal(meta, data, delta)
+                        with self.assertRaises(SystemExit):
+                            probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_binding_rejects_aliases_shared_across_turns_viewers_or_pages(self):
+        self.binding_setup()
+
+        def aliases(p):
+            step = [e["payload"] for e in self.final[p][2]["events"]]
+            record = step[-24 if p == A else -23]
+            request = step[-2]
+            return (record["record_id"], record["result"]["result_id"], step[-20 if p == A else -19]["record_ids"][0],
+                    step[-17]["timing_window"]["window_id"],
+                    step[-16]["primary_objective_turn_start_state"]["source_objective_control_record"]["record_id"],
+                    step[-14]["timing_window"]["window_id"], step[-12]["source_objective_control_record"]["record_id"],
+                    step[-11]["timing_window"]["window_id"], request["request_id"],
+                    request["payload"]["stratagem_context"]["timing_window_id"],
+                    request["options"][1]["payload"]["catalog_record"]["record_id"])
+
+        for mode in BINDING_CASES:
+            args = self.binding(mode)
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                offset = -24 if p == A else -23
+                warp = events[offset - 18]["payload"]
+                issued = events[offset]["payload"]["request"]
+                ids = aliases(p)
+                reused = (warp["record_id"], warp["result"]["result_id"], events[offset - 4]["payload"]["record_ids"][0],
+                          events[offset - 3]["payload"]["timing_window"]["window_id"], ids[2], ids[3], ids[4], ids[5],
+                          issued["request_id"], issued["payload"]["stratagem_context"]["timing_window_id"],
+                          issued["options"][1]["payload"]["catalog_record"]["record_id"])
+                for old, local, shared in zip(ids, reused, aliases(other), strict=True):
+                    for value, reason in ((local, "reused player alias"), (shared, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):
