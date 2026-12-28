@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 920, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 921, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,6 +26,12 @@ Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_
 - [ ] **P5-ATTACHED-DEFENDER-END495-V2 — Hand off before completion.** [Use a fresh game](../development/p5-attached-defender-end-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first, Shadow Lord and the free route. After A declines Fire Overwatch, pass to B, then back to A before completing Shooting. Check privacy and refresh A. Return to B and complete Shooting once. Verify the round-two stop, histories and shutdown.
 
 Windows x64 and Core 49.5.0 with both players on Fixed missions and December layout 1. Making an attack, resolving the second round, other movement options, different rosters, reopening midgame and native Linux remain open. Preserve the paid Draught stop.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `b88e4ad`](evidence/2026-12-28-p5attacheddefenderend495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,206 checks passed, including 2,009 history checks, 147 other offline checks, 47 focused Unreal tests and three fresh Editor games. On both free routes B ended Shooting once. A saw 36 events and B saw 37, including the scoring checkpoint. Round two started at 2 CP for A and 3 CP for B, with no score change or change to any of the twelve models. The paid control stopped before Normal Shooting with A at 0 CP and B at 2 CP. All three hosts shut down normally. Clarify the distinction between A’s turn and B’s pending choice when integrating the branch.
+
+Both independent source reviews passed. Check the integrated branch again after the parent merges. Package verification and both visible cases still block this PR. No native Linux run is claimed.
 
 ## P5-ATTACHED-DEFENDER-DECLINE495 — Decline Fire Overwatch as A and inspect B’s Shooting options
 
