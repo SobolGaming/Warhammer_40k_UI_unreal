@@ -31,6 +31,8 @@ memory through B's free decline and stop at Death Denied in B's Command phase.
 --verify-commanderwreathedpassdeath and --verify-shadowlordpassdeath start
 at the same placement receipt, check B's three free Death Denied declines
 and stop at B's unanswered Movement unit selection.
+--verify-commanderwreatheddefenderunit and --verify-shadowlorddefenderunit
+continue through B selecting Be'lakor and leave all five actions unanswered.
 """
 
 import hashlib
@@ -113,6 +115,7 @@ NORMAL_MODES = {mode + "passnormal": mode for mode in UNIT_MODES.values()}
 WARP_MODES = {mode + "passwarp": mode for mode in UNIT_MODES.values()}
 BINDING_MODES = {mode + "passbinding": mode for mode in UNIT_MODES.values()}
 DEATH_MODES = {mode + "passdeath": mode for mode in UNIT_MODES.values()}
+DEFENDER_UNIT_MODES = {mode + "defenderunit": mode for mode in UNIT_MODES.values()}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -719,7 +722,7 @@ def history_events(ctx, viewer, old, meta, expected_types, collected=None):
     return events
 
 
-def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False):
+def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False, defender=False):
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
     if form:
         deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
@@ -746,6 +749,8 @@ def placement_events(viewer, order, form, mode, *, shooter, normal, warp, bindin
                 expected_types += binding_events(viewer)
             if death:
                 expected_types += DEATH_EVENTS
+            if defender:
+                expected_types += UNIT_EVENTS
     return expected_types
 
 
@@ -1047,25 +1052,30 @@ def movement_request(ctx, command, opened, local):
     return req
 
 
-def recorded_unit(issued, history, local):
+def recorded_unit(issued, history, local, *, defender=False):
     record, selected, action = history
     option, = issued["options"]
-    result = recorded_choice(record, issued, option, "wrong recorded attached unit selection")
-    payload = dict(issued["payload"], unit_instance_id=ATTACHED)
+    unit, actor, name = (ENEMY, B, "Be'lakor") if defender else (ATTACHED, A, "attached")
+    require(set(record) == {"record_id", "request", "result"}, f"wrong {name} unit record")
+    result = recorded_choice(record, issued, option, f"wrong recorded {name} unit selection")
+    payload = dict(issued["payload"], unit_instance_id=unit)
     expected = dict(payload, request_id=issued["request_id"], result_id=result["result_id"],
                     phase_body_status="unit_selected", unit_location="battlefield")
-    require(digest(selected) == digest(expected), "wrong attached unit selection effect")
-    choices = (
-        ("advance", "Advance", dict(movement_mode="advance")),
-        ("normal_move", "Normal Move", dict(movement_mode="normal")),
-        ("remain_stationary", "Remain Stationary", dict(model_movements=[], movement_inches=0, witness=None)),
-    )
-    options = [dict(option_id=key, label=label, payload=dict(
-        unit_instance_id=ATTACHED, movement_phase_action=key, **details)) for key, label, details in choices]
+    require(digest(selected) == digest(expected), f"wrong {name} unit selection effect")
+    options = []
+    for kind, label, mode in (("advance", "Advance", "advance"), ("normal_move", "Normal Move", "normal")):
+        move = dict(unit_instance_id=unit, movement_phase_action=kind)
+        options.append(dict(option_id=kind, label=label, payload=dict(move, movement_mode=mode)))
+        if defender:
+            # Flight changes the option ID and mode, never the base action.
+            options.append(dict(option_id=kind + ":fly_take_to_skies", label=label + " - Take To Skies",
+                                payload=dict(move, movement_mode="fly_take_to_skies")))
+    options.append(dict(option_id="remain_stationary", label="Remain Stationary", payload=dict(
+        unit_instance_id=unit, movement_phase_action="remain_stationary", model_movements=[], movement_inches=0, witness=None)))
     key = action["request_id"]
     require(re.fullmatch("view-request-" + reader.SHA, key)
-            and digest(action) == digest(dict(request_id=key, actor_id=A, decision_type=ACTION,
-                                              payload=payload, options=options)), "wrong attached Movement action")
+            and digest(action) == digest(dict(request_id=key, actor_id=actor, decision_type=ACTION,
+                                              payload=payload, options=options)), f"wrong {name} Movement action")
     local.extend([record["record_id"], result["result_id"], key])
     return action
 
@@ -1626,12 +1636,13 @@ def unanswered(view, issued):
     ui = req["interaction"]
     battlefield = view["battlefield_view"]["interaction"]
     family = issued["decision_type"]
-    if family in (p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE) or (family == MOVE and issued["actor_id"] == B):
+    if family in (p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE) or (
+            family in (MOVE, ACTION) and issued["actor_id"] == B):
         reaction = family == p4.REACTION
         shooting = family in (SHOOTING, SHOOTING_TYPE)
         proposal = issued["payload"]["proposal_request"] if reaction else None
         ids = [o["option_id"] for o in issued["options"]]
-        selected = [ATTACHED] if family == SHOOTING_TYPE else []
+        selected = [ATTACHED] if family == SHOOTING_TYPE else [ENEMY] if family == ACTION else []
         p4.fixed_interaction(ui, selected, ids, reaction, followup=STRATAGEM if family == STRATAGEM else None)
         refs = ([dict(reference_kind="decision_option", reference_id=key) for key in ids]
                 if family in (p4.REACTION, SHOOTING, MOVE) else [])
@@ -1640,7 +1651,8 @@ def unanswered(view, issued):
         stratagem = {"shooting": "Draught of Terror", "charge": "Warp Surge", "fight": "Binding Shadow",
                      "command": "Death Denied"}.get(view["current_battle_phase"])
         name = {p4.REACTION: "Fire Overwatch", STRATAGEM: stratagem, SHOOTING: "Shooting unit selection",
-                SHOOTING_TYPE: "Shooting type selection", MOVE: "Be'lakor Movement selection"}[family]
+                SHOOTING_TYPE: "Shooting type selection", MOVE: "Be'lakor Movement selection",
+                ACTION: "Be'lakor Movement action"}[family]
         require(digest(req) == digest(dict(issued, schema_version="decision-request-view-v6-viewer-identities",
                                            is_parameterized=reaction, interaction=ui))
                 and digest(view["pending_proposal"]) == digest(proposal)
@@ -1681,7 +1693,7 @@ def unanswered(view, issued):
 
 def form_route(mode):
     # Both Normal Shooting routes require the free answer. Keep each route's original order and form.
-    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES):
+    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES):
         if mode in routes:
             return PASS_DRAUGHT, *FORM_MODES[routes[mode]]
     mode = SHOOTER_MODES.get(mode, mode)
@@ -1691,20 +1703,23 @@ def form_route(mode):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     public, aliases = [], []
-    death = mode in DEATH_MODES
+    defender = mode in DEFENDER_UNIT_MODES
+    death = defender or mode in DEATH_MODES
     binding = death or mode in BINDING_MODES
     warp = binding or mode in WARP_MODES
     normal = warp or mode in NORMAL_MODES
     shooter = normal or mode in SHOOTER_MODES
     mode, order_mode, form = form_route(mode)
     expected = {p: placement_events(p, order_mode, form, mode, shooter=shooter, normal=normal, warp=warp,
-                                    binding=binding, death=death)
+                                    binding=binding, death=death, defender=defender)
                 for p in PLAYERS}
     if binding:
         # The full A history exceeds Core's revision retention limit. Start at
         # the saved placement cursor and follow both viewers until the stop.
         collected = collect_history(ctx, saved["baseline"], expected)
-    if warp:
+    if defender:
+        actor, family = B, ACTION
+    elif warp:
         actor, family = B, MOVE if death else STRATAGEM
     elif normal or mode in DECLINE_MODES:
         actor, family = A, STRATAGEM
@@ -1818,7 +1833,10 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                         current, next_gains, next_command = recorded_binding(
                             ctx, view, viewer, current, warp_history, history[warp_end:binding_end], alias)
                     if death:
-                        current = recorded_death(ctx, view, current, next_command, history[binding_end:], alias)
+                        death_end = binding_end + len(DEATH_EVENTS)
+                        current = recorded_death(ctx, view, current, next_command, history[binding_end:death_end], alias)
+                        if defender:
+                            current = recorded_unit(current, history[death_end:], local, defender=True)
                 public[-1].update(control=snapshot["source_objective_control_record"]["results"],
                                   proximity=snapshot["objective_ids_by_unit_instance_id"])
             else:
@@ -1879,7 +1897,8 @@ def receipt(path, mode):
 
 
 def main(argv):
-    form_modes = (*FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES, *WARP_MODES, *BINDING_MODES, *DEATH_MODES)
+    form_modes = (*FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES, *WARP_MODES, *BINDING_MODES,
+                  *DEATH_MODES, *DEFENDER_UNIT_MODES)
     modes = (FRESH, VERIFY, *ORDER_EVENTS, *form_modes)
     require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
@@ -1901,7 +1920,8 @@ def main(argv):
         ctx = fixture(inputs, saved["session_id"])
         if mode in form_modes:
             verify_placement(ctx, saved, mode)
-            death = mode in DEATH_MODES
+            defender = mode in DEFENDER_UNIT_MODES
+            death = defender or mode in DEATH_MODES
             binding = death or mode in BINDING_MODES
             warp = mode in WARP_MODES
             normal = mode in NORMAL_MODES
@@ -1914,8 +1934,11 @@ def main(argv):
                 choice = ("A selecting the attached shooter once and leaving Normal Shooting unanswered"
                           if shooter else "A's unanswered Shooting unit selection")
                 if binding:
-                    last = ("declining Death Denied three times for free and leaving B's Be'lakor Movement choice unanswered"
-                            if death else "leaving Death Denied unanswered in B's Command phase")
+                    last = "leaving Death Denied unanswered in B's Command phase"
+                    if death:
+                        movement = ("selecting Be'lakor once and leaving all five Movement actions unanswered"
+                                    if defender else "leaving B's Be'lakor Movement choice unanswered")
+                        last = "declining Death Denied three times for free and " + movement
                     choice = ("A selecting the attached shooter once, choosing Normal Shooting without attacks, "
                               f"declining Warp Surge once for free, B declining Binding Shadow once for free and {last}")
                 elif warp:

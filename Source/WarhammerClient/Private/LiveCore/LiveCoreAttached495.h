@@ -19,7 +19,7 @@ struct FReviewedPlacement
 enum class EStage : uint8
 {
     Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow,
-    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement
+    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction
 };
 
 inline bool DeathWindow(EStage Stage)
@@ -57,7 +57,8 @@ struct FCheckpoint
             (Stage == EStage::DefenderCommand && Prior == EStage::BindingShadow) ||
             (Stage == EStage::BeforeShock && Prior == EStage::DefenderCommand) ||
             (Stage == EStage::AfterAbilities && Prior == EStage::BeforeShock) ||
-            (Stage == EStage::DefenderMovement && Prior == EStage::AfterAbilities);
+            (Stage == EStage::DefenderMovement && Prior == EStage::AfterAbilities) ||
+            (Stage == EStage::DefenderAction && Prior == EStage::DefenderMovement);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -123,6 +124,7 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedWarp> WarpOffer;
     TSharedPtr<const FLiveCoreAttachedBinding> BindingOffer;
     TSharedPtr<const FLiveCoreAttachedDeath> DeathOffer;
+    TSharedPtr<const FLiveCoreAttachedUnit> DefenderOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
@@ -136,5 +138,6 @@ bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonOb
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
     const FString& Code, FCheckpoint& Out);
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate,
+    FString* OutTurnDigest = nullptr);
 }
