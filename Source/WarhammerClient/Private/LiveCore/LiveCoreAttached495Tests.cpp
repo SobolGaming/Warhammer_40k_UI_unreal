@@ -3054,9 +3054,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             return true;
         };
         const auto Hidden = [&]() { return ClearedControls(State) && !State.PublicPoints && State.Models.IsEmpty(); };
-        const auto Handoff = [&](const FDelivery& Next, const TArray<FDelivery>& RejectedViews = {})
+        const auto FinishHandoff = [&](const FDelivery& Next, const TArray<FDelivery>& RejectedViews = {})
         {
-            if (!Client->BeginPlayerHandoff() || !State.bHandoffPending || !Hidden() || State.SetupPrompt(true, false) ||
+            if (!State.bHandoffPending || !Hidden() || State.SetupPrompt(true, false) ||
                 !State.ViewerPlayerId.IsEmpty() || State.bLastCommandHasOutcome || !State.LastOutcomeCode.IsEmpty()) { return false; }
             for (const auto& Invalid : RejectedViews)
             {
@@ -3071,6 +3071,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             Client->HandleExistingReply(200, Next.Meta, TEXT("session-test"));
             return Reply(Next.View) && State.Error.IsEmpty() && !State.bHandoffPending &&
                 !State.bLastCommandHasOutcome && State.LastOutcomeCode.IsEmpty() && !State.AcceptedActionCount;
+        };
+        const auto Handoff = [&](const FDelivery& Next, const TArray<FDelivery>& RejectedViews = {})
+        {
+            return Client->BeginPlayerHandoff() && FinishHandoff(Next, RejectedViews);
         };
         const auto Refresh = [&](const FDelivery& Next)
         {
@@ -4012,6 +4016,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             if (bShowWarpToB && (bShowTypeToB || Stage != EStage::BeforeShock))
             {
                 const auto BeforeHandoff = State.AttachedDeath;
+                if (!TestTrue(TEXT("Begin the handoff to A during B's Command phase"), Client->BeginPlayerHandoff()))
+                { return false; }
                 TArray<FDelivery> InvalidCommand;
                 if (!bShowTypeToB && Stage == EStage::AfterAbilities)
                 {
@@ -4022,18 +4028,13 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     const auto SavedB = Client->AttachedViews.FindRef(TEXT("player-b"));
                     if (!TestTrue(TEXT("Start a handoff after A missed the second offer"),
                         Missed.Load(false, EStage::BeforeShock) && SavedA && SavedA->Stage == EStage::DefenderCommand &&
-                        Client->BeginPlayerHandoff() && Hidden())) { return false; }
+                        Hidden())) { return false; }
                     Client->HandleExistingReply(200, Missed.Meta, TEXT("session-test"));
                     if (!TestTrue(TEXT("The stale second offer cannot stand in for the third"),
                         !State.bBusy && State.bHandoffPending && !State.Error.IsEmpty() && Hidden() &&
                         State.ViewerPlayerId.IsEmpty() && !Client->PendingCommand && !Client->PendingAttached &&
                         Client->AttachedViews.FindRef(TEXT("player-a")) == SavedA &&
                         Client->AttachedViews.FindRef(TEXT("player-b")) == SavedB && Posts == ExpectedPosts)) { return false; }
-                    Client->HandleExistingReply(200, ACommand.Meta, TEXT("session-test"));
-                    if (!TestTrue(TEXT("Retry with A's third offer, then return to B"),
-                        Reply(ACommand.View) && CommandView(false, Stage) && Refresh(ACommand) &&
-                        CommandView(false, Stage) && Handoff(BCommand) && CommandView(true, Stage) &&
-                        !Client->SubmitAttachedDeath(BeforeHandoff) && Posts == ExpectedPosts)) { return false; }
                 }
                 const auto InvalidWindow = [&](const FString& Alias)
                 {
@@ -4056,7 +4057,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 if (!TestTrue(TEXT("A cannot borrow B's window or catalog record or answer B's offer"),
                     InvalidWindow(CommandWindow(true, Stage)) &&
                     InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), CommandRecord(true), 1) &&
-                    Handoff(ACommand, InvalidCommand) && CommandView(false, Stage) && !Client->SubmitAttachedDeath(BeforeHandoff) &&
+                    FinishHandoff(ACommand, InvalidCommand) && CommandView(false, Stage) && !Client->SubmitAttachedDeath(BeforeHandoff) &&
                     Refresh(ACommand) && CommandView(false, Stage)) ||
                     !TestTrue(TEXT("Handback invalidates B's previous button without submitting"),
                         Handoff(BCommand) && CommandView(true, Stage) && State.AttachedDeath != BeforeHandoff &&
