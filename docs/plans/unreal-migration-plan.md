@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 926, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 927, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -9911,6 +9911,31 @@ Verification:
 - [x] Obtain independent CODE and separate requirements reviews, publish results/limits and close this finite PR scope. Fresh CODE and separate REQ both passed at `a31f64f5247c382a74ffd89ad45d4094308956de` after the preparation-job repair and exact roster-producer supplement. The [review record](evidence/2026-10-24-p1c-source-reviews.json) retains both rounds. The full repaired preparation recipe also passed from exact copied scripts in a short isolated root; its deeper Git path-limit failure remains recorded.
 
 **P1c is complete within this finite boundary; PR #6 merged normally as `dbe186ff99a5369fd8e8dcf0b82ddd0b1f1bcfbd`**, after exact-head MERGEABLE/CLEAN inspection with no remote CI checks/formal GitHub reviews reported. Stop implementation scope here. The native build uses cc494c3, final preparation/source review uses a31f64f, and subsequent commits publish documentation/evidence with unchanged runtime inputs. No new rendered44.5, Linux, full-battle or roster-editor claim is made. The next implementation slice is the thin P2 public session/decision shell in a separate branch/PR.
+
+## Balanced live regression
+
+**Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
+
+### Select the cases before testing
+
+1. Count migration PRs in actual merge order after the complete seven-game baseline on #259. The next one is slot 1. Count a host or client milestone once. Exclude documentation and test-maintenance PRs, retries and draft runs. Record slot, parent and rationale in the checklist and PR. Recalculate at integration if order changes. An early full run does not reset the count.
+2. Keep all independent reviews, optimized offline histories, launcher checks, Unit and Camera suites, builds, package resources, Managed, Attach and documented compatibility checks. Exercise real creation, reopen, player handoff, privacy, stale input, accepted and rejected commands, refresh, recovery and clean shutdown. Retain both rendered checks wherever specified. Do not reduce viewer, failure or platform coverage to save time.
+3. Always run every affected live path, including alternative actors and refusal or recovery paths. For a changed ability, exercise both active alternatives. For example, keep both free routes through a changed attached-unit decision. A different workflow needs its own variants. Also run the complementary long and short pair below on the supported gameplay version. Count an overlapping test once on the same candidate. A host-only or setup-only target must exercise all its supported interactions and use the existing gameplay version for deeper controls. Never drive a new profile beyond its supported stop.
+4. Run the **full applicable set** every fifth slot, before release, after a relevant failure, when the impact or last complete result is unclear, and immediately for shared framework, Core contract or version, viewer privacy or recovery changes. Every full trigger requires all seven games below on the supported gameplay profile and any additional affected workflows. An attached-only change to privacy or recovery also requires all seven. Retain any wider milestone-specific controls. Never rotate away a failed, new, modified or otherwise required case. A failed scheduled run blocks merge until corrected and rechecked.
+
+### Choose complementary games
+
+For the current 49.5.0 gameplay baseline, prefix the following selectors with `Warhammer.LiveCore.Setup.`. Each game starts fresh. Follow the milestone guide for setup, expected results, per-player history verification and shutdown.
+
+| Slot | Long game through combat | Short mission control |
+| --- | --- | --- |
+| Odd | `PairReturnHoldDeepFirst495` | `FixedMovementScoutFirst495` with Tactical B |
+| Even | `PairReturnHoldScoutFirst495` | `TacticalDrawADeepFirst495` with Tactical A |
+| Full | Both deployment orders | Both Tactical assignments |
+
+For attached units, the usual four games comprise the selected pair and both current free routes. The full seven include all four standard controls, both free routes and the paid Draught stop `AttachedShadowLordUseShooter495`. Include that paid path immediately when its behavior or a shared dependency changes. Other workflows keep their own complete lists. When a version changes, map the same responsibilities to supported selectors and keep the old controls until replacements are proved.
+
+Record the exact required and deferred cases in both the guide and PR, with the next full slot. Preserve the independent test names, fresh hosts, actual HTTP results and private evidence. Check the selected names against the results, count only passes on the candidate, and report deferred cases separately. A skipped route earns no pass. If no complete checklist or safe mapping exists, run all applicable cases.
 
 ## Windows playtest slot
 
