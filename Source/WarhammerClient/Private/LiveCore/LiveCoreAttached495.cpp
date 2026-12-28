@@ -127,6 +127,13 @@ bool Id(const FObject& Object, const TCHAR* Name, FString& Out)
     return Id(Field(Object, Name), Out);
 }
 
+// Match the pinned 49.5.0 history verifier's cursor alphabet. The token is
+// opaque. A scoped request, record or window can never stand in for it.
+bool AttachedCursor(const FValue& Value, FString& Out)
+{
+    return Id(Value, Out) && Out.Len() == 64 && !Out.Contains(TEXT(".")) && !Out.Contains(TEXT(":"));
+}
+
 bool HexDigest(const FString& Value)
 {
     if (Value.Len() != 64) { return false; }
@@ -209,10 +216,12 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
     else if (Checkpoint.First != ELiveCoreAttachedEffect::None) { return false; }
     if (Checkpoint.Placed())
     {
+        const auto Phase = Checkpoint.Stage == EStage::WarpSurge ? TEXT("charge") :
+            Checkpoint.Stage >= EStage::ShootingWindow ? TEXT("shooting") :
+            Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command");
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
             !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), PlayerA) ||
-            !Is(View, TEXT("current_battle_phase"), Checkpoint.Stage >= EStage::ShootingWindow ?
-                TEXT("shooting") : Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
+            !Is(View, TEXT("current_battle_phase"), Phase) || !Integer(View, TEXT("battle_round"), 1) ||
             (Checkpoint.Stage == EStage::Overwatch ? !Child(View, TEXT("pending_proposal")) :
                 !Null(View, TEXT("pending_proposal")))) { return false; }
     }
@@ -888,7 +897,7 @@ bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer
     const auto Constraints = Child(Descriptor, TEXT("constraints"));
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
-    const bool bForm = Stage == EStage::Form || Stage == EStage::ShootingWindow;
+    const bool bForm = Stage == EStage::Form || Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge;
     const bool bUnit = Stage == EStage::Movement || Stage == EStage::ShootingUnit;
     const bool bAction = Stage == EStage::Action || Stage == EStage::ShootingType;
     const auto Kind = bAction ? TEXT("finite_option_list") : bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
@@ -969,36 +978,75 @@ bool MovementAction(const FObject& Decision, const FLiveCoreDeploymentRequest& O
 }
 
 // Recognize the public catalog entry and target, without interpreting its rules.
-bool DraughtCatalog(const FObject& Catalog)
+bool IncursionCatalog(const FObject& Catalog, const TCHAR* Phase, const TCHAR* TargetPolicy)
 {
     FString Record;
     const auto Definition = Child(Catalog, TEXT("definition"));
     const auto Timing = Child(Definition, TEXT("timing"));
     const auto Spec = Child(Definition, TEXT("target_spec"));
-    const auto Effect = Child(Definition, TEXT("effect_payload"));
-    const auto Rule = Child(Effect, TEXT("rule_ir"));
     return Size(Catalog, 5) && Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) &&
         Is(Catalog, TEXT("availability_kind"), TEXT("detachment")) &&
         Is(Catalog, TEXT("detachment_id"), TEXT("daemonic-incursion")) && Flag(Catalog, TEXT("disabled"), false) &&
-        Size(Definition, 15) && Is(Definition, TEXT("stratagem_id"), TEXT("000008437004")) &&
-        Is(Definition, TEXT("source_id"), TEXT("phase17f:phase17e:stratagem:chaos-daemons:daemonic-incursion:000008437004")) &&
-        Is(Definition, TEXT("name"), TEXT("Draught of Terror")) && Integer(Definition, TEXT("command_point_cost"), 1) &&
-        Is(Definition, TEXT("category"), TEXT("battle_tactic")) && Is(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) &&
-        Items(Definition, TEXT("eligible_roll_types"), 0) &&
-        Size(Timing, 3) && Is(Timing, TEXT("phase"), TEXT("shooting")) && Null(Timing, TEXT("timing_window_id")) &&
+        Size(Definition, 15) && Integer(Definition, TEXT("command_point_cost"), 1) &&
+        Is(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && Items(Definition, TEXT("eligible_roll_types"), 0) &&
+        Size(Timing, 3) && Is(Timing, TEXT("phase"), Phase) && Null(Timing, TEXT("timing_window_id")) &&
         Is(Timing, TEXT("trigger_kind"), TEXT("during_phase")) &&
         Size(Spec, 8) && Flag(Spec, TEXT("enumerable"), true) && Is(Spec, TEXT("target_kind"), TEXT("friendly_unit")) &&
-        Is(Spec, TEXT("target_policy_id"), TEXT("not_selected_to_shoot_unit")) &&
+        Is(Spec, TEXT("target_policy_id"), TargetPolicy) &&
         Strings(Spec, TEXT("required_faction_keywords"), {TEXT("LEGIONES DAEMONICA")}) &&
         Items(Spec, TEXT("required_keywords"), 0) && Items(Spec, TEXT("required_keywords_any"), 0) &&
-        Items(Spec, TEXT("excluded_keywords"), 0) && Items(Spec, TEXT("excluded_faction_keywords"), 0) &&
+        Items(Spec, TEXT("excluded_keywords"), 0) && Items(Spec, TEXT("excluded_faction_keywords"), 0);
+}
+
+bool DraughtCatalog(const FObject& Catalog)
+{
+    const auto Definition = Child(Catalog, TEXT("definition"));
+    const auto Effect = Child(Definition, TEXT("effect_payload"));
+    const auto Rule = Child(Effect, TEXT("rule_ir"));
+    return IncursionCatalog(Catalog, TEXT("shooting"), TEXT("not_selected_to_shoot_unit")) &&
+        Is(Definition, TEXT("stratagem_id"), TEXT("000008437004")) &&
+        Is(Definition, TEXT("source_id"), TEXT("phase17f:phase17e:stratagem:chaos-daemons:daemonic-incursion:000008437004")) &&
+        Is(Definition, TEXT("name"), TEXT("Draught of Terror")) && Is(Definition, TEXT("category"), TEXT("battle_tactic")) &&
         Size(Effect, 2) && Flag(Effect, TEXT("requires_own_turn"), true) &&
         Is(Rule, TEXT("ir_hash"), TEXT("20be2391a5ab34d5236ec55f9494892dab95248a88035328f8071ca88f0753d6"));
 }
 
+bool WarpCatalog(const FObject& Catalog)
+{
+    const auto Definition = Child(Catalog, TEXT("definition"));
+    const auto Effect = Child(Definition, TEXT("effect_payload"));
+    const auto Policy = Child(Definition, TEXT("restriction_policy"));
+    for (const TCHAR* Name : {TEXT("when_descriptor"), TEXT("target_descriptor"),
+        TEXT("effect_descriptor"), TEXT("restrictions_descriptor")})
+    {
+        const auto Descriptor = Field(Definition, Name);
+        if (!Descriptor || Descriptor->Type != EJson::String) { return false; }
+    }
+    return IncursionCatalog(Catalog, TEXT("charge"), TEXT("friendly_unit")) &&
+        Is(Definition, TEXT("stratagem_id"), TEXT("000008437003")) &&
+        Is(Definition, TEXT("source_id"), TEXT("phase17f:phase17e:stratagem:chaos-daemons:daemonic-incursion:000008437003")) &&
+        Is(Definition, TEXT("name"), TEXT("Warp Surge")) && Is(Definition, TEXT("category"), TEXT("strategic_ploy")) &&
+        Size(Policy, 6) && Flag(Policy, TEXT("same_stratagem_per_phase"), true) &&
+        Flag(Policy, TEXT("same_unit_target_per_phase"), true) && Flag(Policy, TEXT("allow_battle_shocked_targets"), false) &&
+        Flag(Policy, TEXT("once_per_battle"), false) && Flag(Policy, TEXT("once_per_turn"), false) &&
+        Flag(Policy, TEXT("once_per_target_per_phase"), false) &&
+        Size(Effect, 3) && Flag(Effect, TEXT("requires_own_turn"), true) &&
+        Is(Effect, TEXT("target_required_contextual_status"), TEXT("warhammer_40000_11th:chaos_daemons:army_rule:shadow_of_chaos")) &&
+        Is(Child(Effect, TEXT("rule_ir")), TEXT("ir_hash"), TEXT("df0a0b6b513b1835c10bc900f8cd290bf42fe6babb907dd733ace6bf0bdfb2a9"));
+}
+
+constexpr auto DeclineWindow = TEXT("decline_stratagem_window");
+
+bool FreeDecline(const FObject& Pass)
+{
+    const auto Free = Child(Pass, TEXT("payload"));
+    return Size(Pass, 3) && Is(Pass, TEXT("option_id"), DeclineWindow) &&
+        Is(Pass, TEXT("label"), TEXT("Decline Stratagem Window")) &&
+        Size(Free, 1) && Is(Free, TEXT("submission_kind"), DeclineWindow);
+}
+
 bool ShootingWindow(const FObject& View, const FObject& Decision, const FLiveCoreDeploymentRequest& Offer)
 {
-    constexpr auto Decline = TEXT("decline_stratagem_window");
     const FString UseId = TEXT("use-stratagem:000008437004:target:") + Offer.UnitId;
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto Context = Child(Payload, TEXT("stratagem_context"));
@@ -1006,7 +1054,7 @@ bool ShootingWindow(const FObject& View, const FObject& Decision, const FLiveCor
     const auto* Options = Items(Decision, TEXT("options"), 2);
     FString Window;
     if (!Options || !Items(View, TEXT("public_stratagem_use_records"), 0) ||
-        !FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::ShootingWindow, {Decline, *UseId}) ||
+        !FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::ShootingWindow, {DeclineWindow, *UseId}) ||
         !Size(Payload, 2) || !Flag(Payload, TEXT("finite"), true) || !Size(Context, 8) ||
         !Is(Context, TEXT("game_id"), Offer.GameId) || !Is(Context, TEXT("player_id"), PlayerA) ||
         !Is(Context, TEXT("active_player_id"), PlayerA) || !Integer(Context, TEXT("battle_round"), 1) ||
@@ -1015,14 +1063,10 @@ bool ShootingWindow(const FObject& View, const FObject& Decision, const FLiveCor
         !Items(Trigger, TEXT("selected_unit_instance_ids"), 0) || !Items(Trigger, TEXT("shot_unit_instance_ids"), 0) ||
         !Items(Trigger, TEXT("skipped_unit_instance_ids"), 0)) { return false; }
 
-    const auto Pass = AsObject((*Options)[0]);
-    const auto Free = Child(Pass, TEXT("payload"));
     const auto Use = AsObject((*Options)[1]);
     const auto Action = Child(Use, TEXT("payload"));
     const auto Target = Child(Action, TEXT("target_binding"));
-    return Size(Pass, 3) && Is(Pass, TEXT("option_id"), Decline) &&
-        Is(Pass, TEXT("label"), TEXT("Decline Stratagem Window")) &&
-        Size(Free, 1) && Is(Free, TEXT("submission_kind"), Decline) &&
+    return FreeDecline(AsObject((*Options)[0])) &&
         Size(Use, 3) && Is(Use, TEXT("option_id"), UseId) && Is(Use, TEXT("label"), TEXT("Draught of Terror")) &&
         Size(Action, 5) && Is(Action, TEXT("submission_kind"), ShootingWindowType) &&
         SameObject(Context, Child(Action, TEXT("context"))) && Null(Action, TEXT("effect_selection")) &&
@@ -1095,7 +1139,8 @@ bool ShootingUnit(const FObject& View, const FObject& Decision, const FCheckpoin
         Is(Skip, TEXT("phase_body_status"), TEXT("shooting_phase_complete")) && Strings(Skip, TEXT("skipped_unit_ids"), {*Unit});
 }
 
-bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint, const FString& Unit)
+bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint, const FString& Unit,
+    FString& IssuedOption)
 {
     constexpr auto Normal = TEXT("normal");
     const auto Payload = Child(Decision, TEXT("payload"));
@@ -1125,10 +1170,63 @@ bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoin
             Is(Data, TEXT("source_decision_request_id"), Request) && Is(Data, TEXT("source_decision_result_id"), Result);
     };
     return MatchesSelection(Payload) && Strings(Payload, TEXT("legal_shooting_types"), {Normal}) &&
-        Size(Option, 3) && Is(Option, TEXT("option_id"), Normal) && Is(Option, TEXT("label"), TEXT("Normal Shooting")) &&
+        Size(Option, 3) && Id(Option, TEXT("option_id"), IssuedOption) && Same(IssuedOption, Normal) &&
+        Is(Option, TEXT("label"), TEXT("Normal Shooting")) &&
         Size(Choice, 9) && MatchesSelection(Choice) && Is(Choice, TEXT("submission_kind"), ShootingTypeDecision) &&
         Is(Choice, TEXT("shooting_type"), Normal) &&
         FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::ShootingType, {Normal}, *Unit);
+}
+
+bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
+    const FLiveCoreDeploymentRequest& Offer)
+{
+    // Core supplies no Shooting source aliases here. A must already have
+    // verified them. B may have missed either or both Shooting prompts.
+    if (Checkpoint.DraughtChoice != ELiveCoreDraughtChoice::Pass ||
+        !DraughtResult(View, Checkpoint, Offer.UnitId) ||
+        (Same(Checkpoint.Viewer, PlayerA) && Checkpoint.ShooterResult.IsEmpty()) ||
+        (Checkpoint.ShooterRequest.IsEmpty() ? !Checkpoint.ShooterResult.IsEmpty() :
+            !Checkpoint.PriorRequests.Contains(Checkpoint.ShooterRequest) ||
+            Same(Checkpoint.ShooterRequest, Checkpoint.DraughtRequest))) { return false; }
+
+    const auto Progress = Child(View, TEXT("primary_mission_progress_state"));
+    const auto Payload = Child(Decision, TEXT("payload"));
+    const auto Context = Child(Payload, TEXT("stratagem_context"));
+    const auto* Options = Items(Decision, TEXT("options"), 3);
+    FString Window;
+    if (!Options || !FreeDecline(AsObject((*Options)[0])) ||
+        !Size(Progress, 3) || !Items(Progress, TEXT("markers"), 0) ||
+        !Items(Progress, TEXT("condemned_selections"), 0) || !Items(Progress, TEXT("consecration_designations"), 0) ||
+        !Size(Payload, 2) || !Flag(Payload, TEXT("finite"), true) || !Size(Context, 7) ||
+        !Is(Context, TEXT("game_id"), Offer.GameId) || !Is(Context, TEXT("player_id"), PlayerA) ||
+        !Is(Context, TEXT("active_player_id"), PlayerA) || !Integer(Context, TEXT("battle_round"), 1) ||
+        !Is(Context, TEXT("phase"), TEXT("charge")) || !Is(Context, TEXT("trigger_kind"), TEXT("during_phase")) ||
+        !Alias(Context, TEXT("timing_window_id"), TEXT("view-window-"), Window) ||
+        Same(Window, Checkpoint.ShootingWindowId) || Same(Window, Checkpoint.Cursor) || Checkpoint.HasPriorCursor(Window) ||
+        (!Checkpoint.WarpWindow.IsEmpty() && !Same(Window, Checkpoint.WarpWindow))) { return false; }
+
+    // The two issued targets are physical components of the reviewed group.
+    // Neither option (nor the decline) is published as a command.
+    if (Offer.Members.Num() != Guard.Count + Leader.Count) { return false; }
+    const auto& Guards = Offer.Members[0].PhysicalUnitId;
+    const auto& Commander = Offer.Members[Guard.Count].PhysicalUnitId;
+    const auto Catalog = Child(Child(AsObject((*Options)[1]), TEXT("payload")), TEXT("catalog_record"));
+    const auto MatchesTarget = [&](int32 Index, const FString& Unit, FString& OptionId)
+    {
+        const auto Row = AsObject((*Options)[Index]);
+        const auto Action = Child(Row, TEXT("payload"));
+        const auto Target = Child(Action, TEXT("target_binding"));
+        return Size(Row, 3) && Id(Row, TEXT("option_id"), OptionId) &&
+            Same(OptionId, TEXT("use-stratagem:000008437003:target:") + Unit) && Is(Row, TEXT("label"), TEXT("Warp Surge")) &&
+            Size(Action, 5) && Is(Action, TEXT("submission_kind"), ShootingWindowType) &&
+            SameObject(Context, Child(Action, TEXT("context"))) && Null(Action, TEXT("effect_selection")) &&
+            Size(Target, 3) && Is(Target, TEXT("target_kind"), TEXT("friendly_unit")) &&
+            Is(Target, TEXT("target_player_id"), PlayerA) && Is(Target, TEXT("target_unit_instance_id"), Unit) &&
+            (Index == 1 ? WarpCatalog(Catalog) : SameObject(Catalog, Child(Action, TEXT("catalog_record"))));
+    };
+    FString GuardOption, LeaderOption;
+    return !Same(Guards, Commander) && MatchesTarget(1, Guards, GuardOption) && MatchesTarget(2, Commander, LeaderOption) &&
+        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::WarpSurge, {DeclineWindow, *GuardOption, *LeaderOption});
 }
 
 bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
@@ -1144,7 +1242,7 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
     return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::ShootingType ? ShootingTypeDecision :
             Checkpoint.Stage == EStage::ShootingUnit ? ShootingUnitType :
-            Checkpoint.Stage == EStage::ShootingWindow ? ShootingWindowType :
+            (Checkpoint.Stage == EStage::ShootingWindow || Checkpoint.Stage == EStage::WarpSurge) ? ShootingWindowType :
             Checkpoint.Stage == EStage::Action ? ActionType :
             Checkpoint.Stage == EStage::Movement ? MovementType :
             Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
@@ -1293,12 +1391,16 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
 
 bool FCheckpoint::DistinctAliases() const
 {
-    // Opaque cursors may resemble any alias. Different stages may issue
-    // windows and catalog records with the same prefix.
+    // Verify the retained history as well as the current cursor. Different
+    // stages issue windows and catalog records with the same prefix.
     for (const auto* AliasId : {&RequestId, &SelectionResult, &WindowId, &ReactionWindowId,
-        &ReactionRecordId, &ShootingWindowId, &ShootingRecordId, &DraughtResultId, &ShooterResult})
+        &ReactionRecordId, &ShootingWindowId, &ShootingRecordId, &DraughtResultId, &ShooterResult, &WarpWindow})
     {
         if (Same(*AliasId, Cursor) || HasPriorCursor(*AliasId)) { return false; }
+    }
+    for (const auto& Entry : TimingAliases)
+    {
+        if (Same(Entry.Key, Cursor) || HasPriorCursor(Entry.Key)) { return false; }
     }
     return !PriorRequests.Contains(RequestId) && !HasPriorRequest(Cursor) && !HasPriorCursor(Cursor) &&
         (ReactionWindowId.IsEmpty() || !Same(ReactionWindowId, WindowId)) &&
@@ -1308,6 +1410,58 @@ bool FCheckpoint::DistinctAliases() const
         (ShooterResult.IsEmpty() || (!Same(ShooterResult, SelectionResult) && !Same(ShooterResult, DraughtResultId))) &&
         (ShooterRequest.IsEmpty() || (PriorRequests.Contains(ShooterRequest) && !Same(ShooterRequest, DraughtRequest) &&
             !HasPriorCursor(ShooterRequest)));
+}
+
+// Called on the provisional checkpoint after verifying the complete decision,
+// including all repeated copies of its context and catalog record.
+bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
+{
+    const auto Payload = Child(Decision, TEXT("payload"));
+    FObject Timing, Catalog;
+    const TCHAR* Key = TEXT("window_id");
+    if (Stage == EStage::Order)
+    {
+        Timing = Child(Child(Payload, TEXT("sequencing_conflict")), TEXT("timing_window"));
+    }
+    else if (Stage == EStage::Overwatch)
+    {
+        Timing = Child(Child(Payload, TEXT("reaction_window")), TEXT("timing_window"));
+        Catalog = Child(Child(Payload, TEXT("proposal_request")), TEXT("catalog_record"));
+    }
+    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge)
+    {
+        Key = TEXT("timing_window_id");
+        Timing = Child(Payload, TEXT("stratagem_context"));
+        const auto* Options = Items(Decision, TEXT("options"), Stage == EStage::WarpSurge ? 3 : 2);
+        if (!Options) { return false; }
+        Catalog = Child(Child(AsObject((*Options)[1]), TEXT("payload")), TEXT("catalog_record"));
+    }
+    else { return true; }
+
+    const auto Fresh = [&](const FString& Id)
+    {
+        const auto* Prior = TimingAliases.Find(Id);
+        return !Prior || *Prior == Stage;
+    };
+    FString Window, Record;
+    if (!Alias(Timing, Key, TEXT("view-window-"), Window) || !Fresh(Window) ||
+        (Stage != EStage::Order && (!Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) || !Fresh(Record))))
+    { return false; }
+    // Match the decision against the separately verified proposal or option.
+    // Warp Surge repeats one catalog entry for both physical targets.
+    if (Stage == EStage::Order && !Same(Window, WindowId)) { return false; }
+    if (Stage == EStage::Overwatch && (!Same(Window, ReactionWindowId) || !Same(Record, ReactionRecordId))) { return false; }
+    if (Stage == EStage::ShootingWindow && (!Same(Window, ShootingWindowId) || !Same(Record, ShootingRecordId))) { return false; }
+    if (Stage == EStage::WarpSurge)
+    {
+        if ((!WarpWindow.IsEmpty() && !Same(Window, WarpWindow)) || Same(Window, ShootingWindowId) ||
+            Same(Window, Cursor) || Same(Window, RequestId) || PriorRequests.Contains(Window) ||
+            HasPriorCursor(Window)) { return false; }
+        WarpWindow = Window;
+    }
+    TimingAliases.Add(Window, Stage);
+    if (!Record.IsEmpty()) { TimingAliases.Add(Record, Stage); }
+    return true;
 }
 
 static bool ReadPlayerIdentity(const FObject& Metadata, const FString& Viewer, FCheckpoint& Checked)
@@ -1322,8 +1476,7 @@ static bool ReadPlayerIdentity(const FObject& Metadata, const FString& Viewer, F
         !Is(Metadata, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326")) ||
         !Id(Metadata, TEXT("session_id"), Checked.SessionId) || !Id(Metadata, TEXT("game_id"), Checked.GameId) ||
         !Boundary::ReadExactRevision(Field(Metadata, TEXT("session_revision")), Checked.Revision, Error) || Checked.Revision <= 0 ||
-        !Cursor || Cursor->Type != EJson::String || !Cursor->TryGetString(Checked.Cursor) ||
-        Checked.Cursor.TrimStartAndEnd().IsEmpty() || Checked.Cursor.Len() > 2048 ||
+        !AttachedCursor(Cursor, Checked.Cursor) ||
         !Id(Metadata, TEXT("projection_state_hash"), Checked.ProjectionHash) || !HexDigest(Checked.ProjectionHash) ||
         !Is(Metadata, TEXT("session_state"), TEXT("active")) || !Null(Metadata, TEXT("terminal_reason")) ||
         !Null(Metadata, TEXT("last_activity_at")) || !Size(Visibility, 6) ||
@@ -1411,6 +1564,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Candidate.AttachedDecline.Reset();
     Candidate.AttachedDraught.Reset();
     Candidate.AttachedShooter.Reset();
+    Candidate.AttachedNormal.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -1430,6 +1584,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FDefenderIds DefenderIds;
     FLiveCoreAttachedOrder Order;
     FLiveCoreAttachedForms FormOffer;
+    FString NormalOption;
     if (Checkpoint.Placed())
     {
         const auto& Original = Checkpoint.Expected->Offer;
@@ -1463,7 +1618,11 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         }
         else if (Checkpoint.Stage == EStage::ShootingType)
         {
-            if (!ShootingType(View, Decision, Checkpoint, Offer.UnitId)) { return false; }
+            if (!ShootingType(View, Decision, Checkpoint, Offer.UnitId, NormalOption)) { return false; }
+        }
+        else if (Checkpoint.Stage == EStage::WarpSurge)
+        {
+            if (!WarpSurge(View, Decision, Checkpoint, Offer)) { return false; }
         }
         // BattleDecision already checked the Overwatch offer for both viewers.
         else if (Checkpoint.Stage != EStage::Overwatch && !Sequencing(Decision, Checkpoint, DefenderIds, Order))
@@ -1503,6 +1662,14 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::ShootingType && Same(Checkpoint.Viewer, PlayerA) &&
+        Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Pass)
+    {
+        Candidate.AttachedNormal = MakeShared<FLiveCoreAttachedNormal>(FLiveCoreAttachedNormal{
+            Offer.UnitId, NormalOption, Candidate.ProjectionVersion});
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = ShootingTypeDecision;
     }
     else if (Checkpoint.Stage == EStage::ShootingUnit && Same(Checkpoint.Viewer, PlayerA))
     {

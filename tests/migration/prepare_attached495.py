@@ -19,6 +19,9 @@ check B's free decline and stop at A's unanswered Draught of Terror.
 Both stop at A's unanswered Shooting unit selection.
 Append shooter to either of those modes to check A's attached shooter
 selection and stop at the unanswered Normal Shooting option.
+--verify-commanderwreathedpassnormal and --verify-shadowlordpassnormal
+check the free decline, selection and Normal Shooting without attacks.
+Both stop at A's unanswered Warp Surge in Charge.
 """
 
 import hashlib
@@ -69,6 +72,7 @@ STRATAGEM = "use_stratagem"
 SHOOTING = "select_shooting_unit"
 SHOOTING_TYPE = "select_shooting_type"
 DRAUGHT_DEFINITION_HASH = "2c518c24bf40be3d875266a39f8aa4a3c139f9a06e7cf0b75939f8a11fa59d6c"
+WARP_SURGE_DEFINITION_HASH = "a55aeb57584ce39234c6f80c0a3bff2eb470f39102b1ddaf220365e141e62b93"
 BATTLE_CHOICES = (ORDER, FORM, MOVE, ACTION, p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE)
 COMMANDER = "faction-app:chaos-daemons:datasheet:belakor:strategic-commander"
 BELAKOR_RULE = "gw-11e-chaos-daemons-datasheet-ir-2026-27:datasheet:000001148:"
@@ -85,6 +89,8 @@ PASS_DRAUGHT = "--verify-commanderwreathedpass"
 USE_DRAUGHT = "--verify-shadowlorduse"
 DRAUGHT_MODES = {PASS_DRAUGHT: VERIFY_COMMANDER + "wreathed", USE_DRAUGHT: VERIFY_SHADOW + "lord"}
 SHOOTER_MODES = {mode + "shooter": mode for mode in DRAUGHT_MODES}
+NORMAL_MODES = {PASS_DRAUGHT + "normal": VERIFY_COMMANDER + "wreathed",
+                VERIFY_SHADOW + "lordpassnormal": VERIFY_SHADOW + "lord"}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -554,6 +560,13 @@ DRAUGHT_EVENTS = {
 }
 SHOOTER_EVENTS = ("decision_recorded", "shooting_unit_selected", "decision_requested",
                   "shooting_type_selection_requested")
+NORMAL_EVENTS = (
+    "decision_recorded", "shooting_type_selected", "shooting_without_attacks_completed",
+    "shooting_phase_completed", "end_boundary_objective_control_determined",
+    "timing_window_opened", "timing_window_resolved", "battle_phase_completed",
+    "timing_window_opened", "timing_window_resolved", "objective_marker_phase_start_proximity_snapshot",
+    "decision_requested",
+)
 
 
 def scoring_checkpoint(ctx, event, control):
@@ -566,7 +579,7 @@ def scoring_checkpoint(ctx, event, control):
             and type(checkpoint["battle_round"]) is int, "wrong private scoring checkpoint")
 
 
-def placement_history(ctx, viewer, old, meta, order, form, mode, *, shooter):
+def placement_history(ctx, viewer, old, meta, order, form, mode, *, shooter, normal):
     # Unlike the general history reader, this one-page route also checks
     # the final cursor against the authenticated metadata and projection.
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
@@ -588,6 +601,8 @@ def placement_history(ctx, viewer, old, meta, order, form, mode, *, shooter):
             expected_types += DRAUGHT_EVENTS[mode]
             if shooter:
                 expected_types += SHOOTER_EVENTS
+            if normal:
+                expected_types += NORMAL_EVENTS
     query = urlencode(dict(cursor=old["cursor"], limit=500))
     delta = reader.get(viewer, f"/sessions/{ctx.session}/events?{query}")
     events = delta["events"]
@@ -954,20 +969,20 @@ def recorded_hold(ctx, issued, history, alias):
     return request, end
 
 
-def shooting_snapshot(view, turn, movement, snapshot, alias):
+def proximity_snapshot(view, turn, previous, snapshot, alias, name):
     # The unit held. Compare Core's two proximity results without computing control in the client.
-    phase = dict(turn, phase="shooting")
+    phase = dict(turn, phase=name)
     source = snapshot["source_objective_control_record"]
     alias(source["record_id"], "record")
-    results = movement["source_objective_control_record"]["results"]
+    results = previous["source_objective_control_record"]["results"]
     expected = dict(phase, timing="phase_end", battlefield_id=view["battlefield_state"]["battlefield_id"],
                     record_id=source["record_id"], results=results)
-    key = f"objective-proximity:{turn['game_id']}:round-01:turn:{A}:phase:shooting:start"
+    key = f"objective-proximity:{turn['game_id']}:round-01:turn:{A}:phase:{name}:start"
     require(isinstance(results, list) and results
             and digest(snapshot) == digest(dict(
                 phase, snapshot_id=key, source_objective_control_record=expected, removed_model_ids=[],
-                objective_ids_by_unit_instance_id=movement["objective_ids_by_unit_instance_id"])),
-            "wrong Shooting proximity snapshot")
+                objective_ids_by_unit_instance_id=previous["objective_ids_by_unit_instance_id"])),
+            f"wrong {name.title()} proximity snapshot")
 
 
 def recorded_decline(view, issued, end, movement, history, alias):
@@ -975,7 +990,7 @@ def recorded_decline(view, issued, end, movement, history, alias):
     # The Standard game has no objective snapshot here. Check this fixture's
     # extra event separately and keep both timing resolutions in order.
     index = DECLINE_EVENTS.index("objective_marker_phase_start_proximity_snapshot")
-    shooting_snapshot(view, turn, movement, history[index], alias)
+    proximity_snapshot(view, turn, movement, history[index], alias, "shooting")
     stream = zip(DECLINE_EVENTS, history, strict=True)
     events = (event for i, event in enumerate(stream) if i != index)
 
@@ -1113,7 +1128,6 @@ def recorded_shooter(issued, history, alias):
 
     # Both copies of the option and its notice must refer to this viewer's selection.
     key = request["request_id"]
-    alias(key, "request")
     source = dict(unit, source_decision_request_id=issued["request_id"], source_decision_result_id=result["result_id"])
     offer = dict(source, legal_shooting_types=["normal"])
     normal = dict(option_id="normal", label="Normal Shooting",
@@ -1124,9 +1138,70 @@ def recorded_shooter(issued, history, alias):
     return request
 
 
-def intact_wounds(ctx, view):
+def warp_surge_request(turn, request, alias):
+    key = request["request_id"]
+    window = request["payload"]["stratagem_context"]["timing_window_id"]
+    _, guards, _ = request["options"]
+    catalog = guards["payload"]["catalog_record"]
+    alias(key, "request")
+    alias(window, "window")
+    alias(catalog["record_id"], "record")
+    definition = catalog["definition"]
+    require(digest(definition) == WARP_SURGE_DEFINITION_HASH, "wrong Warp Surge definition")
+    context = dict(turn, phase="charge", player_id=A, trigger_kind="during_phase", timing_window_id=window)
+    entry = dict(record_id=catalog["record_id"], definition=definition, availability_kind="detachment",
+                 detachment_id="daemonic-incursion", disabled=False)
+    options = [dict(option_id=p4.DECLINE, label="Decline Stratagem Window", payload=dict(submission_kind=p4.DECLINE))]
+    # Core names each physical target separately in this offer.
+    for unit in (CLAWS, HARP):
+        target = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=unit)
+        options.append(dict(option_id="use-stratagem:000008437003:target:" + unit, label="Warp Surge",
+                            payload=dict(submission_kind=STRATAGEM, context=context, catalog_record=entry,
+                                         target_binding=target, effect_selection=None)))
+    expected = dict(actor_id=A, decision_type=STRATAGEM, request_id=key, options=options,
+                    payload=dict(finite=True, stratagem_context=context))
+    require(digest(request) == digest(expected), "wrong Warp Surge offer")
+    return request
+
+
+def recorded_normal(view, issued, shooting, history, alias):
+    events = zip(NORMAL_EVENTS, history, strict=True)
+
+    def take(kind):
+        actual, payload = next(events)
+        require(kind == actual, "wrong attached Normal Shooting sequence")
+        if kind == "end_boundary_objective_control_determined":
+            require(type(payload["battle_round"]) is int, "wrong Shooting objective control round")
+        return payload
+
+    # The type request already binds both viewer-local references to the preceding selection.
+    answer = p4.normal_shooting(take, alias, issued)
+    source = {k: v for k, v in issued["payload"].items() if k != "legal_shooting_types"}
+    p4.no_attacks(take, source, answer)
+    turn = dict(game_id=view["game_id"], active_player_id=A, battle_round=1)
+    complete = dict(turn, phase="shooting", phase_body_status="shooting_phase_complete", skipped_unit_ids=[])
+    require(digest(take("shooting_phase_completed")) == digest(complete), "wrong attached Shooting completion")
+    # Core's phase-start proximity snapshot uses PHASE_END timing for
+    # the current phase. Its viewer-local control ID was registered when
+    # Shooting opened and must be referenced again at the same phase end.
+    def same_control(value, kind):
+        require(kind == "record" and value == shooting["source_objective_control_record"]["record_id"],
+                "wrong Shooting control reference")
+
+    p4.end_control(take, same_control, view["game_id"], "shooting")
+    end = p4.open_window(take, alias, turn, "end_phase", "shooting")
+    transition = dict(turn, completed_phase="shooting", next_phase="charge", phase_body_status="shooting_phase_complete")
+    require(digest(take("timing_window_resolved")) == digest(end)
+            and digest(take("battle_phase_completed")) == digest(transition), "wrong Shooting to Charge transition")
+    p4.start_window(take, alias, turn, "charge")
+    proximity_snapshot(view, turn, shooting, take("objective_marker_phase_start_proximity_snapshot"), alias, "charge")
+    return warp_surge_request(turn, take("decision_requested"), alias)
+
+
+def intact_wounds(ctx, view, *, normal):
     cards = view["model_display_by_id"]
     require(set(cards) == set.union(*ctx.members.values()), "wrong attached model cards")
+    starting = {CLAWS: 1, HARP: 3, ENEMY: 20}
     wounds = {}
     for unit, members in ctx.members.items():
         for model in members:
@@ -1134,6 +1209,8 @@ def intact_wounds(ctx, view):
             start, left = card["starting_wounds"], card["wounds_remaining"]
             require(fields(card, dict(model_instance_id=model, unit_instance_id=unit, visible_status="visible"))
                     and type(start) is type(left) is int and start == left and left > 0, "expected intact models")
+            if normal:
+                require(start == starting[unit], "wrong attached starting wounds")
             wounds[model] = left
     return wounds
 
@@ -1154,7 +1231,8 @@ def unanswered(view, issued):
                 if family in (p4.REACTION, SHOOTING) else [])
         expected = dict(request_id=issued["request_id"], selected_or_acting_entity_ids=selected,
                         legal_candidate_refs=refs, measurement_overlays=[], path_overlays=[])
-        name = {p4.REACTION: "Fire Overwatch", STRATAGEM: "Draught of Terror", SHOOTING: "Shooting unit selection",
+        stratagem = "Warp Surge" if view["current_battle_phase"] == "charge" else "Draught of Terror"
+        name = {p4.REACTION: "Fire Overwatch", STRATAGEM: stratagem, SHOOTING: "Shooting unit selection",
                 SHOOTING_TYPE: "Shooting type selection"}[family]
         require(digest(req) == digest(dict(issued, schema_version="decision-request-view-v6-viewer-identities",
                                            is_parameterized=reaction, interaction=ui))
@@ -1198,15 +1276,24 @@ def unanswered(view, issued):
             "wrong unanswered decision or interaction")
 
 
-def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
-    public, aliases = [], []
-    shooter = mode in SHOOTER_MODES
+def form_route(mode):
+    # Both Normal Shooting routes require the free answer. Keep each route's original order and form.
+    if mode in NORMAL_MODES:
+        return PASS_DRAUGHT, *FORM_MODES[NORMAL_MODES[mode]]
     mode = SHOOTER_MODES.get(mode, mode)
     order_mode, form = FORM_MODES.get(POST_FORM_MODES.get(mode, mode), (mode, None))
-    if mode in DRAUGHT_MODES:
-        actor, family = A, SHOOTING_TYPE if shooter else SHOOTING
-    elif mode in DECLINE_MODES:
+    return mode, order_mode, form
+
+
+def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
+    public, aliases = [], []
+    normal = mode in NORMAL_MODES
+    shooter = normal or mode in SHOOTER_MODES
+    mode, order_mode, form = form_route(mode)
+    if normal or mode in DECLINE_MODES:
         actor, family = A, STRATAGEM
+    elif mode in DRAUGHT_MODES:
+        actor, family = A, SHOOTING_TYPE if shooter else SHOOTING
     elif mode in HOLD_MODES:
         actor, family = B, p4.REACTION
     elif form:
@@ -1216,7 +1303,8 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
         meta, view = pending(ctx, viewer, actor, family)
-        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, mode, shooter=shooter)
+        history, event_ids = placement_history(ctx, viewer, old, meta, order_mode, form, mode,
+                                               shooter=shooter, normal=normal)
         start = len(PLACEMENT_EVENTS)
         end = start + len(ORDER_EVENTS[order_mode])
         placement, sequencing_events = history[:start], history[start:end]
@@ -1228,14 +1316,19 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        phase = "shooting" if family in (STRATAGEM, SHOOTING, SHOOTING_TYPE) else "movement" if form else "command"
+        if normal:
+            phase = "charge"
+        elif family in (STRATAGEM, SHOOTING, SHOOTING_TYPE):
+            phase = "shooting"
+        else:
+            phase = "movement" if form else "command"
         attached = recorded_placement(ctx, view, placement, phase)
         order = sequencing(ctx, placement)
         proposal = issued["payload"]["proposal_request"]
         public.append(dict(placements=attached, participants=order["payload"]["participants"],
                            models=view["battlefield_view"]["authoritative"]["models_by_id"]))
         if shooter:
-            public[-1]["wounds"] = intact_wounds(ctx, view)
+            public[-1]["wounds"] = intact_wounds(ctx, view, normal=normal)
         local = [old["cursor"], meta["event_cursor"], issued["request_id"],
                  proposal["source_decision_request_id"], proposal["source_decision_result_id"],
                  record["record_id"], record["result"]["result_id"], order["request_id"],
@@ -1282,11 +1375,18 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT):
                 # after_overwatch registers B's issued request along with its one answer.
                 decline_end = hold_end + len(DECLINE_EVENTS)
                 current = recorded_decline(view, current, movement_end, movement, history[hold_end:decline_end], alias)
-                if mode in DRAUGHT_MODES:
-                    draught_end = decline_end + len(DRAUGHT_EVENTS[mode])
-                    current, spend = recorded_draught(view, current, history[decline_end:draught_end], mode, alias)
-                    if shooter:
-                        current = recorded_shooter(current, history[draught_end:], alias)
+        if mode in DRAUGHT_MODES:
+            draught_end = decline_end + len(DRAUGHT_EVENTS[mode])
+            current, spend = recorded_draught(view, current, history[decline_end:draught_end], mode, alias)
+        if shooter:
+            shooter_end = draught_end + len(SHOOTER_EVENTS)
+            current = recorded_shooter(current, history[draught_end:shooter_end], alias)
+            if normal:
+                # normal_shooting registers the type request together with its answer.
+                snapshot = history[hold_end + DECLINE_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
+                current = recorded_normal(view, current, snapshot, history[shooter_end:], alias)
+            else:
+                alias(current["request_id"], "request")
         command_points(view, gains, command, spend)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
@@ -1343,7 +1443,7 @@ def receipt(path, mode):
 
 
 def main(argv):
-    modes = (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES)
+    modes = (FRESH, VERIFY, *ORDER_EVENTS, *FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES)
     require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
     if argv:
@@ -1362,17 +1462,20 @@ def main(argv):
     if argv and mode != FRESH:
         saved = receipt(path, mode)
         ctx = fixture(inputs, saved["session_id"])
-        if mode in FORM_MODES or mode in POST_FORM_MODES or mode in SHOOTER_MODES:
+        if mode in FORM_MODES or mode in POST_FORM_MODES or mode in SHOOTER_MODES or mode in NORMAL_MODES:
             verify_placement(ctx, saved, mode)
+            normal = mode in NORMAL_MODES
             shooter = mode in SHOOTER_MODES
-            mode = SHOOTER_MODES.get(mode, mode)
-            order, source = FORM_MODES[POST_FORM_MODES.get(mode, mode)]
+            mode, order, source = form_route(mode)
             first = "Strategic Commander" if order == VERIFY_COMMANDER else "Shadow Form"
             if mode in DRAUGHT_MODES:
                 answer = ("using Draught of Terror on the attached unit for 1 CP with two resolved effects"
                           if mode == USE_DRAUGHT else "declining Draught of Terror for free")
                 choice = ("A selecting the attached shooter once and leaving Normal Shooting unanswered"
                           if shooter else "A's unanswered Shooting unit selection")
+                if normal:
+                    choice = ("A selecting the attached shooter once, choosing Normal Shooting without attacks "
+                              "and leaving Warp Surge unanswered in Charge")
                 stop = f"B declining Fire Overwatch once for free, A {answer} and {choice}"
             elif mode in DECLINE_MODES:
                 stop = ("A's attached Remain Stationary action with no reserves, B declining Fire Overwatch "

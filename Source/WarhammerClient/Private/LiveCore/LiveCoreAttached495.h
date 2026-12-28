@@ -20,7 +20,7 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge
 };
 
 // Kept for one authenticated player. Compare only public state across players.
@@ -46,7 +46,8 @@ struct FCheckpoint
             (Stage == EStage::Overwatch && Prior == EStage::Action) ||
             (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch) ||
             (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow) ||
-            (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit);
+            (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
+            (Stage == EStage::WarpSurge && Prior == EStage::ShootingType);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -66,6 +67,10 @@ struct FCheckpoint
         }
         return false;
     }
+    // A refresh may repeat an observed window and its catalog entry. A later
+    // decision, or the other viewer, must have different scoped aliases.
+    TMap<FString, EStage> TimingAliases;
+    bool BindTiming(const TSharedPtr<FJsonObject>& Decision);
     bool BindHistory(const FCheckpoint& Previous)
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
@@ -79,11 +84,13 @@ struct FCheckpoint
         DraughtEffectDigest = Previous.DraughtEffectDigest;
         DraughtResultId = Previous.DraughtResultId;
         // A used the shooter request. B may first see it with the type decision.
-        ShooterRequest = Stage == EStage::ShootingType && Previous.Stage == EStage::ShootingUnit ?
+        ShooterRequest = Stage >= EStage::ShootingType && Previous.Stage == EStage::ShootingUnit ?
             Previous.RequestId : Previous.ShooterRequest;
         ShooterResult = Previous.ShooterResult;
+        WarpWindow = Previous.WarpWindow;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
+        TimingAliases = Previous.TimingAliases;
         if (Stage != Previous.Stage)
         {
             PriorRequests.Add(Previous.RequestId);
@@ -107,8 +114,11 @@ struct FCheckpoint
     // Compare the recorded use to this viewer's previous request, never a peer's aliases.
     FString DraughtRequest, DraughtEffectDigest;
     TSharedPtr<const FLiveCoreAttachedShooter> ShooterOffer;
-    // After selection keep this viewer's source aliases, never an actionable offer.
+    // Keep the selection's source aliases after retiring the shooter offer.
     FString ShooterRequest, ShooterResult;
+    TSharedPtr<const FLiveCoreAttachedNormal> NormalOffer;
+    // This viewer's unresolved Charge window has no actionable offer.
+    FString WarpWindow;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.

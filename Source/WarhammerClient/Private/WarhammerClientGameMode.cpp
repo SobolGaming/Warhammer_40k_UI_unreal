@@ -2159,6 +2159,7 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedOverwatch ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingWindow ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3115,6 +3116,17 @@ public:
             !View.AttachedShooter->UnitId.IsEmpty() && EditorProjection == View.ProjectionVersion;
     }
 
+    bool HasCurrentAttachedNormal() const
+    {
+        const auto& View = State();
+        return View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType &&
+            View.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedNormal && View.AttachedNormal->ProjectionVersion == View.ProjectionVersion &&
+            !View.AttachedNormal->UnitId.IsEmpty() &&
+            View.AttachedNormal->OptionId.Equals(TEXT("normal"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -3127,7 +3139,31 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType)
+        {
+            if (!HasCurrentAttachedNormal()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedNormal> Delivery = State().AttachedNormal;
+            TSharedPtr<SButton> NormalButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(NormalButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedNormal && HasCurrentAttachedNormal() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedNormal(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Confirm Normal Shooting")))]];
+            ConsumeDoubleClicks(*NormalButton);
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit)
         {
             if (!HasCurrentAttachedShooter()) { return; }
