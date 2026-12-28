@@ -95,7 +95,7 @@ function Assert-CoreRuntimeProvenance {
         $Record['runtimeBuildId'] -cne $Profile.build) {
         throw 'Prepared Core runtime provenance differs.'
     }
-    if ($Profile.version -cin @('49.4.0', '49.5.0', '49.6.0')) {
+    if (!$Profile.legacyProvenance) {
         # Check the original JSON types before PowerShell can unwrap single-element arrays.
         foreach ($field in 'contractVersion','coreCommit','runtimeBuildId','status','runtimeRoot','sourceRoot','pythonSha256','basePythonSha256') {
             if ($Record[$field] -isnot [string]) { throw 'Prepared Core version or provenance type differs.' }
@@ -111,15 +111,28 @@ function Assert-CoreRuntimeProvenance {
             $Record['pythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z' -or $Record['basePythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z') {
             throw 'Prepared Core version or provenance type differs.'
         }
-    }
-    if (!$Profile.legacyProvenance -and ($Record['runtimeResourceCount'] -ne $Profile.resourceCount -or
-        !$Record['referenceUnchanged'] -or $Record['runtimeRoot'] -ine $Profile.runtimeRoot)) {
-        throw 'Prepared runtime resource/path provenance differs.'
+        if ($Record['runtimeResourceCount'] -ne $Profile.resourceCount -or !$Record['referenceUnchanged'] -or
+            $Record['runtimeRoot'] -ine $Profile.runtimeRoot) {
+            throw 'Prepared runtime resource/path provenance differs.'
+        }
     }
 }
 
 function ConvertFrom-CoreRuntimeProvenance {
     param([string]$Json, $Profile)
+    # ConvertFrom-Json collapses duplicate keys. Check the decoded field names first.
+    $document = [System.Text.Json.JsonDocument]::Parse($Json)
+    try {
+        if ($document.RootElement.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) {
+            throw 'Expected a Core provenance object.'
+        }
+        $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($field in $document.RootElement.EnumerateObject()) {
+            if (!$names.Add($field.Name)) { throw 'Duplicate Core provenance field.' }
+        }
+    } finally {
+        $document.Dispose()
+    }
     $record = ConvertFrom-Json -InputObject $Json -AsHashtable -Depth 100 -NoEnumerate -ErrorAction Stop
     if ($record -isnot [Collections.IDictionary]) { throw 'Expected a Core provenance object.' }
     Assert-CoreRuntimeProvenance $record $Profile

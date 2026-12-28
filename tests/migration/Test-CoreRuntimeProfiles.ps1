@@ -91,7 +91,7 @@ $readers = @($server.FindAll({ param($node)
 }, $true))
 Assert-True ($errors.Count -eq 0 -and $readers.Count -eq 1 -and
     $readers[0].Right.Extent.Text -ceq 'ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile') 'Expected the Managed runtime provenance reader'
-foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
+foreach ($runtimeProfile in @($current, $candidate, $setup, $hostOnly)) {
     $CoreVersion = $runtimeProfile.version
     $expectedCommit = $runtimeProfile.commit
     $expectedBuild = $runtimeProfile.build
@@ -118,6 +118,14 @@ foreach ($runtimeProfile in @($candidate, $setup, $hostOnly)) {
         $failure = $null
         try { $null = ConvertFrom-CoreRuntimeProvenance $invalid $runtimeProfile } catch { $failure = $_ }
         Assert-True ($failure -and $failure.Exception.Message -ceq 'Expected a Core provenance object.') "Expected a JSON object for $CoreVersion"
+        $cases++
+    }
+    $otherVersion = if ($CoreVersion -ceq $hostOnly.version) { $setup.version } else { $hostOnly.version }
+    foreach ($key in 'contractVersion', 'ContractVersion', 'contract\u0056ersion') {
+        $duplicate = '{"' + $key + '":"' + $otherVersion + '",' + $json.Substring(1)
+        $failure = $null
+        try { $null = ConvertFrom-CoreRuntimeProvenance $duplicate $runtimeProfile } catch { $failure = $_ }
+        Assert-True ($failure -and $failure.Exception.Message -ceq 'Duplicate Core provenance field.') "Expected rejection of duplicate $key for $CoreVersion"
         $cases++
     }
     foreach ($field in 'sourceRoot','schemaVersion','pythonSha256','basePythonSha256') {
