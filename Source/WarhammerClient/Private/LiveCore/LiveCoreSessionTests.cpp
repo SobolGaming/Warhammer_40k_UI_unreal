@@ -7,6 +7,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiveCore/LiveCoreTestJson.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -9230,7 +9231,7 @@ namespace LiveCoreOverwatchTest
 {
 const FString Shooter = TEXT("army-beta:scout-redeploy-unit");
 
-bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId)
+static bool BuildFromFixtures(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId)
 {
     FString Board;
     TSharedPtr<FJsonObject> Example, Catalog;
@@ -9281,6 +9282,36 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
     return true;
 }
 
+// A return volley can request hundreds of controls within one test. Load
+// and strictly validate both historical projections once, then give each
+// caller independent mutable data. Never cache the result of a client read.
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId)
+{
+    if (!IsInGameThread()) { return BuildFromFixtures(Test, Root, GameId); }
+    static FString FixtureTest;
+    static TSharedPtr<const FJsonObject> Fixture;
+    if (!Fixture || FixtureTest != Test.GetTestName())
+    {
+        TSharedPtr<FJsonObject> Fresh;
+        if (!BuildFromFixtures(Test, Fresh, GameId)) { return false; }
+        Fixture = Fresh;
+        FixtureTest = Test.GetTestName();
+    }
+
+    Root = LiveCoreTestJson::CopyObject(Fixture);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Payload = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    const auto Issued = Payload->GetObjectField(TEXT("proposal_request"));
+    // The synthetic builder links these three fields before serialization.
+    // Mutating a proposal must change them together, only in this copy.
+    View->SetObjectField(TEXT("pending_proposal"), Issued);
+    Payload->GetObjectField(TEXT("handler_payload"))->SetObjectField(TEXT("proposal_request"), Issued);
+    const auto Timing = Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"));
+    for (const auto& Row : {Root, View, Timing, Issued->GetObjectField(TEXT("context"))})
+    { Row->SetStringField(TEXT("game_id"), GameId); }
+    return true;
+}
+
 FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId)
 {
     TSharedPtr<FJsonObject> Root;
@@ -9301,6 +9332,24 @@ bool FLiveCoreOverwatchBinding494Test::RunTest(const FString& Parameters)
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Issued = View->GetObjectField(TEXT("pending_proposal"));
+    {
+        TSharedPtr<FJsonObject> Expected, Second;
+        if (!LiveCoreOverwatchTest::BuildFromFixtures(*this, Expected, TEXT("game-2")) ||
+            !LiveCoreOverwatchTest::Build(*this, Second, TEXT("game-2"))) { return false; }
+        TestTrue(TEXT("Copied control matches a fresh build including all nulls and game identities"),
+            Serialize(Second.ToSharedRef()).Equals(Serialize(Expected.ToSharedRef()), ESearchCase::CaseSensitive));
+        const auto OtherView = Second->GetObjectField(TEXT("projection"));
+        const auto OtherPayload = OtherView->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+        const auto OtherIssued = OtherPayload->GetObjectField(TEXT("proposal_request"));
+        TestTrue(TEXT("Only the current control shares its proposal"),
+            OtherIssued != Issued && OtherIssued == OtherView->GetObjectField(TEXT("pending_proposal")) &&
+            OtherIssued == OtherPayload->GetObjectField(TEXT("handler_payload"))->GetObjectField(TEXT("proposal_request")));
+        OtherIssued->GetObjectField(TEXT("context"))->SetStringField(TEXT("game_id"), TEXT("mutated"));
+        OtherView->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject()->SetNumberField(TEXT("command_points"), 99);
+        if (!LiveCoreOverwatchTest::Build(*this, Second, TEXT("game-1"))) { return false; }
+        TestTrue(TEXT("Changing nested arrays and objects cannot change another control or its template"),
+            Serialize(Second.ToSharedRef()).Equals(Serialize(Root.ToSharedRef()), ESearchCase::CaseSensitive));
+    }
     FLiveCoreState State;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -51,6 +52,13 @@ def direct_paths(events):
         data.update(witness=dict(model_paths=deepcopy(paths)))
 
 
+@cache
+def group_template(viewer):
+    # bind() below builds fresh containers before any per-game changes.
+    views, history = full.five_groups(viewer)
+    return views[3]["pending_proposal"], views[4]["pending_decision"], history[4]
+
+
 def replies(viewer, deep=False):
     # The direct move fixture lets the hold order vary independently of the layout.
     reply = board(prior.replies(viewer, deep=True, reverse=not deep), moved=True)
@@ -65,8 +73,7 @@ def replies(viewer, deep=False):
 
     # Retain the earlier five-rifle fixture's independent copy, candidate and
     # group permutations. Bind its public bearers to the new board and aliases.
-    views, history = full.five_groups(viewer)
-    proposal = views[3]["pending_proposal"]
+    proposal, decision, declaration = group_template(viewer)
     names = {proposal["game_id"]: first.GAME, proposal["ruleset_descriptor_hash"]: first.prior.RULES,
              viewer + "-next": source["source_decision_request_id"],
              viewer + "-unit-result": source["source_decision_result_id"]}
@@ -83,7 +90,7 @@ def replies(viewer, deep=False):
             return {key: bind(value) for key, value in item.items()}
         return names.get(item, item)
 
-    pending, suffix = bind(views[4]["pending_decision"]), bind(history[4])
+    pending, suffix = bind(decision), bind(declaration)
     record, accepted, target, auto, evidence, issued = [e["payload"] for e in suffix]
     request = record["request"]
     request["options"][0].update(label="Submit Parameterized Payload")
