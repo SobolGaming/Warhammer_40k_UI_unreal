@@ -68,6 +68,16 @@ struct FLiveCoreOption
     bool OffersDesperateEscape() const;
 };
 
+// Physical footprints are distinct from the features they contain.
+// Only Core supplies logical grouping and objective associations.
+struct FLiveCoreTerrainArea
+{
+    FString Id, LogicalId, Classification, TemplateId, ObjectiveId;
+    FVector2D CenterInches = FVector2D::ZeroVector;
+    double RotationDegrees = 0.0;
+    TArray<FVector2D> PolygonInches;
+};
+
 struct FLiveCoreTerrain
 {
     FString Id;
@@ -302,9 +312,6 @@ struct FLiveCoreOpeningHandHistory
     FString OwnerCards;
 };
 
-// A single-component ground offer from the current player projection.
-// ProposalDigest binds the entire issued proposal (including mission and zone data)
-// without passing an arbitrary JSON object through the UI or into a submission.
 // Created only on a verified player A delivery. A refresh or handoff
 // invalidates the old review even when the numeric revision stays the same.
 struct FLiveCoreAttachedDelivery
@@ -314,6 +321,8 @@ struct FLiveCoreAttachedDelivery
     FString PublicBaseline;
 };
 
+// A ground offer from the current player projection. ProposalDigest binds
+// the full proposal without passing arbitrary JSON through the UI.
 struct FLiveCoreDeploymentRequest
 {
     static constexpr int32 MaxMembers = 5; // Ordinary editor capacity, independent of Core legality.
@@ -1466,6 +1475,7 @@ struct FLiveCoreState
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
+    TArray<FLiveCoreTerrainArea> TerrainAreas;
     TArray<FLiveCoreObjective> Objectives;
     TOptional<FLiveCoreDeploymentZones> DeploymentZones;
     // Only actual placed models with supplied poses; undeployed/reserve models stay absent.
@@ -1870,8 +1880,8 @@ private:
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
     bool IsRetiredSetupRequest(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;
-    // The shared board must agree, while each player's aliases
-    // and checkpoint are only comparable with that same player's earlier read.
+    // Only public data must match across viewers. Each player has separate
+    // authority and must never receive an alias already issued to the other.
     bool bAttachedSession = false;
     TSharedPtr<const LiveCoreAttached495::FCheckpoint> AttachedReceipt;
     TSharedPtr<LiveCoreAttached495::FCheckpoint> PendingAttached;

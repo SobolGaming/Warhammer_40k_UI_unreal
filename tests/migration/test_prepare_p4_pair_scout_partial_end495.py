@@ -42,9 +42,7 @@ class PairScoutPartialEnd495(unittest.TestCase):
     def stage(self, deep=False, losses=0, *, broken=False):
         count = 4 if deep else 1
         specs = (resolve.LOSS,) * losses + (resolve.EMPTY,) * (count - losses)
-        self.pages = {p: deepcopy(pages(p, deep, specs, broken)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        end.loop.stage_history(self, pages, deep, specs, broken)
 
     def verify(self, mode=SCOUT_FIRST):
         self.index = 0
@@ -63,7 +61,7 @@ class PairScoutPartialEnd495(unittest.TestCase):
             for losses, broken, kind, phase, cp in cases:
                 with self.subTest(deep=deep, losses=losses, broken=broken):
                     self.stage(deep, losses, broken=broken)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     shots, stop = self.verify(mode)
                     self.assertEqual((self.saved, self.pages), before)
                     self.assertEqual(stop, dict(actor=B, owner=A if broken else B, kind=kind, phase=phase,

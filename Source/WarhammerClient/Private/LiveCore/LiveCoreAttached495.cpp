@@ -36,7 +36,6 @@ constexpr auto ShadowRule = TEXT("gw-11e-chaos-daemons-datasheet-ir-2026-27:data
 constexpr auto ShadowAbility = TEXT("000001148:shadow-form");
 constexpr auto Layout = TEXT("take-and-hold-vs-purge-the-foe-layout-1");
 constexpr auto AttackerZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-attacker");
-constexpr auto DefenderZone = TEXT("take-and-hold-vs-purge-the-foe-layout-1-defender");
 
 bool Same(const FString& Left, const FString& Right)
 {
@@ -361,33 +360,6 @@ bool FixedMissions(const FObject& View, const FObject& Mission)
     return true;
 }
 
-bool Zone(const FObject& MissionZone, const FObject& BoardZones, bool bAttacker)
-{
-    const auto Player = bAttacker ? PlayerA : PlayerB;
-    const auto ZoneId = bAttacker ? AttackerZone : DefenderZone;
-    const auto BoardZone = Child(BoardZones, ZoneId);
-    const auto Shape = Child(MissionZone, TEXT("shape"));
-    const auto BoardShape = Child(BoardZone, TEXT("shape"));
-    const auto* Points = Items(Single(Shape, TEXT("polygons")), TEXT("vertices"), 4);
-    const auto* Polygons = Items(BoardShape, TEXT("polygons"), 1);
-    const auto* BoardPoints = Polygons ? Items((*Polygons)[0], 4) : nullptr;
-    if (!Points || !BoardPoints || !Is(MissionZone, TEXT("deployment_zone_id"), ZoneId) ||
-        !Is(MissionZone, TEXT("player_id"), Player) || !Items(Shape, TEXT("cutouts"), 0) ||
-        !Is(BoardZone, TEXT("entity_kind"), TEXT("deployment_zone")) ||
-        !Is(BoardZone, TEXT("deployment_zone_id"), ZoneId) || !Is(BoardZone, TEXT("owner_player_id"), Player) ||
-        !Items(BoardShape, TEXT("circle_cutouts"), 0) || !Items(BoardShape, TEXT("polygon_cutouts"), 0)) { return false; }
-    for (int32 Index = 0; Index < 4; ++Index)
-    {
-        const double X = Index == 1 || Index == 2 ? 44.0 : 0.0;
-        const double Y = (bAttacker ? 42.0 : 0.0) + (Index < 2 ? 0.0 : 18.0);
-        const auto Point = AsObject((*Points)[Index]);
-        const auto BoardPoint = AsObject((*BoardPoints)[Index]);
-        if (!Dimension(Point, TEXT("x"), X) || !Dimension(Point, TEXT("y"), Y) ||
-            !Dimension(BoardPoint, TEXT("x_inches"), X) || !Dimension(BoardPoint, TEXT("y_inches"), Y)) { return false; }
-    }
-    return true;
-}
-
 bool MissionIds(const FObject& Object)
 {
     return Is(Object, TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-12")) &&
@@ -396,7 +368,77 @@ bool MissionIds(const FObject& Object)
         Is(Object, TEXT("terrain_layout_id"), Layout);
 }
 
-bool MissionSetup(const FObject& View, const FObject& Proposal)
+// Public, game-independent Layout 1 from the pinned Core 49.5.0 setup.
+// The expected digest covers the complete mission and every static board
+// entity, including zones, region sources, marker links, bounds, walls,
+// floors and individual volumes. Model membership and poses vary by game.
+bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject& Authoritative,
+    TArray<FLiveCoreTerrainArea>& Out)
+{
+    const auto* Features = Items(Mission, TEXT("terrain_features"), 30);
+    const auto* StateFeatures = Items(State, TEXT("terrain_features"), 30);
+    if (!Features || !StateFeatures || !Size(Authoritative, 6) || !Child(Authoritative, TEXT("models_by_id")))
+    { return false; }
+
+    const auto Board = MakeShared<FJsonObject>();
+    for (const auto& Item : Authoritative->Values)
+    {
+        const FStringView Key(*Item.Key, Item.Key.Len());
+        if (!Key.Equals(TEXT("models_by_id"), ESearchCase::CaseSensitive)) { Board->SetField(Key, Item.Value); }
+    }
+    const auto LayoutData = MakeShared<FJsonObject>();
+    LayoutData->SetObjectField(TEXT("mission_setup"), Mission);
+    LayoutData->SetObjectField(TEXT("authoritative"), Board);
+    if (!Same(ProjectionHash(LayoutData),
+        TEXT("89fae5eedab09ff7d6911c173b381d33e500531587942bf6d63103e41bb71c2c"))) { return false; }
+
+    for (int32 Index = 0; Index < Features->Num(); ++Index)
+    {
+        if (!SameObject(AsObject((*Features)[Index]), AsObject((*StateFeatures)[Index]))) { return false; }
+    }
+
+    // Read the verified area polygons directly from Core, preserving its
+    // mapping from each objective marker to one physical area.
+    const auto* Associations = Items(Mission, TEXT("objective_terrain_areas"), 6);
+    const auto* Areas = Items(Mission, TEXT("terrain_areas"), 16);
+    if (!Associations || !Areas) { return false; }
+    TMap<FString, FString> ObjectiveByArea;
+    for (const auto& Entry : *Associations)
+    {
+        const auto Link = AsObject(Entry);
+        const auto* Keys = Items(Link, TEXT("terrain_area_ids"), 1);
+        FString MarkerId, AreaId;
+        if (!Keys || !Id((*Keys)[0], AreaId) || !Id(Link, TEXT("objective_marker_id"), MarkerId)) { return false; }
+        ObjectiveByArea.Add(AreaId, MarkerId);
+    }
+    TArray<FLiveCoreTerrainArea> Bound;
+    for (const auto& Value : *Areas)
+    {
+        const auto Area = AsObject(Value);
+        const auto Polygon = Field(Area, TEXT("footprint_polygon"));
+        auto& Row = Bound.AddDefaulted_GetRef();
+        if (!Polygon || Polygon->Type != EJson::Array ||
+            !Id(Area, TEXT("terrain_area_id"), Row.Id) || !Id(Area, TEXT("classification"), Row.Classification) ||
+            !Id(Area, TEXT("logical_terrain_area_id"), Row.LogicalId) ||
+            !Id(Area, TEXT("footprint_template_id"), Row.TemplateId) ||
+            !Number(Area, TEXT("center_x_inches"), Row.CenterInches.X) ||
+            !Number(Area, TEXT("center_y_inches"), Row.CenterInches.Y) ||
+            !Number(Area, TEXT("rotation_degrees"), Row.RotationDegrees)) { return false; }
+        Row.ObjectiveId = ObjectiveByArea.FindRef(Row.Id);
+        for (const auto& Vertex : Polygon->AsArray())
+        {
+            FVector2D Point;
+            if (!Number(AsObject(Vertex), TEXT("x_inches"), Point.X) ||
+                !Number(AsObject(Vertex), TEXT("y_inches"), Point.Y)) { return false; }
+            Row.PolygonInches.Add(Point);
+        }
+    }
+    Out = MoveTemp(Bound);
+    return true;
+}
+
+bool MissionSetup(const FObject& View, const FObject& Proposal, const FString& GameId,
+    TArray<FLiveCoreTerrainArea>& Areas)
 {
     const auto Mission = Child(View, TEXT("mission_setup"));
     const auto Board = Child(View, TEXT("battlefield_view"));
@@ -404,7 +446,8 @@ bool MissionSetup(const FObject& View, const FObject& Proposal)
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto BoardZones = Child(Child(Board, TEXT("authoritative")), TEXT("deployment_zones_by_id"));
     const auto* Zones = Items(Mission, TEXT("deployment_zones"), 2);
-    FString BattlefieldId;
+    // Deployment uses this game's ID and the verified Layout 1 deployment map.
+    const FString BattlefieldId = GameId + TEXT(":") + Layout + TEXT("-deployment:battlefield");
     if (Proposal && (!Zones || !MissionIds(Proposal) || !SameObject(Mission, Child(Proposal, TEXT("mission_setup"))) ||
         !Strings(Proposal, TEXT("deployment_zone_ids"), {AttackerZone}) ||
         !SameObject(Single(Proposal, TEXT("legal_deployment_zones")), AsObject((*Zones)[0])))) { return false; }
@@ -415,14 +458,14 @@ bool MissionSetup(const FObject& View, const FObject& Proposal)
         Is(Mission, TEXT("attacker_battlefield_edge"), TEXT("north")) && Is(Mission, TEXT("defender_battlefield_edge"), TEXT("south")) &&
         Dimension(Mission, TEXT("battlefield_depth_inches"), 60) && Dimension(Mission, TEXT("battlefield_width_inches"), 44) &&
         Dimension(State, TEXT("battlefield_depth_inches"), 60) && Dimension(State, TEXT("battlefield_width_inches"), 44) &&
-        Id(State, TEXT("battlefield_id"), BattlefieldId) && Is(Board, TEXT("battlefield_id"), BattlefieldId) &&
+        Is(State, TEXT("battlefield_id"), BattlefieldId) && Is(Board, TEXT("battlefield_id"), BattlefieldId) &&
         Is(Board, TEXT("schema_version"), TEXT("battlefield-view-v5-rules-unit-membership")) &&
         Is(Board, TEXT("coordinate_spec_version"), TEXT("battlefield-coordinate-v1")) &&
         Is(Board, TEXT("coordinate_space"), TEXT("battlefield_inches_right_handed_z_up")) &&
         Dimension(Bounds, TEXT("min_x_inches"), 0) && Dimension(Bounds, TEXT("min_y_inches"), 0) &&
         Dimension(Bounds, TEXT("min_z_inches"), 0) && Dimension(Bounds, TEXT("max_x_inches"), 44) &&
         Dimension(Bounds, TEXT("max_y_inches"), 60) && Zones && Size(BoardZones, 2) &&
-        Zone(AsObject((*Zones)[0]), BoardZones, true) && Zone(AsObject((*Zones)[1]), BoardZones, false) &&
+        LayoutGeometry(Mission, State, Child(Board, TEXT("authoritative")), Areas) &&
         FixedMissions(View, Mission);
 }
 
@@ -489,29 +532,43 @@ struct FUnitSpec
     int32 Count;
     int32 Points;
     int32 Wounds;
-    double LengthMm, WidthMm;
+    double LengthMm, WidthMm, HeightMm;
+    const TCHAR* PointsName;
+    // SHA-256 of the complete public source_metadata object in canonical
+    // Core 49.5.0 JSON, separately for the unit and its first model profile.
+    const TCHAR* UnitSources;
+    const TCHAR* FirstProfileSources;
 };
 
-constexpr FUnitSpec Leader{TEXT("000001589"), TEXT("000001589:infernal-enrapturess"), 1, 60, 3, 60, 35.5};
-constexpr FUnitSpec Guard{TEXT("000001142"), TEXT("000001142:alluress"), 10, 90, 1, 25, 25};
-constexpr FUnitSpec Defender{TEXT("000001148"), TEXT("000001148:belakor-epic-hero"), 1, 390, 20, 100, 100};
+constexpr FUnitSpec Leader{TEXT("000001589"), TEXT("000001589:infernal-enrapturess"), 1, 60, 3, 60, 35.5, 90, TEXT("infernal-enrapturess"),
+    TEXT("27607db6237911cb571b106789f6a08e791c5cc0edf805085fb4ceb03baa7bee"),
+    TEXT("e273785c79d1bf4d7d437e37cc0d631c9e164629e390381e6e2cdb9c6fa4c832")};
+constexpr FUnitSpec Guard{TEXT("000001142"), TEXT("000001142:alluress"), 10, 90, 1, 25, 25, 40, TEXT("daemonettes"),
+    TEXT("8c51470c5b903b406110e82b6705f11de013e02cf208b0cc910d3610b6748409"),
+    TEXT("2f110237218924fe5fcf3d22c7b6f7392d43a15f604b8d62a8d75e49aba53ec8")};
+constexpr FUnitSpec Defender{TEXT("000001148"), TEXT("000001148:belakor-epic-hero"), 1, 390, 20, 100, 100, 170, TEXT("belakor"),
+    TEXT("6bdf275fb47716718fe86299ee9dc812a1907298a3d87bd5dc82a712538471e4"),
+    TEXT("8d33d402700ea21aacbfe046d454618f1f128a836609ea37cd45a93d5b032a52")};
 constexpr auto GuardProfile = TEXT("000001142:daemonettes");
+constexpr auto GuardSources = TEXT("a57f550af84ef9f9ebde43c57c9a7a4190e7f6c7335fcfa968f3570324608816");
 
 bool Roster(const FObject& Row, bool bAttacker, FString& Army)
 {
     const auto Detachment = Child(Row, TEXT("detachment_selection"));
     const auto Warlord = Child(Row, TEXT("warlord_selection"));
-    return Source(Row) && Rules(Row, CatalogVersion) && Id(Row, TEXT("army_id"), Army) &&
+    return Size(Row, 16) && Source(Row) && Rules(Row, CatalogVersion) && Id(Row, TEXT("army_id"), Army) &&
         Is(Row, TEXT("player_id"), bAttacker ? PlayerA : PlayerB) &&
         Is(Row, TEXT("force_disposition_id"), bAttacker ? TEXT("take-and-hold") : TEXT("purge-the-foe")) &&
         Is(Row, TEXT("battle_size"), TEXT("strike_force")) &&
         Is(Row, TEXT("points_source_package_id"), TEXT("gw-11e-mfm-2026-12")) &&
         Items(Row, TEXT("enhancement_assignments"), 0) && Items(Row, TEXT("enhancement_point_values"), 0) &&
         Items(Row, TEXT("dedicated_transport_manifests"), 0) && Items(Row, TEXT("attachment_declarations"), bAttacker ? 1 : 0) &&
-        Is(Detachment, TEXT("faction_id"), TEXT("chaos-daemons")) &&
+        Size(Detachment, 4) && Is(Detachment, TEXT("faction_id"), TEXT("chaos-daemons")) &&
         Items(Detachment, TEXT("enhancement_ids"), 0) && Items(Detachment, TEXT("stratagem_ids"), 0) &&
         (bAttacker ? Strings(Detachment, TEXT("detachment_ids"), {TEXT("daemonic-incursion")}) :
             Strings(Detachment, TEXT("detachment_ids"), {TEXT("cavalcade-of-chaos"), TEXT("shadow-legion")})) &&
+        Size(Warlord, 4) && Is(Warlord, TEXT("source_id"), bAttacker ?
+            TEXT("player-army-list:monster-mash:warlord") : TEXT("player-army-list:cavalcade-shadow-bloodthirster:warlord")) &&
         Is(Warlord, TEXT("model_profile_id"), bAttacker ? Leader.FirstProfile : Defender.FirstProfile) &&
         Integer(Warlord, TEXT("model_index"), 1);
 }
@@ -537,17 +594,20 @@ bool SelectionMatches(const FObject& Row, const FString& Army, const FString& Se
     const int32 Units = Is(Row, TEXT("player_id"), PlayerA) ? 2 : 1;
     const auto Selected = BySelection(Row, TEXT("unit_selections"), Units, Selection);
     const auto Price = BySelection(Row, TEXT("unit_points"), Units, Selection);
+    const FString PriceSheet = FString(TEXT("gw-11e-mfm-2026-12:faction:chaos-daemons:unit:units-")) + Spec.PointsName;
+    const FString PriceLine = PriceSheet + TEXT(":cost:your-unit-costs");
     const auto* Profiles = Items(Selected, TEXT("model_profile_selections"), Spec.Count == 1 ? 1 : 2);
-    return Profiles && Is(Selected, TEXT("datasheet_id"), Spec.Sheet) &&
+    return Profiles && Size(Selected, 5) && Is(Selected, TEXT("datasheet_id"), Spec.Sheet) &&
         Items(Selected, TEXT("mustering_option_selections"), 0) && Items(Selected, TEXT("wargear_selections"), 0) &&
-        Integer(Price, TEXT("points"), Spec.Points) &&
+        Size(Price, 3) && Integer(Price, TEXT("points"), Spec.Points) &&
+        Is(Price, TEXT("source_id"), PriceSheet + TEXT(";") + PriceLine + TEXT(";") + PriceLine + TEXT(":1")) &&
         Is(AsObject((*Profiles)[0]), TEXT("model_profile_id"), Spec.FirstProfile) &&
         Integer(AsObject((*Profiles)[0]), TEXT("model_count"), 1) &&
         (Spec.Count == 1 || (Is(AsObject((*Profiles)[1]), TEXT("model_profile_id"), GuardProfile) &&
             Integer(AsObject((*Profiles)[1]), TEXT("model_count"), Spec.Count - 1)));
 }
 
-bool Geometry(const FObject& Model, const FObject& Card, const FUnitSpec& Spec)
+bool Geometry(const FObject& Model, const FObject& Card, const FUnitSpec& Spec, const FString& Profile)
 {
     const auto Physical = Child(Model, TEXT("geometry"));
     const auto Shape = Child(Physical, TEXT("support_shape"));
@@ -559,7 +619,18 @@ bool Geometry(const FObject& Model, const FObject& Card, const FUnitSpec& Spec)
     const auto Kind = bOval ? TEXT("oval") : TEXT("circular");
     const double Length = Spec.LengthMm / 25.4;
     const double Width = Spec.WidthMm / 25.4;
-    if (!Is(Physical, TEXT("measurement_basis"), TEXT("base")) ||
+    // All four profiles use a single catalog footprint. Equal dimensions
+    // alone cannot identify which Bodyguard profile supplied the geometry.
+    for (const auto& Record : {Physical, Display})
+    {
+        if (!Is(Record, TEXT("geometry_source_kind"), TEXT("catalog_geometry_record")) ||
+            !Is(Record, TEXT("geometry_source_id"), TEXT("model-geometry:") + Profile) ||
+            !Is(Record, TEXT("height_source_kind"), TEXT("catalog_geometry_record")) ||
+            !Is(Record, TEXT("height_source_id"), Profile + TEXT(":height")) ||
+            !Dimension(Record, TEXT("height_inches"), Spec.HeightMm / 25.4)) { return false; }
+    }
+    if (!Size(Physical, 8) || !Size(Display, 7) || !Size(Part, 6) || !Size(Base, 5) ||
+        !Is(Base, TEXT("base_size_id"), TEXT("base-size:") + Profile) || !Is(Physical, TEXT("measurement_basis"), TEXT("base")) ||
         !Size(Shape, 7) || !Size(Center, 2) || !Dimension(Center, TEXT("x_inches"), 0) || !Dimension(Center, TEXT("y_inches"), 0) ||
         !Dimension(Shape, TEXT("rotation_degrees"), 0) || !Items(Shape, TEXT("vertices"), 0) ||
         !SameObject(Shape, Single(Physical, TEXT("measurement_shapes"))) ||
@@ -580,10 +651,14 @@ bool Geometry(const FObject& Model, const FObject& Card, const FUnitSpec& Spec)
         Null(Base, TEXT("length_mm")) && Null(Base, TEXT("width_mm"));
 }
 
-bool VisibleCard(const FObject& Card, const FString& UnitId, const FUnitSpec& Spec)
+bool VisibleCard(const FObject& Card, const FString& UnitId, const FUnitSpec& Spec, const TCHAR* ExpectedSources)
 {
     const auto Redaction = Child(Card, TEXT("redaction"));
-    return Source(Child(Card, TEXT("source_metadata"))) && Is(Card, TEXT("unit_instance_id"), UnitId) &&
+    const auto Metadata = Child(Card, TEXT("source_metadata"));
+    // Equal bases do not establish which profile supplied the card. Some
+    // profiles cite catalog entries without an explicit geometry source.
+    return Size(Metadata, 3) && Source(Metadata) && Same(ProjectionHash(Metadata), ExpectedSources) &&
+        Is(Card, TEXT("unit_instance_id"), UnitId) &&
         Is(Card, TEXT("datasheet_id"), Spec.Sheet) && Is(Card, TEXT("visible_status"), TEXT("visible")) &&
         Flag(Redaction, TEXT("hidden"), false) && Null(Redaction, TEXT("reason"));
 }
@@ -624,7 +699,7 @@ struct FInventory
         const auto Unit = Child(Units, *UnitId);
         const auto* Members = Items(Unit, TEXT("model_instance_ids"), Spec.Count);
         const auto* Rows = Items(Placement, TEXT("model_placements"), Spec.Count);
-        if (!Members || !VisibleCard(Unit, UnitId, Spec) || !Is(Unit, TEXT("owner_player_id"), Owner) ||
+        if (!Members || !VisibleCard(Unit, UnitId, Spec, Spec.UnitSources) || !Is(Unit, TEXT("owner_player_id"), Owner) ||
             (bPlaced && (!Rows || !Size(Placement, 4) || !OwnerMatches(Placement, Army, Owner) ||
                 !Is(Placement, TEXT("unit_instance_id"), UnitId)))) { return false; }
 
@@ -636,16 +711,22 @@ struct FInventory
             const auto Model = Child(Models, *Member);
             const auto Context = Child(Model, TEXT("state_context"));
             const auto Card = Child(Cards, *Member);
+            const auto Profile = Index == 0 ? Spec.FirstProfile : GuardProfile;
+            // Native 49.5.0 muster numbers models from one within each
+            // profile. Check the issued bearer without replacing its ID.
+            const int32 Ordinal = Index == 0 ? 1 : Index;
+            if (!Same(Member, FString::Printf(TEXT("%s:%s:%03d"), *UnitId, Profile, Ordinal))) { return false; }
             if (!Size(Model, 9) || !Is(Model, TEXT("entity_kind"), TEXT("model")) ||
                 !Is(Model, TEXT("model_instance_id"), Member) || !Is(Model, TEXT("unit_instance_id"), UnitId) ||
                 !Is(Model, TEXT("rules_unit_instance_id"), bDefender ? UnitId : Offer.UnitId) ||
                 !Is(Model, TEXT("owner_player_id"), Owner) ||
                 !Is(Model, TEXT("state"), bPlaced ? TEXT("placed") : TEXT("undeployed")) ||
                 !Size(Context, 2) || !Null(Context, TEXT("reserve_kind")) || !Null(Context, TEXT("transport_unit_instance_id")) ||
-                !VisibleCard(Card, UnitId, Spec) || !Is(Card, TEXT("model_instance_id"), Member) ||
-                !Is(Card, TEXT("model_profile_id"), Index == 0 ? Spec.FirstProfile : GuardProfile) ||
+                !VisibleCard(Card, UnitId, Spec, Index == 0 ? Spec.FirstProfileSources : GuardSources) ||
+                !Is(Card, TEXT("model_instance_id"), Member) ||
+                !Is(Card, TEXT("model_profile_id"), Profile) ||
                 !Integer(Card, TEXT("starting_wounds"), Spec.Wounds) || !Integer(Card, TEXT("wounds_remaining"), Spec.Wounds) ||
-                !Geometry(Model, Card, Spec)) { return false; }
+                !Geometry(Model, Card, Spec, Profile)) { return false; }
 
             FVector2D Position(40.8, 2.4);
             double Facing = 0.0;
@@ -1106,8 +1187,10 @@ bool ShootingWindow(const FObject& View, const FObject& Decision, const FLiveCor
 
 bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FString& Unit)
 {
+    if (!Checkpoint.PriorRequests.Contains(Checkpoint.DraughtRequest) || Checkpoint.ShootingWindowId.IsEmpty() ||
+        Checkpoint.ShootingRecordId.IsEmpty() || Checkpoint.DraughtEffectDigest.IsEmpty()) { return false; }
     if (Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Pass)
-    { return Checkpoint.DraughtResult.IsEmpty() && Items(View, TEXT("public_stratagem_use_records"), 0) != nullptr; }
+    { return Checkpoint.DraughtResultId.IsEmpty() && Items(View, TEXT("public_stratagem_use_records"), 0) != nullptr; }
 
     const auto Use = Single(View, TEXT("public_stratagem_use_records"));
     const auto Target = Child(Use, TEXT("target_binding"));
@@ -1115,11 +1198,11 @@ bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FSt
     FString Result;
     return Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Use && Size(Use, 23) &&
         Is(Use, TEXT("use_id"), DraughtUseId) && Is(Use, TEXT("command_point_transaction_id"), DraughtSpendId) &&
-        Is(Use, TEXT("request_id"), Checkpoint.DraughtRequest) && Is(Use, TEXT("timing_window_id"), Checkpoint.DraughtWindow) &&
+        Is(Use, TEXT("request_id"), Checkpoint.DraughtRequest) && Is(Use, TEXT("timing_window_id"), Checkpoint.ShootingWindowId) &&
         Alias(Use, TEXT("result_id"), TEXT("view-result-"), Result) && Is(Use, TEXT("player_id"), PlayerA) &&
         !Same(Result, Checkpoint.SelectionResult) &&
-        (Checkpoint.DraughtResult.IsEmpty() || Same(Result, Checkpoint.DraughtResult)) &&
-        !Same(Result, Checkpoint.Cursor) && !Checkpoint.PriorCursors.Contains(Result) &&
+        (Checkpoint.DraughtResultId.IsEmpty() || Same(Result, Checkpoint.DraughtResultId)) &&
+        !Same(Result, Checkpoint.Cursor) && !Checkpoint.HasPriorCursor(Result) &&
         Is(Use, TEXT("active_player_id"), PlayerA) && Integer(Use, TEXT("battle_round"), 1) &&
         Is(Use, TEXT("phase"), TEXT("shooting")) && Integer(Use, TEXT("command_point_cost"), 1) &&
         Items(Use, TEXT("command_point_modifier_ids"), 0) && Items(Use, TEXT("command_point_modifier_source_ids"), 0) &&
@@ -1127,7 +1210,7 @@ bool DraughtResult(const FObject& View, const FCheckpoint& Checkpoint, const FSt
         Is(Use, TEXT("source_id"), TEXT("phase17f:phase17e:stratagem:chaos-daemons:daemonic-incursion:000008437004")) &&
         Is(Use, TEXT("selected_option_id"), TEXT("use-stratagem:000008437004:target:") + Unit) &&
         Flag(Use, TEXT("effects_resolved"), true) && Null(Use, TEXT("unresolved_reason")) && Null(Use, TEXT("effect_selection")) &&
-        Effect && !Checkpoint.DraughtEffectDigest.IsEmpty() && Same(Digest(Effect), Checkpoint.DraughtEffectDigest) &&
+        Effect && Same(Digest(Effect), Checkpoint.DraughtEffectDigest) &&
         Strings(Use, TEXT("targeted_unit_instance_ids"), {*Unit}) && Strings(Use, TEXT("affected_unit_instance_ids"), {*Unit}) &&
         Size(Target, 3) && Is(Target, TEXT("target_kind"), TEXT("friendly_unit")) &&
         Is(Target, TEXT("target_player_id"), PlayerA) && Is(Target, TEXT("target_unit_instance_id"), Unit);
@@ -1176,13 +1259,11 @@ bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoin
     FString Request, Result;
     if (!Size(Payload, 8) || !Alias(Payload, TEXT("source_decision_request_id"), TEXT("view-request-"), Request) ||
         !Alias(Payload, TEXT("source_decision_result_id"), TEXT("view-result-"), Result) ||
-        Same(Request, Checkpoint.RequestId) || Same(Request, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Request) ||
-        Same(Result, Checkpoint.SelectionResult) || Same(Result, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Result) ||
+        Same(Request, Checkpoint.RequestId) || Same(Request, Checkpoint.Cursor) || Checkpoint.HasPriorCursor(Request) ||
+        Same(Result, Checkpoint.SelectionResult) || Same(Result, Checkpoint.Cursor) || Checkpoint.HasPriorCursor(Result) ||
         (!Checkpoint.ShooterResult.IsEmpty() && !Same(Result, Checkpoint.ShooterResult))) { return false; }
 
-    if (!Checkpoint.PriorRequests.Contains(Checkpoint.DraughtRequest) || Same(Request, Checkpoint.DraughtRequest) ||
-        Checkpoint.DraughtWindow.IsEmpty() || Checkpoint.DraughtEffectDigest.IsEmpty() ||
-        !DraughtResult(View, Checkpoint, Unit) ||
+    if (Same(Request, Checkpoint.DraughtRequest) || !DraughtResult(View, Checkpoint, Unit) ||
         Is(Single(View, TEXT("public_stratagem_use_records")), TEXT("result_id"), Result)) { return false; }
 
     // A selected the shooter using A's issued request. B can first learn
@@ -1212,8 +1293,6 @@ bool AfterFreeShooting(const FObject& View, const FCheckpoint& Checkpoint,
     // Core supplies no Shooting source aliases here. A must already have
     // verified them. B may have missed either or both Shooting prompts.
     if (Checkpoint.DraughtChoice != ELiveCoreDraughtChoice::Pass ||
-        !Checkpoint.PriorRequests.Contains(Checkpoint.DraughtRequest) ||
-        Checkpoint.DraughtWindow.IsEmpty() || Checkpoint.DraughtEffectDigest.IsEmpty() ||
         !DraughtResult(View, Checkpoint, Offer.UnitId) ||
         (Same(Checkpoint.Viewer, PlayerA) && Checkpoint.ShooterResult.IsEmpty()) ||
         (Checkpoint.ShooterRequest.IsEmpty() ? !Checkpoint.ShooterResult.IsEmpty() :
@@ -1239,7 +1318,7 @@ bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& 
         !Is(Context, TEXT("active_player_id"), PlayerA) || !Integer(Context, TEXT("battle_round"), 1) ||
         !Is(Context, TEXT("phase"), TEXT("charge")) || !Is(Context, TEXT("trigger_kind"), TEXT("during_phase")) ||
         !Alias(Context, TEXT("timing_window_id"), TEXT("view-window-"), Window) ||
-        Same(Window, Checkpoint.DraughtWindow) || Same(Window, Checkpoint.Cursor) || Checkpoint.PriorCursors.Contains(Window) ||
+        Same(Window, Checkpoint.ShootingWindowId) || Same(Window, Checkpoint.Cursor) || Checkpoint.HasPriorCursor(Window) ||
         (!Checkpoint.WarpWindow.IsEmpty() && !Same(Window, Checkpoint.WarpWindow))) { return false; }
 
     // The two issued targets are physical components of the reviewed group.
@@ -1354,7 +1433,7 @@ bool DefenderStratagem(const FObject& View, const FObject& Decision, const FChec
         !Integer(Context, TEXT("battle_round"), 1) || !Is(Context, TEXT("phase"), bCommand ? TEXT("command") : TEXT("fight")) ||
         !Is(Context, TEXT("trigger_kind"), bCommand ? TEXT("during_phase") : TEXT("end_phase")) ||
         !Alias(Context, TEXT("timing_window_id"), TEXT("view-window-"), Window) ||
-        Same(Window, Checkpoint.WarpWindow) || Same(Window, Checkpoint.DraughtWindow) ||
+        Same(Window, Checkpoint.WarpWindow) || Same(Window, Checkpoint.ShootingWindowId) ||
         (bCommand ? Same(Window, Checkpoint.BindingWindow) :
             !Checkpoint.BindingWindow.IsEmpty() && !Same(Window, Checkpoint.BindingWindow))) { return false; }
 
@@ -1545,6 +1624,29 @@ bool ShadowForm(const FObject& Decision, const FCheckpoint& Checkpoint, const FS
 }
 }
 
+bool FCheckpoint::DistinctAliases() const
+{
+    // Verify the retained history as well as the current cursor. Different
+    // stages issue windows and catalog records with the same prefix.
+    for (const auto* AliasId : {&RequestId, &SelectionResult, &WindowId, &ReactionWindowId,
+        &ReactionRecordId, &ShootingWindowId, &ShootingRecordId, &DraughtResultId, &ShooterResult, &WarpWindow, &BindingWindow})
+    {
+        if (Same(*AliasId, Cursor) || HasPriorCursor(*AliasId)) { return false; }
+    }
+    for (const auto& Entry : TimingAliases)
+    {
+        if (Same(Entry.Key, Cursor) || HasPriorCursor(Entry.Key)) { return false; }
+    }
+    return !PriorRequests.Contains(RequestId) && !HasPriorRequest(Cursor) && !HasPriorCursor(Cursor) &&
+        (ReactionWindowId.IsEmpty() || !Same(ReactionWindowId, WindowId)) &&
+        (ShootingWindowId.IsEmpty() || (!Same(ShootingWindowId, WindowId) && !Same(ShootingWindowId, ReactionWindowId))) &&
+        (ShootingRecordId.IsEmpty() || !Same(ShootingRecordId, ReactionRecordId)) &&
+        (DraughtResultId.IsEmpty() || !Same(DraughtResultId, SelectionResult)) &&
+        (ShooterResult.IsEmpty() || (!Same(ShooterResult, SelectionResult) && !Same(ShooterResult, DraughtResultId))) &&
+        (ShooterRequest.IsEmpty() || (PriorRequests.Contains(ShooterRequest) && !Same(ShooterRequest, DraughtRequest) &&
+            !HasPriorCursor(ShooterRequest)));
+}
+
 // Called on the provisional checkpoint after verifying the complete decision,
 // including all repeated copies of its context and catalog record.
 bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
@@ -1575,15 +1677,15 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
     FString Window, Record;
     if (!Alias(Timing, Key, TEXT("view-window-"), Window) ||
         (TimingAliases.Contains(Window) && TimingAliases.FindRef(Window) != Stage)) { return false; }
+    // Core reuses this player's catalog record for all three Death Denied
+    // requests. Only a player who saw an earlier offer can compare records.
+    // Both turns use the same public Fire Overwatch catalog entry.
+    // The window is new. Compare only this viewer's earlier record.
+    const EStage Owner = DeathWindow(Stage) ? EStage::DefenderCommand :
+        Stage == EStage::DefenderOverwatch ? EStage::Overwatch : Stage;
     if (Stage != EStage::Order)
     {
         if (!Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record)) { return false; }
-        // Core reuses this player's catalog record for all three Death Denied
-        // requests. Only a player who saw an earlier offer can compare records.
-        // Both turns use the same public Fire Overwatch catalog entry.
-        // The window is new. Compare only this viewer's earlier record.
-        const EStage Owner = DeathWindow(Stage) ? EStage::DefenderCommand :
-            Stage == EStage::DefenderOverwatch ? EStage::Overwatch : Stage;
         if (TimingAliases.Contains(Record) && TimingAliases.FindRef(Record) != Owner) { return false; }
         if (DeathWindow(Stage) || Stage == EStage::DefenderOverwatch)
         {
@@ -1593,8 +1695,26 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
                     !Same(Pair.Key, Record)) { return false; }
             }
         }
-        TimingAliases.Add(Record, Owner);
     }
+    // Match the decision against the separately verified proposal or option.
+    // Warp Surge repeats one catalog entry for both physical targets.
+    if (Stage == EStage::Order && !Same(Window, WindowId)) { return false; }
+    if (Stage == EStage::Overwatch && (!Same(Window, ReactionWindowId) || !Same(Record, ReactionRecordId))) { return false; }
+    if (Stage == EStage::ShootingWindow && (!Same(Window, ShootingWindowId) || !Same(Record, ShootingRecordId))) { return false; }
+    if (Stage == EStage::WarpSurge)
+    {
+        if ((!WarpWindow.IsEmpty() && !Same(Window, WarpWindow)) || Same(Window, ShootingWindowId) ||
+            Same(Window, Cursor) || Same(Window, RequestId) || PriorRequests.Contains(Window) ||
+            HasPriorCursor(Window)) { return false; }
+        WarpWindow = Window;
+    }
+    if (Stage == EStage::BindingShadow)
+    {
+        if ((!BindingWindow.IsEmpty() && !Same(Window, BindingWindow)) || Same(Window, WarpWindow) ||
+            Same(Window, ShootingWindowId) || Same(Window, Cursor) || HasPriorCursor(Window)) { return false; }
+        BindingWindow = Window;
+    }
+    if (!Record.IsEmpty()) { TimingAliases.Add(Record, Owner); }
     TimingAliases.Add(Window, Stage);
     return true;
 }
@@ -1623,7 +1743,7 @@ static bool ReadPlayerIdentity(const FObject& Metadata, const FString& Viewer, F
     // RulesetDescriptor.warhammer_40000_eleventh_chapter_approved_2026_27().
     if (!Source(Metadata) || !Rules(Metadata, TEXT("core-v2-phase14a-ca2026-27")) || !Items(Metadata, TEXT("rules_overlay_ids"), 0) ||
         !Id(Metadata, TEXT("source_hash"), Checked.SourceHash) ||
-        !Same(Checked.SourceHash, TEXT("7026d2ec7a1b88fc4ddd6a7d0d3c1a272ab690d5574a580df347f5fa20842570")) ||
+        !Same(Checked.SourceHash, CatalogSourceHash) ||
         !Id(Metadata, TEXT("ruleset_descriptor_hash"), Checked.Ruleset) ||
         !Same(Checked.Ruleset, TEXT("da187189f7dadcc49b7681a3d81bdbb37b1587ce8e37ed54eb146f8d40e05465"))) { return false; }
     return true;
@@ -1651,9 +1771,7 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
         !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
         !Same(Previous.SessionId, Checked.SessionId) || !Same(Previous.GameId, Checked.GameId) ||
         Checked.Revision <= Previous.Revision || Same(Previous.Cursor, Checked.Cursor) ||
-        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.BindHistory(Previous) ||
-        Checked.TimingAliases.Contains(Checked.Cursor) || Same(Checked.DraughtWindow, Checked.Cursor) ||
-        Same(Checked.WarpWindow, Checked.Cursor) || Same(Checked.BindingWindow, Checked.Cursor)) { return false; }
+        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
     Out = MoveTemp(Checked);
     return true;
 }
@@ -1702,6 +1820,8 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FString* OutTurnDigest)
 {
     Candidate.AttachedDeployment.Reset();
+    Candidate.TerrainAreas.Reset();
+    TArray<FLiveCoreTerrainArea> Areas;
     Candidate.AttachedOrder.Reset();
     Candidate.AttachedForms.Reset();
     Candidate.AttachedUnit.Reset();
@@ -1726,7 +1846,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FLiveCorePublicPoints Points;
     if (!Same(Candidate.ViewerPlayerId, Checkpoint.Viewer) || !Same(Candidate.SessionId, Checkpoint.SessionId) ||
         Candidate.SessionRevision != Checkpoint.Revision || Candidate.ProjectionRevision != Checkpoint.Revision ||
-        Candidate.ProjectionVersion == 0 || !Delivery(Envelope, View, Checkpoint) || !MissionSetup(View, Proposal) ||
+        Candidate.ProjectionVersion == 0 || !Delivery(Envelope, View, Checkpoint) || !MissionSetup(View, Proposal, Checkpoint.GameId, Areas) ||
         !ReadPoints(View, Checkpoint, Points)) { return false; }
 
     FLiveCoreDeploymentRequest Offer;
@@ -1944,6 +2064,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.RequestType = SequencingType;
     }
 
+    Candidate.TerrainAreas = MoveTemp(Areas);
     Points.SessionId = Candidate.SessionId;
     Points.ViewerPlayerId = Candidate.ViewerPlayerId;
     Points.Revision = Candidate.ProjectionRevision;

@@ -47,12 +47,12 @@ def alpha_selection(request, alive, result=None):
 def pages(viewer, deep, opening, returning):
     # Keep the original rifle pages and continue from A's actual Movement
     # offer. Adapt the stationary finish to the second squad's losses.
-    history = deepcopy(fire.pages(viewer, deep, returning, opening))
+    history = end.loop.clone_history(fire.pages(viewer, deep, returning, opening))
     start = history[-1][1]["projection"]
     alpha_keywords(start)
     squad = component(start["primary_rules_unit_turn_start_snapshots"][2], ALPHA)
     alive = squad["evaluated_model_instance_ids"]
-    for meta, data, delta in deepcopy(finish.pages(viewer, deep, opening)[12:]):
+    for meta, data, delta in end.loop.clone_history(finish.pages(viewer, deep, opening)[12:]):
         view = data["projection"]
         for model in fire.MEMBERS:
             view["model_display_by_id"][model] = deepcopy(start["model_display_by_id"][model])
@@ -93,9 +93,7 @@ class PairTwoSquads495(unittest.TestCase):
     advance = fire.PairReturnVolley495.advance
 
     def stage(self, deep=False, opening=end.last.DEFAULT, returning=RETURN):
-        self.pages = {v: deepcopy(pages(v, deep, opening, returning)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        end.loop.stage_history(self, pages, deep, opening, returning)
 
     def verify(self, mode=SCOUT_FIRST):
         self.index = 0
@@ -117,7 +115,7 @@ class PairTwoSquads495(unittest.TestCase):
             ):
                 with self.subTest(mode=mode, a=a, b=b):
                     self.stage(deep, opening, returning)
-                    before = deepcopy((self.saved, self.pages))
+                    before = end.loop.clone_history((self.saved, self.pages))
                     self.assertEqual(self.verify(mode), dict(kind="terminal", actor=None, owner=None, phase=None,
                         battle_round=5, cp=10, survivors=b, a_survivors=a, return_rifles=len(returning)))
                     self.calls.clear()

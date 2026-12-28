@@ -802,6 +802,17 @@ bool FLiveCoreObjectiveHoverTest::RunTest(const FString& Parameters)
     TestEqualSensitive(TEXT("Issued fields only in inches"), Hover.Details(State),
         FString(TEXT("Objective   North-01\nRole   central\nPosition (in)   X 23.700   Y 35.750   Z 0.000\nDiameter (in)   1.575")));
     TestFalse(TEXT("Unchanged pointer target"), Hover.Update(State, INDEX_NONE, 0));
+    FLiveCoreTerrainArea& Area = State.TerrainAreas.AddDefaulted_GetRef();
+    Area.Id = TEXT("terrain-north");
+    Area.Classification = TEXT("mixed");
+    Area.ObjectiveId = TEXT("North-01");
+    const FString Footprint = Hover.Details(State);
+    TestTrue(TEXT("Terrain association distinguishes the objective from its marker"),
+        Footprint.Contains(TEXT("Gold outline")) && Footprint.Contains(TEXT("terrain-north (mixed)")) &&
+        Footprint.Contains(TEXT("Marker diameter (in)   1.575")));
+    Area.ObjectiveId = TEXT("north-01");
+    TestFalse(TEXT("Objective identities are case-sensitive"), Hover.Details(State).Contains(TEXT("Gold outline")));
+    State.TerrainAreas.Reset();
     TestTrue(TEXT("Distinguish two markers of the same role"), Hover.Update(State, INDEX_NONE, 1) &&
         Hover.Details(State).Contains(TEXT("South-02"), ESearchCase::CaseSensitive));
     TestTrue(TEXT("Empty ground clears"), Hover.Update(State, INDEX_NONE) && Hover.Details(State).IsEmpty());

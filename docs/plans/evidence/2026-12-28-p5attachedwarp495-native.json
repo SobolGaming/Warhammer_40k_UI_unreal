@@ -1,0 +1,403 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4a58bae07ea740ee096c8c593cc1b04a46b9d95d",
+  "criteria": "b9e3e1e4503078fb0620cdad767bb18373e2c649",
+  "runtimeSource": "615912f53eea0e188e0816b2063fc91cb4558766",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1026035974,
+    "executableSha256": "bc3b1fceea00224b94e0469cb3a7151e5d2bedc955e910c7cb55da2546270258",
+    "inventory": {
+      "privatePath": ".local/development/p5attachedwarp495-outside-copy.json",
+      "sha256": "e51d06a7b01534214b4c3b15bf14e1d8106430688b702e6a34d137841c96240c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5attachedwarp495-package-result.json",
+      "sha256": "ca0c1afc002e13ee8841a5accde2609adbeef12028e081d5d5d2c9216f084ff8"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261228T173328Z-e6d5bb44/uat-stdout.log",
+      "sha256": "6c4ee39eeaefb94f1d41af516491a402dd3d6bc283504e8fb852be030d06eac4"
+    },
+    "startedUtc": "2026-12-28T17:33:28.3265770Z",
+    "finishedUtc": "2026-12-28T17:38:16.7348082Z",
+    "installedCopy": {
+      "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "verifiedFiles": 50,
+      "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c",
+      "verification": "All five packaged test reports selected this executable. At evidence collection each installed file matched its recorded size and SHA-256, was independent of the archived build and had a single hard link. No symbolic links or directory junctions along the installed paths."
+    }
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 46,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 13,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5attachedwarp495-offline.json",
+    "sha256": "b9e9a2e64cc63ca0fb0abcf34315038f732c584aea81014fbc40dfda0415df48"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261228T174348Z-7666e6d8369b439bbcec4602ded069cc/result.json",
+        "sha256": "e121d431a142ea57d8a0cbef5608f84bf5ee0d935e23428a658b2cf0610a83bd"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261228T174403Z-b8dea98b2f224d21a828494cf0c4b859/result.json",
+        "sha256": "ac6dff40e03cc165b2b1e5afd3ef3d13a861ec955d25613f1d375d7daba22d69"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T174404Z-2bd3aa423ae042648d61cce34c53d225/receipt.json",
+        "sha256": "62562f2e4b1e7642578752ba871989150ee8485a7ea9009d5351e911490dccaf"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "UnitAndCamera": {
+      "passed": 553,
+      "report": {
+        "privatePath": ".local/development/p5attachedwarp495-unit-20261228T173825Z/result.json",
+        "sha256": "b3331293548cf6265ce1275b32c4318ed81798004af57a8cb610750b7b65c4e4"
+      },
+      "log": {
+        "privatePath": ".local/development/p5attachedwarp495-unit-20261228T173825Z/native.log",
+        "sha256": "6f75ea12af0985d5f622636bfc4c2aa3fb0947944bc0fa4085efa3c50825ccd7"
+      },
+      "isolation": "Home Screen disabled for this Editor test process only with -ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0. Usage reporting disabled for this process using -ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False. The Unit and Camera run also used -NoTraceServer to avoid auto-starting the optional local tracing service. No warning filter."
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261228T174506Z-17da2c2db7f4426da4dc45ccc146c772/result.json",
+        "sha256": "a004a51a8f81fc6b296c6f0ef0e8dd3d0240ac7822d88b57e12cd817b50fa1c7"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5attachedwarp495-attach-result.json",
+        "sha256": "28df2e38d3896c05e1611e6b1c64e7f8bfa5724127de59b2ddb8d018dc8dd4f7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T174453Z-1a6d9684c6f24b6ab56e3dc2bda8cc96/receipt.json",
+        "sha256": "36147d681909bbd7e0d3404bb4d44f6d49738cfa42b12ab36cf76bc539fb9157"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261228T174613Z-29b06c752e2d4c759387d6584c7d8993/result.json",
+        "sha256": "820bb0d36070a5d75b2f52dc5f491c09eec926ceda3ac303c2e30b7733dceeb5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T174614Z-918654f26bea42d1b81dd160c0e0e569/receipt.json",
+        "sha256": "b84c1f53d831b0c22dcc34f986d89f90b33fa6ba13d9caf4e27274638fb2d909"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261228T174530Z-ab7ab5c98ba4433c9bde3cc201022f6e/result.json",
+        "sha256": "fd49e1250a0cb2872eddb733178b4bc558fbbbc6ac4abba803f7fd15a2a3d309"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T174531Z-ddceba747c3145d599ff8fb4057541ba/receipt.json",
+        "sha256": "910107da68ec27a9da4f6fe95bfb73e45cf96d5302dec0212daa0574934b01ee"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "PairReturnHoldDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-pairdeep.json",
+        "sha256": "e5249213ceb476dd2b7661f533b4170e4bba595731fc61bd840155c1e306f224"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-88d43e6b0cd647efa74f389ad674836a/report/index.json",
+        "sha256": "87a52f3fc0dbdbaa469419b22e843c669e124cdad78423fb6a5c27f9f5c80c76"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T175613Z-e648cc6bf260432b8ea68ff179013e63/receipt.json",
+        "sha256": "0974cf31827c7794b5bff0fda0136ba7b8866b579353dec5f9577ef1c327b5ca"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-88d43e6b0cd647efa74f389ad674836a/editor.log",
+        "sha256": "d84ce6c0e8883268d8a5c48b9107da2b5ea8f7ca78bf5075fbf951d70fac1a40"
+      },
+      "woundRolls": 7,
+      "saves": 3,
+      "allocated": 1,
+      "automatic": 2,
+      "destroyed": 1,
+      "wounded": 0,
+      "eligibleReturnRifles": 4,
+      "outcome": "P5-RETURN-HOLD495 order=deep-first moved=5 holds=deep,vehicle declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=last attacks=10 hits-kept=10 wounds-kept=7 saves-kept=3 allocations=1 automatic=2 defended-rifles=2 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=none return-eligible=4 return-rifles=0 return-declarations=1 return-groups=0 return-selected=hold-fire return-attacks=0 return-dice=0 a-destroyed=0 a-wounded=0 read-only=both b-selected=scouts holds-b=scouts survivors=4 accepted=58 next=movement-a-unanswered round=2 turn=A actor=A placed=12 reserve=1 destroyed=1 wounded=0 cp-each=3 vp-each=0 commands=59 player-posts=60 handoffs=123 projection-reads=353",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T175613Z-e648cc6bf260432b8ea68ff179013e63/stderr.log",
+        "sha256": "3aaf74556ba106d3ddbc895d822eee36b6db73d7b7752352fa6e147ebfc5fa39"
+      },
+      "post200": 59,
+      "post201": 1,
+      "post422": 2
+    },
+    "PairReturnHoldScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-pairscout.json",
+        "sha256": "cbef4930cab777f4a52a044c6f451159402dfb9a48ab71bbf75dfd3c8fc0794e"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-b49256ff4d5c4adfac0de37f10e56230/report/index.json",
+        "sha256": "ed05f238a0fcf1dc330005d03baa797e22c6fe24a8f6c6197441816ae7a59058"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T181036Z-7d88d01bc6ff4f3fab26e4bfa7097fc2/receipt.json",
+        "sha256": "59350df1764c811f7479fa4b2ebce67397a7fbb823485ecdb5e36b0a474c878b"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-b49256ff4d5c4adfac0de37f10e56230/editor.log",
+        "sha256": "eab929354db9049cb89d8e26c7607a6fa2172a069a4490308074b431d1f6ffcd"
+      },
+      "woundRolls": 6,
+      "saves": 5,
+      "allocated": 3,
+      "automatic": 2,
+      "destroyed": 2,
+      "wounded": 0,
+      "eligibleReturnRifles": 3,
+      "outcome": "P5-RETURN-HOLD495 order=scout-first moved=5 holds=vehicle,deep declines=2 scouts=normal target=B-scouts rifles=5 declarations=1 groups=5,4,3,2 selected=first attacks=10 hits-kept=10 wounds-kept=6 saves-kept=5 allocations=3 automatic=2 defended-rifles=4 deep=normal deep-attacks=0 shooting-ends=0 skipped=none return-shooter=scouts return-type=normal return-target=none return-eligible=3 return-rifles=0 return-declarations=1 return-groups=0 return-selected=hold-fire return-attacks=0 return-dice=0 a-destroyed=0 a-wounded=0 read-only=both b-selected=scouts holds-b=scouts survivors=3 accepted=61 next=movement-a-unanswered round=2 turn=A actor=A placed=11 reserve=1 destroyed=2 wounded=0 cp-each=3 vp-each=0 commands=62 player-posts=63 handoffs=133 projection-reads=379",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T181036Z-7d88d01bc6ff4f3fab26e4bfa7097fc2/stderr.log",
+        "sha256": "ef72e8faf0b37a6f8ed589b81e17a3392970987e8b15265643efafb403a83356"
+      },
+      "post200": 62,
+      "post201": 1,
+      "post422": 2
+    },
+    "FixedMovementScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-fixedscout.json",
+        "sha256": "be7aa05af593eded227cd54c55762d0e2fb23b89abfc792d28dc294a466851d4"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-89cd4e0a6dfe4038af49c98977d47551/report/index.json",
+        "sha256": "8742f95fd8ffdc7078e0ebfd790ec89fd66944369f8b11bb5877fb16ee99e8da"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T180647Z-3ed08cdf497d469a8321625b52d54fa7/receipt.json",
+        "sha256": "f1661ae1bdd6aef7dd97f6ff5fa65501f2f4835b02e6fd244477d8e1e1ff0e79"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-89cd4e0a6dfe4038af49c98977d47551/editor.log",
+        "sha256": "f9b1f7747209104401e9537759213daeb8e5d979c8a4177dd0fdf1c26895c9f0"
+      },
+      "next": "private-b",
+      "outcome": "P5-KEEP495 player=B order=scout-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=2 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T180647Z-3ed08cdf497d469a8321625b52d54fa7/stderr.log",
+        "sha256": "7b4d17eecf5907c2aa467581d13665fda20721eafd21179ab827d91ef3858c65"
+      },
+      "post200": 27,
+      "post201": 1,
+      "post422": 2
+    },
+    "TacticalDrawADeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-drawadeep.json",
+        "sha256": "41eeebb894808c73e6ec1b7ea1f978fbed5e14ce4c768632d8a3f1472181d8e8"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-6278840c639d41e38e01e2a1b9e9bdea/report/index.json",
+        "sha256": "7f07bb7685706d5ba10a64074ffd51e149a9c228c4bdd69648c443b90674d21f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T182329Z-1cdc679f0bfa42b8b68607e107c1b977/receipt.json",
+        "sha256": "89a0989fca3e711dce1339b754e4a4c04b287789f2029eee0f61b18d4c43c0d2"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-6278840c639d41e38e01e2a1b9e9bdea/editor.log",
+        "sha256": "0787db02fefa7ce252681bf286db70aaf65f136df0634a017b878ce97476aad3"
+      },
+      "next": "private-a",
+      "outcome": "P5-KEEP495 player=A order=deep-first cards=2 new-orders=declined replacement=declined movement=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "movement": "P4-TACTICAL-HOLDS495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T182329Z-1cdc679f0bfa42b8b68607e107c1b977/stderr.log",
+        "sha256": "3e650ef86045575c46d58a42354e8cb7bad442911905f82a859245721b20f381"
+      },
+      "post200": 26,
+      "post201": 1,
+      "post422": 2
+    },
+    "AttachedCommanderWreathedPassWarp495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-commanderwreathedpasswarp.json",
+        "sha256": "79c459e199eb024776e9707749daf6db3ad3b9f6df9be41a1a61661a2c4ef71b"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-7a8561543dbb49039e11c4297a2371e9/report/index.json",
+        "sha256": "b44a776053333c04777fade16152df7d4c574c64388b24f7fcc1e87910706ce5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T174701Z-1c456c55c3844409b6cca0b24d7a0a1f/receipt.json",
+        "sha256": "77ec0643d60c75830edcae5ecaad3e9e9fd2b79f9cf781f1a5be2ff77c27b4bb"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-7a8561543dbb49039e11c4297a2371e9/editor.log",
+        "sha256": "47858f4b8d5a569371e09ea8cdea3efd6710ab88e9ce1cb47af68ed76b0d8f5f"
+      },
+      "result": "AttachedWarp495 PASS posts=10 http=200 models=12 units=3 views=2 cp=1,2 first=Commander form=0 choice=pass binding_b=unanswered",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T174701Z-1c456c55c3844409b6cca0b24d7a0a1f/stderr.log",
+        "sha256": "29d1cb9360668c9eaaba01f92ae0569298ff3942acaecbcfe2a030c293fd78ae"
+      },
+      "post200": 18,
+      "post201": 1,
+      "post422": 0
+    },
+    "AttachedShadowLordPassWarp495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-shadowlordpasswarp.json",
+        "sha256": "88c449201f8b0038d7d704938e15253f167358db85a5f457383b4d20e7ced795"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-21a5b9ab710f47ecbe4553eee8b99e8f/report/index.json",
+        "sha256": "377a783197d631bf19d3a6037f1bddc10f6a6545d25788394b9ce473765ed24d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T175011Z-cab5d7123417440498d999b43b7957d9/receipt.json",
+        "sha256": "628e7a5fd5e2f826e69fb48b5bfead2cd2a4d58f3d4e8b92be8d556a99a2d6b0"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-21a5b9ab710f47ecbe4553eee8b99e8f/editor.log",
+        "sha256": "4de92ecc7c41e41f2eb0fceb5b77ea8e7d232148ba6934afa9c3e2a4ec50311e"
+      },
+      "result": "AttachedWarp495 PASS posts=10 http=200 models=12 units=3 views=2 cp=1,2 first=Shadow form=2 choice=pass binding_b=unanswered",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T175011Z-cab5d7123417440498d999b43b7957d9/stderr.log",
+        "sha256": "f938534639131945c54eb559bd986afe7fba7345701dc8e734c8a45f27721ccb"
+      },
+      "post200": 18,
+      "post201": 1,
+      "post422": 0
+    },
+    "AttachedShadowLordUseShooter495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p5attachedwarp495-shadowlorduseshooter.json",
+        "sha256": "d9c1801c0ac932aad41d82ada5a88ef13fe41268a5a99b41bcb4c9cd11997db4"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-4be2d105308e4e018cb26d0991fc250e/report/index.json",
+        "sha256": "cdc0cf94c83aec3f43bba222482e5d92d7b0b0658f31fd4f97574a7da4e57f2e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261228T175322Z-336f76b12dd24ea6a9962534e2970d2b/receipt.json",
+        "sha256": "46dce1a291bc999fadc222e94f4a1a8b0be9da67df8f891d374781a538ba5492"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-4be2d105308e4e018cb26d0991fc250e/editor.log",
+        "sha256": "463d6a32e420c2b45855933dd631801303027df049aeeb955410b780c231c8f9"
+      },
+      "result": "AttachedShooter495 PASS posts=8 http=200 models=12 units=3 views=2 cp=0,2 first=Shadow form=2 choice=use type_a=unanswered",
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261228T175322Z-336f76b12dd24ea6a9962534e2970d2b/stderr.log",
+        "sha256": "46aa53ff1b2306954aa1253c828bd73c13f02f13a34893d3070ed8d713f03fbe"
+      },
+      "post200": 16,
+      "post201": 1,
+      "post422": 0
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1960,
+    "report": {
+      "privatePath": ".local/development/p5attachedwarp495-verifier.json",
+      "sha256": "675697256e9d217c9b97f7909e01fd03165c9077003320b91d26798fc1f72e4b"
+    },
+    "command": "python -I -B tests/migration/run_history_tests.py --expected 1960"
+  },
+  "automatedPassed": 2837,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only task instructions, no memory, network, delegation, builds or test execution permitted. Local shell text inspection under the workspace permissions. No separate OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5attachedwarp495-code.md",
+      "sha256": "eb1667b3efd63940f592f437fcf47320e7a65ffbba4466f9822ca4995550d946"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5attachedwarp495-req.md",
+      "sha256": "28c6e5d415e6cc514703e4f99d36c1fe0baadebec9c8a4a3baf66a8d0c2200cb"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-attached-warp-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with two Fixed players on the 49.5.0 December layout 1 preview. Paid Warp Surge, answering Binding Shadow, the paid Draught limitation, other rosters, midgame reopening and native Linux remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261228T174404Z-2bd3aa423ae042648d61cce34c53d225/stderr.log",
+        "sha256": "68b2c4c8b93b67f41f37f1617b03baafe3480de39df64ceb4b898595c8203815"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261228T174453Z-1a6d9684c6f24b6ab56e3dc2bda8cc96/stderr.log",
+        "sha256": "496d3f02a6bda08e9f3833b70a8223c46d86e7dbe997cb7c4850fae9feb987e4"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261228T174614Z-918654f26bea42d1b81dd160c0e0e569/stderr.log",
+        "sha256": "ae948bb691319c35eae27704e733dd2649a2b2cf8ce4291e75820c99bcc19c34"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20261228T174531Z-ddceba747c3145d599ff8fb4057541ba/stderr.log",
+        "sha256": "ab9eefc83101ccb6636ef42b3e9446330b2592fef42ada966117f9536f82f84f"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}
