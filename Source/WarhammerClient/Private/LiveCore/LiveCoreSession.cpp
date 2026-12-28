@@ -23694,7 +23694,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 if (Exact(ExpectedViewerPlayerId, TEXT("player-a")) && LiveCoreAttached495::DeathWindow(Fresh.Stage))
                 {
                     using EStage = LiveCoreAttached495::EStage;
-                    const auto VisibleSinceFight = [](EStage Stage)
+                    const auto VisibleSinceFight = [](EStage Stage) -> int32
                     {
                         switch (Stage)
                         {
