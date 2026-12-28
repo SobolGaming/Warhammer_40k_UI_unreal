@@ -264,7 +264,8 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
     const auto Board = MakeShared<FJsonObject>();
     for (const auto& Item : Authoritative->Values)
     {
-        if (!Same(Item.Key, TEXT("models_by_id"))) { Board->SetField(Item.Key, Item.Value); }
+        const FStringView Key(*Item.Key, Item.Key.Len());
+        if (!Key.Equals(TEXT("models_by_id"), ESearchCase::CaseSensitive)) { Board->SetField(Key, Item.Value); }
     }
     const auto LayoutData = MakeShared<FJsonObject>();
     LayoutData->SetObjectField(TEXT("mission_setup"), Mission);
