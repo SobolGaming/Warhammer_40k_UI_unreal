@@ -3754,7 +3754,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     enum class ERefusal { None, WarpSurge, BindingShadow, DeathDenied };
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bSkipShooter, bool bShowTypeToB, bool bShowWarpToB = true,
         ERefusal Refuse = ERefusal::None, int32 OtherForm = INDEX_NONE,
-        EStage AlteredStage = EStage::Deployment)
+        EStage AlteredStage = EStage::Deployment,
+        bool bChangePoseToken = false)
     {
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
         const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
@@ -3824,14 +3825,22 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         {
             const auto LastB = Client->AttachedViews.FindRef(TEXT("player-b"));
             const int32 PostCount = Posts;
-            if (!TestTrue(TEXT("Commit B's receipt with both objective witnesses changed in its matching projection"),
-                LastB && !LastB->PublicDigest.IsEmpty() &&
-                Changed.ReplaceResult(GuardMarker,
-                    OtherMarker, 2) &&
+            // Both changes have matching metadata and receipt hashes. A changed objective
+            // fails the opening check first. Equivalent coordinates with a different
+            // wire spelling pass that check but change the public board digest.
+            const TCHAR* ExpectedError = bChangePoseToken
+                ? TEXT("The attached deployment changed during inspection.")
+                : TEXT("The attached deployment differs from this player's verified setup.");
+            const bool bChanged = bChangePoseToken
+                ? Changed.ReplaceResult(TEXT("25.25"), TEXT("25.250"), 2)
+                : Changed.ReplaceResult(GuardMarker, OtherMarker, 2);
+            if (!TestTrue(TEXT("Commit the receipt while retaining the original board and turn history"),
+                LastB && !LastB->PublicDigest.IsEmpty() && !LastB->OpeningDigest.IsEmpty() && bChanged &&
                 Reply(Receipt(SentId, Before.Meta, Changed.Meta, true)) &&
                 State.bLastCommandAccepted && State.bLastCommandCommitted && !Client->PendingCommand &&
                 Client->PendingAttached && Client->PendingAttached->Stage == AlteredStage &&
-                Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+                Client->PendingAttached->PublicDigest == LastB->PublicDigest &&
+                Client->PendingAttached->OpeningDigest == LastB->OpeningDigest)) { return false; }
             for (int32 ReadIndex = 0; ReadIndex < 2; ++ReadIndex)
             {
                 if (ReadIndex)
@@ -3839,10 +3848,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     Client->Refresh();
                     if (!TestTrue(TEXT("Refresh recovers the board check from the original command"),
                         Hidden() && Reply(Changed.Meta) && Client->PendingAttached &&
-                        Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+                        Client->PendingAttached->PublicDigest == LastB->PublicDigest &&
+                        Client->PendingAttached->OpeningDigest == LastB->OpeningDigest)) { return false; }
                 }
-                if (!TestTrue(TEXT("Reject the same changed turn history on initial read and refresh"),
-                    Reply(Changed.View) && State.Error.Contains(TEXT("changed during inspection")) &&
+                if (!TestTrue(FString::Printf(TEXT("Read %d rejects the altered %s and keeps the original view"),
+                    ReadIndex + 1, bChangePoseToken ? TEXT("board") : TEXT("turn history")),
+                    Reply(Changed.View) && State.Error == ExpectedError &&
                     Hidden() && !Client->PendingAttached && !Client->PendingCommand && Client->CanRefresh() &&
                     !Client->CanBeginPlayerHandoff() && Posts == PostCount &&
                     Client->AttachedViews.FindRef(TEXT("player-b")) == LastB)) { return false; }
@@ -5080,8 +5091,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             if (!RunCase(EDraught::Pass, bShadowFirst, false, true, true, ERefusal::None, OtherForm)) { return false; }
         }
     }
-    if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::None, INDEX_NONE, EStage::DefenderMovement))
-    { return false; }
+    for (const bool bChangePoseToken : {false, true})
+    {
+        if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::None,
+                INDEX_NONE, EStage::DefenderMovement, bChangePoseToken))
+        { return false; }
+    }
     // On these two routes B last saw Draught or the shooter, never the type.
     if (!RunCase(EDraught::Pass, false, true, false) || !RunCase(EDraught::Pass, true, false, false)) { return false; }
     if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::WarpSurge) ||

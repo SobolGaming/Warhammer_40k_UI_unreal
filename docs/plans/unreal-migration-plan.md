@@ -19,6 +19,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 Review on [PR #262](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/262) uncovered a Refresh defect in the shared decline flow after the earlier draft checks. The integration now retains the confirmed public board through a failed first read. After the third decline the regression test changes the same objective in both turn snapshots, then verifies that both reads reject the changed board even though it matches the command receipt.
 
+On the first integrated build (`674e67e`), 554 of 555 Unit and Camera tests passed. Independent code review and the `DraughtCommand` failure identified an incorrect test expectation. The client rejected the changed objective during the earlier turn history check. The test expected the later board check and never exercised Refresh. The corrected test changes the objective in one case and the wire representation of an unchanged coordinate in another. Each must fail at its own check on both reads, retain the original board and turn history, and send no additional command. The gameplay code is unchanged by this repair.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 2.** The first failed read and later Refresh must recover the correct receipt. Recovery changes require all seven. The next scheduled full run is slot 5.
