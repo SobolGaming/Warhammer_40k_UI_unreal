@@ -14,14 +14,15 @@
 // unit cases before A holds and the two hold cases before B's Fire Overwatch
 // response. The decline cases stop at Draught of Terror. Pass and Use stop
 // at A's shooter choice. The two shooter cases leave Normal Shooting unanswered.
-// The Normal cases use a free decline and stop at A’s untouched Warp Surge.
+// The Normal cases stop at A's untouched Warp Surge. The Warp cases decline
+// it for free and leave B's Binding Shadow unanswered in Fight.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
 using Warhammer::LiveCore::FDeploymentDraft;
 using Warhammer::LiveCore::FDeploymentRow;
 constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
-enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter, PassNormal };
+enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter, PassNormal, PassWarp };
 
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
@@ -29,7 +30,7 @@ class FAttachedSessionCheck final : public IAutomationLatentCommand
     enum class EStep : int32
     {
         Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5, Shooting = 6, Shooter = 7,
-        ShootingType = 8, WarpSurge = 9
+        ShootingType = 8, WarpSurge = 9, BindingShadow = 10
     };
 
 public:
@@ -97,6 +98,8 @@ public:
             { return Finish(TEXT("A's view did not advance after selecting the attached shooter.")); }
             if (Step == EStep::WarpSurge && bA && State.ProjectionRevision <= NormalRevision)
             { return Finish(TEXT("A's view did not advance after Normal Shooting.")); }
+            if (Step == EStep::BindingShadow && State.ProjectionRevision <= WarpRevisions[bA ? 0 : 1])
+            { return Finish(TEXT("This player's view did not advance after declining Warp Surge.")); }
             // Keep previous buttons across refresh, handoff, handback and
             // acceptance. No retired button may dispatch again.
             if (OldUnit && (OldUnit == State.AttachedUnit || Session->SubmitAttachedUnit(OldUnit) ||
@@ -164,6 +167,19 @@ public:
                 NormalRequestId = State.RequestId;
                 OldNormal = State.AttachedNormal;
             }
+            if (!WarpRetired(State))
+            { return Finish(TEXT("A stale Warp Surge decline was still available.")); }
+            if (State.AttachedWarp)
+            {
+                if (!OldDraught || Exact(OldDraught->WindowId, State.AttachedWarp->WindowId) ||
+                    Exact(State.RequestId, DraughtRequestId) || Exact(State.RequestId, ShooterRequestId) ||
+                    Exact(State.RequestId, NormalRequestId) || (OldWarp && (!Exact(WarpRequestId, State.RequestId) ||
+                        !Exact(OldWarp->WindowId, State.AttachedWarp->WindowId) ||
+                        (bRefreshed && OldWarp->ProjectionVersion == State.ProjectionVersion))))
+                { return Finish(TEXT("Expected a fresh delivery of A's distinct Warp Surge request and window.")); }
+                WarpRequestId = State.RequestId;
+                OldWarp = State.AttachedWarp;
+            }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
                 Session->SubmitAttachedForm(OldForms, 0)))
@@ -196,12 +212,14 @@ public:
         // Pass from A's refreshed view. For Use, go directly from A to B and
         // back to A so a repeated local version cannot revive the first offer.
         const bool bDraught = Step == EStep::Shooting && AfterForm >= EAfterForm::Pass;
-        if (!bRefreshed && !(bDraught && bA && UsesDraught()))
+        const bool bWarp = Step == EStep::WarpSurge && AfterForm == EAfterForm::PassWarp;
+        const bool bHandoffBeforeRefresh = bWarp && Visit == 0 && Effect == ELiveCoreAttachedEffect::Shadow;
+        if (!bRefreshed && !bHandoffBeforeRefresh && !(bDraught && bA && UsesDraught()))
         {
             bRefreshed = true;
             Session->Refresh();
             if (!State.bBusy || !NoControls(State) || !DraughtRetired(State) || !ShooterRetired(State) ||
-                !NormalRetired(State) || !DraftCleared() || !BoardCleared(State))
+                !NormalRetired(State) || !WarpRetired(State) || !DraftCleared() || !BoardCleared(State))
             { return Finish(TEXT("Refresh retained the previous view or controls.")); }
             return false;
         }
@@ -299,7 +317,7 @@ public:
                 { return Finish(TEXT("Expected exactly one attached shooter selection and no further controls.")); }
                 return false;
             }
-            if (Step == EStep::ShootingType && AfterForm == EAfterForm::PassNormal)
+            if (Step == EStep::ShootingType && AfterForm >= EAfterForm::PassNormal)
             {
                 const auto Current = State.AttachedNormal;
                 if (!bA || !Current || Requests.Posts != 8)
@@ -310,6 +328,25 @@ public:
                     Session->CanBeginPlayerHandoff() || Session->CanRefresh() || !NormalRetired(State) || Requests.Posts != 9)
                 { return Finish(TEXT("Expected exactly one Normal Shooting choice and no further controls.")); }
                 return false;
+            }
+            if (bWarp)
+            {
+                const auto Current = State.AttachedWarp;
+                if (!bA || !Current || Requests.Posts != 9 || Revisions[0] < 0 || Revisions[1] < 0)
+                { return Finish(TEXT("Expected A's free Warp Surge decline after checking both views.")); }
+                WarpRevisions[0] = Revisions[0];
+                WarpRevisions[1] = Revisions[1];
+                BeginStep(EStep::BindingShadow);
+                if (!Session->SubmitAttachedWarp(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->CanBeginPlayerHandoff() || Session->CanRefresh() || !WarpRetired(State) || Requests.Posts != 10)
+                { return Finish(TEXT("Expected exactly one free Warp Surge decline and no further controls.")); }
+                return false;
+            }
+            if (Step == EStep::BindingShadow)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedWarp495 PASS posts=10 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d choice=pass binding_b=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
             }
             if (Step == EStep::WarpSurge)
             {
@@ -369,7 +406,7 @@ public:
         }
         bRefreshed = false;
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls(State) || !DraughtRetired(State) ||
-            !ShooterRetired(State) || !NormalRetired(State) || !DraftCleared() ||
+            !ShooterRetired(State) || !NormalRetired(State) || !WarpRetired(State) || !DraftCleared() ||
             !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
             State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
             State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
@@ -387,8 +424,8 @@ private:
             State.TerrainAreas.IsEmpty() && State.Objectives.IsEmpty();
     }
 
-    // The submitting viewer sees the result first. A places, selects and holds
-    // the unit, answers Draught and selects the shooter. B chooses the order, form and decline.
+    // The submitting viewer sees the result first. B chooses the order and
+    // form and declines Fire Overwatch. A submits all other commands.
     bool StartsWithA() const
     {
         return Step != EStep::Form && Step != EStep::Unit && Step != EStep::Shooting;
@@ -413,6 +450,8 @@ private:
     {
         return !State.ScoutUnitOffer && !State.FixedMovementOffer && !State.FixedShootingOffer &&
             !State.MovementOrder && !State.Overwatch && !State.CurrentDecline() && !State.Shooting &&
+            !State.WeaponGroups && !State.AttackCount && !State.AttackDice && !State.AttackOutcome &&
+            !State.ChargeTarget && !State.ChargeRoll && !State.FightStart && !State.FightStratagem && !State.Melee &&
             !State.OpeningButtonOffer() && State.Options.IsEmpty();
     }
 
@@ -420,7 +459,8 @@ private:
     {
         return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms &&
             !State.AttachedUnit && !State.AttachedHold && !State.AttachedDecline && !State.AttachedDraught &&
-            !State.AttachedNormal && !State.AttachedShooter && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
+            !State.AttachedNormal && !State.AttachedShooter && !State.AttachedWarp &&
+            State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
     }
 
     bool DraughtRetired(const FLiveCoreState& State) const
@@ -441,6 +481,12 @@ private:
     {
         return !OldNormal || (OldNormal != State.AttachedNormal &&
             !Session->SubmitAttachedNormal(OldNormal) && Requests.Posts == int32(Step));
+    }
+
+    bool WarpRetired(const FLiveCoreState& State) const
+    {
+        return !OldWarp || (OldWarp != State.AttachedWarp &&
+            !Session->SubmitAttachedWarp(OldWarp) && Requests.Posts == int32(Step));
     }
 
     bool DraftCleared() const
@@ -464,7 +510,7 @@ private:
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
             State.AttachedNormal || State.AttachedShooter || State.AttachedDraught || State.AttachedDecline || State.AttachedHold || State.AttachedUnit ||
-            State.AttachedForms || State.AttachedOrder ||
+            State.AttachedForms || State.AttachedOrder || State.AttachedWarp ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
         { return false; }
@@ -533,6 +579,19 @@ private:
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
         const bool bActorA = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Shooting || Step == EStep::Shooter;
+        if (Step == EStep::BindingShadow) { return NoControls(State); }
+        if (Step == EStep::WarpSurge)
+        {
+            if (!bA) { return NoControls(State); }
+            const auto& Offer = State.AttachedWarp;
+            return Offer && !State.RequestId.IsEmpty() && !State.Deployment && !State.AttachedDeployment &&
+                !State.AttachedOrder && !State.AttachedForms && !State.AttachedUnit && !State.AttachedHold &&
+                !State.AttachedDecline && !State.AttachedDraught && !State.AttachedShooter && !State.AttachedNormal &&
+                Offer->ProjectionVersion == State.ProjectionVersion && State.SessionRevision == State.ProjectionRevision &&
+                Offer->WindowId.StartsWith(TEXT("view-window-"), ESearchCase::CaseSensitive) &&
+                Exact(Offer->PassId, TEXT("decline_stratagem_window")) && Exact(State.RequestType, TEXT("use_stratagem"));
+        }
+        if (State.AttachedWarp) { return false; }
         if (Step == EStep::ShootingType && bA && !UsesDraught())
         {
             const auto& Offer = State.AttachedNormal;
@@ -543,7 +602,7 @@ private:
                 Exact(Offer->OptionId, TEXT("normal")) && Exact(State.RequestType, TEXT("select_shooting_type"));
         }
         if (State.AttachedNormal) { return false; }
-        if (Step == EStep::ShootingType || Step == EStep::WarpSurge || bA != bActorA) { return NoControls(State); }
+        if (Step == EStep::ShootingType || bA != bActorA) { return NoControls(State); }
         if (State.Deployment || State.AttachedDeployment || State.RequestId.IsEmpty()) { return false; }
         if (Step == EStep::Shooter)
         {
@@ -631,6 +690,9 @@ private:
         case EStep::WarpSurge:
             return State.DecisionPresentation == Presentation::AttachedWarpSurge && Prompt->Title &&
                 Exact(Prompt->Title, TEXT("Warp Surge")) && Detail.Contains(TEXT("without attacks"));
+        case EStep::BindingShadow:
+            return State.DecisionPresentation == Presentation::AttachedBindingShadow && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Binding Shadow")) && Detail.Contains(TEXT("Warp Surge"));
         case EStep::Overwatch:
         case EStep::Shooting:
         {
@@ -653,7 +715,8 @@ private:
         const bool bAfterCommand = Step >= EStep::Unit;
         const int32 ExpectedA = bAfterCommand && !(Step >= EStep::Shooter && UsesDraught()) ? 1 : 0;
         const int32 ExpectedB = bAfterCommand ? 2 : Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
-        const TCHAR* Phase = Step == EStep::WarpSurge ? TEXT("battle / charge") : Step >= EStep::Shooting ? TEXT("battle / shooting") :
+        const TCHAR* Phase = Step == EStep::BindingShadow ? TEXT("battle / fight") :
+            Step == EStep::WarpSurge ? TEXT("battle / charge") : Step >= EStep::Shooting ? TEXT("battle / shooting") :
             bAfterCommand ? TEXT("battle / movement") : TEXT("battle / command");
         if (!State.PublicPoints || !Exact(State.PublicPoints->ViewerPlayerId, State.ViewerPlayerId) ||
             !Exact(State.PublicPoints->SessionId, Id) || State.PublicPoints->Revision != State.ProjectionRevision ||
@@ -713,6 +776,9 @@ private:
     int64 ShooterRevision = -1;
     int64 NormalRevision = -1;
     TSharedPtr<const FLiveCoreAttachedNormal> OldNormal;
+    FString WarpRequestId;
+    TSharedPtr<const FLiveCoreAttachedWarp> OldWarp;
+    int64 WarpRevisions[2] = {-1, -1};
     int64 Revisions[2] = {-1, -1};
     int32 Visit = 0;
     bool bRefreshed = false;
@@ -897,5 +963,21 @@ bool FLiveCoreAttachedShadowLordPassNormal495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
         AttachedDeploymentIntegration::EAfterForm::PassNormal);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedPassWarp495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedPassWarp495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedPassWarp495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0,
+        AttachedDeploymentIntegration::EAfterForm::PassWarp);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordPassWarp495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordPassWarp495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordPassWarp495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
+        AttachedDeploymentIntegration::EAfterForm::PassWarp);
 }
 #endif

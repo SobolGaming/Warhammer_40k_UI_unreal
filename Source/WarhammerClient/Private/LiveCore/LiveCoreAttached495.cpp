@@ -216,7 +216,8 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
     else if (Checkpoint.First != ELiveCoreAttachedEffect::None) { return false; }
     if (Checkpoint.Placed())
     {
-        const auto Phase = Checkpoint.Stage == EStage::WarpSurge ? TEXT("charge") :
+        const auto Phase = Checkpoint.Stage == EStage::BindingShadow ? TEXT("fight") :
+            Checkpoint.Stage == EStage::WarpSurge ? TEXT("charge") :
             Checkpoint.Stage >= EStage::ShootingWindow ? TEXT("shooting") :
             Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command");
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
@@ -897,7 +898,8 @@ bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer
     const auto Constraints = Child(Descriptor, TEXT("constraints"));
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
-    const bool bForm = Stage == EStage::Form || Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge;
+    const bool bForm = Stage == EStage::Form || Stage == EStage::ShootingWindow ||
+        Stage == EStage::WarpSurge || Stage == EStage::BindingShadow;
     const bool bUnit = Stage == EStage::Movement || Stage == EStage::ShootingUnit;
     const bool bAction = Stage == EStage::Action || Stage == EStage::ShootingType;
     const auto Kind = bAction ? TEXT("finite_option_list") : bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
@@ -1177,7 +1179,7 @@ bool ShootingType(const FObject& View, const FObject& Decision, const FCheckpoin
         FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::ShootingType, {Normal}, *Unit);
 }
 
-bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
+bool AfterFreeShooting(const FObject& View, const FCheckpoint& Checkpoint,
     const FLiveCoreDeploymentRequest& Offer)
 {
     // Core supplies no Shooting source aliases here. A must already have
@@ -1190,13 +1192,19 @@ bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& 
             Same(Checkpoint.ShooterRequest, Checkpoint.DraughtRequest))) { return false; }
 
     const auto Progress = Child(View, TEXT("primary_mission_progress_state"));
+    return Size(Progress, 3) && Items(Progress, TEXT("markers"), 0) &&
+        Items(Progress, TEXT("condemned_selections"), 0) && Items(Progress, TEXT("consecration_designations"), 0);
+}
+
+bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
+    const FLiveCoreDeploymentRequest& Offer, FLiveCoreAttachedWarp& Delivery)
+{
+    if (!AfterFreeShooting(View, Checkpoint, Offer)) { return false; }
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto Context = Child(Payload, TEXT("stratagem_context"));
     const auto* Options = Items(Decision, TEXT("options"), 3);
     FString Window;
     if (!Options || !FreeDecline(AsObject((*Options)[0])) ||
-        !Size(Progress, 3) || !Items(Progress, TEXT("markers"), 0) ||
-        !Items(Progress, TEXT("condemned_selections"), 0) || !Items(Progress, TEXT("consecration_designations"), 0) ||
         !Size(Payload, 2) || !Flag(Payload, TEXT("finite"), true) || !Size(Context, 7) ||
         !Is(Context, TEXT("game_id"), Offer.GameId) || !Is(Context, TEXT("player_id"), PlayerA) ||
         !Is(Context, TEXT("active_player_id"), PlayerA) || !Integer(Context, TEXT("battle_round"), 1) ||
@@ -1206,7 +1214,7 @@ bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& 
         (!Checkpoint.WarpWindow.IsEmpty() && !Same(Window, Checkpoint.WarpWindow))) { return false; }
 
     // The two issued targets are physical components of the reviewed group.
-    // Neither option (nor the decline) is published as a command.
+    // Keep both paid choices read-only and publish just the issued decline.
     if (Offer.Members.Num() != Guard.Count + Leader.Count) { return false; }
     const auto& Guards = Offer.Members[0].PhysicalUnitId;
     const auto& Commander = Offer.Members[Guard.Count].PhysicalUnitId;
@@ -1225,8 +1233,94 @@ bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& 
             (Index == 1 ? WarpCatalog(Catalog) : SameObject(Catalog, Child(Action, TEXT("catalog_record"))));
     };
     FString GuardOption, LeaderOption;
-    return !Same(Guards, Commander) && MatchesTarget(1, Guards, GuardOption) && MatchesTarget(2, Commander, LeaderOption) &&
-        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::WarpSurge, {DeclineWindow, *GuardOption, *LeaderOption});
+    if (Same(Guards, Commander) || !MatchesTarget(1, Guards, GuardOption) || !MatchesTarget(2, Commander, LeaderOption) ||
+        !FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::WarpSurge, {DeclineWindow, *GuardOption, *LeaderOption}))
+    { return false; }
+    Delivery.WindowId = MoveTemp(Window);
+    return Id(AsObject((*Options)[0]), TEXT("option_id"), Delivery.PassId);
+}
+
+bool BindingCatalog(const FObject& Catalog)
+{
+    FString Record;
+    const auto Definition = Child(Catalog, TEXT("definition"));
+    const auto Timing = Child(Definition, TEXT("timing"));
+    const auto Spec = Child(Definition, TEXT("target_spec"));
+    const auto Effect = Child(Definition, TEXT("effect_payload"));
+    const auto Policy = Child(Definition, TEXT("restriction_policy"));
+    for (const TCHAR* Name : {TEXT("when_descriptor"), TEXT("target_descriptor"),
+        TEXT("effect_descriptor"), TEXT("restrictions_descriptor")})
+    {
+        const auto Descriptor = Field(Definition, Name);
+        if (!Descriptor || Descriptor->Type != EJson::String) { return false; }
+    }
+    // Recognize the supplied Shadow Legion record. The client never resolves
+    // the target or companion rules and offers no action on this window.
+    return Size(Catalog, 5) && Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) &&
+        Is(Catalog, TEXT("availability_kind"), TEXT("detachment")) &&
+        Is(Catalog, TEXT("detachment_id"), TEXT("shadow-legion")) && Flag(Catalog, TEXT("disabled"), false) &&
+        Size(Definition, 15) && Integer(Definition, TEXT("command_point_cost"), 1) &&
+        Is(Definition, TEXT("stratagem_id"), TEXT("000009979007")) &&
+        Is(Definition, TEXT("source_id"), TEXT("gw-11e-phase17e-exact-faction-subrules-2026-27:stratagem:chaos-daemons:shadow-legion:000009979007")) &&
+        Is(Definition, TEXT("name"), TEXT("BINDING SHADOW")) && Is(Definition, TEXT("category"), TEXT("strategic_ploy")) &&
+        Is(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && Items(Definition, TEXT("eligible_roll_types"), 0) &&
+        Size(Timing, 3) && Is(Timing, TEXT("phase"), TEXT("fight")) && Null(Timing, TEXT("timing_window_id")) &&
+        Is(Timing, TEXT("trigger_kind"), TEXT("end_phase")) &&
+        Size(Spec, 8) && Flag(Spec, TEXT("enumerable"), true) && Is(Spec, TEXT("target_kind"), TEXT("friendly_unit")) &&
+        Is(Spec, TEXT("target_policy_id"), TEXT("friendly_unit")) && Items(Spec, TEXT("required_faction_keywords"), 0) &&
+        Strings(Spec, TEXT("required_keywords"), {TEXT("SHADOW LEGION")}) &&
+        Items(Spec, TEXT("required_keywords_any"), 0) && Items(Spec, TEXT("excluded_keywords"), 0) &&
+        Items(Spec, TEXT("excluded_faction_keywords"), 0) &&
+        Size(Policy, 6) && Flag(Policy, TEXT("same_stratagem_per_phase"), true) &&
+        Flag(Policy, TEXT("same_unit_target_per_phase"), true) && Flag(Policy, TEXT("allow_battle_shocked_targets"), false) &&
+        Flag(Policy, TEXT("once_per_battle"), false) && Flag(Policy, TEXT("once_per_turn"), false) &&
+        Flag(Policy, TEXT("once_per_target_per_phase"), false) &&
+        Size(Effect, 11) && Flag(Effect, TEXT("requires_opponent_turn"), true) &&
+        Flag(Effect, TEXT("target_forbidden_if_within_engagement_range"), true) &&
+        Flag(Effect, TEXT("declare_fight_end_stratagem_window"), true) &&
+        Flag(Effect, TEXT("companion_canonical_rules_unit"), true) &&
+        Flag(Effect, TEXT("companion_forbidden_if_within_engagement_range"), true) &&
+        Flag(Effect, TEXT("companion_is_stratagem_target"), true) && Flag(Effect, TEXT("companion_optional"), true) &&
+        Flag(Effect, TEXT("companion_matches_target_policy"), true) &&
+        Strings(Effect, TEXT("companion_faction_pair"), {TEXT("HERETIC ASTARTES"), TEXT("LEGIONES DAEMONICA")}) &&
+        Is(Effect, TEXT("effect_selection_kind"), TEXT("selected_friendly_companion_unit")) &&
+        Is(Child(Effect, TEXT("rule_ir")), TEXT("ir_hash"), TEXT("5c18c0a3128b6e48da355f438ad414b7c1d662a159425d1b10bd242beb9c62d9"));
+}
+
+bool BindingShadow(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
+    const FLiveCoreDeploymentRequest& Offer, const FString& DefenderUnit)
+{
+    if (!AfterFreeShooting(View, Checkpoint, Offer) ||
+        (Same(Checkpoint.Viewer, PlayerA) && Checkpoint.WarpWindow.IsEmpty())) { return false; }
+    const auto Payload = Child(Decision, TEXT("payload"));
+    const auto Context = Child(Payload, TEXT("stratagem_context"));
+    const auto* Options = Items(Decision, TEXT("options"), 2);
+    FString Window;
+    if (!Options || !FreeDecline(AsObject((*Options)[0])) ||
+        !Size(Payload, 3) || !Flag(Payload, TEXT("finite"), true) ||
+        !Is(Payload, TEXT("timing_participant_id"),
+            TEXT("stratagem:end-fight:1:player-a:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:")
+            TEXT("phase17s:stratagem:chaos-daemons:shadow-legion:000009979007:phase:fight")) ||
+        !Size(Context, 7) || !Is(Context, TEXT("game_id"), Offer.GameId) ||
+        !Is(Context, TEXT("active_player_id"), PlayerA) || !Is(Context, TEXT("player_id"), PlayerB) ||
+        !Integer(Context, TEXT("battle_round"), 1) || !Is(Context, TEXT("phase"), TEXT("fight")) ||
+        !Is(Context, TEXT("trigger_kind"), TEXT("end_phase")) ||
+        !Alias(Context, TEXT("timing_window_id"), TEXT("view-window-"), Window) ||
+        Same(Window, Checkpoint.WarpWindow) || Same(Window, Checkpoint.ShootingWindowId) ||
+        (!Checkpoint.BindingWindow.IsEmpty() && !Same(Window, Checkpoint.BindingWindow))) { return false; }
+
+    const auto Row = AsObject((*Options)[1]);
+    const auto Action = Child(Row, TEXT("payload"));
+    const auto Target = Child(Action, TEXT("target_binding"));
+    FString OptionId;
+    return Size(Row, 3) && Id(Row, TEXT("option_id"), OptionId) &&
+        Same(OptionId, TEXT("use-stratagem:000009979007:target:") + DefenderUnit) &&
+        Is(Row, TEXT("label"), TEXT("BINDING SHADOW")) && Size(Action, 5) &&
+        Is(Action, TEXT("submission_kind"), ShootingWindowType) && SameObject(Context, Child(Action, TEXT("context"))) &&
+        Null(Action, TEXT("effect_selection")) && BindingCatalog(Child(Action, TEXT("catalog_record"))) &&
+        Size(Target, 3) && Is(Target, TEXT("target_kind"), TEXT("friendly_unit")) &&
+        Is(Target, TEXT("target_player_id"), PlayerB) && Is(Target, TEXT("target_unit_instance_id"), DefenderUnit) &&
+        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::BindingShadow, {DeclineWindow, *OptionId});
 }
 
 bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
@@ -1239,10 +1333,12 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
         return Is(Decision, TEXT("actor_id"), PlayerB) && Is(Decision, TEXT("decision_type"), OverwatchType) &&
             Flag(Decision, TEXT("is_parameterized"), true) && ReadOverwatch(View, Decision, Checkpoint.RequestId);
     }
-    return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement ? PlayerA : PlayerB) &&
+    return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement &&
+            Checkpoint.Stage != EStage::BindingShadow ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::ShootingType ? ShootingTypeDecision :
             Checkpoint.Stage == EStage::ShootingUnit ? ShootingUnitType :
-            (Checkpoint.Stage == EStage::ShootingWindow || Checkpoint.Stage == EStage::WarpSurge) ? ShootingWindowType :
+            (Checkpoint.Stage == EStage::ShootingWindow || Checkpoint.Stage == EStage::WarpSurge ||
+                Checkpoint.Stage == EStage::BindingShadow) ? ShootingWindowType :
             Checkpoint.Stage == EStage::Action ? ActionType :
             Checkpoint.Stage == EStage::Movement ? MovementType :
             Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
@@ -1394,7 +1490,7 @@ bool FCheckpoint::DistinctAliases() const
     // Verify the retained history as well as the current cursor. Different
     // stages issue windows and catalog records with the same prefix.
     for (const auto* AliasId : {&RequestId, &SelectionResult, &WindowId, &ReactionWindowId,
-        &ReactionRecordId, &ShootingWindowId, &ShootingRecordId, &DraughtResultId, &ShooterResult, &WarpWindow})
+        &ReactionRecordId, &ShootingWindowId, &ShootingRecordId, &DraughtResultId, &ShooterResult, &WarpWindow, &BindingWindow})
     {
         if (Same(*AliasId, Cursor) || HasPriorCursor(*AliasId)) { return false; }
     }
@@ -1428,7 +1524,7 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
         Timing = Child(Child(Payload, TEXT("reaction_window")), TEXT("timing_window"));
         Catalog = Child(Child(Payload, TEXT("proposal_request")), TEXT("catalog_record"));
     }
-    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge)
+    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge || Stage == EStage::BindingShadow)
     {
         Key = TEXT("timing_window_id");
         Timing = Child(Payload, TEXT("stratagem_context"));
@@ -1458,6 +1554,12 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
             Same(Window, Cursor) || Same(Window, RequestId) || PriorRequests.Contains(Window) ||
             HasPriorCursor(Window)) { return false; }
         WarpWindow = Window;
+    }
+    if (Stage == EStage::BindingShadow)
+    {
+        if ((!BindingWindow.IsEmpty() && !Same(Window, BindingWindow)) || Same(Window, WarpWindow) ||
+            Same(Window, ShootingWindowId) || Same(Window, Cursor) || HasPriorCursor(Window)) { return false; }
+        BindingWindow = Window;
     }
     TimingAliases.Add(Window, Stage);
     if (!Record.IsEmpty()) { TimingAliases.Add(Record, Stage); }
@@ -1533,7 +1635,12 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         else if (Is(Status, TEXT("decision_type"), FormType)) { Checked.Stage = EStage::Form; }
         else if (Is(Status, TEXT("decision_type"), ShootingTypeDecision)) { Checked.Stage = EStage::ShootingType; }
         else if (Is(Status, TEXT("decision_type"), ShootingUnitType)) { Checked.Stage = EStage::ShootingUnit; }
-        else if (Is(Status, TEXT("decision_type"), ShootingWindowType)) { Checked.Stage = EStage::ShootingWindow; }
+        else if (Is(Status, TEXT("decision_type"), ShootingWindowType))
+        {
+            // Only the Fight stop is addressed to B. A's two windows remain
+            // distinguished by the preceding receipt and verified projection.
+            Checked.Stage = Is(Status, TEXT("actor_id"), PlayerB) ? EStage::BindingShadow : EStage::ShootingWindow;
+        }
         else if (Is(Status, TEXT("decision_type"), OverwatchType)) { Checked.Stage = EStage::Overwatch; }
         else if (Is(Status, TEXT("decision_type"), ActionType)) { Checked.Stage = EStage::Action; }
         else if (Is(Status, TEXT("decision_type"), MovementType)) { Checked.Stage = EStage::Movement; }
@@ -1544,7 +1651,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     if (!ReadPlayerIdentity(Metadata, Viewer, Checked) || !Size(Status, 7) ||
         !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
         !Is(Status, TEXT("actor_id"), Checked.Stage == EStage::Deployment || Checked.Stage == EStage::Movement ||
-            Checked.Stage == EStage::Action || Checked.Stage >= EStage::ShootingWindow
+            Checked.Stage == EStage::Action || (Checked.Stage >= EStage::ShootingWindow && Checked.Stage != EStage::BindingShadow)
             ? PlayerA : PlayerB) ||
         !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
         !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
@@ -1565,6 +1672,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Candidate.AttachedDraught.Reset();
     Candidate.AttachedShooter.Reset();
     Candidate.AttachedNormal.Reset();
+    Candidate.AttachedWarp.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -1585,6 +1693,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FLiveCoreAttachedOrder Order;
     FLiveCoreAttachedForms FormOffer;
     FString NormalOption;
+    FLiveCoreAttachedWarp WarpOffer;
     if (Checkpoint.Placed())
     {
         const auto& Original = Checkpoint.Expected->Offer;
@@ -1622,7 +1731,11 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         }
         else if (Checkpoint.Stage == EStage::WarpSurge)
         {
-            if (!WarpSurge(View, Decision, Checkpoint, Offer)) { return false; }
+            if (!WarpSurge(View, Decision, Checkpoint, Offer, WarpOffer)) { return false; }
+        }
+        else if (Checkpoint.Stage == EStage::BindingShadow)
+        {
+            if (!BindingShadow(View, Decision, Checkpoint, Offer, DefenderIds.Unit)) { return false; }
         }
         // BattleDecision already checked the Overwatch offer for both viewers.
         else if (Checkpoint.Stage != EStage::Overwatch && !Sequencing(Decision, Checkpoint, DefenderIds, Order))
@@ -1662,6 +1775,13 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::WarpSurge && Same(Checkpoint.Viewer, PlayerA))
+    {
+        WarpOffer.ProjectionVersion = Candidate.ProjectionVersion;
+        Candidate.AttachedWarp = MakeShared<FLiveCoreAttachedWarp>(MoveTemp(WarpOffer));
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = ShootingWindowType;
     }
     else if (Checkpoint.Stage == EStage::ShootingType && Same(Checkpoint.Viewer, PlayerA) &&
         Checkpoint.DraughtChoice == ELiveCoreDraughtChoice::Pass)

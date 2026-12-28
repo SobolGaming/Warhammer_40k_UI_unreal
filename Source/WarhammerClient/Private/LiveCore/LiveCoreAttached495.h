@@ -20,7 +20,7 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow
 };
 
 // Kept for one authenticated player. Compare only public state across players.
@@ -47,7 +47,8 @@ struct FCheckpoint
             (Stage == EStage::ShootingWindow && Prior == EStage::Overwatch) ||
             (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow) ||
             (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
-            (Stage == EStage::WarpSurge && Prior == EStage::ShootingType);
+            (Stage == EStage::WarpSurge && Prior == EStage::ShootingType) ||
+            (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -88,6 +89,7 @@ struct FCheckpoint
             Previous.RequestId : Previous.ShooterRequest;
         ShooterResult = Previous.ShooterResult;
         WarpWindow = Previous.WarpWindow;
+        BindingWindow = Previous.BindingWindow;
         PriorRequests = Previous.PriorRequests;
         PriorCursors = Previous.PriorCursors;
         TimingAliases = Previous.TimingAliases;
@@ -117,8 +119,9 @@ struct FCheckpoint
     // Keep the selection's source aliases after retiring the shooter offer.
     FString ShooterRequest, ShooterResult;
     TSharedPtr<const FLiveCoreAttachedNormal> NormalOffer;
-    // This viewer's unresolved Charge window has no actionable offer.
-    FString WarpWindow;
+    // B can first see the game again in Fight. Never borrow A's Charge alias.
+    FString WarpWindow, BindingWindow;
+    TSharedPtr<const FLiveCoreAttachedWarp> WarpOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
