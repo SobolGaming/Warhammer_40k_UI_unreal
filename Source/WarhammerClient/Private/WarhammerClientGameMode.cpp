@@ -2164,6 +2164,7 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedAfterAbilities ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderMovement ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderOverwatch ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3163,6 +3164,17 @@ public:
             View.AttachedDefenderUnit->ProjectionVersion == View.ProjectionVersion && EditorProjection == View.ProjectionVersion;
     }
 
+    bool HasCurrentDefenderHold() const
+    {
+        const auto& View = State();
+        return View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction &&
+            View.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedDefenderHold && !View.AttachedDefenderHold->UnitId.IsEmpty() &&
+            View.AttachedDefenderHold->OptionId.Equals(TEXT("remain_stationary"), ESearchCase::CaseSensitive) &&
+            View.AttachedDefenderHold->ProjectionVersion == View.ProjectionVersion && EditorProjection == View.ProjectionVersion;
+    }
+
     bool HasCurrentAttachedDeath() const
     {
         const auto& View = State();
@@ -3189,7 +3201,31 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderOverwatch) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction)
+        {
+            if (!HasCurrentDefenderHold()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedHold> Delivery = State().AttachedDefenderHold;
+            TSharedPtr<SButton> DefenderButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(DefenderButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedDefenderHold && HasCurrentDefenderHold() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedDefenderHold(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Remain Stationary")))]];
+            ConsumeDoubleClicks(*DefenderButton);
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderMovement)
         {
             if (!HasCurrentDefenderUnit()) { return; }

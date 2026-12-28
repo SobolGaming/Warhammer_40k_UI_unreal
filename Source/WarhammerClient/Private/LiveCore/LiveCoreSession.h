@@ -1053,6 +1053,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedAfterAbilities,
     AttachedDefenderMovement,
     AttachedDefenderAction,
+    AttachedDefenderOverwatch,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1306,6 +1307,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedWarp> AttachedWarp;
     TSharedPtr<const FLiveCoreAttachedBinding> AttachedBinding;
     TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
+    TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
     TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
@@ -1705,6 +1707,7 @@ public:
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
     bool SubmitAttachedBinding(const TSharedPtr<const FLiveCoreAttachedBinding>& Offer);
+    bool SubmitAttachedDefenderHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDefenderUnit(const TSharedPtr<const FLiveCoreAttachedUnit>& Offer);
     bool SubmitAttachedDeath(const TSharedPtr<const FLiveCoreAttachedDeath>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
@@ -1768,6 +1771,7 @@ private:
         FString AttachedWarpId;
         FString AttachedBindingId;
         TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
+        TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
         TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
@@ -1930,6 +1934,8 @@ private:
     void FetchPlayerMetadata(const FString& SessionId);
     void PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock = false, bool bMissingHeroicRoll = false);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
+    bool SubmitDefenderMovement(const TSharedPtr<const FLiveCoreAttachedUnit>& Unit,
+        const TSharedPtr<const FLiveCoreAttachedHold>& Hold);
     void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();
     void HandleCommandReply(int32 Status, const FString& Text);

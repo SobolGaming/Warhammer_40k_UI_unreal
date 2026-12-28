@@ -33,6 +33,8 @@ at the same placement receipt, check B's three free Death Denied declines
 and stop at B's unanswered Movement unit selection.
 --verify-commanderwreatheddefenderunit and --verify-shadowlorddefenderunit
 continue through B selecting Be'lakor and leave all five actions unanswered.
+--verify-commanderwreatheddefenderhold and --verify-shadowlorddefenderhold
+also check B's Remain Stationary and stop at A's unanswered Fire Overwatch.
 """
 
 import hashlib
@@ -116,6 +118,7 @@ WARP_MODES = {mode + "passwarp": mode for mode in UNIT_MODES.values()}
 BINDING_MODES = {mode + "passbinding": mode for mode in UNIT_MODES.values()}
 DEATH_MODES = {mode + "passdeath": mode for mode in UNIT_MODES.values()}
 DEFENDER_UNIT_MODES = {mode + "defenderunit": mode for mode in UNIT_MODES.values()}
+DEFENDER_HOLD_MODES = {mode + "defenderhold": mode for mode in UNIT_MODES.values()}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -722,7 +725,8 @@ def history_events(ctx, viewer, old, meta, expected_types, collected=None):
     return events
 
 
-def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False, defender=False):
+def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False,
+                     defender=False, defender_hold=False):
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
     if form:
         deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
@@ -751,6 +755,8 @@ def placement_events(viewer, order, form, mode, *, shooter, normal, warp, bindin
                 expected_types += DEATH_EVENTS
             if defender:
                 expected_types += UNIT_EVENTS
+            if defender_hold:
+                expected_types += HOLD_EVENTS
     return expected_types
 
 
@@ -1081,22 +1087,24 @@ def recorded_unit(issued, history, local, *, defender=False):
 
 
 def recorded_hold(ctx, issued, history, alias):
-    # placement_history already checked the exact event order and count.
+    # recorded_unit already bound the actor, unit and every action to this turn.
+    owner = issued["actor_id"]
+    name = "attached" if owner == A else "Be'lakor"
     events = dict(zip(HOLD_EVENTS, history, strict=True))
     record = events["decision_recorded"]
-    require(set(record) == {"record_id", "request", "result"}, "wrong attached Movement record")
+    require(set(record) == {"record_id", "request", "result"}, f"wrong {name} Movement record")
     option, = (o for o in issued["options"] if o["option_id"] == "remain_stationary")
     result = recorded_choice(record, issued, option, "wrong recorded Remain Stationary choice")
     alias(record["record_id"], "record")
     alias(result["result_id"], "result")
-    turn = dict(game_id=ctx.game, active_player_id=A, battle_round=1)
+    turn = dict(game_id=ctx.game, active_player_id=owner, battle_round=1)
     phase = dict(turn, phase="movement")
     activation = dict(phase, **option["payload"], request_id=issued["request_id"], result_id=result["result_id"],
                       phase_body_status="activation_complete")
-    # Unlike Standard, A has only this attached unit and nothing in reserve.
+    # Each player has a single rules unit and nothing in reserve.
     completed = dict(phase, step="move_units", phase_body_status="move_units_complete", unarrived_reserve_count=0)
     require(digest(events["movement_activation_completed"]) == digest(activation)
-            and digest(events["move_units_completed"]) == digest(completed), "wrong attached Movement completion")
+            and digest(events["move_units_completed"]) == digest(completed), f"wrong {name} Movement completion")
 
     require(type(events["end_boundary_objective_control_determined"]["battle_round"]) is int,
             "wrong Movement objective control round")
@@ -1105,13 +1113,12 @@ def recorded_hold(ctx, issued, history, alias):
     request = events["decision_requested"]
     payload = request["payload"]
     reaction = payload["reaction_window"]
-    p4.overwatch_offer(request, ctx.game, payload["proposal_request"])
+    p4.overwatch_offer(request, ctx.game, payload["proposal_request"], owner=owner)
     alias(reaction["timing_window"]["window_id"], "window")
-    alias(payload["proposal_request"]["catalog_record"]["record_id"], "record")
     opening = dict(request_id=request["request_id"], reaction_window=reaction,
                    parent_phase="movement", parent_step=p4.STEP)
     require(digest(events["reaction_window_opened"]) == digest(opening), "wrong Fire Overwatch opening")
-    return request, end
+    return request, end, payload["proposal_request"]["catalog_record"]["record_id"]
 
 
 def proximity_snapshot(view, turn, previous, snapshot, alias, name):
@@ -1693,7 +1700,7 @@ def unanswered(view, issued):
 
 def form_route(mode):
     # Both Normal Shooting routes require the free answer. Keep each route's original order and form.
-    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES):
+    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES, DEFENDER_HOLD_MODES):
         if mode in routes:
             return PASS_DRAUGHT, *FORM_MODES[routes[mode]]
     mode = SHOOTER_MODES.get(mode, mode)
@@ -1703,7 +1710,8 @@ def form_route(mode):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     public, aliases = [], []
-    defender = mode in DEFENDER_UNIT_MODES
+    defender_hold = mode in DEFENDER_HOLD_MODES
+    defender = defender_hold or mode in DEFENDER_UNIT_MODES
     death = defender or mode in DEATH_MODES
     binding = death or mode in BINDING_MODES
     warp = binding or mode in WARP_MODES
@@ -1711,13 +1719,15 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     shooter = normal or mode in SHOOTER_MODES
     mode, order_mode, form = form_route(mode)
     expected = {p: placement_events(p, order_mode, form, mode, shooter=shooter, normal=normal, warp=warp,
-                                    binding=binding, death=death, defender=defender)
+                                    binding=binding, death=death, defender=defender, defender_hold=defender_hold)
                 for p in PLAYERS}
     if binding:
         # The full A history exceeds Core's revision retention limit. Start at
         # the saved placement cursor and follow both viewers until the stop.
         collected = collect_history(ctx, saved["baseline"], expected)
-    if defender:
+    if defender_hold:
+        actor, family = A, p4.REACTION
+    elif defender:
         actor, family = B, ACTION
     elif warp:
         actor, family = B, MOVE if death else STRATAGEM
@@ -1806,8 +1816,9 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
             current = recorded_unit(current, history[command_end:unit_end], local)
         if mode in HOLD_MODES or mode in DECLINE_MODES or mode in DRAUGHT_MODES:
             hold_end = unit_end + len(HOLD_EVENTS)
-            current, movement_end = recorded_hold(ctx, current, history[unit_end:hold_end], alias)
-            if family == p4.REACTION:
+            current, movement_end, overwatch_catalog = recorded_hold(ctx, current, history[unit_end:hold_end], alias)
+            alias(overwatch_catalog, "record")
+            if mode in HOLD_MODES:
                 alias(current["request_id"], "request")
             else:
                 # after_overwatch registers B's issued request along with its one answer.
@@ -1836,11 +1847,18 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                         death_end = binding_end + len(DEATH_EVENTS)
                         current = recorded_death(ctx, view, current, next_command, history[binding_end:death_end], alias)
                         if defender:
-                            current = recorded_unit(current, history[death_end:], local, defender=True)
+                            defender_end = death_end + len(UNIT_EVENTS)
+                            current = recorded_unit(current, history[death_end:defender_end], local, defender=True)
                 public[-1].update(control=snapshot["source_objective_control_record"]["results"],
                                   proximity=snapshot["objective_ids_by_unit_instance_id"])
             else:
                 alias(current["request_id"], "request")
+        if defender_hold:
+            # Both turns use the same catalog entry for this viewer. Only the
+            # first offer registers it, while each window and request is fresh.
+            current, _, catalog = recorded_hold(ctx, current, history[defender_end:], alias)
+            require(catalog == overwatch_catalog, "changed Fire Overwatch catalog record")
+            alias(current["request_id"], "request")
         command_points(view, gains, command, spend, next_gains=next_gains)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
@@ -1898,7 +1916,7 @@ def receipt(path, mode):
 
 def main(argv):
     form_modes = (*FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES, *WARP_MODES, *BINDING_MODES,
-                  *DEATH_MODES, *DEFENDER_UNIT_MODES)
+                  *DEATH_MODES, *DEFENDER_UNIT_MODES, *DEFENDER_HOLD_MODES)
     modes = (FRESH, VERIFY, *ORDER_EVENTS, *form_modes)
     require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
@@ -1920,7 +1938,8 @@ def main(argv):
         ctx = fixture(inputs, saved["session_id"])
         if mode in form_modes:
             verify_placement(ctx, saved, mode)
-            defender = mode in DEFENDER_UNIT_MODES
+            defender_hold = mode in DEFENDER_HOLD_MODES
+            defender = defender_hold or mode in DEFENDER_UNIT_MODES
             death = defender or mode in DEATH_MODES
             binding = death or mode in BINDING_MODES
             warp = mode in WARP_MODES
@@ -1936,8 +1955,13 @@ def main(argv):
                 if binding:
                     last = "leaving Death Denied unanswered in B's Command phase"
                     if death:
-                        movement = ("selecting Be'lakor once and leaving all five Movement actions unanswered"
-                                    if defender else "leaving B's Be'lakor Movement choice unanswered")
+                        if defender_hold:
+                            movement = ("selecting Be'lakor once, choosing Remain Stationary once "
+                                        "and leaving A's Fire Overwatch unanswered")
+                        elif defender:
+                            movement = "selecting Be'lakor once and leaving all five Movement actions unanswered"
+                        else:
+                            movement = "leaving B's Be'lakor Movement choice unanswered"
                         last = "declining Death Denied three times for free and " + movement
                     choice = ("A selecting the attached shooter once, choosing Normal Shooting without attacks, "
                               f"declining Warp Surge once for free, B declining Binding Shadow once for free and {last}")
