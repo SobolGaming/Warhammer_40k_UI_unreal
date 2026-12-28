@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-ATTACHED-DEFENDER-END495** covers [End the first round after B skips Shooting on Core 49.5.0](../development/p5-attached-defender-end-495.md).
+
 **P5-ATTACHED-DEFENDER-DECLINE495** covers [Decline A’s Fire Overwatch on Core 49.5.0](../development/p5-attached-defender-decline-495.md).
 
 **P5-ATTACHED-DEFENDER-HOLD495** covers [Keep Be’lakor in place on Core 49.5.0](../development/p5-attached-defender-hold-495.md).

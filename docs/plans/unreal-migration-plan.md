@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 919, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 920, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-DEFENDER-END495 — Complete Shooting as B and inspect the round-two effect order
+
+This draft depends on [PR #264](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/264) at `01502472106a6c132b3701345d42ec8803a3cd24`. Branch `codex/p5-attached-defender-end-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [A’s free Fire Overwatch decline](../development/p5-attached-defender-decline-495.md). On 2026-12-28 UTC a fresh 49.5.0 game with Wreathed in Shadows reached round two after B completed Shooting. Only B received the scoring checkpoint. Preserve the [paid Draught stop](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902).
+
+### Implementation
+
+- [ ] Let B use the issued Complete Shooting Phase option to skip Be’lakor on both free routes. Keep selecting the shooter unavailable. Require B’s latest verified offer and A’s confirmed decline. Reject stale, copied, crossed and duplicate commands. Preserve the original request for reconciliation after an uncertain reply.
+- [ ] Verify 36 new events for A and 37 for B, including the B-only scoring checkpoint. Check the phase transitions, new turn-start evidence and the new round-two effect order. A is active, B chooses the order, and both views stay read-only. Check the same twelve poses and wounds, 2 CP for A, 3 CP for B, no score change and no disclosure across handoffs.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-defender-end-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths, the paid stop, setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [ ] **P5-ATTACHED-DEFENDER-END495-V1 — Complete Shooting.** [Prepare and launch](../development/p5-attached-defender-end-495.md#open-the-two-test-games). Start as A. Choose Strategic Commander first, Wreathed in Shadows, the free route and B’s stationary action. Decline as A. Refresh B and complete Shooting once. Require HTTP 200 and verify both histories and the unanswered order, then close normally.
+- [ ] **P5-ATTACHED-DEFENDER-END495-V2 — Hand off before completion.** [Use a fresh game](../development/p5-attached-defender-end-495.md#open-the-two-test-games). Start as B. Choose Shadow Form first, Shadow Lord and the free route. After A declines Fire Overwatch, pass to B, then back to A before completing Shooting. Check privacy and refresh A. Return to B and complete Shooting once. Verify the round-two stop, histories and shutdown.
+
+Windows x64 and Core 49.5.0 with both players on Fixed missions and December layout 1. Making an attack, resolving the second round, other movement options, different rosters, reopening midgame and native Linux remain open. Preserve the paid Draught stop.
 
 ## P5-ATTACHED-DEFENDER-DECLINE495 — Decline Fire Overwatch as A and inspect B’s Shooting options
 

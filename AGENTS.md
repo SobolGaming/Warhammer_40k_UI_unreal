@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Draft **P5-ATTACHED-DEFENDER-END495** on `codex/p5-attached-defender-end-495` depends on PR #264 at `0150247`. Follow [End the first round after B skips Shooting on Core 49.5.0](docs/development/p5-attached-defender-end-495.md). Preserve viewer isolation. Stop at B’s unanswered effect order at the start of round two. Keep the default at 49.3.0. Complete the parent before merging.
+
 Draft **P5-ATTACHED-DEFENDER-DECLINE495** on `codex/p5-attached-defender-decline-495` depends on PR #263 at `cdea8c7`. Follow [Decline A’s Fire Overwatch on Core 49.5.0](docs/development/p5-attached-defender-decline-495.md). Preserve viewer isolation. Stop at B’s unanswered Shooting choice after A declines Fire Overwatch. Keep the default at 49.3.0. Complete the parent before merging.
 
 Draft **P5-ATTACHED-DEFENDER-HOLD495** on `codex/p5-attached-defender-hold-495` depends on PR #262 at `919332a`. Follow [Keep Be’lakor in place on Core 49.5.0](docs/development/p5-attached-defender-hold-495.md). Preserve viewer isolation. Stop at A’s unanswered Fire Overwatch after B remains stationary. Keep the default at 49.3.0. Complete the parent before merging.
