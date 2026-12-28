@@ -157,11 +157,11 @@ try {
 }
 ```
 
-Run the offline history tests from a clean checkout and validate the new strict roster in the pinned environment before using a server.
+Run the [offline history tests](history-discovery.md) from a clean checkout at this revision and validate the new strict roster in the pinned environment before using a server.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+python -I -B tests/migration/run_history_tests.py --expected 1987
 if ($LASTEXITCODE) { throw 'Check the offline tests.' }
 & ./.local/core-49.5.0/Scripts/python.exe -I -B -S ./tests/migration/prepare_attached495.py
 if ($LASTEXITCODE) { throw 'Check the Core fixture.' }

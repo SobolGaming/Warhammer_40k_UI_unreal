@@ -149,9 +149,7 @@ class PairReturn495(unittest.TestCase):
     setUp = prior.PairBEnd495.setUp
 
     def stage(self, deep=False, specs=end.last.DEFAULT, empty=False, broken=False):
-        self.pages = {v: deepcopy(pages(v, deep, specs, empty, broken)) for v in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        end.loop.stage_history(self, pages, deep, specs, empty, broken)
 
     def advance(self):
         self.index += 1
@@ -176,7 +174,7 @@ class PairReturn495(unittest.TestCase):
                 for empty in (False, True):
                     with self.subTest(deep=deep, count=count, empty=empty):
                         self.stage(deep, specs, empty)
-                        before = deepcopy((self.saved, self.pages))
+                        before = end.loop.clone_history((self.saved, self.pages))
                         expected = (dict(owner=A, actor=A, kind=UNIT, phase="movement", battle_round=2, cp=3) if empty
                                     else dict(owner=B, actor=B, kind=DECLARE, phase="shooting", battle_round=1, cp=2,
                                               scout_assignments=count - 1, deep_assignments=0))

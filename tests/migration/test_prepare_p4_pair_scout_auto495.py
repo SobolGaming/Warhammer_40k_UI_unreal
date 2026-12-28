@@ -61,9 +61,7 @@ class PairScoutAuto495(unittest.TestCase):
     setUp = loop.PairScoutLoop495.setUp
 
     def stage(self, deep=False, specs=DEFAULT, **kwargs):
-        self.pages = {p: deepcopy(pages(p, deep, specs, **kwargs)) for p in (A, B)}
-        self.index = 0
-        self.calls.clear()
+        loop.stage_history(self, pages, deep, specs, **kwargs)
 
     def advance(self):
         self.index += 1
@@ -84,7 +82,7 @@ class PairScoutAuto495(unittest.TestCase):
             for specs in (DEFAULT, (loop.EMPTY,) * 4, (loop.PASS,) * 4, (loop.LOSS,) * 4):
                 with self.subTest(deep=deep, specs=specs):
                     self.stage(deep, specs)
-                    before = deepcopy((self.saved, self.pages))
+                    before = loop.clone_history((self.saved, self.pages))
                     shots = self.verify(mode)
                     self.assertEqual(before, (self.saved, self.pages))
                     self.assertEqual([s["pool"] for s in shots], [1, 3, 0, 4] if deep else [3, 1, 4, 0])
