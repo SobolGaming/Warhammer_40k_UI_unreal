@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 898, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 899, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,11 +19,11 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/4b18fec0e7b604025eec38a918844bdaab40230b/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged checks. Run the [preparation, builds and tests](../development/p4-attached-view-495.md#prepare-and-compile) from a clean revision on Windows x64 with UE 5.8.3. Use one fresh local 49.5.0 host per game. Codex runs each visible case in one window for up to ten minutes. Keep private receipts, logs and captures local. Record tester, UTC, exact source, package, Core build, observations, unchanged checkpoints and cleanup. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/4b18fec0e7b604025eec38a918844bdaab40230b/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged checks. Run the [preparation, builds and tests](../development/p4-attached-view-495.md#prepare-and-compile) from a clean revision on Windows x64 with UE 5.8.3. Use one fresh local 49.5.0 host per game. Codex runs each visible case in one window for up to ten minutes. Keep private receipts, logs and captures local. Record tester, UTC, exact source, package, Core build, observations, unchanged checkpoints and cleanup. All three checks passed. No owner retest is required.
 
 - [x] Independent code and requirements reviews, automated verifier and launcher checks, Windows Editor and Game builds, Unit and Camera suites, standard setup regressions, the [read-only attached deployment test](../development/p4-attached-view-495.md#read-only-attached-deployment-in-the-editor), packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and the default 49.3.0 pass.
-- [ ] **P4-ATTACHED-VIEW495-V1 — Open as A.** [Prepare and launch](../development/p4-attached-view-495.md#open-the-two-test-games). Verify the six gold objective outlines and hover a marker for its terrain association. Inspect A’s two components and mixed bases, refresh, hand off to B, verify the waiting view and return to A. Close and verify both unchanged player views.
-- [ ] **P4-ATTACHED-VIEW495-V2 — Open as B.** [Repeat on a new game](../development/p4-attached-view-495.md#open-the-two-test-games). Start with B’s public board, check the same six objective outlines and a marker’s terrain association, refresh, hand off to A, inspect the attached group and return to B. Check privacy and the same unanswered decision after closing.
+- [x] **P4-ATTACHED-VIEW495-V1 — Open as A.** [Prepare and launch](../development/p4-attached-view-495.md#open-the-two-test-games). Verify the six gold objective outlines and hover a marker for its terrain association. Inspect A’s two components and mixed bases, refresh, hand off to B, verify the waiting view and return to A. Close and verify both unchanged player views.
+- [x] **P4-ATTACHED-VIEW495-V2 — Open as B.** [Repeat on a new game](../development/p4-attached-view-495.md#open-the-two-test-games). Start with B’s public board, check the same six objective outlines and a marker’s terrain association, refresh, hand off to A, inspect the attached group and return to B. Check privacy and the same unanswered decision after closing.
 
 A later P4 milestone will cover editing, reviewing and submitting both components together. Harmonic Alignment needs a subsequent battle and revival path. Neither is accepted here. Native Linux execution remains deferred.
 
@@ -61,6 +61,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'cea0d10aa1391e7b6b4854f38b5ec633fd6328da51fe1a514d6dcfeccd54d7da') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-ATTACHED-VIEW495-V1 and P4-ATTACHED-VIEW495-V2 passed](evidence/2026-12-28-p4attachedview495-visible.json) using Computer Use from 2026-12-28 01:15:55 to 2026-12-28 01:21:23 UTC. Codex launched the Windows x64 copy built from `9e51e47` at checkpoint `413a15f` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. The server log recorded nine setup writes and no writes from the client. Both players retained their original checkpoints.
+
+V1 opened as A. The Action panel showed one oval Leader base, ten circular Bodyguard bases and eleven models still off the board. Both public rosters were scrollable. The inspector identified B’s lone placed model at (40.8, 2.4). Six gold footprints were distinct from the teal areas and grey scenery. Both players’ hover cards linked the defender’s 1.575-inch marker to mixed area 14. On return A also checked the attacker’s marker in mixed area 03. Both handoffs hid the board and actions until Ready. B saw a wait for A without the proposal. Refresh at all three stops kept revision 30 and zero accepted commands. Neither player had placement controls.
+
+V2 opened as B. The Layout 1 / Both Fixed heading, the two public rosters, the six gold outlines and one deployed defender were present. B saw no placement proposal. Only A could see the complete read-only summary of two components with one oval base and ten circular bases. Both handoffs concealed the board, including an active hover card, until Ready. Central markers 01 and 02 identified mixed areas 07 and 10. Expansion markers 01 and 02 identified dense areas 01 and 16. All four showed 1.575-inch diameters. Refresh as B, A and B again preserved the same waiting decision at revision 30 with no placement controls. At the compact window size the header shortened the second mission name with an ellipsis. The attached-unit summary fit in full. Neither game raised a Windows Security prompt.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 43 screenshots. No owner retest is required.
 
 ## P5-RETURN-HOLD495 — Let B hold fire after choosing Normal Shooting
 
