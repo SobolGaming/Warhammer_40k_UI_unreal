@@ -2,6 +2,12 @@
 
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
+## Live test selection
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 8.** Reopening changes the permitted movement choices. Run all seven for recovery and all six stationary activation orders. Count overlapping controls once. The next scheduled full run is slot 10.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (13) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`, `PairOrderDSV495`, `PairOrderDVS495`, `PairOrderVSD495`, `PairOrderVDS495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. No scheduled cases deferred. For the three attached controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions. The four standard controls appear in both guides. Run each once.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
@@ -181,7 +187,7 @@ Use the compiled Editor. Run one test per fresh host, replacing the last compone
 | FixedMovementScoutFirst495 | Tactical B control |
 | TacticalDrawADeepFirst495 | Tactical A control |
 
-The first six tests must leave B’s Fire Overwatch unanswered with 13 placed models, the reserve vehicle, 1 CP and 0 VP each. For a later Scout activation, Normal Move must be absent. Only a proven Scout-first activation offers the current path editor. The last four tests check the existing routes.
+The first six tests must leave B’s Fire Overwatch unanswered with 13 placed models, the reserve vehicle, 1 CP and 0 VP each. For a later Scout activation, Normal Move must be absent. Only a proven Scout-first activation offers the current path editor. The last four tests check the existing routes. Complete the three attached tests linked above as well.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
