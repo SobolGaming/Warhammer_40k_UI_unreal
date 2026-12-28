@@ -1,12 +1,73 @@
 # Unreal client migration and development plan
 
-**Revision 908, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 911, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-ATTACHED-UNIT495 — Let A select the Leader and Bodyguards as one unit for Movement
+
+[PR #252](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/252) merged at 2026-12-28 07:52:14 UTC as `3cc1879b53f38aeba22f91f3ec602e8401925427`. Branch `codex/p4-attached-unit-495` started at `63680dd9c6307bab412282088197034469839f6c` and incorporates that merge. Continue [B’s Shadow Form choice](../development/p5-attached-form-495.md) on [Core 49.5.0](../development/p10-core495-runtime.md). In a fresh public API game on 2026-12-27 UTC both players saw the same three choices after A selected the unit. The Leader and ten Bodyguards shared one activation.
+
+### Implementation
+
+- [x] Let A select the whole unit once, after either effect order. Require the issued option for both components and all eleven models. Bind it to the current viewer, request, revision and cursor. Keep B’s receipt separate. Reject stale, duplicate or substituted actions and preserve uncertain submissions for recovery.
+- [x] Match both histories to the selection, unchanged positions, A at 1 CP, B at 2 CP, no score and the unanswered move-type offer. Show Advance, Normal Move and Remain Stationary for the attached unit, read-only. Stop on any unexpected decision or intervening reaction. Preserve the earlier placement, order and form checks.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-attached-unit-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
+
+- [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, two live unit selections plus setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [x] **P4-ATTACHED-UNIT495-V1 — Refresh before selection.** [Prepare and launch](../development/p4-attached-unit-495.md#open-the-two-test-games). Place A’s unit, choose Strategic Commander first and then Wreathed in Shadows. Refresh A’s choice, select the attached unit once and check the three move types. Verify privacy, both histories and normal shutdown.
+- [x] **P4-ATTACHED-UNIT495-V2 — Hand off before selection.** [Launch a fresh game](../development/p4-attached-unit-495.md#open-the-two-test-games). Begin as B. Hand off for placement. Choose Shadow Form first and then Shadow Lord. Pass from A to B and back before selecting. Verify A’s single selection, the read-only stop, privacy, both histories and normal shutdown.
+
+Leave the move type unanswered. Resolving the activation, later effects, cold reopen, other armies and native Linux remain open.
+
+### Checks before parent integration
+
+On 2026-12-27 UTC, Codex checked [source `6c8731f`](evidence/2026-12-27-p4attachedunit495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. The first Editor build at `fda0ad5` failed because a local test variable hid the catalog's Forms declaration. Renaming it fixed compilation. The first review also identified a handoff that could pin another viewer’s cursor, reuse of a consumed placement request, and outdated architecture and test instructions. The 32 focused tests passed at `108dbf2`. Review then identified that earlier requests, including the selection before placement, needed the same protection. The corrected code rejects those collisions before accepting a receipt or displaying a button. Tests cover a retry of Ready and recovery with the original command. The initial build failure and both earlier review decisions remain recorded. Only checks on the corrected revision count toward this draft. Two earlier history runs finished 1,919 cases each but the client branch moved during testing, so both results were excluded. On the frozen revision, 2,100 checks passed, including 1,919 history checks, 147 other Python checks, 32 focused Editor tests and two live Editor games. Both players’ histories showed one attached unit selected with no movement action submitted and all twelve model positions unchanged.
+
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #253](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/253) uses runtime `837c9a2f1bb38b5abd79feb11881218a9e4fd066` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. In two fresh Editor games A selected the attached unit once. Strategic Commander followed by Wreathed in Shadows and Shadow Form followed by Shadow Lord both reached the unanswered choice of Advance, Normal Move or Remain Stationary. Each verifier checked twelve models under three physical units, two viewer histories, A at 1 CP and B at 2 CP. Both hosts stopped normally. Codex verified [all 2786 automated checks and both independent reviews](evidence/2026-12-28-p4attachedunit495-native.json) on 2026-12-28 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,024,070,406 bytes. The executable SHA-256 is `83c822834419ddaa0cfe6196967dd77c3d7776ca5e65aaef9eb9d6db0a842283`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-attached-unit-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4attachedunit495-outside-copy.json').Path
+$build = '837c9a2f1bb38b5abd79feb11881218a9e4fd066'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '83c822834419ddaa0cfe6196967dd77c3d7776ca5e65aaef9eb9d6db0a842283') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-ATTACHED-UNIT495-V1 and P4-ATTACHED-UNIT495-V2 passed](evidence/2026-12-28-p4attachedunit495-visible.json) using Computer Use from 2026-12-28 08:53:50 to 2026-12-28 09:10:53 UTC. Codex launched the Windows x64 copy built from `837c9a2` at checkpoint `96a2f73` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Each server recorded nine setup writes and exactly one placement, one order, one form and one unit selection from the game. Both histories confirmed the selected form, aura evaluations, poses, command points, unit selection and A’s unanswered move-type request.
+
+In V1, Refresh cleared the incomplete draft and Edit preserved the poses after review. A deployed all eleven models together. B chose Strategic Commander first for 1 CP and Wreathed in Shadows. Only A could select the attached unit, including after Refresh. One selection led to the read-only summary at A revision 81 and B revision 80. Both views kept all twelve poses, A at 1 CP, B at 2 CP and zero VP after handoff and Refresh.
+
+In V2, B opened the game first. A picked a board position and could not confirm the partial draft. Handoff hid and cleared it. A deployed all eleven after a full review. A still waited when B handed back before ordering. Shadow Form first left both at 0 CP until B chose Shadow Lord. B had no selection control or private receipt after the extra Movement handoff. Only A could select the unit. Both players saw the three move types as read-only after Refresh and handoff, with all twelve models unchanged, A at 1 CP, B at 2 CP and zero VP.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 210 screenshots. No owner retest is required.
 
 ## P5-ATTACHED-FORM495 — Let B choose one of three Shadow Forms after either effect order
 

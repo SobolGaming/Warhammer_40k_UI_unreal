@@ -10,8 +10,8 @@
 #include "Misc/CommandLine.h"
 
 // One fresh prepare_attached495.py game per test. Refresh and hand off at
-// each checkpoint. Stop at placement, the first effect, Shadow Form or
-// A's Movement choice. The six form cases cover both effect orders.
+// each checkpoint. The six form cases stop before unit selection. Only the
+// two unit cases continue to A's unanswered choice of movement action.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
@@ -21,9 +21,14 @@ constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
 
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
+    // The value is the number of player commands expected at this checkpoint.
+    enum class EStep : int32 { Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4 };
+
 public:
-    FAttachedSessionCheck(FAutomationTestBase* InTest, const FString& SessionId, bool bInPlace, ELiveCoreAttachedEffect InEffect, int32 InForm)
-        : Test(InTest), Id(SessionId), Started(FPlatformTime::Seconds()), bPlace(bInPlace), Effect(InEffect), Form(InForm) {}
+    FAttachedSessionCheck(FAutomationTestBase* InTest, const FString& SessionId, bool bInPlace,
+        ELiveCoreAttachedEffect InEffect, int32 InForm, bool bInSelectUnit)
+        : Test(InTest), Id(SessionId), Started(FPlatformTime::Seconds()), bPlace(bInPlace), Effect(InEffect),
+          Form(InForm), bSelectUnit(bInSelectUnit) {}
 
     virtual bool Update() override
     {
@@ -33,8 +38,11 @@ public:
             Requests.Observe(*Session, Id);
             Session->OnChanged.BindLambda([this]()
             {
-                Requests.CaptureReceipt(Session->GetState(), bSelected ? 3 : bOrdered ? 2 : 1);
-                Draft.OnSessionChanged(Session->GetState());
+                const auto& Snapshot = Session->GetState();
+                Requests.CaptureReceipt(Snapshot, int32(Step));
+                if (Snapshot.bLastCommandHasOutcome && !Exact(Snapshot.ViewerPlayerId,
+                    StartsWithA() ? TEXT("player-a") : TEXT("player-b"))) { Requests.bUnexpected = true; }
+                Draft.OnSessionChanged(Snapshot);
             });
             Session->OpenExistingSession(Endpoint, Id);
             return false;
@@ -43,14 +51,13 @@ public:
         { return Finish(TEXT("Timed out checking the attached unit. Discard this game without retrying.")); }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
-        // Setup and placement start on A. After the order, B sees its own receipt first.
-        const bool bA = (Visit % 2 == 0) != bOrdered;
-        if (Requests.bUnexpected || Requests.Posts != (bSelected ? 3 : bOrdered ? 2 : bSubmitted ? 1 : 0) || !DraftCleared() ||
+        const bool bA = (Visit % 2 == 0) == StartsWithA();
+        if (Requests.bUnexpected || Requests.Posts != int32(Step) || !DraftCleared() ||
             !Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || !State.Error.IsEmpty() ||
             !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
             !Exact(State.ViewerPlayerId, bA ? TEXT("player-a") : TEXT("player-b")) ||
             !State.bHasPublicArmyRosters || State.PublicArmyRosters.Num() != 2 || State.MissionSummary.IsEmpty() ||
-            !State.SetupPrompt(true, false) || State.ScoutUnitOffer || !State.Options.IsEmpty() ||
+            !State.SetupPrompt(true, false) || State.ScoutUnitOffer || State.FixedMovementOffer || !State.Options.IsEmpty() ||
             !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || !SameDefender(State))
         { return Finish(TEXT("Expected a fresh player view, public rosters and B's unchanged defender.")); }
 
@@ -64,16 +71,28 @@ public:
         }
 
         // Receipt flags belong to the player who sent the command and expire on handoff.
-        const bool bReceipt = bSubmitted && Visit == 0;
+        const bool bReceipt = Step != EStep::Deployment && Visit == 0;
         if (State.bLastCommandHasOutcome != bReceipt || State.bLastCommandAccepted != bReceipt ||
             State.bLastCommandCommitted != bReceipt || State.AcceptedActionCount != (bReceipt ? 1 : 0) ||
-            (bReceipt && !Exact(State.LastOutcomeCode, TEXT("command_committed"))))
+            (bReceipt ? !Exact(State.LastOutcomeCode, TEXT("command_committed")) : !State.LastOutcomeCode.IsEmpty()))
         { return Finish(TEXT("Unexpected command outcome or receipt carried across players.")); }
-        if (bSubmitted)
+        if (Step != EStep::Deployment)
         {
-            if (Requests.ReceiptStatus != 200 || (bA != bOrdered && Requests.ReceiptRevision != State.ProjectionRevision) ||
+            if (Requests.ReceiptStatus != 200 || (bA == StartsWithA() && Requests.ReceiptRevision != State.ProjectionRevision) ||
                 !Placed(State, bA))
             { return Finish(TEXT("Expected three unchanged units, both balances and the correct round-one decision.")); }
+            // Keep A's previous button across refresh, handoff, handback and
+            // acceptance. None of those views may dispatch it again.
+            if (OldUnit && (OldUnit == State.AttachedUnit || Session->SubmitAttachedUnit(OldUnit) ||
+                Requests.Posts != int32(Step)))
+            { return Finish(TEXT("A stale attached unit selection was still available.")); }
+            if (bSelectUnit && State.AttachedUnit)
+            {
+                if (!UnitRequestId.IsEmpty() && !Exact(UnitRequestId, State.RequestId))
+                { return Finish(TEXT("A's movement request changed without a command.")); }
+                UnitRequestId = State.RequestId;
+                OldUnit = State.AttachedUnit;
+            }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
                 Session->SubmitAttachedForm(OldForms, 0)))
@@ -94,7 +113,7 @@ public:
         if (Prior >= 0 && State.ProjectionRevision != Prior)
         { return Finish(TEXT("This player's checkpoint changed without a command.")); }
         Prior = State.ProjectionRevision;
-        if (!bSubmitted && Visit == 0)
+        if (Step == EStep::Deployment && Visit == 0)
         {
             // Interrupt one incomplete draft with Refresh, then another with handoff.
             auto Rows = Inputs(*State.Deployment);
@@ -111,65 +130,77 @@ public:
             { return Finish(TEXT("Refresh retained the previous deployment.")); }
             return false;
         }
-        ++Visit;
-        if (Visit == 4)
+        // Return to the sender after both players have refreshed. Switching
+        // from A to B for order or B to A for selection takes one more visit.
+        const bool bChooseOrder = Step == EStep::Order && Effect != ELiveCoreAttachedEffect::None;
+        const bool bChooseUnit = Step == EStep::Unit && bSelectUnit;
+        if (++Visit == (bChooseOrder || bChooseUnit ? 4 : 3))
         {
-            if (bA || !State.AttachedOrder || bOrdered || Effect == ELiveCoreAttachedEffect::None)
-            { return Finish(TEXT("Expected B to choose the first effect after handoff.")); }
-            Requests.ReceiptStatus = -1;
-            Requests.ReceiptRevision = -1;
-            bOrdered = true;
-            const auto Current = State.AttachedOrder;
-            if (!Session->SubmitAttachedOrder(Current, Effect) || Requests.Posts != 2 || !State.bBusy ||
-                !NoControls(State) || Session->SubmitAttachedOrder(Current, Effect))
-            { return Finish(TEXT("Expected one order submission and no further controls.")); }
-            Visit = 0;
-            Revisions[0] = Revisions[1] = -1;
-            bRefreshed = false;
-            BeforeRefresh.Reset();
-            return false;
-        }
-        if (Visit == 3 && (!bSubmitted || bOrdered || Effect == ELiveCoreAttachedEffect::None))
-        {
-            if (bPlace && !bSubmitted) { return Confirm(State); }
-            if (bSelected)
+            if (Step == EStep::Deployment && bPlace) { return Confirm(State); }
+            if (bChooseOrder)
             {
-                Test->AddInfo(FString::Printf(TEXT("AttachedForm495 PASS posts=3 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d movement_a=unanswered"),
-                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
-                return Finish(nullptr);
+                const auto Current = State.AttachedOrder;
+                if (bA || !Current) { return Finish(TEXT("Expected B to choose the first effect after handoff.")); }
+                BeginStep(EStep::Form);
+                if (!Session->SubmitAttachedOrder(Current, Effect) || Requests.Posts != 2 || !State.bBusy ||
+                    !NoControls(State) || Session->SubmitAttachedOrder(Current, Effect))
+                { return Finish(TEXT("Expected one order submission and no further controls.")); }
+                BeforeRefresh.Reset();
+                return false;
             }
-            if (bOrdered && Form != INDEX_NONE)
+            if (Step == EStep::Form && Form != INDEX_NONE)
             {
                 const auto Current = State.AttachedForms;
                 if (bA || !Current || !Current->Choices.IsValidIndex(Form) || Session->SubmitAttachedForm(Current, INDEX_NONE) ||
                     Session->SubmitAttachedForm(Current, Current->Choices.Num()))
                 { return Finish(TEXT("Expected B's current form offer and a valid choice.")); }
-                Requests.ReceiptStatus = -1;
-                Requests.ReceiptRevision = -1;
-                bSelected = true;
+                BeginStep(EStep::Unit);
                 if (!Session->SubmitAttachedForm(Current, Form) || Requests.Posts != 3 || !State.bBusy ||
                     !NoControls(State) || Session->SubmitAttachedForm(Current, Form))
                 { return Finish(TEXT("Expected exactly one form submission.")); }
-                Visit = 0;
-                Revisions[0] = Revisions[1] = -1;
-                bRefreshed = false;
                 OldForms.Reset();
                 return false;
             }
-            if (bOrdered)
+            if (bChooseUnit)
+            {
+                const auto Current = State.AttachedUnit;
+                if (!bA || !Current || Requests.Posts != 3)
+                { return Finish(TEXT("Expected A to select the attached unit after handoff.")); }
+                BeginStep(EStep::Action);
+                if (!Session->SubmitAttachedUnit(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->SubmitAttachedUnit(Current) || Requests.Posts != 4)
+                { return Finish(TEXT("Expected exactly one attached unit selection and no further controls.")); }
+                return false;
+            }
+            if (Step == EStep::Action)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedUnit495 PASS posts=4 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d action_a=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
+            }
+            if (Step == EStep::Unit)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedForm495 PASS posts=3 http=200 models=12 units=3 views=2 cp=1,2 first=%s form=%d movement_a=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
+            }
+            if (Step == EStep::Form)
             {
                 Test->AddInfo(Effect == ELiveCoreAttachedEffect::Commander
                     ? TEXT("AttachedCommander495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,1 form_b=unanswered")
                     : TEXT("AttachedShadow495 PASS posts=2 http=200 models=12 units=3 views=2 cp=0,0 form_b=unanswered"));
                 return Finish(nullptr);
             }
-            Test->AddInfo(bSubmitted
+            Test->AddInfo(Step == EStep::Order
                 ? TEXT("AttachedPlace495 PASS posts=1 http=200 models=12 units=3 views=2 sequencing_b=unanswered")
                 : TEXT("AttachedView495 PASS posts=0 unplaced=11 views=2"));
             return Finish(nullptr);
         }
         bRefreshed = false;
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls(State) || !DraftCleared() ||
+            !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
+            State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
+            State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
             !BoardCleared(State) || !State.SessionId.IsEmpty() ||
             !State.ViewerPlayerId.IsEmpty() || !State.MissionSummary.IsEmpty() || State.SetupPrompt(true, false))
         { return Finish(TEXT("Player handoff did not conceal the previous view.")); }
@@ -184,10 +215,28 @@ private:
             State.TerrainAreas.IsEmpty() && State.Objectives.IsEmpty();
     }
 
+    // The submitting viewer sees the result first. A places and selects the
+    // unit. B chooses the order and form. The initial open is also A's.
+    bool StartsWithA() const
+    {
+        return Step != EStep::Form && Step != EStep::Unit;
+    }
+
+    void BeginStep(EStep Next)
+    {
+        Step = Next;
+        Visit = 0;
+        Revisions[0] = Revisions[1] = -1;
+        bRefreshed = false;
+        Requests.ReceiptStatus = -1;
+        Requests.ReceiptRevision = -1;
+    }
+
     static bool NoControls(const FLiveCoreState& State)
     {
-        return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms && State.RequestId.IsEmpty() &&
-            State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.OpeningButtonOffer();
+        return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms &&
+            !State.AttachedUnit && !State.FixedMovementOffer && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
+            State.Options.IsEmpty() && !State.OpeningButtonOffer();
     }
 
     bool DraftCleared() const
@@ -210,6 +259,7 @@ private:
     static bool Editor(const FLiveCoreState& State)
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
+            State.AttachedUnit || State.AttachedForms || State.AttachedOrder ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
         { return false; }
@@ -264,24 +314,29 @@ private:
             { return Finish(TEXT("An edited pose differs from the requested two rows and Leader.")); }
         }
         const auto Offer = *Draft.Offer;
+        AttachedUnitId = Offer.UnitId;
         Members = Offer.Members;
         Poses = Draft.Poses;
         Draft.Stage = FDeploymentDraft::EStage::Submitted;
+        BeginStep(EStep::Order);
         if (!Session->SubmitDeployment(Offer, Poses) || Requests.Posts != 1 || !State.bBusy ||
             !NoControls(State) || !DraftCleared())
         { return Finish(TEXT("Placement did not dispatch once and retire the review.")); }
-        bSubmitted = true;
-        bRefreshed = false;
-        Visit = 0;
-        Revisions[0] = Revisions[1] = -1;
         return false;
     }
 
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
-        if (bA || bSelected) { return NoControls(State); }
+        if (Step == EStep::Action || bA != (Step == EStep::Unit)) { return NoControls(State); }
         if (State.Deployment || State.AttachedDeployment || State.OpeningButtonOffer() || State.RequestId.IsEmpty()) { return false; }
-        if (!bOrdered)
+        if (Step == EStep::Unit)
+        {
+            return !State.AttachedOrder && !State.AttachedForms && State.AttachedUnit &&
+                State.AttachedUnit->ProjectionVersion == State.ProjectionVersion && !AttachedUnitId.IsEmpty() &&
+                Exact(State.AttachedUnit->UnitId, AttachedUnitId) && Exact(State.RequestType, TEXT("select_movement_unit"));
+        }
+        if (State.AttachedUnit) { return false; }
+        if (Step == EStep::Order)
         {
             return !State.AttachedForms && State.AttachedOrder && State.AttachedOrder->ProjectionVersion == State.ProjectionVersion &&
                 Exact(State.RequestType, TEXT("resolve_sequencing_order"));
@@ -294,17 +349,41 @@ private:
             Exact(Offer->Choices[2].Label, TEXT("Shadow Lord (Aura, Psychic)"));
     }
 
+    bool ExpectedPrompt(const FLiveCoreState& State) const
+    {
+        using Presentation = ELiveCoreDecisionPresentation;
+        const auto Prompt = State.SetupPrompt(true, false);
+        if (!Prompt || !Prompt->Detail || !*Prompt->Detail) { return false; }
+        const FString Detail(Prompt->Detail);
+        switch (Step)
+        {
+        case EStep::Order:
+            return State.DecisionPresentation == Presentation::AttachedPlaced &&
+                Detail.Contains(TEXT("Player B")) && Detail.Contains(TEXT("Command"));
+        case EStep::Form:
+            return State.DecisionPresentation == Presentation::AttachedForm &&
+                Detail.Contains(TEXT("Player B")) && Detail.Contains(TEXT("Shadow Form"));
+        case EStep::Unit:
+            return State.DecisionPresentation == Presentation::AttachedMovement &&
+                Detail.Contains(TEXT("Player A")) && Detail.Contains(TEXT("Leader"));
+        case EStep::Action:
+            return State.DecisionPresentation == Presentation::AttachedAction;
+        default:
+            return false;
+        }
+    }
+
     bool Placed(const FLiveCoreState& State, bool bA) const
     {
-        const auto Prompt = State.SetupPrompt(true, false);
-        const int32 ExpectedCP = bSelected ? 2 : bOrdered && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
-        if (!State.PublicPoints || State.PublicPoints->CommandA != (bSelected ? 1 : 0) || State.PublicPoints->CommandB != ExpectedCP ||
+        const bool bMovement = Step == EStep::Unit || Step == EStep::Action;
+        const int32 ExpectedCP = bMovement ? 2 : Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
+        if (!State.PublicPoints || !Exact(State.PublicPoints->ViewerPlayerId, State.ViewerPlayerId) ||
+            !Exact(State.PublicPoints->SessionId, Id) || State.PublicPoints->Revision != State.ProjectionRevision ||
+            State.PublicPoints->ProjectionVersion != State.ProjectionVersion ||
+            State.PublicPoints->CommandA != (bMovement ? 1 : 0) || State.PublicPoints->CommandB != ExpectedCP ||
             State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0 ||
-            State.DecisionPresentation != (bSelected ? ELiveCoreDecisionPresentation::AttachedMovement :
-                bOrdered ? ELiveCoreDecisionPresentation::AttachedForm : ELiveCoreDecisionPresentation::AttachedPlaced) ||
-            !Prompt || !FString(Prompt->Detail).Contains(bSelected ? TEXT("Player A") : TEXT("Player B")) ||
-            !FString(Prompt->Detail).Contains(bSelected ? TEXT("Leader") : bOrdered ? TEXT("Shadow Form") : TEXT("Command")) ||
-            !Controls(State, bA) || !Exact(State.Phase, bSelected ? TEXT("battle / movement") : TEXT("battle / command")) ||
+            !ExpectedPrompt(State) || !Controls(State, bA) ||
+            !Exact(State.Phase, bMovement ? TEXT("battle / movement") : TEXT("battle / command")) ||
             State.Models.Num() != 12 || State.UnplacedModelCount != 0 ||
             Warhammer::LiveCore::PlacedUnitRows(State).Num() != 3) { return false; }
         for (int32 Index = 0; Index < Poses.Num(); ++Index)
@@ -335,11 +414,12 @@ private:
     bool bPlace;
     ELiveCoreAttachedEffect Effect;
     int32 Form;
-    bool bSelected = false;
+    bool bSelectUnit;
+    EStep Step = EStep::Deployment;
+    FString AttachedUnitId, UnitRequestId;
+    TSharedPtr<const FLiveCoreAttachedUnit> OldUnit;
     TSharedPtr<const FLiveCoreAttachedForms> OldForms;
-    bool bOrdered = false;
     TSharedPtr<const FLiveCoreAttachedOrder> BeforeRefresh;
-    bool bSubmitted = false;
     FLiveCoreSnap494TestAccess Requests;
     FDeploymentDraft Draft;
     FString DefenderId, DefenderUnit;
@@ -352,7 +432,7 @@ private:
 };
 
 bool Run(FAutomationTestBase& Test, bool bPlace, ELiveCoreAttachedEffect Effect = ELiveCoreAttachedEffect::None,
-    int32 Form = INDEX_NONE)
+    int32 Form = INDEX_NONE, bool bSelectUnit = false)
 {
     const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_ATTACHED495_SESSION"));
     const FString Prefix = TEXT("session-attached495-");
@@ -361,7 +441,7 @@ bool Run(FAutomationTestBase& Test, bool bPlace, ELiveCoreAttachedEffect Effect 
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !Algo::AllOf(Id.Mid(Prefix.Len()), [](TCHAR C) { return FChar::IsHexDigit(C); }))
     { Test.AddError(TEXT("Use a dedicated local attached deployment game on Core 49.5.0.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace, Effect, Form));
+    ADD_LATENT_AUTOMATION_COMMAND(FAttachedSessionCheck(&Test, Id, bPlace, Effect, Form, bSelectUnit));
     return true;
 }
 }
@@ -434,5 +514,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLord495Test,
 bool FLiveCoreAttachedShadowLord495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedUnit495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedUnit495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedUnit495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0, true);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordUnit495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordUnit495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordUnit495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2, true);
 }
 #endif

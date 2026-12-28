@@ -18,6 +18,7 @@ constexpr auto PlayerA = TEXT("player-a");
 constexpr auto PlayerB = TEXT("player-b");
 constexpr auto DecisionType = TEXT("submit_deployment_placement");
 constexpr auto SequencingType = TEXT("resolve_sequencing_order");
+constexpr auto ActionType = TEXT("select_movement_action");
 constexpr auto MovementType = TEXT("select_movement_unit");
 constexpr auto FormType = TEXT("select_faction_rule_battle_round_option");
 constexpr auto ProposalKind = TEXT("deployment_placement");
@@ -204,7 +205,7 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
     {
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
             !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), PlayerA) ||
-            !Is(View, TEXT("current_battle_phase"), Checkpoint.Stage == EStage::Movement ? TEXT("movement") : TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
+            !Is(View, TEXT("current_battle_phase"), Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command")) || !Integer(View, TEXT("battle_round"), 1) ||
             !Null(View, TEXT("pending_proposal"))) { return false; }
     }
     else if (Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("setup")) ||
@@ -259,7 +260,7 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
         const auto Player = Index == 0 ? PlayerA : PlayerB;
         const auto CP = AsObject((*Command)[Index]);
         const auto VP = AsObject((*Victory)[Index]);
-        const bool bCommandStep = Checkpoint.Stage == EStage::Movement;
+        const bool bCommandStep = Checkpoint.Stage >= EStage::Movement;
         const bool bCommander = Index == 1 && (bCommandStep || Checkpoint.First == ELiveCoreAttachedEffect::Commander);
         const int32 Count = int32(bCommandStep) + int32(bCommander);
         const auto* Gains = Items(CP, TEXT("transactions"), Count);
@@ -855,19 +856,23 @@ FString PublicBaseline(const FObject& View, const FLiveCoreDeploymentRequest& Of
     return Digest(Public);
 }
 
-bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer_list<const TCHAR*> Options)
+bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer_list<const TCHAR*> Options,
+    const TCHAR* SelectedUnit = nullptr)
 {
     const auto Constraints = Child(Descriptor, TEXT("constraints"));
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
     const bool bForm = Stage == EStage::Form;
     const bool bUnit = Stage == EStage::Movement;
-    const auto Kind = bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
-    const auto Input = bUnit ? TEXT("selected_entities") : bForm ? TEXT("selected_option") : TEXT("ordered_options");
-    const auto Label = bUnit ? TEXT("Confirm Selection") : bForm ? TEXT("Resolve Opportunity") : TEXT("Confirm Order");
+    const bool bAction = Stage == EStage::Action;
+    const auto Kind = bAction ? TEXT("finite_option_list") : bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
+    const auto Input = bUnit ? TEXT("selected_entities") : bForm || bAction ? TEXT("selected_option") : TEXT("ordered_options");
+    const auto Label = bAction ? TEXT("Confirm Option") : bUnit ? TEXT("Confirm Selection") : bForm ? TEXT("Resolve Opportunity") : TEXT("Confirm Order");
     return Size(Descriptor, 9) && Is(Descriptor, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
         Is(Descriptor, TEXT("interaction_kind"), Kind) && Null(Descriptor, TEXT("proposal_kind")) &&
-        Is(Descriptor, TEXT("submission_kind"), TEXT("finite")) && Items(Descriptor, TEXT("selected_entity_ids"), 0) &&
+        Is(Descriptor, TEXT("submission_kind"), TEXT("finite")) &&
+        (bAction ? SelectedUnit && Strings(Descriptor, TEXT("selected_entity_ids"), {SelectedUnit}) :
+            Items(Descriptor, TEXT("selected_entity_ids"), 0) != nullptr) &&
         Strings(Descriptor, TEXT("required_inputs"), {Input}) && Size(Hints, 2) && Is(Hints, TEXT("confirm_label"), Label) &&
         (bForm ? Is(Hints, TEXT("decline_label"), TEXT("Decline")) : Null(Hints, TEXT("decline_label"))) &&
         Size(Variant, 5) && Is(Variant, TEXT("variant_id"), TEXT("finite_option")) &&
@@ -876,7 +881,7 @@ bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer
         Size(Constraints, 12) && Strings(Constraints, TEXT("candidate_option_ids"), Options) &&
         (bUnit ? Strings(Constraints, TEXT("entity_kinds"), {TEXT("unit")}) : Items(Constraints, TEXT("entity_kinds"), 0) != nullptr) &&
         Items(Constraints, TEXT("placement_kinds"), 0) &&
-        (bForm || bUnit ? Integer(Constraints, TEXT("minimum_selections"), 1) && Integer(Constraints, TEXT("maximum_selections"), 1) :
+        (Stage != EStage::Order ? Integer(Constraints, TEXT("minimum_selections"), 1) && Integer(Constraints, TEXT("maximum_selections"), 1) :
             Null(Constraints, TEXT("minimum_selections")) && Null(Constraints, TEXT("maximum_selections"))) &&
         Null(Constraints, TEXT("exact_model_count")) && Null(Constraints, TEXT("must_preserve_coherency")) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
@@ -912,16 +917,45 @@ bool Movement(const FObject& View, const FObject& Decision, const FLiveCoreDeplo
     return true;
 }
 
+bool MovementAction(const FObject& Decision, const FLiveCoreDeploymentRequest& Offer)
+{
+    const auto Payload = Child(Decision, TEXT("payload"));
+    const auto* Options = Items(Decision, TEXT("options"), 3);
+    if (!Options || !Size(Payload, 6) || !Is(Payload, TEXT("unit_instance_id"), Offer.UnitId) ||
+        !Is(Payload, TEXT("active_player_id"), PlayerA) || !Integer(Payload, TEXT("battle_round"), 1) ||
+        !Is(Payload, TEXT("game_id"), Offer.GameId) || !Is(Payload, TEXT("phase"), TEXT("movement")) ||
+        !Is(Payload, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
+        !FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::Action,
+            {TEXT("advance"), TEXT("normal_move"), TEXT("remain_stationary")}, *Offer.UnitId)) { return false; }
+    const auto Matches = [&](int32 Index, const TCHAR* Id, const TCHAR* Label, const TCHAR* Mode)
+    {
+        const auto Row = AsObject((*Options)[Index]);
+        const auto Action = Child(Row, TEXT("payload"));
+        return Size(Row, 3) && Is(Row, TEXT("option_id"), Id) && Is(Row, TEXT("label"), Label) &&
+            Is(Action, TEXT("movement_phase_action"), Id) && Is(Action, TEXT("unit_instance_id"), Offer.UnitId) &&
+            (Mode ? Size(Action, 3) && Is(Action, TEXT("movement_mode"), Mode) :
+                Size(Action, 5) && Integer(Action, TEXT("movement_inches"), 0) &&
+                Items(Action, TEXT("model_movements"), 0) && Null(Action, TEXT("witness")));
+    };
+    return Matches(0, TEXT("advance"), TEXT("Advance"), TEXT("advance")) &&
+        Matches(1, TEXT("normal_move"), TEXT("Normal Move"), TEXT("normal")) &&
+        Matches(2, TEXT("remain_stationary"), TEXT("Remain Stationary"), nullptr);
+}
+
 bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
 {
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     return Size(Decision, 8) && Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) &&
-        Is(Decision, TEXT("actor_id"), Checkpoint.Stage == EStage::Movement ? PlayerA : PlayerB) &&
+        Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("request_id"), Checkpoint.RequestId) &&
-        Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::Movement ? MovementType :
+        Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::Action ? ActionType :
+            Checkpoint.Stage == EStage::Movement ? MovementType :
             Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
         Flag(Decision, TEXT("is_parameterized"), false) && Size(Selection, 5) &&
-        Is(Selection, TEXT("request_id"), Checkpoint.RequestId) && Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) &&
+        Is(Selection, TEXT("request_id"), Checkpoint.RequestId) &&
+        (Checkpoint.Stage == EStage::Action ?
+            Strings(Selection, TEXT("selected_or_acting_entity_ids"), {*Checkpoint.Expected->Offer.UnitId}) :
+            Items(Selection, TEXT("selected_or_acting_entity_ids"), 0) != nullptr) &&
         Items(Selection, TEXT("legal_candidate_refs"), Checkpoint.Stage == EStage::Movement ? 1 : 0) &&
         Items(Selection, TEXT("measurement_overlays"), 0) &&
         Items(Selection, TEXT("path_overlays"), 0);
@@ -1137,6 +1171,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     {
         if (Is(Status, TEXT("decision_type"), SequencingType)) { Checked.Stage = EStage::Order; }
         else if (Is(Status, TEXT("decision_type"), FormType)) { Checked.Stage = EStage::Form; }
+        else if (Is(Status, TEXT("decision_type"), ActionType)) { Checked.Stage = EStage::Action; }
         else if (Is(Status, TEXT("decision_type"), MovementType)) { Checked.Stage = EStage::Movement; }
         else { return false; }
     }
@@ -1158,6 +1193,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     TArray<FLiveCoreTerrainArea> Areas;
     Candidate.AttachedOrder.Reset();
     Candidate.AttachedForms.Reset();
+    Candidate.AttachedUnit.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -1187,7 +1223,11 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
             !BattleDecision(View, Decision, Checkpoint)) { return false; }
-        if (Checkpoint.Stage == EStage::Movement)
+        if (Checkpoint.Stage == EStage::Action)
+        {
+            if (!MovementAction(Decision, Offer)) { return false; }
+        }
+        else if (Checkpoint.Stage == EStage::Movement)
         {
             if (!Movement(View, Decision, Offer)) { return false; }
         }
@@ -1231,6 +1271,13 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::Movement && Same(Checkpoint.Viewer, PlayerA))
+    {
+        Candidate.AttachedUnit = MakeShared<FLiveCoreAttachedUnit>(FLiveCoreAttachedUnit{
+            Offer.UnitId, Candidate.ProjectionVersion});
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = MovementType;
     }
     else if (Checkpoint.Stage == EStage::Form && Same(Checkpoint.Viewer, PlayerB))
     {
