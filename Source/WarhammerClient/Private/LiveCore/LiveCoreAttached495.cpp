@@ -70,10 +70,16 @@ bool Size(const FObject& Object, int32 Count)
     return Object && Object->Values.Num() == Count;
 }
 
-const FArray* Items(const FValue& Value, int32 Count)
+const FArray* Items(const FValue& Value)
 {
     const FArray* Array = nullptr;
-    return Value && Value->Type == EJson::Array && Value->TryGetArray(Array) && Array->Num() == Count ? Array : nullptr;
+    return Value && Value->Type == EJson::Array && Value->TryGetArray(Array) ? Array : nullptr;
+}
+
+const FArray* Items(const FValue& Value, int32 Count)
+{
+    const auto* Array = Items(Value);
+    return Array && Array->Num() == Count ? Array : nullptr;
 }
 
 const FArray* Items(const FObject& Object, const TCHAR* Name, int32 Count)
@@ -216,12 +222,14 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
     else if (Checkpoint.First != ELiveCoreAttachedEffect::None) { return false; }
     if (Checkpoint.Placed())
     {
-        const auto Phase = Checkpoint.Stage == EStage::BindingShadow ? TEXT("fight") :
+        const bool bDefenderTurn = Checkpoint.Stage == EStage::DefenderCommand;
+        const auto Phase = bDefenderTurn ? TEXT("command") :
+            Checkpoint.Stage == EStage::BindingShadow ? TEXT("fight") :
             Checkpoint.Stage == EStage::WarpSurge ? TEXT("charge") :
             Checkpoint.Stage >= EStage::ShootingWindow ? TEXT("shooting") :
             Checkpoint.Stage >= EStage::Movement ? TEXT("movement") : TEXT("command");
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
-            !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), PlayerA) ||
+            !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), bDefenderTurn ? PlayerB : PlayerA) ||
             !Is(View, TEXT("current_battle_phase"), Phase) || !Integer(View, TEXT("battle_round"), 1) ||
             (Checkpoint.Stage == EStage::Overwatch ? !Child(View, TEXT("pending_proposal")) :
                 !Null(View, TEXT("pending_proposal")))) { return false; }
@@ -256,13 +264,14 @@ bool Balance(const FObject& Row, const TCHAR* Player, const TCHAR* Key, int32 Ex
     return true;
 }
 
-bool PointGain(const FObject& Grant, const TCHAR* Player, const TCHAR* Id, bool bCommandStep)
+bool PointGain(const FObject& Grant, const TCHAR* Player, const TCHAR* Id, bool bCommandStep, bool bDefenderTurn = false)
 {
     return Size(Grant, 7) && Is(Grant, TEXT("transaction_id"), Id) &&
         Is(Grant, TEXT("player_id"), Player) && Integer(Grant, TEXT("battle_round"), 1) &&
         Integer(Grant, TEXT("amount"), 1) && Flag(Grant, TEXT("cap_exempt"), bCommandStep) &&
         Is(Grant, TEXT("source_kind"), bCommandStep ? TEXT("command_phase_start") : TEXT("other")) &&
-        Is(Grant, TEXT("source_id"), bCommandStep ?
+        Is(Grant, TEXT("source_id"), bDefenderTurn ?
+            TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b") : bCommandStep ?
             TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a") : CommanderRule);
 }
 
@@ -284,7 +293,8 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
         const auto VP = AsObject((*Victory)[Index]);
         const bool bCommandStep = Checkpoint.Stage >= EStage::Movement;
         const bool bCommander = Index == 1 && (bCommandStep || Checkpoint.First == ELiveCoreAttachedEffect::Commander);
-        const int32 Count = int32(bCommandStep) + int32(bCommander);
+        const bool bDefenderTurn = Checkpoint.Stage == EStage::DefenderCommand;
+        const int32 Count = int32(bCommandStep) + int32(bCommander) + int32(bDefenderTurn);
         const bool bSpend = Index == 0 && bUse;
         const auto* Gains = Items(CP, TEXT("transactions"), Count + int32(bSpend));
         if (!Gains || !Balance(CP, Player, TEXT("command_points"), Count - int32(bSpend), Index == 0 ? Points.CommandA : Points.CommandB) ||
@@ -305,7 +315,10 @@ bool ReadPoints(const FObject& View, const FCheckpoint& Checkpoint, FLiveCorePub
                 !Is(Spend, TEXT("source_kind"), TEXT("stratagem_spend")) ||
                 !Is(Spend, TEXT("source_id"), DraughtUseId)) { return false; }
         }
-        if (bCommandStep && !PointGain(AsObject((*Gains)[Count - 1]), Player, Index == 0 ?
+        if (bDefenderTurn && !PointGain(AsObject(Gains->Last()), Player, Index == 0 ?
+            TEXT("command-point:player-a:round-01:000002") : TEXT("command-point:player-b:round-01:000003"), true, true))
+        { return false; }
+        if (bCommandStep && !PointGain(AsObject((*Gains)[int32(bCommander)]), Player, Index == 0 ?
             TEXT("command-point:player-a:round-01:000001") : TEXT("command-point:player-b:round-01:000002"), true))
         { return false; }
     }
@@ -673,6 +686,7 @@ struct FInventory
     const FReviewedPlacement* Expected;
     FLiveCoreDeploymentRequest& Offer;
     FString& DefenderModel;
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas;
     TSet<FString> Seen;
 
     bool CheckUnit(const FString& UnitId, const FUnitSpec& Spec, int32 Offset,
@@ -758,45 +772,109 @@ struct FInventory
     }
 };
 
-// The first turn snapshot independently records which physical units and
-// evaluated models belong to each rules unit.
-bool TurnMembership(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit)
+bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated,
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas)
 {
-    const auto Snapshot = Single(View, TEXT("primary_rules_unit_turn_start_snapshots"));
+    const auto* Areas = Items(Field(Component, TEXT("logical_terrain_area_ids")));
+    const auto* Witnesses = Items(Field(Component, TEXT("objective_marker_witnesses")));
+    if (!Areas || !Witnesses) { return false; }
+    TSet<FString> AreaIds, MarkerIds;
+    for (const auto& Area : *Areas)
+    {
+        FString AreaId;
+        // Core determines proximity. Check only that its references belong to
+        // this layout. Several physical areas can share a logical area.
+        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId) ||
+            !LayoutAreas.ContainsByPredicate([&AreaId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.LogicalId, AreaId); })) { return false; }
+        AreaIds.Add(AreaId);
+    }
+    for (const auto& Value : *Witnesses)
+    {
+        const auto Witness = AsObject(Value);
+        const auto* Models = Items(Field(Witness, TEXT("model_instance_ids")));
+        FString MarkerId;
+        if (!Size(Witness, 2) || !Id(Witness, TEXT("objective_marker_id"), MarkerId) || MarkerIds.Contains(MarkerId) ||
+            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num() ||
+            !LayoutAreas.ContainsByPredicate([&MarkerId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.ObjectiveId, MarkerId); })) { return false; }
+        MarkerIds.Add(MarkerId);
+        TSet<FString> ModelIds;
+        for (const auto& Model : *Models)
+        {
+            FString ModelId;
+            if (!Id(Model, ModelId) || ModelIds.Contains(ModelId) ||
+                !Evaluated.ContainsByPredicate([&](const FValue& Item) { return Is(Item, ModelId); })) { return false; }
+            ModelIds.Add(ModelId);
+        }
+    }
+    return true;
+}
+
+// Bind each physical component to its rules unit independently of row order.
+bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const FString& DefenderUnit,
+    const TCHAR* ActivePlayer, TMap<FString, FObject>& ByUnit)
+{
     const auto* Rows = Items(Snapshot, TEXT("rules_unit_memberships"), 2);
     if (!Rows || !Is(Snapshot, TEXT("game_id"), Inventory.Offer.GameId) ||
-        !Is(Snapshot, TEXT("active_player_id"), PlayerA) || !Integer(Snapshot, TEXT("battle_round"), 1)) { return false; }
-    // Core sorts the snapshot by rules-unit ID. The defender may be on
-    // either side of the attached unit in that order.
-    FObject AttachedRow, DefenderRow;
-    for (const auto& Entry : *Rows)
+        !Is(Snapshot, TEXT("active_player_id"), ActivePlayer) || !Integer(Snapshot, TEXT("battle_round"), 1)) { return false; }
+    const auto& GuardUnit = Inventory.Offer.Members[0].PhysicalUnitId;
+    const auto& LeaderUnit = Inventory.Offer.Members.Last().PhysicalUnitId;
+    for (const auto& Value : *Rows)
     {
-        const auto Row = AsObject(Entry);
-        if (!DefenderRow && Is(Row, TEXT("rules_unit_instance_id"), DefenderUnit)) { DefenderRow = Row; }
-        else if (!AttachedRow && Is(Row, TEXT("rules_unit_instance_id"), Inventory.Offer.UnitId)) { AttachedRow = Row; }
-        else { return false; }
-    }
-    if (!DefenderRow || !AttachedRow) { return false; }
-    for (const bool bDefender : {false, true})
-    {
-        const auto* Components = Items(bDefender ? DefenderRow : AttachedRow,
-            TEXT("component_memberships"), bDefender ? 1 : 2);
-        if (!Components) { return false; }
-        for (int32 Part = 0; Part < Components->Num(); ++Part)
+        const auto Row = AsObject(Value);
+        const bool bDefender = Is(Row, TEXT("rules_unit_instance_id"), DefenderUnit);
+        const auto* Components = Items(Row, TEXT("component_memberships"), bDefender ? 1 : 2);
+        if (!Size(Row, 2) || !Components ||
+            (!bDefender && !Is(Row, TEXT("rules_unit_instance_id"), Inventory.Offer.UnitId))) { return false; }
+        for (const auto& Part : *Components)
         {
-            const auto Component = AsObject((*Components)[Part]);
-            const auto& UnitId = bDefender ? DefenderUnit : Inventory.Offer.Members[Part * Guard.Count].PhysicalUnitId;
-            const int32 Count = !bDefender && Part == 0 ? Guard.Count : 1;
+            const auto Component = AsObject(Part);
+            FString UnitId;
+            if (!Size(Component, 4) || !Id(Component, TEXT("unit_instance_id"), UnitId) || ByUnit.Contains(UnitId) ||
+                (bDefender ? !Same(UnitId, DefenderUnit) : !Same(UnitId, GuardUnit) && !Same(UnitId, LeaderUnit)))
+            { return false; }
+            const int32 Count = Same(UnitId, GuardUnit) ? Guard.Count : 1;
             const auto* Ids = Items(Component, TEXT("evaluated_model_instance_ids"), Count);
             const auto* Card = Items(Child(Inventory.Units, *UnitId), TEXT("model_instance_ids"), Count);
-            if (!Ids || !Card || !Is(Component, TEXT("unit_instance_id"), UnitId)) { return false; }
+            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids, Inventory.LayoutAreas)) { return false; }
             for (int32 Slot = 0; Slot < Count; ++Slot)
             {
                 if (!Is((*Ids)[Slot], (*Card)[Slot]->AsString())) { return false; }
             }
+            ByUnit.Add(UnitId, Component);
         }
     }
-    return true;
+    return ByUnit.Num() == 3;
+}
+
+bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit, bool bDefenderTurn,
+    FString& OutTurnDigest)
+{
+    const auto* Snapshots = Items(View, TEXT("primary_rules_unit_turn_start_snapshots"), bDefenderTurn ? 2 : 1);
+    if (!Snapshots) { return false; }
+    TMap<FString, FObject> Opening, DefenderStart;
+    for (int32 Index = 0; Index < Snapshots->Num(); ++Index)
+    {
+        const auto Snapshot = AsObject((*Snapshots)[Index]);
+        const auto Active = Index == 0 ? PlayerA : PlayerB;
+        if (!TurnMembership(Snapshot, Inventory, DefenderUnit, Active, Index == 0 ? Opening : DefenderStart)) { return false; }
+        const FString Suffix = FString(TEXT(":round-01:")) + Active;
+        if (!Size(Snapshot, 6) ||
+            !Is(Snapshot, TEXT("snapshot_id"), TEXT("primary-rules-unit-turn-start:") + Inventory.Offer.GameId + Suffix) ||
+            !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
+        { return false; }
+    }
+    // Nobody moved on this path. Compare Core's evidence without recomputing proximity.
+    for (const auto& Pair : DefenderStart)
+    {
+        if (!SameObject(Opening.FindRef(Pair.Key), Pair.Value)) { return false; }
+    }
+    // Key by physical unit so a different row order in either view is harmless.
+    const auto Evidence = MakeShared<FJsonObject>();
+    for (const auto& Pair : Opening) { Evidence->SetObjectField(Pair.Key, Pair.Value); }
+    OutTurnDigest = Digest(Evidence);
+    return !OutTurnDigest.IsEmpty();
 }
 
 struct FDefenderIds
@@ -805,7 +883,8 @@ struct FDefenderIds
 };
 
 bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPlacement* Expected,
-    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds)
+    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, const TArray<FLiveCoreTerrainArea>& LayoutAreas,
+    FString& OutTurnDigest, bool bDefenderTurn = false)
 {
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto* Rosters = Items(View, TEXT("public_army_rosters"), 2);
@@ -853,13 +932,13 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
 
     const auto Board = Child(Child(View, TEXT("battlefield_view")), TEXT("authoritative"));
     FInventory Inventory{Child(View, TEXT("unit_display_by_id")), Child(View, TEXT("model_display_by_id")),
-        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, {}};
+        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, LayoutAreas, {}};
     return Size(Inventory.Units, 3) && !Field(Inventory.Units, *Offer.UnitId) &&
         Size(Inventory.Models, 12) && Size(Inventory.Cards, 12) &&
         Inventory.CheckUnit(GuardId, Guard, 0, Bodyguards, Offer.ArmyId) &&
         Inventory.CheckUnit(LeaderId, Leader, Guard.Count, Commander, Offer.ArmyId) &&
         Inventory.CheckUnit(DefenderIds.Unit, Defender, INDEX_NONE, Defence, ArmyB) && Inventory.Seen.Num() == 12 &&
-        (!Expected || TurnMembership(View, Inventory, DefenderIds.Unit));
+        (!Expected || TurnSnapshots(View, Inventory, DefenderIds.Unit, bDefenderTurn, OutTurnDigest));
 }
 
 // Bind all public geometry (including B's position), physical cards,
@@ -899,7 +978,7 @@ bool FiniteInteraction(const FObject& Descriptor, EStage Stage, std::initializer
     const auto Variant = Single(Descriptor, TEXT("submission_variants"));
     const auto Hints = Child(Descriptor, TEXT("display_hints"));
     const bool bForm = Stage == EStage::Form || Stage == EStage::ShootingWindow ||
-        Stage == EStage::WarpSurge || Stage == EStage::BindingShadow;
+        Stage == EStage::WarpSurge || Stage == EStage::BindingShadow || Stage == EStage::DefenderCommand;
     const bool bUnit = Stage == EStage::Movement || Stage == EStage::ShootingUnit;
     const bool bAction = Stage == EStage::Action || Stage == EStage::ShootingType;
     const auto Kind = bAction ? TEXT("finite_option_list") : bUnit ? TEXT("entity_selection") : bForm ? TEXT("opportunity_window") : TEXT("ordered_sequencing");
@@ -1240,7 +1319,7 @@ bool WarpSurge(const FObject& View, const FObject& Decision, const FCheckpoint& 
     return Id(AsObject((*Options)[0]), TEXT("option_id"), Delivery.PassId);
 }
 
-bool BindingCatalog(const FObject& Catalog)
+bool ShadowLegionCatalog(const FObject& Catalog, bool bCommand)
 {
     FString Record;
     const auto Definition = Child(Catalog, TEXT("definition"));
@@ -1255,17 +1334,13 @@ bool BindingCatalog(const FObject& Catalog)
         if (!Descriptor || Descriptor->Type != EJson::String) { return false; }
     }
     // Recognize the supplied Shadow Legion record. The client never resolves
-    // the target or companion rules and offers no action on this window.
-    return Size(Catalog, 5) && Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) &&
+    // the target, companion or recovery rules.
+    const bool bValid = Size(Catalog, 5) && Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record) &&
         Is(Catalog, TEXT("availability_kind"), TEXT("detachment")) &&
         Is(Catalog, TEXT("detachment_id"), TEXT("shadow-legion")) && Flag(Catalog, TEXT("disabled"), false) &&
         Size(Definition, 15) && Integer(Definition, TEXT("command_point_cost"), 1) &&
-        Is(Definition, TEXT("stratagem_id"), TEXT("000009979007")) &&
-        Is(Definition, TEXT("source_id"), TEXT("gw-11e-phase17e-exact-faction-subrules-2026-27:stratagem:chaos-daemons:shadow-legion:000009979007")) &&
-        Is(Definition, TEXT("name"), TEXT("BINDING SHADOW")) && Is(Definition, TEXT("category"), TEXT("strategic_ploy")) &&
         Is(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && Items(Definition, TEXT("eligible_roll_types"), 0) &&
-        Size(Timing, 3) && Is(Timing, TEXT("phase"), TEXT("fight")) && Null(Timing, TEXT("timing_window_id")) &&
-        Is(Timing, TEXT("trigger_kind"), TEXT("end_phase")) &&
+        Size(Timing, 3) && Null(Timing, TEXT("timing_window_id")) &&
         Size(Spec, 8) && Flag(Spec, TEXT("enumerable"), true) && Is(Spec, TEXT("target_kind"), TEXT("friendly_unit")) &&
         Is(Spec, TEXT("target_policy_id"), TEXT("friendly_unit")) && Items(Spec, TEXT("required_faction_keywords"), 0) &&
         Strings(Spec, TEXT("required_keywords"), {TEXT("SHADOW LEGION")}) &&
@@ -1274,7 +1349,21 @@ bool BindingCatalog(const FObject& Catalog)
         Size(Policy, 6) && Flag(Policy, TEXT("same_stratagem_per_phase"), true) &&
         Flag(Policy, TEXT("same_unit_target_per_phase"), true) && Flag(Policy, TEXT("allow_battle_shocked_targets"), false) &&
         Flag(Policy, TEXT("once_per_battle"), false) && Flag(Policy, TEXT("once_per_turn"), false) &&
-        Flag(Policy, TEXT("once_per_target_per_phase"), false) &&
+        Flag(Policy, TEXT("once_per_target_per_phase"), false);
+    if (!bValid) { return false; }
+    if (bCommand)
+    {
+        return Is(Definition, TEXT("stratagem_id"), TEXT("000009979004")) &&
+            Is(Definition, TEXT("source_id"), TEXT("gw-11e-phase17e-exact-faction-subrules-2026-27:stratagem:chaos-daemons:shadow-legion:000009979004")) &&
+            Is(Definition, TEXT("name"), TEXT("DEATH DENIED")) && Is(Definition, TEXT("category"), TEXT("battle_tactic")) &&
+            Is(Timing, TEXT("phase"), TEXT("command")) && Is(Timing, TEXT("trigger_kind"), TEXT("during_phase")) &&
+            Size(Effect, 2) && Flag(Effect, TEXT("requires_own_turn"), true) &&
+            Is(Child(Effect, TEXT("rule_ir")), TEXT("ir_hash"), TEXT("6610a856e64124906c531360fdbf59c03960d7699331f0de13b2bede0b3831a5"));
+    }
+    return Is(Definition, TEXT("stratagem_id"), TEXT("000009979007")) &&
+        Is(Definition, TEXT("source_id"), TEXT("gw-11e-phase17e-exact-faction-subrules-2026-27:stratagem:chaos-daemons:shadow-legion:000009979007")) &&
+        Is(Definition, TEXT("name"), TEXT("BINDING SHADOW")) && Is(Definition, TEXT("category"), TEXT("strategic_ploy")) &&
+        Is(Timing, TEXT("phase"), TEXT("fight")) && Is(Timing, TEXT("trigger_kind"), TEXT("end_phase")) &&
         Size(Effect, 11) && Flag(Effect, TEXT("requires_opponent_turn"), true) &&
         Flag(Effect, TEXT("target_forbidden_if_within_engagement_range"), true) &&
         Flag(Effect, TEXT("declare_fight_end_stratagem_window"), true) &&
@@ -1287,40 +1376,55 @@ bool BindingCatalog(const FObject& Catalog)
         Is(Child(Effect, TEXT("rule_ir")), TEXT("ir_hash"), TEXT("5c18c0a3128b6e48da355f438ad414b7c1d662a159425d1b10bd242beb9c62d9"));
 }
 
-bool BindingShadow(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
-    const FLiveCoreDeploymentRequest& Offer, const FString& DefenderUnit)
+bool DefenderStratagem(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint,
+    const FLiveCoreDeploymentRequest& Offer, const FString& DefenderUnit, FLiveCoreAttachedBinding& Binding)
 {
+    const bool bCommand = Checkpoint.Stage == EStage::DefenderCommand;
     if (!AfterFreeShooting(View, Checkpoint, Offer) ||
+        (bCommand && Checkpoint.BindingWindow.IsEmpty()) ||
         (Same(Checkpoint.Viewer, PlayerA) && Checkpoint.WarpWindow.IsEmpty())) { return false; }
     const auto Payload = Child(Decision, TEXT("payload"));
     const auto Context = Child(Payload, TEXT("stratagem_context"));
     const auto* Options = Items(Decision, TEXT("options"), 2);
     FString Window;
+    // These are consecutive finite decisions for B. Match the participant,
+    // timing and target before exposing even the free action.
+    const FString Participant = bCommand ?
+        TEXT("stratagem:command-stratagems:") + Offer.GameId +
+            TEXT(":1:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:")
+            TEXT("phase17s:stratagem:chaos-daemons:shadow-legion:000009979004:phase:command") :
+        FString(TEXT("stratagem:end-fight:1:player-a:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:")
+            TEXT("phase17s:stratagem:chaos-daemons:shadow-legion:000009979007:phase:fight"));
     if (!Options || !FreeDecline(AsObject((*Options)[0])) ||
         !Size(Payload, 3) || !Flag(Payload, TEXT("finite"), true) ||
-        !Is(Payload, TEXT("timing_participant_id"),
-            TEXT("stratagem:end-fight:1:player-a:player-b:player-b:gw-11e-phase17s-faction-stratagem-activation-2026-27:")
-            TEXT("phase17s:stratagem:chaos-daemons:shadow-legion:000009979007:phase:fight")) ||
+        !Is(Payload, TEXT("timing_participant_id"), Participant) ||
         !Size(Context, 7) || !Is(Context, TEXT("game_id"), Offer.GameId) ||
-        !Is(Context, TEXT("active_player_id"), PlayerA) || !Is(Context, TEXT("player_id"), PlayerB) ||
-        !Integer(Context, TEXT("battle_round"), 1) || !Is(Context, TEXT("phase"), TEXT("fight")) ||
-        !Is(Context, TEXT("trigger_kind"), TEXT("end_phase")) ||
+        !Is(Context, TEXT("active_player_id"), bCommand ? PlayerB : PlayerA) || !Is(Context, TEXT("player_id"), PlayerB) ||
+        !Integer(Context, TEXT("battle_round"), 1) || !Is(Context, TEXT("phase"), bCommand ? TEXT("command") : TEXT("fight")) ||
+        !Is(Context, TEXT("trigger_kind"), bCommand ? TEXT("during_phase") : TEXT("end_phase")) ||
         !Alias(Context, TEXT("timing_window_id"), TEXT("view-window-"), Window) ||
         Same(Window, Checkpoint.WarpWindow) || Same(Window, Checkpoint.ShootingWindowId) ||
-        (!Checkpoint.BindingWindow.IsEmpty() && !Same(Window, Checkpoint.BindingWindow))) { return false; }
+        (bCommand ? Same(Window, Checkpoint.BindingWindow) :
+            !Checkpoint.BindingWindow.IsEmpty() && !Same(Window, Checkpoint.BindingWindow))) { return false; }
 
     const auto Row = AsObject((*Options)[1]);
     const auto Action = Child(Row, TEXT("payload"));
     const auto Target = Child(Action, TEXT("target_binding"));
     FString OptionId;
+    if (!bCommand && Same(Checkpoint.Viewer, PlayerB))
+    {
+        Binding.WindowId = Window;
+        if (!Id(AsObject((*Options)[0]), TEXT("option_id"), Binding.PassId)) { return false; }
+    }
+    const TCHAR* TargetPrefix = bCommand ? TEXT("use-stratagem:000009979004:target:") : TEXT("use-stratagem:000009979007:target:");
     return Size(Row, 3) && Id(Row, TEXT("option_id"), OptionId) &&
-        Same(OptionId, TEXT("use-stratagem:000009979007:target:") + DefenderUnit) &&
-        Is(Row, TEXT("label"), TEXT("BINDING SHADOW")) && Size(Action, 5) &&
+        Same(OptionId, TargetPrefix + DefenderUnit) &&
+        Is(Row, TEXT("label"), bCommand ? TEXT("DEATH DENIED") : TEXT("BINDING SHADOW")) && Size(Action, 5) &&
         Is(Action, TEXT("submission_kind"), ShootingWindowType) && SameObject(Context, Child(Action, TEXT("context"))) &&
-        Null(Action, TEXT("effect_selection")) && BindingCatalog(Child(Action, TEXT("catalog_record"))) &&
+        Null(Action, TEXT("effect_selection")) && ShadowLegionCatalog(Child(Action, TEXT("catalog_record")), bCommand) &&
         Size(Target, 3) && Is(Target, TEXT("target_kind"), TEXT("friendly_unit")) &&
         Is(Target, TEXT("target_player_id"), PlayerB) && Is(Target, TEXT("target_unit_instance_id"), DefenderUnit) &&
-        FiniteInteraction(Child(Decision, TEXT("interaction")), EStage::BindingShadow, {DeclineWindow, *OptionId});
+        FiniteInteraction(Child(Decision, TEXT("interaction")), Checkpoint.Stage, {DeclineWindow, *OptionId});
 }
 
 bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpoint& Checkpoint)
@@ -1334,11 +1438,11 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
             Flag(Decision, TEXT("is_parameterized"), true) && ReadOverwatch(View, Decision, Checkpoint.RequestId);
     }
     return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement &&
-            Checkpoint.Stage != EStage::BindingShadow ? PlayerA : PlayerB) &&
+            Checkpoint.Stage < EStage::BindingShadow ? PlayerA : PlayerB) &&
         Is(Decision, TEXT("decision_type"), Checkpoint.Stage == EStage::ShootingType ? ShootingTypeDecision :
             Checkpoint.Stage == EStage::ShootingUnit ? ShootingUnitType :
             (Checkpoint.Stage == EStage::ShootingWindow || Checkpoint.Stage == EStage::WarpSurge ||
-                Checkpoint.Stage == EStage::BindingShadow) ? ShootingWindowType :
+                Checkpoint.Stage == EStage::BindingShadow || Checkpoint.Stage == EStage::DefenderCommand) ? ShootingWindowType :
             Checkpoint.Stage == EStage::Action ? ActionType :
             Checkpoint.Stage == EStage::Movement ? MovementType :
             Checkpoint.Stage == EStage::Form ? FormType : SequencingType) &&
@@ -1524,7 +1628,8 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
         Timing = Child(Child(Payload, TEXT("reaction_window")), TEXT("timing_window"));
         Catalog = Child(Child(Payload, TEXT("proposal_request")), TEXT("catalog_record"));
     }
-    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge || Stage == EStage::BindingShadow)
+    else if (Stage == EStage::ShootingWindow || Stage == EStage::WarpSurge ||
+        Stage == EStage::BindingShadow || Stage == EStage::DefenderCommand)
     {
         Key = TEXT("timing_window_id");
         Timing = Child(Payload, TEXT("stratagem_context"));
@@ -1618,7 +1723,7 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
         !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
         !Same(Previous.SessionId, Checked.SessionId) || !Same(Previous.GameId, Checked.GameId) ||
         Checked.Revision <= Previous.Revision || Same(Previous.Cursor, Checked.Cursor) ||
-        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
+        Previous.HasSeenProjection(Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
     Out = MoveTemp(Checked);
     return true;
 }
@@ -1637,8 +1742,8 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
         else if (Is(Status, TEXT("decision_type"), ShootingUnitType)) { Checked.Stage = EStage::ShootingUnit; }
         else if (Is(Status, TEXT("decision_type"), ShootingWindowType))
         {
-            // Only the Fight stop is addressed to B. A's two windows remain
-            // distinguished by the preceding receipt and verified projection.
+            // Both players have two stratagem windows. Session checks the
+            // preceding receipt, then the projection must prove the exact phase.
             Checked.Stage = Is(Status, TEXT("actor_id"), PlayerB) ? EStage::BindingShadow : EStage::ShootingWindow;
         }
         else if (Is(Status, TEXT("decision_type"), OverwatchType)) { Checked.Stage = EStage::Overwatch; }
@@ -1659,7 +1764,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     return true;
 }
 
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
 {
     Candidate.AttachedDeployment.Reset();
     Candidate.TerrainAreas.Reset();
@@ -1673,6 +1778,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Candidate.AttachedShooter.Reset();
     Candidate.AttachedNormal.Reset();
     Candidate.AttachedWarp.Reset();
+    Candidate.AttachedBinding.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -1690,10 +1796,12 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FLiveCoreDeploymentRequest Offer;
     Offer.GameId = Checkpoint.GameId;
     FDefenderIds DefenderIds;
+    FString TurnDigest;
     FLiveCoreAttachedOrder Order;
     FLiveCoreAttachedForms FormOffer;
     FString NormalOption;
     FLiveCoreAttachedWarp WarpOffer;
+    FLiveCoreAttachedBinding BindingOffer;
     if (Checkpoint.Placed())
     {
         const auto& Original = Checkpoint.Expected->Offer;
@@ -1702,7 +1810,9 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
             !Same(Original.RulesetHash, Checkpoint.Ruleset)) { return false; }
         Offer.UnitId = Original.UnitId;
         const auto Decision = Child(View, TEXT("pending_decision"));
-        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds) ||
+        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, Areas, TurnDigest,
+                Checkpoint.Stage == EStage::DefenderCommand) ||
+            (!Checkpoint.OpeningDigest.IsEmpty() && !Same(Checkpoint.OpeningDigest, TurnDigest)) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
             !BattleDecision(View, Decision, Checkpoint)) { return false; }
         if (Checkpoint.Stage == EStage::Action)
@@ -1733,16 +1843,16 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         {
             if (!WarpSurge(View, Decision, Checkpoint, Offer, WarpOffer)) { return false; }
         }
-        else if (Checkpoint.Stage == EStage::BindingShadow)
+        else if (Checkpoint.Stage == EStage::BindingShadow || Checkpoint.Stage == EStage::DefenderCommand)
         {
-            if (!BindingShadow(View, Decision, Checkpoint, Offer, DefenderIds.Unit)) { return false; }
+            if (!DefenderStratagem(View, Decision, Checkpoint, Offer, DefenderIds.Unit, BindingOffer)) { return false; }
         }
         // BattleDecision already checked the Overwatch offer for both viewers.
         else if (Checkpoint.Stage != EStage::Overwatch && !Sequencing(Decision, Checkpoint, DefenderIds, Order))
         { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
-        !Membership(View, Proposal, nullptr, Offer, DefenderIds)) { return false; }
+        !Membership(View, Proposal, nullptr, Offer, DefenderIds, Areas, TurnDigest)) { return false; }
 
     // The common reader only assigns ordinary unit IDs. These physical
     // identities are safe to publish after validating the full attached join.
@@ -1775,6 +1885,13 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::BindingShadow && Same(Checkpoint.Viewer, PlayerB))
+    {
+        BindingOffer.ProjectionVersion = Candidate.ProjectionVersion;
+        Candidate.AttachedBinding = MakeShared<FLiveCoreAttachedBinding>(MoveTemp(BindingOffer));
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = ShootingWindowType;
     }
     else if (Checkpoint.Stage == EStage::WarpSurge && Same(Checkpoint.Viewer, PlayerA))
     {
@@ -1860,6 +1977,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Points.Revision = Candidate.ProjectionRevision;
     Points.ProjectionVersion = Candidate.ProjectionVersion;
     Candidate.PublicPoints = MoveTemp(Points);
+    Checkpoint.OpeningDigest = MoveTemp(TurnDigest);
     return true;
 }
 }

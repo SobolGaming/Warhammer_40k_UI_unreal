@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-28",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "9ca140ac99f8414808ad0feb5c2b6766a5ee0d63",
+  "criteria": "61d09b14920fc79f8ac1684f22538a8eff94e735",
+  "runtimeSource": "345b70eb2ee164ccb17082ff3a02ce6e931b7122",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1026312966,
+    "executableSha256": "39b9cc532174141a11f7b145148fb9e62df61bc0a08ad567f5f013eeb4dd810a",
+    "inventory": {
+      "privatePath": ".local/development/p5attachedbinding495-outside-copy.json",
+      "sha256": "ae8a90f3e9b08c0a83461cca54d073bc76067dce4b71dc3a444bdcd974d2144f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5attachedbinding495-package-result.json",
+      "sha256": "a9ca6203e1582bff0866f1f0c35188243cd00a464e7685c6cd31c447312a8ac3"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "39B9CC532174141A11F7B145148FB9E62DF61BC0A08AD567F5F013EEB4DD810A",
+    "installation": {
+      "privatePath": ".local/development/p5attachedbinding495-current-345b70e.json",
+      "sha256": "3e79404ff0a6a72590c39ae3d2105b013c4f844d397d89cd58e2b335acaee73f"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ddb31e5e4fc0baf7befdfc92c188dc8db867dceb",
+  "captures": {
+    "count": 299,
+    "index": {
+      "privatePath": ".local/development/p5attachedbinding495-visible-captures/index.json",
+      "sha256": "5b572fb3cc2981e4a2248392a83670b8d0123c4da2b224e10ebb3af709fad2fc"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 19,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedbinding495-separate-one/verify.json",
+      "sha256": "556b1ed8fe149ae681651d032348b254c9cce622012791390fe190ef5dd8e11e"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedbinding495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T220219Z-b8a2c360e4fe44a3bc0584b1769a747b/stderr.log",
+      "sha256": "2be5338f3600294eaf06f70b9643589d5aa564bcf9b7a2fb93fba1b159b89e7d"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedbinding495-visible-20261228T220401Z-ced352da3b774d9989084ff750f1bdbc/result.json",
+      "sha256": "5109aab4e62610075c45c618e4526b95be6844e2ced854c308065b73fc8cd565"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T220219Z-b8a2c360e4fe44a3bc0584b1769a747b/receipt.json",
+      "sha256": "ee5bc9349af2426b974bd5dc612d7d2697cc8a4c72bf48a7dc6af9456212a3bc"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedbinding495-visible-20261228T220401Z-ced352da3b774d9989084ff750f1bdbc/native.log",
+      "sha256": "140a58c481c9fb86cea58beb8f27b97d64733bfffe4dfcbcc58611d01e89422b"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T22:04:01.4424062Z",
+      "finishedUtc": "2026-12-28T22:16:06.1549687Z",
+      "gameLifetimeSeconds": 721.9503398,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "prepare_attached495.py",
+    "successCommands": 19,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p5attachedbinding495-separate-two/verify.json",
+      "sha256": "0431d950ac28ab18629e0cf2346dccc6b3cdbfa18e6140bf7f8542075f75c042"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5attachedbinding495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261228T221628Z-22c3bc2e936a4d82b5ec51df13e38eb1/stderr.log",
+      "sha256": "18a80d83c47a0d31db85fd7232655e5700906f041ff96ff82daddd1814c66d6a"
+    },
+    "launch": {
+      "privatePath": ".local/development/p5attachedbinding495-visible-20261228T221807Z-967a99161aad409cbffc5b13f25f8df7/result.json",
+      "sha256": "84221749ca9b7ef0dc18bd0ba53c2165ddeb282a141bccd4adff915569bff831"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261228T221628Z-22c3bc2e936a4d82b5ec51df13e38eb1/receipt.json",
+      "sha256": "9edb26886e9ec3682e2d21532be97c6be601c04eb06cb5e90824ac2eeab47c9b"
+    },
+    "log": {
+      "privatePath": ".local/development/p5attachedbinding495-visible-20261228T221807Z-967a99161aad409cbffc5b13f25f8df7/native.log",
+      "sha256": "ec5775a77ba988f61926500111bc51c41a65f6033f70962b57a078594f013fd1"
+    },
+    "observation": {
+      "startedUtc": "2026-12-28T22:18:07.1616257Z",
+      "finishedUtc": "2026-12-28T22:33:22.2790709Z",
+      "gameLifetimeSeconds": 912.7371712,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "preparation": {
+    "privatePath": "tests/migration/prepare_attached495.py",
+    "sha256": "81438d2016d5c6c2ea873cd0aeae1523da2ea774f3e41bedec66b18adba46698"
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "2c51cb5d793be8c380e7e50f0ee34e2b83cec093716055caddc4c7eda6be8fa0"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P5-ATTACHED-BINDING495-V1": "V1 blocked X without Y and cleared the partial draft on refresh. Edit preserved the reviewed poses. A deployed the ten Bodyguards and Leader in one command. The inspector and roster confirmed the three units. B chose Strategic Commander first and Wreathed in Shadows. A remained stationary, B declined Fire Overwatch, A declined Draught of Terror, confirmed Normal Shooting without attacks and declined Warp Surge. Only B could decline Binding Shadow for free. After one accepted decline both players saw a read-only Death Denied offer in B’s Command phase across refresh and private handoffs (A revision 160, B 158). The twelve poses were unchanged with 2 CP for A, 3 CP for B and 0 VP each.",
+  "P5-ATTACHED-BINDING495-V2": "V2 opened as B. A used board picking for a partial draft. Review blocked the incomplete group, B saw no draft and A returned to empty fields. The reviewed eleven placements were accepted together. B chose Shadow Form first at 0 CP each and then Shadow Lord. The additional handoffs preserved the pending decisions and hid the other viewer’s controls and receipts. After stationary movement, the free Overwatch and Draught declines and Normal Shooting without attacks, only A could decline Warp Surge and only B could decline Binding Shadow. Each decline returned HTTP 200 once. Refresh and handoffs showed read-only Death Denied at A revision 160 and B revision 158 with twelve unchanged poses, A at 2 CP, B at 3 CP and zero VP each.",
+  "limits": "Windows x64 on the Core 49.5.0 preview with both players on Fixed missions, December layout 1. Paid Binding Shadow, answering Death Denied, other rosters, midgame reopening and native Linux remain open. The existing paid Draught limitation still applies."
+}

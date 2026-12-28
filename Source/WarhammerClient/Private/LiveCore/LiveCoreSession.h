@@ -1057,6 +1057,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedShootingType,
     AttachedWarpSurge,
     AttachedBindingShadow,
+    AttachedDefenderCommand,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1237,6 +1238,13 @@ struct FLiveCoreAttachedWarp
     uint64 ProjectionVersion = 0;
 };
 
+// This is B's own free Fight response, independent of the Charge delivery.
+struct FLiveCoreAttachedBinding
+{
+    FString WindowId, PassId;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreAttachedNormal
 {
     FString UnitId, OptionId;
@@ -1293,6 +1301,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedShooter> AttachedShooter;
     TSharedPtr<const FLiveCoreAttachedNormal> AttachedNormal;
     TSharedPtr<const FLiveCoreAttachedWarp> AttachedWarp;
+    TSharedPtr<const FLiveCoreAttachedBinding> AttachedBinding;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1691,6 +1700,7 @@ public:
     bool SubmitAttachedShooter(const TSharedPtr<const FLiveCoreAttachedShooter>& Offer);
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
+    bool SubmitAttachedBinding(const TSharedPtr<const FLiveCoreAttachedBinding>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
@@ -1750,6 +1760,7 @@ private:
         FString AttachedShooterId;
         FString AttachedNormalId;
         FString AttachedWarpId;
+        FString AttachedBindingId;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;

@@ -20,7 +20,7 @@ struct FReviewedPlacement
 // handoff can observe an earlier viewer checkpoint but cannot skip a receipt.
 enum class EStage : uint8
 {
-    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow
+    Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow, DefenderCommand
 };
 
 // Kept for one authenticated player. Compare only public state across players.
@@ -30,6 +30,15 @@ struct FCheckpoint
     FString SessionId, GameId, Viewer, RequestId;
     FString ProjectionHash, SourceHash, Cursor, Ruleset;
     FString ViewDigest, PublicDigest;
+    // Public turn-start evidence is stable across all stages of this stationary route.
+    // The board digest also includes points, which change at the turn boundary.
+    FString OpeningDigest;
+    bool BindOpening(const FString& Observed)
+    {
+        if (Observed.IsEmpty()) { return true; }
+        if (OpeningDigest.IsEmpty()) { OpeningDigest = Observed; }
+        return OpeningDigest.Equals(Observed, ESearchCase::CaseSensitive);
+    }
     // Only retain aliases from projections this player actually saw.
     FString SelectionResult, WindowId;
     FString ReactionWindowId, ReactionRecordId;
@@ -48,11 +57,19 @@ struct FCheckpoint
             (Stage == EStage::ShootingUnit && Prior == EStage::ShootingWindow) ||
             (Stage == EStage::ShootingType && Prior == EStage::ShootingUnit) ||
             (Stage == EStage::WarpSurge && Prior == EStage::ShootingType) ||
-            (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge);
+            (Stage == EStage::BindingShadow && Prior == EStage::WarpSurge) ||
+            (Stage == EStage::DefenderCommand && Prior == EStage::BindingShadow);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
     TSet<FString> PriorRequests;
+    // A projection includes its viewer and issued request. A new decision
+    // cannot point at a projection previously verified for either player.
+    TSet<FString> PriorProjectionHashes;
+    bool HasSeenProjection(const FString& Hash) const
+    {
+        return ProjectionHash.Equals(Hash, ESearchCase::CaseSensitive) || PriorProjectionHashes.Contains(Hash);
+    }
     TArray<FString> PriorCursors;
     // A cursor is opaque. FString's default equality would fold case.
     bool HasPriorCursor(const FString& Value) const
@@ -75,6 +92,7 @@ struct FCheckpoint
     bool BindHistory(const FCheckpoint& Previous)
     {
         if (!Viewer.Equals(Previous.Viewer, ESearchCase::CaseSensitive) || Stage < Previous.Stage) { return false; }
+        if (!BindOpening(Previous.OpeningDigest)) { return false; }
         SelectionResult = Previous.SelectionResult;
         WindowId = Previous.WindowId;
         ReactionWindowId = Previous.ReactionWindowId;
@@ -91,11 +109,13 @@ struct FCheckpoint
         WarpWindow = Previous.WarpWindow;
         BindingWindow = Previous.BindingWindow;
         PriorRequests = Previous.PriorRequests;
+        PriorProjectionHashes = Previous.PriorProjectionHashes;
         PriorCursors = Previous.PriorCursors;
         TimingAliases = Previous.TimingAliases;
         if (Stage != Previous.Stage)
         {
             PriorRequests.Add(Previous.RequestId);
+            PriorProjectionHashes.Add(Previous.ProjectionHash);
             PriorCursors.Add(Previous.Cursor);
         }
         return DistinctAliases();
@@ -122,6 +142,7 @@ struct FCheckpoint
     // B can first see the game again in Fight. Never borrow A's Charge alias.
     FString WarpWindow, BindingWindow;
     TSharedPtr<const FLiveCoreAttachedWarp> WarpOffer;
+    TSharedPtr<const FLiveCoreAttachedBinding> BindingOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
@@ -135,5 +156,5 @@ bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonOb
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
     const FString& Code, FCheckpoint& Out);
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkpoint, FLiveCoreState& Candidate);
 }

@@ -2161,6 +2161,7 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingUnit ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3139,6 +3140,17 @@ public:
             View.AttachedWarp->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
     }
 
+    bool HasCurrentAttachedBinding() const
+    {
+        const auto& View = State();
+        return View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow &&
+            View.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+            Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            View.AttachedBinding && View.AttachedBinding->ProjectionVersion == View.ProjectionVersion &&
+            !View.AttachedBinding->WindowId.IsEmpty() &&
+            View.AttachedBinding->PassId.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && EditorProjection == View.ProjectionVersion;
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -3151,7 +3163,31 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderCommand) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedBindingShadow)
+        {
+            if (!HasCurrentAttachedBinding()) { return; }
+            const TWeakPtr<const FLiveCoreAttachedBinding> Delivery = State().AttachedBinding;
+            TSharedPtr<SButton> BindingButton;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(BindingButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12, 11))
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    const auto& View = State();
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        Offer && Offer == View.AttachedBinding && HasCurrentAttachedBinding() &&
+                        Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+                        Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+                        Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive))
+                    { Scene->Session->SubmitAttachedBinding(Offer); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Decline Binding Shadow (0 CP)")))]];
+            ConsumeDoubleClicks(*BindingButton);
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedWarpSurge)
         {
             if (!HasCurrentAttachedWarp()) { return; }
