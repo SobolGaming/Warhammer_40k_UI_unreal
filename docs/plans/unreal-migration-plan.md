@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 915, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 916, 2026-12-28 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ATTACHED-DEFENDER-HOLD495 — Let B remain stationary and inspect A’s Fire Overwatch
+
+This draft depends on [PR #262](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/262) at `919332a20ede8873e069ed4eb90833c24d806874`. Branch `codex/p5-attached-defender-hold-495` starts there. Merge the parent first and check this branch against main before acceptance. Continue [B’s Movement selection](../development/p5-attached-defender-495.md) after three separate free Death Denied declines. Preserve the [paid Draught stop](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902).
+
+### Implementation
+
+- [ ] Let B choose Remain Stationary for Be’lakor on the two verified free paths. Confirm all five actions against the selected defender. The other four stay read-only. Require the latest issued option and one click. Reject stale, copied or duplicate submissions. Preserve the original command for reconciliation after an uncertain reply.
+- [ ] Stop with A’s unanswered Fire Overwatch. Verify the reversed player roles, new window, viewer-specific catalog records and both public histories. Keep all twelve poses and wound totals unchanged. A has 2 CP, B has 3 CP and both have 0 VP. Keep handoffs private. No local movement or automated response.
+
+### Verification
+
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-defender-hold-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+
+- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths and the paid stop in live games, setup controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0. Check both player histories for exactly one stationary action, seven subsequent events including its decision record, unchanged models and the pending A reaction.
+- [ ] **P5-ATTACHED-DEFENDER-HOLD495-V1 — Remain Stationary.** [Prepare and launch](../development/p5-attached-defender-hold-495.md#open-the-two-test-games). Start as A. Use Strategic Commander first and Wreathed in Shadows, then the free path to B’s Movement. Select Be’lakor, refresh B, check the five actions and choose Remain Stationary once. Require HTTP 200 and an unchanged board. Verify the read-only A reaction in both views, histories and normal shutdown.
+- [ ] **P5-ATTACHED-DEFENDER-HOLD495-V2 — Hand off before holding.** [Repeat on a fresh game](../development/p5-attached-defender-hold-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Take the free path, select Be’lakor and hand off to A before choosing the action. Verify the waiting view, refresh and return. Click Remain Stationary once. Check the unchanged board, both point totals, privacy, A’s unanswered Fire Overwatch in both views, histories and shutdown.
+
+Windows x64 and Core 49.5.0 with two Fixed players on December layout 1. Other movement choices, answering Fire Overwatch, other rosters, reopening midgame and native Linux remain open. Preserve the existing paid Draught stop.
 
 ## P5-ATTACHED-DEFENDER495 — Select B’s defender and inspect the five Movement actions
 
