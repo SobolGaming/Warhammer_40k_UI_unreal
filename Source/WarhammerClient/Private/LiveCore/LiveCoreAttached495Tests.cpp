@@ -2670,7 +2670,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         BReaction.Load(true, EStage::Overwatch, EEffect::None, Reaction) &&
         AWindow.Load(false, EStage::ShootingWindow) && BWindow.Load(true, EStage::ShootingWindow))) { return false; }
 
-    const auto RunCase = [&](EDraught Choice, bool bRecover, bool bShowTypeToB, bool bShowWarpToB = true)
+    const auto RunCase = [&](EDraught Choice, bool bRecover, bool bShowTypeToB, bool bShowWarpToB = true,
+        bool bRejectWarp = false)
     {
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
         const bool bUse = Choice == EDraught::Use;
@@ -3320,6 +3321,28 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Client->PendingCommand->Id != NormalId && Client->PendingCommand->Id != Id)) { return false; }
         ++ExpectedPosts;
         const FString WarpId = Client->PendingCommand->Id, WarpBody = Client->PendingCommand->Body;
+        if (bRejectWarp)
+        {
+            // An uncommitted outcome repeats A's Charge metadata. Its
+            // use_stratagem request must not be mistaken for Draught.
+            FString Refusal = Receipt(WarpId, AWarp.Meta, AWarp.Meta, true);
+            if (!TestTrue(TEXT("Synthesize a bound, uncommitted 422"),
+                Refusal.ReplaceInline(TEXT("command_committed"), TEXT("rule_path_unsupported"), ESearchCase::CaseSensitive) == 1 &&
+                Refusal.ReplaceInline(TEXT(R"("committed":true,"accepted":true)"),
+                    TEXT(R"("committed":false,"accepted":false)"), ESearchCase::CaseSensitive) == 1 &&
+                Reply(Refusal, 422))) { return false; }
+            Client->ReconcileUnknown();
+            const bool bKnown = TestTrue(TEXT("A bound Charge rejection stays visible and cannot be replayed"),
+                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+                State.LastHttpStatus == 422 && State.LastOutcomeCode == TEXT("rule_path_unsupported") &&
+                State.Error.Contains(TEXT("422")) && State.Status.Contains(TEXT("Warp Surge")) &&
+                !State.bBusy && !State.bUnknown && !State.bCanReconcile && Hidden() &&
+                State.SessionRevision == Charge->Revision && State.AcceptedActionCount == BeforeWarp &&
+                !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedWarp(Warp) &&
+                Posts == ExpectedPosts);
+            Client->Shutdown();
+            return bKnown;
+        }
         if (bRecover)
         {
             const auto Reconcile = [&](const FString& Bad, int32 Status = 200)
@@ -3424,6 +3447,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     }
     // On these two routes B last saw Draught or the shooter, never the type.
     if (!RunCase(EDraught::Pass, false, false) || !RunCase(EDraught::Pass, true, false)) { return false; }
+    if (!RunCase(EDraught::Pass, false, true, true, /*bRejectWarp=*/true)) { return false; }
     // B can also go directly from Draught to Fight without seeing any of A's intervening offers.
     return RunCase(EDraught::Pass, false, false, false);
 }
