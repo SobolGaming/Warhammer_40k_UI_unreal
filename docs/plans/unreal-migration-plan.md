@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 974, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 975, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,8 +28,8 @@ Codex runs the [Windows x64 procedure](../development/p2-place-496.md) on the cl
 
 - [x] **P2-PLACE496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check stale offers, HTTP 422 reconciliation, corrected submission, pose verification and recovery.
 - [x] **P2-PLACE496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
-- [ ] **P2-PLACE496-V1** Follow the [Managed game](../development/p2-place-496.md#managed-game). Complete without reserves. Review B’s five positions, cancel locally, then review and confirm. Check refreshed tokens, inspection and both player views. Verify shutdown.
-- [ ] **P2-PLACE496-V2** Follow the [attached game](../development/p2-place-496.md#attached-game). Reserve both units and exercise a private handoff before submission. Verify explicit rejection, reconciliation, corrected placement, both views and independent host health and shutdown.
+- [x] **P2-PLACE496-V1** Follow the [Managed game](../development/p2-place-496.md#managed-game). Complete without reserves. Review B’s five positions, cancel locally, then review and confirm. Check refreshed tokens, inspection and both player views. Verify shutdown.
+- [x] **P2-PLACE496-V2** Follow the [attached game](../development/p2-place-496.md#attached-game). Reserve both units and exercise a private handoff before submission. Verify explicit rejection, reconciliation, corrected placement, both views and independent host health and shutdown.
 
 ### Candidate history
 
@@ -42,6 +42,13 @@ Codex verified [3,229 checks](evidence/2026-12-29-p2place496-native.json) and fi
 - All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
 - The three 49.6.0 games recorded one creation (201), one start (200) and respectively six, five and six accepted player commands (200). RealSessionAction also received two matching 422 responses for the same out-of-zone placement. A single explicit replay, verified reads and a fresh corrected placement restored play. Both viewers saw five placed Scouts, nine unplaced models and no next action. The host stopped cleanly in each case.
 - Unit and Camera ran in 555.5 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 173.00 seconds. ReserveRoutes496 checked all five ordered paths, stale drafts, failed metadata and verification reads, changed requests, repeated rejections and board recovery in 1.08 seconds. There were no additional live games for this feature. The three existing games took 20.25, 14.78, 17.92 seconds inside the Editor on this run. No claim of a speedup from this workload.
+
+### Packaged graphical results
+
+Codex ran [both visible games](evidence/2026-12-29-p2place496-visible.json) on Windows x64 on 2026-12-29 UTC from the same fixed `current` installation at the `bdfb8f05` documentation checkpoint. Both used the tested `32e3c1ba` executable and Core 49.6.0. All 184 captures are private. After one creation (201) and start (200) each, Managed recorded five and Attach six accepted player commands (200). Attach also recorded two 422 responses, one rejected placement and its explicit replay. Both stopped before A’s first selection. Exits were normal and configuration remained unchanged. The ten-minute limit applied separately to each window. No owner retest is needed.
+
+- **P2-PLACE496-V1** Managed passed. A chose A Grievous Blow and Bring It Down. B chose Tactical. A completed without reserves. After B selected Scouts, canceling the reviewed draft cleared all five markers and fields without submitting. A fresh review and confirmation placed the five Scouts. B refreshed at revision 23 and A opened at 26. Each view showed five placed and nine unplaced with no more actions. Both identified Scout 003 as B’s. The owned host stopped normally.
+- **P2-PLACE496-V2** Attach passed. A chose Tactical, B chose Assassination and Bring It Down. A reserved the vehicle then the Deep Strike unit. Handoff hid B’s partial draft from A. B entered Y 45 on model 5. HTTP 422 proposal_invalid left no placed models. A single explicit reconciliation preserved the diagnostic and restored all five rows after checking revision 19. Changing just Y to 4.8 and confirming the reviewed draft placed all five. B refreshed at 23 and A opened at 29. Both saw the same five deployed and nine unplaced with no next action. The independent host stayed healthy after exit and its owner stopped it.
 
 ### Next scope after P2-PLACE496
 
