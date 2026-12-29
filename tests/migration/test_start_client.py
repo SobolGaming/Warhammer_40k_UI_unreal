@@ -40,7 +40,7 @@ class ManualClientTests(unittest.TestCase):
         ))
 
     def test_unsupported_profile_is_rejected_before_runtime_checks(self):
-        unsupported = ("44.3.33", "44.5.0", "46.0.0", "49.4.1", "49.5", "49.5.1")
+        unsupported = ("44.3.33", "44.5.0", "46.0.0", "49.4.1", "49.5", "49.5.1", "49.6.0")
         for selection, version in product(("--client-executable", "--engine-root"), unsupported):
             with (
                 self.subTest(selection=selection, version=version),
@@ -145,6 +145,7 @@ class ManualClientTests(unittest.TestCase):
             (launcher.CORE_BUILD, 3480, True),
             (launcher.CORE_PROFILES["49.5.0"][1], 3549, False),
             ("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512, False),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd", 3617, False),
             (launcher.CORE_BUILD, 3479, False),
             ("warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256, False),
             ("warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba", 3130, False),
@@ -402,7 +403,7 @@ class ManualClientTests(unittest.TestCase):
         self.assertEqual(failure.exception.code, 0)
         for version in ("49.3.0", "49.4.0", "49.5.0"):
             self.assertIn(version, output.getvalue())
-        for version in ("44.3.33", "44.5.0", "46.0.0"):
+        for version in ("44.3.33", "44.5.0", "46.0.0", "49.6.0"):
             self.assertNotIn(version, output.getvalue())
         check.assert_not_called()
         run.assert_not_called()

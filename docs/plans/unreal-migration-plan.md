@@ -1,12 +1,91 @@
 # Unreal client migration and development plan
 
-**Revision 957, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 960, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-R496 — Prepare Core 49.6.0 in isolation
+
+[PR #270](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/270) merged at 2026-12-29 13:17:22 UTC as `e990e28e3e93fb73a85f3a1bd7e5130edfdfea59`. Branch `codex/p10-core496-runtime` started at `ed3f4f1726cee619a7df13000c08aef5ec14109b` and incorporates that merge. Compare [the next Core reference](https://github.com/SobolGaming/Warhammer_40k_AI/commit/275cd2ffc4c140373a54a3c5062a9801fdf471a0) against [49.5.0](../development/p10-core495-runtime.md). Keep each game bound to its original runtime. The [contract review and host guide](../development/p10-core496-runtime.md) describes the changes across 22 upstream commits.
+
+Use `-Standalone496` only for pre-adoption host verification. Never combine it with `-CoreVersion` or delayed observation. The ordinary preparation, server and client selectors remain limited to 49.5.0, 49.4.0 and default 49.3.0. The player adoption PR must retire 49.3.0 and remove the standalone switch as it adds 49.6.0 to the integrated profiles. Verify the replacement default and remaining delayed observer before retiring the old profile.
+
+### Implementation
+
+- [x] Add the exact 49.6.0 profile only to preparation and standalone server startup. Use separate source and environment directories. Require the pinned identity and all 3,617 resources. Leave the shared Core checkout untouched.
+- [x] Preserve every player, package and observer selection and keep 49.3.0 as default. Reject 49.6.0 for client startup and delayed observation. Refuse mixed versions and malformed provenance.
+- [x] Document changed session inputs, restrictions on Fixed mission choices, the new parameterized submission and the effects of other changes on supported workflows.
+
+### Integrated review
+
+Review of `09712cdd` identified an installation record that could specify a different base interpreter while preserving its hash. Managed startup now compares the recorded base interpreter path with the one derived from the environment configuration before verifying the hash. Regression tests cover missing, non-string, differing and embedded-null paths. The first E01 boundary invocation used the system interpreter without JSON Schema. The isolated Python 3.14 run passed all 87 cases. The guide now selects the prepared interpreter explicitly. The first standalone preparation on `aa87d928` failed before installation. PowerShell applied the three-version parameter constraint again when the script reassigned it. Preparation and startup now use the resolved profile directly after selection. Offline tests check that neither script reuses the constrained input and that spectator guards use the resolved version. The following results cover the corrected revision.
+
+### Verification
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 10.** The tenth slot and a new runtime require all seven on 49.5.0. Exercise the 49.6.0 host in isolation. Do not use the new runtime for gameplay in this milestone. The next scheduled full run is slot 15.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+**Test performance.** Integration includes the [completed testing work](test-update.md), the [three-contract limit](#supported-core-contracts) and [#268](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/268) and [#269](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/269) from main at `4a58bae`. Run the [optimized history suite](../development/history-discovery.md) with `--expected 2024`. Pre-merge results apply only to the revisions named in their records.
+
+Codex runs the [setup and tests](../development/p10-core496-runtime.md) on Windows x64 in PowerShell 7. All three checks passed. No owner retest is required. Native Linux remains unverified. Preserve private logs, runs and captures and publish only sanitized results with UTC, source and build identities.
+
+- [x] Obtain independent code and requirements reviews. Run the live selection above. Run launcher, ordered history and isolation tests. Include the Linux package controls on Windows, E01 boundary and roster preset tests. Recheck contract files, installed resources, source identity and unchanged reference, start Managed 49.6.0, check authenticated unowned Attach and normal shutdown.
+- [x] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Build the Windows Editor and Game on this candidate, run the Unit and Camera tests and verify every file before launch. Run Resources, Managed and Attach on the 49.5.0 preview and Managed on 49.4.0 and default 49.3.0. Never start the Game with 49.6.0.
+- [x] **P10-R496-V1 — Check default startup and the opening decision.** [Launch the verified client](../development/p10-core496-runtime.md#default-game-check) on default 49.3.0. Use one visible window for at most ten minutes. Create a game once. Check the first decision and rosters, session response, player after refresh, unchanged CP and clean shutdown.
+
+### Compatibility work after the host
+
+1. **P10-C496** adds an explicit player preview with the new session fixture, version, build and metadata. Verify both players, Managed and Attach, create, reopen and mismatch recovery. Check Tactical privacy before enabling gameplay.
+2. **P2 and P4** verify the new Fixed mission choices and deployment paths. Retain the [Cleanse failure](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) on the old version. Exercise the new legal selections through End Shooting. Recheck terrain restrictions, Rapid Disembark and a corrected movement path after a casualty.
+3. **P5** adds a real fight sacrifice or decline and handles interruptions. Test shared attack decisions, physical re-roll ownership and paid recovery, command targets, casualty scoring and added stratagem opportunities separately. Before enabling Normal Shooting after paid Draught of Terror, repeat the full issued action on a supported newer Core with both player histories. [Core #902](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902) closed upstream, but the 49.5.0 paid control stops at the unanswered Shooting type and cannot demonstrate a fix. Preserve the unverified Harmonic Alignment and Gift of Chaos requirements from 49.5.0.
+4. **P7 and P8** require separate spectator disclosure, replay and exact-Core recovery checks and native Linux evidence. An authenticated Attach health check alone cannot establish any of these.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `9a9f6cb`](evidence/2026-12-28-core496-draft.json) on Windows x64 using offline launcher and history controls. All 2,628 distinct checks passed, including 2,024 histories, 488 launcher controls and 116 additional Python checks. The history runner merged from main at `4a58bae` ran directly from this branch. The 31 Python launcher checks shared by both suites count once.
+
+Reviewers found that `3e09bd8` could accept mixed source paths or incomplete installation records and PowerShell could unwrap array values. The first repair, `93b681e`, could still accept repeated version fields or a mismatched default profile. On `0212a1b` the shell still ignored embedded nulls in all six identity strings and paths. Codex reproduced each case with a copy of a valid record and confirmed rejection after switching to ordinal comparisons. The corrected reader checks the root, duplicate names including escaped aliases, field types and exact provenance for development installations, preserving the historical 44.3.33 format. Codex also checked the committed reader against all six existing installation records from 44.3.33 through 49.5.0. All six were accepted. These compatibility checks do not prove startup on the new build.
+
+The profile cases reuse the reader and vary one field per failure without starting a process. During development five warm runs on the shared workstation measured a median of 102 ms for the original 108 controls and 149 ms for 171. A second comparison measured 149 ms for those 171 controls and 202 ms for the next 230, including the default profile and duplicate fields. The final comparison measured 239 ms for 230 cases and 285 ms for all 254. These timings are approximate and reflect other live tests on the same workstation.
+
+Both independent source reviews passed. The checks below cover the integrated branch. The first offline profile check during integration found that PowerShell’s bound parameter dictionary needs ContainsKey. The revised test exercises the production parameter selection, including invalid combinations. Historical installation checks above describe the draft only. No native Linux run is claimed.
+
+### Windows verification
+
+[PR #271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) uses runtime `806b6c8f34259dff245ad60e9b48e67917728806` on Windows x64 with UE 5.8.3. The standalone Core 49.6.0 server passed Managed and authenticated Attach checks. Managed verified the pinned build and 3,617 runtime resources and stopped normally. Attach left the server running and did not verify its identity. The packaged client tests use earlier versions. All seven 49.5.0 Editor routes passed on the supported gameplay profile. Codex verified [all 3252 automated checks and both independent reviews](evidence/2026-12-29-core496-native.json) on 2026-12-29 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+The 3,252 checks include 525 offline launcher and host checks, 116 additional Python controls, 2,024 histories in the expected order, 562 Unit and Camera cases, 16 packaged checks, seven live games and the two 49.6.0 probes. The five additional headless Slate checks passed. Editor discovery agreed with the report identities. The comparison rejected all nine altered reports. The measured interval covering the final Editor build, discovery, panel, histories, packaging and live games was 45.5 minutes. The histories took 9.1 minutes and overlapped other work. The seven live hosts ran for 31.0 minutes in total, including the clients’ work and startup. The separate standalone host check ran alongside the offline panel. These timings exclude earlier attempts, private review, documentation and the graphical check.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,027,896,070 bytes. The executable SHA-256 is `2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28`. From a fresh PowerShell 7 terminal use the command below. Follow [the default game check](../development/p10-core496-runtime.md#default-game-check) after startup. Use the default 49.3.0 runtime.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\core496-outside-copy.json').Path
+$build = '806b6c8f34259dff245ad60e9b48e67917728806'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Managed -Port 19159 -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+[P10-R496-V1 passed](evidence/2026-12-29-core496-visible.json). Codex used Computer Use on Windows x64 from 2026-12-29 14:18:04 to 2026-12-29 14:19:15 UTC. The client at `806b6c8f34259dff245ad60e9b48e67917728806` ran from the [verified installation](#windows-playtest-slot) at checkpoint `ac50441`. It used the default Core 49.3.0 in Managed mode. The separate 49.6.0 host had already stopped.
+
+**V1** Player A’s first decision offered three Fixed pairs and Tactical. Both public rosters were visible. A had Scouts, a vehicle and a Deep Strike unit. B had Scouts, with attachment and cargo details undisclosed. The Session panel showed HTTP 200, revision 9 and no accepted player actions. Refresh preserved the four choices, Player A, 14 unplaced models and zero CP and VP for both players. No setup action was submitted. The outer reporting command checked a cleanup property missing from its abbreviated output and returned an error after exit. The full launcher receipt confirmed cleanup, and the independent owner receipt confirmed that all host processes exited without forced termination.
+
+The host recorded only creation and start. The player left setup unanswered. Game, launcher and host closed normally. The evidence indexes the private reports and 10 screenshots. No owner retest is required.
 
 ## P6-OPENING-GUIDE495 — Guide both players through missions and reserves in a new game
 

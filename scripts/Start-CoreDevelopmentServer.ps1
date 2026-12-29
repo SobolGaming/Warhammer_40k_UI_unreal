@@ -4,6 +4,7 @@ param(
     [ValidateSet('Managed', 'Attach')][string]$Mode = 'Managed',
     [ValidateRange(1024, 65535)][int]$Port = 8765,
     [uri]$Endpoint,
+    [switch]$Standalone496,
     [ValidateSet('49.5.0', '49.4.0', '49.3.0')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot,
     [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
@@ -16,7 +17,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $hostRoot = Join-Path $repo '.local/development/core-host'
 . (Join-Path $PSScriptRoot 'CoreRuntimeProfile.ps1')
-$runtimeProfile = Get-CoreRuntimeProfile $CoreVersion
+$runtimeProfile = Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters
 $expectedCommit = $runtimeProfile.commit
 $expectedBuild = $runtimeProfile.build
 if (!$CoreRoot) { $CoreRoot = $runtimeProfile.sourceRoot }
@@ -210,7 +211,7 @@ function Test-Catalog([uri]$Base, [double]$TimeoutSeconds, [switch]$DelayedSpect
 
 $Endpoint = Resolve-CoreEndpoint $Endpoint $Mode $Port
 if ($DelayedSpectator) {
-    if ($Mode -ne 'Attach' -or $CoreVersion -cnotin @('49.3.0', '49.4.0')) { throw 'Delayed spectator requires Attach and Core 49.3.0 or 49.4.0.' }
+    if ($Mode -ne 'Attach' -or $runtimeProfile.version -cnotin @('49.3.0', '49.4.0')) { throw 'Delayed spectator requires Attach and Core 49.3.0 or 49.4.0.' }
     foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
         if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Use Start-Client.ps1 -DelayedSpectator to isolate the spectator environment.' }
     }
@@ -223,7 +224,7 @@ if ($Mode -eq 'Managed' -and !$IsWindows) { throw 'The prepared managed runtime 
 $git = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $gitOptions = @('--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-c', 'core.hooksPath=NUL', '-C', $CoreRoot)
 $head = @(& $git @gitOptions rev-parse HEAD 2>&1)
-if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $expectedCommit) { throw ('Core checkout must be at selected ' + $CoreVersion + ' commit ' + $expectedCommit + '. Prepare its separate source or pass a matching CoreRoot.') }
+if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $expectedCommit) { throw ('Core checkout must be at selected ' + $runtimeProfile.version + ' commit ' + $expectedCommit + '. Prepare its separate source or pass a matching CoreRoot.') }
 $changes = @(& $git @gitOptions status --porcelain=v1 --untracked-files=normal 2>&1)
 if ($LASTEXITCODE -ne 0 -or $changes.Count) { throw 'Core checkout must be clean; this helper never resets or changes it.' }
 
@@ -254,25 +255,16 @@ try {
     $runtime = $runtimeProfile.runtimeRoot
     Assert-PlainPath $runtime
     $python = Join-Path $runtime 'Scripts/python.exe'
-    $provenance = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw | ConvertFrom-Json -AsHashtable -Depth 100
-    if ($provenance.status -cne 'INSTALLED_RUNTIME_PASS' -or $provenance.coreCommit -cne $expectedCommit -or $provenance.runtimeBuildId -cne $expectedBuild) { throw 'Prepared Core runtime provenance differs.' }
-    # Reject JSON arrays, numeric strings and truthy "false" on both opt-in profiles.
-    if ($CoreVersion -cin @('49.4.0', '49.5.0') -and (
-        $provenance.contractVersion -isnot [string] -or $provenance.contractVersion -cne $CoreVersion -or
-        $provenance.coreCommit -isnot [string] -or $provenance.runtimeBuildId -isnot [string] -or
-        $provenance.status -isnot [string] -or $provenance.runtimeRoot -isnot [string] -or
-        $provenance.referenceUnchanged -isnot [bool] -or
-        ($provenance.runtimeResourceCount -isnot [int] -and $provenance.runtimeResourceCount -isnot [long])
-    )) { throw 'Prepared Core version or provenance type differs.' }
-    $expectedPythonHash = $provenance.pythonSha256
-    if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $config = [IO.File]::ReadAllText((Join-Path $runtime 'pyvenv.cfg'))
     $baseHome = [regex]::Match($config, '(?m)^home = (.+)\r?$')
     if (!$baseHome.Success) { throw 'Prepared runtime base interpreter is not recorded.' }
     $basePython = Join-Path ($baseHome.Groups[1].Value.Trim()) 'python.exe'
+    $json = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw
+    $provenance = ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile $basePython
+    $expectedPythonHash = $provenance.pythonSha256
+    if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $expectedBaseHash = $provenance.basePythonSha256
     if ((Get-FileHash -LiteralPath $basePython -Algorithm SHA256).Hash -cne $expectedBaseHash) { throw 'Prepared runtime base interpreter changed.' }
-    if ($provenance.runtimeResourceCount -ne $runtimeProfile.resourceCount -or !$provenance.referenceUnchanged -or $provenance.runtimeRoot -ine $runtime) { throw 'Prepared runtime resource/path provenance differs.' }
     # Availability probe only; Core #589 still limits late Windows co-bind exclusivity.
     $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $Port)
     try { $probe.Server.ExclusiveAddressUse = $true; $probe.Start() } finally { $probe.Stop() }
@@ -301,12 +293,12 @@ sys.argv = [launcher, '--host', '127.0.0.1', '--port', port, '--shutdown-file', 
 runpy.run_path(launcher, run_name='__main__')
 '@
     [IO.File]::WriteAllText($bootstrapPath, $bootstrap + "`n", $utf8)
-    $arguments = @('-I', '-B', '-u', $bootstrapPath, $runtime, (Join-Path $CoreRoot 'scripts/run_phase18m_reference_server.py'), $expectedBuild, [string]$runtimeProfile.resourceCount, $CoreVersion, [string]$Port, $shutdown, $nonce)
+    $arguments = @('-I', '-B', '-u', $bootstrapPath, $runtime, (Join-Path $CoreRoot 'scripts/run_phase18m_reference_server.py'), $expectedBuild, [string]$runtimeProfile.resourceCount, $runtimeProfile.version, [string]$Port, $shutdown, $nonce)
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in launch argument.' }; '"' + $_ + '"' }) -join ' '
     $launcher = Start-Process -FilePath $python -ArgumentList $quoted -WorkingDirectory $runRoot -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $null = $launcher.SafeHandle
-    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $CoreVersion; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher @($python) $clock $ReadinessSeconds); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
+    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $runtimeProfile.version; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher @($python) $clock $ReadinessSeconds); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
     Write-Receipt $receiptPath $receipt
     Write-Receipt $current ([ordered]@{ receiptPath = $receiptPath })
     $healthFailure = 'Core readiness marker not observed.'

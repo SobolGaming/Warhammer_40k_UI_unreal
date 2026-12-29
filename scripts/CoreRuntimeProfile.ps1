@@ -36,3 +36,75 @@ function Get-CoreRuntimeProfile {
         provenanceLeaf = '.development-provenance.json'
     }
 }
+
+# An isolated host probe cannot extend the integrated client version list.
+function Get-CoreDevelopmentHostProfile {
+    param([string]$Version, [System.Collections.IDictionary]$Options)
+    if (!$Options.ContainsKey('Standalone496')) { return Get-CoreRuntimeProfile $Version }
+    if (!$Options['Standalone496'] -or $Options.ContainsKey('CoreVersion')) {
+        throw 'Select the standalone 49.6.0 host alone, without CoreVersion.'
+    }
+    $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    return [pscustomobject]@{
+        version = '49.6.0'
+        commit = '275cd2ffc4c140373a54a3c5062a9801fdf471a0'
+        build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd'
+        resourceCount = 3617
+        sourceRoot = Join-Path $repository '.local/core-source-49.6.0'
+        runtimeRoot = Join-Path $repository '.local/core-49.6.0'
+        provenanceLeaf = '.development-provenance.json'
+    }
+}
+
+function Assert-CoreRuntimeProvenance {
+    param([Collections.IDictionary]$Record, $Profile, [string]$BasePython)
+    # PowerShell string comparisons can ignore embedded NULs and other characters.
+    $exact = [StringComparer]::Ordinal
+    if ($Record['status'] -isnot [string] -or !$exact.Equals($Record['status'], 'INSTALLED_RUNTIME_PASS') -or
+        $Record['coreCommit'] -isnot [string] -or !$exact.Equals($Record['coreCommit'], $Profile.commit) -or
+        $Record['runtimeBuildId'] -isnot [string] -or !$exact.Equals($Record['runtimeBuildId'], $Profile.build)) {
+        throw 'Prepared Core runtime provenance differs.'
+    }
+    # Check the original JSON types before PowerShell can unwrap single-element arrays.
+    foreach ($field in 'contractVersion','runtimeRoot','sourceRoot','basePython','pythonSha256','basePythonSha256') {
+        if ($Record[$field] -isnot [string]) { throw 'Prepared Core version or provenance type differs.' }
+    }
+    foreach ($field in 'schemaVersion','runtimeResourceCount') {
+        if ($Record[$field] -isnot [int] -and $Record[$field] -isnot [long]) {
+            throw 'Prepared Core version or provenance type differs.'
+        }
+    }
+    # The installation records the prepared source, even when launching from another clean checkout of the same commit.
+    $paths = if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { $exact }
+    if ($Record['schemaVersion'] -ne 1 -or !$exact.Equals($Record['contractVersion'], $Profile.version) -or
+        ![IO.Path]::IsPathFullyQualified($BasePython) -or !$paths.Equals($Record['basePython'], $BasePython) -or
+        !$paths.Equals($Record['sourceRoot'], $Profile.sourceRoot) -or $Record['referenceUnchanged'] -isnot [bool] -or
+        $Record['pythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z' -or $Record['basePythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z') {
+        throw 'Prepared Core version or provenance type differs.'
+    }
+    if ($Record['runtimeResourceCount'] -ne $Profile.resourceCount -or !$Record['referenceUnchanged'] -or
+        !$paths.Equals($Record['runtimeRoot'], $Profile.runtimeRoot)) {
+        throw 'Prepared runtime resource/path provenance differs.'
+    }
+}
+
+function ConvertFrom-CoreRuntimeProvenance {
+    param([string]$Json, $Profile, [string]$BasePython)
+    # ConvertFrom-Json collapses duplicate keys. Check the decoded field names first.
+    $document = [System.Text.Json.JsonDocument]::Parse($Json)
+    try {
+        if ($document.RootElement.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) {
+            throw 'Expected a Core provenance object.'
+        }
+        $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($field in $document.RootElement.EnumerateObject()) {
+            if (!$names.Add($field.Name)) { throw 'Duplicate Core provenance field.' }
+        }
+    } finally {
+        $document.Dispose()
+    }
+    $record = ConvertFrom-Json -InputObject $Json -AsHashtable -Depth 100 -NoEnumerate -ErrorAction Stop
+    if ($record -isnot [Collections.IDictionary]) { throw 'Expected a Core provenance object.' }
+    Assert-CoreRuntimeProvenance $record $Profile $BasePython
+    return $record
+}

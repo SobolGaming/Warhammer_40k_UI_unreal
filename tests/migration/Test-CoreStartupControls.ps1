@@ -225,7 +225,7 @@ try {
         $receipt = $null; $receiptPath = Join-Path $scratch 'inert-receipt.json'
         $shutdown = Join-Path $scratch ('shutdown-' + [guid]::NewGuid().ToString('N'))
         $Endpoint = [uri]'http://127.0.0.1:8765/'; $expectedCommit = 'synthetic'; $expectedBuild = 'synthetic'
-        $CoreVersion = 'synthetic'; $runtimeProfile = [pscustomobject]@{ resourceCount = 0 }
+        $runtimeProfile = [pscustomobject]@{ version = 'synthetic'; resourceCount = 0 }
         $python = 'inert-python.exe'; $clock = [Diagnostics.Stopwatch]::StartNew(); $ReadinessSeconds = 60
         $runRoot = $scratch; $nonce = 'synthetic'; $basePython = 'inert-python.exe'; $stdout = 'inert'; $stderr = 'inert'
         $caught = $null

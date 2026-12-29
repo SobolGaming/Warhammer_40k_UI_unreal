@@ -1,0 +1,63 @@
+{
+  "source": "9a9f6cbcdc15bc5fe3e4f9e21f390ee4ad1f1eab",
+  "criteria": "5e14842189dbf2e09e43c9765a160ef34c95d928",
+  "parent": "81360da331aabbf1915bd5f0fcaa0710d2b7dce3",
+  "coreVersion": "49.6.0",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "platform": "Windows x64, offline checks only",
+  "independentReviews": {
+    "code": {
+      "sha256": "2ccd9d155f7e9fd9e4380658bcc1bb51d2d12e83f345146e9c7cd557f4f85e47",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "c6321843a839ce7db2c4efa8c4797dad0f5d6860718b5543e5f118f412bf2316",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [],
+  "offlineHistory": {
+    "passed": 2024,
+    "logSHA256": "e96b79151bc8c580d281ee260d6f632e022122fa94ca1c771b202556d5b142b3",
+    "runnerBlob": "cccdeb0051f03d72c58a28727f0a5487204406c2",
+    "runnerFrom": "9a9f6cbcdc15bc5fe3e4f9e21f390ee4ad1f1eab",
+    "discoverySecs": 94.254,
+    "orderedIdsSHA256": "aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6",
+    "command": "python -I -B tests/migration/run_history_tests.py --expected 2024"
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "a78b6dd174af9a032c6f01df297d84606d7d5cc09dcb258f9fd2be181e90fdf9"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "3ebe15e54dabd2b935aba7d02c803df5716054beeeeffe7a57989dd6af18416f"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "925fcd8b06c800d75864c9f4e1efa3a6a8162616fa98aa43f113ae4947b55a07"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "4800c9f97f2f24e680129c8a56534218577780a07e1afe7e3f901a801f02df27"
+    }
+  },
+  "offlineLauncher": {
+    "passed": {
+      "Test-CoreRuntimeProfiles": 254,
+      "Test-StartClient": 59,
+      "Test-CoreStartupControls": 46,
+      "Test-CoreDevelopmentCredentials": 12,
+      "Test-CoreStopControls": 13,
+      "Test-ClientPackageGuards": 32,
+      "Test-DelayedSpectator": 41,
+      "test_start_client.py": 31
+    },
+    "reportSHA256": "03ef568fd2e9d1b3aef585af5e8e8b52d43587c6c9caf77d5d3ce395a70cdb77"
+  },
+  "passed": 2628,
+  "scope": "Offline tests and independent source inspection. The launcher and Python totals both include test_start_client, counted once. Installation, server supervision, package, visible checks and parent integration remain open. No Linux run."
+}

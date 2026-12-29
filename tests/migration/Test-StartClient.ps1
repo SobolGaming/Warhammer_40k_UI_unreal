@@ -141,7 +141,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
         Assert-True ($probe.HostCalls -eq 1 -and $probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 1) 'Opt-in Editor lifecycle changed'
     }
 
-    foreach ($version in @('49.4.1', '49.5', '49.5.1')) {
+    foreach ($version in @('49.4.1', '49.5', '49.5.1', '49.6.0')) {
         $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreVersion = $version } @{} $version
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Unsupported player profile reached a helper or client'
     }
@@ -165,9 +165,9 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = '49.3.0' }
     Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/"') 'Explicit default received new arguments'
     Assert-True ($probe.CoreVersion -ceq '49.3.0' -and $probe.StopCalls -eq 1) 'Explicit default was not propagated'
-    foreach ($version in @('46.0.0', '44.5.0', '44.3.33')) {
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.6.0')) {
         $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = $version } @{} 'CoreVersion'
-        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'A retired profile reached a helper or client'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported profile reached a helper or client'
     }
 
     $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = 'Attach'; Endpoint = [uri]'http://127.0.0.1:8765/' }
@@ -212,7 +212,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
         $probe = Invoke-LauncherCase $watch @{ DisposeFails = $true } 'Synthetic client dispose failure'
         Assert-True ($probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator disposal failure stopped Core'
     }
-    foreach ($version in @('46.0.0', '44.5.0', '44.3.33')) {
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.6.0')) {
         $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = $version; DelayedSpectator = $true } @{} 'CoreVersion'
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported spectator profile reached a helper or client'
     }

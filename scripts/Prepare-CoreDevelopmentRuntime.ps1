@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PythonExecutable,
+    [switch]$Standalone496,
     [ValidateSet('49.5.0', '49.4.0', '49.3.0')][string]$CoreVersion = '49.3.0',
     [string]$ReferenceCoreRoot = (Join-Path $PSScriptRoot '../../Warhammer_40k_AI')
 )
@@ -10,7 +11,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This preparation command requires native Windows; use the documented Linux Attach route (UNTESTED).' }
 . (Join-Path $PSScriptRoot 'CoreRuntimeProfile.ps1')
-$runtimeProfile = Get-CoreRuntimeProfile $CoreVersion
+$runtimeProfile = Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $reference = [IO.Path]::GetFullPath($ReferenceCoreRoot)
 $python = [IO.Path]::GetFullPath($PythonExecutable)

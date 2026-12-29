@@ -1,6 +1,8 @@
 # Core development startup
 
-Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p5-scout-finish-495.md) gives the complete build, copy and test commands for the three 49.x profiles. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` at its original 44.3.33 checkout and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
+Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p5-scout-finish-495.md) gives the complete build, copy and test commands for the three 49.x profiles. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` unchanged and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
+
+For a standalone host on [49.6.0](p10-core496-runtime.md), use the dedicated `-Standalone496` preparation and startup instructions without `-CoreVersion`. Do not select that profile in the client or package runner. Keep each existing game on its exact runtime.
 
 ## Choose a route
 
