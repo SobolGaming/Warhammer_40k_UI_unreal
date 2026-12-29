@@ -163,11 +163,28 @@ The [collector](../../tests/migration/profile_core_requests.py) records sequence
 
 The first diagnostic failed the three-second Attach check on a cold catalog. A second attempt failed as the initial projection followed a command. Neither contributes a timing result. The successful collector prepares the catalog before Attach and lets the next handler wait up to a second for the previous record to finish writing. That wait, if any, is in the transport remainder. Production deadlines remain unchanged.
 
+#### Integrated check after the JSON change
+
+On 29 December 2026 UTC, Codex rebuilt the Windows Development Editor at `0bb1b941008fffbde7cb707dd6c49cfecc0d69e5` after integrating PRs #272, #283 and #284. All 12 profiler and analyzer controls passed. The same Editor module ran both real 49.5.0 diagnostics against separate owned hosts. Each closed normally. The table gives seconds and counts from the paired server and client records.
+
+| Route | Requests | Core API | Other server | Transport and scheduling | Client callback excluding overlap | Gaps and remaining time | Test | End to end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening | 7 | 4.386 | 0.014 | 0.043 | 0.075 | 0.021 | 4.539 | 61.809 |
+| DeepFirst | 522 | 405.897 | 1.157 | 2.678 | 8.291 | 0.501 | 418.525 | 455.509 |
+
+The Core API accounted for 96.6% of Opening and 97.0% of DeepFirst. Its thread used 4.359 s and 404.469 s of CPU respectively. The 57 successful commands in DeepFirst took 283.199 s of API time. Its 342 views took 74.792 s, 119 metadata reads took 44.614 s and the two expected deployment refusals took 2.402 s. The analyzer validated both refusals and the exact route counts from this game. The earlier run had 55 successful commands and 504 requests overall. Use the figures to locate costs. Different request counts rule out a direct speed comparison. The short route spent 57.27 seconds outside the 4.54-second test itself.
+
+For this workload, measure the slowest Core commands before optimizing local mouse or callback handling. For short tests, investigate sharing Editor startup across independent cases while still resetting each game and its viewer state. No coverage or required live runs were removed.
+
 #### Timing desktop inputs
 
 Earlier Computer Use runs had fixed waits before taking a new screenshot. The usual values were 350 ms after an ordinary click and 2.05 seconds after Refresh and Ready. After a screenshot, inspect the visible state before the next action. The interval also includes observation, choosing an action and input delivery. It cannot be attributed to a sleep or a Core request alone. The rendered Automation Driver and Inspector experiments used a separate Editor process. Their access to Slate controls does not establish access in a packaged Development game.
 
-On the next authorized packaged check, use the existing Windows installation in `current`. Record input dispatch, explicit sleep, observation time and time between the saved observation and the next action separately. Request the accessibility tree for the game window. If the required controls are visible there, wait for the specific enabled choice or expected waiting state for the correct player. If they are absent, use a fresh screenshot after the action and bounded observations of the expected result. Never use a changed pixel alone as evidence. Do not send another command on a timeout or an ambiguous receipt. Keep this experiment within the approved graphical checks for the affected client candidate. No extra owner test or acceptance waiver is part of the diagnostic.
+On 29 December 2026 UTC, Codex tested [the Windows 49.6.0 player package](evidence/2026-12-29-client496-visible.json) from `current` with Computer Use. Across two fresh games, the 29 recorded inputs included no fixed sleeps before observing the window. Median input dispatch was 131 ms and median state capture was 214 ms across 42 observations. The median time from saving an observation to starting the next recorded action was 2.85 seconds. That interval includes returning the state, inspecting it and selecting a safe action. It cannot be assigned to Core. The sample excludes closing the two windows and the separate roster-only check.
+
+Windows accessibility exposed the title bar and system controls but no in-game choices. The reviewer used fresh captures and checked the expected player, available controls, privacy screen, HTTP status and revision before acting. Some first captures showed a pending update and required a second observation. Never send the command again to get a new observation. The measurements do not give the exact instant when a widget was painted or a paired comparison of total desktop time. Retain state checks with deadlines. Avoid adding fixed pauses after successful interactions.
+
+A second check on [PR #284’s packaged client](evidence/2026-12-29-jsoncost-visible.json) also used no added sleeps. Median input dispatch was 132 ms across 27 actions, median capture was 226 ms across 39 observations and the median from observation to the next action was 2.525 seconds. These are separate samples on the same workstation.
 
 ### Trace the rest of the critical path
 
