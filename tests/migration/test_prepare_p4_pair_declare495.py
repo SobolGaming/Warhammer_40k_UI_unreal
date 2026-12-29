@@ -115,8 +115,8 @@ def build_declaration(viewer, deep):
     return pair.skip.finish(*reply)
 
 
-@lru_cache(maxsize=4)
-def declaration_bytes(viewer, deep):
+@lru_cache(maxsize=8)
+def declaration_bytes(viewer, deep, _fixture):
     # Only the deterministic prefix, before any pool, roll or casualty choice.
     return marshal.dumps(build_declaration(viewer, deep))
 
@@ -124,7 +124,10 @@ def declaration_bytes(viewer, deep):
 def replies(viewer, deep=False):
     # Only decode bytes constructed above in this process. Each caller mutates
     # its own page, with tuples and references inside that page preserved.
-    return marshal.loads(declaration_bytes(viewer, deep))
+    # Coherency scenarios patch the layout. Later shots can temporarily
+    # advance the alias base in the very same fixture namespace.
+    fixture = marshal.dumps((first.BASE, START, END, UNITS))
+    return marshal.loads(declaration_bytes(viewer, deep, fixture))
 
 
 class PairDeclare495(unittest.TestCase):
@@ -164,6 +167,15 @@ class PairDeclare495(unittest.TestCase):
                     page[2]["events"][-1]["payload"].clear()
                     self.assertNotEqual(page, fresh)
                     self.assertEqual(replies(viewer, deep), fresh)
+        original = replies(A)
+        for data, key, value in ((first.BASE, A, first.BASE[A] + 2000),
+                                 (START, TARGET, START[TARGET][::-1])):
+            with self.subTest(input=key), patch.dict(data, {key: value}):
+                changed = replies(A)
+                self.assertNotEqual(changed, original)
+                self.assertEqual(changed, build_declaration(A, False))
+            self.assertEqual(replies(A), original)
+            self.assertEqual(replies(A), build_declaration(A, False))
 
     def test_optional_movement_checkpoint_requires_five_direct_paths_and_no_followup(self):
         saved = deepcopy(self.saved)
