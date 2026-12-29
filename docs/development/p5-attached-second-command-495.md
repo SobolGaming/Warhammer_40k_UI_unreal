@@ -8,21 +8,32 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred.
 
+### Coverage comparison for PR #266
+
+Use the clean integrated source commit for this guide on `codex/p5-attached-second-command-495`, based on `a32848d4a2e5fd407781b1a5fe1564b947fba575`, and Core 49.5.0 at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Record the resolved commit in the PR before execution. This is observation 4 of 5 in the [testing trial](../plans/test-update.md). Slot 7 requires full coverage because the round-specific receipts, missed handoffs and viewer history affect recovery. Both selections include every case below. Defer none. Compare against a single full run and record failures, retries, elapsed time and overlapping work separately. Slot 10 is the next periodic full check.
+
+- Require all 2,019 ordered histories. The preceding 2,009 remain and ten `test_second_command_` methods join the attached suite. The history command below checks the ordered digest and writes a fresh report.
+- Require all 301 offline checks from the eight suites below. Check the complete Unit and Camera sets against Editor discovery. The previous 559 names plus `Warhammer.LiveCore.Unit.Attached495.RoundTwoChoices` give 560 unique names. The SHA-256 of the case-sensitive sorted names joined with LF and no trailing LF is `811717eade6da9c1f89bf8f897daa839f2ca0ee89a8ab5d3199e20d53823958f`. Retain execution order separately.
+- Run all seven named games above, all 16 packaged checks below and both desktop checks. Resolve the two different orders and forms, then confirm A’s unanswered Movement choice. Check both routes, the paid stop and the combined DraughtCommand case.
+- Run the five separate [defender panel checks](defender-panel-pilot.md#reproduce-on-windows-x64) for the shared refusal fixture. Keep them outside the 2,903 total. Check both refusal shapes, stale requests and both viewers. Keep all reports private.
+
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
+The whole Windows x64 Development package has 50 files and 1,027,664,134 bytes. The executable SHA-256 is `9a4bc69596e31cac72d626e2b864d5d2c06286247a0bf413a374fb4614bcf5cb`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p5attachedsecondcommand495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
-$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$build = 'bca5f756b21b76bcd3d44c99cff08a36ec16505a'
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine '9a4bc69596e31cac72d626e2b864d5d2c06286247a0bf413a374fb4614bcf5cb') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -109,13 +120,18 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp,Source/WarhammerClient/Private/WarhammerClientGameMode.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -ne 560 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+[string[]]$taskNames = $taskUnitResult.tests.fullTestPath
+[Array]::Sort($taskNames, [StringComparer]::Ordinal)
+$taskBytes = [Text.Encoding]::UTF8.GetBytes(($taskNames -join "`n"))
+$taskDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($taskBytes))
+if ($taskDigest -ine '811717eade6da9c1f89bf8f897daa839f2ca0ee89a8ab5d3199e20d53823958f') { throw 'Unexpected native test identity digest.' }
+if ($taskExpected.Count -ne 560 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath -CaseSensitive)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P5-ATTACHED-SECOND-COMMAND495 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```
 
-Run the [host and launcher controls](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
+Use the [Core host check](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Run only its second PowerShell block in a separate terminal and confirm the host stops. Skip its first block. This guide includes the optimized history suite and all offline launcher checks below. Run each suite once. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -167,10 +183,28 @@ Run the [offline history tests](history-discovery.md) from a clean checkout at t
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-python -I -B tests/migration/run_history_tests.py --expected 2019
+$historyReport = Join-Path (Get-Location).Path ('.local/history-' + [guid]::NewGuid().ToString('N') + '.json')
+python -I -B tests/migration/run_history_tests.py --expected 2019 --expected-sha256 e976a439ae96a158e145efcf931eb0d4733561cda5b5059b088e74bbbd2a4dcf --report $historyReport
 if ($LASTEXITCODE) { throw 'Check the offline tests.' }
 & ./.local/core-49.5.0/Scripts/python.exe -I -B -S ./tests/migration/prepare_attached495.py
 if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
+```
+
+## Check the launchers offline
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. The history command above runs the fixture checks once. The following commands cover the launchers without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
+}
 ```
 
 ## Dedicated setup tests
@@ -342,6 +376,8 @@ try {
     }
 }
 ```
+
+[Automated checks](../plans/evidence/2026-12-29-p5attachedsecondcommand495-native.json) and [P5-ATTACHED-SECOND-COMMAND495-V1 and V2](../plans/evidence/2026-12-29-p5attachedsecondcommand495-visible.json) passed. Reproduction is optional.
 
 ## Open the two test games
 

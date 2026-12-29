@@ -10,6 +10,8 @@ Use the clean integrated player guide branch in the primary checkout after the p
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (4) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. Defer `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495` and the three [attached controls](../development/p5-attached-second-command-495.md#dedicated-setup-tests) to slot 10. Those controls are `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495` and `AttachedShadowLordUseShooter495`. On a full trigger, run all five on this candidate in addition to the four required tests. Use the linked Editor commands on the same integrated source.
 
+The four additional [activation orders](../development/p4-pair-order-495.md#dedicated-setup-tests) in #267 diverge after the shared setup. They fall outside this prompt-only change. Include them if Movement changes or the affected paths are unclear.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
