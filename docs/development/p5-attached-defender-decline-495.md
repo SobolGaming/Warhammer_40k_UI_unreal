@@ -19,19 +19,21 @@ Use the clean integrated source commit for this guide on `codex/p5-attached-defe
 
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
+The whole Windows x64 Development package has 50 files and 1,027,135,750 bytes. The executable SHA-256 is `4479ebd1aa718bd294f19876e121a1bf392ee3d7ef56d35fddefe46fa1db7a2a`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p5attacheddefenderdecline495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
-$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$build = '4ffd301021f75d1270b16c9cddbdda09363e55ed'
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine '4479ebd1aa718bd294f19876e121a1bf392ee3d7ef56d35fddefe46fa1db7a2a') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -124,7 +126,7 @@ if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.erro
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```
 
-Run the [host and launcher controls](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
+Use the [Core host check](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Run only its second PowerShell block in a separate terminal and confirm the host stops. Skip its first block. This guide includes the optimized history suite and all offline launcher checks below. Run each suite once. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -180,6 +182,23 @@ python -I -B tests/migration/run_history_tests.py --expected 2001
 if ($LASTEXITCODE) { throw 'Check the offline tests.' }
 & ./.local/core-49.5.0/Scripts/python.exe -I -B -S ./tests/migration/prepare_attached495.py
 if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
+```
+
+## Check the launchers offline
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. The history command above runs the fixture checks once. The following commands cover the launchers without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
+}
 ```
 
 ## Dedicated setup tests
