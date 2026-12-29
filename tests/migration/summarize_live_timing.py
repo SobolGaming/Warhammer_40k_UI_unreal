@@ -1,6 +1,6 @@
 """Read a single private Editor diagnostic and emit only aggregate timings."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 import json
@@ -17,6 +17,9 @@ METHOD = dict(catalog="GET", create="POST", command="POST", view="GET", metadata
 HOST_FIELDS = {"seq", "method", "kind", "status", "start_ns", "elapsed_ns", "api_ns", "cpu_ns"}
 SEND = re.compile(r"send ([0-9]+) ([0-9]+) ([a-z]+)")
 REPLY = re.compile(r"reply ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]{3})")
+GAME_RESULT = re.compile(
+    r"P5-RETURN-HOLD495 order=deep-first .* player-posts=(?P<command>[1-9][0-9]*) "
+    r"handoffs=(?P<metadata>[1-9][0-9]*) projection-reads=(?P<view>[1-9][0-9]*)")
 SECOND = 1_000_000_000
 
 
@@ -52,7 +55,15 @@ def test_result(report):
     total, duration = report["totalDuration"], test["duration"]
     require(positive(total) and positive(duration))
     require(abs(total - duration) <= 0.001)
-    return name, duration
+    return name, duration, test.get("entries", ())
+
+
+def validate_game_counts(entries, kinds):
+    events = (entry["event"] for entry in entries)
+    message, = (event["message"] for event in events
+                if event["type"] == "Info" and re.match(r"P5-RETURN-HOLD495\b", event["message"]))
+    match = GAME_RESULT.fullmatch(message)
+    require(match and Counter(kinds) == {kind: int(count) for kind, count in match.groupdict().items()})
 
 
 def host_rows(lines):
@@ -87,11 +98,18 @@ class Request:
 
 def client_rows(lines):
     sends, requests = [], []
+    replays = set()
     for line in lines:
-        _, marker, payload = line.partition("WHLiveTime ")
+        prefix, marker, payload = line.partition("WHLiveTime ")
         if not marker:
             continue
         payload = payload.rstrip()
+        # The automation controller echoes earlier Display messages into the same log.
+        if re.search(r"\bLogAutomationController: LogTemp: $", prefix):
+            require(payload in replays)
+            continue
+        require(re.search(r"\bLogTemp: Display: $", prefix))
+        replays.add(payload + " [log]")
         if match := SEND.fullmatch(payload):
             seq, sent, kind = match.groups()
             sent = int(sent) * 1000
@@ -136,15 +154,16 @@ def server_times(row):
 def summarize(run):
     capture = json.loads((run / "capture.json").read_bytes(), object_pairs_hook=unique)
     report = json.loads((run / "report/index.json").read_bytes(), object_pairs_hook=unique)
-    name, duration = test_result(report)
+    name, duration, entries = test_result(report)
     require(capture["status"] == "CAPTURED" and capture["test"] == name
             and capture["gamePassed"] is True and capture["hostStopped"] is True)
     require(re.fullmatch("[a-f0-9]{40}", capture["source"]) and re.fullmatch("[a-fA-F0-9]{64}", capture["editorModule"]))
     start, finish = (datetime.fromisoformat(capture[key]) for key in ("startedUtc", "finishedUtc"))
     require(start.tzinfo and finish.tzinfo)
     ready, editor = capture["hostReadySeconds"], capture["editorSeconds"]
+    elapsed = (finish - start).total_seconds()
     require(positive(ready) and positive(editor) and duration <= editor + 0.001
-            and ready + editor <= (finish - start).total_seconds() + 0.001)
+            and ready + editor <= elapsed + 0.001)
     with (run / "host.jsonl").open(encoding="utf-8") as source:
         host = host_rows(source)
     require(host and start.timestamp() <= host[0]["start_ns"] / SECOND
@@ -152,10 +171,13 @@ def summarize(run):
     with (run / "editor.log").open(encoding="utf-8-sig", errors="replace") as source:
         client = client_rows(source)
     return dict(source=capture["source"], editor_module=capture["editorModule"], editor_seconds=editor,
-                host_ready_seconds=ready, **analyze(name, duration, client, host))
+                host_ready_seconds=ready, elapsed_seconds=elapsed,
+                editor_outside_test_seconds=max(0, editor - duration),
+                other_harness_seconds=max(0, elapsed - editor - ready),
+                **analyze(name, duration, client, host, entries))
 
 
-def analyze(name, duration, client, host):
+def analyze(name, duration, client, host, entries=()):
     bootstrap = []
     if len(host) == len(client) + 1:
         require(host[0]["kind"] == "catalog")
@@ -167,14 +189,25 @@ def analyze(name, duration, client, host):
     if name == OPENING:
         require(kinds == opening + ["command", "view", "view"] and all(r.status != 422 for r in client))
     else:
-        require("metadata" in kinds and kinds[-1] == "view" and sum(r.status == 422 for r in client) == 2)
+        # StartObserving starts after the administrator's create/start and initial view.
+        validate_game_counts(entries, kinds[len(opening):])
+        require(kinds[-1] == "view" and sum(r.status == 422 for r in client) == 2)
 
     groups = defaultdict(list)
     samples, gaps = [], []
+    # Keep the feasible range of the first matched host start in client time.
+    # Allow 0.5 ms per sample for timestamp jitter and 100 ppm relative drift
+    # between sends. A clock step outside those limits invalidates the capture.
+    earliest, latest = -math.inf, math.inf
     for i, (request, row) in enumerate(zip(client, host, strict=True)):
         require((request.kind, request.status) == (row["kind"], row["status"]))
         trip = request.received - request.sent
         require(trip >= row["elapsed_ns"])
+        drift = (request.sent - client[i - 1].sent) // 10_000 if i else 0
+        relative = row["start_ns"] - host[0]["start_ns"]
+        earliest = max(earliest - drift, request.sent - relative - 500_000)
+        latest = min(latest + drift, request.received - relative - row["elapsed_ns"] + 500_000)
+        require(earliest <= latest)
         overlap = 0
         if i + 1 < len(client):
             gap = client[i + 1].sent - request.end
@@ -192,6 +225,7 @@ def analyze(name, duration, client, host):
                 all_requests=statistics(samples), operations={key: statistics(rows) for key, rows in groups.items()},
                 inter_request_gaps=dict(count=len(gaps), seconds=seconds(gaps)),
                 limits="Matched by serial order, operation and status across separate clocks. "
+                       "Handler intervals must fit trips within 0.5 ms per sample and 100 ppm relative drift. "
                        "Round trip includes server and a residual covering transport, scheduling and instrumentation. "
                        "API includes work beyond game rules. Thread CPU is separate and may be coarse or unavailable. "
                        "Apply excludes callback tails overlapping the next trip. Gaps include zero for chained sends. "

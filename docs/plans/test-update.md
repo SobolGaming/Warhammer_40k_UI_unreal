@@ -31,7 +31,7 @@ The first observation is retrospective. It lacks an independent inventory and co
 
 Across the five observations the plan required 41 live games. The four prospective comparisons checked 34 live results, ordered Python IDs, Editor discovery and observed reports. The final comparison rejected omitted, renamed, extra, duplicate, warning and failed entries, including simulated failures of the combined command, stale submission and wrong-viewer guards. The actual negative cases still exercised the client. The initial #267 source needed a model-order correction. Only the repaired run appears above.
 
-**Keep the measured improvements.** Reuse immutable test inputs and the faster discovery runner. Use the five panel tests for fast feedback on the affected control. Use Automation Driver for related routed-input changes and Slate Inspector for diagnosis. None of these replaces real Core or package verification. For a future timing experiment, first isolate repeated desktop preparation on an unchanged route, then compare request and processing time on the longest live path. Revisit additional rotation only when a genuinely eligible change has a protected fast counterpart and independently verified coverage. No change to acceptance or owner testing is required.
+**Keep the measured improvements.** Reuse immutable test inputs and the faster discovery runner. Use the five panel tests for fast feedback on the affected control. Use Automation Driver for related routed-input changes and Slate Inspector for diagnosis. None of these replaces real Core or package verification. Use the [paired timing results](#core-and-client-time-on-the-same-requests) to prioritize Core command processing and investigate desktop overhead separately. Revisit additional rotation only when a genuinely eligible change has a protected fast counterpart and independently verified coverage. No change to acceptance or owner testing is required.
 
 ## Original recommendation
 
@@ -55,7 +55,7 @@ Four consecutive final candidates on this workstation used the 49.5.0 gameplay p
 
 For reproduction, verify the private report hashes in the linked indexes. Use the build wrapper, Python discovery plus execution ending at verifier completion, Unit process start to exit, and the five packaged reports including the outer Attach lifetime. Count each game from its own host creation through shutdown. Merge overlapping UTC intervals before summing. The 301 launcher checks lack a separate start time. Preserve gaps separately. Keep logs and player data local.
 
-**Core latency is still unknown.** Live time includes preparing the game, starting Unreal, issuing commands, reading both views, parsing, validating and shutting down. The seven hosts took a median 6.8 minutes beyond the reported Unreal test bodies. About 1.5 minutes of that was host startup. Desktop timing includes input, observation and screenshots. Optimizing the Python histories alone may save little elapsed time when the build and Editor process finish later.
+**The original sample did not isolate Core latency.** See [the paired measurements](#core-and-client-time-on-the-same-requests). Live time includes preparing the game, starting Unreal, issuing commands, reading both views, parsing, validating and shutting down. The seven hosts took a median 6.8 minutes beyond the reported Unreal test bodies. About 1.5 minutes of that was host startup. Desktop timing includes input, observation and screenshots. Optimizing the Python histories alone may save little elapsed time when the build and Editor process finish later.
 
 ### Measure the next run
 
@@ -114,6 +114,58 @@ foreach ($case in $cases) {
 ```
 
 Review self time, inclusive time, call counts and callers separately. Profile discovery in its own pass using the optimized runner and the candidate’s expected count. Compare repeated imports, compilation, data construction and teardown against execution. When allocations look expensive, do a separate [tracemalloc](https://docs.python.org/3.12/library/tracemalloc.html) run. Compare snapshots before setup, after the action and after cleanup. Record peak memory and retained allocations. Snapshot differences alone miss short-lived churn.
+
+### Core and client time on the same requests
+
+On 2026-12-29 UTC the Windows x64 development Editor ran two separate diagnostics against fresh local Core 49.5.0 processes. The [instrumented source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/400d861c4c2f3037ae811f00df83503f4436fb3b) used the real HTTP handler and adapter. The reference checkout was unchanged. Each column is one successful observation. These are headless test timings. Do not extrapolate them to a packaged desktop game, another Core version, or total PR time.
+
+| Elapsed time in seconds | Opening, 7 requests | DeepFirst, 504 requests |
+| --- | ---: | ---: |
+| Core API | 4.315 | 372.095 |
+| Other server HTTP work | 0.014 | 1.064 |
+| Transport, scheduling and instrumentation | 0.038 | 2.562 |
+| Unreal reply handling, exclusive | 0.058 | 8.391 |
+| Between requests | 0.002 | 0.395 |
+| Test body outside the request window | 0.017 | 0.017 |
+| **Test body** | **4.444** | **384.525** |
+| Host initialization | 10.969 | 11.066 |
+| Editor outside the test body | 19.711 | 19.226 |
+| Other coordination, health check and teardown | 1.318 | 5.884 |
+| **End to end** | **36.442** | **420.701** |
+
+The first five elapsed categories plus the time outside the request window partition the test body. The API includes validation, rules, building responses and other adapter work. Its thread CPU time is a separate cross-check and can be coarse on Windows. Other server work includes decoding, encoding and writing HTTP responses. The transport remainder includes client dispatch, loopback, scheduling and instrumentation. Unreal reply handling measures the game-thread reply handler including parse and apply. It excludes any tail after the next send. Time between requests can include local work and test orchestration. Headless measurements exclude widget paint and desktop observation.
+
+Core processing accounted for **97.1%** of the opening test body and **96.8%** of DeepFirst. Measured API thread CPU was 4.297 and 370.813 seconds respectively. Two successful commands took 3.323 seconds in Core during opening. In the longer game the 55 successful commands consumed 256.074 seconds, the two expected deployment rejections 2.294, the 330 view reads 68.164 and the 115 metadata reads 44.689. The opening catalog and creation accounted for the remaining 0.874 seconds. Of the 8.391 seconds of exclusive Unreal reply work, 8.348 went to views.
+
+For successful commands on this route the median API duration rose from 1.779 seconds for the first ten to 6.766 seconds for the last ten. The most expensive took 13.141 seconds. The first and last ten views had medians of 0.037 and 0.308 seconds, and metadata reads rose from 0.066 to 0.551 seconds. These are different game states and operations. This is a reason to investigate repeated work as games progress. It does not identify the cause.
+
+**What to try next.** First compare early and late command processing on the same Core version and separate simulation from history, validation and response construction. A 20% reduction in successful command processing would save about 51 seconds in this run. An equal percentage improvement in all Unreal reply handling would save about 1.7 seconds. These are estimates with no change in traffic. For isolated opening tests most of the end-to-end cost was startup and teardown. Use a separate diagnostic if deeper attribution inside Core is needed. Keep authorizations, player-specific views, real commands, fresh sessions and acceptance checks intact. Measure a change on the same route before claiming savings.
+
+#### Reproduce the measurements
+
+Use PowerShell 7 from a clean Windows checkout, a matching built Development Editor for UE 5.8, and the prepared Core 49.5.0 environment and source. Leave port 19159 on loopback free. Close the client and other Editors. Run each route separately. For a separate worktree pass the prepared client checkout as `-RuntimeCheckout` to the measurement script. The game and probes use the installed Core. The usual Attach check reads the catalog after cold catalog initialization. Initialization is included in host startup and the health request is counted separately. No live game starts until the probe succeeds.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+python -I -B tests/migration/test_profile_core_requests.py
+if ($LASTEXITCODE) { throw 'Check the server profiler tests.' }
+python -I -B tests/migration/test_summarize_live_timing.py
+if ($LASTEXITCODE) { throw 'Check timing analysis tests.' }
+foreach ($route in 'Opening','DeepFirst') {
+    $capture = & ./tests/migration/Measure-LiveTurnaround.ps1 -Route $route
+    if ($capture.status -cne 'CAPTURED') { throw 'Preserve the failed measurement.' }
+    python -I -B tests/migration/summarize_live_timing.py --run $capture.run
+    if ($LASTEXITCODE) { throw 'Incomplete or inconsistent measurement.' }
+}
+```
+
+The [collector](../../tests/migration/profile_core_requests.py) records sequence number, route class, status, start and durations. The [analyzer](../../tests/migration/summarize_live_timing.py) checks process exit, successful test identity, serial order, counts and status across both streams. It allows a clock offset with 0.5 ms timestamp tolerance and 100 ppm drift. A completed DeepFirst report must agree with the command, metadata and projection counts after opening. Do not publish raw Editor logs or reports. Keep the data under the ignored `.local/development` directory.
+
+The first diagnostic failed the three-second Attach check on a cold catalog. A second attempt failed as the initial projection followed a command. Neither contributes a timing result. The successful collector prepares the catalog before Attach and lets the next handler wait up to a second for the previous record to finish writing. That wait, if any, is in the transport remainder. Production deadlines remain unchanged.
+
+#### Timing desktop inputs
+
+Earlier Computer Use runs had fixed waits before taking a new screenshot. The usual values were 350 ms after an ordinary click and 2.05 seconds after Refresh and Ready. After a screenshot, inspect the visible state before the next action. The interval also includes observation, choosing an action and input delivery. It cannot be attributed to a sleep or a Core request alone. The rendered Automation Driver and Inspector experiments used a separate Editor process. Their access to Slate controls does not establish access in a packaged Development game.
 
 ### Trace the rest of the critical path
 
