@@ -33,6 +33,8 @@ Eighteen existing contract hashes changed. All prior example-to-schema bindings 
 
 Both example inputs now offer `a-grievous-blow`, `assassination` and `bring-it-down` for Fixed. The [session-create.json](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/session-create.json) SHA-256 is `876a4687d1254f673836d997bde241003d21a67d948f042128f0d082d14dea6c`. The distinct [create-session.json](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/create-session.json) digest is `6a11fa3848eaa64e0364eecacc93f9a2f0a1e531e81bfb3b4a55d07912a10a9c`. Preserve 49.5.0 fixture bytes. Do not globally rename mission keys or offer Cleanse as Fixed on 49.6.0. Retain the [earlier HTTP 409](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) on its own pin.
 
+On 49.5.0 the paid Draught of Terror control stops before submitting Normal Shooting. [Core #902](https://github.com/SobolGaming/Warhammer_40k_AI/issues/902) closed upstream. Confirm the issued action and both player histories on the newer gameplay profile before extending the client.
+
 ### New and changed requests
 
 - [Exploding Horrors](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md) uses `submit_fight_model_sacrifice` before attacks. Decline with a null target and an empty list. Otherwise require one offered enemy and ordered distinct eligible models. Submit the acting viewer’s proposal request ID and `fight_model_sacrifice`. Core rolls, resolves casualties and interrupts for any allocation or prevention. Preserve the order through these interruptions. The examples alone give no gameplay evidence.
@@ -51,7 +53,7 @@ Use an ordinary reference checkout containing the exact object. This example kee
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ref = Join-Path (Get-Location).Path '.local/development/reference-275cd2f'
@@ -78,7 +80,7 @@ From the repository root run each of the following. Inspect every PASS result. T
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 foreach ($test in 'CoreRuntimeProfiles','StartClient','CoreStartupControls','CoreDevelopmentCredentials','CoreStopControls','ClientPackageGuards','DelayedSpectator') {
@@ -102,7 +104,7 @@ Use a separate terminal for the following check. Managed verifies the installed 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $server = $null
@@ -127,23 +129,19 @@ try {
 
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify the installation again before each launch.
+The whole Windows x64 Development package has 50 files and 1,027,896,070 bytes. The executable SHA-256 is `2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28`. From a fresh PowerShell 7 terminal use the command below. Follow [the default game check](#default-game-check) after startup. Use the default 49.3.0 runtime.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
-$changes = git status --porcelain
-if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\core496-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
-$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$build = '806b6c8f34259dff245ad60e9b48e67917728806'
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine '2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Managed -Port 19159 -ClientExecutable $checked.clientExecutable
 ```
 
@@ -156,7 +154,7 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
@@ -174,7 +172,7 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
@@ -233,7 +231,7 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
@@ -253,7 +251,7 @@ After the standalone 49.6.0 check, close that shell. For packaged Attach use the
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
@@ -270,7 +268,7 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
@@ -293,7 +291,7 @@ In terminal 1 start the 49.5.0 server for Attach only. Leave the terminal open u
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
-if ($LASTEXITCODE -or !(Select-String -LiteralPath './scripts/CoreRuntimeProfile.ps1' -SimpleMatch '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -Quiet)) { throw 'Stage the 49.6.0 standalone host candidate first.' }
+if ($LASTEXITCODE -or $candidate -cne '806b6c8f34259dff245ad60e9b48e67917728806') { throw 'Use clean player-independent host source 806b6c8f34259dff245ad60e9b48e67917728806 in the primary checkout.' }
 $changes = git status --porcelain
 if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 $ErrorActionPreference = 'Stop'
