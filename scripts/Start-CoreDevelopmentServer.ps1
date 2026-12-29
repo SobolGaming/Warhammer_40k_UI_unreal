@@ -4,8 +4,7 @@ param(
     [ValidateSet('Managed', 'Attach')][string]$Mode = 'Managed',
     [ValidateRange(1024, 65535)][int]$Port = 8765,
     [uri]$Endpoint,
-    [switch]$Standalone496,
-    [ValidateSet('49.5.0', '49.4.0', '49.3.0')][string]$CoreVersion = '49.3.0',
+    [ValidateSet('49.6.0', '49.5.0', '49.4.0')][ValidatePattern('\A[0-9.]+\z')][string]$CoreVersion = '49.4.0',
     [string]$CoreRoot,
     [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
     [switch]$DelayedSpectator
@@ -17,7 +16,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $hostRoot = Join-Path $repo '.local/development/core-host'
 . (Join-Path $PSScriptRoot 'CoreRuntimeProfile.ps1')
-$runtimeProfile = Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters
+$runtimeProfile = Get-CoreRuntimeProfile $CoreVersion
 $expectedCommit = $runtimeProfile.commit
 $expectedBuild = $runtimeProfile.build
 if (!$CoreRoot) { $CoreRoot = $runtimeProfile.sourceRoot }
@@ -211,7 +210,7 @@ function Test-Catalog([uri]$Base, [double]$TimeoutSeconds, [switch]$DelayedSpect
 
 $Endpoint = Resolve-CoreEndpoint $Endpoint $Mode $Port
 if ($DelayedSpectator) {
-    if ($Mode -ne 'Attach' -or $runtimeProfile.version -cnotin @('49.3.0', '49.4.0')) { throw 'Delayed spectator requires Attach and Core 49.3.0 or 49.4.0.' }
+    if ($Mode -ne 'Attach' -or $runtimeProfile.version -cne '49.4.0') { throw 'Delayed spectator requires Attach and Core 49.4.0.' }
     foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
         if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Use Start-Client.ps1 -DelayedSpectator to isolate the spectator environment.' }
     }

@@ -8,29 +8,25 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $repo 'scripts/CoreRuntimeProfile.ps1')
 function Assert-True([bool]$Condition, [string]$Message) { if (!$Condition) { throw $Message } }
 $current = Get-CoreRuntimeProfile
-$hostOnly = Get-CoreDevelopmentHostProfile $current.version @{ Standalone496=$true }
-Assert-True ($hostOnly.version -ceq '49.6.0' -and $hostOnly.commit -ceq '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -and
-    $hostOnly.resourceCount -eq 3617 -and $hostOnly.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd') 'Standalone Core 49.6 profile changed'
+$preview = Get-CoreRuntimeProfile '49.6.0'
+Assert-True ($preview.version -ceq '49.6.0' -and $preview.commit -ceq '275cd2ffc4c140373a54a3c5062a9801fdf471a0' -and
+    $preview.resourceCount -eq 3617 -and $preview.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd') 'Core 49.6 player preview profile changed'
 $setup = Get-CoreRuntimeProfile '49.5.0'
 Assert-True ($setup.version -ceq '49.5.0' -and $setup.commit -ceq '5429e04139c7378ed6e5e95ee0ec537a90f53a95' -and $setup.resourceCount -eq 3549 -and
     $setup.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326') 'Player setup profile changed'
-$candidate = Get-CoreRuntimeProfile '49.4.0'
-Assert-True ($candidate.version -ceq '49.4.0' -and $candidate.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $candidate.resourceCount -eq 3512 -and
-    $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Opt-in Core profile changed'
-Assert-True ($current.version -ceq '49.3.0' -and $current.commit -ceq 'c343c5b43614dfe6b2c42a50818c38dbdf8d98d1' -and $current.resourceCount -eq 3480 -and
-    $current.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f') 'Selected adoption profile changed without updating its contract controls'
-$profiles = @($setup, $candidate, $current)
+Assert-True ($current.version -ceq '49.4.0' -and $current.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $current.resourceCount -eq 3512 -and
+    $current.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Default Core profile changed'
+$profiles = @($preview, $setup, $current)
 $profileVersions = (Get-Command Get-CoreRuntimeProfile).Parameters['Version'].Attributes |
     Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] }
 Assert-True (($profileVersions.ValidValues -join ',') -ceq ($profiles.version -join ',')) 'Unexpected Core profile choices'
-$retired = @('46.0.0', '44.5.0', '44.3.33')
-foreach ($version in ($retired + $hostOnly.version)) {
+$unsupported = @('49.3.0', '46.0.0', '44.5.0', '44.3.33', '49.6', '49.6.1', ('49.4.0' + [char]0), ('49.6.0' + [char]0xAD))
+foreach ($version in $unsupported) {
     $rejected = $false
     try { Get-CoreRuntimeProfile $version | Out-Null }
     catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'Version' }
     Assert-True $rejected "Unsupported CoreVersion $version resolved to a runtime"
 }
-$profiles += $hostOnly
 foreach ($property in @('sourceRoot', 'runtimeRoot', 'build', 'commit')) {
     Assert-True (@($profiles | ForEach-Object { $_.$property } | Sort-Object -Unique).Count -eq $profiles.Count) ('Core profiles must not share ' + $property)
 }
@@ -39,37 +35,37 @@ foreach ($profile in $profiles) {
         $profile.runtimeRoot -ieq (Join-Path $repo ('.local/core-' + $profile.version)) -and
         $profile.provenanceLeaf -ceq '.development-provenance.json') 'Active profiles must use separate local source/runtime/provenance'
 }
-$cases = $profiles.Count + $retired.Count + 3
+$cases = $profiles.Count + $unsupported.Count + 2
 # Read fresh production parameter declarations, never run their top-level launch logic.
 foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prepare-CoreDevelopmentRuntime.ps1', 'Test-ClientPackage.ps1')) {
     $parameterTokens = $null; $parameterErrors = $null
     $parameterAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo ('scripts/' + $leaf)), [ref]$parameterTokens, [ref]$parameterErrors)
     Assert-True ($parameterErrors.Count -eq 0) ('Profile consumer failed to parse: ' + $leaf)
     $parameters = @($parameterAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -ceq 'CoreVersion' })
-    Assert-True ($parameters.Count -eq 1 -and $parameters[0].DefaultValue.SafeGetValue() -ceq '49.3.0') ('Profile consumer must explicitly default to 49.3: ' + $leaf)
+    Assert-True ($parameters.Count -eq 1 -and $parameters[0].DefaultValue.SafeGetValue() -ceq $current.version) ('Profile consumer must explicitly default to 49.4: ' + $leaf)
     $validation = @($parameters[0].Attributes | Where-Object { $_.TypeName.Name -ceq 'ValidateSet' })
     $allowed = @($validation.PositionalArguments | ForEach-Object { $_.SafeGetValue() })
-    $expectedVersions = @('49.5.0', '49.4.0', '49.3.0')
+    $expectedVersions = $profiles.version
     Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Unexpected Core version choices in ' + $leaf)
     $hostScript = $leaf -in @('Prepare-CoreDevelopmentRuntime.ps1', 'Start-CoreDevelopmentServer.ps1')
     $standalone = @($parameterAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -ceq 'Standalone496' })
-    Assert-True ($standalone.Count -eq [int]$hostScript) "Unexpected standalone host switch in $leaf"
-    if ($hostScript -or $leaf -ceq 'Test-ClientPackage.ps1') {
-        # Exercise actual parameter binding without running an installer or executable.
-        $bind = [scriptblock]::Create($parameterAst.ParamBlock.Extent.Text + [Environment]::NewLine + '$CoreVersion')
-        $arguments = if ($leaf -ceq 'Test-ClientPackage.ps1') {
-            @{ClientExecutable='unused.exe'}
-        } elseif ($leaf -ceq 'Prepare-CoreDevelopmentRuntime.ps1') {
-            @{PythonExecutable='unused.exe'; ReferenceCoreRoot='unused'}
-        } else { @{} }
-        Assert-True ((& $bind @arguments) -ceq $current.version) "Unexpected default binding in $leaf"
-        foreach ($version in ($retired + $hostOnly.version)) {
-            $rejected = $false
-            try { & $bind @arguments -CoreVersion $version | Out-Null }
-            catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'CoreVersion' }
-            Assert-True $rejected "Unsupported CoreVersion $version accepted by $leaf"
-            $cases++
-        }
+    Assert-True ($standalone.Count -eq 0) "Unexpected standalone host switch in $leaf"
+    # The param extent excludes CmdletBinding. Retain it so unknown switches cannot pass as positional arguments.
+    $parametersText = $parameterAst.ParamBlock.Attributes[0].Extent.Text + [Environment]::NewLine +
+        $parameterAst.ParamBlock.Extent.Text + [Environment]::NewLine
+    $bind = [scriptblock]::Create($parametersText + '$CoreVersion')
+    $arguments = if ($leaf -ceq 'Test-ClientPackage.ps1') {
+        @{ClientExecutable='unused.exe'}
+    } elseif ($leaf -ceq 'Prepare-CoreDevelopmentRuntime.ps1') {
+        @{PythonExecutable='unused.exe'; ReferenceCoreRoot='unused'}
+    } else { @{} }
+    Assert-True ((& $bind @arguments) -ceq $current.version) "Unexpected default binding in $leaf"
+    foreach ($version in $unsupported) {
+        $rejected = $false
+        try { & $bind @arguments -CoreVersion $version | Out-Null }
+        catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'CoreVersion' }
+        Assert-True $rejected "Unsupported CoreVersion $version accepted by $leaf"
+        $cases++
     }
     if ($leaf -ceq 'Test-ClientPackage.ps1') {
         # Evaluate only the package runner's argument list, with inert log and report paths.
@@ -84,12 +80,7 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
             foreach ($CoreVersion in $expectedVersions) {
                 $arguments = @(& $packageArguments)
                 $flags = @($arguments | Where-Object { $_ -like '-WarhammerCoreVersion*' })
-                $expectedFlag = switch ($CoreVersion) {
-                    '49.5.0' { '-WarhammerCoreVersion=49.5.0' }
-                    '49.4.0' { '-WarhammerCoreVersion=49.4.0' }
-                    default { '' }
-                }
-                Assert-True (($flags -join ',') -ceq $expectedFlag) ("Unexpected $Mode package profile for $CoreVersion")
+                Assert-True ($flags.Count -eq 1 -and $flags[0] -ceq "-WarhammerCoreVersion=$CoreVersion") ("Unexpected $Mode package profile for $CoreVersion")
                 Assert-True ($arguments -ccontains '-NullRHI' -and $arguments -ccontains '-RenderOffScreen' -and
                     $arguments -ccontains ('-ExecCmds=Automation RunTests ' + $selector)) 'Package automation arguments changed'
                 $cases++
@@ -98,24 +89,23 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     }
     if ($hostScript) {
         $bindings = @($parameterAst.FindAll({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$runtimeProfile' }, $true))
-        Assert-True ($bindings.Count -eq 1 -and $bindings[0].Right.Extent.Text -ceq 'Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters') ('Profile consumer must bind the requested profile: ' + $leaf)
-        # The validated input cannot be reassigned to an out-of-window host version.
+        Assert-True ($bindings.Count -eq 1 -and $bindings[0].Right.Extent.Text -ceq 'Get-CoreRuntimeProfile $CoreVersion') ('Profile consumer must bind the requested profile: ' + $leaf)
         # All consumers after selection must read the resolved profile instead.
         $inputUses = @($parameterAst.FindAll({ param($node)
             $node -is [Management.Automation.Language.VariableExpressionAst] -and $node.VariablePath.UserPath -ieq 'CoreVersion' -and
                 $node.Extent.StartOffset -ge $bindings[0].Extent.EndOffset
         }, $true))
         Assert-True ($inputUses.Count -eq 0) "Unexpected reuse of the CoreVersion parameter in $leaf"
-        $select = [scriptblock]::Create($parameterAst.ParamBlock.Extent.Text + [Environment]::NewLine + $bindings[0].Right.Extent.Text)
+        $select = [scriptblock]::Create($parametersText + $bindings[0].Right.Extent.Text)
         foreach ($profile in $profiles) {
-            $selection = if ($profile.version -ceq $hostOnly.version) { @{ Standalone496=$true } } else { @{ CoreVersion=$profile.version } }
-            Assert-True ((& $select @arguments @selection).commit -ceq $profile.commit) "Wrong $leaf selection for $($profile.version)"
+            Assert-True ((& $select @arguments -CoreVersion $profile.version).commit -ceq $profile.commit) "Wrong $leaf selection for $($profile.version)"
             $cases++
         }
-        foreach ($invalid in @(@{Standalone496=$true; CoreVersion='49.3.0'}, @{Standalone496=$false})) {
-            $failure = $null
-            try { $null = & $select @arguments @invalid } catch { $failure = $_ }
-            Assert-True ($failure -and $failure.Exception.Message -like 'Select the standalone*') "Expected rejection of ambiguous host options in $leaf"
+        foreach ($switchValue in @($true, $false)) {
+            $rejected = $false
+            try { $null = & $select @arguments -Standalone496:$switchValue }
+            catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'Standalone496' }
+            Assert-True $rejected "Retired standalone host option accepted by $leaf"
             $cases++
         }
     }
@@ -159,7 +149,7 @@ foreach ($runtimeProfile in $profiles) {
         Assert-True ($failure -and $failure.Exception.Message -ceq 'Expected a Core provenance object.') "Expected a JSON object for $CoreVersion"
         $cases++
     }
-    $otherVersion = if ($CoreVersion -ceq $hostOnly.version) { $setup.version } else { $hostOnly.version }
+    $otherVersion = if ($CoreVersion -ceq $preview.version) { $setup.version } else { $preview.version }
     foreach ($key in 'contractVersion', 'ContractVersion', 'contract\u0056ersion') {
         $duplicate = '{"' + $key + '":"' + $otherVersion + '",' + $json.Substring(1)
         $failure = $null
@@ -193,6 +183,13 @@ foreach ($runtimeProfile in $profiles) {
             status = @($valid.status); contractVersion = @($CoreVersion); coreCommit = @($expectedCommit)
             runtimeBuildId = @($expectedBuild); runtimeResourceCount = [string]$runtimeProfile.resourceCount
             runtimeRoot = @($runtime); referenceUnchanged = 'false'
+        }
+        # A retired installation must not satisfy any part of an active identity.
+        @{
+            contractVersion = '49.3.0'; coreCommit = 'c343c5b43614dfe6b2c42a50818c38dbdf8d98d1'
+            runtimeBuildId = 'warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f'
+            runtimeResourceCount = 3480; runtimeRoot = Join-Path $repo '.local/core-49.3.0'
+            sourceRoot = Join-Path $repo '.local/core-source-49.3.0'
         }
         foreach ($other in $profiles) {
             if ($other.version -ceq $CoreVersion) { continue }

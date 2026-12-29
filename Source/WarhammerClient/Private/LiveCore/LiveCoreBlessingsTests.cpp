@@ -377,7 +377,7 @@ bool FLiveCoreBlessingsSecondViewerTest::RunTest(const FString& Parameters)
     Change(TEXT("A's Idol"), Offer.Data, TEXT("idol_source_model_ids"), MakeShared<FJsonValueArray>(Idols));
     Faces.Swap(0, 2);
     Change(TEXT("Stale dice copy"), Offer.Pair, TEXT("dice_values"), MakeShared<FJsonValueArray>(Faces));
-    TestTrue(TEXT("Default profile stays generic"), Offer.Read(ECoreProfile::Core493) && Offer.Generic());
+    TestTrue(TEXT("49.3 stays generic"), Offer.Read(ECoreProfile::Core493) && Offer.Generic());
     TestTrue(TEXT("Current B delivery restores annotations"), Offer.Read() && State.CurrentBlessings());
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
     TestTrue(TEXT("Returning to A clears B's controls and dice"), Waiting());

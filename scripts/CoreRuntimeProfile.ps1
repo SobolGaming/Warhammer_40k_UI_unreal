@@ -1,8 +1,19 @@
 # Exact development snapshots, not a claim of interchangeable sessions.
 function Get-CoreRuntimeProfile {
-    param([ValidateSet('49.5.0', '49.4.0', '49.3.0')][string]$Version = '49.3.0')
+    param([ValidateSet('49.6.0', '49.5.0', '49.4.0')][ValidatePattern('\A[0-9.]+\z')][string]$Version = '49.4.0')
     $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-    # Player setup is opt-in. Delayed observers stay on 49.3.0 or 49.4.0.
+    # ValidateSet uses linguistic comparisons. The ASCII guard also rejects embedded NULs.
+    if ($Version -eq '49.6.0') {
+        return [pscustomobject]@{
+            version = $Version
+            commit = '275cd2ffc4c140373a54a3c5062a9801fdf471a0'
+            build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd'
+            resourceCount = 3617
+            sourceRoot = Join-Path $repository '.local/core-source-49.6.0'
+            runtimeRoot = Join-Path $repository '.local/core-49.6.0'
+            provenanceLeaf = '.development-provenance.json'
+        }
+    }
     if ($Version -eq '49.5.0') {
         return [pscustomobject]@{
             version = $Version
@@ -14,7 +25,7 @@ function Get-CoreRuntimeProfile {
             provenanceLeaf = '.development-provenance.json'
         }
     }
-    # Opt-in development profile. The default remains 49.3.0.
+    # Only the default profile supports delayed spectators, in Attach mode.
     if ($Version -eq '49.4.0') {
         return [pscustomobject]@{
             version = $Version
@@ -26,34 +37,7 @@ function Get-CoreRuntimeProfile {
             provenanceLeaf = '.development-provenance.json'
         }
     }
-    return [pscustomobject]@{
-        version = $Version
-        commit = 'c343c5b43614dfe6b2c42a50818c38dbdf8d98d1'
-        build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f'
-        resourceCount = 3480
-        sourceRoot = Join-Path $repository '.local/core-source-49.3.0'
-        runtimeRoot = Join-Path $repository '.local/core-49.3.0'
-        provenanceLeaf = '.development-provenance.json'
-    }
-}
-
-# An isolated host probe cannot extend the integrated client version list.
-function Get-CoreDevelopmentHostProfile {
-    param([string]$Version, [System.Collections.IDictionary]$Options)
-    if (!$Options.ContainsKey('Standalone496')) { return Get-CoreRuntimeProfile $Version }
-    if (!$Options['Standalone496'] -or $Options.ContainsKey('CoreVersion')) {
-        throw 'Select the standalone 49.6.0 host alone, without CoreVersion.'
-    }
-    $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-    return [pscustomobject]@{
-        version = '49.6.0'
-        commit = '275cd2ffc4c140373a54a3c5062a9801fdf471a0'
-        build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd'
-        resourceCount = 3617
-        sourceRoot = Join-Path $repository '.local/core-source-49.6.0'
-        runtimeRoot = Join-Path $repository '.local/core-49.6.0'
-        provenanceLeaf = '.development-provenance.json'
-    }
+    throw 'No runtime profile for the selected Core version.'
 }
 
 function Assert-CoreRuntimeProvenance {

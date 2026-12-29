@@ -25,10 +25,10 @@ TSharedRef<FDelayedSpectatorSession> FDelayedSpectatorSession::Create()
 FDelayedSpectatorSession::FDelayedSpectatorSession(const TCHAR* CommandLine)
     : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine))
 {
-    if (Profile != LiveCoreProtocol::ECoreProfile::Core493 && Profile != LiveCoreProtocol::ECoreProfile::Core494)
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494)
     {
         bStopped = true;
-        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion=49.3.0 or -WarhammerCoreVersion=49.4.0 option.");
+        State.Error = TEXT("Delayed spectator mode requires Core 49.4.0. Relaunch with -WarhammerCoreVersion=49.4.0.");
     }
 }
 

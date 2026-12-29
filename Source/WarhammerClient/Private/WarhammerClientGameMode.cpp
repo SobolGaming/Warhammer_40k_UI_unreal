@@ -806,6 +806,8 @@ public:
                         case ELiveCoreDecisionPresentation::GameComplete:
                             return FText::FromString(Warhammer::LiveCore::FinalResultDetails(Value) +
                                 TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
+                        case ELiveCoreDecisionPresentation::BattleFormationsPending:
+                            return FText::FromString(TEXT("Secondary missions are set. The 49.6 preview ends before reserve declarations."));
                         case ELiveCoreDecisionPresentation::NoPending:
                             return FText::FromString(TEXT("Core reports no pending decision."));
                         case ELiveCoreDecisionPresentation::Hidden:
@@ -902,7 +904,7 @@ public:
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
                             { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad. B’s round-two Normal reply can split fire between Scouts and Deep Strike. A’s arriving drop carbines or heavy cannon can fire at B’s Scouts in round two.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
+                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike and Strategic Reserves support up to five models on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
                             { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Both also support one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
@@ -1012,11 +1014,7 @@ public:
                                     TEXT("Decline without spending CP. Target selection is unavailable."),
                                     Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));
                             }
-                            return FText::FromString(FString::Printf(
-                                TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought.\nA's only eligible unit    %s\n")
-                                TEXT("Target selection is unavailable. Disposable games only. Core 49.3.0 rejects this decline (HTTP 400). ")
-                                TEXT("The command will remain unresolved. Close the game after this test."),
-                                Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));
+                            return FText::FromString(TEXT("This Counteroffensive response requires a retired Core version."));
                         case ELiveCoreDecisionPresentation::Overwatch:
                             if (!Value.Overwatch) { return FText::GetEmpty(); }
                             if (!Value.Overwatch->bDiagnostic)
@@ -1034,7 +1032,7 @@ public:
                                 return FText::FromString(TEXT("Fire Overwatch   /   Optional response\n")
                                     TEXT("Movement is paused. Decline without spending CP. Target selection is unavailable."));
                             }
-                            return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
+                            return FText::FromString(TEXT("This Fire Overwatch response requires a retired Core version."));
                         case ELiveCoreDecisionPresentation::Deployment:
                             if (Value.RapidPlacement)
                             {
@@ -3634,11 +3632,10 @@ public:
         {
             AddStratagem(Target->Cost);
         }
-        else if (const auto Decline = State().CurrentDecline())
+        else if (const auto Decline = State().CurrentDecline(); Decline && !Decline->bDiagnostic)
         {
             const TWeakPtr<const FLiveCoreDeclineOffer> Offer = Decline;
-            const TCHAR* DeclineLabel = Decline->bDiagnostic ? TEXT("Send decline now (diagnostic)") :
-                State().Counteroffensive ? TEXT("Decline Counteroffensive") : TEXT("Decline Fire Overwatch");
+            const TCHAR* DeclineLabel = State().Counteroffensive ? TEXT("Decline Counteroffensive") : TEXT("Decline Fire Overwatch");
             TSharedPtr<SButton> DeclineButton;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SAssignNew(DeclineButton, SButton)
@@ -3651,7 +3648,7 @@ public:
                 })
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(DeclineLabel))]];
             // An order click can be followed immediately by a new Overwatch button.
-            if (State().Overwatch && !Decline->bDiagnostic) { ConsumeDoubleClicks(*DeclineButton); }
+            if (State().Overwatch) { ConsumeDoubleClicks(*DeclineButton); }
         }
         for (int32 Index = 0; Index < State().Options.Num(); ++Index)
         {

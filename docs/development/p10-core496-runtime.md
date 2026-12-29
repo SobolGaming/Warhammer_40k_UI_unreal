@@ -1,5 +1,7 @@
 # Core 49.6.0 development host
 
+**Version history.** The standalone host switch and default in this record apply only to PR #271. For current preparation, hosting, player and package commands use the [integrated 49.6.0 guide](p10-core496-client.md).
+
 ## Live test selection
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 10.** The tenth slot and a new runtime require all seven on 49.5.0. Exercise the 49.6.0 host in isolation. Do not use the new runtime for gameplay in this milestone. The next scheduled full run is slot 15.

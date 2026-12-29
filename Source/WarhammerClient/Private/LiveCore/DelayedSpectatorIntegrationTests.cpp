@@ -101,9 +101,9 @@ bool FDelayedWatchRealTest::RunTest(const FString& Parameters)
     const FString Active = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P7WATCH_DISPOSABLE_SESSION"));
     using LiveCoreProtocol::ECoreProfile;
     const auto Profile = LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get());
-    const FString Prefix = Profile == ECoreProfile::Core494 ? TEXT("session-p7status494-") : TEXT("session-p7watch-");
-    if (Profile == ECoreProfile::Invalid || !Disposable(Created, Prefix) || !Disposable(Active, Prefix) || Created == Active)
-    { AddError(TEXT("Prepare two distinct disposable spectator games on port 19159.")); return false; }
+    const FString Prefix = TEXT("session-p7status494-");
+    if (Profile != ECoreProfile::Core494 || !Disposable(Created, Prefix) || !Disposable(Active, Prefix) || Created == Active)
+    { AddError(TEXT("Prepare two distinct disposable 49.4.0 spectator games on port 19159.")); return false; }
     for (const TCHAR* Name : {TEXT("WH_CORE_ADMIN_TOKEN"), TEXT("WH_CORE_PLAYER_TOKEN"),
                               TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT("WH_LIVE_CORE_TEST_URL")})
     {

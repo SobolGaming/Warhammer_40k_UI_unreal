@@ -128,27 +128,31 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
 
     $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreRoot = 'synthetic Core with spaces'; Port = 8765; ReadinessSeconds = 30 }
     Assert-True ($probe.FilePath -ceq $editor -and $probe.WorkingDirectory -ceq $sourceRoot) 'Editor selection or CWD changed'
-    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/"')) 'Editor argument vector changed'
+    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=49.4.0"')) 'Editor argument vector changed'
     Assert-True ($probe.HostCalls -eq 1 -and $probe.Mode -eq 'Managed' -and $probe.ReadinessSeconds -eq 30 -and $probe.CoreRoot -ceq 'synthetic Core with spaces') 'Core startup arguments changed'
-    Assert-True ($probe.CoreVersion -ceq '49.3.0') 'Default launcher must keep Core 49.3.0'
+    Assert-True ($probe.CoreVersion -ceq '49.4.0') 'Expected the Core 49.4.0 default'
     Assert-True ($probe.WaitCalls -eq 1 -and $probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 1 -and $probe.StoppedReceipt -ceq 'synthetic-owned-receipt') 'Owned Editor lifecycle changed'
 
-    foreach ($version in @('49.4.0', '49.5.0')) {
+    foreach ($version in @('49.4.0', '49.5.0', '49.6.0')) {
         $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreVersion = $version }
         $expected = '"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=' + $version + '"'
         Assert-True ($probe.Arguments -ceq $expected) 'Editor did not select the requested wire profile'
-        Assert-True ($probe.CoreVersion -ceq $version -and $probe.Mode -eq 'Managed' -and !$probe.DelayedSpectator) 'Opt-in Editor host profile changed'
-        Assert-True ($probe.HostCalls -eq 1 -and $probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 1) 'Opt-in Editor lifecycle changed'
+        Assert-True ($probe.CoreVersion -ceq $version -and $probe.Mode -eq 'Managed' -and !$probe.DelayedSpectator) 'Selected Editor host profile changed'
+        Assert-True ($probe.HostCalls -eq 1 -and $probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 1) 'Selected Editor lifecycle changed'
     }
 
-    foreach ($version in @('49.4.1', '49.5', '49.5.1', '49.6.0')) {
+    foreach ($version in @(('49.4.0' + [char]0), ('49.6.0' + [char]0xAD))) {
+        $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreVersion = $version } @{} 'CoreVersion'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Nonexact profile reached a helper or client'
+    }
+    foreach ($version in @('49.3.0', '49.4.1', '49.5', '49.5.1', '49.6', '49.6.1')) {
         $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreVersion = $version } @{} $version
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Unsupported player profile reached a helper or client'
     }
 
     $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; DelayedSpectator = $true }
-    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"')) 'Unexpected spectator Editor arguments'
-    Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
+    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1" "-WarhammerCoreVersion=49.4.0"')) 'Unexpected spectator Editor arguments'
+    Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.CoreVersion -ceq '49.4.0' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
 
     $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; CoreVersion = '49.4.0'; DelayedSpectator = $true }
     Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1" "-WarhammerCoreVersion=49.4.0"')) 'Unexpected 49.4 spectator Editor arguments'
@@ -159,13 +163,13 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Remove-Item -LiteralPath $editor
     $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged }
     Assert-True ($probe.FilePath -ceq $packaged -and $probe.WorkingDirectory -ceq (Split-Path $packaged -Parent)) 'Packaged path or CWD is wrong'
-    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/"') 'Packaged arguments include Editor-only values'
+    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=49.4.0"') 'Packaged arguments include Editor-only values'
     Assert-True ($probe.StopCalls -eq 1 -and $probe.StoppedReceipt -ceq 'synthetic-owned-receipt') 'Packaged Managed Core was not stopped'
 
-    $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = '49.3.0' }
-    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/"') 'Explicit default received new arguments'
-    Assert-True ($probe.CoreVersion -ceq '49.3.0' -and $probe.StopCalls -eq 1) 'Explicit default was not propagated'
-    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.6.0')) {
+    $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = '49.4.0' }
+    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=49.4.0"') 'Explicit default received different arguments'
+    Assert-True ($probe.CoreVersion -ceq '49.4.0' -and $probe.StopCalls -eq 1) 'Explicit default was not propagated'
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.3.0')) {
         $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = $version } @{} 'CoreVersion'
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported profile reached a helper or client'
     }
@@ -175,27 +179,26 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Attached Core must remain running'
 
     foreach ($mode in @('Managed', 'Attach')) {
-        foreach ($version in @('49.4.0', '49.5.0')) {
+        foreach ($version in @('49.4.0', '49.5.0', '49.6.0')) {
             $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = $mode; CoreVersion = $version }
-            Assert-True ($probe.CoreVersion -ceq $version -and $probe.Mode -eq $mode -and $probe.HostCalls -eq 1 -and !$probe.DelayedSpectator) 'Opt-in host profile or mode changed'
+            Assert-True ($probe.CoreVersion -ceq $version -and $probe.Mode -eq $mode -and $probe.HostCalls -eq 1 -and !$probe.DelayedSpectator) 'Selected host profile or mode changed'
             $expected = '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-WarhammerCoreVersion=' + $version + '"'
             Assert-True ($probe.Arguments -ceq $expected) 'Packaged player wire profile differs'
-            Assert-True ($probe.LaunchCalls -eq 1 -and $probe.WaitCalls -eq 1 -and $probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq [int]($mode -eq 'Managed')) 'Opt-in player lifecycle changed'
+            Assert-True ($probe.LaunchCalls -eq 1 -and $probe.WaitCalls -eq 1 -and $probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq [int]($mode -eq 'Managed')) 'Selected player lifecycle changed'
         }
-        $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = $mode; CoreVersion = '49.5.0'; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
-        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) '49.5 spectator reached a helper or client'
+        foreach ($version in @('49.5.0', '49.6.0')) {
+            $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = $mode; CoreVersion = $version; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
+            Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) "$version spectator reached a helper or client"
+        }
     }
 
-    $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
-    Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Default Managed spectator reached a helper or client'
-    foreach ($version in @('49.3.0', '49.4.0')) {
-        $watch = @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = $version; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
+    foreach ($selection in @(@{}, @{ CoreVersion = '49.4.0' })) {
+        $watch = $selection + @{ ClientExecutable = $nested; CoreMode = 'Attach'; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
         $probe = Invoke-LauncherCase $watch @{} '' @{}
-        $expected = '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"'
-        if ($version -ceq '49.4.0') { $expected += ' "-WarhammerCoreVersion=49.4.0"' }
+        $expected = '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1" "-WarhammerCoreVersion=49.4.0"'
         Assert-True ($probe.Arguments -ceq $expected) 'Unexpected spectator Game arguments'
-        Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq $version -and $probe.Mode -eq 'Attach' -and $probe.HostCalls -eq 1 -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
-        $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreVersion = $version; CoreMode = 'Managed'; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
+        Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq '49.4.0' -and $probe.Mode -eq 'Attach' -and $probe.HostCalls -eq 1 -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
+        $probe = Invoke-LauncherCase ($selection + @{ ClientExecutable = $nested; CoreMode = 'Managed'; DelayedSpectator = $true }) @{} 'requires -CoreMode Attach'
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Managed spectator launch started a helper or client'
         foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
             $probe = Invoke-LauncherCase $watch @{ MixedCredential = $name } 'isolated environment'
@@ -212,7 +215,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
         $probe = Invoke-LauncherCase $watch @{ DisposeFails = $true } 'Synthetic client dispose failure'
         Assert-True ($probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator disposal failure stopped Core'
     }
-    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.6.0')) {
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33', '49.3.0')) {
         $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = $version; DelayedSpectator = $true } @{} 'CoreVersion'
         Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported spectator profile reached a helper or client'
     }

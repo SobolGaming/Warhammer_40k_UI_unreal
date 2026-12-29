@@ -17,6 +17,12 @@ FString CanonicalSessionCreatePath()
         TEXT("RuntimeData/Core/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/session-create.json"));
 }
 
+FString SessionCreatePath496()
+{
+    return FPaths::Combine(FPaths::ProjectContentDir(),
+        TEXT("RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json"));
+}
+
 namespace
 {
 constexpr TCHAR WarlordFolder[] = TEXT("RuntimeData/Core/743670faed17002c2dfbb846c682e4aa34f8c23e");
@@ -31,6 +37,7 @@ struct FCreatePin
 };
 
 constexpr FCreatePin CanonicalPin{225070, TEXT("73385BBA0A5F3D6A201C59AAB03F741AC7C7D22B"), nullptr};
+constexpr FCreatePin Standard496Pin{225078, TEXT("4F945015497659ECD5D3211ED93DE2BCD1FFA765"), nullptr};
 constexpr FCreatePin WarlordBPin{989670, TEXT("24CD5F6C804CE819C3E53C0B81D40908B0D36582"),
     TEXT("purge-the-foe-vs-disruption-layout-2")};
 constexpr FCreatePin WarlordCPin{998917, TEXT("6C2FC695C486C29668D1FD20D706E75BA4D2D33F"),
@@ -102,6 +109,11 @@ bool ReadPinnedCreate(const FCreatePin& Pin, const FString& Path, TSharedPtr<FJs
 bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
 {
     return ReadPinnedCreate(CanonicalPin, Path, OutPayload, OutError);
+}
+
+bool ReadSessionCreate496(const FString& Path, TSharedPtr<FJsonObject>& OutPayload, FString& OutError)
+{
+    return ReadPinnedCreate(Standard496Pin, Path, OutPayload, OutError);
 }
 
 FString WarlordSessionCreatePath()

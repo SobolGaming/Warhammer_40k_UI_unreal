@@ -1670,7 +1670,7 @@ bool FLiveCoreReserveShooterSafety494Test::RunTest(const FString&)
         FLiveCoreShootingReview Fire, Empty;
         TestTrue(TEXT("Inconsistent counts block either review"), !Fire.Begin(Copy, {0}) && !Empty.Begin(Copy, {}, Hold));
         FLiveCoreState Legacy;
-        TestTrue(TEXT("No reserve editor on the default profile"),
+        TestTrue(TEXT("No reserve editor on 49.3"),
             Read(Root, Legacy, TEXT("player-a"), LiveCoreProtocol::ECoreProfile::Core493) && !Legacy.Shooting &&
             Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
         const auto View = Root->GetObjectField(TEXT("projection"));
@@ -2025,7 +2025,7 @@ bool FLiveCoreResolveTargets494Test::RunTest(const FString&)
             State.FiniteOptionLabel(0).Equals(Options[0]->AsObject()->GetStringField(TEXT("label")), ESearchCase::CaseSensitive) &&
             FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 1).IsEmpty();
     };
-    TestTrue(TEXT("Default profile keeps the issued choices"), Read(TEXT("player-b"), ECoreProfile::Core493) && Generic());
+    TestTrue(TEXT("49.3 keeps the issued choices"), Read(TEXT("player-b"), ECoreProfile::Core493) && Generic());
     if (!TestTrue(TEXT("B can choose the first target of the split"), Read() && State.CurrentResolveTargets() &&
         State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
         State.PlayerHeader() == TEXT("PLAYER B   /   R2   /   TURN B   /   ACT B") && State.Models.Num() == 14 &&
@@ -3232,7 +3232,7 @@ bool FLiveCoreSecondTurnOrderUnitTest::RunTest(const FString&)
     FString Error;
     const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
     { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
-    TestTrue(TEXT("Default Core keeps its original choices"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
+    TestTrue(TEXT("49.3 keeps its original choices"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
         !State.WeaponGroups && State.Options.Num() == 2 && State.FiniteOptionLabel(0) == Ids[0]->AsString());
     const auto Check = [&]()
     {
@@ -4308,7 +4308,7 @@ bool FLiveCoreDeepStrikeSave494Test::RunTest(const FString&)
     auto Stale = State;
     Stale.ShootingDie = Previous;
     TestNull(TEXT("The previous delivery cannot caption the current save"), Stale.CurrentShootingDie());
-    TestTrue(TEXT("The default profile retains both ordinary choices"), ReadReplyDie(Root, State, TEXT("player-a"),
+    TestTrue(TEXT("49.3 retains both ordinary choices"), ReadReplyDie(Root, State, TEXT("player-a"),
         LiveCoreProtocol::ECoreProfile::Core493) && Generic());
 
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Wrong)
@@ -5356,8 +5356,9 @@ bool FLiveCoreShootingAllocationScope494Test::RunTest(const FString&)
     const auto Generic = [&]() { return Read() && ReplyRecipients(State, Pending, true); };
     if (!TestTrue(TEXT("Verified offer starts with captions"), Read() && State.CurrentShootingAllocation())) { return false; }
     FString Error;
-    TestTrue(TEXT("The default profile preserves all original labels"),
-        LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test")) &&
+    TestTrue(TEXT("49.3 preserves all original labels"),
+        LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"),
+            nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
         ReplyRecipients(State, Pending, true));
 
     const auto Withhold = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
@@ -5517,7 +5518,7 @@ bool FLiveCoreScoutArmour494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("A waits"), Read(TEXT("player-a")) && !State.ScoutArmour && State.Options.IsEmpty() &&
         State.DecisionPresentation == Presentation::OtherActor);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
-    TestTrue(TEXT("Default adapter retains finite labels"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
+    TestTrue(TEXT("49.3 retains finite labels"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
         !State.ScoutArmour && State.Options.Num() == 2 && State.FiniteOptionLabel(0) == State.Options[0].Label);
     Window->SetStringField(TEXT("acting_player_id"), TEXT("player-b"));
     TestTrue(TEXT("B cannot take A's turn"), Blocked());
@@ -5720,7 +5721,7 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
             State.Options.Num() == 5 && State.Options[0].bAvailable &&
             State.FiniteOptionLabel(0).Equals(State.Options[0].Id, ESearchCase::CaseSensitive);
     };
-    TestTrue(TEXT("Default profile stays generic"), Read(TEXT("player-a"), ECoreProfile::Core493) && Generic());
+    TestTrue(TEXT("49.3 stays generic"), Read(TEXT("player-a"), ECoreProfile::Core493) && Generic());
     const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
     Context->SetField(TEXT("already_allocated_model_ids"), Context->TryGetField(TEXT("alive_model_ids")));
     TestTrue(TEXT("An already allocated group keeps its ordinary buttons"), Read() && Generic());
@@ -5874,7 +5875,7 @@ bool FLiveCoreScoutRerollAllocationTest::RunTest(const FString& Parameters)
     Roll->SetNumberField(TEXT("current_total"), 5);
     Roll->SetField(TEXT("current_values"), Replacement->TryGetField(TEXT("values")));
     TestTrue(TEXT("Uses in the other order, different face"), Bound(5));
-    TestTrue(TEXT("Default stays generic"), Read(ECoreProfile::Core493) && !State.ScoutAllocation && State.Options.Num() == 5);
+    TestTrue(TEXT("49.3 stays generic"), Read(ECoreProfile::Core493) && !State.ScoutAllocation && State.Options.Num() == 5);
     const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const TSharedPtr<FJsonValue>& Bad)
     {
         const auto Saved = Obj->TryGetField(Key);
