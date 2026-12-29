@@ -39,6 +39,9 @@ also check B's Remain Stationary and stop at A's unanswered Fire Overwatch.
 check A's free decline and stop at B's unanswered Shooting unit selection.
 --verify-commanderwreatheddefenderend and --verify-shadowlorddefenderend
 check B skipping Be'lakor once and leave B's round-two order unanswered.
+--verify-commanderwreathedsecondcommand and --verify-shadowlordsecondcommand
+also check the opposite order in round two and B choosing Pall of Despair
+or Wreathed in Shadows respectively. Leave A's Movement selection unanswered.
 """
 
 import hashlib
@@ -125,6 +128,11 @@ DEFENDER_UNIT_MODES = {mode + "defenderunit": mode for mode in UNIT_MODES.values
 DEFENDER_HOLD_MODES = {mode + "defenderhold": mode for mode in UNIT_MODES.values()}
 DEFENDER_DECLINE_MODES = {mode + "defenderdecline": mode for mode in UNIT_MODES.values()}
 DEFENDER_END_MODES = {mode + "defenderend": mode for mode in UNIT_MODES.values()}
+# Each route fixes both rounds. Neither permits a paid Draught.
+SECOND_COMMAND_MODES = {
+    "--verify-commanderwreathedsecondcommand": (VERIFY_COMMANDER + "wreathed", VERIFY_SHADOW, PALL),
+    "--verify-shadowlordsecondcommand": (VERIFY_SHADOW + "lord", VERIFY_COMMANDER, WREATHED),
+}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -750,16 +758,25 @@ def history_events(ctx, viewer, old, meta, expected_types, collected=None):
     return events
 
 
+def command_phase_events(viewer):
+    events = COMMAND_EVENTS
+    if viewer == A:
+        index = events.index("battle_phase_completed")
+        events = events[:index] + ("primary_scoring_commit_checkpoint_recorded",) + events[index:]
+    return events
+
+
+def command_events(viewer, order):
+    deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
+    return FORM_EVENTS + deferred + command_phase_events(viewer)
+
+
 def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False,
-                     defender=False, defender_hold=False, defender_decline=False, defender_end=False):
+                     defender=False, defender_hold=False, defender_decline=False, defender_end=False,
+                     second_order=None):
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
     if form:
-        deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
-        expected_types += FORM_EVENTS + deferred + COMMAND_EVENTS
-        if viewer == A:
-            private_index = expected_types.index("battle_phase_completed")
-            expected_types = (expected_types[:private_index] + ("primary_scoring_commit_checkpoint_recorded",)
-                              + expected_types[private_index:])
+        expected_types += command_events(viewer, order)
         if mode in POST_FORM_MODES:
             expected_types += UNIT_EVENTS
         if mode in HOLD_MODES or mode in DECLINE_MODES or mode in DRAUGHT_MODES:
@@ -786,6 +803,8 @@ def placement_events(viewer, order, form, mode, *, shooter, normal, warp, bindin
                 expected_types += OVERWATCH_DECLINE_EVENTS
             if defender_end:
                 expected_types += defender_end_events(viewer)
+            if second_order:
+                expected_types += ORDER_EVENTS[second_order] + command_events(viewer, second_order)
     return expected_types
 
 
@@ -852,15 +871,15 @@ def recorded_placement(ctx, view, history, phase, *, active=A, battle_round=1):
     return attached
 
 
-def expected_gain(player, number, source_id, kind):
-    source = dict(battle_round=1, player_id=player, source_id=source_id, source_kind=kind)
+def expected_gain(player, number, source_id, kind, *, battle_round=1):
+    source = dict(battle_round=battle_round, player_id=player, source_id=source_id, source_kind=kind)
     transaction = dict(source, amount=1, cap_exempt=kind == "command_phase_start",
-                       transaction_id=f"command-point:{player}:round-01:{number:06d}")
+                       transaction_id=f"command-point:{player}:round-{battle_round:02d}:{number:06d}")
     return dict(source, status="applied", requested_amount=1, applied_amount=1,
                 capped_reason=None, transaction=transaction)
 
 
-def command_points(view, gains=(), command=(), spend=None, *, next_gains=()):
+def command_points(view, gains=(), command=(), spend=None, *, next_gains=(), second_gains=()):
     ledger = [dict(player_id=p, command_points=0, transactions=[]) for p in PLAYERS]
     if gains:
         gain, = gains
@@ -888,6 +907,10 @@ def command_points(view, gains=(), command=(), spend=None, *, next_gains=()):
         for row, gain in zip(ledger, next_gains, strict=True):
             row["command_points"] += 1
             row["transactions"].append(gain["transaction"])
+    for gain in second_gains:
+        row = ledger[PLAYERS.index(gain["player_id"])]
+        row["command_points"] += 1
+        row["transactions"].append(gain["transaction"])
     # Unlike pose coordinates, CP, quantities and rounds must be JSON integers.
     require(digest(view["public_command_point_ledgers"]) == digest(ledger), "wrong command point history")
 
@@ -957,18 +980,18 @@ def recorded_choice(record, issued, option, reason):
     return result
 
 
-def recorded_order(ctx, order, history, mode):
+def recorded_order(ctx, order, history, mode, *, battle_round=1):
     source = COMMANDER if mode == VERIFY_COMMANDER else SHADOW
     participant, = (p for p in order["payload"]["participants"] if p["source_rule_id"] == source)
     option, = (o for o in order["options"] if o["payload"]["selected_participant_id"] == participant["participant_id"])
     recorded_choice(history[0], order, option, "wrong recorded sequencing choice")
-    return shadow_request(ctx, history)
+    return shadow_request(ctx, history, battle_round=battle_round)
 
 
-def shadow_request(ctx, history):
-    form = round_request(ctx, history, FORM)
+def shadow_request(ctx, history, *, battle_round=1):
+    form = round_request(ctx, history, FORM, battle_round=battle_round)
     common = dict(submission_kind="catalog_shadow_form_selection", hook_id="catalog-ir:shadow-form-choice",
-                  battle_round=1, source_unit_instance_id=ENEMY)
+                  battle_round=battle_round, source_unit_instance_id=ENEMY)
     options = []
     for rule in FORMS:
         entry = ctx.shadow_catalog[rule]
@@ -983,12 +1006,13 @@ def shadow_request(ctx, history):
                    catalog_record_id=shadow["record_id"], source_ability_id=shadow["ability_id"],
                    source_rule_id=SHADOW, source_rule_ir_hash=shadow["ir_hash"],
                    available_shadow_form_source_ids=[o["payload"]["selected_shadow_form_source_id"] for o in options])
-    require(digest(form["payload"]) == digest(payload) and digest(form["options"]) == digest(options),
+    require(set(form) == {"request_id", "actor_id", "decision_type", "payload", "options"}
+            and digest(form["payload"]) == digest(payload) and digest(form["options"]) == digest(options),
             "wrong Shadow Form request")
     return form
 
 
-def recorded_form(ctx, issued, source, history, ids):
+def recorded_form(ctx, issued, source, history, ids, *, battle_round=1):
     record, first, second, selected = history
     option, = (o for o in issued["options"] if o["payload"]["selected_shadow_form_source_id"] == source)
     result = recorded_choice(record, issued, option, "wrong recorded Shadow Form")
@@ -1005,16 +1029,17 @@ def recorded_form(ctx, issued, source, history, ids):
     # Effect IDs are opaque and can embed the original result. Only the typed
     # request and result references are aliases in this viewer's history.
     expected_effect = dict(effect_id=effect["effect_id"], source_rule_id=SHADOW, owner_player_id=B,
-                           target_unit_instance_ids=[ENEMY], started_battle_round=1, started_phase="command",
-                           expiration=dict(expiration_kind="end_battle_round", battle_round=1, phase=None, player_id=None),
+                           target_unit_instance_ids=[ENEMY], started_battle_round=battle_round, started_phase="command",
+                           expiration=dict(expiration_kind="end_battle_round", battle_round=battle_round,
+                                           phase=None, player_id=None),
                            effect_payload=payload)
     require(effect["effect_id"].strip() and digest(effect) == digest(expected_effect)
-            and fields(selected, dict(common, game_id=ctx.game, battle_round=1, phase="command",
+            and fields(selected, dict(common, game_id=ctx.game, battle_round=battle_round, phase="command",
                                       player_id=B, source_unit_instance_id=ENEMY))
             and type(selected["battle_round"]) is int, "wrong Shadow Form selection effect")
     defender, = ctx.members[ENEMY]
     trigger = dict(link, source="catalog_shadow_form_selection")
-    context = dict(game_id=ctx.game, player_id=B, active_player_id=A, battle_round=1, phase="command",
+    context = dict(game_id=ctx.game, player_id=B, active_player_id=A, battle_round=battle_round, phase="command",
                    source_unit_instance_id=ENEMY, source_model_instance_id=defender, trigger_payload=trigger,
                    target_player_id=None, target_unit_instance_ids=[],
                    record_persisting_effects=False)
@@ -1081,16 +1106,20 @@ def movement_request(ctx, command, opened, local):
     require(fields(completed, dict(turn, completed_phase="command", next_phase="movement"))
             and type(completed["battle_round"]) is int and digest(command[-2]) == digest(entered),
             "wrong Command to Movement transition")
-    req = command[-1]
+    req = attached_movement(ctx, entered, command[-1])
+    local.append(req["request_id"])
+    return req
+
+
+def attached_movement(ctx, entered, req):
     payload = dict(entered, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step")
     unit = dict(unit_instance_id=ATTACHED, component_unit_instance_ids=[CLAWS, HARP],
                 model_instance_ids=sorted(ctx.members[CLAWS] | ctx.members[HARP]), unit_location="battlefield")
     option = dict(option_id=ATTACHED, label="Daemonettes + Infernal Enrapturess", payload=unit)
     require(re.fullmatch("view-request-" + reader.SHA, req["request_id"])
-            and req["actor_id"] == A and req["decision_type"] == MOVE
-            and digest(req["payload"]) == digest(payload) and matches(req["options"], [option]),
+            and digest(req) == digest(dict(request_id=req["request_id"], actor_id=A, decision_type=MOVE,
+                                           payload=payload, options=[option])),
             "wrong attached Movement request")
-    local.append(req["request_id"])
     return req
 
 
@@ -1173,7 +1202,8 @@ def proximity_snapshot(view, turn, previous, snapshot, alias, name, *, boundary=
     results = previous["source_objective_control_record"]["results"]
     expected = dict(phase, timing="phase_end", battlefield_id=view["battlefield_state"]["battlefield_id"],
                     record_id=source["record_id"], results=results)
-    key = f"objective-proximity:{turn['game_id']}:round-01:turn:{turn['active_player_id']}:phase:{name}:start"
+    key = (f"objective-proximity:{turn['game_id']}:round-{turn['battle_round']:02d}:"
+           f"turn:{turn['active_player_id']}:phase:{name}:start")
     require(isinstance(results, list) and results
             and digest(snapshot) == digest(dict(
                 phase, snapshot_id=key, source_objective_control_record=expected, removed_model_ids=[],
@@ -1395,7 +1425,7 @@ def phase_boundary(take, alias, turn, snapshot, phase, next_phase=None):
         require(kind == "record" and value == snapshot["source_objective_control_record"]["record_id"],
                 f"wrong {phase.title()} control reference")
 
-    p4.end_control(take, same_control, turn["game_id"], phase)
+    p4.end_control(take, same_control, turn["game_id"], phase, battle_round=turn["battle_round"])
     end = p4.open_window(take, alias, turn, "end_phase", phase)
     if next_phase:
         transition = dict(turn, completed_phase=phase, next_phase=next_phase, phase_body_status=phase + "_phase_complete")
@@ -1516,7 +1546,7 @@ def recorded_warp(view, issued, charge, history, alias):
     return shadow_legion_request(turn, take("decision_requested"), take("end_fight_stratagem_requested"), alias)
 
 
-def turn_scoring(view, turn, event, control):
+def turn_scoring(view, turn, event, control, *, phase="fight"):
     # The private projection carries a hash of the visible checkpoint. Validate
     # its complete model inventory against the independently checked board.
     checkpoint = event["checkpoint"]
@@ -1539,7 +1569,7 @@ def turn_scoring(view, turn, event, control):
                            resolved_objective_control_json=value, source_objective_control_json=value,
                            wounds_remaining=view["model_display_by_id"][model]["wounds_remaining"]))
     owner = turn["active_player_id"]
-    body = dict(turn, phase="fight", player_id=owner, battlefield_id=board_state["battlefield_id"],
+    body = dict(turn, phase=phase, player_id=owner, battlefield_id=board_state["battlefield_id"],
                 boundary_kind="primary_scoring_commit", schema_version="primary-mission-boundary-checkpoint-v1",
                 model_states=models, attached_unit_formation_jsons=formation, active_primary_marker_jsons=[],
                 active_secondary_mission_ids=["assassination", "bring-it-down"], objective_control_modifier_sources=[],
@@ -1548,7 +1578,8 @@ def turn_scoring(view, turn, event, control):
     key = digest(body)
     expected = dict(body, checkpoint_hash=key, checkpoint_id="primary-mission-boundary:" + key)
     require(digest(event) == digest(dict(checkpoint=expected, scoring_player_id=owner, scoring_boundary_kind="ordinary",
-                                         objective_control_record_id=control)), "wrong private end-turn checkpoint")
+                                         objective_control_record_id=control)),
+            "wrong private end-turn checkpoint" if phase == "fight" else "wrong private Command checkpoint")
 
 
 def turn_snapshots(ctx, view, *, round_two):
@@ -1590,7 +1621,7 @@ def turn_start(view, turn, evidence, proximity, alias, index):
             f"wrong {turn_name} turn-start evidence")
 
 
-def binding_command(take, turn):
+def command_opening(take, turn, numbers):
     phase = dict(turn, phase="command")
     hooks = take("command_phase_start_synchronous_hooks_completed")
     inventory = {key: hooks[key] for key in ("provider_binding_inventory", "provider_registry_fingerprint",
@@ -1599,13 +1630,15 @@ def binding_command(take, turn):
                   provider_dispositions=[])
     require(digest(inventory) == COMMAND_PROVIDERS_HASH and digest(hooks) == digest(dict(phase, **inventory))
             and digest(take("command_phase_start_effect_pass_completed")) == digest(effect)
-            and digest(take("command_phase_start_boundary_completed")) == digest(hooks), "wrong B Command opening")
-    source = f"gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-{B}"
-    gains = [expected_gain(player, i, source, "command_phase_start") for i, player in enumerate(PLAYERS, 2)]
+            and digest(take("command_phase_start_boundary_completed")) == digest(hooks), "wrong Command opening")
+    number = turn["battle_round"]
+    source = f"gw-11e-core-rules:command-phase:gain-core-cp:round-{number:02d}:active-{turn['active_player_id']}"
+    gains = [expected_gain(player, i, source, "command_phase_start", battle_round=number)
+             for player, i in zip(PLAYERS, numbers, strict=True)]
     require(digest([take("command_points_gained") for _ in PLAYERS]) == digest(gains)
             and digest(take("command_step_started")) == digest(dict(phase, command_point_gains=gains))
             and digest(take("command_phase_scoring_hooks_resolved")) == digest(dict(
-                phase, timing="command_step_after_cp_before_battle_shock")), "wrong B Command step")
+                phase, timing="command_step_after_cp_before_battle_shock")), "wrong Command step")
     return gains
 
 
@@ -1639,7 +1672,7 @@ def recorded_binding(ctx, view, viewer, issued, warp, history, alias):
     snapshot = take("objective_marker_phase_start_proximity_snapshot")
     proximity_snapshot(view, turn, fight, snapshot, alias, "command")
     p4.start_window(take, alias, turn, "command")
-    gains = binding_command(take, turn)
+    gains = command_opening(take, turn, (2, 3))
     request = shadow_legion_request(turn, take("decision_requested"), take("command_phase_stratagem_requested"),
                                     alias, command=True)
     return request, gains, snapshot
@@ -1661,19 +1694,21 @@ def renewed_death(issued, request, alias):
     return request
 
 
-def death_battle_shock(take, turn, alias):
+def command_battle_shock(take, turn, alias):
     phase = dict(turn, phase="command")
-    strength = dict(player_id=B, unit_instance_id=ENEMY, starting_model_count=1, current_model_count=1,
-                    single_model_starting_wounds=20, single_model_wounds_remaining=20,
+    owner = turn["active_player_id"]
+    unit_id, components, count, wounds = (ENEMY, [ENEMY], 1, 20) if owner == B else (ATTACHED, [CLAWS, HARP], 11, None)
+    strength = dict(player_id=owner, unit_instance_id=unit_id, starting_model_count=count, current_model_count=count,
+                    single_model_starting_wounds=wounds, single_model_wounds_remaining=wounds,
                     is_below_starting_strength=False, is_at_half_strength=False, is_below_half_strength=False)
-    unit = dict(unit_instance_id=ENEMY, component_unit_instance_ids=[ENEMY], is_battle_shocked=False,
+    unit = dict(unit_instance_id=unit_id, component_unit_instance_ids=components, is_battle_shocked=False,
                 eligibility_reasons=[], forced_test_applications=[], below_half_strength_context=strength)
     snapshot = dict(phase, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=[unit])
     complete = dict(phase, battle_shock_test_count=0, battle_shock_results=[], completed_battle_shock_test_request_ids=[])
     require(digest(take("battle_shock_step_snapshot_created")) == digest(snapshot)
-            and digest(take("battle_shock_step_completed")) == digest(complete), "wrong Be'lakor Battle-shock step")
+            and digest(take("battle_shock_step_completed")) == digest(complete), "wrong Battle-shock step")
     abilities = p4.open_window(take, alias, turn, "during_phase", "command")
-    require(digest(take("timing_window_resolved")) == digest(abilities), "wrong B Command abilities resolution")
+    require(digest(take("timing_window_resolved")) == digest(abilities), "wrong Command abilities resolution")
 
 
 def recorded_death(ctx, view, issued, command, history, alias):
@@ -1682,7 +1717,7 @@ def recorded_death(ctx, view, issued, command, history, alias):
     free_decline(take, issued, alias, "Death Denied")
     second = renewed_death(issued, take("decision_requested"), alias)
     free_decline(take, second, alias, "Death Denied")
-    death_battle_shock(take, turn, alias)
+    command_battle_shock(take, turn, alias)
     third = renewed_death(second, take("decision_requested"), alias)
     free_decline(take, third, alias, "Death Denied")
     phase_boundary(take, alias, turn, command, "command", "movement")
@@ -1749,7 +1784,52 @@ def recorded_defender_end(ctx, view, viewer, issued, shooting, history, alias):
     request = round_request(ctx, [take("decision_requested"), take("battle_round_start_faction_rule_requested")],
                             ORDER, battle_round=2)
     alias(request["request_id"], "request")
-    return sequencing_order(ctx, request, opened["timing_window"], 2)
+    return sequencing_order(ctx, request, opened["timing_window"], 2), opened, fight
+
+
+def recorded_second_command(ctx, view, viewer, issued, opened, fight, history, ids, alias, order, source,
+                            *, first_aura_window):
+    # The request came from B's Shooting completion. Resolve that exact window
+    # after both effects. Only Commander first can grant CP before the form.
+    split = len(ORDER_EVENTS[order])
+    after = split + len(FORM_EVENTS)
+    form = recorded_order(ctx, issued, history[:split], order, battle_round=2)
+    alias(form["request_id"], "request")
+    window = recorded_form(ctx, form, source, history[split:after], ids[split:after], battle_round=2)
+    # Core uses the same catalog-shadow-form-selection context for every round.
+    # Its viewer alias was registered in round one. Phase windows are still fresh.
+    require(window == first_aura_window, "changed Shadow Form execution window")
+    for record in (history[0], history[split]):
+        require(set(record) == {"record_id", "request", "result"}, "wrong round-two decision record")
+        alias(record["record_id"], "record")
+        alias(record["result"]["result_id"], "result")
+    commander = expected_gain(B, 4, COMMANDER, "other", battle_round=2)
+    require(digest(history[1 if order == VERIFY_COMMANDER else after]) == digest(commander),
+            "wrong round-two Strategic Commander gain")
+    start = after + int(order == VERIFY_SHADOW)
+    take = phase_history(command_phase_events(viewer), history[start:])
+    require(digest(take("timing_window_resolved")) == digest(opened), "wrong resolved round-two window")
+    turn = dict(game_id=ctx.game, active_player_id=A, battle_round=2)
+    p4.start_window(take, alias, turn)
+    command = take("objective_marker_phase_start_proximity_snapshot")
+    proximity_snapshot(view, turn, fight, command, alias, "command")
+    p4.start_window(take, alias, turn, "command")
+    gains = command_opening(take, turn, (3, 5))
+    command_battle_shock(take, turn, alias)
+    end = phase_boundary(take, alias, turn, command, "command")
+    require(digest(take("timing_window_resolved")) == digest(end), "wrong round-two Command end")
+    if viewer == A:
+        control = command["source_objective_control_record"]["record_id"]
+        turn_scoring(view, turn, take("primary_scoring_commit_checkpoint_recorded"), control, phase="command")
+    transition = dict(turn, completed_phase="command", next_phase="movement", phase_body_status="command_phase_complete")
+    require(digest(take("battle_phase_completed")) == digest(transition), "wrong round-two Movement transition")
+    p4.start_window(take, alias, turn, "movement")
+    proximity_snapshot(view, turn, command, take("objective_marker_phase_start_proximity_snapshot"), alias, "movement")
+    entered = dict(turn, phase="movement")
+    require(digest(take("movement_phase_entered")) == digest(entered), "wrong round-two Movement entry")
+    request = attached_movement(ctx, entered, take("decision_requested"))
+    alias(request["request_id"], "request")
+    return request, [commander, *gains]
 
 
 def intact_wounds(ctx, view, *, normal):
@@ -1775,7 +1855,7 @@ def unanswered(view, issued):
     battlefield = view["battlefield_view"]["interaction"]
     family = issued["decision_type"]
     if family in (p4.REACTION, STRATAGEM, SHOOTING, SHOOTING_TYPE) or (
-            family in (MOVE, ACTION) and issued["actor_id"] == B):
+            family in (MOVE, ACTION) and issued["actor_id"] == B) or (family == MOVE and view["battle_round"] == 2):
         reaction = family == p4.REACTION
         shooting = family in (SHOOTING, SHOOTING_TYPE)
         proposal = issued["payload"]["proposal_request"] if reaction else None
@@ -1789,7 +1869,8 @@ def unanswered(view, issued):
         stratagem = {"shooting": "Draught of Terror", "charge": "Warp Surge", "fight": "Binding Shadow",
                      "command": "Death Denied"}.get(view["current_battle_phase"])
         name = {p4.REACTION: "Fire Overwatch", STRATAGEM: stratagem, SHOOTING: "Shooting unit selection",
-                SHOOTING_TYPE: "Shooting type selection", MOVE: "Be'lakor Movement selection",
+                SHOOTING_TYPE: "Shooting type selection",
+                MOVE: "Be'lakor Movement selection" if issued["actor_id"] == B else "attached Movement selection",
                 ACTION: "Be'lakor Movement action"}[family]
         require(digest(req) == digest(dict(issued, schema_version="decision-request-view-v6-viewer-identities",
                                            is_parameterized=reaction, interaction=ui))
@@ -1854,6 +1935,8 @@ def unanswered(view, issued):
 
 def form_route(mode):
     # Both Normal Shooting routes require the free answer. Keep each route's original order and form.
+    if mode in SECOND_COMMAND_MODES:
+        return PASS_DRAUGHT, *FORM_MODES[SECOND_COMMAND_MODES[mode][0]]
     for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES,
                    DEFENDER_HOLD_MODES, DEFENDER_DECLINE_MODES, DEFENDER_END_MODES):
         if mode in routes:
@@ -1865,7 +1948,8 @@ def form_route(mode):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     public, aliases = [], []
-    round_two = mode in DEFENDER_END_MODES
+    second = SECOND_COMMAND_MODES.get(mode)
+    round_two = second is not None or mode in DEFENDER_END_MODES
     defender_decline = round_two or mode in DEFENDER_DECLINE_MODES
     defender_hold = defender_decline or mode in DEFENDER_HOLD_MODES
     defender = defender_hold or mode in DEFENDER_UNIT_MODES
@@ -1877,13 +1961,16 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     mode, order_mode, form = form_route(mode)
     expected = {p: placement_events(p, order_mode, form, mode, shooter=shooter, normal=normal, warp=warp,
                                     binding=binding, death=death, defender=defender, defender_hold=defender_hold,
-                                    defender_decline=defender_decline, defender_end=round_two)
+                                    defender_decline=defender_decline, defender_end=round_two,
+                                    second_order=second[1] if second else None)
                 for p in PLAYERS}
     if binding:
         # The full A history exceeds Core's revision retention limit. Start at
         # the saved placement cursor and follow both viewers until the stop.
         collected = collect_history(ctx, saved["baseline"], expected)
-    if round_two:
+    if second:
+        actor, family = A, MOVE
+    elif round_two:
         actor, family = B, ORDER
     elif defender_decline:
         actor, family = B, SHOOTING
@@ -1918,7 +2005,9 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        if round_two:
+        if second:
+            phase = "movement"
+        elif round_two:
             phase = "command"
         elif defender_decline:
             phase = "shooting"
@@ -1964,10 +2053,11 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
         command = []
         spend = None
         next_gains = ()
+        second_gains = ()
         if form:
             after_form = end + len(FORM_EVENTS)
-            window = recorded_form(ctx, current, form, history[end:after_form], event_ids[end:after_form])
-            local.extend([history[end]["record_id"], history[end]["result"]["result_id"], window])
+            first_aura_window = recorded_form(ctx, current, form, history[end:after_form], event_ids[end:after_form])
+            local.extend([history[end]["record_id"], history[end]["result"]["result_id"], first_aura_window])
             # Only a Shadow-first history has a deferred gain in this slot.
             command_start = after_form + (1 if order_mode == VERIFY_SHADOW else 0)
             command_end = command_start + len(COMMAND_EVENTS)
@@ -2045,10 +2135,19 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                 current = recorded_decline(view, current, movement_end, movement, decline, alias, owner=B)
                 if round_two:
                     shooting = decline[OVERWATCH_DECLINE_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
-                    current = recorded_defender_end(ctx, view, viewer, current, shooting, history[declined:], alias)
+                    stop = declined + len(defender_end_events(viewer))
+                    prior = history[declined:stop]
+                    current, opened, fight = recorded_defender_end(ctx, view, viewer, current, shooting, prior, alias)
+                    if second:
+                        # The first private Command checkpoint was removed from
+                        # A's payloads only. Align the second aura IDs from the end.
+                        tail = history[stop:]
+                        current, second_gains = recorded_second_command(
+                            ctx, view, viewer, current, opened, fight, tail, event_ids[-len(tail):], alias, *second[1:],
+                            first_aura_window=first_aura_window)
             else:
                 alias(current["request_id"], "request")
-        command_points(view, gains, command, spend, next_gains=next_gains)
+        command_points(view, gains, command, spend, next_gains=next_gains, second_gains=second_gains)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
         aliases.append(set(local))
@@ -2106,7 +2205,7 @@ def receipt(path, mode):
 def main(argv):
     form_modes = (*FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES, *WARP_MODES, *BINDING_MODES,
                   *DEATH_MODES, *DEFENDER_UNIT_MODES, *DEFENDER_HOLD_MODES, *DEFENDER_DECLINE_MODES,
-                  *DEFENDER_END_MODES)
+                  *DEFENDER_END_MODES, *SECOND_COMMAND_MODES)
     modes = (FRESH, VERIFY, *ORDER_EVENTS, *form_modes)
     require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
@@ -2128,6 +2227,17 @@ def main(argv):
         ctx = fixture(inputs, saved["session_id"])
         if mode in form_modes:
             verify_placement(ctx, saved, mode)
+            if mode in SECOND_COMMAND_MODES:
+                opening, second_order, second_form = SECOND_COMMAND_MODES[mode]
+                order, source = FORM_MODES[opening]
+                names = {VERIFY_COMMANDER: "Strategic Commander", VERIFY_SHADOW: "Shadow Form"}
+                print(f"PASS - both histories confirm {names[order]} first and {ctx.shadow_catalog[source]['name']} "
+                      "in round one, A declining Draught of Terror for free, B skipping Be'lakor, "
+                      f"then {names[second_order]} first and {ctx.shadow_catalog[second_form]['name']} in round two. "
+                      "Two aura evaluations per round, A at 3 CP, B at 5 CP, no score change, "
+                      "three turn snapshots, twelve unchanged poses and wounds, "
+                      "and A's unanswered round-two Movement unit selection.")
+                return
             round_two = mode in DEFENDER_END_MODES
             defender_decline = round_two or mode in DEFENDER_DECLINE_MODES
             defender_hold = defender_decline or mode in DEFENDER_HOLD_MODES

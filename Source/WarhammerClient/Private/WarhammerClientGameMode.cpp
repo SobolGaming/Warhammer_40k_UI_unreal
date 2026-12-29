@@ -2204,6 +2204,8 @@ public:
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderOverwatch ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderShooting ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoForm ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoMovement ||
             View.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedShootingType) &&
             Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             View.Models.IsValidIndex(Scene->SelectedModel))
@@ -3267,7 +3269,7 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder) { return; }
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoMovement) { return; }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderShooting)
         {
             if (!HasCurrentDefenderEnd()) { return; }
@@ -3581,7 +3583,8 @@ public:
                     .Text(FText::FromString(TEXT("Remain Stationary")))]];
             ConsumeDoubleClicks(*HoldButton);
         }
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm && State().AttachedForms)
+        if ((State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedForm ||
+            State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoForm) && State().AttachedForms)
         {
             const auto& Forms = State().AttachedForms;
             const TWeakPtr<const FLiveCoreAttachedForms> Delivery = Forms;
@@ -3601,7 +3604,8 @@ public:
                 ConsumeDoubleClicks(*FormButton);
             }
         }
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced && State().AttachedOrder)
+        if ((State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedPlaced ||
+            State().DecisionPresentation == ELiveCoreDecisionPresentation::AttachedRoundTwoOrder) && State().AttachedOrder)
         {
             const TWeakPtr<const FLiveCoreAttachedOrder> Delivery = State().AttachedOrder;
             for (const auto First : {ELiveCoreAttachedEffect::Commander, ELiveCoreAttachedEffect::Shadow})
