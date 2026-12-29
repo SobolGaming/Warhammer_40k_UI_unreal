@@ -1,5 +1,6 @@
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreAttached495.h"
+#include "LiveCore/LiveCoreBindingJson.h"
 #include "LiveCore/LiveCoreHttpTimeouts.h"
 #include "LiveCore/DelayedSpectatorSession.h"
 #include "LiveCore/LiveCoreRuntimeData.h"
@@ -1215,7 +1216,7 @@ FString OfferDigest(const TSharedPtr<FJsonObject>& Value)
 {
     if (!Value.IsValid()) { return FString(); }
     SortOfferKeys(MakeShared<FJsonValueObject>(Value));
-    const FString Canonical = Json(Value.ToSharedRef());
+    const FString Canonical = LiveCoreBindingJson::Write(Value.ToSharedRef());
     return LexToString(FBlake3::HashBuffer(*Canonical, Canonical.Len() * sizeof(TCHAR)));
 }
 
@@ -10319,7 +10320,7 @@ FString LiveCoreAttached495::ProjectionHash(const TSharedPtr<FJsonObject>& View)
         if (!Key.Equals(TEXT("projection_state_hash"), ESearchCase::CaseSensitive)) { Contents->SetField(Key, Pair.Value); }
     }
     SortOfferKeys(MakeShared<FJsonValueObject>(Contents));
-    const FString Encoded = Json(Contents).Replace(TEXT("\u2019"), TEXT("\\u2019"), ESearchCase::CaseSensitive);
+    const FString Encoded = LiveCoreBindingJson::Write(Contents).Replace(TEXT("\u2019"), TEXT("\\u2019"), ESearchCase::CaseSensitive);
     if (Encoded.IsEmpty()) { return {}; }
     for (TCHAR C : Encoded)
     {

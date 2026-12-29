@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreAttached495.h"
+#include "LiveCore/LiveCoreBindingJson.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -7288,6 +7289,35 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
     if (!Wire::ParseObject(TEXT(R"({"b":22.625,"projection_state_hash":"ignore","a":[true,null,3.0,{"s":"a/b"}]})"), Vector, Error) ||
         !TestEqual(TEXT("Canonical projection hash"), ProjectionHash(Vector),
             FString(TEXT("c2651c4f11d7c482ec6200c55740aa71edce03cb765caafafefbfde2b0372698")))) { return false; }
+
+    // Compare the internal writer directly with UE on both stored numeric
+    // tokens and native doubles. ProjectionHash above also pins sorting.
+    {
+        const auto SameEncoding = [](const TSharedRef<FJsonObject>& Object)
+        {
+            FString Reference;
+            const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Reference);
+            if (!FJsonSerializer::Serialize(Object, Writer)) { return false; }
+            const FString Actual = LiveCoreBindingJson::Write(Object);
+            return !Reference.IsEmpty() && Actual.Len() == Reference.Len() &&
+                FMemory::Memcmp(*Actual, *Reference, Reference.Len() * sizeof(TCHAR)) == 0;
+        };
+        TSharedPtr<FJsonObject> Sample;
+        const FString Example = TEXT(R"({"z":[-0,3.00,1.2e-03,null,true,false,{},[],{"":"\"\\\n\t"}],"a":"\u2019","q\"\\":"a/b"})");
+        if (!Wire::ParseObject(Example, Sample, Error)) { AddError(TEXT("Invalid writer fixture.")); return false; }
+        Sample->SetNumberField(TEXT("native"), -12.125);
+        TestTrue(TEXT("Condensed keys, escapes, scalar tokens and nested values match UE"),
+            SameEncoding(Sample.ToSharedRef()) && SameEncoding(Vector.ToSharedRef()));
+        // A constructed object may exceed the input parser's depth limit.
+        auto Leaf = Sample.ToSharedRef();
+        for (int32 Level = 0; Level < 130; ++Level)
+        {
+            auto Nested = MakeShared<FJsonObject>();
+            Leaf->SetObjectField(TEXT("child"), Nested);
+            Leaf = Nested;
+        }
+        TestTrue(TEXT("Deep local objects keep the iterative UE encoding"), SameEncoding(Sample.ToSharedRef()));
+    }
 
     // Bind each edited projection to both hash fields and its metadata. A
     // stale hash must never be the reason a crossed alias or moved marker fails.
