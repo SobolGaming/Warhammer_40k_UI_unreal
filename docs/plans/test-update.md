@@ -121,7 +121,7 @@ Verify one command per intent, actual status, no silent retry, both authorized h
 
 ### How to choose a smaller set safely
 
-1. Extend [the optimized history runner](../../tests/migration/run_history_tests.py). Today `--expected` checks total and uniqueness. The runner prints an ordered digest but does not check it against a baseline. Keep normal full execution as the default. Load the full ordered inventory once and compare it with reviewed identities for the candidate. Check Unreal discovery against the exported report, including new CQTest names that a source-string scan could miss.
+1. Extend [the optimized history runner](../../tests/migration/run_history_tests.py). Use `--expected` to check the total and uniqueness and `--expected-sha256` to enforce the reviewed ordered identities. The latter is optional for initial discovery. Keep normal full execution as the default. Load the full ordered inventory once and compare it with reviewed identities for the candidate. Check Unreal discovery against the exported report, including new CQTest names that a source-string scan could miss.
 2. Maintain a short reviewed list of **individual expensive test IDs** eligible to rotate, each with workflow, dependencies, protected fast counterpart and last full result. Everything else runs. Use changed files since the integrated base plus reverse dependencies, shared fixtures, schemas and dynamic `runpy` imports. For example, a return-rifle change reaches return-volley and two-squad histories. A shared session edit with uncertain reach forces full coverage.
 3. Before running, record candidate, base, Core identity, slot, full triggers, required IDs, deferred IDs, reasons and next due slot in the guide and PR. Require disjoint sets whose union equals the complete inventory. Preserve discovery order. Reject duplicates, stale mappings, missing or unexpected reports, skips, warnings, incomplete results and a selected ID that did not run. A deferred case earns no pass.
 4. Compare proposed selections against full results for one five-merge cycle. Run the selected set and the remainder once each where isolation is proven. Otherwise keep a normal full run and evaluate selection offline. Test omitted, renamed, newly added, duplicated and failed cases, plus deliberate stale-command and wrong-viewer defects. Any missed required failure restores full runs until fixed. Never carry forward a pass across source changes.
@@ -170,7 +170,17 @@ See [profiling the test suite](../development/test-profile-report.md) for step 1
 | 4 | One rendered Automation Driver scenario and a separate Inspector feasibility check | Detect obstructed input and stale controls. Restore the desktop after injected failure. Keep Inspector optional if it cannot observe the game panel reliably. |
 | 5 | Compare focused selection with full runs, then decide adoption | Complete a five-merge trial with no missed required failure, no unaccounted IDs and no concealed retries. Publish the measurements and revise the canonical policy, guides, PR instructions and agent guidance together if accepted. |
 
-The [Python fixture comparison](../development/history-fixture-cost.md) records the step 2 measurements and isolation checks. Native comparisons remain with #274.
+The [Python fixture comparison](../development/history-fixture-cost.md) records the step 2 measurements and isolation checks. On 2026-12-29 UTC, [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) ran three matched pairs of the isolated `Attached495.DraughtCommand` case on Windows x64 under UE 5.8.3 NullRHI. The baseline was `98bae639`, the candidate `313e8f4e`. All six passed with the same single test identity and clean reports. The final integrated rerun remains due after #266.
+
+| Order | Baseline test / process (s) | Candidate test / process (s) |
+| --- | ---: | ---: |
+| Baseline first | 319.70 / 342.45 | 249.09 / 271.81 |
+| Candidate first | 333.16 / 356.27 | 251.25 / 273.83 |
+| Baseline first | 312.87 / 334.85 | 234.26 / 256.58 |
+
+The median saving for this synthetic case is 70.61 s in the test (22.1%) and 70.63 s per Editor process (20.6%). A separate diagnostic sampled about 166 process CPU seconds in 164 elapsed seconds. There was no Core service wait. Only small offline tasks overlapped the pairs. Measure whole-suite time separately and keep the full test where required.
+
+See [the defender panel pilot](../development/defender-panel-pilot.md) for step 3. Keep the independent selector outside the existing Unit and Camera set. It exercises one interaction. It cannot replace an entire command history, a live Core check or a routed click.
 
 For PR 2, the [#268 optimization](../development/unit-test-performance.md) already shares inputs and [#269](../development/history-discovery.md) optimizes discovery. On #268’s local profile, 399 paired histories took 604.5 of 774.6 test seconds. On #262, `Attached495.DraughtCommand` took 108.9 of 440.0 native test seconds. Evaluate [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) before duplicating work. Reuse immutable inputs only. Preserve every real parser call, independent mutation and diagnostic name. Keep the combined command test intact when affected. Run the optimized histories once and the separate launcher and host checks once, following [#262’s instructions](../development/p5-attached-defender-495.md#prepare-and-compile).
 
