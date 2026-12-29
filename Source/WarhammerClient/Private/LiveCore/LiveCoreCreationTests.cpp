@@ -1274,7 +1274,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
 // Exercise the private read separately from the replay so each original
 // receipt test still measures exactly the commands and projections it expects.
 static bool Reconcile(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts,
-    bool bAdmin, const FString& Metadata, bool bExpectPost, int32 Status = 200)
+    bool bAdmin, const FString& Metadata, bool bExpectPost, int32 Status = 200, bool bLastReplay = false)
 {
     const auto& State = Client.GetState();
     const auto Original = Access::PendingBody(Client);
@@ -1289,7 +1289,7 @@ static bool Reconcile(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Att
         Attempts[0].bAdministrator != bAdmin || Attempts[0].bMutation || !State.bBusy || !State.bUnknown ||
         !NoActions(State) || Client.BeginPlayerHandoff()) { return false; }
     Attempts.Reset();
-    if (!Access::Respond(Client, Status, Metadata) || !State.bUnknown || !State.bCanReconcile ||
+    if (!Access::Respond(Client, Status, Metadata) || !State.bUnknown || State.bCanReconcile == bLastReplay ||
         State.SessionRevision != Revision || State.ViewerPlayerId != Viewer || !NoActions(State) ||
         State.bLastCommandHasOutcome || State.AcceptedActionCount != 0 || Original.IsEmpty() ||
         !Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive)) { return false; }
@@ -1853,8 +1853,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             const auto Id = FString::Printf(TEXT("%s:%d"), BetaScouts, Index);
             const auto* Model = State.Models.FindByPredicate([&](const auto& Row) { return Row.Id == Id; });
-            if (!Model || Model->OwnerPlayerId != TEXT("player-b") ||
-                Model->PositionInches != FVector(3, Index * 2, 0) || Model->FacingDegrees != 180) { return false; }
+            if (!Model || Model->OwnerPlayerId != TEXT("player-b") || Model->PlacedUnitId != BetaScouts ||
+                !Model->PlacedUnitName.IsEmpty() || Model->Wounds || Model->PositionInches != FVector(3, Index * 2, 0) || Model->FacingDegrees != 180) { return false; }
         }
         return true;
     };
@@ -2176,9 +2176,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 422, Invalid) && State.bUnknown && State.bCanReconcile &&
                 !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && NoActions(State))) { return false; }
             RejectedId = First.CommandId;
+            const auto OutsidePoses = Draft.Poses;
             Draft.OnSessionChanged(State);
+            // A failed metadata GET did not replay the body. Retrying the read
+            // still uses exactly one POST and the original diagnostic.
             if (!TestTrue(TEXT("Only the unchanged authenticated placement restores editing after repeated 422"),
-                Reconcile(Client.Get(), Attempts, false, Header, true) && Access::Respond(Client.Get(), 422, Invalid) &&
+                Reconcile(Client.Get(), Attempts, false, FString(), false, 503) &&
+                Reconcile(Client.Get(), Attempts, false, Header, true, 200, true) && Access::Respond(Client.Get(), 422, Invalid) &&
                 Attempts.Num() == 2 && !Attempts.Last().bMutation && Attempts.Last().Path.EndsWith(TEXT("/projection")) &&
                 State.bUnknown && NoActions(State) && Access::Respond(Client.Get(), 200, PlacementView) &&
                 !State.bUnknown && !State.bLastCommandHasOutcome && AtPlacement(State, BPlacement) &&
@@ -2187,6 +2191,36 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(TEXT("B can edit the original private text without reusing the review"),
                 Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.Rows.Num() == 5 && Draft.Rows.Last().Y == TEXT("45")))
             { return false; }
+
+            enum class EConflict { ReadFailed, Diagnostic, Request, Advanced };
+            for (const auto Fault : {EConflict::ReadFailed, EConflict::Diagnostic, EConflict::Request, EConflict::Advanced})
+            {
+                TArray<FOpenRequestAttempt> Calls;
+                auto Check = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Check.Get(), Calls);
+                Check->OpenExistingSession(Endpoint, Control.Id, BPlacement.Viewer());
+                const auto& Locked = Check->GetState();
+                const FSetupSnapshot Newer{true, 2, 23, Route.Public, EFirstUnit496::Placed};
+                const auto MetadataReply = Fault == EConflict::Advanced ? Delivery(Control, Newer) :
+                    Fault == EConflict::Request ? Header.Replace(BPlacement.Alias(), APlacement.Alias()) : Header;
+                const auto Reply = Fault == EConflict::Diagnostic ?
+                    FString(Invalid).Replace(TEXT("Submitted proposal"), TEXT("Different proposal")) : FString(Invalid);
+                if (!TestTrue(TEXT("A changed checkpoint or failed verification cannot restore editing"),
+                    Access::Respond(Check.Get(), 200, Header) && Access::Respond(Check.Get(), 200, PlacementView) &&
+                    Locked.Deployment && Check->SubmitDeployment(*Locked.Deployment, OutsidePoses) &&
+                    Access::Respond(Check.Get(), 422, Invalid) &&
+                    Reconcile(Check.Get(), Calls, false, MetadataReply, true, 200, true) &&
+                    Access::Respond(Check.Get(), 422, Reply) &&
+                    (Fault == EConflict::ReadFailed ?
+                        Calls.Num() == 2 && !Calls.Last().bMutation && Access::Respond(Check.Get(), 503, FString()) :
+                        Calls.Num() == 1))) { return false; }
+                Calls.Reset();
+                Check->ReconcileUnknown();
+                Check->Refresh();
+                if (!TestTrue(TEXT("No third placement POST or further reads after failed reconciliation"),
+                    Locked.bUnknown && !Locked.bCanReconcile && !Locked.bBusy && NoActions(Locked) &&
+                    !Check->CanBeginPlayerHandoff() && Calls.IsEmpty())) { return false; }
+            }
         }
         else { Draft.OnSessionChanged(State); }
         Attempts.Reset();

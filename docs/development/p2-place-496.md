@@ -207,17 +207,17 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 ./scripts/Start-Client.ps1 -CoreMode Managed -CoreVersion 49.6.0 -Port 19159 -ClientExecutable $exe
 ```
 
-Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Never repeat an uncertain command.
+Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Do not confirm an uncertain placement again. Use the single explicit reconciliation described for the controlled rejection below.
 
-- [ ] **P2-PLACE496-V1** Create once. Choose a Fixed pair as A, hand off and confirm privacy. Choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Confirm A is waiting. Hand off to B and select the only Scout unit. Enter the [Scout positions](#scout-positions). Review, cancel the review without sending, review again and confirm once. Perform the board checks above and inspect a placed Scout. Close with Alt+F4 and verify owned shutdown.
+- [ ] **P2-PLACE496-V1** Create once. Choose a Fixed pair as A, hand off and confirm privacy. Choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Confirm A is waiting. Hand off to B and select the only Scout unit. Enter the [Scout positions](#scout-positions). Use **Review draft** and check the five markers. Choose **Cancel draft**. Verify the draft and markers clear with no POST. Re-enter all five rows, choose **Review draft** then **Confirm all 5 placements** once. Perform the board checks above and inspect a placed Scout. Close with Alt+F4 and verify owned shutdown.
 
 ## Attached game
 
-Use [the separate server](#separate-server) in a second terminal. In the first terminal resolve the same verified build again.
+Use [the separate server](#separate-server) in a second terminal. In the first terminal resolve the same verified build again. From a fresh PowerShell in the repository root, set `$build` to the full tested source hash, `$copyReceipt` to your full package receipt path printed by the rebuild, and `$resolveClient` as in the [Managed launch](#managed-game).
 
 ```powershell
 $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-PLACE496-V2** Create once. Choose Tactical as A and a Fixed pair as B. Return to A, choose Strategic Reserves then Deep Strike. Hand off to B and select the Scouts. Begin a draft, pass to A through the curtain, check A sees no draft or controls, and return to B. Enter the [Scout positions](#scout-positions) with just model 5 at Y 45. Review and confirm. Expect HTTP 422 and no placed tokens. Use Reconcile once for this controlled test only. Check the repeated rejection and restored request. Set model 5 to Y 4.8, check all fields against the table, review and confirm once. Perform the board checks above. Close with Alt+F4. Press Enter in the server shell, check Attach health and verify owned shutdown.
+- [ ] **P2-PLACE496-V2** Create once. Choose Tactical as A and a Fixed pair as B. Return to A, choose Strategic Reserves then Deep Strike. Hand off to B and select the Scouts. Begin a draft, pass to A through the curtain, check A sees no draft or controls, and return to B. Enter the [Scout positions](#scout-positions) with just model 5 at Y 45. Review and confirm. Expect HTTP 422 and no placed tokens. Open Session and choose **Reconcile unknown command** once for this controlled test only. Return to Action. Check the repeated rejection and restored request. Set model 5 to Y 4.8, check all fields against the table, review and confirm once. Perform the board checks above. Close with Alt+F4. Press Enter in the server shell, check Attach health and verify owned shutdown.

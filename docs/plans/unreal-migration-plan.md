@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 972, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 973, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -30,6 +30,10 @@ Codex runs the [Windows x64 procedure](../development/p2-place-496.md) on the cl
 - [ ] **P2-PLACE496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-PLACE496-V1** Follow the [Managed game](../development/p2-place-496.md#managed-game). Complete without reserves. Review B’s five positions, cancel locally, then review and confirm. Check refreshed tokens, inspection and both player views. Verify shutdown.
 - [ ] **P2-PLACE496-V2** Follow the [attached game](../development/p2-place-496.md#attached-game). Reserve both units and exercise a private handoff before submission. Verify explicit rejection, reconciliation, corrected placement, both views and independent host health and shutdown.
+
+### Candidate history
+
+On Windows x64, `1ed4e48d` passed the Editor build, six focused cases and test discovery. RealSessionAction then failed the public Scout check after correction. The setup board lacked the verified unit ID used by the inspector. Retain the failed report. Both reviews requested changes. Associate only verified public members, preserve the first 422 across failed metadata reads, limit a rejected placement to one replay and prevent stale editing after a changed request, revision, diagnostic or failed verification. Cover these cases and repeat review, builds and verification.
 
 ### Next scope after P2-PLACE496
 

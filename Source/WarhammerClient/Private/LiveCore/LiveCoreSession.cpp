@@ -19123,11 +19123,14 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
         Original->Values = Authority->Values;
         auto Rows = MakeShared<FJsonObject>();
         Rows->Values = Models->Values;
-        for (const auto& Model : State.Models)
+        for (auto& Model : State.Models)
         {
             const auto PlacedModel = Object(Models, *Model.Id);
             if (!IsString(PlacedModel, TEXT("unit_instance_id"), Scouts) ||
                 !Exact(Model.OwnerPlayerId, TEXT("player-b"))) { return false; }
+            // StandardBoard verified the public physical and rules unit, owner
+            // and entire squad. Do not infer setup wounds or display names.
+            Model.PlacedUnitId = Scouts;
             auto UndeployedModel = MakeShared<FJsonObject>();
             UndeployedModel->Values = PlacedModel->Values;
             UndeployedModel->SetStringField(TEXT("state"), TEXT("undeployed"));
@@ -24088,7 +24091,9 @@ void FLiveCoreSession::Fail(const FString& Message)
 void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment, bool bDeclineSchemaError)
 {
     State.bBusy = false; State.bUnknown = true; State.bCanReconcile = !bCreation && PendingCommand.IsSet();
-    if (PendingCommand.IsSet())
+    // An unavailable metadata read cannot spend the one replay or erase
+    // the original unbound placement response.
+    if (PendingCommand.IsSet() && (bInvalidDeployment || Profile != LiveCoreProtocol::ECoreProfile::Core496))
     { PendingCommand->InvalidDeploymentResponse = bInvalidDeployment ? Message : FString(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     State.Error = Message;
@@ -29009,6 +29014,24 @@ void FLiveCoreSession::ReconcileUnknown()
                     Self->MarkUnknown(ErrorText(Status, TEXT("session_verification_failed"),
                         TEXT("Could not confirm the original Core session. No command was sent.")), false);
                     return;
+                }
+                if (Retained.Deployment)
+                {
+                    // Only one replay may follow a bare placement rejection.
+                    // An accepted command can advance metadata before its receipt
+                    // arrives. Still recover that receipt, but never reopen the
+                    // original editor after observing a different checkpoint.
+                    if (!Retained.InvalidDeploymentResponse.IsEmpty())
+                    {
+                        Self->PendingCommand->bReplayedInvalidPlacement = true;
+                        Self->State.bCanReconcile = false;
+                    }
+                    TSharedPtr<const FLiveCoreSetup496> Observed;
+                    const auto Prior = Self->SetupViews.FindRef(Retained.ViewerPlayerId);
+                    if (!Prior || !Prior->bPlacement || Current.Revision != Retained.ExpectedRevision ||
+                        !LiveCoreProtocol::Setup496::Metadata(Metadata, Retained.ViewerPlayerId, false, Observed) ||
+                        !LiveCoreProtocol::Setup496::Follows(*Prior, *Observed))
+                    { Self->PendingCommand->Deployment.Reset(); }
                 }
                 // Keep this read private. Only the command receipt can resolve the outcome.
                 Self->State.LastHttpStatus = 0;
