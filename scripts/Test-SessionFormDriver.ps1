@@ -47,6 +47,7 @@ $record = [ordered]@{
     injection = [bool]$InjectFailure; run = $run; status = 'FAIL'; exitCode = $null; cleanExit = $false
 }
 $job = $null
+$drained = $false
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
     try {
@@ -54,10 +55,12 @@ try {
         if (!$job.WaitForExit(590000)) { throw 'Owned Editor exceeded the input test time budget.' }
         $record.exitCode = $job.ExitCode
         if (!$job.WaitJobEmpty(10000)) { throw 'An owned child process outlived the test.' }
+        # Dispose always calls TerminateJobObject, even after the job reaches zero children.
+        $drained = !$job.TerminationRequested
     } finally {
         if ($job) {
             $job.Dispose()
-            $record.cleanExit = $job.CleanupConfirmed -and !$job.TerminationRequested
+            $record.cleanExit = $drained -and $job.CleanupConfirmed
         }
     }
     $timer.Stop()

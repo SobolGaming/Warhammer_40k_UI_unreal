@@ -267,6 +267,12 @@ private:
     bool Finish()
     {
         bFinishing = true;
+        if (bOwnsDriver && !FSlateApplication::IsInitialized())
+        {
+            Test.AddError(TEXT("Slate shut down before Driver restoration"));
+            FPlatformMisc::RequestExitWithStatus(true, 1, TEXT("SessionFormDriverProof.SlateShutdown"));
+            return true;
+        }
         if (!Ready())
         {
             if (DrainStarted == 0) { DrainStarted = FPlatformTime::Seconds(); }
