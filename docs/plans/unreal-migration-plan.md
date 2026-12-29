@@ -10221,6 +10221,13 @@ This [first test tooling milestone](../development/test-profile-report.md) does 
 - [x] Implement per-history timing with opt-in reporting, replay the archived timing spans and model eligible live selections without skipping tests.
 - [x] Verify exact membership and failure detection, reproduce the measured costs and rank three opportunities over five merges. Keep full gates throughout the trial.
 
+### Reducing repeated test setup
+
+The [Python fixture milestone](../development/history-fixture-cost.md) changes synthetic input preparation only. No migration slot, live test, graphical check or manual verification is required for this work.
+
+- [x] Reduce repeated construction of the paired declaration and copying of the attached event pages. Preserve all viewer distinctions, negatives, assertions and verifier calls.
+- [x] Confirm isolated mutations, three alternating timing comparisons and the full ordered suite. Keep only measured improvements.
+
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
 ### Select the cases before testing

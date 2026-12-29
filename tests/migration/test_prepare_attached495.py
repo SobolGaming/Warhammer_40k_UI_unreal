@@ -5,6 +5,7 @@ No Core package, live server, private receipt or workstation credentials require
 
 import io
 import json
+import marshal
 import os
 import runpy
 import tempfile
@@ -3569,11 +3570,15 @@ class Attached495(unittest.TestCase):
         base = f"/sessions/{SESSION}/events?cursor="
         split = mid["session_revision"] - delta["from_revision"]
         if path == base + delta["supplied_cursor"] + "&limit=500":
-            return deepcopy(dict(delta, events=delta["events"][:split], next_cursor=mid["event_cursor"],
-                                 to_revision=mid["session_revision"], projection_state_hash=mid["projection_state_hash"]))
-        self.assertEqual(path, base + mid["event_cursor"] + "&limit=500")
-        return deepcopy(dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
-                             from_revision=mid["session_revision"]))
+            page = dict(delta, events=delta["events"][:split], next_cursor=mid["event_cursor"],
+                        to_revision=mid["session_revision"], projection_state_hash=mid["projection_state_hash"])
+        else:
+            self.assertEqual(path, base + mid["event_cursor"] + "&limit=500")
+            page = dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
+                        from_revision=mid["session_revision"])
+        # Clone only our current synthetic page. A negative case can mutate it
+        # in place between two reads of the same viewer and cursor.
+        return marshal.loads(marshal.dumps(page))
 
     def test_binding_rejects_projection_hashes_reused_across_player_histories(self):
         self.binding_setup()
@@ -3615,6 +3620,20 @@ class Attached495(unittest.TestCase):
             for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
                 self.assertNotIn(private, output)
             self.assertEqual(self.path.read_bytes(), saved)
+            for p, path in self.reads[:4]:
+                with self.subTest(mode=mode, viewer=p, first=self.after[p][0]["event_cursor"] in path):
+                    shared = [p, None]
+                    with patch.dict(self.final[p][2], marker=[shared, shared]):
+                        page = self.binding_read(p, path)
+                        self.assertIs(page["marker"][0], page["marker"][1])
+                        page["marker"][0].clear()
+                        page["events"][0].clear()
+                        self.assertEqual(shared, [p, None])
+                        shared.append(True)
+                        again = self.binding_read(p, path)
+                        self.assertEqual(again["marker"], [shared, shared])
+                        self.assertTrue(again["events"][0])
+                    self.assertNotIn("marker", self.binding_read(p, path))
         self.post.assert_not_called()
 
     def test_binding_distinguishes_routes_and_rejects_retention_loss_before_reading_the_board(self):

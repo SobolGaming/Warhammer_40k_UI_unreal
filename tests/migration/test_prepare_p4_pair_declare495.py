@@ -2,13 +2,14 @@
 
 import io
 import json
+import marshal
 import os
 import runpy
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -59,7 +60,7 @@ def group_template(viewer):
     return views[3]["pending_proposal"], views[4]["pending_decision"], history[4]
 
 
-def replies(viewer, deep=False):
+def build_declaration(viewer, deep):
     # The direct move fixture lets the hold order vary independently of the layout.
     reply = board(prior.replies(viewer, deep=True, reverse=not deep), moved=True)
     meta, data, delta = reply
@@ -114,6 +115,21 @@ def replies(viewer, deep=False):
     return pair.skip.finish(*reply)
 
 
+@lru_cache(maxsize=8)
+def declaration_bytes(viewer, deep, _fixture):
+    # Only the deterministic prefix, before any pool, roll or casualty choice.
+    return marshal.dumps(build_declaration(viewer, deep))
+
+
+def replies(viewer, deep=False):
+    # Only decode bytes constructed above in this process. Each caller mutates
+    # its own page, with tuples and references inside that page preserved.
+    # Coherency scenarios patch the layout. Later shots can temporarily
+    # advance the alias base in the very same fixture namespace.
+    fixture = marshal.dumps((first.BASE, START, END, UNITS))
+    return marshal.loads(declaration_bytes(viewer, deep, fixture))
+
+
 class PairDeclare495(unittest.TestCase):
     get = pair.Pair495.get
 
@@ -143,6 +159,23 @@ class PairDeclare495(unittest.TestCase):
                 self.assertEqual(len(prior.payloads(delta["events"], "decision_recorded")), 16)
             with self.assertRaisesRegex(SystemExit, "Movement order"):
                 self.verify(other)
+            for viewer, page in self.responses.items():
+                with self.subTest(viewer=viewer, deep=deep):
+                    fresh = build_declaration(viewer, deep)
+                    self.assertEqual(page, fresh)
+                    page[1]["projection"]["pending_decision"]["options"].clear()
+                    page[2]["events"][-1]["payload"].clear()
+                    self.assertNotEqual(page, fresh)
+                    self.assertEqual(replies(viewer, deep), fresh)
+        original = replies(A)
+        for data, key, value in ((first.BASE, A, first.BASE[A] + 2000),
+                                 (START, TARGET, START[TARGET][::-1])):
+            with self.subTest(input=key), patch.dict(data, {key: value}):
+                changed = replies(A)
+                self.assertNotEqual(changed, original)
+                self.assertEqual(changed, build_declaration(A, False))
+            self.assertEqual(replies(A), original)
+            self.assertEqual(replies(A), build_declaration(A, False))
 
     def test_optional_movement_checkpoint_requires_five_direct_paths_and_no_followup(self):
         saved = deepcopy(self.saved)
