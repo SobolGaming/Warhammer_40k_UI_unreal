@@ -4,7 +4,7 @@
 
 ## Measurement
 
-This test uses synthetic inputs and no Core connection. See the [earlier fixture work](attached-test-performance.md) and [measurement plan](../plans/test-update.md#trace-the-rest-of-the-critical-path). The instrumented run used the source of [the parent client](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) at `63cec41dc91e71f96badce5a83d8f8d9ca3d9b20` plus the plan-only checkpoint `5022cc3f` and a local timing probe. The owner used the workstation during this period. No other client or Editor check ran concurrently.
+This test uses synthetic inputs and no Core connection. See the [earlier fixture work](attached-test-performance.md) and [measurement plan](../plans/test-update.md#trace-the-rest-of-the-critical-path). The instrumented run used the source of [the parent client](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) at `63cec41dc91e71f96badce5a83d8f8d9ca3d9b20` plus the plan-only checkpoint `5022cc3f` and a local timing probe. The display was reserved for the owner. Other workstation load was uncontrolled. No other client or Editor check ran concurrently.
 
 Each row charges only the time spent outside its measured children. The counters cover the game thread of the one test. They measure elapsed time, including scheduling and timer overhead. A call can enter several measured regions. Do not sum call counts as independent operations.
 
@@ -21,11 +21,11 @@ Each row charges only the time spent outside its measured children. The counters
 | Build projection text | 67 | 1.169 |
 | Other test work | 1 | 0.583 |
 | Change a fixture | 2,212 | 0.259 |
-| Rebind a modified fixture | 223 | 0.211 |
+| Bind or rebind a fixture | 223 | 0.211 |
 | Look up a fixture | 1,055 | 0.043 |
 | Other parser work | 18,389 | 0.003 |
 
-The full parser span was 78.32 seconds. Grammar and bounds checks can stop a read before the other passes. The full fixture rebinding span was 4.70 seconds including nested calls. Some JSON output time belongs to fixture construction. Never add the inclusive spans to the table.
+The full parser span was 78.32 seconds. Grammar and bounds checks can stop a read before the other passes. The combined fixture binding and rebinding span was 4.70 seconds including nested calls. Some JSON output time belongs to fixture construction. Never add the inclusive spans to the table.
 
 In the uninstrumented full suite on `63cec41d` the test used 235.27 of 560.22 seconds, with some overlap with Python histories. It took 158.3 seconds on the preceding client. These different loads and revisions cannot establish a speedup. Neither the headless integration profile nor desktop pauses account for this offline time.
 
@@ -43,6 +43,6 @@ On 2026-12-29 UTC the diagnostic passed. Editor reported 215.390 seconds for the
 - [x] Identify the expensive regions in an isolated run. Client JSON output and parsing dominate.
 - [x] Preserve all scenarios, delivery counts, parser calls, malformed cases, exact bytes, number spelling, array order, viewer isolation, recovery and test independence. Only documentation remains in this change. The temporary instrumentation has been removed.
 - [x] Rule out an additional fixture change in this PR. Changes to shared production code need a separate bounded PR. Compare at least three alternating uninstrumented baseline and candidate pairs, medians and ranges, equivalent output, assertion and test identities, and complete affected regressions there. No optimization is claimed in this measurement.
-- [ ] Obtain independent code and requirements reviews of the measurement.
+- [x] Independent code and requirements reviews passed the diagnostic on `c172ff3b`. The two fresh reviewers checked the local patch, timing outputs and clean report read-only. Neither reran tests or independently verified other workstation activity.
 
 No manual, graphical or additional acceptance checks are required for this diagnostic record. No production, test or compatibility behavior changes. Native Linux remains untested.
