@@ -1,6 +1,7 @@
 """Offline checks using the public index pairs and small synthetic reports."""
 
 import hashlib
+import json
 import runpy
 import unittest
 from datetime import timedelta
@@ -14,6 +15,28 @@ EVIDENCE = HERE.parents[2] / "docs/plans/evidence"
 
 
 class RunSpanTests(unittest.TestCase):
+    def test_cross_index_editor_export(self):
+        native = json.loads((EVIDENCE / "2026-12-28-p5attachedbinding495-native.json").read_bytes())
+        ref = tool["unit_export"](260, native)
+        self.assertEqual(ref["sha256"], "8a696171aa63f8d460b5a4664f217190f73eaaca58a1c42ae8c32c41d1efdba1")
+        with self.assertRaises(ValueError):
+            tool["unit_export"](260, dict(native, runtimeSource="another"))
+        native["native"]["UnitAndCamera"]["report"]["privatePath"] = ".local/other/result.json"
+        with self.assertRaises(ValueError):
+            tool["unit_export"](260, native)
+
+    def test_log_gaps_and_redaction(self):
+        lines = ['[28/Dec/2026 23:59:50] "POST /private/commands HTTP/1.1" 200 -',
+                 '[28/Dec/2026 23:59:55] "GET /private/events?cursor=private HTTP/1.1" 200 -',
+                 '[29/Dec/2026 00:00:02] "POST /private/commands HTTP/1.1" 422 -',
+                 '[29/Dec/2026 00:00:04] "POST /private/commands HTTP/1.1" 200 -']
+        data = tool["command_activity"]("\n".join(lines).encode())
+        self.assertEqual(data, dict(counts={"POST 200 commands": 2, "GET 200 events": 1, "POST 422 commands": 1},
+                                    medianGapSeconds=7, maxGapSeconds=12, largestGapAfterCommand=1))
+        for damaged in (lines[:2], lines[::-1], lines + ["malformed"]):
+            with self.assertRaises(ValueError):
+                tool["command_activity"]("\n".join(damaged).encode())
+
     def test_only_reviewed_pairs(self):
         previous = None
         for number, route in enumerate(("warp", "binding", "death", "defender"), 259):

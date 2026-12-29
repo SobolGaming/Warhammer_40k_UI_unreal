@@ -4,8 +4,10 @@ import argparse
 import hashlib
 import json
 import re
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import median
 
 
 # SHA-256 of json.dumps([native, visible], sort_keys=True). Each reviewed pair
@@ -35,12 +37,53 @@ def indices(native, visible):
     return PAIRS[digest], n, v
 
 
-def private(root, ref):
+def verified_bytes(root, ref):
     path = (root / ref["privatePath"]).resolve()
     require(path.is_relative_to(root / ".local"), "outside private evidence tree")
     data = path.read_bytes()
     require(hashlib.sha256(data).hexdigest() == ref["sha256"].lower(), "report digest mismatch")
-    return json.loads(data)
+    return data
+
+
+def private(root, ref):
+    return json.loads(verified_bytes(root, ref))
+
+
+def command_activity(data):
+    """Whole-second access log gaps include every delay between two responses."""
+    counts, commands = Counter(), []
+    for line in data.decode("utf-8").splitlines():
+        match = re.search(r'\[(\d\d/\w+/\d+ \d\d:\d\d:\d\d)\] "(GET|POST) ([^ ?]+)[^"]+" (\d{3}) ', line)
+        require(match, "unexpected access log format")
+        stamp, method, path, status = match.groups()
+        # Export no path, host, player, cursor, query string or log text.
+        category = next((k for k in ("commands", "projection", "events") if path.endswith("/" + k)), "other")
+        counts[f"{method} {status} {category}"] += 1
+        if method == "POST" and category == "commands":
+            commands.append(datetime.strptime(stamp, "%d/%b/%Y %H:%M:%S"))
+    gaps = [(b - a).total_seconds() for a, b in zip(commands, commands[1:])]
+    require(gaps and min(gaps) >= 0, "missing or unordered commands")
+    return dict(counts=dict(counts), medianGapSeconds=median(gaps), maxGapSeconds=max(gaps),
+                largestGapAfterCommand=gaps.index(max(gaps)) + 1)
+
+
+def unit_export(pr, native):
+    if pr == 259:
+        return None
+    if pr == 260:
+        # The next measured run linked its predecessor's raw Editor export.
+        folder = Path(__file__).resolve().parents[2] / "docs/plans/evidence"
+        number, following, _ = indices(folder / "2026-12-28-p5attacheddeath495-native.json",
+                                       folder / "2026-12-29-p5attacheddeath495-visible.json")
+        require(number == 261, "wrong comparison index")
+        sample = following["testSeconds"]["previous"]
+    else:
+        sample = native["testSeconds"]["current"]
+    ref = sample["editorTestIndex"]
+    run = Path(native["native"]["UnitAndCamera"]["report"]["privatePath"]).parent
+    require(sample["source"] == native["runtimeSource"]
+            and Path(ref["privatePath"]) == run / "report/index.json", "wrong editor export")
+    return ref
 
 
 def utc(value):
@@ -156,8 +199,9 @@ def profile(root: Path, native: Path, visible: Path) -> dict:
                 for name in names) and report["exitCode"] == 0, "unit suite")
     row = dict(phase="unit", name="UnitAndCamera", passed=len(names), **interval(*bounds(report)),
                orderedIdSha256=hashlib.sha256("\n".join(names).encode()).hexdigest())
-    if "testSeconds" in n:
-        raw = private(root, n["testSeconds"]["current"]["editorTestIndex"])
+    ref = unit_export(pr, n)
+    if ref:
+        raw = private(root, ref)
         require(identities(raw, len(names)) == names, "editor export membership")
         command = names.index("Warhammer.LiveCore.Unit.Attached495.DraughtCommand")
         row.update(bodySeconds=raw["totalDuration"], draughtCommandSeconds=raw["tests"][command]["duration"])
@@ -196,6 +240,8 @@ def profile(root: Path, native: Path, visible: Path) -> dict:
         require(0 < body <= (end - ready).total_seconds() and end <= utc(record["finishedUtc"]), "live timing")
         spans.append(dict(phase="live", name=name, selector=name, passed=1, **interval(start, end),
                           startupSeconds=(ready - start).total_seconds(), bodySeconds=body))
+        if name == "PairReturnHoldDeepFirst495":
+            spans[-1]["activity"] = command_activity(verified_bytes(root, case["accessLog"]))
 
     for name, prefix in (("one", "AttachedCommanderWreathed"), ("two", "AttachedShadowLord")):
         case = v[name]
@@ -213,6 +259,8 @@ def profile(root: Path, native: Path, visible: Path) -> dict:
         spans.append(dict(phase="desktop", name=name, selector=selector, **interval(start, end),
                           startupSeconds=(ready - start).total_seconds(),
                           launchSeconds=(closed - opened).total_seconds()))
+        if name == "two":
+            spans[-1]["activity"] = command_activity(verified_bytes(root, case["hostLog"]))
 
     launcher = sum(offline["tests"].values())
     total = launcher + sum(row.get("passed", 0) for row in spans)

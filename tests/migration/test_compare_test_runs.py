@@ -29,7 +29,7 @@ class ScheduleTests(unittest.TestCase):
                                  [n for n in self.names if n not in choice["required"]])
                 for d in choice["deferred"]:
                     self.assertEqual(d["due"], (slot // 5 + 1) * 5 if d["name"] == self.names[2] else slot + 1)
-        changed = proposal(self.run_data, 1, full=False, affected=[self.names[2], self.names[6]])
+        changed = proposal(self.run_data, 1, full=False, affected=iter([self.names[2], self.names[6]]))
         self.assertEqual(changed["required"], self.names[:5] + self.names[6:])
 
     def test_stale_or_incomplete_coverage(self):

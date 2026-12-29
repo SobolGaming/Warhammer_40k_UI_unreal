@@ -18,15 +18,16 @@ def proposal(run, slot, *, full=True, affected=()):
     suffix = STAGES[run["pr"]] + "495"
     free = {"AttachedCommanderWreathed" + suffix, "AttachedShadowLord" + suffix}
     roster = ODD | EVEN | free | {PAID}
+    affected = set(affected)
     games = [s for s in run["spans"] if s["phase"] == "live"]
     if (run["contract"] != "49.5.0" or sorted(s["name"] for s in games) != sorted(roster)
-            or sorted(run["expectedLive"]) != sorted(roster) or not set(affected) <= roster
+            or sorted(run["expectedLive"]) != sorted(roster) or not affected <= roster
             or not all(s["passed"] == 1 for s in games)):
         raise ValueError("Unreviewed live coverage")
     if type(slot) is not int or slot < 1:
         raise ValueError("Unknown merge slot")
     sweep = full or slot % 5 == 0
-    keep = roster if sweep else (ODD if slot % 2 else EVEN) | free | set(affected)
+    keep = roster if sweep else (ODD if slot % 2 else EVEN) | free | affected
     due = slot + 5 - slot % 5
     return dict(slot=slot, nextFullSlot=due, reason="full" if sweep else "eligible attached only",
                 required=[s["name"] for s in games if s["name"] in keep],
