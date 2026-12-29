@@ -5,6 +5,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Http.h"
 #include "Misc/AutomationTest.h"
 #if WITH_EDITOR
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -9302,6 +9303,59 @@ bool FLiveCorePairCompleteDeepFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairCompleteDeepFirst);
+}
+// The coordinator owns a silent, loopback-only listener. No real session or credentials.
+class FPlayerTimeout496 final : public IAutomationLatentCommand
+{
+public:
+    FPlayerTimeout496(FAutomationTestBase* InTest, const FString& InEndpoint)
+        : Test(InTest), Endpoint(InEndpoint) {}
+
+    virtual bool Update() override
+    {
+        if (!Client)
+        {
+            Start = FPlatformTime::Seconds();
+            Client = FLiveCoreSession::Create();
+            Client->OpenExistingSession(Endpoint, TEXT("session-synthetic-player-transport-check"));
+            Test->TestTrue(TEXT("Player metadata entered HTTP transport"), Client->GetState().bBusy);
+            return false;
+        }
+        const auto& State = Client->GetState();
+        const double Elapsed = FPlatformTime::Seconds() - Start;
+        if (State.bBusy && Elapsed < 45.0) { return false; }
+        Test->TestTrue(TEXT("Silent host reaches the metadata timeout without exposing a session"),
+            Elapsed >= 29.0 && !State.bBusy && !State.bHasSession && State.LastHttpStatus <= 0 &&
+            !State.Error.IsEmpty() && State.Options.IsEmpty());
+        Client->Shutdown();
+        Test->TestTrue(TEXT("Player URL warnings remain suppressed through shutdown"),
+            LogHttp.IsSuppressed(ELogVerbosity::Warning));
+        return true;
+    }
+
+private:
+    FAutomationTestBase* Test;
+    FString Endpoint;
+    double Start = 0;
+    TSharedPtr<FLiveCoreSession> Client;
+};
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerTransportTimeout496Test, "Warhammer.LiveCore.Session.PlayerTransportTimeout496",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FPlayerTransportTimeout496Test::RunTest(const FString&)
+{
+    const FString Port = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P7WATCH_TEST_PORT"));
+    int32 Number = 0;
+    if (!LexTryParseString(Number, *Port) || Number < 1024 || Number > 65535 || FString::FromInt(Number) != Port ||
+        LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core496 ||
+        !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN")).Equals(
+            TEXT("synthetic-player-transport-credential"), ESearchCase::CaseSensitive))
+    {
+        AddError(TEXT("Run Test-DelayedSpectatorTransport.ps1 -PlayerTimeout496 in isolation."));
+        return false;
+    }
+    ADD_LATENT_AUTOMATION_COMMAND(FPlayerTimeout496(this, TEXT("http://127.0.0.1:") + Port));
+    return true;
 }
 #endif // WITH_EDITOR
 

@@ -1208,6 +1208,37 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     return Text;
 }
 
+// Exercise the private read separately from the replay so each original
+// receipt test still measures exactly the commands and projections it expects.
+static bool Reconcile(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts,
+    bool bAdmin, const FString& Metadata, bool bExpectPost, int32 Status = 200)
+{
+    const auto& State = Client.GetState();
+    const auto Original = Access::PendingBody(Client);
+    const auto Revision = State.SessionRevision;
+    const auto Viewer = State.ViewerPlayerId;
+    const FString Path = TEXT("/sessions/") + State.SessionId;
+    Attempts.Reset();
+    Client.ReconcileUnknown();
+    Client.ReconcileUnknown();
+    Client.Refresh();
+    if (Attempts.Num() != 1 || Attempts[0].Verb != TEXT("GET") || Attempts[0].Path != Path ||
+        Attempts[0].bAdministrator != bAdmin || Attempts[0].bMutation || !State.bBusy || !State.bUnknown ||
+        !NoActions(State) || Client.BeginPlayerHandoff()) { return false; }
+    Attempts.Reset();
+    if (!Access::Respond(Client, Status, Metadata) || !State.bUnknown || !State.bCanReconcile ||
+        State.SessionRevision != Revision || State.ViewerPlayerId != Viewer || !NoActions(State) ||
+        State.bLastCommandHasOutcome || State.AcceptedActionCount != 0 || Original.IsEmpty() ||
+        !Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive)) { return false; }
+    if (!bExpectPost)
+    {
+        return Attempts.IsEmpty() && !State.bBusy && State.LastHttpStatus == Status &&
+            State.Error.Contains(TEXT("session_verification_failed")) && !State.Error.Contains(TEXT("private-detail"));
+    }
+    return Attempts.Num() == 1 && Attempts[0].Verb == TEXT("POST") && Attempts[0].Path == Path + TEXT("/commands") &&
+        Attempts[0].bMutation && Attempts[0].bAdministrator == bAdmin && State.bBusy && State.LastHttpStatus == 0;
+}
+
 static FString Roster(bool bBeta, bool bOwner)
 {
     const auto Unit = [](const TCHAR* Id, const TCHAR* Datasheet, const TCHAR* Model, int32 Count)
@@ -1297,6 +1328,63 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         "mission_setup":%s,"public_army_rosters":[%s,%s],"public_secondary_mission_card_states":[%s],"public_secondary_mission_choices":)"),
         *Mission, *Roster(false, !View.bB), *Roster(true, View.bB), *FString::Join(Cards, TEXT(","))));
     return Body;
+}
+
+// Reuse the loaded creation fixture for a separate game where A chooses on another client.
+static bool CheckRequestAliases(FAutomationTestBase& Test, FLiveCoreSession& Client, const FControl& Control,
+    TArray<FOpenRequestAttempt>& Attempts)
+{
+    const auto& State = Client.GetState();
+    Client.InitializeEndpoint(Endpoint);
+    Access::ExpectCreation(Client, Control.Game);
+    Access::CreationReply(Client, 201, Identity(Control.Created, Runtime, Runtime));
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Command;
+    const auto Initial = Setup(Control, A0);
+    if (!Test.TestTrue(TEXT("The first player read follows only the administrator start"),
+        Attempts.Num() == 1 && Attempts[0].bAdministrator && Attempts[0].bMutation &&
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client), Command, Error, Wire::EWireProfile::Contract49) &&
+        Access::Respond(Client, 200, Delivery(Control, A0, EReply::Start, Command.CommandId)) &&
+        Attempts.Num() == 2 && !Attempts.Last().bAdministrator && !Attempts.Last().bMutation &&
+        Access::Respond(Client, 200, Initial.Replace(ARequest, NextRequest)))) { return false; }
+    Client.SubmitOption(PairA, State.OpeningButtonOffer());
+    if (!Test.TestTrue(TEXT("The administrator's alias cannot authorize A's first choice"),
+        Attempts.Num() == 2 && NoActions(State) && !State.Error.IsEmpty() && Client.CanRefresh() &&
+        !State.bLastCommandHasOutcome && Access::PendingBody(Client).IsEmpty())) { return false; }
+    Client.Refresh();
+    if (!Test.TestTrue(TEXT("Corrected player reads restore only A's own request"),
+        Access::Respond(Client, 200, Delivery(Control, A0)) && Access::Respond(Client, 200, Initial) &&
+        State.RequestId == ARequest && State.SecondaryOffer && State.Error.IsEmpty())) { return false; }
+    const auto OldOffer = State.OpeningButtonOffer();
+    Client.Refresh();
+    if (!Test.TestTrue(TEXT("A's external choice retires the request without a local submission"),
+        Access::Respond(Client, 200, Delivery(Control, A1)) && Access::Respond(Client, 200, Setup(Control, A1)) &&
+        State.ProjectionRevision == A1.Revision && State.AcceptedActionCount == 0 && NoActions(State) &&
+        State.Error.IsEmpty() && Client.BeginPlayerHandoff())) { return false; }
+    const auto Metadata = Delivery(Control, B1);
+    const auto Body = Setup(Control, B1);
+    for (bool bAdmin : {false, true})
+    {
+        const TCHAR* Alias = bAdmin ? NextRequest : ARequest;
+        Client.ContinuePlayerHandoff();
+        const bool bRead = Access::Respond(Client, 200, Metadata.Replace(BRequest, Alias)) &&
+            Access::Respond(Client, 200, Body.Replace(BRequest, Alias));
+        Client.SubmitOption(PairB, State.OpeningButtonOffer());
+        Client.SubmitOption(PairA, OldOffer);
+        if (!Test.TestTrue(bAdmin ? TEXT("B cannot reuse the administrator's alias after failed Ready") :
+            TEXT("B cannot reuse A's externally resolved request"),
+            bRead && DisplayClearedForHandoff(State) && NoActions(State) && !State.Error.IsEmpty() &&
+            Access::CredentialsCleared(Client) && Access::PendingBody(Client).IsEmpty())) { return false; }
+    }
+    Client.ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Corrected Ready restores B's offer without any player POST"),
+        Access::Respond(Client, 200, Metadata) && Access::Respond(Client, 200, Body) && State.Error.IsEmpty() &&
+        State.ViewerPlayerId == B1.Viewer() && State.RequestId == BRequest && State.SecondaryOffer &&
+        Attempts.Num() == 12 && !Attempts.ContainsByPredicate([](const auto& Request)
+            { return !Request.bAdministrator && Request.Verb != TEXT("GET"); }))) { return false; }
+    const auto Binding = Client.ReturnToStartBinding();
+    return Test.TestTrue(TEXT("Leave the first game before reusing the synthetic aliases in a new game"),
+        Binding && Client.ReturnToStart(*Binding));
 }
 }
 
@@ -1389,6 +1477,8 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
     auto Client = MakeShared<FLiveCoreSession>(Launch);
     Access::HoldRequests(Client.Get(), Attempts);
     const auto& State = Client->GetState();
+    if (!CheckRequestAliases(*this, Client.Get(), Control, Attempts)) { return false; }
+    Attempts.Reset();
     Client->CreateAndStart(Endpoint);
     if (!TestTrue(TEXT("49.6 catalog health permits one standard create only"),
         Attempts.Num() == 1 && Attempts[0].Path == TEXT("/rules-catalog") && Attempts[0].bAdministrator &&
@@ -1414,11 +1504,24 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
         Access::Respond(Client.Get(), 200, Start.Replace(Runtime.Build, Profiles[2].Build)) && State.bUnknown &&
         State.bCanReconcile && Attempts.Num() == 3 && NoActions(State))) { return false; }
     Client->CreateAndStart(Endpoint);
-    Client->ReconcileUnknown();
-    if (!TestTrue(TEXT("Reconciliation repeats only the original start then reads A, never administrator state"),
-        Attempts.Num() == 4 && Attempts.Last().bAdministrator && Attempts.Last().bMutation &&
+    const auto Created = Identity(Control.Created, Runtime, Runtime);
+    const auto Recreated = Created.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-18T20:00:00.000001Z"));
+    if (!TestTrue(TEXT("An uncertain start cannot create again or start a replacement game"),
+        Attempts.Num() == 3 && Recreated != Created && Reconcile(Client.Get(), Attempts, true, Recreated, false)) ||
+        !TestTrue(TEXT("Player metadata cannot authorize administrator replay"),
+            Reconcile(Client.Get(), Attempts, true, Delivery(Control, A0), false)) ||
+        !TestTrue(TEXT("The original created session permits exactly one retained start"),
+            Reconcile(Client.Get(), Attempts, true, Created, true) && Access::Respond(Client.Get(), 0, {}) &&
+            State.bUnknown && State.bCanReconcile)) { return false; }
+    TSharedPtr<FJsonObject> Receipt;
+    FString Started;
+    if (!Wire::ParseObject(Start, Receipt, Error) ||
+        !FJsonSerializer::Serialize(Receipt->GetObjectField(TEXT("session")).ToSharedRef(),
+            TJsonWriterFactory<>::Create(&Started))) { return false; }
+    if (!TestTrue(TEXT("Even after start advanced, replay only the retained start then read A's projection"),
+        Reconcile(Client.Get(), Attempts, true, Started, true) &&
         Access::PendingBody(Client.Get()).Equals(Retained, ESearchCase::CaseSensitive) &&
-        Access::Respond(Client.Get(), 200, Start) && Attempts.Num() == 5 && !Attempts.Last().bAdministrator &&
+        Access::Respond(Client.Get(), 200, Start) && Attempts.Num() == 2 && !Attempts.Last().bAdministrator &&
         !Attempts.Last().bMutation && Access::Respond(Client.Get(), 200, Setup(Control, A0, true)) &&
         State.SecondaryOffer && State.SessionRevision == A0.Revision && State.Error.IsEmpty())) { return false; }
     if (!TestTrue(TEXT("A cannot inherit the administrator's successful start receipt"),
@@ -1450,6 +1553,7 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
         {
             // Keep B's identity and matching wire fields. Only the checkpoint reuses A's last view.
             const auto Original = Access::PendingBody(Client.Get());
+            const auto Advanced = Delivery(Control, B2);
             const auto Unknown = [&](const TCHAR* Name, int32 Status, const FString& Reply)
             {
                 Attempts.Reset();
@@ -1458,10 +1562,9 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
                     State.SessionRevision == B1.Revision && State.AcceptedActionCount == 0 && NoActions(State) &&
                     Attempts.IsEmpty() && Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive)))
                 { return false; }
-                Client->ReconcileUnknown();
-                return TestTrue(TEXT("B reconciles only the original mission command"),
-                    Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
-                    Attempts[0].Verb == TEXT("POST") && Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
+                return TestTrue(TEXT("B reconciles the original command even after the decision is hidden"),
+                    Reconcile(Client.Get(), Attempts, false, Advanced, true) &&
+                    Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
             };
             constexpr FSetupSnapshot Recorded{true, 1, 9};
             const auto Refused = Delivery(Control, Recorded, EReply::Recorded, Command.CommandId);
@@ -1773,11 +1876,31 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
                 State.SessionRevision == B1.Revision && State.AcceptedActionCount == 0 && NoActions(State) &&
                 !Client->BeginPlayerHandoff() && Attempts.IsEmpty() &&
                 Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
-            Client->ReconcileUnknown();
-            Client->ReconcileUnknown();
-            return TestTrue(TEXT("Reconcile repeats only the original 49.6 player command"), Posted());
+            return TestTrue(TEXT("Reconcile repeats only the original 49.6 player command"),
+                Reconcile(Client.Get(), Attempts, false, Metadata, true) && Posted());
         };
-        if (!Unknown(TEXT("Transport loss"), 0, {}) ||
+        const auto BlockReplay = [&](const TCHAR* Name, const FString& Response, int32 Status = 200)
+        {
+            return TestTrue(Name, Reconcile(Client.Get(), Attempts, false, Response, false, Status) &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive) &&
+                Access::UsesPlayerBCredential(Client.Get()) && !Client->BeginPlayerHandoff());
+        };
+        if (!TestTrue(TEXT("A lost command response leaves B locked"), Access::Respond(Client.Get(), 0, {}) &&
+                State.bUnknown && State.bCanReconcile && Attempts.Num() == 1) ||
+            !BlockReplay(TEXT("Same ID, revision and request on a replacement host"),
+                Metadata.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-18T20:00:00.000001Z"))) ||
+            !BlockReplay(TEXT("Lost verification response"), {}, 0) ||
+            !BlockReplay(TEXT("Failed verification stays private"), TEXT("private-detail"), 503) ||
+            !BlockReplay(TEXT("Malformed metadata"), TEXT("{}")) ||
+            !BlockReplay(TEXT("Different runtime"), Metadata.Replace(Runtime.Build, Profiles[2].Build)) ||
+            !BlockReplay(TEXT("Different version"), Metadata.Replace(Runtime.Version, Profiles[2].Version)) ||
+            !BlockReplay(TEXT("Different session and game"), Metadata.Replace(*Control.Game, TEXT("private-detail"))) ||
+            !BlockReplay(TEXT("Wrong viewer"), Delivery(Control, A0)) ||
+            !BlockReplay(TEXT("Administrator instead of B"), Identity(Control.Created, Runtime, Runtime)) ||
+            !BlockReplay(TEXT("B's verified revision went backwards"), Delivery(Control, B0)) ||
+            !TestTrue(TEXT("After failed reads, a matching session permits exactly one retained command"),
+                Reconcile(Client.Get(), Attempts, false, Metadata, true) && Posted()) ||
+            !Unknown(TEXT("Transport loss"), 0, {}) ||
             !Unknown(TEXT("Same ID on a replacement server"), 200,
                 Good.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-18T20:00:00.000001Z"))) ||
             !Unknown(TEXT("Uncommitted outcome cannot confirm refusal"), 422, Delivery(Control, B1, EReply::Unrecorded, Id)) ||

@@ -11,6 +11,7 @@
 #include "PlatformCryptoTypes.h"
 #include "Misc/SecureHash.h"
 #include "HAL/PlatformMisc.h"
+#include "Http.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
@@ -12220,12 +12221,10 @@ static bool Checkpoint(const FObject& Source, FLiveCoreSetup496& Out)
         String(Source, TEXT("event_cursor"), Out.Cursor) && LiveCoreAttackOutcome::Cursor(Out.Cursor);
 }
 
-// Shared by creation, existing-session reads and command receipts. Identity()
-// checked the exact runtime. The catalog and the game use different ruleset IDs.
-static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
-    TSharedPtr<const FLiveCoreSetup496>& Out, const FString& Refusal = {})
+// Identity() checked the exact runtime. Reconciliation needs this same session
+// and role check even if Core advanced or refused the original decision.
+static bool SessionIdentity(const FObject& Source, const FString& Viewer, bool bAdmin, FLiveCoreSetup496& View)
 {
-    auto View = MakeShared<FLiveCoreSetup496>();
     const auto Policy = Object(Source, TEXT("visibility"));
     const auto Status = Object(Source, TEXT("lifecycle_status"));
     FString Timestamp;
@@ -12233,9 +12232,9 @@ static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
     bool Mutate, Submit, Omniscient;
     if (Source->Values.Num() != 21 || !Catalog(Source) || !Ruleset(Source, TEXT("core-v2-setup-prebattle-ui-smoke")) ||
         !IsString(Source, TEXT("ruleset_descriptor_hash"), RulesetHash) || !ExactStrings(Source, TEXT("rules_overlay_ids"), {}) ||
-        !IsString(Source, TEXT("engine_version"), TEXT("0.1.0")) || !String(Source, TEXT("created_at"), View->CreatedAt) ||
-        !View->CreatedAt.EndsWith(TEXT("Z"), ESearchCase::CaseSensitive) || !FDateTime::ParseIso8601(*View->CreatedAt, Parsed) ||
-        !Null(Source, TEXT("terminal_reason")) || !Checkpoint(Source, *View) ||
+        !IsString(Source, TEXT("engine_version"), TEXT("0.1.0")) || !String(Source, TEXT("created_at"), View.CreatedAt) ||
+        !View.CreatedAt.EndsWith(TEXT("Z"), ESearchCase::CaseSensitive) || !FDateTime::ParseIso8601(*View.CreatedAt, Parsed) ||
+        !Null(Source, TEXT("terminal_reason")) || !Checkpoint(Source, View) ||
         !Scope(Policy, bAdmin, Viewer) || Policy->Values.Num() != 6 ||
         !IsString(Status, TEXT("stage"), TEXT("setup")) || Status->Values.Num() != 7) { return false; }
     if (bAdmin)
@@ -12248,10 +12247,19 @@ static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
     else
     {
         if (!Null(Source, TEXT("last_activity_at")) || !PlayerVisibilityFlags(Policy)) { return false; }
-        View->Viewer = Viewer;
+        View.Viewer = Viewer;
     }
-    const bool bCreated = bAdmin && IsString(Source, TEXT("session_state"), TEXT("created"));
-    if (!bCreated && !IsString(Source, TEXT("session_state"), TEXT("active"))) { return false; }
+    return IsString(Source, TEXT("session_state"), TEXT("active")) ||
+        (bAdmin && IsString(Source, TEXT("session_state"), TEXT("created")));
+}
+
+static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
+    TSharedPtr<const FLiveCoreSetup496>& Out, const FString& Refusal = {})
+{
+    auto View = MakeShared<FLiveCoreSetup496>();
+    if (!SessionIdentity(Source, Viewer, bAdmin, *View)) { return false; }
+    const auto Status = Object(Source, TEXT("lifecycle_status"));
+    const bool bCreated = IsString(Source, TEXT("session_state"), TEXT("created"));
     if (!Refusal.IsEmpty())
     {
         // Core derives the rejection code from this lifecycle. A contradictory
@@ -24614,6 +24622,19 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
         else { Fail(TEXT("The required development credential is unavailable.")); }
         return;
     }
+#if !NO_LOGGING
+    // UE logs the full URL, including the private session ID, on timeout.
+    // Keep warnings suppressed through asynchronous cancellation and shutdown.
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496 && !LogHttp.IsSuppressed(ELogVerbosity::Warning))
+    {
+        LogHttp.SetVerbosity(ELogVerbosity::Error);
+        if (!LogHttp.IsSuppressed(ELogVerbosity::Warning))
+        {
+            Fail(TEXT("Cannot protect the session ID in HTTP logs."));
+            return;
+        }
+    }
+#endif
     auto Http = FHttpModule::Get().CreateRequest();
     Http->SetURL((State.bHandoffPending ? HandoffEndpoint : State.Endpoint) + Path); Http->SetVerb(Verb); Http->SetHeader(TEXT("Accept"), TEXT("application/json"));
     Http->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
@@ -28062,8 +28083,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         State.SessionRevision = -1;
         if (Profile == LiveCoreProtocol::ECoreProfile::Core496 && Outcome.bAccepted)
         {
-            // The successful start belongs to the administrator. A's first
-            // projection must not carry a receipt for another principal.
+            // Keep only the administrator's request alias as a private exclusion
+            // for both players. Never publish the start receipt in A's view.
+            AcceptedSetupRequests.FindOrAdd(TEXT("administrator")).Add(Outcome.Setup496->Request);
             State.bLastCommandHasOutcome = false;
             State.bLastCommandAccepted = false;
             State.bLastCommandCommitted = false;
@@ -28144,11 +28166,15 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         bVerified = Fresh && (!PendingSetup || LiveCoreProtocol::Setup496::Follows(*Fresh, *PendingSetup));
         for (const auto& Prior : SetupViews)
         {
-            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value)) { bVerified = false; break; }
+            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
+                (PendingSetup && !PendingSetup->Request.IsEmpty() && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
+                    Exact(PendingSetup->Request, Prior.Value->Request)))
+            { bVerified = false; break; }
         }
         for (const auto& Retired : AcceptedSetupRequests)
         {
-            if (Fresh && Retired.Value.Contains(Fresh->Request)) { bVerified = false; }
+            if ((Fresh && Retired.Value.Contains(Fresh->Request)) ||
+                (PendingSetup && Retired.Value.Contains(PendingSetup->Request))) { bVerified = false; break; }
         }
         if (!bVerified) { Error = TEXT("The setup projection differs from the verified player, request or mission choices."); }
     }
@@ -28399,6 +28425,13 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         // Only the first paired metadata/projection read may establish a reopened session.
         if (PendingSetup && SetupCreatedAt.IsEmpty()) { SetupCreatedAt = PendingSetup->CreatedAt; }
         VerifiedGameId = Candidate.Setup496->Game;
+        // Another client can answer before refresh or between metadata and projection.
+        // Retire superseded aliases only after the complete read has been verified.
+        for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup})
+        {
+            if (Earlier && !Earlier->Request.IsEmpty() && !Exact(Earlier->Request, Candidate.Setup496->Request))
+            { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
+        }
         SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
         PendingSetup.Reset();
     }
@@ -28554,6 +28587,39 @@ void FLiveCoreSession::ReconcileUnknown()
     // A second matching bare 422 authorizes one read of this placement.
     // Never turn a failed read or changed diagnostic into another POST.
     if (PendingCommand->bReplayedInvalidPlacement) { return; }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core496)
+    {
+        // An Attach host can restart with the same game ID and viewer aliases but
+        // no command journal. Check the original creation time before replay.
+        State.LastHttpStatus = 0;
+        State.Status = TEXT("Verifying the original Core session before reconciliation...");
+        const TWeakPtr<FLiveCoreSession> Weak = AsShared();
+        Request(TEXT("GET"), TEXT("/sessions/") + State.SessionId, PendingCommand->Credential, FString(), false,
+            [Weak](int32 Status, const FString& Text)
+            {
+                const auto Self = Weak.Pin();
+                if (!Self || Self->bStopped || !Self->PendingCommand) { return; }
+                const auto& Retained = Self->PendingCommand.GetValue();
+                const bool bAdmin = Retained.Credential == ECredential::Administrator;
+                TSharedPtr<FJsonObject> Metadata;
+                FString Error;
+                FLiveCoreSetup496 Current;
+                if (Status != 200 || !Parse(Text, Metadata, Error) || !Identity(Metadata, Self->Profile) ||
+                    !LiveCoreProtocol::Setup496::SessionIdentity(Metadata, Retained.ViewerPlayerId, bAdmin, Current) ||
+                    !Exact(Current.Session, Self->State.SessionId) || !Exact(Current.Game, Self->VerifiedGameId) ||
+                    !Exact(Current.CreatedAt, Self->SetupCreatedAt) || Current.Revision < Retained.ExpectedRevision ||
+                    (!bAdmin && !Exact(Retained.ViewerPlayerId, Self->ExpectedViewerPlayerId)))
+                {
+                    Self->MarkUnknown(ErrorText(Status, TEXT("session_verification_failed"),
+                        TEXT("Could not confirm the original Core session. No command was sent.")), false);
+                    return;
+                }
+                // Keep this read private. Only the command receipt can resolve the outcome.
+                Self->State.LastHttpStatus = 0;
+                Self->SendPendingCommand();
+            });
+        return;
+    }
     if (Profile == LiveCoreProtocol::ECoreProfile::Core495 && (PendingCommand->Scout || PendingCommand->Attached) &&
         PendingCommand->Deployment && !PendingCommand->InvalidDeploymentResponse.IsEmpty())
     {

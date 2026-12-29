@@ -2,7 +2,7 @@
 
 Use the [host preparation and contract changes](p10-core496-runtime.md) for the exact Core revision. Create a fresh standard game or reopen one of this version’s games through the end of secondary selection. The default is now 49.4.0. Use 49.5.0 for the longer gameplay routes. Current launchers reject 49.3.0 and the temporary `-Standalone496` host flag. Keep retired games on the original scripts, client and exact Core. Windows Attach on 49.4.0 is the only delayed observer and covers setup only. This preview stops before reserve declarations. Keep delayed observers, custom presets and later play on their supported versions. Keep the 49.5.0 Cleanse problem and evidence separate.
 
-[Core’s session template](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/session-create.json) is 225,078 bytes. Its SHA-256 is `876a4687d1254f673836d997bde241003d21a67d948f042128f0d082d14dea6c`. Use fresh game identifiers and seeds. Require 49.6.0 with build `warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd` and the supported metadata. An authenticated Attach check alone cannot verify that build. Validate identity on create and reopen. Never retry a creation attempt whose outcome is uncertain.
+[Core’s session template](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/session-create.json) is 225,078 bytes. Its SHA-256 is `876a4687d1254f673836d997bde241003d21a67d948f042128f0d082d14dea6c`. Use fresh game identifiers and seeds. Require 49.6.0 with build `warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd` and the supported metadata. An authenticated Attach check alone cannot verify that build. Validate identity on create and reopen. Never retry a creation attempt whose outcome is uncertain. Before reconciling a command the client privately checks the identity of the session again. Keep the same trusted local host running throughout. There is no atomic condition preventing replacement between the check and the command.
 
 ## Live test selection
 
@@ -105,6 +105,8 @@ New-Item -ItemType Directory -Force -Path $taskLogs | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE" }
 # Exercise the real Unreal HTTP failure path with an isolated synthetic session.
 & ./tests/migration/Test-DelayedSpectatorTransport.ps1 -CoreVersion 49.4.0
+# Run a separate 49.6.0 player metadata timeout on a silent loopback socket with synthetic data.
+& ./tests/migration/Test-DelayedSpectatorTransport.ps1 -PlayerTimeout496
 ```
 
 Build/cook without a visible window, copy the **entire** archived Windows folder outside the checkout and retain the printed receipt path. Close the game first. The workstation helper `Resolve-PlaytestClient.ps1` stages the package in `current` before Resources and verifies the installation before every launch. Stop if validation fails.
