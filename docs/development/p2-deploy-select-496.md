@@ -122,7 +122,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its repor
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp,Source/WarhammerClient/Private/WarhammerClientGameMode.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
 if ($taskExpected.Count -ne 568 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
-if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P2-R496 source.' }
+if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P2-DEP496 source.' }
+
+# Check the five separate Slate cases on the same Editor build.
+$taskPilotReport = Join-Path (Get-Location).Path ('.local/slate-reproduction-' + [guid]::NewGuid().ToString('N'))
+& 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -NoTraceServer '-ini:EditorSettings:[/Script/UnrealEd.AnalyticsPrivacySettings]:bSendUsageData=False' '-ini:Engine:[ConsoleVariables]:HomeScreen.EnableHomeScreen=0' -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$taskPilotReport" '-ExecCmds=Automation RunTests Warhammer.TestPilot.DefenderSlate495.' '-TestExit=Automation Test Queue Empty'
+if ($LASTEXITCODE -ne 0) { throw 'Slate process failed. Preserve the report and logs.' }
+$pilot = Get-Content -LiteralPath (Join-Path $taskPilotReport 'index.json') -Raw | ConvertFrom-Json
+$expectedPilot = @('Accepted','Cancelled','Deadline','LostReply','Refused') | ForEach-Object { 'Warhammer.TestPilot.DefenderSlate495.' + $_ }
+if ($pilot.tests.Count -ne 5 -or $pilot.succeeded -ne 5 -or (Compare-Object -CaseSensitive $expectedPilot $pilot.tests.fullTestPath) -or @($pilot.tests | Where-Object { $_.state -cne 'Success' -or $_.warnings -or $_.errors }).Count) { throw 'Check Slate results.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```

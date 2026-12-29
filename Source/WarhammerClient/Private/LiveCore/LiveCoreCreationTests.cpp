@@ -1896,7 +1896,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const bool bWrongSource = Next.bPlacement && Route.Public == Step::NoReserve;
             const bool bWrongBoard = Next.bPlacement && Route.Public == Step::DeepOnly;
             const bool bWrongOrder = Next.bPlacement && Route.Public == Step::BothReserved && Route.Private == Step::AfterDeep;
-            if (bWrongUnit || bWrongSource || bWrongBoard || bWrongOrder)
+            const bool bNewField = Next.bPlacement && Route.Public == Step::BothReserved && Route.Private == Step::AfterStrategic;
+            if (bWrongUnit || bWrongSource || bWrongBoard || bWrongOrder || bNewField)
             {
                 auto Wrong = Next;
                 Wrong.Step = Step::AfterStrategic;
@@ -1904,10 +1905,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Projection.Replace(Before.Alias(), DeployRequest) : bWrongOrder ?
                     Projection.Replace(TEXT(R"("army-beta:scout-redeploy-unit:1","army-beta:scout-redeploy-unit:2")"),
                         TEXT(R"("army-beta:scout-redeploy-unit:2","army-beta:scout-redeploy-unit:1")")) :
+                    bNewField ? Projection.Replace(TEXT(R"("battlefield_id":"field")"), TEXT(R"("battlefield_id":"other")")) :
                     Projection.Replace(TEXT(R"("radius_inches":0.63)"), TEXT(R"("radius_inches":0.62)"));
                 if (!TestTrue(bWrongUnit ? TEXT("A matching checkpoint cannot substitute a different declared unit") :
                     bWrongSource ? TEXT("B's placement cannot cite A's source alias") :
                     bWrongOrder ? TEXT("The placement must retain the selected order of models") :
+                    bNewField ? TEXT("Matching placement IDs cannot substitute another battlefield after B selects") :
                     TEXT("A unit selection cannot change the public board"),
                     Altered != Projection && Access::Respond(Client.Get(), 200, Altered) && !State.Error.IsEmpty() &&
                     NoActions(State) && State.bLastCommandAccepted && !State.bUnknown && Client->CanRefresh() &&

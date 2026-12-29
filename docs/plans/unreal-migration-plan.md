@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 968, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 969, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -30,6 +30,10 @@ Codex runs the [Windows x64 procedure](../development/p2-deploy-select-496.md) o
 - [ ] **P2-DEP496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-DEP496-V1** Follow the [Managed game](../development/p2-deploy-select-496.md#managed-game). Complete without reserves, confirm A waits and B can select the Scouts. Verify read-only placement for B and A. Close and check owned shutdown.
 - [ ] **P2-DEP496-V2** Follow the [attached game](../development/p2-deploy-select-496.md#attached-game). Choose both reserves, refresh B’s selection and submit it once. Confirm both players reach the same stop and check independent host health and shutdown.
+
+### Candidate history
+
+On Windows, `3827f065` passed the Editor build, six focused cases, discovery and RealSessionAction. Review identified an untested change of battlefield identity despite identical model data. The requirements review requested changes. The code reviewer reported the same gap before its run ended without a final verdict. The repair retains the ID across selection, acceptance, refresh and handoff. It tests replacement within the existing vehicle-first route, removes a repeated comparison of the mission and includes all five Slate cases in the reproduction guide. Repeat review and verification on the repaired source.
 
 ### Next scope after P2-DEP496
 

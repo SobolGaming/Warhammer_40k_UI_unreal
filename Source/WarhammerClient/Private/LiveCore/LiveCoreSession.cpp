@@ -151,7 +151,7 @@ struct FLiveCoreSetup496
     bool bVehicle = false;
     bool bDeployment = false;
     bool bPlacement = false;
-    FString Selection, SelectionResult, DeploymentBoard;
+    FString Selection, SelectionResult, DeploymentBoard, BattlefieldId;
     TArray<FString> SelectedModels;
 };
 
@@ -19111,7 +19111,13 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     Delivery->DestroyedAlphaScouts = State.OpeningDestroyedAlphaScoutIds;
     Delivery->BoundsDigest = OfferDigest(Object(Board, TEXT("bounds")));
     Delivery->BoardDigest = OfferDigest(Object(Board, TEXT("authoritative")));
-    if (Setup) { Setup->DeploymentBoard = Delivery->BoardDigest; }
+    if (Setup)
+    {
+        if (!String(Board, TEXT("battlefield_id"), Setup->BattlefieldId) || !SafeId(Setup->BattlefieldId) ||
+            !IsString(Object(View, TEXT("battlefield_state")), TEXT("battlefield_id"), *Setup->BattlefieldId))
+        { return false; }
+        Setup->DeploymentBoard = Delivery->BoardDigest;
+    }
     else { Delivery->MissionDigest = OfferDigest(Mission); }
     Delivery->FixedPair = State.OpeningChoices->Pair;
     Delivery->ProjectionVersion = State.ProjectionVersion;
@@ -19183,7 +19189,6 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
         // Validate the issued five-model proposal without installing a placement editor.
         if (!Exact(Delivery->Unit, Scouts) || !Exact(Offer->RulesetHash, Setup496::RulesetHash) ||
             !Exact(Offer->SourceRuleId, TEXT("core_rules_deploy_armies")) ||
-            !Exact(OfferDigest(Object(Proposal, TEXT("mission_setup"))), OfferDigest(Mission)) ||
             !StringIds(Proposal, TEXT("model_instance_ids"), Setup->SelectedModels)) { return false; }
         Setup->Selection = Delivery->SelectionId;
         Setup->SelectionResult = Result;
@@ -21347,6 +21352,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if ((!Next.ChoiceA.IsEmpty() && !Earlier.ChoiceA.IsEmpty() && !Exact(Next.ChoiceA, Earlier.ChoiceA)) ||
         (!Next.ChoiceB.IsEmpty() && !Earlier.ChoiceB.IsEmpty() && !Exact(Next.ChoiceB, Earlier.ChoiceB))) { return false; }
     if ((Earlier.bDeployment && !Next.bDeployment) || (Earlier.bPlacement && !Next.bPlacement) ||
+        (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
     if (!Earlier.SelectedModels.IsEmpty())
     {
@@ -28347,6 +28353,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->Selection = Prior->Request;
                 Accepted->SelectedModels = Prior->SelectedModels;
                 Accepted->DeploymentBoard = Prior->DeploymentBoard;
+                Accepted->BattlefieldId = Prior->BattlefieldId;
             }
             Accepted->ChoiceA = Prior->ChoiceA;
             Accepted->ChoiceB = Prior->ChoiceB;
