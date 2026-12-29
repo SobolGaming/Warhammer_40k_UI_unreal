@@ -545,7 +545,8 @@ struct FChargeMissTrace
         Projection = Encode(Envelope);
         FString ReadError;
         return LiveCoreProtocol::ReadProjection(Projection, History.Range.Session, State, ReadError,
-            History.Range.Viewer, History.Range.Game, &History) && !History.NextDigest.IsEmpty();
+            History.Range.Viewer, History.Range.Game, &History, nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
+            !History.NextDigest.IsEmpty();
     }
 
     TOptional<Outcome::FChargeResult> Read(const FString& Text) const
@@ -650,7 +651,8 @@ bool FLiveCoreChargeMissScopeTest::RunTest(const FString& Parameters)
     const FString WrongPhase = Trace.Projection.Replace(TEXT(R"("current_battle_phase":"movement")"),
         TEXT(R"("current_battle_phase":"charge")"));
     TestTrue(TEXT("A different phase still loads but cannot trigger a history read"),
-        LiveCoreProtocol::ReadProjection(WrongPhase, Range.Session, State, Error, Range.Viewer, Range.Game, &Trace.History) &&
+        LiveCoreProtocol::ReadProjection(WrongPhase, Range.Session, State, Error, Range.Viewer, Range.Game, &Trace.History,
+            nullptr, LiveCoreProtocol::ECoreProfile::Core493) &&
         Trace.History.NextDigest.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     return true;
 }

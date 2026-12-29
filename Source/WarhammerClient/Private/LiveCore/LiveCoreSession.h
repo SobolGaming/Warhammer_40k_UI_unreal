@@ -1506,8 +1506,10 @@ struct FLiveCoreState
 
 namespace LiveCoreProtocol
 {
-// The payload schemas are shared. A live session trusts exactly one runtime.
+// Core493 is retained solely for historical projection fixtures. No launch or
+// session metadata can select it. A live session trusts exactly one runtime.
 enum class ECoreProfile : uint8 { Invalid, Core493, Core494, Core495, Core496 };
+constexpr ECoreProfile DefaultCoreProfile = ECoreProfile::Core494;
 ECoreProfile ParseCoreProfile(const TCHAR* CommandLine);
 
 struct FMetadata
@@ -1585,15 +1587,15 @@ bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutEr
 // User-entered identifiers are used as one literal URL path segment, never normalized.
 bool ValidateSessionId(const FString& Input, FString& OutError);
 bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError,
-    ECoreProfile Profile = ECoreProfile::Core493);
+    ECoreProfile Profile = DefaultCoreProfile);
 // Reopening is bound to the explicitly expected development player.
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"),
-    ECoreProfile Profile = ECoreProfile::Core493);
+    ECoreProfile Profile = DefaultCoreProfile);
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
-    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
+    ECoreProfile Profile = DefaultCoreProfile, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
     FLiveCoreScoutCheckpoint* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
@@ -1609,7 +1611,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     const FString& SessionId, int64 ExpectedRevision, bool bAdministrator,
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
-    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidPlacement* Ingress = nullptr,
+    ECoreProfile Profile = DefaultCoreProfile, const FLiveCoreRapidPlacement* Ingress = nullptr,
     const FLiveCoreScoutDelivery* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr);
 // Applies a validated known receipt without advancing the applied projection identity.
 // Check a parsed movement receipt against the retained viewer's command before clearing it.
@@ -1946,6 +1948,12 @@ private:
     friend class FLiveCoreRapidPlacement494Test;
     friend class FLiveCoreReturnPanelTest;
     friend class FLiveCoreWarlordPanelTest;
+#if WITH_WARHAMMER_CQTEST
+    friend struct DefenderSlate495;
+#if WITH_E02_AUTOMATION_DRIVER
+    friend class FSessionFormPilot;
+#endif
+#endif
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
     friend struct FLiveCoreChargeDeclineTestAccess;

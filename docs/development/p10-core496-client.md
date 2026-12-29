@@ -1,18 +1,18 @@
 # Player setup on Core 49.6.0
 
-Use the [host preparation and contract changes](p10-core496-runtime.md) for the exact Core revision. Create a fresh standard game or reopen one of this version’s games through the end of secondary selection. Keep the 49.3.0 default. Older games require their original profiles. This preview stops before reserve declarations. Keep delayed observers, custom presets and later play on their supported versions. Keep the 49.5.0 Cleanse problem and evidence separate.
+Use the [host preparation and contract changes](p10-core496-runtime.md) for the exact Core revision. Create a fresh standard game or reopen one of this version’s games through the end of secondary selection. The default is now 49.4.0. Use 49.5.0 for the longer gameplay routes. Current launchers reject 49.3.0 and the temporary `-Standalone496` host flag. Keep retired games on the original scripts, client and exact Core. Windows Attach on 49.4.0 is the only delayed observer and covers setup only. This preview stops before reserve declarations. Keep delayed observers, custom presets and later play on their supported versions. Keep the 49.5.0 Cleanse problem and evidence separate.
 
 [Core’s session template](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/session-create.json) is 225,078 bytes. Its SHA-256 is `876a4687d1254f673836d997bde241003d21a67d948f042128f0d082d14dea6c`. Use fresh game identifiers and seeds. Require 49.6.0 with build `warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd` and the supported metadata. An authenticated Attach check alone cannot verify that build. Validate identity on create and reopen. Never retry a creation attempt whose outcome is uncertain.
 
 ## Live test selection
 
-[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 11.** The new player version changes session identity, viewer privacy and recovery. Run all seven on 49.5.0 and all three setup integrations on 49.6.0. Stop the new client before reserves. The next scheduled full run is slot 15.
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 11.** The new player version changes session identity, viewer privacy and recovery. Run all seven on 49.5.0 and all three setup integrations on 49.6.0. Stop the new client before reserves. The next scheduled full run is slot 15. Test delayed setup separately on a fresh 49.4.0 host with `Test-DelayedSpectatorLive494.ps1` (Prepare, Native, Verify).
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
 
 ## Prerequisites
 
-Use Windows x64, PowerShell 7, Git, Python 3.14, uv and UE 5.8.3. Stage the exact clean source for this milestone in the primary checkout before using these commands. During development the draft lives in a separate worktree. Wait for the parent integration before running the installation or packaged checks. Prepare [49.3.0 and 49.4.0](../development/p10-core494-runtime.md) and [49.5.0](../development/p10-core495-runtime.md) first. Keep the shared reference checkout unchanged. Reserve loopback ports 19158 and 19159 for these checks. Use a fresh PowerShell session for each host. Keep credentials, receipts, logs, game identifiers and screenshots private. This workstation uses [one fixed test directory](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged test. Keep the owner’s firewall settings intact.
+Use Windows x64, PowerShell 7, Git, Python 3.14, uv and UE 5.8.3. Stage the exact clean source for this milestone in the primary checkout before using these commands. Prepare [49.4.0](../development/core-startup.md#prepare-a-fresh-native-windows-core-environment) and [49.5.0](../development/p10-core495-runtime.md) first. Keep the shared reference checkout unchanged. Reserve loopback ports 19158 and 19159 for these checks. Use a fresh PowerShell session for each host. Keep credentials, receipts, logs, game identifiers and screenshots private. This workstation uses [one fixed test directory](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged test. Keep the owner’s firewall settings intact.
 
 ## One-time opt-in preparation
 
@@ -37,7 +37,7 @@ if (!(Test-Path -LiteralPath $ref)) {
     if ($LASTEXITCODE) { throw 'Reference checkout failed.' }
 }
 if ((git -C $ref rev-parse HEAD) -cne $pin -or $LASTEXITCODE -or (git -C $ref status --porcelain) -or $LASTEXITCODE) { throw 'Check the reference commit.' }
-$python = & ./.local/core-49.3.0/Scripts/python.exe -I -B -c 'import os, sys; print(os.path.realpath(sys._base_executable))'
+$python = & ./.local/core-49.4.0/Scripts/python.exe -I -B -c 'import os, sys; print(os.path.realpath(sys._base_executable))'
 if ($LASTEXITCODE) { throw 'Check Python 3.14.' }
 & ./scripts/Prepare-CoreDevelopmentRuntime.ps1 -CoreVersion 49.6.0 -ReferenceCoreRoot $ref -PythonExecutable $python
 ```
@@ -61,17 +61,24 @@ if ($LASTEXITCODE -or $changes) { throw 'Use a clean checkout.' }
 foreach ($test in 'CoreRuntimeProfiles','StartClient','CoreStartupControls','CoreDevelopmentCredentials','CoreStopControls','ClientPackageGuards','DelayedSpectator') {
     & "./tests/migration/Test-$test.ps1"
 }
-python -I -B tests/migration/run_history_tests.py --expected 2024
+$history = Join-Path (Get-Location).Path ('.local/development/client496-history-' + [guid]::NewGuid().ToString('N') + '.json')
+python -I -B tests/migration/run_history_tests.py --expected 2024 --expected-sha256 aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6 --report $history
 if ($LASTEXITCODE) { throw 'Fixture controls failed.' }
 python -B -m unittest discover -s tests/migration -p test_start_client.py
 if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($suite in 'test_linux_client_package.py','test_e01_boundary.py','test_build_warlord_preset494.py') {
+    & ./.local/core-49.4.0/Scripts/python.exe -I -B "tests/migration/$suite"
+    if ($LASTEXITCODE) { throw "Python checks failed in $suite" }
+}
 ```
+
+Select the three 49.6.0 integrations individually. Historical Fight.CounterSession, Reaction.OverwatchSession, Deployment.FreshPathSession, Integration.RectAdvance and Integration.OvalAdvance require their 49.3.0 client revision. The entire Integration prefix includes retired cases.
 
 Use the player candidate for these tests and for the Editor, package and graphical checks below. Keep results separate from host-only evidence.
 
 ## Verified Windows copy
 
-Use PowerShell 7 and the primary checkout. No prepared build is offered on the unintegrated draft. Build the integrated player source as described under Prepare and compile. Use only the verified Windows installation under `current` for each packaged run. Save the printed receipt path for the steps below. Do not change the owner’s firewall settings.
+Use PowerShell 7 and the primary checkout. Build the integrated player source as described under Prepare and compile. Use only the verified Windows installation under `current` for each packaged run. Save the printed receipt path for the steps below. Do not change the owner’s firewall settings.
 
 ## Prepare and compile
 
@@ -229,6 +236,29 @@ try {
 }
 ```
 
+
+## Default host and delayed viewer
+
+After building the Editor, use a separate PowerShell 7 terminal at this repository’s root with port 19159 free. The host must select the default 49.4.0. The observer uses separate Attach credentials for two disposable sessions. Require a clean native test, unchanged histories and a normal owned stop. Keep the receipt private.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$receiptPath = Join-Path (Get-Location).Path ('.local/p7status494-' + [guid]::NewGuid().ToString('N') + '.json')
+$hostRecord = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Managed -Port 19159
+try {
+    $identity = Get-Content -LiteralPath $hostRecord.receiptPath -Raw | ConvertFrom-Json
+    if (!$hostRecord.owned -or $identity.contractVersion -cne '49.4.0') { throw 'Check default host.' }
+    foreach ($mode in 'Prepare','Native','Verify') {
+        & ./tests/migration/Test-DelayedSpectatorLive494.ps1 -Mode $mode -ReceiptPath $receiptPath
+    }
+} finally {
+    if ($hostRecord.owned) {
+        $stopped = & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostRecord.receiptPath -GraceSeconds 15
+        $final = Get-Content -LiteralPath $hostRecord.receiptPath -Raw | ConvertFrom-Json
+        if ($stopped.status -cne 'STOPPED' -or $stopped.forcedTermination -or !$final.stopCleanup.allExited) { throw 'Check cleanup.' }
+    }
+}
+```
 
 ## Dedicated setup tests
 

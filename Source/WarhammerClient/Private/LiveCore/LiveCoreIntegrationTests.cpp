@@ -1001,7 +1001,8 @@ bool Waiting(const FLiveCoreState& View, bool bFormations)
     const auto Prompt = View.SetupPrompt(true, false);
     return NoChoice(View) && View.DecisionPresentation == Presentation::Hidden &&
         Same(View.Phase, bFormations ? TEXT("setup / declare_battle_formations") : TEXT("setup / select_secondary_missions")) &&
-        Prompt && Same(Prompt->Title, TEXT("Waiting for a decision"));
+        Prompt && Same(Prompt->Title, TEXT("Waiting for a decision")) && Prompt->Detail &&
+        Same(Prompt->Detail, TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."));
 }
 
 // The canonical game supplies these rows and totals. Never use them to build an option.

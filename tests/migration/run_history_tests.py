@@ -1,7 +1,9 @@
 """Run all synthetic histories with a process-local discovery optimization."""
 
 import argparse
+import datetime
 import hashlib
+import json
 import runpy
 import sys
 import time
@@ -35,7 +37,63 @@ def identities(suite):
             yield case.id()
 
 
-def run(expected):
+class HistoryResult(unittest.TextTestResult):
+    """Observe unittest's actual execution, including subtests and fixture errors."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rows = []
+        self.first_problem = None
+
+    def startTest(self, test):
+        super().startTest(test)
+        self.rows.append(dict(id=test.id(), startSeconds=time.perf_counter() - self.origin,
+                              outcome="incomplete"))
+
+    def stopTest(self, test):
+        row = self.rows[-1]
+        row["seconds"] = time.perf_counter() - self.origin - row["startSeconds"]
+        super().stopTest(test)
+
+    def problem(self, outcome):
+        # Never serialize assertion text, fixture values or subtest parameters.
+        if self.first_problem is None:
+            self.first_problem = dict(seconds=time.perf_counter() - self.origin, outcome=outcome)
+        if self.rows and "seconds" not in self.rows[-1]:
+            self.rows[-1]["outcome"] = outcome
+
+    def addSuccess(self, test):
+        self.rows[-1]["outcome"] = "passed"
+        super().addSuccess(test)
+
+    def addSubTest(self, test, subtest, err):
+        if err is not None:
+            self.problem("subtest")
+        super().addSubTest(test, subtest, err)
+
+    def addError(self, test, err):
+        self.problem("error")
+        super().addError(test, err)
+
+    def addFailure(self, test, err):
+        self.problem("failure")
+        super().addFailure(test, err)
+
+    def addSkip(self, test, reason):
+        self.problem("skip")
+        super().addSkip(test, reason)
+
+    def addUnexpectedSuccess(self, test):
+        self.problem("unexpectedSuccess")
+        super().addUnexpectedSuccess(test)
+
+    def addExpectedFailure(self, test, err):
+        self.problem("expectedFailure")
+        super().addExpectedFailure(test, err)
+
+
+def run(expected, *, expected_sha256=None, report=None):
+    utc = datetime.datetime.now(datetime.UTC).isoformat()
     started = time.perf_counter()
     suite = discover()
     elapsed = time.perf_counter() - started
@@ -43,14 +101,33 @@ def run(expected):
     digest = hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
     print(f"Discovered {len(names)} tests in {elapsed:.3f}s, ordered ID SHA256 {digest}", file=sys.stderr)
     # Let unittest print details for import failures even when the count differs.
-    result = unittest.TextTestRunner().run(suite)
-    if expected <= 0 or len(names) != expected or len(set(names)) != expected or result.testsRun != expected:
+    def collect(*args, **kwargs):
+        result = HistoryResult(*args, **kwargs)
+        result.origin = started
+        return result
+
+    result = unittest.TextTestRunner(resultclass=collect).run(suite)
+    wall = time.perf_counter() - started
+    ids_ok = (expected > 0 and len(names) == len(set(names)) == result.testsRun == expected
+              and [row["id"] for row in result.rows] == names
+              and (expected_sha256 is None or digest == expected_sha256))
+    if not ids_ok:
         print(f"Expected {expected} distinct histories, each run once.", file=sys.stderr)
-        return False
-    return result.wasSuccessful() and not result.skipped
+    passed = (ids_ok and result.wasSuccessful() and result.first_problem is None
+              and all(row["outcome"] == "passed" and "seconds" in row for row in result.rows))
+    if report is not None:
+        data = dict(startUtc=utc, discoverySeconds=elapsed, wallSeconds=wall, expected=expected,
+                    expectedSha256=expected_sha256, orderedSha256=digest, inventoryMatched=ids_ok,
+                    firstProblem=result.first_problem, passed=passed, cases=result.rows)
+        with Path(report).open("x", encoding="utf-8") as output:
+            json.dump(data, output, indent=2)
+    return passed
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expected", type=int, required=True, help="Test count for this revision")
-    raise SystemExit(0 if run(parser.parse_args().expected) else 1)
+    parser.add_argument("--expected-sha256", help="Prior digest of ordered test IDs")
+    parser.add_argument("--report", type=Path, help="Write a new private JSON timing report")
+    args = parser.parse_args()
+    raise SystemExit(0 if run(args.expected, expected_sha256=args.expected_sha256, report=args.report) else 1)

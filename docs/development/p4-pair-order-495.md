@@ -8,21 +8,33 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (13) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`, `PairOrderDSV495`, `PairOrderDVS495`, `PairOrderVSD495`, `PairOrderVDS495`, `PairMovementScoutFirst495`, `PairMovementDeepFirst495`. No scheduled cases deferred. For the three attached controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions. The four standard controls appear in both guides. Run each once.
 
+The six stationary Editor routes retain A’s selection through refresh and handoff. In [V1](#open-the-two-test-games), reopen the unanswered Scout action in the same game to check what A can do without the selection history. Record this result with V1.
+
+### Coverage comparison for PR #267
+
+Use the clean integrated source commit for this guide on `codex/p4-pair-order-495`, based on `e29292f3dc22c7775507da61509e6f4a7d6c04bb`, and Core 49.5.0 at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Record the resolved commit in the PR before execution. This is observation 5 of 5 in the [testing trial](../plans/test-update.md). Slot 8 changes selection recovery after reopening, so it requires a full run. Compare actual and proposed coverage on that run. Record failures, retries, elapsed time and overlapping work. The next periodic full check is slot 10.
+
+- Require 2,024 ordered histories. Keep all 2,019 prior cases and five additions for paired Movement. The history command below checks the ordered digest and writes a fresh report.
+- Require 301 offline checks. Compare Editor discovery to the previous 560 Unit and Camera names plus `Warhammer.LiveCore.Unit.Profile.FixedPairOrder495` and `Warhammer.LiveCore.Unit.Profile.FixedPairOrderGuards495`. The 562 sorted case-sensitive names joined with LF and no trailing LF must produce SHA-256 `aeb5580272de5635d76b382cb365eebd0f917e43aaf6d0b2d3d6ba2c6d43b147`. Record execution order separately.
+- Include all 13 live games, 16 packaged tests and both desktop checks. Confirm each stationary order with the right deployment and verify handoff, reopening and B’s pending reaction. Keep the five separate [panel checks](defender-panel-pilot.md#reproduce-on-windows-x64) outside the 2,916 automated total. Defer none.
+
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
+The whole Windows x64 Development package has 50 files and 1,027,833,606 bytes. The executable SHA-256 is `eccf2289e8ef1f6d033265710d715ed130592b7c3f77d980256894e6e8867fde`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A in both games. Open the separate session at A’s first redeployment. Check the deployment order before choosing any action.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p4pairorder495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
-$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$build = 'ceabeb67b4d713bc2019b49b31daaad78369d86c'
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine 'eccf2289e8ef1f6d033265710d715ed130592b7c3f77d980256894e6e8867fde') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -109,13 +121,18 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp,Source/WarhammerClient/Private/WarhammerClientGameMode.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -ne 562 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+[string[]]$taskNames = $taskUnitResult.tests.fullTestPath
+[Array]::Sort($taskNames, [StringComparer]::Ordinal)
+$taskBytes = [Text.Encoding]::UTF8.GetBytes(($taskNames -join "`n"))
+$taskDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($taskBytes))
+if ($taskDigest -ine 'aeb5580272de5635d76b382cb365eebd0f917e43aaf6d0b2d3d6ba2c6d43b147') { throw 'Unexpected native test identity digest.' }
+if ($taskExpected.Count -ne 562 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath -CaseSensitive)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-PAIR-ORDER495 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```
 
-Run the [host and launcher controls](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
+Use the [Core host check](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Run only its second PowerShell block in a separate terminal and confirm the host stops. Skip its first block. This guide includes the optimized history suite and all offline launcher checks below. Run each suite once. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -166,8 +183,26 @@ try {
 Run the history tests from the repository root before using the server.
 
 ```powershell
-python -I -B tests/migration/run_history_tests.py --expected 2024
+$historyReport = Join-Path (Get-Location).Path ('.local/history-' + [guid]::NewGuid().ToString('N') + '.json')
+python -I -B tests/migration/run_history_tests.py --expected 2024 --expected-sha256 aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6 --report $historyReport
 if ($LASTEXITCODE) { throw 'Check history tests.' }
+```
+
+## Check the launchers offline
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. The history command above runs the fixture checks once. The following commands cover the launchers without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
+}
 ```
 
 ## Dedicated setup tests
@@ -244,6 +279,8 @@ try {
     }
 }
 ```
+
+[Automated checks](../plans/evidence/2026-12-29-p4pairorder495-native.json) and [P4-PAIR-ORDER495-V1 and V2](../plans/evidence/2026-12-29-p4pairorder495-visible.json) passed. Reproduction is optional.
 
 ## Open the two test games
 
@@ -322,6 +359,8 @@ In terminal 2 run the [verified Windows copy](#verified-windows-copy) after the 
 
 1. Check 13 placed models, one vehicle in Strategic Reserves, four revealed Fixed cards and no Tactical draw. The forward unit at Y 50 is Deep Strike in V1 and Scouts in V2. Refresh A. Hand off to B, verify the privacy screen before Ready and check that B waits. Return to A. Check the privacy screen and absence of prior controls or receipts at every handoff.
 2. Choose Complete Redeploys once as A, then once as B. Do the same for Complete Pre-battle Actions as A and B. Refresh B, check the waiting view, then hand off to A. Verify first-round Movement and 1 CP and 0 VP for each player.
-3. A sees Deep Strike, Scouts and the vehicle in that order. Check their membership, including the reserve with no board position. Use the order below. After each selection, refresh the action and verify the same selected unit. Pass to B, verify no command is available and return to A. Choose Remain Stationary once for each unit. No Ingress, path or Normal Move is available in either check.
-4. **V1** selects Deep Strike, then Scouts, then the vehicle. Expect Scouts and vehicle after the first hold and just the vehicle after the second. **V2** selects the vehicle, then Deep Strike, then Scouts. Expect Deep Strike and Scouts after the first hold and just Scouts after the second. Check that every activated unit stays out of the following list.
+3. A sees Deep Strike, Scouts and the vehicle in that order. Check their membership, including the reserve with no board position. After each selection, refresh the action and verify the same selected unit. Pass to B, verify no command is available and return to A. Follow the case below before submitting each hold. Choose Remain Stationary once per unit. No Ingress, path or Normal Move is available in either check. Check that every activated unit stays out of the following list.
+4. Follow the selected case.
+   - **V1** selects Deep Strike, then Scouts, then the vehicle. Expect Scouts and vehicle after the first hold. After selecting the Scouts and completing step 3’s handoff, leave their action unanswered. With no command in flight or awaiting reconciliation, choose **Session > Return to start**. Check that the board, ID and old controls clear. Enter the same private session ID and choose **Open existing session** as A. Verify the unchanged board, the pending Scout action with only Remain Stationary and no prior command receipt. Hold the Scouts once and verify HTTP 200 and just the vehicle remaining. Record the reopened choice and result in V1’s private evidence. Select and hold the vehicle.
+   - **V2** selects the vehicle, then Deep Strike, then Scouts. Expect Deep Strike and Scouts after the first hold and just Scouts after the second. Keep this game open throughout the three holds.
 5. After the third hold, refresh A and pass to B. Check B’s Fire Overwatch offer and leave it unanswered. Refresh and return to A. Check the same board, the reserve, points and no unexpected disclosures. Close with Alt+F4. Press Enter in terminal 1. Verify both histories, healthy attachment and normal host shutdown without forced termination.

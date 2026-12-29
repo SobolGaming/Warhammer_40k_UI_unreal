@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-29",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "7797b02252f50465703543d86caf5d6b375d6480",
+  "criteria": "fdaf9450a837311b8e9ad0f42aca9876fad41fc2",
+  "runtimeSource": "28902adfbf7533966509c125ee9e29b1e8a9386e",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1027887878,
+    "executableSha256": "bb468a79338066e4c8a8afe0c95c5547b6a48fca623ad604c86edb46eedde96e",
+    "inventory": {
+      "privatePath": ".local/development/p6openingguide495-outside-copy.json",
+      "sha256": "9652ae5d5a90ed17b140277bcdb2ebeaf5cf982ab7543404ea2b4a585085d8b1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6openingguide495-package-result.json",
+      "sha256": "c55b05b94466aeed536f9f45b09b37aca94137ad227e77b642115bc7d7bcd614"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "BB468A79338066E4C8A8AFE0C95C5547B6A48FCA623AD604C86EDB46EEDDE96E",
+    "installation": {
+      "privatePath": ".local/development/p6openingguide495-current-28902ad.json",
+      "sha256": "acff0c6b732f6d99efb843bed8f4cc24e77e5b21a7667b10294c9a9f7daf2ad5"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "6d349f163e0963653f667e03a4a86f8d19065cd5",
+  "captures": {
+    "count": 55,
+    "index": {
+      "privatePath": ".local/development/p6openingguide495-visible-captures/index.json",
+      "sha256": "0f1c86a5d95e8615815ee3c7d5cd28171c2bdae11b96cd7635348071c21e5951"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "Create a game in the packaged client",
+    "posts": 6,
+    "playerChoices": 4,
+    "successCommands": 5,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p6openingguide495-separate-one/verify.json",
+      "sha256": "4819bf51175e6879386b46d6d8f90839ead20a518c66072bb1d5b7677f952c05"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p6openingguide495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261229T130704Z-c20dbdb8621a43fe9cce1aa1744167b3/stderr.log",
+      "sha256": "c58fcc726186c6835ce42bec8f4049c5c56f8211c69cdd391f0491d322da9cc6"
+    },
+    "launch": {
+      "privatePath": ".local/development/p6openingguide495-visible-20261229T130750Z-50d688ae06864a1b9a923b79fe187f98/result.json",
+      "sha256": "e74c8a551654be4ea023e8a22289cde0f0369bfd8b8199f90acec50ab06ccd2b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T130704Z-c20dbdb8621a43fe9cce1aa1744167b3/receipt.json",
+      "sha256": "feaf556771703ade04607ac8b0bf9e01671c4af0b52e8a4c1b0aeaa43ebeecf3"
+    },
+    "log": {
+      "privatePath": ".local/development/p6openingguide495-visible-20261229T130750Z-50d688ae06864a1b9a923b79fe187f98/native.log",
+      "sha256": "e0a8008d06cee4d32e896a296b81f27611800129543e37674f834736aa493247"
+    },
+    "observation": {
+      "startedUtc": "2026-12-29T13:07:50.6654547Z",
+      "finishedUtc": "2026-12-29T13:12:05.6502294Z",
+      "gameLifetimeSeconds": 252.5653268,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "Create a game in the packaged client",
+    "posts": 5,
+    "playerChoices": 3,
+    "successCommands": 4,
+    "http422": 0,
+    "verification": {
+      "privatePath": ".local/development/p6openingguide495-separate-two/verify.json",
+      "sha256": "52cc0e91c93e67843845b56472a763eccc55ea1136b93cb73f618aa4ddca7ed5"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p6openingguide495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261229T131312Z-7f41e87a3450404d91cc66a55ebedf37/stderr.log",
+      "sha256": "70dea061f6757e8460e3f9ceed65df438d3036e053acc6dcfaf797ddac360e9a"
+    },
+    "launch": {
+      "privatePath": ".local/development/p6openingguide495-visible-20261229T131352Z-9ffc8b712b574344aba85b638db458a4/result.json",
+      "sha256": "364bf0c8e8b452c7a832c6790b4add003ae5fbe183afc35eaf7585413260516c"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T131312Z-7f41e87a3450404d91cc66a55ebedf37/receipt.json",
+      "sha256": "f42ad2bc6250123f001ed36fd05d739659ea42bf0e5bd799dc9070d89e6d76a1"
+    },
+    "log": {
+      "privatePath": ".local/development/p6openingguide495-visible-20261229T131352Z-9ffc8b712b574344aba85b638db458a4/native.log",
+      "sha256": "d262c5650ee56a962c42472b1563e724f18f0415f9078cd4861a665d7a0eebde"
+    },
+    "observation": {
+      "startedUtc": "2026-12-29T13:13:52.1543784Z",
+      "finishedUtc": "2026-12-29T13:16:04.8350801Z",
+      "gameLifetimeSeconds": 130.2573336,
+      "maximumVisibleSeconds": 1800,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "hostStartup": {
+    "source": {
+      "privatePath": "scripts/Start-CoreDevelopmentServer.ps1",
+      "sha256": "56c919553ddf694cfe0e87d2fe39e45f817e20b3fa5390bf0c8fe5513d3f5a58"
+    },
+    "note": "Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202)."
+  },
+  "P6-OPENING-GUIDE495-V1": "**V1** Both players saw the same suggested Fixed pair, lock-in warning and four enabled choices after refresh. Both submitted Assassination and Bring It Down. Player A saw Complete first, Deep Strike (+0) and the vehicle (+300) at 0 of 1,000. After reserving the vehicle, only Complete and Deep Strike remained with 300 points and the instruction to complete and hand off. Refresh and private handoffs preserved both stages. B saw only waiting instructions while A chose. Completing opened B’s Scout deployment choice. I left it unanswered. Neither player saw setup advice after refreshing in deployment.",
+  "P6-OPENING-GUIDE495-V2": "**V2** Refresh preserved the four enabled choices, first-game suggestion and lock-in warning. Player A chose Tactical. Player B saw no hint of that selection and chose Bring It Down and Cleanse. Both waiting views showed only handoff instructions. Refresh and a round trip through B’s private view preserved A’s vehicle advice, the instruction to skip Deep Strike, the original option order and the 0 and 300 contributions at 0 of 1,000. Completing at zero left both players at read-only deployment with 14 unplaced models, no setup suggestions and no placement action, including after refresh.",
+  "limits": "Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This change adds no deployment formations, automatic choices, private opponent data or new Core rules. Native Linux remains untested."
+}

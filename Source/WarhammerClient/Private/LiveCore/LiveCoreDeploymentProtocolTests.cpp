@@ -1394,7 +1394,8 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
     FLiveCoreState State;
     FString Error;
     auto Read = [&](const FString& Body)
-    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1"),
+        nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core493); };
     TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
         Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
     TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
@@ -1430,7 +1431,7 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
         return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
             State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
     };
-    TestTrue(TEXT("No multi-model Strategic Reserves offer"),
+    TestTrue(TEXT("No multi-model Strategic Reserves offer on 49.3"),
         Withheld(LiveCoreDeploymentTest::ReserveProjection(2, TEXT("strategic_reserves"))));
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
@@ -1709,7 +1710,7 @@ bool FLiveCoreReserveSquadBindings494Test::RunTest(const FString&)
         return ReadArrival494(State, Input, Version) && !State.Deployment && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
     };
-    TestTrue(TEXT("No group offer on the default profile"), Withheld(Body, Profile::Core493));
+    TestTrue(TEXT("No group offer on 49.3"), Withheld(Body, Profile::Core493));
     TestTrue(TEXT("No oversized squad"), Withheld(SquadProjection494(6)));
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {

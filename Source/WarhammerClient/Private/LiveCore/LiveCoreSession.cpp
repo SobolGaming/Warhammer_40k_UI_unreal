@@ -581,9 +581,6 @@ bool Identity(const TSharedPtr<FJsonObject>& O, LiveCoreProtocol::ECoreProfile P
     if (!IsString(O, TEXT("schema_version"), TEXT("session-metadata-v47-contract"))) { return false; }
     switch (Profile)
     {
-    case LiveCoreProtocol::ECoreProfile::Core493:
-        return IsString(O, TEXT("server_contract_version"), TEXT("49.3.0")) &&
-            IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"));
     case LiveCoreProtocol::ECoreProfile::Core494:
         return IsString(O, TEXT("server_contract_version"), TEXT("49.4.0")) &&
             IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
@@ -12147,7 +12144,7 @@ ECoreProfile ParseCoreProfile(const TCHAR* CommandLine)
 {
     // FParse::Value alone would accept the first occurrence and hide conflicting selections.
     if (!CommandLine) { return ECoreProfile::Invalid; }
-    ECoreProfile Selected = ECoreProfile::Core493;
+    ECoreProfile Selected = DefaultCoreProfile;
     bool bSeen = false;
     while (*CommandLine)
     {
@@ -12166,7 +12163,7 @@ ECoreProfile ParseCoreProfile(const TCHAR* CommandLine)
         if (Argument == TEXT("49.6.0") || Argument == TEXT("\"49.6.0\"")) { Selected = ECoreProfile::Core496; }
         else if (Argument == TEXT("49.5.0") || Argument == TEXT("\"49.5.0\"")) { Selected = ECoreProfile::Core495; }
         else if (Argument == TEXT("49.4.0") || Argument == TEXT("\"49.4.0\"")) { Selected = ECoreProfile::Core494; }
-        else if (Argument != TEXT("49.3.0") && Argument != TEXT("\"49.3.0\"")) { return ECoreProfile::Invalid; }
+        else { return ECoreProfile::Invalid; }
     }
     return Selected;
 }
@@ -12377,7 +12374,7 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     FString Text, Error, GameId;
     TSharedPtr<FJsonObject> Root;
     FDelayedSpectatorDetails Candidate;
-    if (Profile != ECoreProfile::Core493 && Profile != ECoreProfile::Core494) { return false; }
+    if (Profile != ECoreProfile::Core494) { return false; }
     if (!ValidateSessionId(ExpectedSessionId, Error) || !DecodeUtf8(Body, Text) || !Parse(Text, Root, Error) ||
         !Identity(Root, Profile) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
         !String(Root, TEXT("game_id"), GameId) || !Exact(TEXT("session-") + GameId, ExpectedSessionId) ||
@@ -12398,26 +12395,18 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     const auto Status = Object(Root, TEXT("lifecycle_status"));
     if (!String(Root, TEXT("session_state"), Candidate.Lifecycle) ||
         !String(Status, TEXT("stage"), Candidate.Stage)) { return false; }
-    const bool bSetup = Exact(Candidate.Stage, TEXT("setup"));
-    // The opt-in observer covers delayed setup only. Preserve the 49.3 lifecycle policy.
-    if (Profile == ECoreProfile::Core494 && !bSetup) { return false; }
+    if (!Exact(Candidate.Stage, TEXT("setup")) || !Null(Root, TEXT("terminal_reason"))) { return false; }
     const bool bAdvanced = IsString(Status, TEXT("status_kind"), TEXT("advanced"));
     if (Exact(Candidate.Lifecycle, TEXT("created")))
     {
-        if (!bSetup || !bAdvanced || !Null(Root, TEXT("terminal_reason"))) { return false; }
+        if (!bAdvanced) { return false; }
     }
     else if (Exact(Candidate.Lifecycle, TEXT("active")))
     {
         // A committed rejection can be the preceding delayed snapshot.
         const bool bActiveStatus = bAdvanced || IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
             IsString(Status, TEXT("status_kind"), TEXT("invalid")) || IsString(Status, TEXT("status_kind"), TEXT("unsupported"));
-        if ((!bSetup && !Exact(Candidate.Stage, TEXT("battle"))) || !bActiveStatus ||
-            !Null(Root, TEXT("terminal_reason"))) { return false; }
-    }
-    else if (Exact(Candidate.Lifecycle, TEXT("terminal")))
-    {
-        if (!Exact(Candidate.Stage, TEXT("complete")) || !IsString(Status, TEXT("status_kind"), TEXT("terminal")) ||
-            !IsString(Object(Root, TEXT("terminal_reason")), TEXT("code"), TEXT("game_complete"))) { return false; }
+        if (!bActiveStatus) { return false; }
     }
     else { return false; }
     // Only the explicit 49.4 setup read joins this envelope to a projection.
@@ -12425,7 +12414,7 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     if (OutAnchor)
     {
         FDelayedAnchor Anchor;
-        if (Profile != ECoreProfile::Core494 || !Exact(Candidate.Lifecycle, TEXT("active")) ||
+        if (!Exact(Candidate.Lifecycle, TEXT("active")) ||
             !String(Root, TEXT("projection_state_hash"), Anchor.Hash) || Anchor.Hash.Len() != 64 ||
             !String(Root, TEXT("event_cursor"), Anchor.Cursor) || Anchor.Cursor.Len() > 2048 ||
             Anchor.Cursor.TrimStartAndEnd().IsEmpty()) { return false; }
@@ -15587,9 +15576,9 @@ static bool MovementUnits(const FObject& Request, const FObject& Board, const FO
             Members.Num() != (bScouts ? 5 - (bPlayerB ? State.OpeningDestroyedScoutIds.Num() :
                 State.OpeningDestroyedAlphaScoutIds.Num()) : bVehicle ? 1 : 3))
         { return false; }
-        // Core emits sorted living IDs. Verify even units hidden by the
-        // round-two preview and the single reserve member in both views.
-        if (bAfterScouts)
+        // Core sorts living IDs within each unit, including remaining units
+        // after a hold. Check both viewers before exposing any options.
+        if (bAfterScouts || bPairOrder)
         {
             for (int32 I = 1; I < Members.Num(); ++I)
             {
@@ -21224,8 +21213,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     FString OuterHash, InnerHash;
     if (!String(O, TEXT("projection_state_hash"), OuterHash) || !String(P, TEXT("projection_state_hash"), InnerHash) || !Exact(OuterHash, InnerHash))
     { OutError = TEXT("Projection checkpoint hash mismatch."); return false; }
-    if (Profile != ECoreProfile::Core493 && Profile != ECoreProfile::Core494 && Profile != ECoreProfile::Core495 &&
-        Profile != ECoreProfile::Core496)
+    if (Profile != ECoreProfile::Core494 && Profile != ECoreProfile::Core495 && Profile != ECoreProfile::Core496
+#if WITH_DEV_AUTOMATION_TESTS
+        && Profile != ECoreProfile::Core493
+#endif
+        )
     { OutError = TEXT("Unsupported Core profile."); return false; }
     if (Profile == ECoreProfile::Core496 && (Scout || Ingress || History || !IsString(P, TEXT("stage"), TEXT("setup")) ||
         (OutState.Setup496 && !Exact(OutState.Setup496->Viewer, ExpectedViewerPlayerId)) ||
@@ -21469,9 +21461,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     {
         if (Attached)
         {
-            FString TurnDigest;
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
-                !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate, &TurnDigest))
+                !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
             // Only verified public disclosures must agree across viewers. Keep
             // timing windows and catalog record aliases out of the digest.
@@ -21555,11 +21546,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     FCString::Strcmp(Key, TEXT("public_command_point_ledgers")) == 0) { continue; }
                 Public->SetField(Key, Field(P, Key));
             }
-            if (Attached->Stage >= LiveCoreAttached495::EStage::DefenderCommand)
-            {
-                if (TurnDigest.IsEmpty()) { OutError = TEXT("Missing turn-start witnesses."); return false; }
-                Public->SetStringField(TEXT("turn_start"), TurnDigest);
-            }
+            if (Attached->Placed()) { Public->SetStringField(TEXT("turn_start"), Attached->OpeningDigest); }
             const FString PublicDigest = OfferDigest(Public);
             const FString ViewDigest = OfferDigest(P);
             if ((!Attached->PublicDigest.IsEmpty() && !Exact(PublicDigest, Attached->PublicDigest)) ||
@@ -22853,7 +22840,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
                 (!Parsed.bAccepted || (HttpStatus == 200 &&
                     NextPlacement.Follows(Attached->Stage) && NextPlacement.Revision > ExpectedRevision &&
-                    !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
+                    !Attached->HasSeenProjection(NextPlacement.ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
                     !Exact(NextPlacement.Cursor, Attached->Cursor))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
@@ -23481,7 +23468,7 @@ FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDecline
     if (!SafeId(CommandId) || !CurrentStratagem(State, Offer) ||
         ((State.bOpeningDeployment || Offer.Opening) && !State.InsaneBravery && !Opening495::CurrentOverwatch(State, Offer)) ||
         (State.RequiresDeclineReview() && !CanReviewDecline(State))) { return {}; }
-    // All three profiles use this one-key decline. The 49.3 HTTP schema rejects it.
+    // Supported declines use this one-key payload.
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
     return StratagemCommand(State, CommandId, Payload);
@@ -23762,13 +23749,14 @@ FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
     : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine)),
       bPlayerMode(CommandLine && !FParse::Param(CommandLine, TEXT("DelayedSpectator")))
 {
-    if (Profile == LiveCoreProtocol::ECoreProfile::Invalid ||
-        (!bPlayerMode && (Profile == LiveCoreProtocol::ECoreProfile::Core495 ||
-            Profile == LiveCoreProtocol::ECoreProfile::Core496)))
+    // Delayed spectators use FDelayedSpectatorSession and never the player transport.
+    if (Profile == LiveCoreProtocol::ECoreProfile::Invalid || !bPlayerMode)
     {
         bStopped = true;
         State.Status = TEXT("Core connection disabled.");
-        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion option for 49.3.0, 49.4.0, 49.5.0 or 49.6.0. Spectator mode requires 49.3.0 or 49.4.0.");
+        State.Error = bPlayerMode
+            ? TEXT("Relaunch with one -WarhammerCoreVersion option for 49.4.0, 49.5.0 or 49.6.0.")
+            : TEXT("Player controls are unavailable in delayed spectator mode.");
     }
 }
 FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
@@ -23802,7 +23790,6 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     if (PendingCommand.IsSet())
     { PendingCommand->InvalidDeploymentResponse = bInvalidDeployment ? Message : FString(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    State.bDisplayDeclineSnapshot = bDeclineSchemaError && Profile == LiveCoreProtocol::ECoreProfile::Core493;
     State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
@@ -24078,6 +24065,7 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
+        if (Other.HasSeenProjection(Incoming.ProjectionHash)) { return true; }
         // Timing windows, catalog entries and selection results first arrive in the projection.
         const auto Known = [&](const FString& Alias)
         {
@@ -24170,6 +24158,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             // Preserve the board and turn-start witnesses bound to the command
             // so that Refresh cannot accept the same inconsistent projection.
             Fresh.PublicDigest = AttachedReceipt->PublicDigest;
+            Fresh.OpeningDigest = AttachedReceipt->OpeningDigest;
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
             Fresh.RoundTwoFirst = AttachedReceipt->RoundTwoFirst;
@@ -24251,6 +24240,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
+            // A handoff can skip several stages. Only the public witnesses may cross viewers.
+            if (!Fresh.BindOpening(Previous.OpeningDigest))
+            { Fail(TEXT("The attached game changed its turn-start evidence.")); return; }
             if (Exact(Pair.Key, ExpectedViewerPlayerId) && !Fresh.BindHistory(Previous))
             { Fail(TEXT("The attached game reused a retired alias.")); return; }
             if (Fresh.Stage < Previous.Stage)
@@ -24259,7 +24251,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             {
                 if (Exact(Pair.Key, ExpectedViewerPlayerId) &&
                     (Fresh.Revision <= Previous.Revision || Exact(Fresh.Cursor, Previous.Cursor) ||
-                        Exact(Fresh.RequestId, Previous.RequestId) || Exact(Fresh.ProjectionHash, Previous.ProjectionHash)))
+                        Exact(Fresh.RequestId, Previous.RequestId) || Previous.HasSeenProjection(Fresh.ProjectionHash)))
                 { Fail(TEXT("The player's attached game did not advance.")); return; }
                 continue;
             }
@@ -27299,9 +27291,7 @@ bool FLiveCoreSession::SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer
     const bool bOpening = Profile == LiveCoreProtocol::ECoreProfile::Core495;
     const bool bBravery = bOpening && State.InsaneBravery.IsValid();
     const bool bSupported = bOpening ? bPlayerMode && Offer.Opening && bReviewedDecline == bBravery && !ExpectedRapidPlacement :
-        !Offer.Opening && (Offer.bDiagnostic
-        ? Profile == LiveCoreProtocol::ECoreProfile::Core493
-        : Profile == LiveCoreProtocol::ECoreProfile::Core494);
+        !Offer.Opening && !Offer.bDiagnostic && Profile == LiveCoreProtocol::ECoreProfile::Core494;
     if (!bSupported || bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
@@ -27466,7 +27456,6 @@ void FLiveCoreSession::BeginPlayerCommand(FPendingCommand&& Command)
     Command.ViewerPlayerId = ExpectedViewerPlayerId;
     PendingCommand = MoveTemp(Command);
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    State.bDisplayDeclineSnapshot = PendingCommand->bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core493;
     State.Error.Reset(); State.RecordedCommandError.Reset(); State.LastOutcomeCode.Reset();
     State.bLastCommandHasOutcome = false; State.bLastCommandAccepted = false; State.bLastCommandCommitted = false;
     SendPendingCommand();

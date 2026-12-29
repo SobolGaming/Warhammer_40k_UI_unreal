@@ -271,8 +271,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProfileSelectionTest,
 bool FLiveCoreProfileSelectionTest::RunTest(const FString&)
 {
     using namespace LiveCoreProtocol;
-    TestTrue(TEXT("Omission keeps 49.3"), ParseCoreProfile(TEXT("-game -CoreUrl=http://127.0.0.1:8765")) == ECoreProfile::Core493);
-    TestTrue(TEXT("Explicit 49.3"), ParseCoreProfile(TEXT("-WarhammerCoreVersion=49.3.0")) == ECoreProfile::Core493);
+    TestTrue(TEXT("Omission selects 49.4"), ParseCoreProfile(TEXT("-game -CoreUrl=http://127.0.0.1:8765")) == ECoreProfile::Core494);
     for (const TCHAR* Valid : {TEXT("-game -WarhammerCoreVersion=49.4.0 -windowed"),
         TEXT("\"c:/editor route/client.uproject\" \"-WarhammerCoreVersion=49.4.0\" -game"),
         TEXT("-NullRHI -WarhammerCoreVersion=\"49.4.0\" -unattended")})
@@ -295,9 +294,13 @@ bool FLiveCoreProfileSelectionTest::RunTest(const FString&)
             Requests == 0 && !Client->GetState().Error.IsEmpty() && !Client->GetState().bUnknown &&
             FLiveCoreSessionCreationTestAccess::CredentialsCleared(Client.Get()));
     };
+    Offline(TEXT("-DelayedSpectator"));
+    Offline(TEXT("-DelayedSpectator -WarhammerCoreVersion=49.4.0"));
     Offline(TEXT("-DelayedSpectator -WarhammerCoreVersion=49.5.0"));
     Offline(TEXT("-DelayedSpectator -WarhammerCoreVersion=49.6.0"));
     for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion"), TEXT("-WarhammerCoreVersion="),
+        TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=\"49.3.0\""),
+        TEXT("\"-WarhammerCoreVersion=49.3.0\""), TEXT("-WarhammerCoreVersion=49.7.0"),
         TEXT("-WarhammerCoreVersion 49.4.0"), TEXT("--WarhammerCoreVersion=49.4.0"), TEXT("/WarhammerCoreVersion=49.4.0"),
         TEXT("-WarhammerCoreVersion=49.4"), TEXT("-WarhammerCoreVersion=49.4.0.1"), TEXT("-WarhammerCoreVersion=49.5.1"),
         TEXT("-WarhammerCoreVersion=\"49.5.0"), TEXT("\"-WarhammerCoreVersion=49.5.0\"junk"),
@@ -367,6 +370,10 @@ static FString Identity(FString Body, const FRuntime& Version = Profiles[2], con
     Body.ReplaceInline(Profiles[0].Version, Version.Version, ESearchCase::CaseSensitive);
     Body.ReplaceInline(Profiles[0].Build, Build.Build, ESearchCase::CaseSensitive);
     return Body;
+}
+static FString Identity494(const FString& Body)
+{
+    return Identity(Body, Profiles[1], Profiles[1]);
 }
 
 struct FControl
@@ -449,7 +456,8 @@ bool FLiveCoreProfileBindingTest::RunTest(const FString&)
             {
                 const FString Label = FString::Printf(TEXT("%s with version %s and build for %s"),
                     Selected.Version, Version.Version, Build.Version);
-                const bool bExpected = Selected.Profile == Version.Profile && Selected.Profile == Build.Profile;
+                const bool bExpected = Selected.Profile != ECoreProfile::Core493 &&
+                    Selected.Profile == Version.Profile && Selected.Profile == Build.Profile;
                 FMetadata Metadata;
                 FOutcome Outcome;
                 TestEqual(Label + TEXT(" create"), ReadCreatedSession(Identity(Created, Version, Build),
@@ -473,7 +481,7 @@ bool FLiveCoreProfileBindingTest::RunTest(const FString&)
     Wire::FReadError ReadError;
     const auto WithIdentity = [](const FString& Body, bool bNewVersion, bool bNewBuild)
     { return Identity(Body, Profiles[bNewVersion ? 1 : 0], Profiles[bNewBuild ? 1 : 0]); };
-    const TCHAR* Selection = TEXT("-WarhammerCoreVersion=49.4.0");
+    const TCHAR* Selection = TEXT("");
     TArray<FOpenRequestAttempt> Attempts;
     const auto Mismatch = MakeShared<FLiveCoreSession>(Selection);
     Access::RecordAndBlockRequests(Mismatch.Get(), Attempts);
@@ -523,8 +531,8 @@ bool FLiveCoreProfileBindingTest::RunTest(const FString&)
             return ReadOutcome(Receipt, 200, Command.CommandId, Id, Command.ExpectedSessionRevision, bAdmin,
                 bAdmin ? TEXT("start_session") : TEXT("submit_finite_decision"), Outcome, Error);
         };
-        TestTrue(TEXT("The default profile still accepts its own receipt"), DefaultAccepts(Reply));
-        TestFalse(TEXT("The default profile refuses a matched 49.4 receipt"), DefaultAccepts(WithIdentity(Reply, true, true)));
+        TestTrue(TEXT("The default profile accepts a matched 49.4 receipt"), DefaultAccepts(WithIdentity(Reply, true, true)));
+        TestFalse(TEXT("The default profile refuses a matched 49.3 receipt"), DefaultAccepts(Reply));
         for (const FString& Foreign : {Reply, WithIdentity(Reply, true, false), WithIdentity(Reply, false, true)})
         {
             Attempts.Reset();
@@ -1830,7 +1838,8 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
                     State.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden && NoActions(State) &&
                     FString(Prompt->Title) == TEXT("Waiting for a decision"));
                 TestTrue(TEXT("No mission or reserve hints in the waiting view"), Prompt->Detail &&
-                    !FString(Prompt->Detail).Contains(TEXT("Assassination")) && !FString(Prompt->Detail).Contains(TEXT("vehicle")));
+                    FString(Prompt->Detail).Equals(
+                        TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."), ESearchCase::CaseSensitive));
             }
             if (!State.ReserveOffer)
             {
@@ -2348,12 +2357,12 @@ bool FLiveCoreScoutRoute495Test::RunTest(const FString&)
     const auto Current = *State.Deployment;
     Attempts.Reset();
     if (!TestTrue(TEXT("Re-enter this delivery"), Draft.Rows.IsEmpty() && Draft.Review(Current, Rows))) { return false; }
-    for (const TCHAR* Profile : {TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=49.4.0")})
+    for (const TCHAR* Profile : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
     {
-        auto Earlier = MakeShared<FLiveCoreSession>(Profile);
-        Access::HoldRequests(Earlier.Get(), Attempts);
-        Access::MutableState(Earlier.Get()) = State;
-        TestFalse(TEXT("Earlier profiles cannot reuse a 49.5 deployment"), Earlier->SubmitDeployment(Current, Draft.Poses));
+        auto Other = MakeShared<FLiveCoreSession>(Profile);
+        Access::HoldRequests(Other.Get(), Attempts);
+        Access::MutableState(Other.Get()) = State;
+        TestFalse(TEXT("Other profiles cannot reuse a 49.5 deployment"), Other->SubmitDeployment(Current, Draft.Poses));
     }
     auto Changed = Current;
     Changed.ProposalDigest += TEXT("-other");
@@ -4411,13 +4420,13 @@ bool FLiveCoreFixedOverwatch495Test::RunTest(const FString&)
     if (!TestTrue(TEXT("No stale button, copied offer, target or paid response"),
         !Client->DeclineStratagem(*Old) && !Client->DeclineStratagem(Copy) && !FLiveCoreSessionCreationTestAccess::TryStratagemUse(Client.Get(), *Offer) &&
         LiveCoreProtocol::MakeStratagemUse(State, *Offer, TEXT("unsupported")).IsEmpty())) { return false; }
-    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
     {
         auto Other = MakeShared<FLiveCoreSession>(Launch);
         Access::RecordAndBlockRequests(Other.Get(), Attempts);
         Access::MutableState(Other.Get()) = Good;
         Access::BindViewer(Other.Get(), TEXT("player-b"), Control.Game);
-        if (!TestTrue(TEXT("Older profiles reject the new delivery"),
+        if (!TestTrue(TEXT("Other profiles reject the new delivery"),
             !Other->DeclineStratagem(*Offer) && Attempts.IsEmpty())) { return false; }
         Other->Shutdown();
     }
@@ -4973,14 +4982,14 @@ bool FLiveCoreFixedShootingGuards495Test::RunTest(const FString&)
         }
         else
         {
-            for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+            for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
             {
                 auto Other = MakeShared<FLiveCoreSession>(Launch);
                 Access::RecordAndBlockRequests(Other.Get(), Attempts);
                 Access::MutableState(Other.Get()) = State;
                 Access::BindViewer(Other.Get(), Viewer, Control.Game);
                 Other->SubmitOption(EndShooting);
-                if (!TestTrue(TEXT("An older profile cannot reuse this offer"), Attempts.IsEmpty())) { return false; }
+                if (!TestTrue(TEXT("A different profile cannot reuse this offer"), Attempts.IsEmpty())) { return false; }
                 Other->Shutdown();
             }
             Client->SubmitOption(EndShooting);
@@ -5733,14 +5742,14 @@ bool FLiveCoreOpeningDrawGuards495Test::RunTest(const FString&)
     if (!Blocked()) { return false; }
     State.TacticalCards.Add(TEXT("Plunder"));
     if (!Blocked()) { return false; }
-    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
     {
         auto Other = MakeShared<FLiveCoreSession>(Launch);
         Access::RecordAndBlockRequests(Other.Get(), Attempts);
         Access::MutableState(Other.Get()) = State;
         Access::BindViewer(Other.Get(), TEXT("player-b"), Control.Game);
         Other->SubmitOption(TEXT("draw"));
-        if (!TestTrue(TEXT("Older profiles reject the 49.5.0 draw"), Attempts.IsEmpty())) { return false; }
+        if (!TestTrue(TEXT("Other profiles reject the 49.5.0 draw"), Attempts.IsEmpty())) { return false; }
         Other->Shutdown();
     }
     if (!CheckOpeningRefusal(*this, Client.Get(), Control, Attempts, true, 98, TEXT("draw"), TEXT("Tactical draw")))
@@ -6013,14 +6022,14 @@ bool FLiveCoreOpeningDrawAGuards495Test::RunTest(const FString&)
     if (!Blocked()) { return false; }
     State.Models[0].FacingDegrees += 1;
     if (!Blocked()) { return false; }
-    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
     {
         auto OtherProfile = MakeShared<FLiveCoreSession>(Launch);
         Access::RecordAndBlockRequests(OtherProfile.Get(), Attempts);
         Access::MutableState(OtherProfile.Get()) = State;
         Access::BindViewer(OtherProfile.Get(), TEXT("player-a"), Control.Game);
         OtherProfile->SubmitOption(TEXT("draw"));
-        if (!TestTrue(TEXT("Older profiles cannot reuse A's 49.5.0 offer"), Attempts.IsEmpty())) { return false; }
+        if (!TestTrue(TEXT("Other profiles cannot reuse A's 49.5.0 offer"), Attempts.IsEmpty())) { return false; }
         OtherProfile->Shutdown();
     }
     constexpr auto Owner = EDrawOwner::A;
@@ -8342,6 +8351,27 @@ static FString PairUnits(FAutomationTestBase& Test, const FControl& Control, int
     Board->SetStringField(TEXT("request_id"), Alias);
     return DrawJson(Root);
 }
+
+// Change only the order within the Scout row of an otherwise valid offer.
+static FString WithSwappedScoutMembers(const FString& Body)
+{
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
+    const auto Request = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    for (const auto& Row : Request->GetArrayField(TEXT("options")))
+    {
+        const auto Option = Row->AsObject();
+        if (Option->GetStringField(TEXT("option_id")) != MoveScouts) { continue; }
+        const auto Payload = Option->GetObjectField(TEXT("payload"));
+        auto Members = Payload->GetArrayField(TEXT("model_instance_ids"));
+        if (Members.Num() != 5) { return {}; }
+        Members.Swap(0, 1);
+        Payload->SetArrayField(TEXT("model_instance_ids"), Members);
+        return DrawJson(Root);
+    }
+    return {};
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedPairOrder495Test,
@@ -8518,6 +8548,15 @@ bool FLiveCoreFixedPairOrder495Test::RunTest(const FString&)
             }
             const auto Good = bLast ? PairView(*this, Control, After, Next, false) :
                 PairUnits(*this, Control, After, Alias, Remaining);
+            if (bHandoff && I == 0 && Action == EHold::DeepAction)
+            {
+                const auto Swapped = WithSwappedScoutMembers(Good);
+                if (!TestTrue(TEXT("A hold cannot expose a successor with reordered Scout members"),
+                    !Swapped.IsEmpty() && Swapped != Good && Access::Respond(Client.Get(), 200, Swapped) &&
+                    !State.Error.IsEmpty() && State.bLastCommandAccepted && NoActions(State) &&
+                    !Client->CanBeginPlayerHandoff())) { return false; }
+                Client->Refresh();
+            }
             if (!TestTrue(TEXT("Only the expected successor restores the board without auto-selecting"),
                 Access::Respond(Client.Get(), 200, Good) && PairBoard(State, false, bLast) &&
                 State.ProjectionRevision == After && !State.bBusy)) { return false; }
@@ -8567,8 +8606,14 @@ bool FLiveCoreFixedPairOrderGuards495Test::RunTest(const FString&)
                 NoActions(State) && State.Models.IsEmpty())) { return false; }
             Client->Refresh();
         }
+        const auto Good = PairUnits(*this, Control, 55, ActionRequest, {1, 2}, bViewerB);
+        const auto Swapped = WithSwappedScoutMembers(Good);
+        if (!TestTrue(TEXT("Reordered Scout members block a fresh list for either viewer"),
+            !Swapped.IsEmpty() && Swapped != Good && Access::Respond(Client.Get(), 200, Swapped) &&
+            !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty())) { return false; }
+        Client->Refresh();
         if (!TestTrue(TEXT("A corrected list containing Scouts and vehicle restores only the actor's controls"),
-            Access::Respond(Client.Get(), 200, PairUnits(*this, Control, 55, ActionRequest, {1, 2}, bViewerB)) &&
+            Access::Respond(Client.Get(), 200, Good) &&
             PairBoard(State, bViewerB, false) && (bViewerB || (State.Options.Num() == 2 &&
                 State.Options[0].Id == MoveScouts && State.Options[1].Id == MoveVehicle)))) { return false; }
         Client->Shutdown();
@@ -9649,7 +9694,7 @@ bool FLiveCoreScoutDeclaration495Test::RunTest(const FString&)
     State.PublicPoints->CommandA = 2;
     TestFalse(TEXT("The current points belong to this turn"), Review.Confirm(*Client));
     State = Before;
-    for (const auto* Profile : {TEXT(""), TEXT("-WarhammerCoreVersion=49.4.0")})
+    for (const auto* Profile : {TEXT(""), TEXT("-WarhammerCoreVersion=49.6.0")})
     {
         const auto Other = MakeShared<FLiveCoreSession>(Profile);
         Access::RecordAndBlockRequests(Other.Get(), Attempts);
@@ -22840,7 +22885,7 @@ bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
     const TCHAR* OptIn = TEXT("-WarhammerCoreVersion=49.4.0");
     int32 Attempts = 0;
     FLiveCoreWarlordReview Review;
-    for (const TCHAR* Launch : {TEXT(""), TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=49.4"),
+    for (const TCHAR* Launch : {TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=49.4"),
         TEXT("-WarhammerCoreVersion=49.5.0"),
         TEXT("-WarhammerCoreVersion=49.6.0"),
         TEXT("-WarhammerCoreVersion=49.4.0 -DelayedSpectator"),
@@ -22848,13 +22893,14 @@ bool FLiveCoreWarlordPresetTest::RunTest(const FString&)
     {
         const auto Client = MakeShared<FLiveCoreSession>(Launch);
         Access::BlockRequests(Client.Get(), Attempts);
-        TestFalse(TEXT("Preset requires one explicit 49.4 player profile"), Client->CanCreateWarlords());
+        TestFalse(TEXT("Preset requires a 49.4 player profile"), Client->CanCreateWarlords());
         TestFalse(TEXT("No review on a different profile"), Review.Begin(Client.Get(), Endpoint));
         TestFalse(TEXT("Layout C needs a current player review"), Review.SelectLayout(FLiveCoreWarlordReview::ELayout::C));
         Client->CreateWarlordsAndStart(Endpoint);
         TestTrue(TEXT("No fallback to canonical creation"), Attempts == 0 && Access::CredentialsCleared(Client.Get()));
     }
-    const auto Client = MakeShared<FLiveCoreSession>(OptIn);
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
+    TestTrue(TEXT("Default player can review Two Warlords"), Client->CanCreateWarlords());
     Access::BlockRequests(Client.Get(), Attempts);
     Client->InitializeEndpoint(Endpoint);
     TestFalse(TEXT("Cannot review an invalid endpoint"), Review.Begin(Client.Get(), TEXT("http://example.com:8765")));
@@ -22966,7 +23012,7 @@ bool FLiveCoreWarlordDispatchTest::RunTest(const FString&)
         const auto Client = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Client.Get(), Attempts);
         Client->CreateAndStart(Endpoint);
-        TestTrue(TEXT("Ordinary Create still loads the canonical game on both profiles"),
+        TestTrue(TEXT("Ordinary Create loads the canonical game with default or explicit 49.4"),
             Access::Respond(Client.Get(), 200, TEXT("{}")) && Attempts.Num() == 2 &&
             Attempts[1].Path == TEXT("/sessions") && Client->GetState().Status.Contains(TEXT("canonical")));
     }
@@ -23114,6 +23160,7 @@ bool FLiveCoreOpenReadOnlyFlowTest::RunTest(const FString& Parameters)
     FScopedOpenCredentials Credentials;
     FString Metadata, SessionId;
     if (!LoadActivePlayerMetadata(*this, Metadata, SessionId)) { return false; }
+    Metadata = Profile495Tests::Identity494(Metadata);
     TArray<FOpenRequestAttempt> Attempts;
     const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     FLiveCoreSessionCreationTestAccess::RecordAndBlockRequests(Client.Get(), Attempts);
@@ -23162,6 +23209,7 @@ struct FDirectOpenViews
     bool Load(FAutomationTestBase& Test)
     {
         if (!LoadActivePlayerMetadata(Test, MetadataA, Id)) { return false; }
+        MetadataA = Profile495Tests::Identity494(MetadataA);
         LiveCoreProtocol::FMetadata Parsed;
         FString Error;
         if (!LiveCoreProtocol::ReadExistingSession(MetadataA, Id, Parsed, Error))
@@ -23503,7 +23551,7 @@ bool FLiveCoreReturnToStartReopenTest::RunTest(const FString&)
         else { First = Binding; }
         TestTrue(TEXT("Drop the offer, keep the default profile and issue nothing"),
             Client->ReturnToStart(*Binding) && Requests.Num() == 2 && !View.Deployment && !View.bHasSession &&
-            View.Endpoint == Views.Endpoint && Access::Detached(Client.Get()) && !Client->CanCreateWarlords());
+            View.Endpoint == Views.Endpoint && Access::Detached(Client.Get()) && Client->CanCreateWarlords());
     }
     return true;
 }
@@ -23563,6 +23611,7 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     FScopedOpenCredentials Credentials;
     FString MetadataA, SessionId;
     if (!LoadActivePlayerMetadata(*this, MetadataA, SessionId)) { return false; }
+    MetadataA = Profile495Tests::Identity494(MetadataA);
     FString MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
     FString ProjectionA;
     const FString ProjectionPath = FPaths::Combine(FPaths::ProjectDir(),
@@ -23696,12 +23745,10 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
         {State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion},
         TEXT("Alpha"), 2});
     State.Counteroffensive = Offer;
-    const auto NewCore = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
-    Access::RecordAndBlockRequests(NewCore.Get(), Attempts);
-    Access::MutableState(NewCore.Get()) = State;
-    TestFalse(TEXT("A stale 49.3 decline control cannot send a real 49.4 decision"), NewCore->DeclineStratagem(*Offer));
+    TestFalse(TEXT("A stale 49.3 decline control cannot send a real 49.4 decision"), Client->DeclineStratagem(*Offer));
     TestTrue(TEXT("No 49.4 decline request"), Attempts.IsEmpty());
-    if (!TestTrue(TEXT("Single diagnostic submission"), Client->DeclineStratagem(*Offer))) { return false; }
+    Offer->bDiagnostic = false;
+    if (!TestTrue(TEXT("Single 49.4 decline submission"), Client->DeclineStratagem(*Offer))) { return false; }
     const FString Original = Access::PendingBody(Client.Get());
     TestTrue(TEXT("Dispatch invalidates the offer"), !State.Counteroffensive && !Client->DeclineStratagem(*Offer));
     Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
@@ -23747,10 +23794,7 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, EPaidReaction494 Re
     const TCHAR* Viewer = bOverwatch ? TEXT("player-b") : TEXT("player-a");
     const TCHAR* Name = bFray ? TEXT("Into the Fray") : bOverwatch ? TEXT("Fire Overwatch") : TEXT("Counteroffensive");
     if (bOverwatch) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
-    FString Active = Legacy;
-    Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
-    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const FString Active = Profile495Tests::Identity494(Legacy);
     TSharedPtr<FJsonObject> Metadata;
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
@@ -23789,14 +23833,14 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, EPaidReaction494 Re
         Review.Cancel();
         if (Reply == EReply::Transport)
         {
-            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-            Access::RecordAndBlockRequests(Default.Get(), Attempts);
-            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
-            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
-            Access::MutableState(Default.Get()) = State;
-            Test.TestTrue(TEXT("Default client cannot submit the same 49.4 offer"), Begin() &&
-                !Review.Confirm(*Default) && Attempts.Num() == 5);
-            Default->Shutdown();
+            const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+            Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+            Preview->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
+            Access::ExistingReply(Preview.Get(), 200, Profile495Tests::Identity(Legacy), Id);
+            Access::MutableState(Preview.Get()) = State;
+            Test.TestTrue(TEXT("Preview client cannot submit the same 49.4 offer"), Begin() &&
+                !Review.Confirm(*Preview) && Attempts.Num() == 5);
+            Preview->Shutdown();
         }
 
         Attempts.Reset();
@@ -23995,7 +24039,7 @@ bool FLiveCorePledgeOffer494Test::RunTest(const FString&)
         State.CoteriePledge->ModelId == TEXT("model-a") && State.CoteriePledge->UnitId == TEXT("unit-a") &&
         State.CoteriePledge->Round == 1 && Review.Begin(State, TEXT("1"))))
     { return false; }
-    TestTrue(TEXT("Requires the explicit 49.4 profile"), Read(State, Wire, ECoreProfile::Core493) &&
+    TestTrue(TEXT("Requires the 49.4 profile"), Read(State, Wire, ECoreProfile::Core493) &&
         !State.CoteriePledge && !Review.Matches(State) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
     TestFalse(TEXT("An invalid profile cannot load a projection"), Read(State, Wire, ECoreProfile::Invalid));
@@ -24145,14 +24189,14 @@ bool FLiveCorePledgeReceipt494Test::RunTest(const FString&)
             State.CoteriePledge != Old && !Review.Confirm(*Client) && Attempts.Num() == 3);
         if (Reply == EReply::Transport)
         {
-            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-            Access::RecordAndBlockRequests(Default.Get(), Attempts);
-            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
-            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
-            Access::MutableState(Default.Get()) = State;
-            TestTrue(TEXT("Even an injected offer cannot travel through 49.3"), Review.Begin(State, TEXT("1")) &&
-                !Review.Confirm(*Default) && Attempts.Num() == 5);
-            Default->Shutdown();
+            const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+            Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+            Preview->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+            Access::ExistingReply(Preview.Get(), 200, Profile495Tests::Identity(Legacy), Id);
+            Access::MutableState(Preview.Get()) = State;
+            TestTrue(TEXT("Even an injected offer cannot travel through 49.5"), Review.Begin(State, TEXT("1")) &&
+                !Review.Confirm(*Preview) && Attempts.Num() == 5);
+            Preview->Shutdown();
         }
 
         Attempts.Reset();
@@ -24390,7 +24434,7 @@ bool FLiveCoreAbilityModesOffer494Test::RunTest(const FString&)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     const auto Generic = [&]() { return !State.AbilityModes && State.Options.Num() == 3 &&
         !State.Options[1].bRequiresAbilityModes && State.FiniteOptionLabel(1) == TEXT("Daemonic Speed"); };
-    TestTrue(TEXT("Default profile unchanged"), Read(State, Wire, ECoreProfile::Core493, B) && Generic());
+    TestTrue(TEXT("49.3 unchanged"), Read(State, Wire, ECoreProfile::Core493, B) && Generic());
     TestTrue(TEXT("Names cannot identify a hook"), Read(State, Projection(false, true), ECoreProfile::Core494, B) && Generic());
     const FString Army = TEXT("Court B + ") + FString::ChrN(257, TEXT('x'));
     const FString Model = Army + TEXT(":fulgrim:000004077:fulgrim-epic-hero:001");
@@ -24642,7 +24686,7 @@ bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.Unshakeable);
     const auto Generic = [&]() { return !State.Unshakeable && State.Options.Num() == 2 &&
         !State.Options[0].bRequiresUnshakeable && State.FiniteOptionLabel(0) == TEXT("Decline Stratagem Window"); };
-    TestTrue(TEXT("Default profile preserves generic finite choices"), Read(State, Wire, ECoreProfile::Core493) && Generic());
+    TestTrue(TEXT("49.3 preserves generic finite choices"), Read(State, Wire, ECoreProfile::Core493) && Generic());
     TestTrue(TEXT("Other Command stratagems stay available"), Read(State, Wire.Replace(TEXT("000010015003"), TEXT("other"))
         .Replace(TEXT("UNSHAKEABLE OPPONENTS"), TEXT("Other offer"))) && Generic());
     const FString Sequence = Wire.Left(Wire.Find(TEXT(R"("decision_type":)"), ESearchCase::CaseSensitive)) +
@@ -24834,7 +24878,7 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     const auto Generic = [&]() { return !State.Punishment && State.Options.Num() == 1 &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
         State.FiniteOptionLabel(0) == State.Options[0].Label && State.HasAvailableOption(State.Options[0].Id); };
-    TestTrue(TEXT("Default profile keeps the original option"), Read(State, Wire, ECoreProfile::Core493) && Generic());
+    TestTrue(TEXT("49.3 keeps the original option"), Read(State, Wire, ECoreProfile::Core493) && Generic());
     const FString Other = Wire.Replace(TEXT("punishment"), TEXT("consecrate"), ESearchCase::CaseSensitive)
         .Replace(TEXT("consecrate_condemnation"), TEXT("consecrate_objective"), ESearchCase::CaseSensitive);
     TestTrue(TEXT("Other primary choices remain generic"), Read(State, Other) && Generic());
@@ -25017,12 +25061,12 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     Client->SubmitOption(Offer->UnitId);
     TestTrue(TEXT("An ID alone and a held callback are insufficient"),
         !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() && State.CurrentHeroicCharge() == Offer.Get());
-    auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-    Access::RecordAndBlockRequests(Default.Get(), Attempts);
-    Access::BindInterruptedCharge(Default.Get());
-    Access::MutableState(Default.Get()) = State;
-    TestFalse(TEXT("No 49.3 dispatch even with the 49.4 snapshot"), Default->SubmitHeroicCharge(*Offer));
-    Default->Shutdown();
+    auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+    Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+    Access::BindInterruptedCharge(Preview.Get());
+    Access::MutableState(Preview.Get()) = State;
+    TestFalse(TEXT("No 49.5 dispatch even with the 49.4 snapshot"), Preview->SubmitHeroicCharge(*Offer));
+    Preview->Shutdown();
     if (!TestTrue(TEXT("Explicit submission locks both controls"), Client->SubmitHeroicCharge(*Offer) &&
         !Client->SubmitHeroicCharge(*Offer) && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
         !State.HeroicCharge && State.Options.IsEmpty() && Attempts.Num() == 1 && Attempts[0].bMutation &&
@@ -25101,9 +25145,7 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
     const bool bViewerB = !bInPhase || bSecondTurn;
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     if (bViewerB) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
-    FString Active = Legacy.Replace(TEXT("49.3.0"), TEXT("49.4.0"));
-    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const FString Active = Profile495Tests::Identity494(Legacy);
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic Scout session metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
@@ -25149,13 +25191,13 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShoot
                 Review.Begin(Offer, Selected)))) { return false; }
         if (Reply == EReply::Transport)
         {
-            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-            Access::RecordAndBlockRequests(Default.Get(), Attempts);
-            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
-            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
-            Access::MutableState(Default.Get()) = State;
-            Test.TestTrue(TEXT("Default session blocks injected review"), !Review.Confirm(*Default) && Attempts.Num() == 4);
-            Default->Shutdown();
+            const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+            Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+            Preview->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
+            Access::ExistingReply(Preview.Get(), 200, Profile495Tests::Identity(Legacy), Id);
+            Access::MutableState(Preview.Get()) = State;
+            Test.TestTrue(TEXT("Preview session blocks injected review"), !Review.Confirm(*Preview) && Attempts.Num() == 4);
+            Preview->Shutdown();
         }
         Attempts.Reset();
         if (!Test.TestTrue(TEXT("One player command clears the review"), Review.Confirm(*Client) &&
@@ -25491,10 +25533,10 @@ bool FLiveCoreCleanseVehicle494Test::RunTest(const FString&)
         State.FiniteOptionLabel(1).Equals(TEXT("Start Cleanse\nCORE Intercessor-like Infantry\nExpansion Objective 1"),
             ESearchCase::CaseSensitive))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
-    FLiveCoreState Default;
-    TestTrue(TEXT("The default profile retains the issued labels"), Read(Root, Default, LiveCoreProtocol::ECoreProfile::Core493) &&
-        !Default.Cleanse && Default.Options.Num() == 2 && Default.HasAvailableOption(Start) &&
-        Default.FiniteOptionLabel(1).Equals(State.Options[1].Label, ESearchCase::CaseSensitive));
+    FLiveCoreState Historical;
+    TestTrue(TEXT("49.3 retains the issued labels"), Read(Root, Historical, LiveCoreProtocol::ECoreProfile::Core493) &&
+        !Historical.Cleanse && Historical.Options.Num() == 2 && Historical.HasAvailableOption(Start) &&
+        Historical.FiniteOptionLabel(1).Equals(State.Options[1].Label, ESearchCase::CaseSensitive));
     const auto Check = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TCHAR* Changed)
     {
         const auto Original = Row->TryGetField(Key);
@@ -25553,7 +25595,7 @@ bool FLiveCoreCleanseOffer494Test::RunTest(const FString&)
             State.FiniteOptionLabel(1).Equals(Original[1].Label, ESearchCase::CaseSensitive);
     };
     using Profile = LiveCoreProtocol::ECoreProfile;
-    TestTrue(TEXT("Default profile retains both issued labels"), Read(Root, State, Profile::Core493) && Generic());
+    TestTrue(TEXT("49.3 retains both issued labels"), Read(Root, State, Profile::Core493) && Generic());
     const auto View = Root->GetObjectField(TEXT("projection"));
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
     TestTrue(TEXT("B waits without A's labels"), Read(Root, State, Profile::Core494, TEXT("player-b")) &&
@@ -26694,9 +26736,7 @@ bool FLiveCoreChargeDeclineReceiptTest::RunTest(const FString& Parameters)
     FString Legacy, Id;
     if (!LoadActivePlayerMetadata(*this, Legacy, Id)) { return false; }
     Legacy.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
-    FString Active = Legacy.Replace(TEXT("49.3.0"), TEXT("49.4.0"));
-    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const FString Active = Profile495Tests::Identity494(Legacy);
     TSharedPtr<FJsonObject> Metadata;
     Wire::FReadError Error;
     if (!TestTrue(TEXT("Synthetic B metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
@@ -26731,14 +26771,14 @@ bool FLiveCoreChargeDeclineReceiptTest::RunTest(const FString& Parameters)
         Draft.OnSessionChanged(State);
         if (Reply == EReply::Transport)
         {
-            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-            Access::RecordAndBlockRequests(Default.Get(), Attempts);
-            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-b"));
-            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
-            Access::MutableState(Default.Get()) = State;
-            TestTrue(TEXT("Even injected controls cannot send through a 49.3 session"),
-                Draft.ReviewChargeDecline(State, Rows) && !Draft.ConfirmChargeDecline(*Default) && Attempts.Num() == 5);
-            Default->Shutdown();
+            const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+            Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+            Preview->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-b"));
+            Access::ExistingReply(Preview.Get(), 200, Profile495Tests::Identity(Legacy), Id);
+            Access::MutableState(Preview.Get()) = State;
+            TestTrue(TEXT("Even injected controls cannot send through a 49.5 session"),
+                Draft.ReviewChargeDecline(State, Rows) && !Draft.ConfirmChargeDecline(*Preview) && Attempts.Num() == 5);
+            Preview->Shutdown();
             Draft = FDeploymentDraft();
         }
         Attempts.Reset();
@@ -26853,11 +26893,11 @@ bool FLiveCoreCounterRetained494Test::RunTest(const FString& Parameters)
         {State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion, false},
         TEXT("Alpha"), 2});
     State.Counteroffensive = Offer;
-    const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-    Access::RecordAndBlockRequests(Default.Get(), Attempts);
-    Access::MutableState(Default.Get()) = State;
-    TestFalse(TEXT("Default profile blocks the 49.4 offer"), Default->DeclineStratagem(*Offer));
-    Default->Shutdown();
+    const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+    Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+    Access::MutableState(Preview.Get()) = State;
+    TestFalse(TEXT("Preview profile blocks the 49.4 offer"), Preview->DeclineStratagem(*Offer));
+    Preview->Shutdown();
     const auto Copy = *Offer;
     TestFalse(TEXT("Matching fields cannot replace the current control"), Client->DeclineStratagem(Copy));
     State.bHandoffPending = true;
@@ -26897,9 +26937,7 @@ bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
     namespace Wire = Warhammer::Migration::E01;
     FString Active, Id;
     if (!LoadActivePlayerMetadata(*this, Active, Id)) { return false; }
-    Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
-    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    Active = Profile495Tests::Identity494(Active);
     FScopedOpenCredentials Credentials;
     enum class EReply { Transport, Schema, WrongGame, SameRevision, Recorded, Rejected, Accepted };
     for (const auto Reply : {EReply::Transport, EReply::Schema, EReply::WrongGame, EReply::SameRevision,
@@ -26926,12 +26964,12 @@ bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
         const auto Offer = MakeShared<FLiveCoreDeclineOffer>(*Legacy);
         Offer->bDiagnostic = false;
         State.Overwatch = Offer;
-        const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-        Access::RecordAndBlockRequests(Default.Get(), Attempts);
-        Access::MutableState(Default.Get()) = State;
-        TestFalse(TEXT("A 49.4 offer cannot dispatch on the default"), Default->DeclineStratagem(*Offer));
+        const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+        Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+        Access::MutableState(Preview.Get()) = State;
+        TestFalse(TEXT("A 49.4 offer cannot dispatch on 49.5"), Preview->DeclineStratagem(*Offer));
         TestTrue(TEXT("Both foreign profiles were blocked before traffic"), Attempts.IsEmpty());
-        Default->Shutdown();
+        Preview->Shutdown();
         if (!TestTrue(TEXT("Dispatch once"), Client->DeclineStratagem(*Offer))) { return false; }
         const FString Original = Access::PendingBody(Client.Get());
         TestTrue(TEXT("No stale controls or diagnostic snapshot"), !State.CurrentDecline() &&
@@ -27028,7 +27066,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         State.RequestType = TEXT("submit_stratagem_target_proposal");
         State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
         const auto Offer = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
-            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
+            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion, false});
         State.Overwatch = Offer;
         const auto Stale = *Offer;
         TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineStratagem(Stale));
@@ -27040,13 +27078,17 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         const auto Visible = [&]() { return Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, Offer->ProjectionVersion); };
         // The synthetic request interception returns before the real HTTP busy notification.
         State.bBusy = true;
-        TestTrue(TEXT("Dispatch preserves only the current board without picking"), Visible() && !Warhammer::LiveCore::CanInspect(State));
+        TestTrue(TEXT("Default dispatch hides the board and prevents picking"), !Visible() && !Warhammer::LiveCore::CanInspect(State));
+        // Exercise the display guard directly with a historical diagnostic snapshot.
+        State.bDisplayDeclineSnapshot = true;
+        TestTrue(TEXT("A diagnostic snapshot requires the current session, viewer and delivery"), Visible());
         TestFalse(TEXT("Do not show another session"), Warhammer::LiveCore::ShowDeclineSnapshot(State, TEXT("other"), Offer->ViewerId, 7));
         TestFalse(TEXT("Do not show another viewer"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, TEXT("player-b"), 7));
         TestFalse(TEXT("Do not show a previous projection"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, 6));
         State.bHandoffPending = true;
         TestFalse(TEXT("Curtain overrides diagnostic"), Visible());
         State.bHandoffPending = false;
+        State.bDisplayDeclineSnapshot = false;
         State.bBusy = false;
         TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
         TestFalse(TEXT("No double dispatch"), Client->DeclineStratagem(*Offer));
@@ -27060,7 +27102,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         {
             Access::CommandReply(Client.Get(), 503, FString());
         }
-        TestTrue(TEXT("Only the known schema error retains a read-only board"), Visible() == bSchemaError &&
+        TestTrue(TEXT("No diagnostic snapshot on the default profile"), !Visible() &&
             !Warhammer::LiveCore::CanInspect(State));
         TestTrue(TEXT("Uncertain rather than a receipt"), State.bUnknown && State.bCanReconcile == !bSchemaError &&
             !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
@@ -27234,8 +27276,9 @@ bool FLiveCoreVehicleAdvanceReceiptsTest::RunTest(const FString&)
     FString Active, Id;
     TSharedPtr<FJsonObject> Metadata;
     Wire::FReadError Error;
-    if (!LoadActivePlayerMetadata(*this, Active, Id) ||
-        !TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
+    if (!LoadActivePlayerMetadata(*this, Active, Id)) { return false; }
+    Active = Profile495Tests::Identity494(Active);
+    if (!TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
     const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
     FScopedOpenCredentials Credentials;
@@ -27244,7 +27287,7 @@ bool FLiveCoreVehicleAdvanceReceiptsTest::RunTest(const FString&)
         const FString Projection = LiveCoreDeploymentTest::VehicleAdvanceProjection(bOval, 1, 4)
             .Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Game);
         TArray<FOpenRequestAttempt> Attempts;
-        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.3.0"));
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
         Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
         Access::ExistingReply(Client.Get(), 200, Active, Id);
@@ -27354,15 +27397,15 @@ bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
             Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
 
         const auto Offer = *State.Deployment;
-        const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
-        Access::RecordAndBlockRequests(Default.Get(), Attempts);
-        Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
-        Access::ExistingReply(Default.Get(), 200, Legacy, Id);
-        Access::MutableState(Default.Get()) = State;
-        TestTrue(TEXT("Even an injected current offer cannot dispatch on 49.3"),
-            !Default->SubmitDeployment(Offer, Poses, Method) && Attempts.Num() == 5 &&
-            Access::PendingBody(Default.Get()).IsEmpty());
-        Default->Shutdown();
+        const auto Preview = MakeShared<FLiveCoreSession>(Profile495Tests::Selection);
+        Access::RecordAndBlockRequests(Preview.Get(), Attempts);
+        Preview->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
+        Access::ExistingReply(Preview.Get(), 200, Profile495Tests::Identity(Legacy), Id);
+        Access::MutableState(Preview.Get()) = State;
+        TestTrue(TEXT("Even an injected current offer cannot dispatch on 49.5"),
+            !Preview->SubmitDeployment(Offer, Poses, Method) && Attempts.Num() == 5 &&
+            Access::PendingBody(Preview.Get()).IsEmpty());
+        Preview->Shutdown();
         Attempts.Reset();
         if (!TestTrue(TEXT("One reviewed arrival"), Client->SubmitDeployment(Offer, Poses, Method))) { return false; }
         const FString Original = Access::PendingBody(Client.Get());

@@ -145,11 +145,11 @@ class LinuxPackageTests(unittest.TestCase):
             ])
         self.assertEqual(status, 0)
         editor.assert_not_called()
-        verify_reference.assert_called_once_with(reference, "49.3.0")
-        verify_runtime.assert_called_once_with("49.3.0")
+        verify_reference.assert_called_once_with(reference, "49.4.0")
+        verify_runtime.assert_called_once_with("49.4.0")
         prepare.assert_called_once_with(endpoint)
         self.command.assert_called_once_with(
-            [str(wrapper), "-windowed", "-CoreUrl=" + endpoint], cwd=self.output, env=environment, check=False,
+            [str(wrapper), "-windowed", "-CoreUrl=" + endpoint, "-WarhammerCoreVersion=49.4.0"], cwd=self.output, env=environment, check=False,
         )
 
     def test_wrong_host_stops_before_build_or_output(self):

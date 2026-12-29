@@ -17,12 +17,9 @@ CORE_PROFILES = {
     "49.6.0": ("275cd2ffc4c140373a54a3c5062a9801fdf471a0", "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd", 3617),
     "49.5.0": ("5429e04139c7378ed6e5e95ee0ec537a90f53a95", "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326", 3549),
     "49.4.0": ("743670faed17002c2dfbb846c682e4aa34f8c23e", "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512),
-    "49.3.0": ("c343c5b43614dfe6b2c42a50818c38dbdf8d98d1", "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f", 3480),
-    "46.0.0": ("fc52e9166ff6380b606269ce362f4f1cbc6a2835", "warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256),
-    "44.5.0": ("4f9bef0df2fb974d1285232a1009b8781926361d", "warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba", 3130),
-    "44.3.33": ("5f509724da25a2f6ded0c2739a8e7c84bdf59c91", "warhammer40k-core-v2:runtime-tree-sha256-v1:65fc8414407ae5d6a8ea779c8e737a22733459094db679a160c60f6e2129f96a", 3116),
 }
-CORE_COMMIT, CORE_BUILD, CORE_RESOURCE_COUNT = CORE_PROFILES["49.3.0"]
+DEFAULT_CORE_VERSION = "49.4.0"
+CORE_COMMIT, CORE_BUILD, CORE_RESOURCE_COUNT = CORE_PROFILES[DEFAULT_CORE_VERSION]
 
 
 class StartupError(RuntimeError):
@@ -43,7 +40,7 @@ def local_endpoint(value: str) -> str:
     return urlunsplit(("http", f"127.0.0.1:{port}", "", "", ""))
 
 
-def verify_core_reference(root: Path, version: str = "49.3.0") -> None:
+def verify_core_reference(root: Path, version: str = DEFAULT_CORE_VERSION) -> None:
     if not (root / "scripts/run_phase18m_reference_server.py").is_file():
         raise StartupError("CoreRoot must contain the selected development-server checkout.")
     options = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=" + ("NUL" if sys.platform == "win32" else "/dev/null"), "-C", str(root)]
@@ -56,7 +53,7 @@ def verify_core_reference(root: Path, version: str = "49.3.0") -> None:
         raise StartupError("Core checkout must be clean at the selected revision; this launcher never resets it.")
 
 
-def verify_installed_core(version: str = "49.3.0") -> None:
+def verify_installed_core(version: str = DEFAULT_CORE_VERSION) -> None:
     if sys.version_info[:2] != (3, 14) or not sys.flags.isolated or not sys.dont_write_bytecode:
         raise StartupError("Use the native Core Python 3.14 environment with -I -B.")
     try:
@@ -128,14 +125,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--core-root", type=Path, help="Optional pinned clean checkout to verify as the manual server's script reference.")
     parser.add_argument(
         "--core-version", action="append", choices=tuple(CORE_PROFILES),
-        help="Defaults to 49.3.0. Select 49.4.0, 49.5.0 or 49.6.0 only with a matching player client and host. The 49.6.0 preview stops after secondary selection. "
+        help=f"Defaults to {DEFAULT_CORE_VERSION}. Select 49.5.0 or 49.6.0 only with a matching player client and host. The 49.6.0 preview stops after secondary selection. "
              "49.5.0 supports standard reserve declarations, B’s Scouts, both A deployments, redeployment and pre-battle passes when A reserves only the vehicle. On Fixed against Tactical, A can keep Scouts stationary, then hold Deep Strike and the reserve vehicle in either order. Against Bring It Down and Cleanse, Tactical B can decline Fire Overwatch but Shooting stays read-only (Core HTTP 409). Against Assassination and Bring It Down, B can decline Fire Overwatch, A can skip both shooters and B can draw two Tactical missions. Tactical A can draw first against Bring It Down and Cleanse. Either Tactical player can keep the hand and decline both exchanges. Tactical A can hold all three units before B’s unanswered Fire Overwatch. Both mixed games support A’s Scout Normal Move when the Fixed player is A with Assassination and Bring It Down or B with Bring It Down and Cleanse. Two Fixed players on Assassination and Bring It Down can hold, decline Fire Overwatch and skip Shooting through the start of round two. A can also reach that point after one Normal Move with the Scouts and holding both remaining units. After A skips both shooters, B can instead use Normal Move with five intact Scouts. Decline Fire Overwatch as A, then end Shooting as B to start round two. Alternatively, on the first turn select the Scouts as A and choose Normal Shooting. If all five can fire at B’s Scouts, review and confirm Hold fire or declare one to five rifles. For one rifle Core selects the group automatically. With two to four rifles choose the groups until Core selects the last. Keep the rolls and assign saves when asked. After one to four rifles, choose End Shooting as A to skip only Deep Strike and stop at the next decision. With all five choose four rifle groups one at a time and keep the dice. As B choose a Scout for each offered allocation. Keep the last rifle’s rolls too. After all five rifles or if the Scouts have no attacks, A can choose End Shooting to skip Deep Strike or select Deep Strike and then choose Normal Shooting. If Core then starts B’s Movement, select the surviving Scouts as B and choose Remain Stationary. Hand off to A to decline Fire Overwatch for free. After the five rifles B can select the surviving Scouts and choose Normal Shooting to inspect targets. If A skipped Deep Strike, B must select every eligible rifle. If A chose Normal Shooting for Deep Strike after the fifth rifle and at least two rifles can target A’s Scouts, B can review holding fire and confirm to finish without attacks. Stop at A’s next Movement choice. To fire instead, select one or more eligible shots against A’s Scouts. Review and confirm as B. Core selects a single rifle automatically. Choose a group only when asked. Keep the issued rolls as their owners and allocate saves as A when prompted. Stop at any interruption. Stop after a partial volley. If B fired every eligible rifle and A starts round-two Movement with at least three Scouts per side, finish without further attacks. Alternatively, B can skip the return volley by choosing End Shooting before selecting the Scouts. On either route, start round two as A. Hold the Scouts and Deep Strike in that order, then select the reserve vehicle. Choose Ingress, review the pose and confirm. B can decline Fire Overwatch for free and A can end Shooting. Keep units stationary, decline Fire Overwatch and end Shooting through round five. Leave any intervening request unanswered. After A skips Deep Strike, B may remove one Scout per issued coherency request and decline Insane Bravery for free if offered. B can then select the remaining Scouts and choose Remain Stationary. This preview does not support Deep Strike declarations. On the earlier path where neither player fired, in round two A can hold the Scouts and Deep Strike, select the vehicle, choose Ingress and place the vehicle from Strategic Reserves. After arrival, hold each unit, decline Fire Overwatch and end Shooting to play through the result. "
-             "Older profiles require their matching older preview executable.",
+             "This launcher supports only the listed Core versions.",
     )
     args = parser.parse_args(argv)
     if args.core_version and len(args.core_version) > 1:
         parser.error("--core-version may be specified only once")
-    version = args.core_version[0] if args.core_version else "49.3.0"
+    version = args.core_version[0] if args.core_version else DEFAULT_CORE_VERSION
     try:
         if args.client_executable is not None:
             executable = packaged_path(args.client_executable.expanduser().resolve())
@@ -156,9 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         verify_installed_core(version)  # Verify before importing development credential constants.
         environment = development_environment(args.endpoint)
         print(f"Opening Unreal client at {args.endpoint}. Core remains running when the client closes.")
-        arguments.extend(["-windowed", "-CoreUrl=" + args.endpoint])
-        if version in ("49.4.0", "49.5.0", "49.6.0"):
-            arguments.append("-WarhammerCoreVersion=" + version)
+        arguments.extend(["-windowed", "-CoreUrl=" + args.endpoint, "-WarhammerCoreVersion=" + version])
         result = subprocess.run(arguments, cwd=working_directory, env=environment, check=False)
         if result.returncode:
             print(f"Unreal client exited with code {result.returncode}.", file=sys.stderr)
