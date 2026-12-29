@@ -1914,6 +1914,9 @@ private:
     friend class FLiveCoreWarlordPanelTest;
 #if WITH_WARHAMMER_CQTEST
     friend struct DefenderSlate495;
+#if WITH_E02_AUTOMATION_DRIVER
+    friend class FSessionFormPilot;
+#endif
 #endif
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
