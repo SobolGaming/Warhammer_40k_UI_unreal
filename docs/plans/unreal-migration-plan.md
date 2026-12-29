@@ -10216,8 +10216,8 @@ On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGamin
 
 When adopting a newer contract, retire the oldest in the same change. Reconcile defaults, player and spectator capabilities, launch and preparation choices, exact pins, package checks and guides. Carry necessary behavior and negative tests forward. Keep sessions bound to the exact original Core. Never route an unsupported request to a different version.
 
-- [ ] Limit the [active launch and preparation paths](../development/core-profile-window.md) to the current three profiles. Keep historical artifacts and exact-session checks intact.
-- [ ] Verify all retained profiles and early rejection of retired selections. This tooling change has no new gameplay, manual or graphical criteria and does not advance the gameplay merge count.
+- [x] Limit the [active launch and preparation paths](../development/core-profile-window.md) to the current three profiles. Keep historical artifacts and exact-session checks intact.
+- [x] Verify all retained profiles and early rejection of retired selections. This tooling change has no new gameplay, manual or graphical criteria and does not advance the gameplay merge count.
 
 ## Balanced live regression
 
