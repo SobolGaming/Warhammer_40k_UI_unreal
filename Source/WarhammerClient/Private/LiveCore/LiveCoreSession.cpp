@@ -19366,7 +19366,8 @@ static bool Read(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
             // The standard fixture has exactly two eligible units. Core issues all
             // remaining choices and the option to finish without another declaration.
             const auto Detail = Object(Payload, TEXT("reserve_declaration_request"));
-            if (Ids.Num() != Undeployed.Num() - 1 || Ids.Contains(Setup496::Deep) == Setup->bDeep ||
+            const int32 Expected = 1 + (Setup->bDeep ? 0 : 1) + (Setup->bVehicle ? 0 : 1);
+            if (Ids.Num() != Expected || Ids.Contains(Setup496::Deep) == Setup->bDeep ||
                 Ids.Contains(Setup496::Vehicle) == Setup->bVehicle ||
                 !MatchesInteger(Detail, TEXT("current_strategic_reserves_points"), Setup->bVehicle ? 300 : 0) ||
                 !MatchesInteger(Detail, TEXT("strategic_reserves_points_limit"), 1000) ||
@@ -21195,6 +21196,34 @@ static bool Missions(const FObject& View, const FRows& Choices, FLiveCoreSetup49
     return NextCard == Cards->Num();
 }
 
+// The HUD reads inches from the battlefield. Compare that separate delivery
+// with both ordered polygons in the pinned mission before drawing the reveal.
+static bool MatchingZones(const FObject& View, const FLiveCoreDeploymentZones& Zones)
+{
+    const FRows* Rows = nullptr;
+    if (!Array(Object(View, TEXT("mission_setup")), TEXT("deployment_zones"), Rows) || Rows->Num() != 2) { return false; }
+    for (const auto& Item : *Rows)
+    {
+        if (Item->Type != EJson::Object) { return false; }
+        const auto Row = Item->AsObject();
+        const auto& Zone = IsString(Row, TEXT("player_id"), TEXT("player-a")) ? Zones.A : Zones.B;
+        const FRows* Polygons = nullptr;
+        const FRows* Points = nullptr;
+        if (!IsString(Row, TEXT("deployment_zone_id"), *Zone.Id) ||
+            !Array(Object(Row, TEXT("shape")), TEXT("polygons"), Polygons) || Polygons->Num() != 1 ||
+            (*Polygons)[0]->Type != EJson::Object || !Array((*Polygons)[0]->AsObject(), TEXT("vertices"), Points) ||
+            Points->Num() != Zone.PolygonInches.Num()) { return false; }
+        for (int32 Index = 0; Index < Points->Num(); ++Index)
+        {
+            const auto& Value = (*Points)[Index];
+            FVector2D Point;
+            if (Value->Type != EJson::Object || !Number(Value->AsObject(), TEXT("x"), Point.X) ||
+                !Number(Value->AsObject(), TEXT("y"), Point.Y) || Point != Zone.PolygonInches[Index]) { return false; }
+        }
+    }
+    return true;
+}
+
 static bool StandardMission(const FObject& View, const FBox2D& Bounds)
 {
     const auto Mission = Object(View, TEXT("mission_setup"));
@@ -21232,6 +21261,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         (!bDeployment && !ExactStrings(Board, TEXT("legal_candidate_refs"), {})) ||
         !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
         Board->Values.Num() != 5 || !StandardMission(View, State.BoardBoundsInches) ||
+        (bDeployment && (!State.DeploymentZones || !MatchingZones(View, State.DeploymentZones.GetValue()))) ||
         !Opening495::StandardRosters(State, !bDeployment) ||
         !Array(View, TEXT("public_army_rosters"), Rosters) || Rosters->Num() != 2 ||
         !Roster((*Rosters)[0]->AsObject()) || !Roster((*Rosters)[1]->AsObject()) ||
@@ -21277,6 +21307,9 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     }
     if (Next.Revision != Earlier.Revision)
     {
+        // The first deployment request has no supported successor here.
+        // Its metadata alone omits the reserve set, so disclosure is not progress.
+        if (Earlier.bDeployment) { return false; }
         // A player may have advanced elsewhere between reads. A private
         // declaration advances A only. B's redacted view remains unchanged.
         const bool bProgress = Next.Selections > Earlier.Selections || (Next.bDeployment && !Earlier.bDeployment) ||

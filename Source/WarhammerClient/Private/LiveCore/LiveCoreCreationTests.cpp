@@ -703,7 +703,7 @@ static void Declaration(const FControl& Control, const TCHAR* Request, ESetupVie
         Candidates.Add(FString::Printf(TEXT(R"("%s")"), Id));
         Rows.Add(Row);
     };
-    // Keep the alternate 49.5 order. The standard 49.6 request appends Complete last.
+    // Exercise alternate ordering for 49.6 here. The live server sorts Complete first.
     if (!b496) { Add(ReserveId, Complete); }
     if (!bDeep) { Add(DeepId, Deep); }
     if (!bStrategic) { Add(DeclareId, Strategic); }
@@ -1341,6 +1341,10 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         Replace(TEXT(R"("lower")"), TEXT(R"("take-and-hold-vs-purge-the-foe-layout-3-defender")"));
         Replace(TEXT(R"("pack")"), TEXT(R"("11e-warhammer-event-companion-2026-07")"));
         Replace(TEXT(R"("layout")"), TEXT(R"("take-and-hold-vs-purge-the-foe-layout-3")"));
+        // The strict binding preserves number tokens. Use the pinned mission's
+        // decimal coordinates in the synthetic defender request too.
+        Replace(TEXT(R"([{"x":0,"y":0},{"x":44,"y":0},{"x":44,"y":18},{"x":0,"y":18}])"),
+            TEXT(R"([{"x":0.0,"y":0.0},{"x":44.0,"y":0.0},{"x":44.0,"y":18.0},{"x":0.0,"y":18.0}])"));
         if (View.bB) { Replace(DeployRequest, View.Alias()); }
     }
     else
@@ -1711,6 +1715,30 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {DeepId, Step::AfterDeep, DeclareId, Step::BothReserved},
         {DeclareId, Step::AfterStrategic, DeepId, Step::BothReserved}
     };
+    const FSetupSnapshot Public{true, 2, 16, Step::BothReserved};
+    const FString Reveal = Setup(Control, Public);
+    const auto Opens = [&](const FString& Projection, bool bValid)
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(Endpoint, Control.Id, Public.Viewer());
+        const auto& State = Client->GetState();
+        return Access::Respond(Client.Get(), 200, Delivery(Control, Public)) &&
+            Access::Respond(Client.Get(), 200, Projection) && NoActions(State) &&
+            (bValid ? State.Setup496 && State.Error.IsEmpty() &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete :
+                !State.Setup496 && !State.Error.IsEmpty());
+    };
+    const FString ChangedZone = Reveal.Replace(TEXT(R"("y_inches":18)"), TEXT(R"("y_inches":17)"));
+    const FSetupSnapshot Later{true, 2, 17, Step::BothReserved};
+    const FString Replacement = Setup(Control, Later).Replace(Later.Alias(), NextUnit)
+        .Replace(*Later.Digest(), *FString::ChrN(64, TEXT('d')));
+    if (!TestTrue(TEXT("B can reopen the unchanged public deployment checkpoint"), Opens(Reveal, true)) ||
+        !TestTrue(TEXT("B rejects a drawable board zone different from the issued mission"),
+            ChangedZone != Reveal && Opens(ChangedZone, false)) ||
+        !TestTrue(TEXT("Deployment metadata cannot advance to a replaced deployment offer"),
+            Opens(Replacement, false))) { return false; }
     const FString Initial = Setup(Control, A2);
     const FString Metadata = Delivery(Control, A2);
     for (const auto& Route : Routes)

@@ -31,6 +31,10 @@ Codex runs the [Windows x64 procedure](../development/p2-reserves-496.md) on the
 - [ ] **P2-R496-V1** Follow the [Managed game](../development/p2-reserves-496.md#managed-game). Choose Deep Strike first, inspect B’s hidden view, return to A and reserve the vehicle. Verify both players stop at B’s unanswered deployment.
 - [ ] **P2-R496-V2** Follow the [attached game](../development/p2-reserves-496.md#attached-game). Reserve the vehicle first, refresh, then choose Deep Strike. Confirm the point total and public stop. Check that the separately started host survives client exit, then stop it.
 
+### Candidate history
+
+On Windows x64, `4636e0c3` built and passed all three live 49.6.0 integrations with clean shutdown. Five of six focused tests passed. The new synthetic ReserveRoutes496 test failed at immediate completion. The fixture used integer coordinates for the issued zone while the pinned mission preserved decimal tokens. The next candidate aligns that fixture and adds regression tests for conflicting board geometry and a replaced public deployment request. The guide now checks 568 registrations and specifies the new player command totals.
+
 ### Next scope after P2-R496
 
 Handle B’s deployment selection and the transition to its placement request in a separate PR. Require its own validation before enabling placement. Keep in-game Tactical privacy and delayed battle and final observation as distinct outstanding work.
