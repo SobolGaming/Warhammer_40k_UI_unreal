@@ -197,6 +197,12 @@ try {
 } finally {
     if ($server.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $server.receiptPath -GraceSeconds 15 | Select-Object status, forcedTermination }
 }
+$stopped = Get-Content -LiteralPath $server.receiptPath -Raw | ConvertFrom-Json
+if ($stopped.status -cne 'STOPPED' -or $stopped.forcedTermination) { throw 'Inspect owned host shutdown.' }
+$access = [IO.File]::ReadAllText($stopped.stderr)
+$posts = [regex]::Matches($access, '"POST [^"]+HTTP/1[.]1" ([0-9]+)')
+$statuses = @($posts | ForEach-Object { $_.Groups[1].Value })
+Write-Output ("POST count {0}, HTTP statuses {1}" -f $posts.Count, ($statuses -join ', '))
 ```
 
 Run the history tests from the repository root before using the server.
@@ -301,6 +307,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-29-p6openingguide495-native.json) and [P6-OPENING-GUIDE495-V1 and V2](../plans/evidence/2026-12-29-p6openingguide495-visible.json) passed. Reproduction is optional.
+
 ## Open the two test games
 
 Use Windows x64 and the same clean build as the automated checks. Allow up to 30 minutes per window. Start the [separate server](#separate-server) in terminal 1 and run the [verified Windows copy](#verified-windows-copy) in terminal 2. The rebuilt launcher is under [Prepare and compile](#prepare-and-compile). Check the running executable is the nested game under `current`. If Windows asks about Public access, the desktop user should cancel the prompt and leave the game open. Resume after it clears.
@@ -312,4 +320,4 @@ Perform each case in a new game with a new host. Record the UTC time, package an
 3. Hand off to A. Check that the prompt advises reserving the vehicle first and skipping Declare Deep Strike. Confirm that Complete Reserve Declarations appears first, followed by Declare Deep Strike and Declare Strategic Reserves. Check the displayed 0 of 1,000 points and the contributions of 0 and 300. Refresh and recheck the advice, options and totals. Pass to B and verify the same waiting instructions with no reserve choices or advice. Return to A and recheck the vehicle advice, options and totals.
 4. **V1** submit Declare Strategic Reserves once. Check 300 points declared, only completion and Deep Strike still available and the advice to complete before handing off to B. As A, refresh and recheck the advice, options and total. Pass to B. Verify the same waiting instructions with no reserve choices, totals or completion advice. Return to A and recheck the completion advice, two options and 300 points. Submit Complete Reserve Declarations once. Pass to B. Inspect B's enabled deployment choice for the five Scouts without clicking it. Leave the offer unanswered.
 5. **V2** submit Complete Reserve Declarations directly at zero points. Verify the read-only deployment with 14 unplaced models. Hand off to B. Check deployment stays read-only.
-6. In both cases refresh as B, return to A and refresh. Verify neither mission nor reserve suggestions remain and no placement was submitted. Close with Alt+F4. In terminal 1 press Enter. Check the Attach probe, normal server shutdown and no forced termination. Expect five POSTs including creation in V1, four in V2.
+6. In both cases refresh as B, return to A and refresh. Verify neither mission nor reserve suggestions remain and no placement was submitted. Close with Alt+F4. In terminal 1 press Enter. Check the Attach probe, normal server shutdown and no forced termination. After the server closes, expect six POSTs in V1 and five in V2. Create a game sends a creation request (HTTP 201) and an automatic start command (HTTP 200). Expect four further commands in V1 and three in V2, each with HTTP 200.

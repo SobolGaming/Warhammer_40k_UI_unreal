@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 956, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 957, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -30,11 +30,11 @@ The four additional [activation orders](../development/p4-pair-order-495.md#dedi
 
 **Test performance.** This branch includes [#268](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/268) and [#269](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/269) from main at `4a58bae`. Run the [optimized history suite](../development/history-discovery.md) with `--expected 2024`. Pre-merge results apply only to the revisions named in their records.
 
-Use the clean integrated `codex/p6-opening-guide-495` revision for verification. Record the full client commit with the results. Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
+Use the clean integrated `codex/p6-opening-guide-495` revision for verification. Record the full client commit with the results. Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, fresh Core setup and gameplay controls, Resources, Managed and Attach 49.5.0, Managed 49.4.0 and default Managed 49.3.0.
-- [ ] **P6-OPENING-GUIDE495-V1 — Follow the suggestion.** [Create and play](../development/p6-opening-guide-495.md#open-the-two-test-games) with the suggested pair on both sides. Refresh each player’s mission prompt before submitting. Check A’s initial and completion advice again after each Refresh and handoff. B must see neutral waiting instructions at both reserve steps. Only the vehicle goes into reserve. Verify B can choose the Scouts at deployment and leave the choice unanswered.
-- [ ] **P6-OPENING-GUIDE495-V2 — Take a different route.** [Create a fresh game](../development/p6-opening-guide-495.md#open-the-two-test-games) with Tactical A and Fixed Bring It Down and Cleanse for B. Complete without reserving a unit. Verify the read-only deployment in both views, privacy, the submission count, continued host health and clean shutdown.
+- [x] **P6-OPENING-GUIDE495-V1 — Follow the suggestion.** [Create and play](../development/p6-opening-guide-495.md#open-the-two-test-games) with the suggested pair on both sides. Refresh each player’s mission prompt before submitting. Check A’s initial and completion advice again after each Refresh and handoff. B must see neutral waiting instructions at both reserve steps. Only the vehicle goes into reserve. Verify B can choose the Scouts at deployment and leave the choice unanswered.
+- [x] **P6-OPENING-GUIDE495-V2 — Take a different route.** [Create a fresh game](../development/p6-opening-guide-495.md#open-the-two-test-games) with Tactical A and Fixed Bring It Down and Cleanse for B. Complete without reserving a unit. Verify the read-only deployment in both views, privacy, the submission count, continued host health and clean shutdown.
 
 Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This change adds no deployment formations, automatic choices, private opponent data or new Core rules. Native Linux remains untested.
 
@@ -69,6 +69,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'bb468a79338066e4c8a8afe0c95c5547b6a48fca623ad604c86edb46eedde96e') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P6-OPENING-GUIDE495-V1 and P6-OPENING-GUIDE495-V2 passed](evidence/2026-12-29-p6openingguide495-visible.json) using Computer Use from 2026-12-29 13:07:50 to 2026-12-29 13:16:04 UTC. Codex launched the Windows x64 copy built from `28902ad` at checkpoint `6d349f1` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each client created one game. Each game generated one creation (HTTP 201), then one automatic `start_session` and four player choices in V1 or three in V2 (all HTTP 200). The original guide omitted the start command. The first attempt to read V1’s access log while Core was running hit a file lock. We verified both closed logs against the matching post-client Attach receipts, with no repeated submissions.
+
+**V1** Both players saw the same suggested Fixed pair, lock-in warning and four enabled choices after refresh. Both submitted Assassination and Bring It Down. Player A saw Complete first, Deep Strike (+0) and the vehicle (+300) at 0 of 1,000. After reserving the vehicle, only Complete and Deep Strike remained with 300 points and the instruction to complete and hand off. Refresh and private handoffs preserved both stages. B saw only waiting instructions while A chose. Completing opened B’s Scout deployment choice. I left it unanswered. Neither player saw setup advice after refreshing in deployment.
+
+**V2** Refresh preserved the four enabled choices, first-game suggestion and lock-in warning. Player A chose Tactical. Player B saw no hint of that selection and chose Bring It Down and Cleanse. Both waiting views showed only handoff instructions. Refresh and a round trip through B’s private view preserved A’s vehicle advice, the instruction to skip Deep Strike, the original option order and the 0 and 300 contributions at 0 of 1,000. Completing at zero left both players at read-only deployment with 14 unplaced models, no setup suggestions and no placement action, including after refresh.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 55 screenshots. No owner retest is required.
 
 ## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
 
