@@ -122,6 +122,12 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
 
     AFTER_EACH()
     {
+        if (Client && TestRunner->HasAnyErrors())
+        {
+            const auto& State = Client->GetState();
+            TestRunner->AddInfo(FString::Printf(TEXT("Last synthetic state: busy=%d unknown=%d pending=%d reads=%d posts=%d"),
+                int32(State.bBusy), int32(State.bUnknown), int32(Client->PendingCommand.IsSet()), Reads, Posts));
+        }
         TestRunner->TestTrue(TEXT("Drop held replies, widgets, delegate and session"), Cleanup());
     }
 
@@ -143,7 +149,7 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             Root->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")) == TEXT("army-beta:defender");
     }
 
-    void Accept(int32 ExpectedPosts)
+    void DeliverAcceptance(int32 ExpectedPosts)
     {
         using namespace LiveCoreAttached495Test;
         const auto& State = Client->GetState();
@@ -156,10 +162,15 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             Client->PendingAttached->PriorRequests.Contains(Issued->RequestId) &&
             Client->PendingAttached->HasPriorCursor(Issued->Cursor) && Reads == BeforeRead + 1 && State.bBusy &&
             Panel->HasNoControls() && Panel->ReplayClick() && Posts == ExpectedPosts)) { return; }
-        if (!TestRunner->TestTrue(TEXT("Deliver B's action view"), Reply(Action.View))) { return; }
+        TestRunner->TestTrue(TEXT("Deliver B's action view"), Reply(Action.View));
+    }
+
+    bool HasAction(int32 ExpectedPosts) const
+    {
+        using namespace LiveCoreAttached495Test;
+        const auto& State = Client->GetState();
         const auto After = Client->AttachedViews.FindRef(TEXT("player-b"));
-        TestRunner->TestTrue(TEXT("B sees the next decision without moving a model or reusing the old selection"),
-            After && After->Stage == EStage::DefenderAction && After->Revision == 191 && Client->AttachedReceipt &&
+        return After && After->Stage == EStage::DefenderAction && After->Revision == 191 && Client->AttachedReceipt &&
             After->ProjectionHash == Client->AttachedReceipt->ProjectionHash && After->Cursor == Client->AttachedReceipt->Cursor &&
             State.SessionRevision == After->Revision && State.ProjectionRevision == After->Revision &&
             State.ViewerPlayerId == After->Viewer && !State.bUnknown && !State.bBusy && State.Error.IsEmpty() &&
@@ -167,8 +178,22 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             Panel->Prompt() == TEXT("Choose a movement action") && !State.Status.IsEmpty() && Panel->Status() == State.Status &&
             Panel->HasNoControls() && Panel->Detail().Equals(TEXT("B selected Be'lakor. Read-only options\nAdvance\n"
                 "Advance - Take To Skies\nNormal Move\nNormal Move - Take To Skies\nRemain Stationary"), ESearchCase::CaseSensitive) &&
-            SameBoard(State, Board, 2, 3) && !Panel->CanClick() && Panel->ReplayClick() &&
-            !Client->PendingCommand && !Client->PendingAttached && Posts == ExpectedPosts && State.AcceptedActionCount == 1);
+            SameBoard(State, Board, 2, 3) && !Panel->CanClick() && !Client->PendingCommand && !Client->PendingAttached &&
+            Posts == ExpectedPosts && State.AcceptedActionCount == 1;
+    }
+
+    void ExpectAcceptance(int32 ExpectedPosts)
+    {
+        TestCommandBuilder.Then([this, ExpectedPosts]() { DeliverAcceptance(ExpectedPosts); })
+            .Until(TEXT("B's committed receipt, unchanged board and action prompt"), [this, ExpectedPosts]()
+            {
+                return HasAction(ExpectedPosts);
+            }, FTimespan::FromSeconds(2))
+            .Then([this, ExpectedPosts]()
+            {
+                TestRunner->TestTrue(TEXT("Retired selection cannot act on the new projection"),
+                    Panel->ReplayClick() && HasAction(ExpectedPosts));
+            });
     }
 
     TEST_METHOD(Accepted)
@@ -180,26 +205,54 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             Panel->ReplayClick() && !Posts && Reply(Movement.Meta) && Reply(Movement.View) &&
             Client->State.AttachedDefenderUnit != Old && Panel->CanClick() && Panel->ReplayClick() && !Posts &&
             Reads == 4 && Select())) { return; }
-        TestCommandBuilder.Until(TEXT("one held defender command"), [this]()
+        const uint64 SentFrame = GFrameCounter;
+        TestCommandBuilder.Until(TEXT("one held defender command"), [this, SentFrame]()
         {
-            return Client->State.bBusy && Client->PendingCommand && Client->BlockedReplyForTests.GetValue() &&
+            return GFrameCounter > SentFrame && Client->State.bBusy && Client->PendingCommand &&
+                Client->BlockedReplyForTests.GetValue() &&
                 Client->PendingCommand->Id == Id && !Client->State.bLastCommandHasOutcome && Posts == 1;
-        }, FTimespan::FromSeconds(2)).Then([this]() { Accept(1); });
+        }, FTimespan::FromSeconds(2));
+        ExpectAcceptance(1);
+    }
+
+    TEST_METHOD(Cancelled)
+    {
+        if (!TestRunner->TestTrue(TEXT("Cancel while a command is pending"), Select())) { return; }
+        TestRunner->TestTrue(TEXT("Release the session with an outstanding callback"), Cleanup());
+    }
+
+    TEST_METHOD(Deadline)
+    {
+        if (!TestRunner->TestTrue(TEXT("Hold a real handler's command"), Select())) { return; }
+        Assert.ExpectErrorRegex(TEXT("^Timed out waiting for withheld defender reply after [0-9]+ milliseconds$"), 1);
+        TestCommandBuilder.Until(TEXT("withheld defender reply"), [this]()
+        {
+            return Client->State.bLastCommandHasOutcome;
+        }, FTimespan::Zero()).Then([this]()
+        {
+            TestRunner->TestTrue(TEXT("The wait expired without dispatching again"),
+                Posts == 1 && Client->State.bBusy && Client->PendingCommand && !Client->State.bLastCommandHasOutcome);
+        });
     }
 
     TEST_METHOD(Refused)
     {
         using namespace LiveCoreAttached495Test;
-        const auto& State = Client->GetState();
         if (!TestRunner->TestTrue(TEXT("Deliver a committed refusal"), Select() &&
             Reply(Refusal(*TestRunner, Id, Movement), 422))) { return; }
-        Client->ReconcileUnknown();
-        TestRunner->TestTrue(TEXT("A journalled refusal cannot be retried"),
-            !State.bUnknown && !State.bCanReconcile && !State.bBusy && State.bLastCommandHasOutcome &&
-            !State.bLastCommandAccepted && State.bLastCommandCommitted && State.LastHttpStatus == 422 &&
-            State.LastOutcomeCode == TEXT("rule_path_unsupported") && State.Error.Contains(TEXT("422")) &&
-            State.SessionRevision == RefusalRevision && !State.AcceptedActionCount && !State.Status.IsEmpty() &&
-            Panel->Status() == State.Status && Panel->HasNoControls() && Panel->ReplayClick() && Posts == 1);
+        TestCommandBuilder.Until(TEXT("journalled refusal with no retry"), [this]()
+        {
+            const auto& State = Client->GetState();
+            return !State.bUnknown && !State.bCanReconcile && !State.bBusy && State.bLastCommandHasOutcome &&
+                !State.bLastCommandAccepted && State.bLastCommandCommitted && State.LastHttpStatus == 422 &&
+                State.LastOutcomeCode == TEXT("rule_path_unsupported") && State.Error.Contains(TEXT("422")) &&
+                State.SessionRevision == RefusalRevision && !State.AcceptedActionCount && !State.Status.IsEmpty() &&
+                Panel->Status() == State.Status && Panel->HasNoControls() && !Client->PendingCommand;
+        }, FTimespan::FromSeconds(2)).Then([this]()
+        {
+            Client->ReconcileUnknown();
+            TestRunner->TestTrue(TEXT("A journalled refusal cannot be retried"), Panel->ReplayClick() && Posts == 1);
+        });
     }
 
     TEST_METHOD(LostReply)
@@ -212,26 +265,6 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
         Client->ReconcileUnknown();
         if (TestRunner->TestTrue(TEXT("Only explicit reconciliation reuses the original ID and bytes"),
             Posts == 2 && Client->PendingCommand && Client->PendingCommand->Id.Equals(Id, ESearchCase::CaseSensitive) &&
-            Client->PendingCommand->Body.Equals(Body, ESearchCase::CaseSensitive))) { Accept(2); }
-    }
-
-    TEST_METHOD(Cancelled)
-    {
-        if (!TestRunner->TestTrue(TEXT("Cancel while a command is pending"), Select())) { return; }
-        TestRunner->TestTrue(TEXT("Release the session with an outstanding callback"), Cleanup());
-    }
-
-    TEST_METHOD(Withheld)
-    {
-        if (!TestRunner->TestTrue(TEXT("Hold a real handler's command"), Select())) { return; }
-        Assert.ExpectErrorRegex(TEXT("^Timed out waiting for withheld defender reply after [0-9]+ milliseconds$"), 1);
-        TestCommandBuilder.Until(TEXT("withheld defender reply"), [this]()
-        {
-            return Client->State.bLastCommandHasOutcome;
-        }, FTimespan::Zero()).Then([this]()
-        {
-            TestRunner->TestTrue(TEXT("The wait expired without dispatching again"),
-                Posts == 1 && Client->State.bBusy && Client->PendingCommand && !Client->State.bLastCommandHasOutcome);
-        });
+            Client->PendingCommand->Body.Equals(Body, ESearchCase::CaseSensitive))) { ExpectAcceptance(2); }
     }
 };
