@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 940, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 941, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,8 +14,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let B choose Remain Stationary for Be’lakor on the two verified free paths. Confirm all five actions against the selected defender. The other four stay read-only. Require the latest issued option and one click. Reject stale, copied or duplicate submissions. Preserve the original command for reconciliation after an uncertain reply.
-- [ ] Stop with A’s unanswered Fire Overwatch. Verify the reversed player roles, new window, viewer-specific catalog records and both public histories. Keep all twelve poses and wound totals unchanged. A has 2 CP, B has 3 CP and both have 0 VP. Keep handoffs private. No local movement or automated response.
+- [x] Let B choose Remain Stationary for Be’lakor on the two verified free paths. Confirm all five actions against the selected defender. The other four stay read-only. Require the latest issued option and one click. Reject stale, copied or duplicate submissions. Preserve the original command for reconciliation after an uncertain reply.
+- [x] Stop with A’s unanswered Fire Overwatch. Verify the reversed player roles, new window, viewer-specific catalog records and both public histories. Keep all twelve poses and wound totals unchanged. A has 2 CP, B has 3 CP and both have 0 VP. Keep handoffs private. No local movement or automated response.
 
 ### Verification
 
@@ -27,7 +27,7 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-defender-hold-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths and the paid stop in live games, all four standard controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0. Check both player histories for exactly one stationary action, seven subsequent events including its decision record, unchanged models and the pending A reaction.
+- [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths and the paid stop in live games, all four standard controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0. Check both player histories for exactly one stationary action, seven subsequent events including its decision record, unchanged models and the pending A reaction.
 - [ ] **P5-ATTACHED-DEFENDER-HOLD495-V1 — Remain Stationary.** [Prepare and launch](../development/p5-attached-defender-hold-495.md#open-the-two-test-games). Start as A. Use Strategic Commander first and Wreathed in Shadows, then the free path to B’s Movement. Select Be’lakor, refresh B, check the five actions and choose Remain Stationary once. Require HTTP 200 and an unchanged board. Verify the read-only A reaction in both views, histories and normal shutdown.
 - [ ] **P5-ATTACHED-DEFENDER-HOLD495-V2 — Hand off before holding.** [Repeat on a fresh game](../development/p5-attached-defender-hold-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Take the free path, select Be’lakor and hand off to A before choosing the action. Verify the waiting view, refresh and return. Click Remain Stationary once. Check the unchanged board, both point totals, privacy, A’s unanswered Fire Overwatch in both views, histories and shutdown.
 
@@ -39,7 +39,35 @@ On 2026-12-28 UTC, Codex checked [source `41bb031`](evidence/2026-12-28-p5attach
 
 The first run failed two fixture assertions. After fixing case-sensitive ID substitution and the expected refusal text, one 45-test run timed out during cleanup and a fresh run passed. In two fresh games on `e5a6464`, the Commander then Wreathed route reached A’s unanswered reaction. Both attempts failed history verification. Core identifies the same objective control record at the opening and close of B’s Movement. The verifier had counted that reference twice. It now checks that the closing record matches the one that player saw at the start. The synthetic fixture reproduces the original failure and rejects a new record or a reference from a different phase or viewer. Earlier attempts are excluded from the passing count.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+The isolated preview omitted the committed Core fixture. Five of six focused cases passed. `DefenderOverwatch` failed while loading the fixture. After staging the fixture, all six passed. These diagnostic runs are recorded separately and excluded from the total below.
+
+The Unit and Camera suite took 458.2 seconds of test time, compared with 440.0 on PR #262. Its shared `DraughtCommand` case took 122.7 seconds, compared with 108.9. The longer path exercises separate responses, recovery and handoff using the existing setup. History tests took 658.3 seconds after 33.9 seconds of discovery. The previous run took 665.7 and 36.6 seconds respectively. These are individual runs under varying load.
+
+[PR #263](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/263) uses runtime `6b0c90283bc9447166fe613a1873e3cb3a5a402f` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. Both free Editor games chose Remain Stationary once for B and stopped at A’s Fire Overwatch. The independent histories showed the same twelve poses, wounds and public points. The paid Draught case stopped before selecting a shooting type. Codex verified [all 2876 automated checks and both independent reviews](evidence/2026-12-29-p5attacheddefenderhold495-native.json) on 2026-12-29 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,026,861,830 bytes. The executable SHA-256 is `902d2c50c61d8793de4bfd0aad8f0a66a86c7f753c3b9a16ca35df7a2cff8232`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-attached-defender-hold-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5attacheddefenderhold495-outside-copy.json').Path
+$build = '6b0c90283bc9447166fe613a1873e3cb3a5a402f'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '902d2c50c61d8793de4bfd0aad8f0a66a86c7f753c3b9a16ca35df7a2cff8232') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-ATTACHED-DEFENDER495 — Select B’s defender and inspect the five Movement actions
 
@@ -10244,6 +10272,8 @@ The owner limits development to **10 active lines** across all agents, chats and
 On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [#271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) to reduce the queue from 12 to 10. Both remote branches were preserved. Neither closure counts as acceptance. With capacity available, reopen the original Core 49.6 host PR after #270, followed by the player preview after the host. Recheck each base, resolve remaining review findings and verify the integrated candidate before merging.
 
 ## Balanced live regression
+
+The [test update proposal](test-update.md) measures current costs and outlines a trial of faster checks. The acceptance rules below remain in force throughout the trial.
 
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
