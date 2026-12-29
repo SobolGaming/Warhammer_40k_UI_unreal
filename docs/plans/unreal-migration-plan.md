@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 959, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 960, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -32,11 +32,11 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 **Test performance.** Integration includes the [completed testing work](test-update.md), the [three-contract limit](#supported-core-contracts) and [#268](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/268) and [#269](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/269) from main at `4a58bae`. Run the [optimized history suite](../development/history-discovery.md) with `--expected 2024`. Pre-merge results apply only to the revisions named in their records.
 
-Codex runs the [setup and tests](../development/p10-core496-runtime.md) on Windows x64 in PowerShell 7. All three checks block this PR. No owner retest is required. Native Linux remains unverified. Preserve private logs, runs and captures and publish only sanitized results with UTC, source and build identities.
+Codex runs the [setup and tests](../development/p10-core496-runtime.md) on Windows x64 in PowerShell 7. All three checks passed. No owner retest is required. Native Linux remains unverified. Preserve private logs, runs and captures and publish only sanitized results with UTC, source and build identities.
 
 - [x] Obtain independent code and requirements reviews. Run the live selection above. Run launcher, ordered history and isolation tests. Include the Linux package controls on Windows, E01 boundary and roster preset tests. Recheck contract files, installed resources, source identity and unchanged reference, start Managed 49.6.0, check authenticated unowned Attach and normal shutdown.
 - [x] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Build the Windows Editor and Game on this candidate, run the Unit and Camera tests and verify every file before launch. Run Resources, Managed and Attach on the 49.5.0 preview and Managed on 49.4.0 and default 49.3.0. Never start the Game with 49.6.0.
-- [ ] **P10-R496-V1 — Check default startup and the opening decision.** [Launch the verified client](../development/p10-core496-runtime.md#default-game-check) on default 49.3.0. Use one visible window for at most ten minutes. Create a game once. Check the first decision and rosters, session response, player after refresh, unchanged CP and clean shutdown.
+- [x] **P10-R496-V1 — Check default startup and the opening decision.** [Launch the verified client](../development/p10-core496-runtime.md#default-game-check) on default 49.3.0. Use one visible window for at most ten minutes. Create a game once. Check the first decision and rosters, session response, player after refresh, unchanged CP and clean shutdown.
 
 ### Compatibility work after the host
 
@@ -78,6 +78,14 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine '2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Managed -Port 19159 -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+[P10-R496-V1 passed](evidence/2026-12-29-core496-visible.json). Codex used Computer Use on Windows x64 from 2026-12-29 14:18:04 to 2026-12-29 14:19:15 UTC. The client at `806b6c8f34259dff245ad60e9b48e67917728806` ran from the [verified installation](#windows-playtest-slot) at checkpoint `ac50441`. It used the default Core 49.3.0 in Managed mode. The separate 49.6.0 host had already stopped.
+
+**V1** Player A’s first decision offered three Fixed pairs and Tactical. Both public rosters were visible. A had Scouts, a vehicle and a Deep Strike unit. B had Scouts, with attachment and cargo details undisclosed. The Session panel showed HTTP 200, revision 9 and no accepted player actions. Refresh preserved the four choices, Player A, 14 unplaced models and zero CP and VP for both players. No setup action was submitted. The outer reporting command checked a cleanup property missing from its abbreviated output and returned an error after exit. The full launcher receipt confirmed cleanup, and the independent owner receipt confirmed that all host processes exited without forced termination.
+
+The host recorded only creation and start. The player left setup unanswered. Game, launcher and host closed normally. The evidence indexes the private reports and 10 screenshots. No owner retest is required.
 
 ## P6-OPENING-GUIDE495 — Guide both players through missions and reserves in a new game
 

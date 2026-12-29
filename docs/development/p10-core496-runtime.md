@@ -307,10 +307,12 @@ try {
 ```
 
 
+[Automated checks](../plans/evidence/2026-12-29-core496-native.json) and [P10-R496-V1](../plans/evidence/2026-12-29-core496-visible.json) passed. Reproduction is optional.
+
 ## Default game check
 
 Close earlier hosts. Use the verified Windows copy above or the rebuilt launcher with the receipt printed by Prepare and compile. Do not set a Core version for this test. Use one visible window for at most ten minutes. Confirm the running image is the nested executable in `current`. If Windows prompts for Public access, leave the game open for the desktop owner to cancel the prompt. No Public access is required.
 
 1. Choose **Create a game** once. Inspect the first acting player, available setup choices and public rosters. Open Session and check the last HTTP response. Do not answer the opening decision.
 2. Refresh once and verify the same player has the same pending decision and neither side spent CP. Close with Alt+F4. Verify the owned host receipt shows 49.3.0 and STOPPED without forced termination.
-3. Codex records tester, UTC, source, package and Core identities, observations and private evidence. This check blocks merge. No owner retest is required.
+3. Codex records tester, UTC, source, package and Core identities, observations and private evidence. This check passed. No owner retest is required.

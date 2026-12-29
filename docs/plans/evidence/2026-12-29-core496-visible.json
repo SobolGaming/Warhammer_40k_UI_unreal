@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-29",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e990e28e3e93fb73a85f3a1bd7e5130edfdfea59",
+  "criteria": "5e14842189dbf2e09e43c9765a160ef34c95d928",
+  "runtimeSource": "806b6c8f34259dff245ad60e9b48e67917728806",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1027896070,
+    "executableSha256": "2e8d8fdcc7d2b1bf7aeea43d17392dad203704f3ba2daf619ad26a9bf550ab28",
+    "inventory": {
+      "privatePath": ".local/development/core496-outside-copy.json",
+      "sha256": "4ab804969d4806f499786d8cce0ba2edc1954633e970a7b1e9baae0898c52bc2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/core496-package-result.json",
+      "sha256": "3f0ff36def6ce3d03af2d7273a6bb0e84c8102d1eceeff61d93eb4b907a3bd52"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "2E8D8FDCC7D2B1BF7AEEA43D17392DAD203704F3BA2DAF619AD26A9BF550AB28",
+    "installation": {
+      "privatePath": ".local/development/core496-current-806b6c8.json",
+      "sha256": "b429d8c636c49b1c4daf32852c94e2fb8d37b283938e39b442ce3ab2ec7f00b0"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ac50441228f5095b2a3b684fd02c969ddd46967b",
+  "captures": {
+    "count": 10,
+    "index": {
+      "privatePath": ".local/development/core496-visible-captures/index.json",
+      "sha256": "5b89a9b66fd8a19e2197f52c5c31b8171f73f1582006778f9d272be271aa9379"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.3.0",
+    "core": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261229T141805Z-c0d3910b47e74809964c374fff432c6a/stderr.log",
+      "sha256": "2bd3bc21591ba85212513f682a815a95480fda0062fa80b7aee789c285230c83"
+    },
+    "launch": {
+      "privatePath": ".local/development/core496-visible-20261229T141804Z-39103746689e4ccdab886432506bb78c/result.json",
+      "sha256": "2fcbdceda303422d0682f80205e730443cb11a7fc56018eefbc528b063948607"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T141805Z-c0d3910b47e74809964c374fff432c6a/receipt.json",
+      "sha256": "712025ce4006810ace9ec009d84ecf786d16cdbd5500875a1c0b4fd2b5d3c6f5"
+    },
+    "log": {
+      "privatePath": ".local/development/core496-visible-20261229T141804Z-39103746689e4ccdab886432506bb78c/native.log",
+      "sha256": "6fba0064ca90f17ae85d52753b65d94ac28cfa10a25b40ea661e93e8fc28c7b3"
+    },
+    "observation": {
+      "startedUtc": "2026-12-29T14:18:04.6965095Z",
+      "finishedUtc": "2026-12-29T14:19:15.9020656Z",
+      "gameLifetimeSeconds": 57.430948,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P10-R496-V1": "**V1** Player A’s first decision offered three Fixed pairs and Tactical. Both public rosters were visible. A had Scouts, a vehicle and a Deep Strike unit. B had Scouts, with attachment and cargo details undisclosed. The Session panel showed HTTP 200, revision 9 and no accepted player actions. Refresh preserved the four choices, Player A, 14 unplaced models and zero CP and VP for both players. No setup action was submitted. The outer reporting command checked a cleanup property missing from its abbreviated output and returned an error after exit. The full launcher receipt confirmed cleanup, and the independent owner receipt confirmed that all host processes exited without forced termination.",
+  "limits": "Windows x64 development server only. Opt-in 49.6.0 players, delayed spectators, gameplay controls and native Linux remain open. Existing sessions retain their exact profiles."
+}
