@@ -32,6 +32,75 @@ For reproduction, verify the private report hashes in the linked indexes. Use th
 - At [the session request boundary](../../Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp), aggregate counts and elapsed time by operation and HTTP status. Separate send-to-callback, local parse/apply, waiting for the next projection and paint/input time. Attribute network wait to the **round trip**. Only claim server execution time when measured by Core. Measure concurrent GETs and history observation as overlapping intervals. Include the launcher suite’s start time.
 - Publish first-failure time, total wall time, slowest cases, time blocked on a display, failures and retries. Keep raw reports private. Exclude request bodies, credentials, URL parameters, player identifiers and private text. Preserve failed attempts. Report medians and ranges immediately and p95 after at least 20 comparable runs.
 
+## Deep profiling and optimization decisions
+
+**Run cheap timers on every migration PR. Keep profilers off the acceptance path.** During the initial trial, profile one slow synthetic case, one long Core path and one UI action on the same candidate as their uninstrumented baselines. At each fifth merge, use existing full-run timings to refresh the ranking. Trace only unexplained growth or a new dominant cost. Also investigate repeat timeouts, flaky retries and excess memory growth as soon as they appear.
+
+### First measurements
+
+On Windows x64, Python 3.12.6, source [`5f18007`](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/5f1800769b46c3bdcae99c889e26724af559df6a), two synthetic tests each passed two pairs of runs, plain and with [cProfile](https://docs.python.org/3.12/library/profile.html). A headless Editor check was also running. Each invocation used a fresh interpreter and ordinary single-case discovery. The times below use the unittest case timer, excluding discovery. Neither case contacted Core.
+
+| Test | Plain | Profiled | First experiment |
+| --- | ---: | ---: | --- |
+| [Binding and turn snapshots](../../tests/migration/test_prepare_attached495.py) | 3.113 / 3.382 s | 9.827 / 9.792 s | `binding_read` called `deepcopy` 752 times for event pages per run, taking 5.90 / 5.84 s including nested calls. Measure whether selectively copying mutable subtrees can preserve isolation. |
+| [Return volley with both orders](../../tests/migration/test_prepare_p4_pair_return_volley495.py) | 7.334 / 7.996 s | 17.853 / 18.229 s | Ten calls to `stage_history` per run took 15.07 / 15.35 s including descendants. Compare repeated construction in `pages`, `rifle` and `batch` with sharing an immutable prefix up to the first differing action. |
+
+The first helper already slices the event list. Look for repeated deep copies **within** those pages. Compare a fixture-specific copier or fresh decoding of immutable data with the original. Mutation subtests can change the same input in place, so a cache keyed only by player, cursor or object identity would be wrong. Keep reference identity where intentional, missing versus null fields, viewer-specific aliases, action order, independent negative mutations and every call to the production verifier. Test in both orders and individually. Reject a faster variant that masks a mutation or changes any expected error.
+
+These samples identify where to look. The profiler increased case time by roughly 2.3–3.2 times. Cumulative times overlap. Never add parent and child time, extrapolate the samples to the whole suite or treat a profiled duration as an achievable saving.
+
+### Reproduce the Python samples
+
+From the repository root in PowerShell 7.3 or later with Python 3.12, run on the source above or record the exact clean source being compared. Use a new output directory. Check one named test passes in each invocation. No Unreal process or server is needed.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$out = Join-Path (Get-Location).Path ('.local/development/profile-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $out
+$cases = @(
+    @('test_prepare_attached495.py', 'test_binding_checks_both_turn_snapshots_and_command_proximity_before_scoring'),
+    @('test_prepare_p4_pair_return_volley495.py', 'test_both_orders_and_two_to_five_return_rifles')
+)
+foreach ($case in $cases) {
+    $select = @('discover', '-s', 'tests/migration', '-p', $case[0], '-k', $case[1], '-v')
+    $stats = Join-Path $out ($case[0] + '.prof')
+    foreach ($mode in 'plain', 'profiled') {
+        $log = Join-Path $out ($case[0] + '.' + $mode + '.log')
+        if ($mode -eq 'plain') {
+            python -I -B -m unittest @select *> $log
+        } else {
+            python -I -B -m cProfile -o $stats -m unittest @select *> $log
+        }
+        $code = $LASTEXITCODE
+        $report = Get-Content -LiteralPath $log -Raw
+        if ($code -or !$report.Contains($case[1]) -or $report -notmatch 'Ran 1 test in ' -or
+            !$report.Trim().EndsWith('OK')) { throw "Check $log" }
+        $report
+    }
+    python -I -B -c 'import pstats,sys; p=pstats.Stats(sys.argv[1]); p.sort_stats("time").print_stats(15); p.sort_stats("cumulative").print_stats(15); p.print_callers("deepcopy")' $stats
+    if ($LASTEXITCODE) { throw 'Cannot read local profile' }
+}
+```
+
+Review self time, inclusive time, call counts and callers separately. Profile discovery in its own pass using the optimized runner and the candidate’s expected count. Compare repeated imports, compilation, data construction and teardown against execution. When allocations look expensive, do a separate [tracemalloc](https://docs.python.org/3.12/library/tracemalloc.html) run. Compare snapshots before setup, after the action and after cleanup. Record peak memory and retained allocations. Snapshot differences alone miss short-lived churn.
+
+### Trace the rest of the critical path
+
+| Question | Isolated diagnostic | Evidence needed before changing code |
+| --- | --- | --- |
+| Which Unreal operations dominate? | Use [Timing Insights](https://dev.epicgames.com/documentation/unreal-engine/timing-insights-in-unreal-engine?application_version=5.8) on the slowest Unit case, beginning with `Attached495.DraughtCommand`. Capture CPU, frame and bookmark channels to a private local trace. Add named test scopes around fixture construction, JSON encoding, hashing, parser, projection and teardown. | Compare inclusive and exclusive time, invocation counts, game-thread stalls and worker waits. Enable task, file or load-time channels only to test a specific hypothesis. Use a separate [Memory Insights](https://dev.epicgames.com/documentation/unreal-engine/memory-insights-in-unreal-engine?application_version=5.8) capture from process start for allocator churn. |
+| Is the Python engine the bottleneck? | On a disposable loopback game, correlate an anonymized operation sequence with client send, reply, parse and apply times. Pair with server-side elapsed and CPU spans when available. On a separate authorized development host, profile a bounded representative request sequence inside the server process. | Compare cold startup, setup writes, normal actions, rejected requests, refresh reads and history pagination. Distinguish Core rules calculation, serialization, queueing and idle time. Without server spans report round-trip wait as unresolved. Never change the reference checkout or repeat a mutation in the same game to collect a sample. |
+| Where does the desktop wait? | On an approved rendered run, measure input to accepted revision, revision to rendered control, time until observation, redundant waits and capture cost. Trace Slate invalidation, layout and paint only on the suspect transition. | Compare the same action via session, direct handler, routed input and packaged interaction. Separate game latency from screenshot handling and operator delay. Retain focus, hit-test and physical evidence. |
+| What delays the harness? | Split build, compile, link, cook, copy, verification, launch, host ready, fixture setup, observation and cleanup using existing logs first. Compare cold and warm artifacts separately. | Record process CPU, I/O volume, wait time, retries and overlap. Check for duplicate discovery, repeated setup or stalled shutdown. Keep whole-installation integrity checks, clean hosts and normal exit requirements. |
+
+Follow [Epic’s trace channel reference](https://dev.epicgames.com/documentation/unreal-engine/unreal-insights-reference-in-unreal-engine-5?lang=en-US). Add an explicit, bounded diagnostics mode before passing trace flags through a runner. Limit capture to one scenario and a local size/time budget. Stop cleanly on excess. Keep trace files, profiler dumps and logs private and retire raw diagnostics after preserving the required evidence. A display hold permits only non-visible diagnostics.
+
+### Decide whether to optimize
+
+For each finding, record the source and profile, test ID, operation, call count, self time, peak memory, time on the critical path, frequency per five merges, proposed change, correctness risks and a counterexample the test must still catch. Rank by **removable wall seconds per five merges**. A task hidden entirely behind another job can save CPU without moving the merge time. Estimate that separately.
+
+Compare at least three unprofiled baseline/candidate pairs with alternating order on the same machine. Pin engine, Core, build mode, fixture workload and concurrency. Separate cold and warm measurements. Report median, range, first failure signal and end-to-end wall time. If the gain is smaller than the run-to-run spread, collect more data or mark it inconclusive. Require identical test identities, relevant assertions, positive and negative results, viewer boundaries and cleanup. Rerun all affected gates and check the next full sweep for a regression. Keep only reproducible gains.
+
 ## Proposed schedule
 
 Use the [existing merge counter and complementary pair](unreal-migration-plan.md#choose-complementary-games). After #259, #260 was slot 1. Documentation, test maintenance, drafts and retries do not advance the counter. Recompute against the actual parent before merge. A forced full run never resets it. For example, #263 at slot 4 needs all seven for reversed viewer roles and catalog reuse. Slot 5 still needs the full set.
@@ -93,7 +162,7 @@ First confirm that the active play viewport exposes the actual game subtree. Sco
 
 | Order | Deliverable | Acceptance before moving on |
 | --- | --- | --- |
-| 1 | Timings and selection report only | Reconstruct the full run from machine-readable spans, verify suite membership and report proposed deferrals without changing what runs. |
+| 1 | Timings, [deep profiling](#deep-profiling-and-optimization-decisions) and selection report | Reconstruct the full run from machine-readable spans, verify membership, rank the top three opportunities by removable wall time and report proposed deferrals without changing what runs. |
 | 2 | Faster unchanged tests | Profile paired histories and the attached command case. Match all previous assertions, identities and order. Demonstrate mutation isolation and compare at least three matched runs per version. |
 | 3 | One CQTest fixture and one Slate interaction | Pass success and failure cases, independent replay and cleanup. Identify the exact code path that still needs a real input test. |
 | 4 | One rendered Automation Driver scenario and a separate Inspector feasibility check | Detect obstructed input and stale controls. Restore the desktop after injected failure. Keep Inspector optional if it cannot observe the game panel reliably. |
