@@ -21131,9 +21131,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     {
         if (Attached)
         {
-            FString TurnDigest;
             if (Completed || !Exact(LiveCoreAttached495::ProjectionHash(P), Attached->ProjectionHash) ||
-                !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate, &TurnDigest))
+                !LiveCoreAttached495::ReadProjection(O, *Attached, Candidate))
             { OutError = TEXT("The attached deployment differs from this player's verified setup."); return false; }
             // Only verified public disclosures must agree across viewers. Keep
             // timing windows and catalog record aliases out of the digest.
@@ -21213,11 +21212,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (!Field(P, Key)) { OutError = TEXT("Missing attached deployment disclosure."); return false; }
                 Public->SetField(Key, Field(P, Key));
             }
-            if (Attached->Stage >= LiveCoreAttached495::EStage::DefenderCommand)
-            {
-                if (TurnDigest.IsEmpty()) { OutError = TEXT("Missing turn-start witnesses."); return false; }
-                Public->SetStringField(TEXT("turn_start"), TurnDigest);
-            }
+            if (Attached->Placed()) { Public->SetStringField(TEXT("turn_start"), Attached->OpeningDigest); }
             const FString PublicDigest = OfferDigest(Public);
             const FString ViewDigest = OfferDigest(P);
             if ((!Attached->PublicDigest.IsEmpty() && !Exact(PublicDigest, Attached->PublicDigest)) ||
@@ -22460,7 +22455,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 IsString(Range, TEXT("from_cursor"), *Attached->Cursor) && IsString(Range, TEXT("to_cursor"), *NextPlacement.Cursor) &&
                 (!Parsed.bAccepted || (HttpStatus == 200 &&
                     NextPlacement.Follows(Attached->Stage) && NextPlacement.Revision > ExpectedRevision &&
-                    !Exact(NextPlacement.ProjectionHash, Attached->ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
+                    !Attached->HasSeenProjection(NextPlacement.ProjectionHash) && !Exact(NextPlacement.RequestId, Attached->RequestId) &&
                     !Exact(NextPlacement.Cursor, Attached->Cursor))))
             : Identity(Metadata, Profile);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
@@ -23659,6 +23654,7 @@ bool FLiveCoreSession::ConflictsWithOtherViewer(const LiveCoreAttached495::FChec
     const auto Conflicts = [&](const LiveCoreAttached495::FCheckpoint& Other)
     {
         if (Exact(Incoming.Viewer, Other.Viewer)) { return false; }
+        if (Other.HasSeenProjection(Incoming.ProjectionHash)) { return true; }
         // Timing windows, catalog entries and selection results first arrive in the projection.
         const auto Known = [&](const FString& Alias)
         {
@@ -23730,6 +23726,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             // Preserve the board and turn-start witnesses bound to the command
             // so that Refresh cannot accept the same inconsistent projection.
             Fresh.PublicDigest = AttachedReceipt->PublicDigest;
+            Fresh.OpeningDigest = AttachedReceipt->OpeningDigest;
             Fresh.Expected = AttachedReceipt->Expected;
             Fresh.First = AttachedReceipt->First;
             if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
@@ -23785,6 +23782,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             const auto& Previous = *Pair.Value;
             if (!Exact(Previous.SourceHash, Fresh.SourceHash) || !Exact(Previous.Ruleset, Fresh.Ruleset))
             { Fail(TEXT("The attached deployment source changed.")); return; }
+            // A handoff can skip several stages. Only the public witnesses may cross viewers.
+            if (!Fresh.BindOpening(Previous.OpeningDigest))
+            { Fail(TEXT("The attached game changed its turn-start evidence.")); return; }
             if (Exact(Pair.Key, ExpectedViewerPlayerId) && !Fresh.BindHistory(Previous))
             { Fail(TEXT("The attached game reused a retired alias.")); return; }
             if (Fresh.Stage < Previous.Stage)
@@ -23793,7 +23793,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
             {
                 if (Exact(Pair.Key, ExpectedViewerPlayerId) &&
                     (Fresh.Revision <= Previous.Revision || Exact(Fresh.Cursor, Previous.Cursor) ||
-                        Exact(Fresh.RequestId, Previous.RequestId) || Exact(Fresh.ProjectionHash, Previous.ProjectionHash)))
+                        Exact(Fresh.RequestId, Previous.RequestId) || Previous.HasSeenProjection(Fresh.ProjectionHash)))
                 { Fail(TEXT("The player's attached game did not advance.")); return; }
                 continue;
             }
