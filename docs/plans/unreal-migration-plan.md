@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 949, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 950, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,8 +16,8 @@ The first local diagnostic on 2026-12-28 UTC stopped before choosing the second 
 
 ### Implementation
 
-- [ ] Let B choose either effect first and then any of the three issued Shadow Forms. Both prompts name A as the active player and B as the chooser. A waits. Bind each command to B’s latest delivery and the correct round. Preserve the first round’s route and both viewers’ distinct histories. Reject stale, repeated and substituted submissions and reconcile uncertain outcomes with the original command.
-- [ ] Verify the new timing window, three turn-start snapshots, chosen form, two aura evaluations, cumulative command points and A’s scoring checkpoint. Keep all twelve poses and wounds unchanged. Leave A’s next Movement choice read-only. Preserve the previous stops and the paid control.
+- [x] Let B choose either effect first and then any of the three issued Shadow Forms. Both prompts name A as the active player and B as the chooser. A waits. Bind each command to B’s latest delivery and the correct round. Preserve the first round’s route and both viewers’ distinct histories. Reject stale, repeated and substituted submissions and reconcile uncertain outcomes with the original command.
+- [x] Verify the new timing window, three turn-start snapshots, chosen form, two aura evaluations, cumulative command points and A’s scoring checkpoint. Keep all twelve poses and wounds unchanged. Leave A’s next Movement choice read-only. Preserve the previous stops and the paid control.
 
 ### Verification
 
@@ -31,7 +31,7 @@ The first Commander then Wreathed game on `13e5517` reached round-two Movement i
 
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-second-command-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, offline and launcher tests, Windows Editor and Game builds, Unit and Camera suites, both free paths, the paid stop, all four standard controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
+- [x] Pass independent reviews, offline and launcher tests, Windows Editor and Game builds, Unit and Camera suites, both free paths, the paid stop, all four standard controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0.
 - [ ] **P5-ATTACHED-SECOND-COMMAND495-V1 — Shadow Form first in round two.** [Prepare and launch](../development/p5-attached-second-command-495.md#open-the-two-test-games). Start as A. Play the free route with Strategic Commander first and Wreathed in Shadows. As B, complete Shooting and refresh. Choose Shadow Form first and then Pall of Despair. Check A at 3 CP and B at 5 CP, no VP, twelve models, privacy, the read-only Movement prompt, both histories and shutdown.
 - [ ] **P5-ATTACHED-SECOND-COMMAND495-V2 — Strategic Commander first in round two.** [Launch a fresh game](../development/p5-attached-second-command-495.md#open-the-two-test-games). Start as B. Play the free route with Shadow Form first and Shadow Lord. After B completes Shooting, check handoff before each choice. Choose Strategic Commander first, verify B at 4 CP and choose Wreathed in Shadows. Check both viewers and histories through the same Movement stop and close normally.
 
@@ -41,7 +41,43 @@ Windows x64 and Core 49.5.0 with Fixed missions on December layout 1. Second-rou
 
 On 2026-12-28 UTC, Codex checked [source `de2fe2e`](evidence/2026-12-28-p5attachedsecondcommand495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. On `174bcaa` the Windows Editor built and 47 of 48 focused tests passed. `RoundTwoChoices` compared an empty display list in a direct reader test. Only the session populates that list. The repaired test compares the twelve authoritative models and public wound records in the order, form and Movement responses, with separate checks for points and history. The full session still checks every displayed model. No production behavior changed. The failed run is excluded from passing totals. On the final draft, 2,019 offline history tests, 147 other Python checks, 48 focused Editor tests and three live games passed (2,217 checks). Both free games reached A’s unanswered round-two Movement with twelve unchanged poses, 3 CP for A and 5 CP for B. B chose Shadow Form first and Pall of Despair in one second round, Strategic Commander first and Wreathed in Shadows in the other. The paid control stopped before Normal Shooting with 0 CP for A and 2 CP for B. Both players’ histories passed in each game. All three independent hosts stopped normally.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+The isolated preview failed with C2664 because a projection test passed a constant checkpoint to a mutable reader. The corrected test uses a separate writable copy. All nine preview cases passed. The failed build and the corrected diagnostic are excluded from acceptance totals.
+
+The Unit and Camera suite took 496.8 seconds of test time, compared with 391.3 on PR #265. Its shared `DraughtCommand` case took 222.5 seconds, compared with 125.6. The longer path exercises separate responses, recovery and handoff using the existing setup. History tests took 524.0 seconds after 30.1 seconds of discovery. The previous run took 510.8 and 30.8 seconds respectively. These are individual runs under varying load.
+
+[PR #266](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/266) uses runtime `bca5f756b21b76bcd3d44c99cff08a36ec16505a` on Windows x64 with UE 5.8.3. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. The free routes exercised opposite effect orders in round two and stopped before A chose a unit for Movement, with A at 3 CP and B at 5 CP. The paid control stopped before the shooting type decision. Codex verified [all 2903 automated checks and both independent reviews](evidence/2026-12-29-p5attachedsecondcommand495-native.json) on 2026-12-29 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Coverage comparison 4 of 5
+
+The current and proposed selections both required all seven live games. Slot 7 changes recovery across rounds and handoffs. This requires full coverage even between scheduled runs. No tests were deferred. The next scheduled full run is slot 10. The selection saved zero seconds. This run cannot establish that a smaller selection would catch the same failures.
+
+The measured interval ran 52.6 minutes from the first recorded start through the final headless result, including 27.1 seconds of gaps. Parallel history work accounted for 549.4 seconds of overlap. The seven live games used 34.7 minutes including host setup and shutdown. The longest was `PairReturnHoldDeepFirst495` at 8.6 minutes. The median interval between its command responses was 8.0 seconds, including client work and intervening reads. The five packaged runs used 2.7 minutes. The five separate panel checks passed in 4.03 seconds of test time and 24.4 seconds including the Editor. The interval excludes desktop checks and does not separately time reviews, offline launcher checks or documentation.
+
+All planned identities matched. The history runner also matched the recorded order. Copies of the Unit and Camera report with an omitted, renamed, extra, duplicate, warning or failed case each failed comparison. The comparator also rejected a failure in the combined `DraughtCommand` case. No acceptance test required a retry. Each standard game verified two expected HTTP 422 responses. The attached games had none.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,027,664,134 bytes. The executable SHA-256 is `9a4bc69596e31cac72d626e2b864d5d2c06286247a0bf413a374fb4614bcf5cb`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p5-attached-second-command-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p5attachedsecondcommand495-outside-copy.json').Path
+$build = 'bca5f756b21b76bcd3d44c99cff08a36ec16505a'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine '9a4bc69596e31cac72d626e2b864d5d2c06286247a0bf413a374fb4614bcf5cb') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-ATTACHED-DEFENDER-END495 — Complete Shooting as B and inspect the round-two effect order
 
