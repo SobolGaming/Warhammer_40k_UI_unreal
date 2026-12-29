@@ -60,6 +60,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #endif
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+#include "Tests/DefenderPanelPilot.h"
+#endif
 
 namespace
 {
@@ -82,6 +85,10 @@ class SLiveCoreCameraSurface;
 
 struct FLiveCoreScene
 {
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+    explicit FLiveCoreScene(const TSharedRef<FLiveCoreSession>& InSession)
+        : Session(InSession), Endpoint(InSession->GetState().Endpoint) {}
+#endif
     explicit FLiveCoreScene(AWarhammerClientGameMode* InOwner) : Owner(InOwner)
     {
         Session = FLiveCoreSession::Create();
@@ -662,7 +669,12 @@ public:
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [Label(TEXT("CURRENT ACTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(STextBlock).Font(Font(17, true)).AutoWrapText(true).ColorAndOpacity(Ice)
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+            [SAssignNew(PromptForTests, STextBlock)
+#else
+            [SNew(STextBlock)
+#endif
+                .Font(Font(17, true)).AutoWrapText(true).ColorAndOpacity(Ice)
                 .Text_Lambda([this]()
                 {
                     const auto& V = State();
@@ -2285,7 +2297,12 @@ public:
                     State().bUnknown ? TEXT("UNRESOLVED") : State().FinalResult.IsSet() ? TEXT("FINAL") :
                     State().bHasSession ? TEXT("LIVE") : TEXT("OFFLINE")); })]
             + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
-            [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(10)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+            [SAssignNew(StatusForTests, STextBlock)
+#else
+            [SNew(STextBlock)
+#endif
+                .ColorAndOpacity(Muted).Font(Font(10)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
                 .Text_Lambda([this]() { return FText::FromString(State().Status); })]
             + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [SNew(STextBlock).ColorAndOpacity(Ice).Font(Font(10, true))
@@ -3661,6 +3678,11 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FLiveCoreReturnPanelTest;
 #endif
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+    friend class FDefenderPanelPilot;
+    TWeakPtr<STextBlock> PromptForTests;
+    TWeakPtr<STextBlock> StatusForTests;
+#endif
     using FDeploymentDraft = Warhammer::LiveCore::FDeploymentDraft;
     FDeploymentDraft Draft;
     using FDeploymentRow = Warhammer::LiveCore::FDeploymentRow;
@@ -4414,6 +4436,120 @@ private:
     TOptional<Warhammer::Migration::E02::FInputPolicy> PolicyBeforeInputProof;
 #endif
 };
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+FDefenderPanelPilot::FDefenderPanelPilot(const TSharedRef<FLiveCoreSession>& Session)
+{
+    if (!FSlateApplication::IsInitialized() || Session->OnChanged.IsBound()) { return; }
+    Scene = MakeUnique<FLiveCoreScene>(Session);
+    BindProjection();
+    const TSharedRef<SWidget> EmptyBoard = SNew(SBox);
+    Scene->Panel = SNew(SLiveCorePanel, Scene.Get(), EmptyBoard);
+    Session->OnChanged.BindLambda([this]()
+    {
+        Scene->Panel->SessionChanged();
+        BindProjection();
+    });
+}
+
+FDefenderPanelPilot::~FDefenderPanelPilot()
+{
+    if (!Scene) { return; }
+    Scene->Session->OnChanged.Unbind();
+    // The retained button's lambda captures the panel by raw pointer.
+    Remembered.Reset();
+    Scene->Panel->Detach();
+}
+
+void FDefenderPanelPilot::BindProjection()
+{
+    // Stand in for the board's delivery acknowledgement without creating any world actors.
+    const auto& View = Scene->Session->GetState();
+    if (Warhammer::LiveCore::CanInspect(View))
+    {
+        Scene->RenderedSession = View.SessionId;
+        Scene->RenderedViewer = View.ViewerPlayerId;
+        Scene->RenderedProjectionVersion = View.ProjectionVersion;
+    }
+    else
+    {
+        Scene->RenderedSession.Reset();
+        Scene->RenderedViewer.Reset();
+        Scene->RenderedProjectionVersion = 0;
+    }
+}
+
+FString FDefenderPanelPilot::Prompt() const
+{
+    const auto Text = Scene ? Scene->Panel->PromptForTests.Pin() : nullptr;
+    return Text ? Text->GetText().ToString() : FString();
+}
+
+FString FDefenderPanelPilot::Status() const
+{
+    const auto Text = Scene ? Scene->Panel->StatusForTests.Pin() : nullptr;
+    return Text ? Text->GetText().ToString() : FString();
+}
+
+bool FDefenderPanelPilot::HasNoControls() const
+{
+    return Scene && Scene->Panel->Options->GetChildren()->Num() == 0;
+}
+
+TSharedPtr<SButton> FDefenderPanelPilot::CurrentButton() const
+{
+    if (!Scene || !Scene->Panel->HasCurrentDefenderUnit()) { return nullptr; }
+    const auto& View = Scene->Session->GetState();
+    FChildren* Controls = Scene->Panel->Options->GetChildren();
+    if (Controls->Num() != 1 || Scene->Panel->Page != SLiveCorePanel::EPage::Orders ||
+        !View.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) ||
+        !Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) ||
+        Scene->RenderedProjectionVersion != View.ProjectionVersion)
+    { return nullptr; }
+
+    const auto Control = Controls->GetChildAt(0);
+    if (Control->GetType() != TEXT("SButton")) { return nullptr; }
+    const auto Button = StaticCastSharedRef<SButton>(Control);
+    const auto& Label = Button->GetContent();
+    // SimulateClick bypasses Slate routing. Update bound attributes without a window or paint pass.
+    Label->UpdateAllAttributes();
+    if (Label->GetType() != TEXT("STextBlock") || !Label->GetVisibility().IsVisible() ||
+        !StaticCastSharedRef<STextBlock>(Label)->GetText().ToString().Equals(TEXT("Select Be'lakor"), ESearchCase::CaseSensitive))
+    { return nullptr; }
+
+    for (TSharedPtr<SWidget> Widget = Button; Widget; Widget = Widget->GetParentWidget())
+    {
+        Widget->UpdateAllAttributes();
+        if (!Widget->IsEnabled() || !Widget->GetVisibility().IsVisible()) { return nullptr; }
+        if (Widget == Scene->Panel) { return Button; }
+    }
+    return nullptr;
+}
+
+bool FDefenderPanelPilot::CanClick() const
+{
+    return CurrentButton().IsValid();
+}
+
+bool FDefenderPanelPilot::Remember()
+{
+    Remembered = CurrentButton();
+    return Remembered.IsValid();
+}
+
+bool FDefenderPanelPilot::Click()
+{
+    return Remember() && ReplayClick();
+}
+
+bool FDefenderPanelPilot::ReplayClick()
+{
+    if (!Remembered) { return false; }
+    Remembered->SimulateClick();
+    return true;
+}
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWarlordPanelTest,
