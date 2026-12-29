@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 953, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 954, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -32,11 +32,11 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (13
 
 **Test performance.** This branch includes [#268](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/268) and [#269](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/269) from main at `4a58bae`. Run the [optimized history suite](../development/history-discovery.md) with `--expected 2024`. Pre-merge results apply only to the revisions named in their records.
 
-Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-pair-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-pair-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, all six stationary orders, Scout-first Normal Move and mixed controls, Resources and the 49.5.0 Managed and Attach, 49.4.0 Managed and default 49.3.0 Managed checks.
-- [ ] **P4-PAIR-ORDER495-V1 — Deep Strike first.** [Prepare and launch](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Deep Strike first. Hold Deep Strike, Scouts and vehicle. Refresh after selection and check both players at each handoff. With the Scout action pending after handoff, use Session > Return to start, then reopen the same session as A. Check that only Remain Stationary is available and that no previous receipt is shown. Confirm once and verify HTTP 200 with only the vehicle left to activate. Verify the unchanged board, both histories and shutdown.
-- [ ] **P4-PAIR-ORDER495-V2 — Vehicle first.** [Launch a fresh game](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Scouts first. Hold the vehicle, Deep Strike then Scouts. Verify the last activation offers only Remain Stationary, the reserve has no board position, the reaction is unanswered, both histories agree and shutdown is clean.
+- [x] **P4-PAIR-ORDER495-V1 — Deep Strike first.** [Prepare and launch](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Deep Strike first. Hold Deep Strike, Scouts and vehicle. Refresh after selection and check both players at each handoff. With the Scout action pending after handoff, use Session > Return to start, then reopen the same session as A. Check that only Remain Stationary is available and that no previous receipt is shown. Confirm once and verify HTTP 200 with only the vehicle left to activate. Verify the unchanged board, both histories and shutdown.
+- [x] **P4-PAIR-ORDER495-V2 — Vehicle first.** [Launch a fresh game](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Scouts first. Hold the vehicle, Deep Strike then Scouts. Verify the last activation offers only Remain Stationary, the reserve has no board position, the reaction is unanswered, both histories agree and shutdown is clean.
 
 Windows x64 with the standard Core 49.5.0 roster and both players on the Fixed mission path. New Normal Move paths, changing the order with Tactical cards, later turns, midgame recovery and native Linux remain separate work.
 
@@ -53,6 +53,8 @@ The Unit and Camera suite took 427.5 seconds of test time, compared with 496.8 o
 [PR #267](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/267) uses runtime `ceabeb67b4d713bc2019b49b31daaad78369d86c` on Windows x64 with UE 5.8.3. Both second Command routes and the paid Draught stop passed. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. All six stationary activation orders left thirteen models on the board, one vehicle in reserve and B’s Fire Overwatch unanswered. Codex verified [all 2916 automated checks and both independent reviews](evidence/2026-12-29-p4pairorder495-native.json) on 2026-12-29 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
 
 ### Coverage comparison 5 of 5
+
+[The five-merge comparison](test-update.md#five-merge-decision) found no eligible deferrals. Keep balanced live regression and the complete offline checks.
 
 The current and proposed selections both required all thirteen live games. Slot 8 changes recovery after reopening Movement. This requires full coverage even between scheduled runs. No tests were deferred. The next scheduled full run is slot 10. The selection saved zero seconds. This run cannot establish that a smaller selection would catch the same failures.
 
@@ -79,6 +81,20 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'eccf2289e8ef1f6d033265710d715ed130592b7c3f77d980256894e6e8867fde') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P4-PAIR-ORDER495-V1 and P4-PAIR-ORDER495-V2 passed](evidence/2026-12-29-p4pairorder495-visible.json) using Computer Use from 2026-12-29 12:15:01 to 2026-12-29 12:30:26 UTC. Codex launched the Windows x64 copy built from `ceabeb6` at checkpoint `c34fb21` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). Each client opened before A’s first redeployment. The servers recorded four passes, three selections and three stationary actions from each client. Both histories showed the expected activation order, unchanged positions for thirteen models, one vehicle in reserve and B’s unanswered Fire Overwatch.
+
+V1 put Deep Strike at Y 50. After its hold A saw only the five Scouts and the reserve vehicle. Return to start cleared the board, ID and controls. Opening the same game as A restored the pending Scouts at revision 96 with zero prior receipts and only Remain Stationary. One submission returned HTTP 200 at revision 99 and left just the vehicle. Its inspector showed one model and no board position. Holding it left the Fire Overwatch offer for B.
+
+V2 put Scouts at Y 50. A held the vehicle first, then Deep Strike and finally the five Scouts without leaving the session. Each hold removed that unit. Across both cases every pending choice survived refresh and handoff. B had no command while A chose. Handoffs hid the board and cleared receipts. Only Remain Stationary appeared after each selection. Both players retained 1 CP and 0 VP, and only B saw the option to decline Fire Overwatch.
+
+The two desktop cases used 17.3 minutes from host creation to shutdown. The measured interval through the last host was 74.8 minutes with 1.5 minutes of gaps.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 122 screenshots. No owner retest is required.
 
 ## P5-ATTACHED-SECOND-COMMAND495 — Resolve B’s effect order and Shadow Form in round two
 

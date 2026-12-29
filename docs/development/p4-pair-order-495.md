@@ -280,6 +280,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-29-p4pairorder495-native.json) and [P4-PAIR-ORDER495-V1 and V2](../plans/evidence/2026-12-29-p4pairorder495-visible.json) passed. Reproduction is optional.
+
 ## Open the two test games
 
 Run these checks sequentially. Use a fresh terminal 1 for each case. Allow at most 30 minutes per visible game. Keep private session identifiers out of shell history, public screenshots and reports. The block starts a disposable local host and uses the Editor to reach A’s first redeployment. It replaces the [separate server](#separate-server). Use a separate PowerShell window to inspect the local access log at the path printed by terminal 1. Supply its full session ID, including the `session-` prefix, at the hidden prompt. Keep the server open until the packaged client has closed.
