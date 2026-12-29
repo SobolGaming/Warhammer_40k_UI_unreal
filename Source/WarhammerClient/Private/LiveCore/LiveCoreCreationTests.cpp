@@ -1135,6 +1135,9 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
                     State.Options[1].ReserveFigures->Contribution == 0 && State.Options[2].Id == DeclareId &&
                     State.Options[2].ReserveFigures && State.Options[2].ReserveFigures->After == 75 &&
                     State.FiniteOptionLabel(2).Contains(TEXT("75 of 500 pts after")) && FString(Prompt->Title) == TEXT("Declare reserves"));
+                TestTrue(TEXT("The opening recommendation uses the vehicle without assuming a price"),
+                    Prompt->Detail && FString(Prompt->Detail).Contains(TEXT("Declare Strategic Reserves for the vehicle")) &&
+                    !FString(Prompt->Detail).Contains(TEXT("300")));
             }
             else if (bViewerB == (Choices == 1))
             {
@@ -1145,12 +1148,18 @@ bool FLiveCoreOpeningViews495Test::RunTest(const FString&)
                     State.Options[0].Id == TEXT("tactical") && State.Options[0].Label == TEXT("Tactical") &&
                     State.Options.Last().Id == FixedId && State.Options.Last().Label == TEXT("Fixed bring_it_down cleanse") &&
                     State.HasAvailableOption(FixedId) && FString(Prompt->Title) == TEXT("Choose secondary missions"));
+                TestTrue(TEXT("Both players get the same optional route without learning the other choice"),
+                    Prompt->Detail && FString(Prompt->Detail) ==
+                    TEXT("For a first game, both players can choose Fixed / Assassination and Bring It Down. Submit now locks in your choice."));
             }
             else
             {
                 TestTrue(TEXT("A waiting viewer sees no identity or options"),
                     State.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden && NoActions(State) &&
                     FString(Prompt->Title) == TEXT("Waiting for a decision"));
+                TestTrue(TEXT("No mission or reserve hints in the waiting view"), Prompt->Detail &&
+                    FString(Prompt->Detail).Equals(
+                        TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."), ESearchCase::CaseSensitive));
             }
             if (!State.ReserveOffer)
             {
@@ -1397,6 +1406,8 @@ bool FLiveCoreStaleOpening495Test::RunTest(const FString&)
     const auto Block = [&](const TCHAR* Label, auto Change)
     {
         Change(State);
+        const auto Prompt = State.SetupPrompt(true, false);
+        TestTrue(Label, !Prompt || !Prompt->Detail || !FString(Prompt->Detail).Contains(TEXT("Assassination")));
         Client->SubmitOption(TEXT("tactical"));
         TestTrue(Label, Attempts.Num() == 3 && !State.bBusy && Access::PendingBody(Client.Get()).IsEmpty());
         State = Baseline;
@@ -1451,6 +1462,8 @@ bool FLiveCoreReserveControls495Test::RunTest(const FString&)
     const auto Block = [&](const TCHAR* Label, auto Change)
     {
         Change(State);
+        const auto Prompt = State.SetupPrompt(true, false);
+        TestTrue(Label, !Prompt || !Prompt->Detail || !FString(Prompt->Detail).Contains(TEXT("Strategic Reserves for the vehicle")));
         Client->SubmitOption(ReserveId);
         TestTrue(Label, Attempts.Num() == 3 && Access::PendingBody(Client.Get()).IsEmpty());
         State = Baseline;
@@ -1536,6 +1549,21 @@ bool FLiveCoreReserveRoute495Test::RunTest(const FString&)
         State.ReserveOffer && State.Options.Num() == 2 && State.HasAvailableOption(ReserveId) &&
         !State.HasAvailableOption(DeclareId) && State.Options.Last().ReserveFigures &&
         State.Options.Last().ReserveFigures->Current == 75)) { return false; }
+    const auto NextPrompt = State.SetupPrompt(true, false);
+    TestTrue(TEXT("Recommend completion before B deploys"), NextPrompt && NextPrompt->Detail &&
+        FString(NextPrompt->Detail).Contains(TEXT("Complete Reserve Declarations now")) &&
+        FString(NextPrompt->Detail).Contains(TEXT("Player B")));
+    auto NoAdvice = [&](const auto& Copy)
+    {
+        const auto Prompt = Copy.SetupPrompt(true, false);
+        return !Prompt || !Prompt->Detail || !FString(Prompt->Detail).Contains(TEXT("Declarations now"));
+    };
+    auto Copy = State;
+    Copy.Options.Last().ReserveFigures->RequestId = FormationsRequest;
+    TestTrue(TEXT("A crossed reserve total cannot suggest completion"), NoAdvice(Copy));
+    Copy = State;
+    Copy.Options.Last().ReserveFigures->Current = Copy.Options.Last().ReserveFigures->After = 0;
+    TestTrue(TEXT("No completion hint without a positive total"), NoAdvice(Copy));
     Client->SubmitOption(DeclareId);
     if (!TestTrue(TEXT("A explicitly completes the new offer once"), Attempts.Num() == 2 &&
         Send(ReserveId, NextRequest, 20, ESetupView::Deployment) && State.AcceptedActionCount == 2)) { return false; }

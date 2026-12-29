@@ -790,7 +790,8 @@ bool Waiting(const FLiveCoreState& View, bool bFormations)
     const auto Prompt = View.SetupPrompt(true, false);
     return NoChoice(View) && View.DecisionPresentation == Presentation::Hidden &&
         Same(View.Phase, bFormations ? TEXT("setup / declare_battle_formations") : TEXT("setup / select_secondary_missions")) &&
-        Prompt && Same(Prompt->Title, TEXT("Waiting for a decision"));
+        Prompt && Same(Prompt->Title, TEXT("Waiting for a decision")) && Prompt->Detail &&
+        Same(Prompt->Detail, TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."));
 }
 
 // The canonical game supplies these rows and totals. Never use them to build an option.
@@ -804,7 +805,9 @@ bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic)
         View.Deployment || View.Shooting || View.Melee || !Prompt || !Same(Prompt->Title, TEXT("Declare reserves")) ||
         View.Options.Num() != (bAfterStrategic ? 2 : 3) || !Same(View.Options[0].Id, Complete) ||
         !Same(View.Options[0].Label, TEXT("Complete Reserve Declarations")) || View.Options[0].ReserveFigures ||
-        !View.HasAvailableOption(Complete)) { return false; }
+        !View.HasAvailableOption(Complete) || !Prompt->Detail ||
+        !FString(Prompt->Detail).Contains(bAfterStrategic ? TEXT("Complete Reserve Declarations now") :
+            TEXT("Declare Strategic Reserves for the vehicle"))) { return false; }
     const auto Check = [&](int32 Index, const TCHAR* Id, const TCHAR* Label, int64 Now, int64 Contribution, int64 After)
     {
         const auto& Row = View.Options[Index];
@@ -7136,7 +7139,9 @@ private:
         }
         if (Step.View == EView::Missions)
         {
-            return View.DecisionPresentation == Presentation::FiniteOptions && View.SecondaryOffer &&
+            const auto Prompt = View.SetupPrompt(true, false);
+            return Prompt && Prompt->Detail && FString(Prompt->Detail).Contains(TEXT("Fixed / Assassination and Bring It Down")) &&
+                View.DecisionPresentation == Presentation::FiniteOptions && View.SecondaryOffer &&
                 !View.ReserveOffer && !View.ScoutUnitOffer &&
                 View.MissionSummary.IsEmpty() && Same(View.Phase, TEXT("setup / select_secondary_missions")) &&
                 Same(View.RequestType, TEXT("select_secondary_missions")) && !View.RequestId.IsEmpty() && View.Options.Num() == 4;

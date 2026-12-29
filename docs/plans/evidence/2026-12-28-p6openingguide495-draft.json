@@ -1,0 +1,87 @@
+{
+  "source": "3f9381e30c77a530a89c29d951c72e30a93363b3",
+  "criteria": "fdaf9450a837311b8e9ad0f42aca9876fad41fc2",
+  "parent": "7d6e72515bdefc832ae3980ec6cadc9c0c350ed1",
+  "coreVersion": "49.5.0",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "platform": "Win64, Development Editor 5.8.3",
+  "independentReviews": {
+    "code": {
+      "sha256": "410d60e8f38a7a8c727659753423ec6f96eb2a6d7d3f391146f23c78b44b1965",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    },
+    "req": {
+      "sha256": "de050e3d17145e7335dd40e86f452628310b291dcf85cfdf670af35905bc6409",
+      "result": "PASS",
+      "scope": "Fresh read-only Codex source review, no inherited conversation or network, no builds or tests by reviewers."
+    }
+  },
+  "games": [
+    {
+      "case": "Warhammer.LiveCore.Setup.PairMovementScoutFirst495",
+      "result": "PASS",
+      "reportSHA256": "c239fdb8dc6aa8c57796071e864b4a991d77ce19a89f283b6640d1c42e86ccab",
+      "hostSHA256": "2176147fd8b70fdda10992982c3a01b5a48cf1dc028da792f5a7d1b682f1d402",
+      "hostStop": "Normal",
+      "successHTTP200": 21,
+      "expectedHTTP422": 2,
+      "observations": "P4-PAIR495 player=A order=scout-first holds=scouts,vehicle,deep overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"
+    },
+    {
+      "case": "Warhammer.LiveCore.Setup.PairMovementDeepFirst495",
+      "result": "PASS",
+      "reportSHA256": "49d249872386e8cb79e132609de44d5e0352f20cab1d2788c5bd771d092fcc48",
+      "hostSHA256": "8bec6a38f88ccada1207e45a4637831b556fb6fa3013f42e8528518c6f62f1ba",
+      "hostStop": "Normal",
+      "successHTTP200": 21,
+      "expectedHTTP422": 2,
+      "observations": "P4-PAIR495 player=A order=deep-first holds=scouts,deep,vehicle overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"
+    }
+  ],
+  "windowsEditor": {
+    "buildSHA256": "586ad5a8f3061779bd1dd48872c8e03404a400c374fc2040632df703830579fc",
+    "reportSHA256": "09ed05622d58c3ad38b29f9f9a114c2cf2010b4a6250fa918175601bc4ca6652",
+    "passed": 7,
+    "tests": [
+      "Warhammer.LiveCore.Unit.Profile.OpeningViews495",
+      "Warhammer.LiveCore.Unit.Profile.ReserveControls495",
+      "Warhammer.LiveCore.Unit.Profile.ReserveRoute495",
+      "Warhammer.LiveCore.Unit.Profile.ScoutBoundary495",
+      "Warhammer.LiveCore.Unit.Profile.StaleOpening495",
+      "Warhammer.LiveCore.Unit.SetupGuidance",
+      "Warhammer.LiveCore.Unit.SetupReserveFigures"
+    ],
+    "compilerWarnings": []
+  },
+  "priorHistoryRun": {
+    "source": "f5565b6fc48c92684d0fc77f063eb7ee84397171",
+    "history": {
+      "passed": 2024,
+      "logSHA256": "b8b6c30fa2ce561fc34baebd66fa9e4ae9de6d5a972b64328b7a27819ef0488c"
+    },
+    "testTree": "6f5019808f220d7143f578e4f106775bbe5e2945",
+    "scriptTree": "4a7e47c7efaba5a233ee422825d3689d5b6c7fbe",
+    "scope": "Unchanged test and script trees. Earlier results are excluded from this draft total. Rerun on integration."
+  },
+  "otherOfflineChecks": {
+    "test_start_client": {
+      "passed": 31,
+      "logSHA256": "4e3fc3a4953b2c569f26e3548d5762c1fd632e2ad0982ec555a598e1c079049f"
+    },
+    "test_linux_client_package": {
+      "passed": 19,
+      "logSHA256": "a528b68b2271819bc199437c403dea98fa19085d978b97657e695f2f6e6d0e2a"
+    },
+    "test_e01_boundary": {
+      "passed": 87,
+      "logSHA256": "dbb56192c28e149274fa253fa937d1f5dbfcef88a9fe3e90706cd40fe3ed79e4"
+    },
+    "test_build_warlord_preset494": {
+      "passed": 10,
+      "logSHA256": "b94923340abbd2b521694ea09d6c40d15180d879b85d8f4a79928e9ca9e27628"
+    }
+  },
+  "passed": 156,
+  "scope": "Pre-merge diagnostics only. Package checks, both graphical runs and parent integration remain open. No native Linux evidence."
+}
