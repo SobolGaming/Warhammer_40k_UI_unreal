@@ -10246,6 +10246,17 @@ The [development Editor pilot](../development/defender-panel-pilot.md) exercises
 
 On 2026-12-29 UTC, Windows x64 Editor source `e237fb3e` passed all five cases twice in separate hidden processes, then all 556 Unit and Camera cases. The [results](../development/defender-panel-pilot.md#results-on-2026-12-29-utc) include the failed refusal assertion and its correction. On later milestones verify the newly supported controls in the same test. The pilot sends only the unit selection and, on loss, its exact reconciliation.
 
+### Rendered session form pilot
+
+Step 4 of [the testing plan](test-update.md#bounded-implementation-prs) starts at `78d41c99`. Use [the Windows instructions](../development/session-form-pilot.md). This test maintenance PR does not rotate gameplay checks. No Core credentials, session creation, gameplay changes, package modifications or owner style decision. Keep the Inspector separate from the Driver and leave all remote tool services off.
+
+- [x] **FORM-V1** was required. On Windows x64 with UE 5.8.3, an available desktop and the clean Development Editor candidate, run `./scripts/Test-SessionFormDriver.ps1`. The agent supervises one dedicated game window. Require unique endpoint and Create controls, obstruction detection, routed focus and harmless text confirmed on the actual field, a fresh field after rebuild and no valid action through a stale reference. Never click Create. Require zero Core attempts and completed restoration.
+- [x] **FORM-V2** was also required. With the same build run `./scripts/Test-SessionFormDriver.ps1 -InjectFailure`. Require exactly the deliberate failure after input and confirmed cleanup. Repeat FORM-V1 in a fresh process. Confirm normal desktop control returns every time. Record UTC, source, build, durations, report identities, failures and remaining limits in the guide and PR.
+- [x] Assess whether the installed Slate Inspector can observe a synthetic game panel locally and reliably. Record any limitation. Decline adoption if it cannot identify the panel or prove it retired stale references. No dependency on Inspector for acceptance.
+- [x] Verify Development Editor compilation, pertinent regressions, both independent reviews and whether the measured benefit justifies adding this check to routine tests.
+
+[PR #281](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/281) verified `7b36401b` on 2026-12-29 UTC. See [timings, attempts and evidence](../development/session-form-pilot.md#windows-results-on-2026-12-29-utc). Both successful Driver processes took about 21 seconds. The deliberate failure was detected and cleaned up. Use Driver for related input checks and Inspector for optional diagnosis. Neither reduces gameplay requirements. The owner authorized the fixed Epic UE 5.8 Editor executable for these two experiments only. Keep all packaged launches in the [fixed installation](#windows-playtest-slot).
+
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
 ### Select the cases before testing

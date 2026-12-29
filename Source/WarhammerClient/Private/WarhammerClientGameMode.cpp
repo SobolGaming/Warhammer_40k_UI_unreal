@@ -63,6 +63,10 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
 #include "Tests/DefenderPanelPilot.h"
 #endif
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+#include "Framework/MetaData/DriverMetaData.h"
+#include "Tests/SessionFormPilot.h"
+#endif
 
 namespace
 {
@@ -85,6 +89,9 @@ class SLiveCoreCameraSurface;
 
 struct FLiveCoreScene
 {
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+    static FLiveCoreScene* SessionFormForTests(AWarhammerClientGameMode& Game) { return Game.Scene.Get(); }
+#endif
 #if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
     explicit FLiveCoreScene(const TSharedRef<FLiveCoreSession>& InSession)
         : Session(InSession), Endpoint(InSession->GetState().Endpoint) {}
@@ -1920,6 +1927,12 @@ public:
             });
     }
 
+    TSharedRef<SWidget> EndpointField(const FText& InitialText)
+    {
+        return SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(InitialText)
+            .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; });
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
@@ -1936,8 +1949,10 @@ public:
                 .Text(FText::FromString(TEXT("Create a game as Player A and follow Action. Reopen as A or B. Use Attach to keep the game between launches.")))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Label(TEXT("Server address"), 11, Ice, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(FText::FromString(Scene->Endpoint))
-                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })]
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+                .Expose(EndpointSlotForTests)
+#endif
+                [EndpointField(FText::FromString(Scene->Endpoint))]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SAssignNew(CreateButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Create a game")))
                     .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
@@ -1996,6 +2011,9 @@ public:
                 .Text(FText::FromString(TEXT("Terrain and tokens are advisory. Pink marks a draft. Click the board to focus. Use F to frame after zooming.")))];
         // The form can move under a second click when the Session tab disappears.
         ConsumeDoubleClicks(*CreateButton);
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+        CreateForTests = CreateButton;
+#endif
         return Form;
     }
 
@@ -3680,6 +3698,11 @@ public:
     }
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+    friend class FSessionFormPilot;
+    SVerticalBox::FSlot* EndpointSlotForTests = nullptr;
+    TWeakPtr<SButton> CreateForTests;
+#endif
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FLiveCoreReturnPanelTest;
 #endif
@@ -4442,6 +4465,159 @@ private:
     TOptional<Warhammer::Migration::E02::FInputPolicy> PolicyBeforeInputProof;
 #endif
 };
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST && WITH_E02_AUTOMATION_DRIVER
+bool FSessionFormPilot::IsAllowedLaunch()
+{
+    const TCHAR* Args = FCommandLine::Get();
+    FString TestExit, SuppliedCoreUrl;
+    return FParse::Param(Args, TEXT("SessionFormDriverProof")) &&
+        FParse::Param(Args, TEXT("SessionFormDriverProofOwnedProcess")) &&
+        FParse::Param(Args, TEXT("game")) && FParse::Param(Args, TEXT("unattended")) &&
+        FParse::Value(Args, TEXT("TestExit="), TestExit) &&
+        TestExit.Equals(TEXT("Automation Test Queue Empty"), ESearchCase::CaseSensitive) &&
+        !FParse::Param(Args, TEXT("NullRHI")) && !FParse::Param(Args, TEXT("RenderOffscreen")) &&
+        !FParse::Param(Args, TEXT("LiveCoreCameraInputProof")) && !FParse::Param(Args, TEXT("DelayedSpectator")) &&
+        !FParse::Value(Args, TEXT("CoreUrl="), SuppliedCoreUrl) &&
+        FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_SPECTATOR_TOKEN")).IsEmpty() &&
+        FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_ADMIN_TOKEN")).IsEmpty() &&
+        FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN")).IsEmpty() &&
+        FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_B_TOKEN")).IsEmpty();
+}
+
+bool FSessionFormPilot::IsDisconnected(const FLiveCoreSession& Client)
+{
+    const auto& State = Client.GetState();
+    return Client.CanCreateSession() && State.Error.IsEmpty() && State.SessionId.IsEmpty() &&
+        State.RequestId.IsEmpty() && !State.bLastCommandHasOutcome && State.LastHttpStatus == 0 &&
+        State.SessionRevision == -1 && State.ProjectionRevision == -1 && State.ProjectionVersion == 0 &&
+        State.AcceptedActionCount == 0;
+}
+
+bool FSessionFormPilot::Begin(AWarhammerClientGameMode& Game, FString& OutError)
+{
+    check(IsInGameThread());
+    if (Session || !IsAllowedLaunch() || !FSlateApplication::IsInitialized())
+    { OutError = TEXT("The form requires its own disconnected rendered proof process."); return false; }
+    const auto* Scene = FLiveCoreScene::SessionFormForTests(Game);
+    if (!Scene || !Scene->bAttached || !Scene->Panel || !Scene->Session || Scene->NavigationBeforeInputProof ||
+        Scene->Session->RequestAttemptForTests || Scene->Session->BlockedReplyForTests ||
+        !IsDisconnected(*Scene->Session))
+    { OutError = TEXT("The startup form is absent, in use or no longer disconnected."); return false; }
+    const auto& Form = Scene->Panel;
+    if (!Form->EndpointSlotForTests || !Form->EndpointBox || !Form->CreateForTests.IsValid() ||
+        Form->EndpointSlotForTests->GetWidget() != Form->EndpointBox ||
+        Form->EndpointBox->GetText().ToString() != Scene->Session->GetState().Endpoint)
+    { OutError = TEXT("The original session controls are unavailable or already edited."); return false; }
+
+    Panel = Form;
+    Session = Scene->Session;
+    RequestAttempts = 0;
+    // Block even an unexpected request before transport. Never retain the verb, path or payload.
+    Session->RequestAttemptForTests = [this](const FString&, const FString&, bool, bool) { ++RequestAttempts; };
+    OriginalEndpoint = Form->EndpointBox;
+    OriginalText = OriginalEndpoint->GetText();
+    Create = Form->CreateForTests.Pin();
+    EndpointTag = FDriverMetaData::Id(EndpointId);
+    CreateTag = FDriverMetaData::Id(CreateId);
+    OriginalEndpoint->AddMetadata(EndpointTag.ToSharedRef());
+    Create->AddMetadata(CreateTag.ToSharedRef());
+    OutError.Reset();
+    return true;
+}
+
+bool FSessionFormPilot::Observe(FSessionFormObservation& Out) const
+{
+    check(IsInGameThread());
+    Out = {};
+    if (!Panel || !Panel->Scene || !Panel->Scene->bAttached || Panel->Scene->Panel != Panel ||
+        Panel->Scene->Session != Session || Panel->CreateForTests.Pin() != Create) { return false; }
+    Out.Endpoint = Panel->EndpointBox;
+    Out.Create = Create;
+    Out.Obstruction = Obstruction;
+    Out.EndpointText = Panel->EndpointBox->GetText().ToString();
+    Out.bEndpointFocused = Panel->EndpointBox->HasKeyboardFocus();
+    Out.bDisconnected = IsDisconnected(*Session) && Session->GetState().Endpoint == OriginalText.ToString();
+    Out.RequestAttempts = RequestAttempts;
+    return true;
+}
+
+bool FSessionFormPilot::SetObstructed(bool bObstructed)
+{
+    check(IsInGameThread());
+    if (!Panel) { return false; }
+    if (Cover.IsValid() == bObstructed) { return true; }
+    auto& Slot = *Panel->EndpointSlotForTests;
+    if (bObstructed)
+    {
+        if (!Panel->Scene || !IsDisconnected(*Session) || Slot.GetWidget() != Panel->EndpointBox) { return false; }
+        Slot.DetachWidget();
+        Obstruction = SNew(SBorder).Visibility(EVisibility::Visible).Padding(0)
+            .BorderImage(LiveHud::White()).BorderBackgroundColor(LiveHud::Panel);
+        Cover = SNew(SOverlay)
+            + SOverlay::Slot()[Panel->EndpointBox.ToSharedRef()]
+            + SOverlay::Slot()[Obstruction.ToSharedRef()];
+        Slot.AttachWidget(Cover.ToSharedRef());
+    }
+    else
+    {
+        Cover->ClearChildren();
+        Slot.AttachWidget(Panel->EndpointBox.ToSharedRef());
+        Cover.Reset();
+        Obstruction.Reset();
+    }
+    return true;
+}
+
+bool FSessionFormPilot::RebuildEndpoint()
+{
+    check(IsInGameThread());
+    if (!Panel || !Panel->Scene || Cover || !IsDisconnected(*Session) || Panel->EndpointBox != OriginalEndpoint ||
+        Panel->EndpointSlotForTests->GetWidget() != OriginalEndpoint) { return false; }
+    if (OriginalEndpoint->HasKeyboardFocus()) { FSlateApplication::Get().ClearKeyboardFocus(EFocusCause::SetDirectly); }
+    if (OriginalEndpoint->RemoveMetaData(EndpointTag.ToSharedRef()) != 1) { return false; }
+    // Keep the detached field alive to prove a retained reference cannot still receive routed input.
+    Panel->EndpointSlotForTests->AttachWidget(Panel->EndpointField(OriginalEndpoint->GetText()));
+    Panel->EndpointBox->AddMetadata(EndpointTag.ToSharedRef());
+    return !OriginalEndpoint->GetParentWidget().IsValid() && !OriginalEndpoint->HasKeyboardFocus();
+}
+
+FSessionFormPilot::~FSessionFormPilot()
+{
+    End();
+}
+
+bool FSessionFormPilot::End()
+{
+    if (!Session) { return true; }
+    check(IsInGameThread());
+    if (FSlateApplication::IsInitialized() && Panel->EndpointBox->HasKeyboardFocus())
+    { FSlateApplication::Get().ClearKeyboardFocus(EFocusCause::SetDirectly); }
+    SetObstructed(false);
+    const bool bRemovedEndpoint = Panel->EndpointBox->RemoveMetaData(EndpointTag.ToSharedRef()) == 1;
+    const bool bRemovedCreate = Create->RemoveMetaData(CreateTag.ToSharedRef()) == 1;
+    if (Panel->EndpointBox != OriginalEndpoint)
+    {
+        Panel->EndpointBox->SetEnabled(false);
+        Panel->EndpointBox = OriginalEndpoint;
+        Panel->EndpointSlotForTests->AttachWidget(OriginalEndpoint.ToSharedRef());
+    }
+    OriginalEndpoint->SetText(OriginalText);
+    FSessionFormObservation Restored;
+    const bool bRestored = Observe(Restored) && Restored.bDisconnected && Session->RequestAttemptForTests &&
+        Restored.RequestAttempts == 0 && Restored.EndpointText == OriginalText.ToString() &&
+        Panel->EndpointSlotForTests->GetWidget() == OriginalEndpoint && Create->GetParentWidget().IsValid();
+    Session->RequestAttemptForTests = nullptr;
+    const bool bReleased = !Session->RequestAttemptForTests;
+    Session.Reset();
+    Panel.Reset();
+    OriginalEndpoint.Reset();
+    Create.Reset();
+    EndpointTag.Reset();
+    CreateTag.Reset();
+    return bRestored && bRemovedEndpoint && bRemovedCreate && bReleased;
+}
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
 FDefenderPanelPilot::FDefenderPanelPilot(const TSharedRef<FLiveCoreSession>& Session)
