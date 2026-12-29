@@ -17,13 +17,14 @@
 // The Normal cases stop at A's untouched Warp Surge. The Warp cases decline
 // it for free and leave B's Binding Shadow unanswered in Fight. The Binding
 // cases decline it as B and stop at Death Denied in B's first Command phase.
+// The Death cases decline three separate offers and stop at B's Movement.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
 using Warhammer::LiveCore::FDeploymentDraft;
 using Warhammer::LiveCore::FDeploymentRow;
 constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
-enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter, PassNormal, PassWarp, PassBinding };
+enum class EAfterForm { Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter, PassNormal, PassWarp, PassBinding, PassDeath };
 
 class FAttachedSessionCheck final : public IAutomationLatentCommand
 {
@@ -31,7 +32,8 @@ class FAttachedSessionCheck final : public IAutomationLatentCommand
     enum class EStep : int32
     {
         Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5, Shooting = 6, Shooter = 7,
-        ShootingType = 8, WarpSurge = 9, BindingShadow = 10, DefenderCommand = 11
+        ShootingType = 8, WarpSurge = 9, BindingShadow = 10, DefenderCommand = 11,
+        BeforeShock = 12, AfterAbilities = 13, DefenderMovement = 14
     };
 
 public:
@@ -58,7 +60,8 @@ public:
             return false;
         }
         // The final handoff and both streamed histories add loopback reads.
-        const double DeadlineSeconds = AfterForm == EAfterForm::PassBinding ? 420.0 : 210.0;
+        const double DeadlineSeconds = AfterForm == EAfterForm::PassDeath ? 540.0 :
+            AfterForm == EAfterForm::PassBinding ? 420.0 : 210.0;
         if (FPlatformTime::Seconds() - Started > DeadlineSeconds)
         { return Finish(TEXT("Timed out checking the attached unit. Discard this game without retrying.")); }
         const auto& State = Session->GetState();
@@ -105,6 +108,13 @@ public:
             { return Finish(TEXT("This player's view did not advance after declining Warp Surge.")); }
             if (Step == EStep::DefenderCommand && State.ProjectionRevision <= BindingRevisions[bA ? 0 : 1])
             { return Finish(TEXT("This player's view did not advance after declining Binding Shadow.")); }
+            if (Step > EStep::DefenderCommand)
+            {
+                // Count the events visible to this viewer since their own previous checkpoint.
+                const int32 Events = Step == EStep::BeforeShock ? 3 : Step == EStep::AfterAbilities ? 7 : 11;
+                if (State.ProjectionRevision - DeathRevisions[bA ? 0 : 1] != Events)
+                { return Finish(TEXT("Unexpected revision change after declining Death Denied.")); }
+            }
             // Keep previous buttons across refresh, handoff, handback and
             // acceptance. No retired button may dispatch again.
             if (OldUnit && (OldUnit == State.AttachedUnit || Session->SubmitAttachedUnit(OldUnit) ||
@@ -199,6 +209,10 @@ public:
                 BindingRequestId = State.RequestId;
                 OldBinding = State.AttachedBinding;
             }
+            if (!DeathRetired(State))
+            { return Finish(TEXT("A stale Death Denied decline was still available.")); }
+            if (State.AttachedDeath && !RememberDeath(State))
+            { return Finish(TEXT("Expected a fresh delivery of B's current Death Denied request and window.")); }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
                 Session->SubmitAttachedForm(OldForms, 0)))
@@ -232,15 +246,16 @@ public:
         // back to A so a repeated local version cannot revive the first offer.
         const bool bDraught = Step == EStep::Shooting && AfterForm >= EAfterForm::Pass;
         const bool bWarp = Step == EStep::WarpSurge && AfterForm >= EAfterForm::PassWarp;
-        const bool bBinding = Step == EStep::BindingShadow && AfterForm == EAfterForm::PassBinding;
+        const bool bBinding = Step == EStep::BindingShadow && AfterForm >= EAfterForm::PassBinding;
+        const bool bDeath = DeathWindow() && AfterForm == EAfterForm::PassDeath;
         const bool bHandoffBeforeRefresh = Effect == ELiveCoreAttachedEffect::Shadow &&
-            ((bWarp && Visit == 0) || (bBinding && Visit == 1));
+            (((bWarp || bDeath) && Visit == 0) || (bBinding && Visit == 1));
         if (!bRefreshed && !bHandoffBeforeRefresh && !(bDraught && bA && UsesDraught()))
         {
             bRefreshed = true;
             Session->Refresh();
             if (!State.bBusy || !NoControls(State) || !DraughtRetired(State) || !ShooterRetired(State) ||
-                !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) || !DraftCleared() || !BoardCleared(State))
+                !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) || !DeathRetired(State) || !DraftCleared() || !BoardCleared(State))
             { return Finish(TEXT("Refresh retained the previous view or controls.")); }
             return false;
         }
@@ -378,6 +393,27 @@ public:
                 { return Finish(TEXT("Expected exactly one free Binding Shadow decline and no further controls.")); }
                 return false;
             }
+            if (bDeath)
+            {
+                const auto Current = State.AttachedDeath;
+                if (bA || !Current || Revisions[0] < 0 || Revisions[1] < 0 ||
+                    Session->SubmitAttachedDeath(MakeShared<FLiveCoreAttachedDeath>(*Current)) || Requests.Posts != int32(Step))
+                { return Finish(TEXT("Expected only B's issued Death Denied decline after checking both views.")); }
+                DeathRevisions[0] = Revisions[0];
+                DeathRevisions[1] = Revisions[1];
+                BeginStep(Step == EStep::DefenderCommand ? EStep::BeforeShock :
+                    Step == EStep::BeforeShock ? EStep::AfterAbilities : EStep::DefenderMovement);
+                if (!Session->SubmitAttachedDeath(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->CanBeginPlayerHandoff() || Session->CanRefresh() || !DeathRetired(State) || Requests.Posts != int32(Step))
+                { return Finish(TEXT("Expected exactly one free Death Denied decline and no further controls.")); }
+                return false;
+            }
+            if (Step == EStep::DefenderMovement)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedDeath495 PASS posts=14 http=200 models=12 units=3 views=2 cp=2,3 first=%s form=%d choice=pass movement_b=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
+            }
             if (Step == EStep::DefenderCommand)
             {
                 Test->AddInfo(FString::Printf(TEXT("AttachedBinding495 PASS posts=11 http=200 models=12 units=3 views=2 cp=2,3 first=%s form=%d choice=pass death_b=unanswered"),
@@ -448,7 +484,8 @@ public:
         }
         bRefreshed = false;
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls(State) || !DraughtRetired(State) ||
-            !ShooterRetired(State) || !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) || !DraftCleared() ||
+            !ShooterRetired(State) || !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) ||
+            !DeathRetired(State) || !DraftCleared() ||
             !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
             State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
             State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
@@ -467,10 +504,15 @@ private:
     }
 
     // The submitting viewer sees the result first. B chooses the order and
-    // form and declines Fire Overwatch and Binding Shadow.
+    // form and declines Fire Overwatch, Binding Shadow and Death Denied.
     bool StartsWithA() const
     {
-        return Step != EStep::Form && Step != EStep::Unit && Step != EStep::Shooting && Step != EStep::DefenderCommand;
+        return Step != EStep::Form && Step != EStep::Unit && Step != EStep::Shooting && Step < EStep::DefenderCommand;
+    }
+
+    bool DeathWindow() const
+    {
+        return Step >= EStep::DefenderCommand && Step <= EStep::AfterAbilities;
     }
 
     bool UsesDraught() const
@@ -502,7 +544,7 @@ private:
         return !State.Deployment && !State.AttachedDeployment && !State.AttachedOrder && !State.AttachedForms &&
             !State.AttachedUnit && !State.AttachedHold && !State.AttachedDecline && !State.AttachedDraught &&
             !State.AttachedNormal && !State.AttachedShooter && !State.AttachedWarp && !State.AttachedBinding &&
-            State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
+            !State.AttachedDeath && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && NoOrdinaryControls(State);
     }
 
     bool DraughtRetired(const FLiveCoreState& State) const
@@ -537,6 +579,37 @@ private:
             !Session->SubmitAttachedBinding(OldBinding) && Requests.Posts == int32(Step));
     }
 
+    bool DeathRetired(const FLiveCoreState& State) const
+    {
+        for (const auto& Old : DeathOffers)
+        {
+            if (Old && (Old == State.AttachedDeath || Session->SubmitAttachedDeath(Old) || Requests.Posts != int32(Step)))
+            { return false; }
+        }
+        return true;
+    }
+
+    bool RememberDeath(const FLiveCoreState& State)
+    {
+        const auto& Offer = State.AttachedDeath;
+        const int32 Index = int32(Step) - int32(EStep::DefenderCommand);
+        if (!DeathWindow() || Offer->OfferNumber != Index + 1 || !OldBinding || !OldDecline ||
+            Exact(State.RequestId, BindingRequestId) || Exact(State.RequestId, DeclineRequestId) ||
+            Exact(Offer->WindowId, OldBinding->WindowId) || Exact(Offer->WindowId, OldDecline->WindowId))
+        { return false; }
+        for (int32 Prior = 0; Prior < Index; ++Prior)
+        {
+            if (!DeathOffers[Prior] || Exact(State.RequestId, DeathRequests[Prior]) ||
+                Exact(Offer->WindowId, DeathOffers[Prior]->WindowId)) { return false; }
+        }
+        auto& Old = DeathOffers[Index];
+        if (Old && (!Exact(State.RequestId, DeathRequests[Index]) || !Exact(Offer->WindowId, Old->WindowId) ||
+            (bRefreshed && Old->ProjectionVersion == Offer->ProjectionVersion))) { return false; }
+        DeathRequests[Index] = State.RequestId;
+        Old = Offer;
+        return true;
+    }
+
     bool DraftCleared() const
     {
         return Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.Rows.IsEmpty() &&
@@ -558,7 +631,7 @@ private:
     {
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
             State.AttachedNormal || State.AttachedShooter || State.AttachedDraught || State.AttachedDecline || State.AttachedHold || State.AttachedUnit ||
-            State.AttachedForms || State.AttachedOrder || State.AttachedWarp || State.AttachedBinding ||
+            State.AttachedForms || State.AttachedOrder || State.AttachedWarp || State.AttachedBinding || State.AttachedDeath ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
         { return false; }
@@ -639,7 +712,12 @@ private:
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
         const bool bActorA = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Shooting || Step == EStep::Shooter;
-        if (Step == EStep::DefenderCommand) { return NoControls(State); }
+        if (Step == EStep::DefenderMovement) { return NoControls(State); }
+        if (DeathWindow())
+        {
+            return bA ? NoControls(State) : !State.AttachedWarp && !State.AttachedBinding && FreeDecline(State, State.AttachedDeath);
+        }
+        if (State.AttachedDeath) { return false; }
         if (Step == EStep::BindingShadow)
         {
             return bA ? NoControls(State) : !State.AttachedWarp && FreeDecline(State, State.AttachedBinding);
@@ -754,6 +832,15 @@ private:
         case EStep::DefenderCommand:
             return State.DecisionPresentation == Presentation::AttachedDefenderCommand && Prompt->Title &&
                 Exact(Prompt->Title, TEXT("Death Denied")) && Detail.Contains(TEXT("Binding Shadow"));
+        case EStep::BeforeShock:
+            return State.DecisionPresentation == Presentation::AttachedBeforeShock && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Death Denied")) && Detail.Contains(TEXT("Battle-shock"));
+        case EStep::AfterAbilities:
+            return State.DecisionPresentation == Presentation::AttachedAfterAbilities && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Death Denied")) && Detail.Contains(TEXT("abilities"));
+        case EStep::DefenderMovement:
+            return State.DecisionPresentation == Presentation::AttachedDefenderMovement && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Player B Movement")) && Detail.Contains(TEXT("Be'lakor"));
         case EStep::Overwatch:
         case EStep::Shooting:
         {
@@ -774,11 +861,12 @@ private:
     bool Placed(const FLiveCoreState& State, bool bA) const
     {
         const bool bAfterCommand = Step >= EStep::Unit;
-        const bool bDefenderCommand = Step == EStep::DefenderCommand;
-        const int32 ExpectedA = bDefenderCommand ? 2 : bAfterCommand && !(Step >= EStep::Shooter && UsesDraught()) ? 1 : 0;
-        const int32 ExpectedB = bDefenderCommand ? 3 : bAfterCommand ? 2 :
+        const bool bDefenderTurn = Step >= EStep::DefenderCommand;
+        const int32 ExpectedA = bDefenderTurn ? 2 : bAfterCommand && !(Step >= EStep::Shooter && UsesDraught()) ? 1 : 0;
+        const int32 ExpectedB = bDefenderTurn ? 3 : bAfterCommand ? 2 :
             Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
-        const TCHAR* Phase = bDefenderCommand ? TEXT("battle / command") : Step == EStep::BindingShadow ? TEXT("battle / fight") :
+        const TCHAR* Phase = Step == EStep::DefenderMovement ? TEXT("battle / movement") :
+            bDefenderTurn ? TEXT("battle / command") : Step == EStep::BindingShadow ? TEXT("battle / fight") :
             Step == EStep::WarpSurge ? TEXT("battle / charge") : Step >= EStep::Shooting ? TEXT("battle / shooting") :
             bAfterCommand ? TEXT("battle / movement") : TEXT("battle / command");
         if (!State.PublicPoints || !Exact(State.PublicPoints->ViewerPlayerId, State.ViewerPlayerId) ||
@@ -845,6 +933,9 @@ private:
     FString BindingRequestId;
     TSharedPtr<const FLiveCoreAttachedBinding> OldBinding;
     int64 BindingRevisions[2] = {-1, -1};
+    FString DeathRequests[3];
+    TSharedPtr<const FLiveCoreAttachedDeath> DeathOffers[3];
+    int64 DeathRevisions[2] = {-1, -1};
     int64 Revisions[2] = {-1, -1};
     int32 Visit = 0;
     bool bRefreshed = false;
@@ -1061,5 +1152,21 @@ bool FLiveCoreAttachedShadowLordPassBinding495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
         AttachedDeploymentIntegration::EAfterForm::PassBinding);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedPassDeath495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedPassDeath495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedPassDeath495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0,
+        AttachedDeploymentIntegration::EAfterForm::PassDeath);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordPassDeath495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordPassDeath495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordPassDeath495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
+        AttachedDeploymentIntegration::EAfterForm::PassDeath);
 }
 #endif

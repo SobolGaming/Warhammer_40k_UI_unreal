@@ -1058,6 +1058,9 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedWarpSurge,
     AttachedBindingShadow,
     AttachedDefenderCommand,
+    AttachedBeforeShock,
+    AttachedAfterAbilities,
+    AttachedDefenderMovement,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1245,6 +1248,14 @@ struct FLiveCoreAttachedBinding
     uint64 ProjectionVersion = 0;
 };
 
+// Death Denied can recur in the same phase. One verified offer, one click.
+struct FLiveCoreAttachedDeath
+{
+    FString WindowId, PassId;
+    uint64 ProjectionVersion = 0;
+    int32 OfferNumber = 0;
+};
+
 struct FLiveCoreAttachedNormal
 {
     FString UnitId, OptionId;
@@ -1302,6 +1313,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedNormal> AttachedNormal;
     TSharedPtr<const FLiveCoreAttachedWarp> AttachedWarp;
     TSharedPtr<const FLiveCoreAttachedBinding> AttachedBinding;
+    TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
@@ -1701,6 +1713,7 @@ public:
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
     bool SubmitAttachedBinding(const TSharedPtr<const FLiveCoreAttachedBinding>& Offer);
+    bool SubmitAttachedDeath(const TSharedPtr<const FLiveCoreAttachedDeath>& Offer);
     bool SubmitAttachedDraught(const TSharedPtr<const FLiveCoreAttachedDraught>& Offer, ELiveCoreDraughtChoice Choice);
     bool SubmitAttachedOrder(const TSharedPtr<const FLiveCoreAttachedOrder>& Offer, ELiveCoreAttachedEffect First);
     void SelectOfferedOption(const FString& OptionId, TSharedPtr<const FLiveCoreOpeningOffer> ButtonOffer = {});
@@ -1761,6 +1774,7 @@ private:
         FString AttachedNormalId;
         FString AttachedWarpId;
         FString AttachedBindingId;
+        TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;
         bool bArrivalMethods = false;
