@@ -1,16 +1,48 @@
-# Measure and reduce repeated JSON work in attached-unit tests
+# Where the Draught of Terror test spends time
 
-The Windows x64 headless Editor on [the parent client](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) spent 235.27 of 560.22 test seconds in `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` on `63cec41d`. Python histories ran concurrently during part of this check. The same test took 158.3 seconds in the preceding client run. Neither is an isolated comparison. The case uses synthetic documents and no Core connection.
+**Keep the existing fixtures. Optimize JSON writing first.** On Windows x64, one instrumented run of `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` spent 207.95 of 215.37 seconds in client reply handling. The entire time outside those calls was 7.42 seconds. Eliminating every remaining test preparation cost could save at most 3.5% in this observation. Building the full synthetic projection text itself took 1.17 seconds.
 
-## Scope
+## Measurement
 
-Measure where the local time goes, including fixture creation and resealing, JSON validation, sorting, serialization and reply handling. Address avoidable repeated work in this one path. Preserve every scenario, assertion, delivery, parser call and command. Preserve exact input bytes, numeric spelling, array order, viewer isolation, malformed cases and recovery. Keep the tests independent. Never share mutable sessions or cache validated outcomes.
+This test uses synthetic inputs and no Core connection. See the [earlier fixture work](attached-test-performance.md) and [measurement plan](../plans/test-update.md#trace-the-rest-of-the-critical-path). The instrumented run used the source of [the parent client](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) at `63cec41dc91e71f96badce5a83d8f8d9ca3d9b20` plus the plan-only checkpoint `5022cc3f` and a local timing probe. The owner used the workstation during this period. No other client or Editor check ran concurrently.
 
-## Checks
+Each row charges only the time spent outside its measured children. The counters cover the game thread of the one test. They measure elapsed time, including scheduling and timer overhead. A call can enter several measured regions. Do not sum call counts as independent operations.
 
-- [ ] Profile one representative run separately. Record counts and elapsed times without logging private data or adding overhead to routine tests.
-- [ ] Choose the change based on measured cost. Prefer test-only improvements. If the issue is in the shared production path, scope any production change in its own gameplay PR and apply full migration checks there.
-- [ ] Compare at least three alternating, uninstrumented baseline and candidate pairs on the same UE 5.8.3 machine with the same load. Check the single exact name, run status, report, warnings, errors, skipped tests and normal exit. Compare medians, ranges and process time separately. Retain only a reproducible improvement.
-- [ ] Confirm matching assertion coverage, identical fixture outputs and isolation. Run the affected headless tests and full Unit and Camera comparison if retaining a change. Obtain fresh independent code and requirements reviews.
+| Timed region | Calls | Exclusive seconds |
+| --- | ---: | ---: |
+| Condensed JSON output | 571,048 | 85.213 |
+| Deserialize values | 18,244 | 46.129 |
+| Sort keys recursively | 570,284 | 27.507 |
+| Check decoded keys | 18,244 | 27.038 |
+| Projection digest outside sorting and writing | 88,162 | 10.447 |
+| Other client reply work | 8,588 | 9.588 |
+| Check JSON grammar and limits | 18,389 | 5.153 |
+| Offer digest outside sorting and writing | 482,122 | 2.034 |
+| Build projection text | 67 | 1.169 |
+| Other test work | 1 | 0.583 |
+| Change a fixture | 2,212 | 0.259 |
+| Rebind a modified fixture | 223 | 0.211 |
+| Look up a fixture | 1,055 | 0.043 |
+| Other parser work | 18,389 | 0.003 |
 
-The [measurement plan](../plans/test-update.md#trace-the-rest-of-the-critical-path) and [previous test optimization](attached-test-performance.md) give the comparison method. This diagnostic and test-only work changes no game behavior or acceptance schedule. No manual or graphical check is required. Native Linux remains untested.
+The full parser span was 78.32 seconds. Grammar and bounds checks can stop a read before the other passes. The full fixture rebinding span was 4.70 seconds including nested calls. Some JSON output time belongs to fixture construction. Never add the inclusive spans to the table.
+
+In the uninstrumented full suite on `63cec41d` the test used 235.27 of 560.22 seconds, with some overlap with Python histories. It took 158.3 seconds on the preceding client. These different loads and revisions cannot establish a speedup. Neither the headless integration profile nor desktop pauses account for this offline time.
+
+## Repeat the diagnostic
+
+1. Use Windows x64 and the Development Editor from UE 5.8.3 on a separate checkout of the source above. Use the [isolated selector](attached-test-performance.md#verification). Keep other test processes closed. Use NullRHI, RenderOffScreen, unattended mode, no splash, sound, live coding or trace server.
+2. For a separate diagnostic build, add scoped timers using `FPlatformTime::Seconds()` and a thread-local pointer to the current scope. Enter only for the duration of the single test. Count each scope on exit. Accumulate elapsed time, subtract child durations for exclusive time, and add the whole duration to the immediate parent. Log only the label, count and two durations after the test. The local probe and raw reports remain outside the project.
+3. In [LiveCoreAttached495Tests.cpp](../../Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495Tests.cpp) time the whole test, its synthetic reply callback, `Projection`, `BindProjectionHash`, `FDraughtInputs::Get` and `FDraughtInputs::ReplaceResult`. In [CoreBoundaryEvidence.cpp](../../Source/WarhammerClient/Private/Migration/CoreBoundaryEvidence.cpp) time `ParseObject`, its initial syntax check, the key-reader phase and final deserialization. The key phase includes cleanup of the reader after deserialization. In [LiveCoreSession.cpp](../../Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) time `Json`, `OfferDigest`, `LiveCoreAttached495::ProjectionHash` and each outer call to `SortOfferKeys`. Count one sort per tree.
+4. Check one success with the exact test identity, zero errors, warnings, skips or unfinished tests, normal process exit and empty owned job. Sum exclusive times and compare with the scoped total to within one millisecond. Restore the uninstrumented source before timing any optimization.
+
+On 2026-12-29 UTC the diagnostic passed. Editor reported 215.390 seconds for the test and the process took 237.661 seconds. The exclusive sum and outer interval differed by two microseconds after rounding. The instrumented report SHA-256 was `f51c021b5b7dc25dccfcbb084e8a29e757fe45420afb8779baef65b1ce8a7bbc`. Codex kept the local patch, timing header, report and logs under `.local/development/cost283` in the performance worktree.
+
+## Decision and verification
+
+- [x] Identify the expensive regions in an isolated run. Client JSON output and parsing dominate.
+- [x] Preserve all scenarios, delivery counts, parser calls, malformed cases, exact bytes, number spelling, array order, viewer isolation, recovery and test independence. Only documentation remains in this change. The temporary instrumentation has been removed.
+- [x] Rule out an additional fixture change in this PR. Changes to shared production code need a separate bounded PR. Compare at least three alternating uninstrumented baseline and candidate pairs, medians and ranges, equivalent output, assertion and test identities, and complete affected regressions there. No optimization is claimed in this measurement.
+- [ ] Obtain independent code and requirements reviews of the measurement.
+
+No manual, graphical or additional acceptance checks are required for this diagnostic record. No production, test or compatibility behavior changes. Native Linux remains untested.
