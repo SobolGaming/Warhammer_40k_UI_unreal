@@ -182,6 +182,8 @@ The median saving for this synthetic case is 70.61 s in the test (22.1%) and 70.
 
 See [the defender panel pilot](../development/defender-panel-pilot.md) for step 3. Keep the independent selector outside the existing Unit and Camera set. It exercises one interaction. It cannot replace an entire command history, a live Core check or a routed click.
 
+[The rendered session form pilot](../development/session-form-pilot.md#windows-results-on-2026-12-29-utc) completes step 4. Retain Driver for related input changes and Inspector as an optional local diagnostic. Starting a separate Editor for every change would cost about 21 seconds on this workstation. No existing acceptance check was removed.
+
 For PR 2, the [#268 optimization](../development/unit-test-performance.md) already shares inputs and [#269](../development/history-discovery.md) optimizes discovery. On #268’s local profile, 399 paired histories took 604.5 of 774.6 test seconds. On #262, `Attached495.DraughtCommand` took 108.9 of 440.0 native test seconds. Evaluate [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) before duplicating work. Reuse immutable inputs only. Preserve every real parser call, independent mutation and diagnostic name. Keep the combined command test intact when affected. Run the optimized histories once and the separate launcher and host checks once, following [#262’s instructions](../development/p5-attached-defender-495.md#prepare-and-compile).
 
 ## What would count as faster
