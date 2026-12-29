@@ -689,6 +689,7 @@ struct FInventory
     const FReviewedPlacement* Expected;
     FLiveCoreDeploymentRequest& Offer;
     FString& DefenderModel;
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas;
     TSet<FString> Seen;
 
     bool CheckUnit(const FString& UnitId, const FUnitSpec& Spec, int32 Offset,
@@ -774,7 +775,8 @@ struct FInventory
     }
 };
 
-bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
+bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated,
+    const TArray<FLiveCoreTerrainArea>& LayoutAreas)
 {
     const auto* Areas = Items(Field(Component, TEXT("logical_terrain_area_ids")));
     const auto* Witnesses = Items(Field(Component, TEXT("objective_marker_witnesses")));
@@ -783,7 +785,11 @@ bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
     for (const auto& Area : *Areas)
     {
         FString AreaId;
-        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId)) { return false; }
+        // Core determines proximity. Check only that its references belong to
+        // this layout. Several physical areas can share a logical area.
+        if (!Id(Area, AreaId) || AreaIds.Contains(AreaId) ||
+            !LayoutAreas.ContainsByPredicate([&AreaId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.LogicalId, AreaId); })) { return false; }
         AreaIds.Add(AreaId);
     }
     for (const auto& Value : *Witnesses)
@@ -792,7 +798,9 @@ bool TurnPositionEvidence(const FObject& Component, const FArray& Evaluated)
         const auto* Models = Items(Field(Witness, TEXT("model_instance_ids")));
         FString MarkerId;
         if (!Size(Witness, 2) || !Id(Witness, TEXT("objective_marker_id"), MarkerId) || MarkerIds.Contains(MarkerId) ||
-            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num()) { return false; }
+            !Models || Models->IsEmpty() || Models->Num() > Evaluated.Num() ||
+            !LayoutAreas.ContainsByPredicate([&MarkerId](const FLiveCoreTerrainArea& Row)
+            { return Same(Row.ObjectiveId, MarkerId); })) { return false; }
         MarkerIds.Add(MarkerId);
         TSet<FString> ModelIds;
         for (const auto& Model : *Models)
@@ -832,7 +840,7 @@ bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const 
             const int32 Count = Same(UnitId, GuardUnit) ? Guard.Count : 1;
             const auto* Ids = Items(Component, TEXT("evaluated_model_instance_ids"), Count);
             const auto* Card = Items(Child(Inventory.Units, *UnitId), TEXT("model_instance_ids"), Count);
-            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids)) { return false; }
+            if (!Ids || !Card || !TurnPositionEvidence(Component, *Ids, Inventory.LayoutAreas)) { return false; }
             for (int32 Slot = 0; Slot < Count; ++Slot)
             {
                 if (!Is((*Ids)[Slot], (*Card)[Slot]->AsString())) { return false; }
@@ -844,7 +852,7 @@ bool TurnMembership(const FObject& Snapshot, const FInventory& Inventory, const 
 }
 
 bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FString& DefenderUnit, bool bDefenderTurn,
-    FString* OutTurnDigest)
+    FString& OutTurnDigest)
 {
     const auto* Snapshots = Items(View, TEXT("primary_rules_unit_turn_start_snapshots"), bDefenderTurn ? 2 : 1);
     if (!Snapshots) { return false; }
@@ -854,29 +862,22 @@ bool TurnSnapshots(const FObject& View, const FInventory& Inventory, const FStri
         const auto Snapshot = AsObject((*Snapshots)[Index]);
         const auto Active = Index == 0 ? PlayerA : PlayerB;
         if (!TurnMembership(Snapshot, Inventory, DefenderUnit, Active, Index == 0 ? Opening : DefenderStart)) { return false; }
-        if (bDefenderTurn)
-        {
-            const FString Suffix = FString(TEXT(":round-01:")) + Active;
-            if (!Size(Snapshot, 6) ||
-                !Is(Snapshot, TEXT("snapshot_id"), TEXT("primary-rules-unit-turn-start:") + Inventory.Offer.GameId + Suffix) ||
-                !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
-            { return false; }
-        }
+        const FString Suffix = FString(TEXT(":round-01:")) + Active;
+        if (!Size(Snapshot, 6) ||
+            !Is(Snapshot, TEXT("snapshot_id"), TEXT("primary-rules-unit-turn-start:") + Inventory.Offer.GameId + Suffix) ||
+            !Is(Snapshot, TEXT("source_id"), Inventory.Offer.GameId + TEXT(":primary-rules-unit-turn-start") + Suffix))
+        { return false; }
     }
     // Nobody moved on this path. Compare Core's evidence without recomputing proximity.
     for (const auto& Pair : DefenderStart)
     {
         if (!SameObject(Opening.FindRef(Pair.Key), Pair.Value)) { return false; }
     }
-    // Both snapshots now agree. Bind the witnesses by physical unit so a
-    // reordered row is harmless, but changing both copies is detectable.
-    if (bDefenderTurn && OutTurnDigest)
-    {
-        const auto Evidence = MakeShared<FJsonObject>();
-        for (const auto& Pair : DefenderStart) { Evidence->SetObjectField(Pair.Key, Pair.Value); }
-        *OutTurnDigest = Digest(Evidence);
-    }
-    return true;
+    // Key by physical unit so a different row order in either view is harmless.
+    const auto Evidence = MakeShared<FJsonObject>();
+    for (const auto& Pair : Opening) { Evidence->SetObjectField(Pair.Key, Pair.Value); }
+    OutTurnDigest = Digest(Evidence);
+    return !OutTurnDigest.IsEmpty();
 }
 
 struct FDefenderIds
@@ -885,8 +886,8 @@ struct FDefenderIds
 };
 
 bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPlacement* Expected,
-    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, bool bDefenderTurn = false,
-    FString* OutTurnDigest = nullptr)
+    FLiveCoreDeploymentRequest& Offer, FDefenderIds& DefenderIds, const TArray<FLiveCoreTerrainArea>& LayoutAreas,
+    FString& OutTurnDigest, bool bDefenderTurn = false)
 {
     const auto State = Child(View, TEXT("battlefield_state"));
     const auto* Rosters = Items(View, TEXT("public_army_rosters"), 2);
@@ -934,7 +935,7 @@ bool Membership(const FObject& View, const FObject& Proposal, const FReviewedPla
 
     const auto Board = Child(Child(View, TEXT("battlefield_view")), TEXT("authoritative"));
     FInventory Inventory{Child(View, TEXT("unit_display_by_id")), Child(View, TEXT("model_display_by_id")),
-        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, {}};
+        Child(Board, TEXT("models_by_id")), Requested, Expected, Offer, DefenderIds.Model, LayoutAreas, {}};
     return Size(Inventory.Units, 3) && !Field(Inventory.Units, *Offer.UnitId) &&
         Size(Inventory.Models, 12) && Size(Inventory.Cards, 12) &&
         Inventory.CheckUnit(GuardId, Guard, 0, Bodyguards, Offer.ArmyId) &&
@@ -1774,7 +1775,7 @@ bool ReadRecordedRejection(const FObject& Metadata, const FCheckpoint& Previous,
         !Message || Message->Type != EJson::String || !Message->TryGetString(Reason) || Reason.TrimStartAndEnd().IsEmpty() ||
         !Same(Previous.SessionId, Checked.SessionId) || !Same(Previous.GameId, Checked.GameId) ||
         Checked.Revision <= Previous.Revision || Same(Previous.Cursor, Checked.Cursor) ||
-        Same(Previous.ProjectionHash, Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
+        Previous.HasSeenProjection(Checked.ProjectionHash) || !Checked.DistinctAliases()) { return false; }
     Out = MoveTemp(Checked);
     return true;
 }
@@ -1819,8 +1820,7 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     return true;
 }
 
-bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& Checkpoint, FLiveCoreState& Candidate,
-    FString* OutTurnDigest)
+bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkpoint, FLiveCoreState& Candidate)
 {
     Candidate.AttachedDeployment.Reset();
     Candidate.TerrainAreas.Reset();
@@ -1856,6 +1856,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     FLiveCoreDeploymentRequest Offer;
     Offer.GameId = Checkpoint.GameId;
     FDefenderIds DefenderIds;
+    FString TurnDigest;
     FLiveCoreAttachedOrder Order;
     FLiveCoreAttachedForms FormOffer;
     FString NormalOption;
@@ -1869,8 +1870,9 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
             !Same(Original.RulesetHash, Checkpoint.Ruleset)) { return false; }
         Offer.UnitId = Original.UnitId;
         const auto Decision = Child(View, TEXT("pending_decision"));
-        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds,
-                Checkpoint.Stage >= EStage::DefenderCommand, OutTurnDigest) ||
+        if (!Membership(View, Proposal, Checkpoint.Expected.Get(), Offer, DefenderIds, Areas, TurnDigest,
+                Checkpoint.Stage >= EStage::DefenderCommand) ||
+            (!Checkpoint.OpeningDigest.IsEmpty() && !Same(Checkpoint.OpeningDigest, TurnDigest)) ||
             !Same(PublicBaseline(View, Offer), Original.AttachedDelivery->PublicBaseline) ||
             !BattleDecision(View, Decision, Checkpoint, DefenderIds.Unit)) { return false; }
         if (Checkpoint.Stage == EStage::Action)
@@ -1929,7 +1931,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
         { return false; }
     }
     else if (!IssuedPlacement(View, Proposal, Checkpoint, Offer.UnitId) ||
-        !Membership(View, Proposal, nullptr, Offer, DefenderIds)) { return false; }
+        !Membership(View, Proposal, nullptr, Offer, DefenderIds, Areas, TurnDigest)) { return false; }
 
     // The common reader only assigns ordinary unit IDs. These physical
     // identities are safe to publish after validating the full attached join.
@@ -2089,6 +2091,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, const FCheckpoint& 
     Points.Revision = Candidate.ProjectionRevision;
     Points.ProjectionVersion = Candidate.ProjectionVersion;
     Candidate.PublicPoints = MoveTemp(Points);
+    Checkpoint.OpeningDigest = MoveTemp(TurnDigest);
     return true;
 }
 }

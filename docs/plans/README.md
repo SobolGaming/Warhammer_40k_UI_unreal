@@ -4,15 +4,15 @@
 
 **P5-ATTACHED-DEFENDER-DECLINE495** covers [Decline A’s Fire Overwatch on Core 49.5.0](../development/p5-attached-defender-decline-495.md).
 
-**P5-ATTACHED-DEFENDER-HOLD495** covers [Keep Be’lakor in place on Core 49.5.0](../development/p5-attached-defender-hold-495.md).
+**P5-ATTACHED-DEFENDER-HOLD495** in [PR #263](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/263) covers [Keep Be’lakor in place on Core 49.5.0](../development/p5-attached-defender-hold-495.md). [2876 automated checks](evidence/2026-12-29-p5attacheddefenderhold495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefenderhold495-visible.json) passed.
 
-**P5-ATTACHED-DEFENDER495** covers [Select Be’lakor for Movement on Core 49.5.0](../development/p5-attached-defender-495.md).
+**P5-ATTACHED-DEFENDER495** in [PR #262](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/262) covers [Select Be’lakor for Movement on Core 49.5.0](../development/p5-attached-defender-495.md). [2867 automated checks](evidence/2026-12-29-p5attacheddefender495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefender495-visible.json) passed.
 
-**P5-ATTACHED-DEATH495** covers [Resolve B’s three free Death Denied decisions on Core 49.5.0](../development/p5-attached-death-495.md).
+**P5-ATTACHED-DEATH495** in [PR #261](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/261) covers [Resolve B’s three free Death Denied decisions on Core 49.5.0](../development/p5-attached-death-495.md). [2860 automated checks](evidence/2026-12-28-p5attacheddeath495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddeath495-visible.json) passed.
 
-**P5-ATTACHED-BINDING495** covers [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](../development/p5-attached-binding-495.md).
+**P5-ATTACHED-BINDING495** in [PR #260](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/260) covers [Enter B’s Command phase after declining Binding Shadow on Core 49.5.0](../development/p5-attached-binding-495.md). [2850 automated checks](evidence/2026-12-28-p5attachedbinding495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedbinding495-visible.json) passed.
 
-**P5-ATTACHED-WARP495** in [PR #259](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/259) covers [Decline Warp Surge after Normal Shooting on Core 49.5.0](../development/p5-attached-warp-495.md). [2837 automated checks](evidence/2026-12-28-p5attachedwarp495-native.json) passed.
+**P5-ATTACHED-WARP495** in [PR #259](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/259) covers [Decline Warp Surge after Normal Shooting on Core 49.5.0](../development/p5-attached-warp-495.md). [2837 automated checks](evidence/2026-12-28-p5attachedwarp495-native.json) and [both screen checks](evidence/2026-12-28-p5attachedwarp495-visible.json) passed.
 
 **P5-ATTACHED-NORMAL495** in [PR #258](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/258) covers [Finish attached Shooting without attacks on Core 49.5.0](../development/p5-attached-normal-495.md). [2828 automated checks](evidence/2026-12-28-p5attachednormal495-native.json) and [both screen checks](evidence/2026-12-28-p5attachednormal495-visible.json) passed.
 

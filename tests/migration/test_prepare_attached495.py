@@ -5,6 +5,7 @@ No Core package, live server, private receipt or workstation credentials require
 
 import io
 import json
+import marshal
 import os
 import runpy
 import tempfile
@@ -1066,6 +1067,15 @@ def binding_frame(viewer, before, commander, form):
     first.update(active_player_id=A, player_id=A, source_id=f"{FIXTURE.game}:primary-turn-start:round-01:player-a",
                  state_id=f"primary-turn-start:{FIXTURE.game}:round-01:player-a")
     first["source_objective_control_record"].update(active_player_id=A, record_id=f"view-record-{ref + 5:064x}")
+    # A's opening phases refer to the viewer's own phase-end records. The unit held.
+    phases = (e["payload"] for e in events if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
+    controls = (e["payload"] for e in events if e["event_type"] == "end_boundary_objective_control_determined")
+    for name in ("command", "movement"):
+        phase = dict(prior, phase=name)
+        key = f"objective-proximity:{FIXTURE.game}:round-01:turn:player-a:phase:{name}:start"
+        phase_record = dict(deepcopy(source), **phase, record_id=next(controls)["record_ids"][0])
+        next(phases).update(phase, snapshot_id=key, source_objective_control_record=phase_record, removed_model_ids=[],
+                            objective_ids_by_unit_instance_id={})
     events[6]["payload"] = dict(prior, primary_objective_turn_start_state=first,
                                 primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[0]))
     evidence = dict(turn, primary_objective_turn_start_state=objective,
@@ -3587,11 +3597,15 @@ class Attached495(unittest.TestCase):
         base = f"/sessions/{SESSION}/events?cursor="
         split = mid["session_revision"] - delta["from_revision"]
         if path == base + delta["supplied_cursor"] + "&limit=500":
-            return deepcopy(dict(delta, events=delta["events"][:split], next_cursor=mid["event_cursor"],
-                                 to_revision=mid["session_revision"], projection_state_hash=mid["projection_state_hash"]))
-        self.assertEqual(path, base + mid["event_cursor"] + "&limit=500")
-        return deepcopy(dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
-                             from_revision=mid["session_revision"]))
+            page = dict(delta, events=delta["events"][:split], next_cursor=mid["event_cursor"],
+                        to_revision=mid["session_revision"], projection_state_hash=mid["projection_state_hash"])
+        else:
+            self.assertEqual(path, base + mid["event_cursor"] + "&limit=500")
+            page = dict(delta, events=delta["events"][split:], supplied_cursor=mid["event_cursor"],
+                        from_revision=mid["session_revision"])
+        # Clone only our current synthetic page. A negative case can mutate it
+        # in place between two reads of the same viewer and cursor.
+        return marshal.loads(marshal.dumps(page))
 
     def test_binding_rejects_projection_hashes_reused_across_player_histories(self):
         self.binding_setup()
@@ -3633,6 +3647,20 @@ class Attached495(unittest.TestCase):
             for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
                 self.assertNotIn(private, output)
             self.assertEqual(self.path.read_bytes(), saved)
+            for p, path in self.reads[:4]:
+                with self.subTest(mode=mode, viewer=p, first=self.after[p][0]["event_cursor"] in path):
+                    shared = [p, None]
+                    with patch.dict(self.final[p][2], marker=[shared, shared]):
+                        page = self.binding_read(p, path)
+                        self.assertIs(page["marker"][0], page["marker"][1])
+                        page["marker"][0].clear()
+                        page["events"][0].clear()
+                        self.assertEqual(shared, [p, None])
+                        shared.append(True)
+                        again = self.binding_read(p, path)
+                        self.assertEqual(again["marker"], [shared, shared])
+                        self.assertTrue(again["events"][0])
+                    self.assertNotIn("marker", self.binding_read(p, path))
         self.post.assert_not_called()
 
     def test_binding_distinguishes_routes_and_rejects_retention_loss_before_reading_the_board(self):
@@ -3741,6 +3769,44 @@ class Attached495(unittest.TestCase):
                 meta, data, delta = self.final[p]
                 view = data["projection"]
                 step = [e["payload"] for e in delta["events"]]
+                first = step[6]
+                first_objective = first["primary_objective_turn_start_state"]
+                first_source = first_objective["source_objective_control_record"]
+                other = self.final[B if p == A else A][2]["events"]
+                kind = "objective_marker_phase_start_proximity_snapshot"
+                own = (e for e in delta["events"] if e["event_type"] == kind)
+                foreign = (e["payload"] for e in other if e["event_type"] == kind)
+                for phase in ("Command", "Movement"):
+                    event = next(own)
+                    with (self.subTest(mode=mode, p=p, phase=phase, origin="other viewer"),
+                          patch.dict(event, payload=next(foreign)),
+                          self.assertRaisesRegex(SystemExit, f"wrong {phase} control reference")):
+                        probe.run(args)
+                    with (self.subTest(mode=mode, p=p, phase=phase, origin="wrong active player"),
+                          patch.dict(event["payload"], active_player_id=B),
+                          self.assertRaisesRegex(SystemExit, f"wrong {phase} proximity snapshot")):
+                        probe.run(args)
+                with (self.subTest(mode=mode, p=p, origin="other viewer's next turn"),
+                      patch.dict(next(e for e in delta["events"] if e["event_type"] == kind),
+                                 payload=other[-12]["payload"]),
+                      self.assertRaisesRegex(SystemExit, "wrong Command control reference")):
+                    probe.run(args)
+                # The nested snapshot and record alias can be intact even if the turn has changed.
+                with (self.subTest(mode=mode, p=p, opening="event and objective owner"),
+                      patch.dict(first, active_player_id=B), patch.dict(first_objective, player_id=B),
+                      self.assertRaisesRegex(SystemExit, "wrong A turn-start evidence")):
+                    probe.run(args)
+                for obj, key, value in (
+                        (first, "game_id", "other"), (first, "battle_round", True), (first, "active_player_id", B),
+                        (first_objective, "player_id", B), (first_objective, "active_player_id", B),
+                        (first_objective, "controlled_objective_ids", ["marker"]),
+                        (first_objective, "source_id", "other"), (first_objective, "state_id", "other"),
+                        (first_source, "battlefield_id", "other"), (first_source, "timing", "phase_end"),
+                        (first_source, "results", [])):
+                    section = "event" if obj is first else "objective" if obj is first_objective else "control"
+                    with (self.subTest(mode=mode, p=p, opening=section, key=key), patch.dict(obj, {key: value}),
+                          self.assertRaisesRegex(SystemExit, "wrong A turn-start evidence")):
+                        probe.run(args)
                 evidence, transition, start, resolved, snapshot, opening, closed = step[-16:-9]
                 objective = evidence["primary_objective_turn_start_state"]
                 source = objective["source_objective_control_record"]

@@ -33,6 +33,12 @@ public class WarhammerClient : ModuleRules
             && Target.bBuildDeveloperTools
             && Target.Configuration != UnrealTargetConfiguration.Shipping;
         PrivateDefinitions.Add("WITH_E02_AUTOMATION_DRIVER=" + (bE02AutomationDriver ? "1" : "0"));
+        bool bCQTest = bE02AutomationDriver && Target.Configuration == UnrealTargetConfiguration.Development;
+        PrivateDefinitions.Add("WITH_WARHAMMER_CQTEST=" + (bCQTest ? "1" : "0"));
+        if (bCQTest)
+        {
+            PrivateDependencyModuleNames.Add("CQTest");
+        }
         if (bE02AutomationDriver)
         {
             PrivateDependencyModuleNames.AddRange(new[] { "AutomationDriver", "ApplicationCore" });

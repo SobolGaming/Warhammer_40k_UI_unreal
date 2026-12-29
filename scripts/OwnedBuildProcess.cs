@@ -84,6 +84,29 @@ public sealed class OwnedBuildProcess : IDisposable
 
     public static OwnedBuildProcess Start(ProcessStartInfo info, string stdoutPath, string stderrPath,
         int cleanupTimeoutMilliseconds = 10000)
+        => StartOwned(info, stdoutPath, stderrPath, cleanupTimeoutMilliseconds, false);
+
+    // The Editor reads its original command line. Quote only the value in -Key="value with spaces".
+    public static OwnedBuildProcess StartUnrealEditor(ProcessStartInfo info, string stdoutPath, string stderrPath)
+    {
+        if (info == null || !String.Equals(Path.GetFileName(info.FileName), "UnrealEditor.exe", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Expected the dedicated Editor executable.");
+        return StartOwned(info, stdoutPath, stderrPath, 10000, true);
+    }
+
+    static string EditorArgument(string value)
+    {
+        if (String.IsNullOrEmpty(value) || value.IndexOfAny(new[] { '"', '\r', '\n', '\0' }) >= 0)
+            throw new ArgumentException("Unsupported Editor argument.");
+        if (!value.StartsWith("-", StringComparison.Ordinal)) return Quote(value);
+        int split = value.IndexOf('=');
+        string key = split < 0 ? value : value.Substring(0, split);
+        if (key.IndexOfAny(new[] { ' ', '\t' }) >= 0) throw new ArgumentException("Invalid switch name.");
+        return split < 0 ? key : key + "=" + Quote(value.Substring(split + 1));
+    }
+
+    static OwnedBuildProcess StartOwned(ProcessStartInfo info, string stdoutPath, string stderrPath,
+        int cleanupTimeoutMilliseconds, bool editor)
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || IntPtr.Size != 8)
             throw new PlatformNotSupportedException("Owned build jobs require native Windows x64.");
@@ -99,7 +122,7 @@ public sealed class OwnedBuildProcess : IDisposable
         if (Marshal.SizeOf<ExtendedLimit>() != 144 || Marshal.SizeOf<Accounting>() != 48 || Marshal.SizeOf<StartupInfoEx>() != 112)
             throw new PlatformNotSupportedException("Unexpected Windows x64 ABI layout.");
         var command = new StringBuilder(Quote(info.FileName));
-        foreach (string argument in info.ArgumentList) command.Append(' ').Append(Quote(argument));
+        foreach (string argument in info.ArgumentList) command.Append(' ').Append(editor ? EditorArgument(argument) : Quote(argument));
         if (command.Length >= 32767) throw new ArgumentException("Native command line is too long.");
         var environment = new List<string>();
         foreach (var pair in info.Environment)
