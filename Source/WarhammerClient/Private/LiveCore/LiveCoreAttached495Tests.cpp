@@ -1582,6 +1582,113 @@ FString Refusal(FAutomationTestBase& Test, const FString& CommandId, const FDeli
     return Body;
 }
 
+// This test replays the same documents across independent sessions. Keep only
+// serialized fixture inputs here. Give every case its own strings to edit or move.
+class FDraughtInputs
+{
+public:
+    bool Load(FDelivery& Out, bool bViewerB, EStage Stage, EEffect First = EEffect::None, const FString& Reaction = {})
+    {
+        return Get(Out, EBuilder::Ordinary, bViewerB, Stage, First, EDraught::None, EEffect::None, Reaction);
+    }
+
+    bool LoadShooting(FDelivery& Out, bool bViewerB, EStage Stage, EDraught Choice, const FString& TypeSource = {})
+    {
+        return Get(Out, EBuilder::Shooting, bViewerB, Stage, EEffect::None, Choice, EEffect::None, TypeSource);
+    }
+
+    bool LoadRoundTwo(FDelivery& Out, bool bViewerB, EStage Stage, EEffect First, EEffect RoundTwoFirst)
+    {
+        return Get(Out, EBuilder::RoundTwo, bViewerB, Stage, First, EDraught::Pass, RoundTwoFirst, {});
+    }
+
+    static bool SameDocument(const FDelivery& Left, const FDelivery& Right)
+    {
+        return Left.Meta.Equals(Right.Meta, ESearchCase::CaseSensitive) &&
+            Left.View.Equals(Right.View, ESearchCase::CaseSensitive);
+    }
+
+    // Use the full source, including any earlier edits. A failed substitution
+    // or hash binding never enters the collection.
+    bool ReplaceResult(FDelivery& Document, const FString& From, const FString& To, int32 Copies)
+    {
+        auto* Group = Variants.FindByPredicate([&](const FVariants& Entry)
+        {
+            return SameDocument(Entry.Source, Document);
+        });
+        if (Group)
+        {
+            for (const auto& Edit : Group->Edits)
+            {
+                if (Edit.Copies == Copies && Edit.From.Equals(From, ESearchCase::CaseSensitive) &&
+                    Edit.To.Equals(To, ESearchCase::CaseSensitive))
+                {
+                    Document = Edit.Result;
+                    return true;
+                }
+            }
+        }
+        FDelivery Changed = Document;
+        if (!Changed.ReplaceResult(From, To, Copies)) { return false; }
+        if (!Group) { Group = &Variants.Add_GetRef(FVariants{MoveTemp(Document), {}}); }
+        Group->Edits.Add(FEdit{From, To, Copies, Changed});
+        Document = MoveTemp(Changed);
+        return true;
+    }
+
+private:
+    enum class EBuilder { Ordinary, Shooting, RoundTwo };
+
+    struct FSource
+    {
+        EBuilder Builder;
+        bool bViewerB;
+        EStage Stage;
+        EEffect First;
+        EDraught Choice;
+        EEffect RoundTwoFirst;
+        FString Parameter; // Reaction for ordinary deliveries, source alias for Shooting.
+        FDelivery Result;
+    };
+
+    struct FEdit
+    {
+        FString From, To;
+        int32 Copies;
+        FDelivery Result;
+    };
+
+    struct FVariants
+    {
+        FDelivery Source;
+        TArray<FEdit> Edits;
+    };
+
+    TArray<FSource> Sources;
+    TArray<FVariants> Variants;
+
+    bool Get(FDelivery& Out, EBuilder Builder, bool bViewerB, EStage Stage, EEffect First,
+        EDraught Choice, EEffect RoundTwoFirst, const FString& Parameter)
+    {
+        for (const auto& Source : Sources)
+        {
+            if (Source.Builder == Builder && Source.bViewerB == bViewerB && Source.Stage == Stage &&
+                Source.First == First && Source.Choice == Choice && Source.RoundTwoFirst == RoundTwoFirst &&
+                Source.Parameter.Equals(Parameter, ESearchCase::CaseSensitive))
+            {
+                Out = Source.Result;
+                return true;
+            }
+        }
+        const bool bLoaded = Builder == EBuilder::RoundTwo ? Out.LoadRoundTwo(bViewerB, Stage, First, RoundTwoFirst) :
+            Builder == EBuilder::Shooting ? Out.LoadShooting(bViewerB, Stage, Choice, Parameter) :
+            Out.Load(bViewerB, Stage, First, Parameter);
+        if (!bLoaded) { return false; }
+        Sources.Add(FSource{Builder, bViewerB, Stage, First, Choice, RoundTwoFirst, Parameter, Out});
+        return true;
+    }
+};
+
 bool NoUnitOrGenericOffer(const FLiveCoreState& State)
 {
     return !State.AttachedUnit && !State.AttachedDeployment && !State.Deployment && State.Options.IsEmpty() &&
@@ -4661,13 +4768,32 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     using namespace LiveCoreAttached495Test;
     const FString Reaction = OverwatchDecision(*this);
     const FString DefenderReaction = OverwatchDecision(*this, /*bDefenderTurn=*/true);
-    FDelivery Setup, AOrder, BOrder, BForm, AMove, BMove, AAction, AReaction, BReaction, AWindow, BWindow, AUnit, BUnit;
+    FDelivery Setup, AOrder, BOrder, AMove, BMove, AAction, AReaction, BReaction, AWindow, BWindow;
     if (!TestTrue(TEXT("Both player documents through B's decline"), !Reaction.IsEmpty() &&
         Setup.Load(false, EStage::Deployment) && AOrder.Load(false, EStage::Order) && BOrder.Load(true, EStage::Order) &&
         AMove.Load(false, EStage::Movement) && BMove.Load(true, EStage::Movement) && AAction.Load(false, EStage::Action) &&
         AReaction.Load(false, EStage::Overwatch, EEffect::None, Reaction) &&
         BReaction.Load(true, EStage::Overwatch, EEffect::None, Reaction) &&
         AWindow.Load(false, EStage::ShootingWindow) && BWindow.Load(true, EStage::ShootingWindow))) { return false; }
+
+    FDraughtInputs Inputs;
+    {
+        FDelivery Fresh, Local;
+        if (!TestTrue(TEXT("B's serialized Charge document matches a fresh build"),
+            Fresh.Load(true, EStage::WarpSurge) && Inputs.Load(Local, true, EStage::WarpSurge) &&
+            FDraughtInputs::SameDocument(Fresh, Local))) { return false; }
+        FDelivery Crossed = Fresh;
+        if (!TestTrue(TEXT("B's crossed window matches a freshly resealed document"),
+            Crossed.ReplaceResult(WarpWindow(true), WarpWindow(false), 3) &&
+            Inputs.ReplaceResult(Local, WarpWindow(true), WarpWindow(false), 3) &&
+            FDraughtInputs::SameDocument(Crossed, Local))) { return false; }
+        Local.Meta.Reset();
+        Local.View.Reset();
+        if (!TestTrue(TEXT("Editing a case cannot alter the original or the crossed window for later cases"),
+            Inputs.Load(Local, true, EStage::WarpSurge) && FDraughtInputs::SameDocument(Fresh, Local) &&
+            Inputs.ReplaceResult(Local, WarpWindow(true), WarpWindow(false), 3) &&
+            FDraughtInputs::SameDocument(Crossed, Local))) { return false; }
+    }
 
     enum class ERefusal
     {
@@ -4679,6 +4805,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         EStage AlteredStage = EStage::Deployment, EEffect Again = EEffect::None, int32 NextForm = INDEX_NONE,
         bool bChangePoseToken = false)
     {
+        FDelivery BForm, AUnit, BUnit;
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
         const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
         const bool bUse = Choice == EDraught::Use;
@@ -4755,8 +4882,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 ? TEXT("The attached deployment changed during inspection.")
                 : TEXT("The attached deployment differs from this player's verified setup.");
             const bool bChanged = bChangePoseToken
-                ? Changed.ReplaceResult(TEXT("25.25"), TEXT("25.250"), 2)
-                : Changed.ReplaceResult(GuardMarker, OtherMarker, SnapshotCount);
+                ? Inputs.ReplaceResult(Changed, TEXT("25.25"), TEXT("25.250"), 2)
+                : Inputs.ReplaceResult(Changed, GuardMarker, OtherMarker, SnapshotCount);
             if (!TestTrue(TEXT("Commit the receipt while retaining the original board and turn history"),
                 Last && !Last->PublicDigest.IsEmpty() && !Last->OpeningDigest.IsEmpty() && bChanged &&
                 Reply(Receipt(SentId, Before.Meta, Changed.Meta, AlteredStage != EStage::DefenderShooting)) &&
@@ -4794,7 +4921,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("Start with A's deployment"), Reply(Setup.View) && State.Deployment)) { return false; }
         const auto Placement = State.Deployment.GetValue();
         if (!TestTrue(TEXT("Hand the first round order to B"),
-            BForm.Load(true, EStage::Form, First) && Client->SubmitDeployment(Placement, ReviewedPoses(Placement)) &&
+            Inputs.Load(BForm, true, EStage::Form, First) && Client->SubmitDeployment(Placement, ReviewedPoses(Placement)) &&
             Commit(Setup, AOrder, false) && Handoff(BOrder) && State.AttachedOrder)) { return false; }
         const auto FirstOrder = State.AttachedOrder;
         const FString FirstOrderRequest = State.RequestId;
@@ -4946,8 +5073,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             Client->PendingCommand->DraughtChoice == Choice && SentOption(*Source, bUse ? Current->UseId : Current->PassId)))
         { return false; }
 
-        if (!TestTrue(TEXT("Build both post-command projections"), AUnit.LoadShooting(false, EStage::ShootingUnit, Choice) &&
-            BUnit.LoadShooting(true, EStage::ShootingUnit, Choice))) { return false; }
+        if (!TestTrue(TEXT("Build both post-command projections"),
+            Inputs.LoadShooting(AUnit, false, EStage::ShootingUnit, Choice) &&
+            Inputs.LoadShooting(BUnit, true, EStage::ShootingUnit, Choice))) { return false; }
         const FString Success = Receipt(Id, AWindow.Meta, AUnit.Meta, true);
         int32 ExpectedPosts = 7;
         if (bRecover)
@@ -5043,7 +5171,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             const auto BeforeHandoff = State.AttachedShooter;
             TArray<FDelivery> InvalidUnits;
             if (bUse && !TestTrue(TEXT("Substitute A's paid result on B's first shooter view"),
-                InvalidUnits.Add_GetRef(BUnit).ReplaceResult(PaidResult(true), PaidResult(false), 1))) { return false; }
+                Inputs.ReplaceResult(InvalidUnits.Add_GetRef(BUnit), PaidResult(true), PaidResult(false), 1))) { return false; }
             if (!TestTrue(TEXT("B can inspect the shooter without accepting A's offer"),
                 Handoff(BUnit, InvalidUnits, /*bExpectAliasError=*/true) && ShootingView(true, EStage::ShootingUnit) &&
                 Refresh(BUnit) && ShootingView(true, EStage::ShootingUnit) &&
@@ -5106,8 +5234,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const auto BadSource = !bSkipShooter ? TEXT("view-request-") + FString::ChrN(63, '8') + TEXT("9") :
             bUse ? Other->DraughtRequest : ShooterRequest(false);
         if (!TestTrue(TEXT("The two players receive independent type requests"),
-            AType.LoadShooting(false, EStage::ShootingType, Choice) && BType.LoadShooting(true, EStage::ShootingType, Choice) &&
-            InvalidType.LoadShooting(true, EStage::ShootingType, Choice, BadSource)) ||
+            Inputs.LoadShooting(AType, false, EStage::ShootingType, Choice) &&
+            Inputs.LoadShooting(BType, true, EStage::ShootingType, Choice) &&
+            Inputs.LoadShooting(InvalidType, true, EStage::ShootingType, Choice, BadSource)) ||
             !TestTrue(TEXT("One selection disables every control"), Posts == ExpectedPosts && Client->SubmitAttachedShooter(Shooter) &&
                 Posts == ExpectedPosts + 1 && Client->PendingCommand && State.bBusy && Hidden() &&
                 !Client->SubmitAttachedShooter(Shooter) && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff()) ||
@@ -5156,26 +5285,28 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("A retains the source result from the opening placement"),
             Issued->SelectionResult == DeploymentResult) ||
             !TestTrue(TEXT("Reject A's deployment result as B's selection"),
-                InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), DeploymentResult, 2)) ||
+                Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), ShooterResult(true), DeploymentResult, 2)) ||
             (bUse && !TestTrue(TEXT("Reject A's deployment result as B's paid result"),
-                InvalidTypes.Add_GetRef(BType).ReplaceResult(PaidResult(true), DeploymentResult, 1)))) { return false; }
+                Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), PaidResult(true), DeploymentResult, 1)))) { return false; }
         if (!TestTrue(TEXT("Bind B's view to both copies of A's selection result"),
-            InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), ShooterResult(false), 2))) { return false; }
+            Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), ShooterResult(true), ShooterResult(false), 2))) { return false; }
         if (bUse)
         {
             // B must retain a result seen at the shooter step, or learn B's own result here.
             if (!TestTrue(!bSkipShooter ? TEXT("Replace B's known paid result with an unseen result") :
                     TEXT("Give B A's paid result on the first type delivery"),
-                    InvalidTypes.Add_GetRef(BType).ReplaceResult(PaidResult(true), bSkipShooter ? PaidResult(false) : UnseenResult(), 1)) ||
+                    Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), PaidResult(true),
+                        bSkipShooter ? PaidResult(false) : UnseenResult(), 1)) ||
                 !TestTrue(TEXT("Substitute A's paid result for B's selection"),
-                    InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), PaidResult(false), 2)) ||
+                    Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), ShooterResult(true), PaidResult(false), 2)) ||
                 !TestTrue(TEXT("Substitute A's selection result for B's paid use"),
-                    InvalidTypes.Add_GetRef(BType).ReplaceResult(PaidResult(true), ShooterResult(false), 1)) ||
+                    Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), PaidResult(true), ShooterResult(false), 1)) ||
                 (!bSkipShooter && !TestTrue(TEXT("Reassign B's observed paid result to B's shooting selection"),
-                    InvalidTypes.Add_GetRef(BType).ReplaceResult(PaidResult(true), UnseenResult(), 1) &&
-                    InvalidTypes.Last().ReplaceResult(ShooterResult(true), PaidResult(true), 2))) ||
+                    Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), PaidResult(true), UnseenResult(), 1) &&
+                    Inputs.ReplaceResult(InvalidTypes.Last(), ShooterResult(true), PaidResult(true), 2))) ||
                 !TestTrue(TEXT("Repeat B's paid result as B's selection"),
-                    InvalidTypes.Add_GetRef(BType).ReplaceResult(ShooterResult(true), PaidResult(true), 2))) { return false; }
+                    Inputs.ReplaceResult(InvalidTypes.Add_GetRef(BType), ShooterResult(true), PaidResult(true), 2)))
+                { return false; }
         }
         const auto FirstNormal = State.AttachedNormal;
         if (!TestTrue(TEXT("A's type is read-only after a spend and requires a fresh offer after a decline"),
@@ -5279,7 +5410,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         FDelivery AWarp, BWarp;
         const int32 BeforeNormal = State.AcceptedActionCount;
         if (!TestTrue(TEXT("Build separate Charge windows for the two viewers"),
-            AWarp.Load(false, EStage::WarpSurge) && BWarp.Load(true, EStage::WarpSurge)) ||
+            Inputs.Load(AWarp, false, EStage::WarpSurge) && Inputs.Load(BWarp, true, EStage::WarpSurge)) ||
             !TestTrue(TEXT("One Normal click retires the controls and blocks duplicates"),
                 Posts == ExpectedPosts && Client->SubmitAttachedNormal(Normal) && Posts == ExpectedPosts + 1 &&
                 Client->PendingCommand && Hidden() && State.bBusy && !Client->SubmitAttachedNormal(Normal) &&
@@ -5381,13 +5512,15 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         for (const TCHAR Digit : { 'a', 'b', '7', '8', 'c', 'd' })
         {
             if (!TestTrue(TEXT("Reseal a retired window in all Charge contexts"),
-                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(WarpWindow(true), TEXT("view-window-") + FString::ChrN(64, Digit), 3)))
+                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true),
+                    TEXT("view-window-") + FString::ChrN(64, Digit), 3)))
             { return false; }
         }
         for (const TCHAR Digit : { 'c', 'd', 'e', 'f' })
         {
             if (!TestTrue(TEXT("Reseal a retired record in both Charge targets"),
-                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(BRecord, TEXT("view-record-") + FString::ChrN(64, Digit), 2)))
+                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), BRecord,
+                    TEXT("view-record-") + FString::ChrN(64, Digit), 2)))
             { return false; }
         }
         // Both target options must repeat the same record, even when each ID alone would be fresh.
@@ -5406,8 +5539,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         {
             const auto BeforeHandoff = State.AttachedWarp;
             if (!TestTrue(TEXT("Handoff rejects shared and retired Charge windows and leaves B waiting"),
-                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(WarpWindow(true), WarpWindow(false), 3) &&
-                InvalidWindows.Add_GetRef(BWarp).ReplaceResult(BRecord, ARecord, 2) &&
+                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true), WarpWindow(false), 3) &&
+                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), BRecord, ARecord, 2) &&
                 Handoff(BWarp, InvalidWindows) && WarpView(true) && Refresh(BWarp) && WarpView(true) &&
                 !Client->SubmitAttachedNormal(Normal) && !Client->SubmitAttachedWarp(BeforeHandoff)) ||
                 !TestTrue(TEXT("Handback replaces A's decline"), Handoff(AWarp) && WarpView(false) &&
@@ -5462,8 +5595,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
 
         FDelivery ABinding, BBinding;
         const int32 BeforeWarp = State.AcceptedActionCount;
-        if (!TestTrue(TEXT("Separate Fight documents"), ABinding.Load(false, EStage::BindingShadow) &&
-            BBinding.Load(true, EStage::BindingShadow)) ||
+        if (!TestTrue(TEXT("Separate Fight documents"), Inputs.Load(ABinding, false, EStage::BindingShadow) &&
+            Inputs.Load(BBinding, true, EStage::BindingShadow)) ||
             !TestTrue(TEXT("One decline retires the button and blocks another action"),
                 Posts == ExpectedPosts && Client->SubmitAttachedWarp(Warp) && Posts == ExpectedPosts + 1 &&
                 State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
@@ -5571,15 +5704,15 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         // observed Charge or Shooting alias into B's first Fight projection.
         TArray<FDelivery> InvalidFight;
         if (!TestTrue(TEXT("B cannot inherit another game's opening snapshot"),
-            InvalidFight.Add_GetRef(BBinding).ReplaceResult(TEXT("game-test:primary-rules-unit-turn-start:round-01:player-a"),
+            Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), TEXT("game-test:primary-rules-unit-turn-start:round-01:player-a"),
                 TEXT("other-game:primary-rules-unit-turn-start:round-01:player-a"), 1))) { return false; }
         for (const bool bFromB : {false, true})
         {
             const auto Previous = bFromB ? PeerBeforeFight : Charge;
             const auto Reused = [&](const FString& Window, const FString& Record)
             {
-                return InvalidFight.Add_GetRef(BBinding).ReplaceResult(BindingWindow(true), Window, 2) &&
-                    InvalidFight.Add_GetRef(BBinding).ReplaceResult(BindingRecord(true), Record, 1);
+                return Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingWindow(true), Window, 2) &&
+                    Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingRecord(true), Record, 1);
             };
             if (!TestTrue(TEXT("Do not recycle either player's observed windows or catalog records"),
                 Reused(Previous->ShootingWindowId, TEXT("view-record-") + FString::ChrN(64, bFromB ? 'e' : 'f')) &&
@@ -5641,8 +5774,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
 
         FDelivery ACommand, BCommand;
         const int32 BeforeBinding = State.AcceptedActionCount;
-        if (!TestTrue(TEXT("Both Command documents"), ACommand.Load(false, EStage::DefenderCommand) &&
-            BCommand.Load(true, EStage::DefenderCommand)) ||
+        if (!TestTrue(TEXT("Both Command documents"), Inputs.Load(ACommand, false, EStage::DefenderCommand) &&
+            Inputs.Load(BCommand, true, EStage::DefenderCommand)) ||
             !TestTrue(TEXT("Only one free decline can leave B's Fight view"),
                 Posts == ExpectedPosts && Client->SubmitAttachedBinding(Binding) && Posts == ExpectedPosts + 1 &&
                 State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
@@ -5814,7 +5947,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 TArray<FDelivery> InvalidCommand;
                 if (Stage == EStage::DefenderCommand &&
                     !TestTrue(TEXT("Rehash both Command snapshots with a different terrain area for A"),
-                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(GuardAreas, OtherAreas, 2)))
+                        Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), GuardAreas, OtherAreas, 2)))
                 { return false; }
                 if (!bShowTypeToB && Stage == EStage::AfterAbilities)
                 {
@@ -5824,7 +5957,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     const auto SavedA = Client->AttachedViews.FindRef(TEXT("player-a"));
                     const auto SavedB = Client->AttachedViews.FindRef(TEXT("player-b"));
                     if (!TestTrue(TEXT("Start a handoff after A missed the second offer"),
-                        Missed.Load(false, EStage::BeforeShock) && SavedA && SavedA->Stage == EStage::DefenderCommand &&
+                        Inputs.Load(Missed, false, EStage::BeforeShock) && SavedA && SavedA->Stage == EStage::DefenderCommand &&
                         Hidden())) { return false; }
                     Client->HandleExistingReply(200, Missed.Meta, TEXT("session-test"));
                     if (!TestTrue(TEXT("The stale second offer cannot stand in for the third"),
@@ -5835,13 +5968,14 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 }
                 const auto InvalidWindow = [&](const FString& Alias)
                 {
-                    return InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandWindow(false, Stage), Alias, 2);
+                    return Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandWindow(false, Stage), Alias, 2);
                 };
                 for (const bool bFromB : {false, true})
                 {
                     if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
                         InvalidWindow(BindingWindow(bFromB)) &&
-                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), BindingRecord(bFromB), 1)))
+                        Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
+                            BindingRecord(bFromB), 1)))
                     { return false; }
                     if (Stage != EStage::DefenderCommand &&
                         !TestTrue(TEXT("The opening window cannot identify another offer"), InvalidWindow(CommandWindow(bFromB))))
@@ -5849,11 +5983,11 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 }
                 if (Stage != EStage::DefenderCommand &&
                     !TestTrue(TEXT("A new timing window must keep the original catalog entry"),
-                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false),
+                        Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
                             TEXT("view-record-") + FString::ChrN(64, '1'), 1))) { return false; }
                 if (!TestTrue(TEXT("A cannot borrow B's window or catalog record or answer B's offer"),
                     InvalidWindow(CommandWindow(true, Stage)) &&
-                    InvalidCommand.Add_GetRef(ACommand).ReplaceResult(CommandRecord(false), CommandRecord(true), 1) &&
+                    Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false), CommandRecord(true), 1) &&
                     FinishHandoff(ACommand, InvalidCommand) && CommandView(false, Stage) && !Client->SubmitAttachedDeath(BeforeHandoff) &&
                     Refresh(ACommand) && CommandView(false, Stage)) ||
                     !TestTrue(TEXT("Handback invalidates B's previous button without submitting"),
@@ -5906,7 +6040,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
 
             FDelivery ANext, BNext;
             const int32 BeforeDeath = State.AcceptedActionCount;
-            if (!TestTrue(TEXT("Both players have independent next deliveries"), ANext.Load(false, Next) && BNext.Load(true, Next)) ||
+            if (!TestTrue(TEXT("Both players have independent next deliveries"),
+                Inputs.Load(ANext, false, Next) && Inputs.Load(BNext, true, Next)) ||
                 !TestTrue(TEXT("One command retires the free button without submitting the next choice"),
                     Posts == ExpectedPosts && Client->SubmitAttachedDeath(Death) && Posts == ExpectedPosts + 1 &&
                     State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
@@ -6054,7 +6189,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             FDelivery AEnd, BEnd;
             const int32 BeforeSelect = State.AcceptedActionCount;
             if (!TestTrue(TEXT("One finite command selects B's issued unit and immediately clears all controls"),
-                AEnd.Load(false, EStage::DefenderAction) && BEnd.Load(true, EStage::DefenderAction) &&
+                Inputs.Load(AEnd, false, EStage::DefenderAction) && Inputs.Load(BEnd, true, EStage::DefenderAction) &&
                 Posts == ExpectedPosts && Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Posts == ExpectedPosts + 1 &&
                 State.bBusy && Hidden() && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh() &&
                 !Client->SubmitAttachedDefenderUnit(DefenderSelectionOffer) && Client->PendingCommand &&
@@ -6150,7 +6285,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             const auto BeforeHandoff = State.AttachedDefenderHold;
             if (!TestTrue(TEXT("A gets a fresh view of B's selection"),
                 Skipped.ReplaceInline(TEXT(R"("session_revision":216)"), TEXT(R"("session_revision":217)")) == 1 &&
-                AlteredTargets.ReplaceResult(GuardMarker,
+                Inputs.ReplaceResult(AlteredTargets, GuardMarker,
                     OtherMarker, 2) &&
                 Client->BeginPlayerHandoff() && Hidden())) { return false; }
             Client->HandleExistingReply(200, Skipped, TEXT("session-test"));
@@ -6215,8 +6350,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             const int32 BeforeHold = State.AcceptedActionCount;
             CommandIds.Add(DefenderId);
             if (!TestTrue(TEXT("Submit B's issued finite hold once with no movement path, target or proposal"),
-                !DefenderReaction.IsEmpty() && AStop.Load(false, FinalStage, First, DefenderReaction) &&
-                BStop.Load(true, FinalStage, First, DefenderReaction) && Posts == ExpectedPosts &&
+                !DefenderReaction.IsEmpty() && Inputs.Load(AStop, false, FinalStage, First, DefenderReaction) &&
+                Inputs.Load(BStop, true, FinalStage, First, DefenderReaction) && Posts == ExpectedPosts &&
                 Client->SubmitAttachedDefenderHold(Hold) && State.bBusy && Hidden() && !Client->CanRefresh() &&
                 !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDefenderHold(Hold) && Posts == ExpectedPosts + 1 &&
                 Client->PendingCommand && Client->PendingCommand->AttachedDefenderHold == Hold &&
@@ -6329,9 +6464,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             // player's saved timing history and the peer's aliases distinguish them.
             FDelivery ReusedWindow = AStop, BorrowedReaction = AStop, ChangedCatalog = AStop;
             if (!TestTrue(TEXT("Prepare internally consistent reactions with the wrong alias history"),
-                ReusedWindow.ReplaceResult(DefenderReactionWindow(false), TEXT("view-window-") + FString::ChrN(64, '7'), 8) &&
-                BorrowedReaction.ReplaceResult(DefenderReactionWindow(false), DefenderReactionWindow(true), 8) &&
-                ChangedCatalog.ReplaceResult(OverwatchRecord(false), TEXT("view-record-") + FString::ChrN(64, '1'), 3)))
+                Inputs.ReplaceResult(ReusedWindow, DefenderReactionWindow(false),
+                    TEXT("view-window-") + FString::ChrN(64, '7'), 8) &&
+                Inputs.ReplaceResult(BorrowedReaction, DefenderReactionWindow(false), DefenderReactionWindow(true), 8) &&
+                Inputs.ReplaceResult(ChangedCatalog, OverwatchRecord(false), TEXT("view-record-") + FString::ChrN(64, '1'), 3)))
             { return false; }
             for (const auto* Invalid : {&ReusedWindow, &BorrowedReaction, &ChangedCatalog})
             {
@@ -6428,7 +6564,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             const int32 BeforeDecline = State.AcceptedActionCount;
             CommandIds.Add(HoldId);
             if (!TestTrue(TEXT("One parameterized decline with A's request and no target or payment"),
-                AShooting.Load(false, ShootingStage, First) && BShooting.Load(true, ShootingStage, First) && Posts == ExpectedPosts &&
+                Inputs.Load(AShooting, false, ShootingStage, First) &&
+                Inputs.Load(BShooting, true, ShootingStage, First) && Posts == ExpectedPosts &&
                 Client->SubmitAttachedDefenderDecline(Decline) && State.bBusy && Hidden() && !Client->CanRefresh() &&
                 !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDefenderDecline(Decline) && Posts == ExpectedPosts + 1 &&
                 SentDecline() && !CommandIds.Contains(Client->PendingCommand->Id))) { return false; }
@@ -6543,7 +6680,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Client->AttachedViews.FindRef(TEXT("player-b")) == BWatch)) { return false; }
             FDelivery WrongShooter = BShooting;
             if (!TestTrue(TEXT("Reject a mismatched skip list before issuing B's End Shooting control"),
-                WrongShooter.ReplaceResult(TEXT(R"("skipped_unit_ids":["army-beta:defender"])"),
+                Inputs.ReplaceResult(WrongShooter, TEXT(R"("skipped_unit_ids":["army-beta:defender"])"),
                     TEXT(R"("skipped_unit_ids":["attached-unit:army-alpha:guard"])"), 1) &&
                 FinishHandoff(BShooting, {WrongShooter}) && DefenderShootingView(true))) { return false; }
             const auto FirstEnd = State.AttachedDefenderEnd;
@@ -6625,7 +6762,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     !Client->PendingCommand->AttachedDefenderDecline && SentOption(*BShot, TEXT("complete_shooting_phase"));
             };
             if (!TestTrue(TEXT("Submit B's finite End Shooting once without a target or a skip payload"),
-                ARoundTwo.Load(false, Stop, First) && BRoundTwo.Load(true, Stop, First) && Posts == ExpectedPosts &&
+                Inputs.Load(ARoundTwo, false, Stop, First) &&
+                Inputs.Load(BRoundTwo, true, Stop, First) && Posts == ExpectedPosts &&
                 Client->SubmitAttachedDefenderEnd(State.AttachedDefenderEnd) && State.bBusy && Hidden() && !Client->CanRefresh() &&
                 !Client->CanBeginPlayerHandoff() && !Client->SubmitAttachedDefenderEnd(End) && Posts == ExpectedPosts + 1 &&
                 SentEnd() && !CommandIds.Contains(Client->PendingCommand->Id))) { return false; }
@@ -6762,10 +6900,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 FDelivery ReusedOrder = ARoundTwo, CrossedOrder = ARoundTwo, ReusedWatch = ARoundTwo, ChangedTurn = ARoundTwo;
                 const FString AWindowId = OrderWindow(false, Stop);
                 if (!TestTrue(TEXT("Recompute all hashes for substituted windows and a changed objective witness"),
-                    ReusedOrder.ReplaceResult(AWindowId, OrderWindow(false, EStage::Order), 3) &&
-                    CrossedOrder.ReplaceResult(AWindowId, OrderWindow(true, Stop), 3) &&
-                    ReusedWatch.ReplaceResult(AWindowId, DefenderReactionWindow(false), 3) &&
-                    ChangedTurn.ReplaceResult(GuardMarker, OtherMarker, 3)) ||
+                    Inputs.ReplaceResult(ReusedOrder, AWindowId, OrderWindow(false, EStage::Order), 3) &&
+                    Inputs.ReplaceResult(CrossedOrder, AWindowId, OrderWindow(true, Stop), 3) &&
+                    Inputs.ReplaceResult(ReusedWatch, AWindowId, DefenderReactionWindow(false), 3) &&
+                    Inputs.ReplaceResult(ChangedTurn, GuardMarker, OtherMarker, 3)) ||
                     !TestTrue(TEXT("Reject stale and crossed windows and retire the handed order"),
                         FinishHandoff(ARoundTwo, {ReusedOrder, CrossedOrder, ReusedWatch, ChangedTurn}) && RoundTwoView(false) &&
                         !Client->SubmitAttachedOrder(HandedOrder, EEffect::Shadow) &&
@@ -6854,7 +6992,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                         Client->PendingCommand->AttachedFormId == (bChoosingForm ? ChosenId : FString());
                 };
                 if (!TestTrue(TEXT("Submit the exact finite option once with B's viewer and revision"),
-                    AResult.LoadRoundTwo(false, ToStage, First, Again) && BResult.LoadRoundTwo(true, ToStage, First, Again) &&
+                    Inputs.LoadRoundTwo(AResult, false, ToStage, First, Again) &&
+                    Inputs.LoadRoundTwo(BResult, true, ToStage, First, Again) &&
                     !Client->PendingCommand && Posts == ExpectedPosts && SubmitRoundChoice() && State.bBusy && Hidden() &&
                     !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() && !SubmitRoundChoice() &&
                     !Client->SubmitAttachedOrder(SecondOrder, bCommanderAgain ? EEffect::Shadow : EEffect::Commander) &&
@@ -6985,8 +7124,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                         Client->AttachedViews.FindRef(TEXT("player-a")) == Observing)) { return false; }
                     FDelivery AlteredTurn = AResult, AlteredPoints = AResult;
                     if (!TestTrue(TEXT("Change the points and the historical witnesses with valid hashes"),
-                        AlteredTurn.ReplaceResult(GuardMarker, OtherMarker, 3) &&
-                        AlteredPoints.ReplaceResult(bChoosingForm ? TEXT(R"("command_points":5)") :
+                        Inputs.ReplaceResult(AlteredTurn, GuardMarker, OtherMarker, 3) &&
+                        Inputs.ReplaceResult(AlteredPoints, bChoosingForm ? TEXT(R"("command_points":5)") :
                             bCommanderAgain ? TEXT(R"("command_points":4)") : TEXT(R"("command_points":3)"),
                             TEXT(R"("command_points":0)"), 1)) ||
                         !TestTrue(TEXT("A gets a private read-only result even after missing B's choices"),
