@@ -52,6 +52,8 @@ BINDING_CASES = {"--verify-commanderwreathedpassbinding": (True, WREATHED),
                  "--verify-shadowlordpassbinding": (False, LORD)}
 DEATH_CASES = {"--verify-commanderwreathedpassdeath": (True, WREATHED),
                "--verify-shadowlordpassdeath": (False, LORD)}
+DEFENDER_CASES = {"--verify-commanderwreatheddefenderunit": (True, WREATHED),
+                  "--verify-shadowlorddefenderunit": (False, LORD)}
 SYNTHETIC_DEATH = dict(stratagem_id="000009979004", name="DEATH DENIED", command_point_cost=1,
                        source_id="synthetic-death-denied", handler_id="generic:rule-ir")
 SYNTHETIC_PROVIDERS = dict(provider_binding_inventory=[dict(hook_id="synthetic")], provider_dispositions=[],
@@ -1168,6 +1170,44 @@ def death_frame(viewer, before, commander, form):
     meta["lifecycle_status"].update(pending_request_id=key, decision_type="select_movement_unit")
     view.update(current_battle_phase="movement")
     unit_selection(view, request)
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def defender_unit_frame(viewer, before, commander, form):
+    meta, data, delta = death_frame(viewer, before, commander, form)
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 4800 if viewer == A else 5000
+    result = dict(actor_id=B, decision_type="select_movement_unit", request_id=issued["request_id"],
+                  result_id=f"view-result-{ref:064x}", selected_option_id=ENEMY,
+                  payload=deepcopy(issued["options"][0]["payload"]))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    payload = dict(issued["payload"], unit_instance_id=ENEMY)
+    effect = dict(payload, request_id=issued["request_id"], result_id=result["result_id"],
+                  unit_location="battlefield", phase_body_status="unit_selected")
+    moves = [
+        ("advance", "Advance", "advance", "advance"),
+        ("advance:fly_take_to_skies", "Advance - Take To Skies", "advance", "fly_take_to_skies"),
+        ("normal_move", "Normal Move", "normal_move", "normal"),
+        ("normal_move:fly_take_to_skies", "Normal Move - Take To Skies", "normal_move", "fly_take_to_skies"),
+    ]
+    options = [dict(option_id=key, label=label, payload=dict(
+        unit_instance_id=ENEMY, movement_phase_action=kind, movement_mode=mode)) for key, label, kind, mode in moves]
+    options.append(dict(option_id="remain_stationary", label="Remain Stationary", payload=dict(
+        movement_phase_action="remain_stationary", unit_instance_id=ENEMY, model_movements=[], movement_inches=0, witness=None)))
+    key = f"view-request-{ref:064x}"
+    request = dict(actor_id=B, request_id=key, decision_type="select_movement_action", payload=payload, options=options)
+    sequence = [("decision_recorded", record), ("movement_unit_selected", effect), ("decision_requested", deepcopy(request))]
+    meta["lifecycle_status"].update(pending_request_id=key, decision_type="select_movement_action")
+    pending = view["pending_decision"] = finite_request(request, "finite_option_list", "selected_option", 1)
+    ui = pending["interaction"]
+    ui.update(selected_entity_ids=[ENEMY], display_hints=dict(confirm_label="Confirm Option", decline_label=None))
+    ui["submission_variants"][0]["display_label"] = "Confirm Option"
+    ui["constraints"].update(entity_kinds=[], placement_kinds=[], maximum_distance_in=None,
+                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
+                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
+    view["battlefield_view"]["interaction"].update(request_id=key, selected_or_acting_entity_ids=[ENEMY],
+                                                  legal_candidate_refs=[])
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -4101,6 +4141,158 @@ class Attached495(unittest.TestCase):
                             with (self.subTest(mode=mode, p=p, index=index, reason=reason),
                                   patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, reason)):
                                 probe.run([mode, str(self.path)])
+        self.post.assert_not_called()
+
+    def defender_unit(self, mode):
+        self.final = {p: defender_unit_frame(p, self.after[p], *DEFENDER_CASES[mode]) for p in (A, B)}
+        self.split = {p: warp_frame(p, self.after[p], *DEFENDER_CASES[mode])[0] for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def test_defender_unit_reads_both_histories_and_leaves_five_actions_unanswered(self):
+        self.binding_setup()
+        saved = self.path.read_bytes()
+        for mode, (commander, form) in DEFENDER_CASES.items():
+            args = self.defender_unit(mode)
+            self.assertEqual([len(self.final[p][2]["events"]) for p in (A, B)], [154, 152])
+            self.reads.clear()
+            start = self.output.tell()
+            probe.run(args)
+            base = f"/sessions/{SESSION}"
+            self.assertEqual(self.reads, [
+                (p, base + f"/events?cursor={check[p]['event_cursor']}&limit=500")
+                for check in ({p: self.after[p][0] for p in (A, B)}, self.split) for p in (A, B)] +
+                [(p, base + end) for p in (A, B) for end in ("", "/projection")])
+            output = self.output.getvalue()[start:]
+            for expected in ("Strategic Commander first" if commander else "Shadow Form first", CATALOG[form]["name"],
+                             "A at 2 CP", "B at 3 CP", "no score change", "twelve unchanged poses",
+                             "declining Death Denied three times for free", "selecting Be'lakor once",
+                             "leaving all five Movement actions unanswered"):
+                self.assertIn(expected, output)
+            for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
+                self.assertNotIn(private, output)
+            self.assertEqual(self.path.read_bytes(), saved)
+        self.post.assert_not_called()
+
+    def test_defender_unit_rejects_other_routes_repeated_selections_and_later_actions(self):
+        self.binding_setup()
+        for invalid in (PAID + "defenderunit", FREE + "defenderunit", "--verify-commanderpalldefenderunit"):
+            with self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertFalse(self.reads)
+        for mode in DEFENDER_CASES:
+            args = self.defender_unit(mode)
+            for other in (*DEFENDER_CASES, *DEATH_CASES, *UNIT_CASES):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+            for p in (A, B):
+                events = self.final[p][2]["events"]
+                with patch.dict(events[-2], event_type="decision_recorded"), self.assertRaisesRegex(SystemExit, "history"):
+                    probe.run(args)
+                for kind in ("decision_recorded", "movement_unit_selected", "movement_activation_completed"):
+                    changed = append_events(p, *deepcopy(self.final[p]), [(kind, {})], 5600)
+                    with patch.dict(self.final, {p: changed}), self.assertRaisesRegex(SystemExit, "unexpected placement"):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_unit_requires_the_issued_selection_and_linked_effect_in_each_history(self):
+        self.binding_setup()
+        for mode in DEFENDER_CASES:
+            args = self.defender_unit(mode)
+            for p in (A, B):
+                issued, record, selected, action = [e["payload"] for e in self.final[p][2]["events"][-4:]]
+                result = record["result"]
+                self.death_mutations(args, p, (
+                    (issued["options"][0]["payload"], "model_instance_ids", ["leader"]),
+                    (record, "extra", {}), (record["request"], "actor_id", A), (result, "actor_id", A),
+                    (result, "selected_option_id", probe.ATTACHED), (result, "request_id", action["request_id"]),
+                    (result["payload"], "component_unit_instance_ids", [HARP]), (result["payload"], "unit_location", "reserve"),
+                    (selected, "request_id", action["request_id"]), (selected, "result_id", f"view-result-{9999:064x}"),
+                    (selected, "unit_instance_id", probe.ATTACHED), (selected, "active_player_id", A),
+                    (selected, "phase_body_status", "activation_complete"), (selected, "unit_location", "reserve"),
+                    (selected, "source_rule_id", "foreign"), (selected, "battle_round", True)))
+        self.post.assert_not_called()
+
+    def test_defender_unit_rejects_consistent_changes_to_the_five_issued_actions(self):
+        self.binding_setup()
+        for mode in DEFENDER_CASES:
+            args = self.defender_unit(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                pending = data["projection"]["pending_decision"]
+                issued = delta["events"][-1]["payload"]
+                options = issued["options"]
+                limits = pending["interaction"]["constraints"]
+                # Change the event and the matching projection together, including the candidate IDs.
+                changes = [
+                    (issued, "options", options[::2]), (issued, "options", options[::-1]),
+                    (issued, "options", options[:2] + options[3:]), (issued, "options", options + [options[-1]]),
+                    (issued["payload"], "unit_instance_id", probe.ATTACHED), (issued["payload"], "phase", "command"),
+                    (issued["payload"], "active_player_id", A), (issued["payload"], "source_rule_id", "foreign"),
+                    (options[1], "label", "Advance"), (options[3], "option_id", "normal_move"),
+                    (options[0]["payload"], "movement_mode", "normal"), (options[2]["payload"], "movement_mode", "normal_move"),
+                    (options[1]["payload"], "movement_phase_action", "advance:fly_take_to_skies"),
+                    (options[3]["payload"], "movement_phase_action", "advance"),
+                    (options[1]["payload"], "movement_mode", "advance"), (options[3]["payload"], "movement_mode", "normal"),
+                    (options[4]["payload"], "witness", {}), (options[4]["payload"], "movement_inches", False),
+                    (options[4]["payload"], "model_movements", [{}])]
+                changes.extend((option["payload"], "unit_instance_id", HARP) for option in options)
+                for obj, key, value in changes:
+                    with self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}), patch.dict(pending, issued):
+                        ids = [o["option_id"] for o in issued["options"]]
+                        with patch.dict(limits, candidate_option_ids=ids):
+                            reseal(meta, data, delta)
+                            with self.assertRaisesRegex(SystemExit, "wrong Be'lakor Movement action"):
+                                probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_defender_unit_checks_the_unanswered_interaction_and_unchanged_battlefield(self):
+        self.binding_setup()
+        for mode in DEFENDER_CASES:
+            args = self.defender_unit(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                decision = view["pending_decision"]
+                ui = decision["interaction"]
+                board = view["battlefield_view"]["interaction"]
+                model = view["battlefield_view"]["authoritative"]["models_by_id"]["defender"]
+                self.death_mutations(args, p, (
+                    (meta["lifecycle_status"], "actor_id", A), (decision, "actor_id", A),
+                    (decision, "is_parameterized", True), (decision, "options", decision["options"][:-1]),
+                    (view, "pending_proposal", {}), (ui, "selected_entity_ids", [probe.ATTACHED]),
+                    (ui, "interaction_kind", "entity_selection"), (ui, "required_inputs", ["selected_entities"]),
+                    (ui["constraints"], "candidate_option_ids", ["remain_stationary"]),
+                    (ui["constraints"], "maximum_selections", 2), (ui["submission_variants"][0], "display_label", "Move"),
+                    (board, "selected_or_acting_entity_ids", []), (board, "legal_candidate_refs", [{}]),
+                    (board, "measurement_overlays", [{}]), (board, "path_overlays", [{}]),
+                    (board, "request_id", delta["events"][-4]["payload"]["request_id"]),
+                    (view, "current_battle_phase", "command"), (view, "public_stratagem_use_records", [{}]),
+                    (model["pose"], "facing_degrees", 45), (view["model_display_by_id"]["defender"], "wounds_remaining", 19),
+                    (view["public_victory_point_ledgers"][1], "victory_points", 1)))
+        self.post.assert_not_called()
+
+    def test_defender_unit_rejects_reused_record_result_and_request_aliases(self):
+        self.binding_setup()
+        for mode in DEFENDER_CASES:
+            args = self.defender_unit(mode)
+            for p, other in ((A, B), (B, A)):
+                current = self.final[p][2]["events"]
+                peer = self.final[other][2]["events"]
+                prior = next(e["payload"] for e in current if e["event_type"] == "decision_recorded"
+                             and e["payload"]["request"]["decision_type"] == "select_movement_unit")
+                record, shared = current[-3]["payload"], peer[-3]["payload"]
+                for old, local, foreign in (
+                    (record["record_id"], prior["record_id"], shared["record_id"]),
+                    (record["result"]["result_id"], prior["result"]["result_id"], shared["result"]["result_id"]),
+                    (current[-1]["payload"]["request_id"], prior["request"]["request_id"], peer[-1]["payload"]["request_id"])):
+                    for value, reason in ((local, "reused player alias"), (foreign, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):
