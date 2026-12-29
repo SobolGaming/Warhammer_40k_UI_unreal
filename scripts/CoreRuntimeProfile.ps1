@@ -57,7 +57,7 @@ function Get-CoreDevelopmentHostProfile {
 }
 
 function Assert-CoreRuntimeProvenance {
-    param([Collections.IDictionary]$Record, $Profile)
+    param([Collections.IDictionary]$Record, $Profile, [string]$BasePython)
     # PowerShell string comparisons can ignore embedded NULs and other characters.
     $exact = [StringComparer]::Ordinal
     if ($Record['status'] -isnot [string] -or !$exact.Equals($Record['status'], 'INSTALLED_RUNTIME_PASS') -or
@@ -66,7 +66,7 @@ function Assert-CoreRuntimeProvenance {
         throw 'Prepared Core runtime provenance differs.'
     }
     # Check the original JSON types before PowerShell can unwrap single-element arrays.
-    foreach ($field in 'contractVersion','runtimeRoot','sourceRoot','pythonSha256','basePythonSha256') {
+    foreach ($field in 'contractVersion','runtimeRoot','sourceRoot','basePython','pythonSha256','basePythonSha256') {
         if ($Record[$field] -isnot [string]) { throw 'Prepared Core version or provenance type differs.' }
     }
     foreach ($field in 'schemaVersion','runtimeResourceCount') {
@@ -77,6 +77,7 @@ function Assert-CoreRuntimeProvenance {
     # The installation records the prepared source, even when launching from another clean checkout of the same commit.
     $paths = if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { $exact }
     if ($Record['schemaVersion'] -ne 1 -or !$exact.Equals($Record['contractVersion'], $Profile.version) -or
+        ![IO.Path]::IsPathFullyQualified($BasePython) -or !$paths.Equals($Record['basePython'], $BasePython) -or
         !$paths.Equals($Record['sourceRoot'], $Profile.sourceRoot) -or $Record['referenceUnchanged'] -isnot [bool] -or
         $Record['pythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z' -or $Record['basePythonSha256'] -cnotmatch '\A[A-F0-9]{64}\z') {
         throw 'Prepared Core version or provenance type differs.'
@@ -88,7 +89,7 @@ function Assert-CoreRuntimeProvenance {
 }
 
 function ConvertFrom-CoreRuntimeProvenance {
-    param([string]$Json, $Profile)
+    param([string]$Json, $Profile, [string]$BasePython)
     # ConvertFrom-Json collapses duplicate keys. Check the decoded field names first.
     $document = [System.Text.Json.JsonDocument]::Parse($Json)
     try {
@@ -104,6 +105,6 @@ function ConvertFrom-CoreRuntimeProvenance {
     }
     $record = ConvertFrom-Json -InputObject $Json -AsHashtable -Depth 100 -NoEnumerate -ErrorAction Stop
     if ($record -isnot [Collections.IDictionary]) { throw 'Expected a Core provenance object.' }
-    Assert-CoreRuntimeProvenance $record $Profile
+    Assert-CoreRuntimeProvenance $record $Profile $BasePython
     return $record
 }

@@ -256,14 +256,14 @@ try {
     $runtime = $runtimeProfile.runtimeRoot
     Assert-PlainPath $runtime
     $python = Join-Path $runtime 'Scripts/python.exe'
-    $json = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw
-    $provenance = ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile
-    $expectedPythonHash = $provenance.pythonSha256
-    if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $config = [IO.File]::ReadAllText((Join-Path $runtime 'pyvenv.cfg'))
     $baseHome = [regex]::Match($config, '(?m)^home = (.+)\r?$')
     if (!$baseHome.Success) { throw 'Prepared runtime base interpreter is not recorded.' }
     $basePython = Join-Path ($baseHome.Groups[1].Value.Trim()) 'python.exe'
+    $json = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw
+    $provenance = ConvertFrom-CoreRuntimeProvenance $json $runtimeProfile $basePython
+    $expectedPythonHash = $provenance.pythonSha256
+    if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $expectedBaseHash = $provenance.basePythonSha256
     if ((Get-FileHash -LiteralPath $basePython -Algorithm SHA256).Hash -cne $expectedBaseHash) { throw 'Prepared runtime base interpreter changed.' }
     # Availability probe only; Core #589 still limits late Windows co-bind exclusivity.

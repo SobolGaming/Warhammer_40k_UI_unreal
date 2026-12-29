@@ -72,7 +72,7 @@ Expect `INSTALLED_RUNTIME_PASS`. Verify the receipt in `.local/core-49.6.0/.deve
 
 ## Automated controls and host checks
 
-From the repository root run each of the following. Inspect every PASS result. The Python launcher checks use the system Python on Windows. Linux remains untested.
+From the repository root run each of the following. Inspect every PASS result. The Python launcher checks use the system Python on Windows. The remaining controls use prepared Python 3.14 environments with JSON Schema and the exact roster dependency. Linux remains untested.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -87,8 +87,11 @@ foreach ($test in 'CoreRuntimeProfiles','StartClient','CoreStartupControls','Cor
 $history = Join-Path (Get-Location).Path ('.local/development/core496-history-' + [guid]::NewGuid().ToString('N') + '.json')
 python -I -B tests/migration/run_history_tests.py --expected 2024 --expected-sha256 aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6 --report $history
 if ($LASTEXITCODE) { throw 'Fixture controls failed.' }
-foreach ($suite in 'test_start_client.py','test_linux_client_package.py','test_e01_boundary.py','test_build_warlord_preset494.py') {
-    python -B -m unittest discover -s tests/migration -p $suite
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($suite in 'test_linux_client_package.py','test_e01_boundary.py','test_build_warlord_preset494.py') {
+    $envVersion = if ($suite -eq 'test_build_warlord_preset494.py') { '49.4.0' } else { '49.3.0' }
+    & "./.local/core-$envVersion/Scripts/python.exe" -I -B "tests/migration/$suite"
     if ($LASTEXITCODE) { throw "Python checks failed in $suite" }
 }
 ```

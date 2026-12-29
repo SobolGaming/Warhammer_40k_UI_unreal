@@ -20,6 +20,10 @@ Use `-Standalone496` only for pre-adoption host verification. Never combine it w
 - [ ] Preserve every player, package and observer selection and keep 49.3.0 as default. Reject 49.6.0 for client startup and delayed observation. Refuse mixed versions and malformed provenance.
 - [ ] Document changed session inputs, restrictions on Fixed mission choices, the new parameterized submission and the effects of other changes on supported workflows.
 
+### Integrated review
+
+Review of `09712cdd` identified an installation record that could specify a different base interpreter while preserving its hash. Managed startup now compares the recorded base interpreter path with the one derived from the environment configuration before verifying the hash. Regression tests cover missing, non-string, differing and embedded-null paths. The first E01 boundary invocation used the system interpreter without JSON Schema. The isolated Python 3.14 run passed all 87 cases. The guide now selects the prepared interpreter explicitly. Repeat the checks on the corrected revision.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 10.** The tenth slot and a new runtime require all seven on 49.5.0. Exercise the 49.6.0 host in isolation. Do not use the new runtime for gameplay in this milestone. The next scheduled full run is slot 15.
