@@ -143,6 +143,8 @@ struct FLiveCoreSetup496
     int64 Revision = -1;
     int32 Selections = INDEX_NONE;
     FString ChoiceA, ChoiceB;
+    // Only public model and unit identities, independent of viewer request aliases.
+    TArray<FString> Members;
     // A knows the private set. B learns it only at the public deployment request.
     bool bKnowsReserves = false;
     bool bDeep = false;
@@ -21278,6 +21280,13 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         (!bChoosing && !bDeclaring && (!State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty()))) { return false; }
     if (bChoosing && (State.Options.Num() != 4 ||
         State.Options.ContainsByPredicate([](const auto& Row) { return !Supported(Row.Id); }))) { return false; }
+    for (const auto& Pair : Models->Values)
+    {
+        FString Unit;
+        if (!String(Pair.Value->AsObject(), TEXT("unit_instance_id"), Unit)) { return false; }
+        Current->Members.Add(Unit + TEXT("/") + Pair.Key);
+    }
+    Current->Members.Sort();
     Current->Digest = OfferDigest(View);
     State.Setup496 = Current;
     return true;
@@ -21293,6 +21302,14 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
+    if (!Earlier.Members.IsEmpty())
+    {
+        if (Next.Members.Num() != Earlier.Members.Num()) { return false; }
+        for (int32 Index = 0; Index < Earlier.Members.Num(); ++Index)
+        {
+            if (!Exact(Next.Members[Index], Earlier.Members[Index])) { return false; }
+        }
+    }
     // At reveal Core must agree with each previously verified private choice.
     // Never compare another player's unexposed choice or visible-event count.
     if ((!Next.ChoiceA.IsEmpty() && !Earlier.ChoiceA.IsEmpty() && !Exact(Next.ChoiceA, Earlier.ChoiceA)) ||
@@ -21321,6 +21338,33 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         (Earlier.Selections == INDEX_NONE || Next.Selections == Earlier.Selections) &&
         Exact(Next.Request, Earlier.Request) && Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash) &&
         (Earlier.Digest.IsEmpty() || Exact(Next.Digest, Earlier.Digest));
+}
+
+// A projection may advance between reads. Count the possible setup stages
+// instead of guessing how many viewer-visible events each command emits.
+static int32 Stage(const FLiveCoreSetup496& View)
+{
+    if (View.bDeployment) { return 4; }
+    return (View.bDeep || View.bVehicle) ? 3 : View.Selections;
+}
+
+static bool PairedRead(const FLiveCoreSetup496& Fresh, const FLiveCoreSetup496& Metadata,
+    const TSharedPtr<const FLiveCoreSetup496>& Prior)
+{
+    if (!Follows(Fresh, Metadata)) { return false; }
+    if (Prior && Metadata.Revision == Prior->Revision) { return Follows(*Prior, Metadata); }
+    if (Metadata.Revision == Fresh.Revision) { return true; }
+    if (Prior && (Metadata.Revision < Prior->Revision || !DistinctCheckpoint(Metadata, *Prior))) { return false; }
+
+    // A strict intermediate read must fit between the two known views.
+    // Hidden B metadata can describe either waiting stage. A reserve metadata
+    // record does not distinguish an empty reserve set from one selected unit.
+    const int32 Before = Prior ? Stage(*Prior) : INDEX_NONE;
+    const int32 After = Stage(Fresh);
+    const auto Between = [Before, After](int32 Step) { return Before < Step && Step < After; };
+    if (Metadata.Selections == INDEX_NONE) { return Between(0) || Between(2); }
+    return Between(Stage(Metadata)) || (Metadata.Selections == 2 && !Metadata.bDeployment &&
+        (Fresh.bDeep || Fresh.bVehicle) && Between(3));
 }
 }
 
@@ -28226,6 +28270,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
         AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request);
         auto Accepted = MakeShared<FLiveCoreSetup496>(*Outcome.Setup496);
+        Accepted->Members = Prior->Members;
         if (!Retained.ReserveOption.IsEmpty())
         {
             Accepted->ChoiceA = Prior->ChoiceA;
@@ -28333,7 +28378,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
         const auto& Fresh = Candidate.Setup496;
-        bVerified = Fresh && (!PendingSetup || LiveCoreProtocol::Setup496::Follows(*Fresh, *PendingSetup));
+        bVerified = Fresh && (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
+            *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
         {
             if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||

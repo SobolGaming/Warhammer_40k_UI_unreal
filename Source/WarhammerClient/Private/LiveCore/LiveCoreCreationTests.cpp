@@ -1741,6 +1741,35 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Opens(Replacement, false))) { return false; }
     const FString Initial = Setup(Control, A2);
     const FString Metadata = Delivery(Control, A2);
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, A2.Viewer());
+        if (!Access::Respond(Client.Get(), 200, Metadata) || !Access::Respond(Client.Get(), 200, Initial) ||
+            !TestTrue(TEXT("Initial reserve view for refresh"), State.ReserveOffer.IsValid())) { return false; }
+        const auto Original = State.OpeningButtonOffer();
+        const FSetupSnapshot Second{false, 2, 17, Step::AfterDeep};
+        const FSetupSnapshot Third{false, 2, 18, Step::AfterDeep};
+        const auto Refresh = [&](const FString& Header, const FString& View)
+        {
+            Client->Refresh();
+            return Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, View);
+        };
+        const auto ThirdOffer = Setup(Control, Third).Replace(Third.Alias(), DeployRequest)
+            .Replace(*Third.Digest(), *FString::ChrN(64, TEXT('e')));
+        if (!TestTrue(TEXT("A third private request cannot fit between the initial offer and one declared unit"),
+            Refresh(Delivery(Control, Second), ThirdOffer) && NoActions(State) && !State.Error.IsEmpty())) { return false; }
+        Client->SubmitOption(DeepId, Original);
+        const auto Remaining = Setup(Control, Second);
+        if (!TestTrue(TEXT("Changed metadata at the verified revision cannot be skipped on advancement"),
+            Refresh(Metadata.Replace(A2.Alias(), DeployRequest), Remaining) && NoActions(State) && !State.Error.IsEmpty()) ||
+            !TestTrue(TEXT("The real second request can still arrive between reads without a POST"),
+                Refresh(Metadata, Remaining) && State.ReserveOffer && State.Error.IsEmpty() &&
+                State.RequestId == Second.Alias() && !State.HasAvailableOption(DeepId) &&
+                !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
+    }
     for (const auto& Route : Routes)
     {
         const FString Label = FString(Route.First) + TEXT(" / ") + (Route.Second ? Route.Second : TEXT("done"));
@@ -1840,7 +1869,23 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     !Army.Attachments.IsEmpty() || !Army.StartingCargo.IsEmpty(); }) &&
                 NoActions(State) && !State.OpeningButtonOffer();
         };
-        if (!TestTrue(Label + TEXT(" reveals both armies and leaves deployment unanswered for both viewers"),
+        if (!Route.Second)
+        {
+            const FSetupSnapshot Other{true, 2, 16, Route.Public};
+            const auto Swapped = Setup(Control, Other).Replace(
+                TEXT("army-beta:scout-redeploy-unit:1"), TEXT("army-beta:scout-redeploy-unit:6"));
+            if (!TestTrue(TEXT("Begin private handoff to check public membership"), AtStop() && Client->BeginPlayerHandoff()))
+            { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("Matching counts cannot replace a model in B's public deployment"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, Other)) && Access::Respond(Client.Get(), 200, Swapped) &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("Retry restores the exact deployment members without a POST"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, Other)) &&
+                Access::Respond(Client.Get(), 200, Setup(Control, Other)) && AtStop())) { return false; }
+        }
+        else if (!TestTrue(Label + TEXT(" reveals both armies and leaves deployment unanswered for both viewers"),
             AtStop() && Handoff({true, 2, 16, Route.Public}) && AtStop())) { return false; }
         const int32 Reads = Attempts.Num();
         Client->SubmitOption(DeployId);

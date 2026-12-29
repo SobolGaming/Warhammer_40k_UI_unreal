@@ -35,6 +35,8 @@ Codex runs the [Windows x64 procedure](../development/p2-reserves-496.md) on the
 
 On Windows x64, `4636e0c3` built and passed all three live 49.6.0 integrations with clean shutdown. Five of six focused tests passed. The new synthetic ReserveRoutes496 test failed at immediate completion. The fixture used integer coordinates for the issued zone while the pinned mission preserved decimal tokens. The next candidate aligns that fixture and adds regression tests for conflicting board geometry and a replaced public deployment request. The guide now checks 568 registrations and specifies the new player command totals.
 
+On `8009df08` all six focused checks passed, including the corrected synthetic routes. All three live reserve games, delayed setup, both transport controls and 605 launcher and related checks passed. Review identified two missing guards. Bind the public unit and model membership across players and require each metadata read to fit between the last verified stage and the new projection.
+
 ### Next scope after P2-R496
 
 Handle B’s deployment selection and the transition to its placement request in a separate PR. Require its own validation before enabling placement. Keep in-game Tactical privacy and delayed battle and final observation as distinct outstanding work.
