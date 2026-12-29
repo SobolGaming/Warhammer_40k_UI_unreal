@@ -10,6 +10,14 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (13
 
 The six stationary Editor routes retain A’s selection through refresh and handoff. In [V1](#open-the-two-test-games), reopen the unanswered Scout action in the same game to check what A can do without the selection history. Record this result with V1.
 
+### Coverage comparison for PR #267
+
+Use the clean integrated source commit for this guide on `codex/p4-pair-order-495`, based on `e29292f3dc22c7775507da61509e6f4a7d6c04bb`, and Core 49.5.0 at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Record the resolved commit in the PR before execution. This is observation 5 of 5 in the [testing trial](../plans/test-update.md). Slot 8 changes selection recovery after reopening, so it requires a full run. Compare actual and proposed coverage on that run. Record failures, retries, elapsed time and overlapping work. The next periodic full check is slot 10.
+
+- Require 2,024 ordered histories. Keep all 2,019 prior cases and five additions for paired Movement. Use `--expected-sha256 aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6` with the history command below and preserve a new report with `--report`.
+- Require 301 offline checks. Compare Editor discovery to the previous 560 Unit and Camera names plus `Warhammer.LiveCore.Unit.Profile.FixedPairOrder495` and `Warhammer.LiveCore.Unit.Profile.FixedPairOrderGuards495`. The 562 sorted case-sensitive names joined with LF and no trailing LF must produce SHA-256 `aeb5580272de5635d76b382cb365eebd0f917e43aaf6d0b2d3d6ba2c6d43b147`. Record execution order separately.
+- Include all 13 live games, 16 packaged tests and both desktop checks. Confirm each stationary order with the right deployment and verify handoff, reopening and B’s pending reaction. Keep the five separate [panel checks](defender-panel-pilot.md#reproduce-on-windows-x64) outside the 2,916 automated total. Defer none.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
