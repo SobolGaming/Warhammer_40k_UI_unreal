@@ -6425,16 +6425,16 @@ struct FFightStartControl
         return true;
     }
 
-    bool Read()
+    bool Read(LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
     {
         FString Error;
         return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Root->GetStringField(TEXT("session_id")),
-            State, Error, Actor, TEXT("game-1"));
+            State, Error, Actor, TEXT("game-1"), nullptr, nullptr, Profile);
     }
 
-    bool Finite()
+    bool Finite(LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
     {
-        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        return Read(Profile) && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
             State.RequestId.Equals(TEXT("Fight-R"), ESearchCase::CaseSensitive) && State.Options.Num() == 2 &&
             State.Options[0].bAvailable && State.Options[0].Id.Equals(TEXT("Offer-P"), ESearchCase::CaseSensitive) &&
             State.Options[1].bAvailable && State.Options[1].Id.Equals(TEXT("Offer-T"), ESearchCase::CaseSensitive);
@@ -7127,8 +7127,12 @@ bool FLiveCoreFightStartFallbackTest::RunTest(const FString& Parameters)
     Block(TEXT("Decline claims use"), Pass, TEXT("use_ability"), MakeShared<FJsonValueBoolean>(true));
     Block(TEXT("Binding ID case"), Binding, TEXT("option_id"), Str(TEXT("offer-T")));
     Block(TEXT("Binding target case"), Binding, TEXT("target_unit_instance_id"), Str(TEXT("alpha")));
-    Block(TEXT("Multiple targets"), Payload, TEXT("available_target_unit_instance_ids"),
-        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("Alpha")), Str(TEXT("Bravo"))}));
+    const auto SavedTargets = Payload->TryGetField(TEXT("available_target_unit_instance_ids"));
+    Payload->SetArrayField(TEXT("available_target_unit_instance_ids"), {Str(TEXT("Alpha")), Str(TEXT("Bravo"))});
+    TestTrue(TEXT("Historical 49.3 targets stay generic"), C.Finite(LiveCoreProtocol::ECoreProfile::Core493) && !C.State.FightStart.IsSet());
+    TestTrue(TEXT("Default blocks an incomplete Fight pair"), C.Read() && C.State.Options.IsEmpty() &&
+        !C.State.FightStart.IsSet() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedFightTargets);
+    Payload->SetField(TEXT("available_target_unit_instance_ids"), SavedTargets);
     Block(TEXT("Wrong selection clause"), Record, TEXT("selection_clause_id"), Str(TEXT("other")));
     Block(TEXT("Wrong effect clause"), Record, TEXT("effect_clause_id"), Str(TEXT("other")));
     Block(TEXT("Wrong effect owner"), Record, TEXT("owner_player_id"), Str(TEXT("player-a")));
@@ -7214,10 +7218,14 @@ bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
     using Presentation = ELiveCoreDecisionPresentation;
     FLiveCoreState State;
     FString Error;
-    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
-    auto Finite = [&]()
+    auto Read = [&](LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
     {
-        return Read() && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    auto Finite = [&](LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
+    {
+        return Read(Profile) && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
             State.Options[0].Id.Equals(TEXT("charge-targets:0000"), ESearchCase::CaseSensitive) && State.Options[0].bAvailable &&
             State.Options[1].Id.Equals(TEXT("decline_charge_targets"), ESearchCase::CaseSensitive) && State.Options[1].bAvailable;
     };
@@ -7307,7 +7315,10 @@ bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
     OtherDistances->SetNumberField(TEXT("carrier"), 6.5);
     Block(TEXT("Distance changed since roll"), Payload, TEXT("reachable_target_distances_inches"), MakeShared<FJsonValueObject>(OtherDistances));
     Distances->SetNumberField(TEXT("Second"), 5);
-    TestTrue(TEXT("Multiple reachable enemies stay generic"), Finite() && !State.ChargeTarget.IsSet());
+    TestTrue(TEXT("Historical 49.3 multiple reachable enemies stay generic"),
+        Finite(LiveCoreProtocol::ECoreProfile::Core493) && !State.ChargeTarget.IsSet());
+    TestTrue(TEXT("Default blocks an incomplete charge pair"), Read() && State.Options.IsEmpty() &&
+        !State.ChargeTarget.IsSet() && State.DecisionPresentation == Presentation::UnsupportedChargeTargets);
     Distances->RemoveField(TEXT("Second"));
     TSharedPtr<FJsonObject> Stale;
     E01::FReadError ParseError;
@@ -8469,10 +8480,14 @@ bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
     State.SessionId = Session;
     State.bHasSession = true;
     FString Error;
-    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
-    auto Finite = [&]()
+    auto Read = [&](LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
     {
-        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 2 &&
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    auto Finite = [&](LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::DefaultCoreProfile)
+    {
+        return Read(Profile) && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 2 &&
             State.Options[0].Id == TEXT("Alpha") && State.Options[0].Label == TEXT("Charging unit") && State.Options[0].bAvailable &&
             State.Options[1].Id == TEXT("complete_charge_phase") && State.Options[1].bAvailable && !State.Options[1].OfferedUnit;
     };
@@ -8500,7 +8515,14 @@ bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Different phase"), View, TEXT("current_battle_phase"), Str(TEXT("shooting")));
     Block(TEXT("Different game"), Payload, TEXT("game_id"), Str(TEXT("game-2")));
     Block(TEXT("Wrong option identity"), Payload, TEXT("unit_instance_id"), Str(TEXT("alpha")));
-    Block(TEXT("Wrong completion"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("phase_body_status"), Str(TEXT("shooting_phase_complete")));
+    const auto WrongPhase = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto OriginalStatus = WrongPhase->TryGetField(TEXT("phase_body_status"));
+    WrongPhase->SetStringField(TEXT("phase_body_status"), TEXT("shooting_phase_complete"));
+    TestTrue(TEXT("Historical 49.3 wrong completion has no focus"),
+        Finite(LiveCoreProtocol::ECoreProfile::Core493) && !State.Options[0].OfferedUnit);
+    TestTrue(TEXT("Default blocks misplaced Shooting completion"), Read() && State.Options.IsEmpty() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable);
+    WrongPhase->SetField(TEXT("phase_body_status"), OriginalStatus);
     Block(TEXT("Wrong eligible unit"), Eligibility, TEXT("unit_instance_id"), Str(TEXT("Bravo")));
     Block(TEXT("Completion ids require exact case"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("skipped_unit_ids"),
         MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("alpha"))}));

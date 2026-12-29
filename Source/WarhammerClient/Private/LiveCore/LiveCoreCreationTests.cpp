@@ -7,7 +7,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiveCore/LiveCoreRuntimeData.h"
 #include "LiveCore/LiveCoreTestJson.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "Misc/AutomationTest.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
@@ -1242,6 +1244,25 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         ESetupView::Initial, ECoreProfile::Core496);
     const auto Replace = [&Body](const TCHAR* From, const TCHAR* To)
     { Body.ReplaceInline(From, To, ESearchCase::CaseSensitive); };
+    // Reuse only the immutable public mission from the staged example across synthetic viewer cases.
+    static const FString Mission = []()
+    {
+        FString Text, Result;
+        TSharedPtr<FJsonObject> Root;
+        Wire::FReadError Error;
+        if (!FFileHelper::LoadFileToString(Text, *LiveCoreRuntimeData::SessionCreatePath496()) ||
+            !Wire::ParseObject(Text, Root, Error)) { return FString(); }
+        const TSharedPtr<FJsonObject>* Config = nullptr;
+        const TSharedPtr<FJsonObject>* PublicMission = nullptr;
+        if (!Root->TryGetObjectField(TEXT("config"), Config) || !Config || !Config->IsValid() ||
+            !(*Config)->TryGetObjectField(TEXT("mission_setup"), PublicMission) || !PublicMission || !PublicMission->IsValid())
+        { return FString(); }
+        const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Result);
+        return FJsonSerializer::Serialize(PublicMission->ToSharedRef(), Writer) ? Result : FString();
+    }();
+    if (Mission.IsEmpty()) { return {}; }
+    Replace(TEXT(R"("max_x_inches":60,"min_y_inches":0,"max_y_inches":44)"),
+        TEXT(R"("max_x_inches":44,"min_y_inches":0,"max_y_inches":60,"min_z_inches":0)"));
     Replace(Hash, *View.Digest());
     Replace(TEXT(R"("interaction":{"request_id":)"), TEXT(R"("interaction":{"selected_or_acting_entity_ids":[],
         "legal_candidate_refs":[],"measurement_overlays":[],"path_overlays":[],"request_id":)"));
@@ -1273,8 +1294,8 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         }
     }
     Replace(TEXT(R"("public_secondary_mission_choices":)"), *FString::Printf(TEXT(R"(
-        "public_army_rosters":[%s,%s],"public_secondary_mission_card_states":[%s],"public_secondary_mission_choices":)"),
-        *Roster(false, !View.bB), *Roster(true, View.bB), *FString::Join(Cards, TEXT(","))));
+        "mission_setup":%s,"public_army_rosters":[%s,%s],"public_secondary_mission_card_states":[%s],"public_secondary_mission_choices":)"),
+        *Mission, *Roster(false, !View.bB), *Roster(true, View.bB), *FString::Join(Cards, TEXT(","))));
     return Body;
 }
 }
@@ -1465,17 +1486,23 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
         const auto Body = Setup(Control, Other, true);
         if (Other.bB)
         {
+            const auto Replacement = Metadata.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-18T20:00:00.000001Z"));
+            if (!TestTrue(TEXT("Reused session ID cannot expose B's view or authorize a command"),
+                Replacement != Metadata && Access::Respond(Client.Get(), 200, Replacement) &&
+                Attempts.Num() == 3 && !Attempts.Last().bMutation && DisplayClearedForHandoff(State) &&
+                NoActions(State) && !State.Error.IsEmpty() && Access::CredentialsCleared(Client.Get()))) { return false; }
+            Client->ContinuePlayerHandoff();
             // Even a consistent metadata/projection pair must not reuse the other player's accepted request.
             if (!TestTrue(TEXT("A's retired alias cannot enter B's view, and Ready remains available"),
                 Access::Respond(Client.Get(), 200, Metadata.Replace(BRequest, ARequest)) &&
                 Access::Respond(Client.Get(), 200, Body.Replace(BRequest, ARequest)) &&
-                Attempts.Num() == 4 && DisplayClearedForHandoff(State) && NoActions(State) &&
+                Attempts.Num() == 5 && DisplayClearedForHandoff(State) && NoActions(State) &&
                 !State.Error.IsEmpty() && Access::CredentialsCleared(Client.Get()))) { return false; }
             Client->ContinuePlayerHandoff();
         }
         if (!TestTrue(Label + TEXT(" switches to the other player's authenticated reads"),
             Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Body) &&
-            Attempts.Num() == (Other.bB ? 6 : 4) &&
+            Attempts.Num() == (Other.bB ? 7 : 4) &&
             State.Error.IsEmpty() && State.ViewerPlayerId == Other.Viewer() && State.SessionRevision == Other.Revision &&
             (Other.bB ? State.SecondaryOffer && State.MissionSummary.IsEmpty() && !State.OpeningChoices :
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsPending &&
@@ -1543,6 +1570,7 @@ bool FLiveCoreOpeningMetadata496Test::RunTest(const FString&)
             !Client->GetState().bHasSession && !Client->GetState().Error.IsEmpty() && NoActions(Client->GetState()) &&
             Access::CredentialsCleared(Client.Get()));
     };
+    BadOpen(TEXT("B refuses invalid creation time"), Active.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("invalid")));
     BadOpen(TEXT("B refuses a different ruleset"), Active.Replace(Descriptor, Rules));
     BadOpen(TEXT("B refuses a different source"), Active.Replace(TEXT("d919008f"), TEXT("0919008f")));
     BadOpen(TEXT("B refuses a different catalog"), OtherCatalog(Active));
@@ -1582,6 +1610,7 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
         { Reject(Name, Body.Replace(From, To, ESearchCase::CaseSensitive)); };
         if (View.Choices == 2)
         {
+            Change(TEXT("A requires the same primary mission at reveal"), TEXT("primary-immovable-object"), TEXT("primary-delaying-action"));
             Change(TEXT("A cannot reopen a later reserve step"), TEXT("declare_battle_formations"), TEXT("deploy_armies"));
             Change(TEXT("A requires the reserve request to belong to A"), TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
             Change(TEXT("A cannot receive a stale private alias at reveal"), FormationsRequest, NextRequest);
@@ -1595,6 +1624,10 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
         }
         else if (View.Choices == 1)
         {
+            Change(TEXT("B rejects a different terrain layout"), TEXT(R"("terrain_layout_id":"take-and-hold-vs-purge-the-foe-layout-3")"),
+                TEXT(R"("terrain_layout_id":"take-and-hold-vs-purge-the-foe-layout-2")"));
+            Change(TEXT("B rejects changed geometry under the same layout"),
+                TEXT(R"("center_x_inches":10.8)"), TEXT(R"("center_x_inches":11.8)"));
             Change(TEXT("B cannot see A's Tactical choice before reveal"), Redacted, Tactical);
             Change(TEXT("B cannot receive extra fields on A's redacted row"), TEXT(R"("hidden":true)"), TEXT(R"("hidden":true,"mode":"fixed")"));
             Change(TEXT("B cannot receive A's card payload"), TEXT(R"("public_secondary_mission_card_states":[])"),
@@ -1604,6 +1637,8 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
         }
         else if (View.bB)
         {
+            Change(TEXT("Waiting B requires the standard attacker"),
+                TEXT(R"("attacker_player_id":"player-a")"), TEXT(R"("attacker_player_id":"player-b")"));
             Change(TEXT("Waiting B cannot see A's actor"), TEXT(R"("actor_id":null)"), TEXT(R"("actor_id":"player-a")"));
             Change(TEXT("Waiting B cannot see A's request"), TEXT("hidden-request"), ARequest);
             Change(TEXT("Waiting B cannot see A's options"), TEXT(R"("options":[])"), TEXT(R"("options":[{}])"));
@@ -1616,6 +1651,13 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
             Change(TEXT("A requires the authenticated cursor"), *A0.Cursor(), *A1.Cursor());
             Change(TEXT("A requires the current request alias"), ARequest, NextRequest);
             Change(TEXT("A requires the canonical source"), TEXT("d919008f"), TEXT("0919008f"));
+            Change(TEXT("A requires the public mission"), TEXT("mission_setup"), TEXT("other_setup"));
+            Change(TEXT("A rejects a different mission pack"),
+                TEXT("11e-warhammer-event-companion-2026-07"), TEXT("11e-warhammer-event-companion-2026-12"));
+            Change(TEXT("A rejects a different mission source"), TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07"),
+                TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12"));
+            Change(TEXT("A rejects a different source version"), TEXT(R"("source_version":"1.1")"), TEXT(R"("source_version":"1.4")"));
+            Change(TEXT("A rejects bounds inconsistent with the mission"), TEXT(R"("max_x_inches":44)"), TEXT(R"("max_x_inches":45)"));
             Change(TEXT("A requires the standard roster"), TEXT(R"("unit_selection_id":"deep-strike-unit")"),
                 TEXT(R"("unit_selection_id":"foreign")"));
             Change(TEXT("A rejects a missing roster"), TEXT("public_army_rosters"), TEXT("other_rosters"));
@@ -1653,7 +1695,7 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
     FScopedOpenCredentials Credentials;
     const auto Metadata = Delivery(Control, B1);
     const auto Body = Setup(Control, B1);
-    for (const auto Kind : {EReply::Accepted, EReply::Unrecorded, EReply::Recorded, EReply::Unsupported})
+    for (const auto Kind : {EReply::Accepted, EReply::Recorded, EReply::Unsupported})
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
@@ -1697,19 +1739,18 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
         const auto& Id = Command.CommandId;
         if (Kind != EReply::Accepted)
         {
-            const bool bRecorded = Kind != EReply::Unrecorded;
             const TCHAR* Refusal = Kind == EReply::Unsupported ? TEXT("rule_path_unsupported") : TEXT("proposal_invalid");
             auto Rejected = B1;
-            if (bRecorded) { Rejected.Revision = 9; }
+            Rejected.Revision = 9;
             Attempts.Reset();
             if (!TestTrue(TEXT("Receive 49.6 bound refusal"),
                 Access::Respond(Client.Get(), 422, Delivery(Control, Rejected, Kind, Id)))) { return false; }
             Client->ReconcileUnknown();
             Client->Refresh();
             Client->SubmitOption(PairB, Button);
-            TestTrue(bRecorded ? TEXT("Recorded refusal stays visible") : TEXT("Unrecorded refusal stays visible"),
+            TestTrue(TEXT("Recorded refusal stays visible"),
                 State.LastHttpStatus == 422 && State.Error.Contains(Refusal) &&
-                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted == bRecorded &&
+                State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
                 State.SessionRevision == Rejected.Revision && State.AcceptedActionCount == 0 &&
                 !State.bUnknown && !State.bCanReconcile && NoActions(State) && !Client->BeginPlayerHandoff() && Attempts.IsEmpty());
             continue;
@@ -1737,6 +1778,10 @@ bool FLiveCoreOpeningReceipts496Test::RunTest(const FString&)
             return TestTrue(TEXT("Reconcile repeats only the original 49.6 player command"), Posted());
         };
         if (!Unknown(TEXT("Transport loss"), 0, {}) ||
+            !Unknown(TEXT("Same ID on a replacement server"), 200,
+                Good.Replace(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-18T20:00:00.000001Z"))) ||
+            !Unknown(TEXT("Uncommitted outcome cannot confirm refusal"), 422, Delivery(Control, B1, EReply::Unrecorded, Id)) ||
+            !Unknown(TEXT("Recorded refusal must advance"), 422, Delivery(Control, B1, EReply::Recorded, Id)) ||
             !Unknown(TEXT("Bare refusal"), 422, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"proposal_invalid","message":"No receipt"}})")) ||
             !Unknown(TEXT("A hidden next decision cannot confirm a refusal"), 422, HiddenRefusal) ||
             !Unknown(TEXT("Unsupported status cannot confirm proposal_invalid"), 422,

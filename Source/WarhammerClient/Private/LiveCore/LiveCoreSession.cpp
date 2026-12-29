@@ -106,7 +106,7 @@ struct FLiveCoreOpeningChoices
 // Choices are present only when Core disclosed them to this viewer.
 struct FLiveCoreSetup496
 {
-    FString Session, Game, Viewer, Hash, Cursor, Request, Digest;
+    FString Session, Game, Viewer, Hash, Cursor, Request, Digest, CreatedAt;
     int64 Revision = -1;
     int32 Selections = INDEX_NONE;
     FString ChoiceA, ChoiceB;
@@ -12229,10 +12229,12 @@ static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
     const auto Policy = Object(Source, TEXT("visibility"));
     const auto Status = Object(Source, TEXT("lifecycle_status"));
     FString Timestamp;
+    FDateTime Parsed;
     bool Mutate, Submit, Omniscient;
     if (Source->Values.Num() != 21 || !Catalog(Source) || !Ruleset(Source, TEXT("core-v2-setup-prebattle-ui-smoke")) ||
         !IsString(Source, TEXT("ruleset_descriptor_hash"), RulesetHash) || !ExactStrings(Source, TEXT("rules_overlay_ids"), {}) ||
-        !IsString(Source, TEXT("engine_version"), TEXT("0.1.0")) || !String(Source, TEXT("created_at"), Timestamp) ||
+        !IsString(Source, TEXT("engine_version"), TEXT("0.1.0")) || !String(Source, TEXT("created_at"), View->CreatedAt) ||
+        !View->CreatedAt.EndsWith(TEXT("Z"), ESearchCase::CaseSensitive) || !FDateTime::ParseIso8601(*View->CreatedAt, Parsed) ||
         !Null(Source, TEXT("terminal_reason")) || !Checkpoint(Source, *View) ||
         !Scope(Policy, bAdmin, Viewer) || Policy->Values.Num() != 6 ||
         !IsString(Status, TEXT("stage"), TEXT("setup")) || Status->Values.Num() != 7) { return false; }
@@ -21119,6 +21121,23 @@ static bool Missions(const FObject& View, const FRows& Choices, FLiveCoreSetup49
     return NextCard == Cards->Num();
 }
 
+static bool StandardMission(const FObject& View, const FBox2D& Bounds)
+{
+    const auto Mission = Object(View, TEXT("mission_setup"));
+    double MinZ;
+    if (!Mission || Bounds.Min != FVector2D::ZeroVector || Bounds.Max != FVector2D(44, 60) ||
+        !Number(Object(Object(View, TEXT("battlefield_view")), TEXT("bounds")), TEXT("min_z_inches"), MinZ) ||
+        MinZ != 0) { return false; }
+
+    // Core publishes config.mission_setup verbatim to both players. Pin the pack, source, layout,
+    // assignments and all geometry together using the sorted, compact UTF-8 JSON from SessionCreatePath496().
+    SortOfferKeys(MakeShared<FJsonValueObject>(Mission));
+    const FString Canonical = Json(Mission.ToSharedRef());
+    const FTCHARToUTF8 Bytes(*Canonical, Canonical.Len());
+    return FSHA1::HashBuffer(Bytes.Get(), Bytes.Length()).ToString().Equals(
+        TEXT("4307D2696735E922A451ACA4EE67864970E31FB8"), ESearchCase::IgnoreCase);
+}
+
 static bool Projection(const FObject& Envelope, const FObject& View, const FObject& Models,
     const FRows& Choices, FLiveCoreState& State)
 {
@@ -21136,7 +21155,8 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         !IsString(Reference, TEXT("projection_schema"), TEXT("rules-catalog-view-v2")) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
-        Board->Values.Num() != 5 || !Opening495::StandardRosters(State, true) ||
+        Board->Values.Num() != 5 || !StandardMission(View, State.BoardBoundsInches) ||
+        !Opening495::StandardRosters(State, true) ||
         !Array(View, TEXT("public_army_rosters"), Rosters) || Rosters->Num() != 2 ||
         !Roster((*Rosters)[0]->AsObject()) || !Roster((*Rosters)[1]->AsObject()) ||
         !Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, true) ||
@@ -21453,7 +21473,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     if (Profile == ECoreProfile::Core496)
     {
         if (!Setup496::Projection(O, P, Models, *Choices, Candidate))
-        { OutError = TEXT("Core 49.6.0 returned an unsupported roster, mission selection or setup decision."); return false; }
+        { OutError = TEXT("Core 49.6.0 returned an unsupported roster, mission setup, secondary selection or decision."); return false; }
         Candidate.Error = Candidate.RecordedCommandError;
         OutState = MoveTemp(Candidate); OutError.Reset(); return true;
     }
@@ -22857,15 +22877,17 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         {
             // The chooser sees a masked next decision. The administrator sees A's
             // first request, but that alias can never authorize a player command.
-            if (Scout || Ingress || Attached || bHitDecline ||
+            // Core returns a bare error for an uncommitted attempt. A contradictory
+            // outcome cannot retire the command, even when it claims a refusal.
+            if (!Candidate.bCommitted || Scout || Ingress || Attached || bHitDecline ||
                 !Exact(Operation, bAdministrator ? TEXT("start_session") : TEXT("submit_finite_decision")) ||
                 (bAdministrator && ExpectedRevision != 0) ||
                 !Setup496::Metadata(Metadata, ExpectedViewerPlayerId, bAdministrator, Candidate.Setup496,
                     Candidate.bAccepted ? FString() : Candidate.Code) ||
                 !String(Range, TEXT("from_cursor"), Candidate.SetupFromCursor) ||
                 !LiveCoreAttackOutcome::Cursor(Candidate.SetupFromCursor) ||
+                Candidate.Revision <= ExpectedRevision || Exact(Candidate.SetupFromCursor, Candidate.Setup496->Cursor) ||
                 (Candidate.bAccepted && (!IsString(Metadata, TEXT("session_state"), TEXT("active")) ||
-                    Candidate.Revision <= ExpectedRevision || Exact(Candidate.SetupFromCursor, Candidate.Setup496->Cursor) ||
                     (bAdministrator ? Candidate.Setup496->Selections != 0 : !Candidate.Setup496->Request.IsEmpty()))))
             { OutError = TEXT("The Core 49.6.0 receipt does not confirm the expected setup transition."); return false; }
         }
@@ -23924,7 +23946,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     State.ViewerPlayerId.Reset();
     State.Status = TEXT("Ready to create a game or reopen a session on this server.");
     AdministratorToken.Reset(); PlayerToken.Reset();
-    CreatingGameId.Reset(); VerifiedGameId.Reset(); ExpectedViewerPlayerId.Reset();
+    CreatingGameId.Reset(); VerifiedGameId.Reset(); SetupCreatedAt.Reset(); ExpectedViewerPlayerId.Reset();
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
@@ -24038,7 +24060,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     {
         // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
         State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
-        HandoffMinimumRevision = -1; VerifiedGameId.Reset();
+        HandoffMinimumRevision = -1; VerifiedGameId.Reset(); SetupCreatedAt.Reset();
         bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
         AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
         VerifiedOpeningChoices.Reset();
@@ -24117,6 +24139,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     if (Metadata.Setup496)
     {
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
+        // Retain the original UTC string, including sub-millisecond precision.
+        if (!SetupCreatedAt.IsEmpty() && !Exact(Metadata.Setup496->CreatedAt, SetupCreatedAt))
+        { Fail(TEXT("Core returned a different creation time for this session.")); return; }
         if ((Prior && Metadata.Revision < Prior->Revision) ||
             (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision)))
         { Fail(TEXT("Setup metadata regressed this player's verified revision.")); return; }
@@ -24537,7 +24562,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     { Fail(TEXT("Set WH_CORE_ADMIN_TOKEN and WH_CORE_PLAYER_TOKEN for the approved development registry before starting the client. Values are never logged.")); return; }
     // Preserve exact credentials in memory for this session and any same-command reconciliation.
     AdministratorToken = Admin; PlayerToken = Player; ExpectedViewerPlayerId = TEXT("player-a");
-    State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset();
+    State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset(); SetupCreatedAt.Reset();
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
@@ -24686,7 +24711,11 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     FPendingCommand Command; Command.Id = TEXT("unreal-start-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.Body = LiveCoreProtocol::MakeStartCommand(Metadata.SessionId, Command.Id); Command.Operation = TEXT("start_session");
     Command.ExpectedRevision = 0; Command.Credential = ECredential::Administrator;
-    if (Metadata.Setup496) { Command.SetupCursor = Metadata.Setup496->Cursor; }
+    if (Metadata.Setup496)
+    {
+        SetupCreatedAt = Metadata.Setup496->CreatedAt;
+        Command.SetupCursor = Metadata.Setup496->Cursor;
+    }
     PendingCommand = MoveTemp(Command); SendPendingCommand();
 }
 FString FLiveCoreState::PlayerHeader() const
@@ -27617,6 +27646,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const auto Other = SetupViews.FindRef(Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a"));
         // Even a refusal resolves the command. Check viewer scope before applying either outcome.
         if (!Outcome.Setup496 || !Exact(Outcome.GameId, VerifiedGameId) ||
+            !Exact(Outcome.Setup496->CreatedAt, SetupCreatedAt) ||
             !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
                 !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
@@ -28366,6 +28396,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     if (Candidate.Setup496)
     {
+        // Only the first paired metadata/projection read may establish a reopened session.
+        if (PendingSetup && SetupCreatedAt.IsEmpty()) { SetupCreatedAt = PendingSetup->CreatedAt; }
         VerifiedGameId = Candidate.Setup496->Game;
         SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
         PendingSetup.Reset();
@@ -28548,7 +28580,7 @@ void FLiveCoreSession::Shutdown()
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     ExpectedRapidPlacement.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
-    VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
+    VerifiedGameId.Reset(); SetupCreatedAt.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();

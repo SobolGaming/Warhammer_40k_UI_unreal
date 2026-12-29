@@ -1866,6 +1866,7 @@ private:
     FString PlayerToken;
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
+    FString SetupCreatedAt; // Core 49.6 session IDs are reusable after a host restart.
     FString VerifiedOpeningChoices; // Digest of both public choices, only after reveal.
     // Retain only viewer-specific checkpoints. Never retain a playable offer across a handoff.
     TMap<FString, TSharedPtr<const FLiveCoreSetup496>> SetupViews;

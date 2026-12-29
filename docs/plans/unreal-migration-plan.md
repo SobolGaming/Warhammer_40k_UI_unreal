@@ -28,13 +28,19 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 Codex runs all four checks on Windows x64 in PowerShell 7 against the integrated source and matching package. Each blocks this PR. No owner retest is required. Keep raw logs, identifiers, receipts and captures private. Record UTC, tester, exact client and Core revisions, package identity, outcomes and remaining limits. Native Linux remains unverified.
 
 - [ ] Obtain fresh independent code and requirements reviews. Run the live selection above. Run launcher, history, Unit and Camera tests. Run all three [live setup tests](../development/p10-core496-client.md#dedicated-setup-tests). Check package resources, fixture identity, fresh creation, both viewers, reopen, mismatch, stale controls, privacy and recovery.
-- [ ] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged tests. Run Managed and Attach on 49.6.0 and Managed compatibility checks on 49.5.0, explicit 49.4.0 and omitted version (49.4.0). Prove the remaining 49.4.0 Attach spectator can read setup without changing either game. Verify retirement errors and refusal of cross-version sessions. Check server ownership and shutdown.
+- [ ] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged tests. Run Managed and Attach on 49.6.0 and Managed compatibility checks on 49.5.0, explicit 49.4.0 and omitted version (49.4.0). Run the isolated ``Test-DelayedSpectatorTransport.ps1`` failure case after the Editor build. Prove the remaining 49.4.0 Attach spectator can read setup without changing either game. Verify retirement errors and refusal of cross-version sessions. Check server ownership and shutdown.
 - [ ] **P10-C496-V1 — Managed.** [Create a fresh game](../development/p10-core496-client.md#managed-game), play Fixed as A and Tactical as B. Verify the curtain, privacy, rosters, HTTP results, refresh and the read-only stop.
 - [ ] **P10-C496-V2 — Attach.** [Use a separate server](../development/p10-core496-client.md#attached-game) and a fresh session. Verify B waits before A chooses Tactical. Choose a different Fixed pair as B. Check the same stop, handoff, server survival and shutdown.
 
 ### Next scope after P10-C496
 
 Prioritize the standard 49.6.0 reserve declarations for both players. Stop before deployment and check each viewer’s privacy, reopen and handoff. Use separate PRs for deployment and in-game Tactical privacy before enabling those actions. Track delayed battle and final status as a P7 parity gap. Only the retired 49.3.0 observer supported those stages. Restore them on an integrated Core after proving release timing and viewer isolation. Do not re-enable a retired launcher to cover that gap.
+
+### Integrated checks and repairs
+
+On 2026-12-29 UTC, Codex tested `255b0ee3` on Windows x64. The Editor built and discovered all 567 Unit and Camera tests. Five Slate controls, 605 launcher and related checks and all 2,024 history cases passed. Three of the 567 native cases failed. Charge.TargetProjection, Charge.UnitProjection and Fight.StartFallback expected generic 49.3.0 handling after the default changed. The corrected tests check the historical parser explicitly and require 49.4.0 to block the malformed alternatives.
+
+Independent review requested binding the creation timestamp across viewer changes, checking the standard mission and treating contradictory uncommitted receipts as unresolved. The revised client checks the public mission, verifies the original timestamp and keeps the exact command for reconciliation. The startup guide now prepares 49.5.0 without a retired interpreter. The delayed transport failure test is separate from live setup. Recheck the repaired candidate before acceptance.
 
 ### Checks before parent integration
 

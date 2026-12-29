@@ -12,7 +12,7 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 ## Prerequisites
 
-Use Windows x64, PowerShell 7, Git, Python 3.14, uv and UE 5.8.3. Stage the exact clean source for this milestone in the primary checkout before using these commands. Prepare [49.4.0](../development/core-startup.md#prepare-a-fresh-native-windows-core-environment) and [49.5.0](../development/p10-core495-runtime.md) first. Keep the shared reference checkout unchanged. Reserve loopback ports 19158 and 19159 for these checks. Use a fresh PowerShell session for each host. Keep credentials, receipts, logs, game identifiers and screenshots private. This workstation uses [one fixed test directory](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged test. Keep the owner’s firewall settings intact.
+Use Windows x64, PowerShell 7, Git, Python 3.14, uv and UE 5.8.3. Stage the exact clean source for this milestone in the primary checkout before using these commands. Prepare [49.4.0](../development/core-startup.md#prepare-a-fresh-native-windows-core-environment) and [49.5.0](../development/core-startup.md#prepare-core-4950) first. Keep the shared reference checkout unchanged. Reserve loopback ports 19158 and 19159 for these checks. Use a fresh PowerShell session for each host. Keep credentials, receipts, logs, game identifiers and screenshots private. This workstation uses [one fixed test directory](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged test. Keep the owner’s firewall settings intact.
 
 ## One-time opt-in preparation
 
@@ -103,6 +103,8 @@ $taskLogs = Join-Path (Get-Location).Path ('.local/client496-editor-' + [guid]::
 New-Item -ItemType Directory -Force -Path $taskLogs | Out-Null
 & $taskBuild WarhammerClientEditor Win64 Development "-Project=$taskProject" -WaitMutex -NoUBA "-UBARootDir=$taskLogs\uba" "-Log=$taskLogs\editor-build.log"
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed with exit code $LASTEXITCODE" }
+# Exercise the real Unreal HTTP failure path with an isolated synthetic session.
+& ./tests/migration/Test-DelayedSpectatorTransport.ps1 -CoreVersion 49.4.0
 ```
 
 Build/cook without a visible window, copy the **entire** archived Windows folder outside the checkout and retain the printed receipt path. Close the game first. The workstation helper `Resolve-PlaytestClient.ps1` stages the package in `current` before Resources and verifies the installation before every launch. Stop if validation fails.
