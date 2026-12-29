@@ -10218,8 +10218,8 @@ The [test update proposal](test-update.md) measures current costs and outlines a
 
 This [first test tooling milestone](../development/test-profile-report.md) does not advance the merge counter. It changes no selection, game or UI behavior. All checks are offline. No manual or graphical verification is required.
 
-- [ ] Implement opt-in per-history timing, replay the archived timing spans and model eligible live selections without skipping tests.
-- [ ] Verify exact membership and failure detection, reproduce the measured costs and rank three opportunities over five merges. Keep full gates throughout the trial.
+- [x] Implement per-history timing with opt-in reporting, replay the archived timing spans and model eligible live selections without skipping tests.
+- [x] Verify exact membership and failure detection, reproduce the measured costs and rank three opportunities over five merges. Keep full gates throughout the trial.
 
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
