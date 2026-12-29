@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 973, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 974, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,14 +26,22 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 Codex runs the [Windows x64 procedure](../development/p2-place-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned local host. Record exact build, UTC, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No visual design decision or owner retest is required. Linux remains unverified.
 
-- [ ] **P2-PLACE496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check stale offers, HTTP 422 reconciliation, corrected submission, pose verification and recovery.
-- [ ] **P2-PLACE496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-PLACE496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check stale offers, HTTP 422 reconciliation, corrected submission, pose verification and recovery.
+- [x] **P2-PLACE496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-PLACE496-V1** Follow the [Managed game](../development/p2-place-496.md#managed-game). Complete without reserves. Review B’s five positions, cancel locally, then review and confirm. Check refreshed tokens, inspection and both player views. Verify shutdown.
 - [ ] **P2-PLACE496-V2** Follow the [attached game](../development/p2-place-496.md#attached-game). Reserve both units and exercise a private handoff before submission. Verify explicit rejection, reconciliation, corrected placement, both views and independent host health and shutdown.
 
 ### Candidate history
 
 On Windows x64, `1ed4e48d` passed the Editor build, six focused cases and test discovery. RealSessionAction then failed the public Scout check after correction. The setup board lacked the verified unit ID used by the inspector. Retain the failed report. Both reviews requested changes. Associate only verified public members, preserve the first 422 across failed metadata reads, limit a rejected placement to one replay and prevent stale editing after a changed request, revision, diagnostic or failed verification. Cover these cases and repeat review, builds and verification.
+
+### Automated results
+
+Codex verified [3,229 checks](evidence/2026-12-29-p2place496-native.json) and five additional Slate controls on Windows x64, UE 5.8.3, 2026-12-29 UTC. Independent code review and a separate requirements audit passed on `32e3c1ba06c2630b465351443284ccc5afe58819`. Both used fresh contexts with read-only instructions and no memory or peer verdicts. They reviewed source and tests. Codex ran the live and package checks separately.
+
+- All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games recorded one creation (201), one start (200) and respectively six, five and six accepted player commands (200). RealSessionAction also received two matching 422 responses for the same out-of-zone placement. A single explicit replay, verified reads and a fresh corrected placement restored play. Both viewers saw five placed Scouts, nine unplaced models and no next action. The host stopped cleanly in each case.
+- Unit and Camera ran in 555.5 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 173.00 seconds. ReserveRoutes496 checked all five ordered paths, stale drafts, failed metadata and verification reads, changed requests, repeated rejections and board recovery in 1.08 seconds. There were no additional live games for this feature. The three existing games took 20.25, 14.78, 17.92 seconds inside the Editor on this run. No claim of a speedup from this workload.
 
 ### Next scope after P2-PLACE496
 
