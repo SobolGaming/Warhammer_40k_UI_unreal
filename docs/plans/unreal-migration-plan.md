@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 962, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 963, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -25,12 +25,12 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
 
-Codex runs all four checks on Windows x64 in PowerShell 7 against the integrated source and matching package. Each blocks this PR. No owner retest is required. Keep raw logs, identifiers, receipts and captures private. Record UTC, tester, exact client and Core revisions, package identity, outcomes and remaining limits. Native Linux remains unverified.
+Codex runs all four checks on Windows x64 in PowerShell 7 against the integrated source and matching package. All four checks passed. No owner retest is required. Keep raw logs, identifiers, receipts and captures private. Record UTC, tester, exact client and Core revisions, package identity, outcomes and remaining limits. Native Linux remains unverified.
 
 - [x] Obtain fresh independent code and requirements reviews. Run the live selection above. Run launcher, history, Unit and Camera tests. Run all three [live setup tests](../development/p10-core496-client.md#dedicated-setup-tests). Check package resources, fixture identity, fresh creation, both viewers, reopen, mismatch, stale controls, privacy and recovery.
 - [x] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged tests. Run Managed and Attach on 49.6.0 and Managed compatibility checks on 49.5.0, explicit 49.4.0 and omitted version (49.4.0). Run `Test-DelayedSpectatorTransport.ps1` twice after the Editor build. Check 49.4.0 observer connection refusal and the separate synthetic 49.6.0 player timeout. Neither log may reveal the synthetic session ID or credential. Prove the remaining 49.4.0 Attach spectator can read setup without changing either game. Verify retirement errors and refusal of cross-version sessions. Check server ownership and shutdown.
-- [ ] **P10-C496-V1 — Managed.** [Create a fresh game](../development/p10-core496-client.md#managed-game), play Fixed as A and Tactical as B. Verify the curtain, privacy, rosters, HTTP results, refresh and the read-only stop.
-- [ ] **P10-C496-V2 — Attach.** [Use a separate server](../development/p10-core496-client.md#attached-game) and a fresh session. Verify B waits before A chooses Tactical. Choose a different Fixed pair as B. Check the same stop, handoff, server survival and shutdown.
+- [x] **P10-C496-V1 — Managed.** [Create a fresh game](../development/p10-core496-client.md#managed-game), play Fixed as A and Tactical as B. Verify the curtain, privacy, rosters, HTTP results, refresh and the read-only stop.
+- [x] **P10-C496-V2 — Attach.** [Use a separate server](../development/p10-core496-client.md#attached-game) and a fresh session. Verify B waits before A chooses Tactical. Choose a different Fixed pair as B. Check the same stop, handoff, server survival and shutdown.
 
 ### Next scope after P10-C496
 
@@ -75,6 +75,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine 'f3fafca0432fe8565951ee0f8295ffa98747e7ba4ff148169f570b5ce2e8f54b') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Managed -CoreVersion 49.6.0 -Port 19159 -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P10-C496-V1 and P10-C496-V2 passed](evidence/2026-12-29-client496-visible.json) using Computer Use from 2026-12-29 18:49:22 to 2026-12-29 18:53:14 UTC. Codex launched the Windows x64 copy built from `63cec41` at checkpoint `0d9760d` on two separate Core 49.6.0 hosts. Both closed host logs showed exactly one creation (HTTP 201), one automatic `start_session` and two secondary choices (all HTTP 200). No reserves were submitted.
+
+Managed opened with the three Fixed pairs and Tactical, without Cleanse. A chose A Grievous Blow and Assassination. Refresh left A waiting. B entered through the privacy screen with all four choices and no A receipt or selection, chose Tactical and refreshed. Each choice showed HTTP 200 and one acceptance. After the return curtain, A saw revision 14, unanswered battle formations and no reserve action. Both public rosters were populated. A separate fresh Managed opening also confirmed both public rosters before either player chose.
+
+Attach showed B waiting with no choices before A acted. Returning through the curtain and refreshing restored A’s four choices. A chose Tactical and refreshed. B entered through the curtain without A’s selection or receipt, refreshed and chose Assassination and Bring It Down. Both commands showed HTTP 200 and one acceptance. B refreshed and handed back through the curtain. A saw the same read-only stop at revision 14 with both public rosters intact.
+
+Both game windows and launchers closed normally. Managed stopped its owned host. The separate server survived Attach and then stopped cleanly. Linux remains untested.
 
 ## P10-R496 — Prepare Core 49.6.0 in isolation
 

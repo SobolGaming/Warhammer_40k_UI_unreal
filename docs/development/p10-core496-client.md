@@ -4,6 +4,8 @@ Use the [host preparation and contract changes](p10-core496-runtime.md) for the 
 
 [Core’s session template](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/contracts/examples/sessions/session-create.json) is 225,078 bytes. Its SHA-256 is `876a4687d1254f673836d997bde241003d21a67d948f042128f0d082d14dea6c`. Use fresh game identifiers and seeds. Require 49.6.0 with build `warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd` and the supported metadata. An authenticated Attach check alone cannot verify that build. Validate identity on create and reopen. Never retry a creation attempt whose outcome is uncertain. Before reconciling a command the client privately checks the identity of the session again. Keep the same trusted local host running throughout. There is no atomic condition preventing replacement between the check and the command.
 
+[Automated checks](../plans/evidence/2026-12-29-client496-native.json) and [P10-C496-V1 and V2](../plans/evidence/2026-12-29-client496-visible.json) passed. Reproduction is optional.
+
 ## Live test selection
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 11.** The new player version changes session identity, viewer privacy and recovery. Run all seven on 49.5.0 and all three setup integrations on 49.6.0. Stop the new client before reserves. The next scheduled full run is slot 15. Test delayed setup separately on a fresh 49.4.0 host with `Test-DelayedSpectatorLive494.ps1` (Prepare, Native, Verify).
