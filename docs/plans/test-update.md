@@ -167,6 +167,8 @@ The first diagnostic failed the three-second Attach check on a cold catalog. A s
 
 Earlier Computer Use runs had fixed waits before taking a new screenshot. The usual values were 350 ms after an ordinary click and 2.05 seconds after Refresh and Ready. After a screenshot, inspect the visible state before the next action. The interval also includes observation, choosing an action and input delivery. It cannot be attributed to a sleep or a Core request alone. The rendered Automation Driver and Inspector experiments used a separate Editor process. Their access to Slate controls does not establish access in a packaged Development game.
 
+On the next authorized packaged check, use the existing Windows installation in `current`. Record input dispatch, explicit sleep, observation time and time between the saved observation and the next action separately. Request the accessibility tree for the game window. If the required controls are visible there, wait for the specific enabled choice or expected waiting state for the correct player. If they are absent, use a fresh screenshot after the action and bounded observations of the expected result. Never use a changed pixel alone as evidence. Do not send another command on a timeout or an ambiguous receipt. Keep this experiment within the approved graphical checks for the affected client candidate. No extra owner test or acceptance waiver is part of the diagnostic.
+
 ### Trace the rest of the critical path
 
 | Question | Isolated diagnostic | Evidence needed before changing code |
