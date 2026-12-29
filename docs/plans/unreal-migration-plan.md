@@ -10212,6 +10212,8 @@ On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGamin
 
 ## Balanced live regression
 
+The [test update proposal](test-update.md) measures current costs and outlines a trial of faster checks. The acceptance rules below remain in force throughout the trial.
+
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
 ### Select the cases before testing
