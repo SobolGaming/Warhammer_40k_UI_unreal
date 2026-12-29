@@ -1620,23 +1620,25 @@ bool DeathControls(const FLiveCoreState& State, bool bViewerB, EStage Stage)
 
 bool DefenderUnitControls(const FLiveCoreState& State, bool bViewerB)
 {
-    if (!bViewerB) { return State.ViewerPlayerId == TEXT("player-a") && ClearedControls(State); }
+    if (!bViewerB) { return State.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) && ClearedControls(State); }
     const auto& Offer = State.AttachedDefenderUnit;
-    return State.ViewerPlayerId == TEXT("player-b") && Offer && Offer->ProjectionVersion == State.ProjectionVersion &&
+    return State.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) && Offer && Offer->ProjectionVersion == State.ProjectionVersion &&
         Offer->UnitId.Equals(TEXT("army-beta:defender"), ESearchCase::CaseSensitive) &&
-        State.RequestId == CommandRequest(true, EStage::DefenderMovement) && State.RequestType == TEXT("select_movement_unit") &&
+        State.RequestId.Equals(CommandRequest(true, EStage::DefenderMovement), ESearchCase::CaseSensitive) &&
+        State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) &&
         !State.AttachedWarp && !State.AttachedNormal && !State.AttachedShooter && !State.AttachedDraught &&
         !State.AttachedDecline && !State.AttachedHold && NoOtherControls(State, false, false, true);
 }
 
 bool DefenderHoldControls(const FLiveCoreState& State, bool bViewerB)
 {
-    if (!bViewerB) { return State.ViewerPlayerId == TEXT("player-a") && ClearedControls(State); }
+    if (!bViewerB) { return State.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) && ClearedControls(State); }
     const auto& Offer = State.AttachedDefenderHold;
-    return State.ViewerPlayerId == TEXT("player-b") && Offer && Offer->ProjectionVersion == State.ProjectionVersion &&
+    return State.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) && Offer && Offer->ProjectionVersion == State.ProjectionVersion &&
         Offer->UnitId.Equals(TEXT("army-beta:defender"), ESearchCase::CaseSensitive) &&
         Offer->OptionId.Equals(TEXT("remain_stationary"), ESearchCase::CaseSensitive) &&
-        State.RequestId == CommandRequest(true, EStage::DefenderAction) && State.RequestType == TEXT("select_movement_action") &&
+        State.RequestId.Equals(CommandRequest(true, EStage::DefenderAction), ESearchCase::CaseSensitive) &&
+        State.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive) &&
         !State.AttachedWarp && !State.AttachedNormal && !State.AttachedShooter && !State.AttachedDraught &&
         !State.AttachedDecline && !State.AttachedHold && NoOtherControls(State, false, false, false, /*bDefenderHold=*/true);
 }
@@ -3204,6 +3206,15 @@ bool FLiveCoreAttached495DefenderActionTest::RunTest(const FString&)
         auto Missing = Checked;
         Missing.BindingWindow.Reset();
         auto Rejected = State;
+        Rejected.ViewerPlayerId = State.ViewerPlayerId.ToUpper();
+        TestFalse(TEXT("The viewer ID is case-sensitive"), DefenderHoldControls(Rejected, bViewerB));
+        Rejected.ViewerPlayerId = State.ViewerPlayerId;
+        if (bViewerB)
+        {
+            Rejected.RequestId = State.RequestId.ToUpper();
+            TestFalse(TEXT("A differently cased request cannot authorize the hold"), DefenderHoldControls(Rejected, true));
+            Rejected.RequestId = State.RequestId;
+        }
         TestFalse(TEXT("Keep this player's Fight evidence"), ReadProjection(Example.Envelope, Missing, Rejected));
         Missing = Checked;
         Missing.DraughtChoice = EDraught::Use;
