@@ -20,6 +20,7 @@ public:
     FString Status() const;
     bool HasNoControls() const;
     bool CanClick() const;
+    bool HasHoldButton() const;
     bool Remember();
     bool Click();
     // Invoke the exact callback captured before refresh or dispatch, even after the panel rebuilt.
@@ -28,6 +29,7 @@ public:
 private:
     void BindProjection();
     TSharedPtr<SButton> CurrentButton() const;
+    TSharedPtr<SButton> OnlyButton(const TCHAR* ExpectedLabel) const;
     TUniquePtr<FLiveCoreScene> Scene;
     TSharedPtr<SButton> Remembered;
 };

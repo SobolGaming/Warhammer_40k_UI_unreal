@@ -232,7 +232,8 @@ bool Delivery(const FObject& Envelope, const FObject& View, const FCheckpoint& C
         if (!Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("battle")) ||
             !Null(View, TEXT("current_setup_step")) || !Is(View, TEXT("active_player_id"), bDefenderTurn ? PlayerB : PlayerA) ||
             !Is(View, TEXT("current_battle_phase"), Phase) || !Integer(View, TEXT("battle_round"), 1) ||
-            (Checkpoint.Stage == EStage::Overwatch ? !Child(View, TEXT("pending_proposal")) :
+            ((Checkpoint.Stage == EStage::Overwatch || Checkpoint.Stage == EStage::DefenderOverwatch) ?
+                !Child(View, TEXT("pending_proposal")) :
                 !Null(View, TEXT("pending_proposal")))) { return false; }
     }
     else if (Checkpoint.Expected || !Is(View, TEXT("stage"), TEXT("setup")) ||
@@ -1463,10 +1464,12 @@ bool BattleDecision(const FObject& View, const FObject& Decision, const FCheckpo
     const auto Selection = Child(Child(View, TEXT("battlefield_view")), TEXT("interaction"));
     if (!Size(Decision, 8) || !Is(Decision, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
         !Is(Decision, TEXT("request_id"), Checkpoint.RequestId)) { return false; }
-    if (Checkpoint.Stage == EStage::Overwatch)
+    if (Checkpoint.Stage == EStage::Overwatch || Checkpoint.Stage == EStage::DefenderOverwatch)
     {
-        return Is(Decision, TEXT("actor_id"), PlayerB) && Is(Decision, TEXT("decision_type"), OverwatchType) &&
-            Flag(Decision, TEXT("is_parameterized"), true) && ReadOverwatch(View, Decision, Checkpoint.RequestId);
+        const bool bTurnB = Checkpoint.Stage == EStage::DefenderOverwatch;
+        return Is(Decision, TEXT("actor_id"), bTurnB ? PlayerA : PlayerB) &&
+            Is(Decision, TEXT("decision_type"), OverwatchType) && Flag(Decision, TEXT("is_parameterized"), true) &&
+            ReadOverwatch(View, Decision, Checkpoint.RequestId, bTurnB);
     }
     return Is(Decision, TEXT("actor_id"), Checkpoint.Stage >= EStage::Movement &&
             Checkpoint.Stage < EStage::BindingShadow ? PlayerA : PlayerB) &&
@@ -1656,7 +1659,7 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
     {
         Timing = Child(Child(Payload, TEXT("sequencing_conflict")), TEXT("timing_window"));
     }
-    else if (Stage == EStage::Overwatch)
+    else if (Stage == EStage::Overwatch || Stage == EStage::DefenderOverwatch)
     {
         Timing = Child(Child(Payload, TEXT("reaction_window")), TEXT("timing_window"));
         Catalog = Child(Child(Payload, TEXT("proposal_request")), TEXT("catalog_record"));
@@ -1675,14 +1678,17 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
     FString Window, Record;
     if (!Alias(Timing, Key, TEXT("view-window-"), Window) ||
         (TimingAliases.Contains(Window) && TimingAliases.FindRef(Window) != Stage)) { return false; }
+    // Core reuses this player's catalog record for all three Death Denied
+    // requests. Only a player who saw an earlier offer can compare records.
+    // Both turns use the same public Fire Overwatch catalog entry.
+    // The window is new. Compare only this viewer's earlier record.
+    const EStage Owner = DeathWindow(Stage) ? EStage::DefenderCommand :
+        Stage == EStage::DefenderOverwatch ? EStage::Overwatch : Stage;
     if (Stage != EStage::Order)
     {
         if (!Alias(Catalog, TEXT("record_id"), TEXT("view-record-"), Record)) { return false; }
-        // Core reuses this player's catalog record for all three Death Denied
-        // requests. Only a player who saw an earlier offer can compare records.
-        const EStage Owner = DeathWindow(Stage) ? EStage::DefenderCommand : Stage;
         if (TimingAliases.Contains(Record) && TimingAliases.FindRef(Record) != Owner) { return false; }
-        if (DeathWindow(Stage))
+        if (DeathWindow(Stage) || Stage == EStage::DefenderOverwatch)
         {
             for (const auto& Pair : TimingAliases)
             {
@@ -1709,7 +1715,7 @@ bool FCheckpoint::BindTiming(const TSharedPtr<FJsonObject>& Decision)
             Same(Window, ShootingWindowId) || Same(Window, Cursor) || HasPriorCursor(Window)) { return false; }
         BindingWindow = Window;
     }
-    if (!Record.IsEmpty()) { TimingAliases.Add(Record, DeathWindow(Stage) ? EStage::DefenderCommand : Stage); }
+    if (!Record.IsEmpty()) { TimingAliases.Add(Record, Owner); }
     TimingAliases.Add(Window, Stage);
     return true;
 }
@@ -1789,7 +1795,8 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
             // preceding receipt, then the projection must prove the exact phase.
             Checked.Stage = Is(Status, TEXT("actor_id"), PlayerB) ? EStage::BindingShadow : EStage::ShootingWindow;
         }
-        else if (Is(Status, TEXT("decision_type"), OverwatchType)) { Checked.Stage = EStage::Overwatch; }
+        else if (Is(Status, TEXT("decision_type"), OverwatchType))
+        { Checked.Stage = Is(Status, TEXT("actor_id"), PlayerA) ? EStage::DefenderOverwatch : EStage::Overwatch; }
         else if (Is(Status, TEXT("decision_type"), ActionType))
         { Checked.Stage = Is(Status, TEXT("actor_id"), PlayerB) ? EStage::DefenderAction : EStage::Action; }
         else if (Is(Status, TEXT("decision_type"), MovementType))
@@ -1801,7 +1808,8 @@ bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer
     if (!ReadPlayerIdentity(Metadata, Viewer, Checked) || !Size(Status, 7) ||
         !Is(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
         !Is(Status, TEXT("actor_id"), Checked.Stage == EStage::Deployment || Checked.Stage == EStage::Movement ||
-            Checked.Stage == EStage::Action || (Checked.Stage >= EStage::ShootingWindow && Checked.Stage < EStage::BindingShadow)
+            Checked.Stage == EStage::Action || Checked.Stage == EStage::DefenderOverwatch ||
+            (Checked.Stage >= EStage::ShootingWindow && Checked.Stage < EStage::BindingShadow)
             ? PlayerA : PlayerB) ||
         !Alias(Status, TEXT("pending_request_id"), TEXT("view-request-"), Checked.RequestId) ||
         !Null(Status, TEXT("payload")) || !Null(Status, TEXT("message"))) { return false; }
@@ -1826,6 +1834,7 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkp
     Candidate.AttachedBinding.Reset();
     Candidate.AttachedDeath.Reset();
     Candidate.AttachedDefenderUnit.Reset();
+    Candidate.AttachedDefenderHold.Reset();
     Candidate.PublicPoints.Reset();
     Candidate.Deployment.Reset();
     Candidate.RequestId.Reset();
@@ -1890,6 +1899,10 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkp
         {
             if (!WarpSurge(View, Decision, Checkpoint, Offer, WarpOffer)) { return false; }
         }
+        else if (Checkpoint.Stage == EStage::DefenderOverwatch)
+        {
+            if (Checkpoint.BindingWindow.IsEmpty() || !AfterFreeShooting(View, Checkpoint, Offer)) { return false; }
+        }
         else if (Checkpoint.Stage == EStage::DefenderAction)
         {
             if (Checkpoint.BindingWindow.IsEmpty() || !AfterFreeShooting(View, Checkpoint, Offer) ||
@@ -1942,6 +1955,17 @@ bool ReadProjection(const TSharedPtr<FJsonObject>& Envelope, FCheckpoint& Checkp
         Candidate.Deployment = MoveTemp(Offer);
         Candidate.AttachedDeployment = MakeShared<FLiveCoreAttachedDeployment>(
             FLiveCoreAttachedDeployment{Leader.Count, Guard.Count});
+    }
+    else if (Checkpoint.Stage == EStage::DefenderAction && Same(Checkpoint.Viewer, PlayerB) && Checkpoint.HasDeathRoute())
+    {
+        // MovementAction verified all five choices, their order and the unit.
+        const auto* Options = Items(Child(View, TEXT("pending_decision")), TEXT("options"), 5);
+        FString Option;
+        if (!Options || !Id(AsObject((*Options)[4]), TEXT("option_id"), Option)) { return false; }
+        Candidate.AttachedDefenderHold = MakeShared<FLiveCoreAttachedHold>(FLiveCoreAttachedHold{
+            DefenderIds.Unit, Option, Candidate.ProjectionVersion});
+        Candidate.RequestId = Checkpoint.RequestId;
+        Candidate.RequestType = ActionType;
     }
     else if (Checkpoint.Stage == EStage::DefenderMovement && Same(Checkpoint.Viewer, PlayerB))
     {

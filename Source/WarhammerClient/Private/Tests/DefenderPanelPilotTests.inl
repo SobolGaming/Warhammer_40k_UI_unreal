@@ -142,11 +142,14 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
         Body = Client->PendingCommand->Body;
         TSharedPtr<FJsonObject> Root;
         Warhammer::Migration::E01::FReadError Error;
-        return !Id.IsEmpty() && Client->PendingCommand->ViewerPlayerId == Issued->Viewer &&
+        return !Id.IsEmpty() && Client->PendingCommand->ViewerPlayerId.Equals(Issued->Viewer, ESearchCase::CaseSensitive) &&
+            Issued->Viewer.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
             Warhammer::Migration::E01::ParseObject(Body, Root, Error) &&
-            Root->GetStringField(TEXT("command_id")) == Id && Root->GetStringField(TEXT("request_id")) == Issued->RequestId &&
+            Root->GetStringField(TEXT("command_id")).Equals(Id, ESearchCase::CaseSensitive) &&
+            Root->GetStringField(TEXT("request_id")).Equals(Issued->RequestId, ESearchCase::CaseSensitive) &&
             Root->GetIntegerField(TEXT("expected_session_revision")) == Issued->Revision &&
-            Root->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")) == TEXT("army-beta:defender");
+            Root->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id"))
+                .Equals(TEXT("army-beta:defender"), ESearchCase::CaseSensitive);
     }
 
     void DeliverAcceptance(int32 ExpectedPosts)
@@ -158,8 +161,8 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             Reply(Receipt(Id, Movement.Meta, Action.Meta, true)) && State.bLastCommandAccepted &&
             State.bLastCommandCommitted && State.bLastCommandHasOutcome && State.AcceptedActionCount == 1 &&
             !Client->PendingCommand && Client->PendingAttached && Client->PendingAttached->Stage == EStage::DefenderAction &&
-            Client->PendingAttached->RequestId == CommandRequest(true, EStage::DefenderAction) &&
-            Client->PendingAttached->PriorRequests.Contains(Issued->RequestId) &&
+            Client->PendingAttached->RequestId.Equals(CommandRequest(true, EStage::DefenderAction), ESearchCase::CaseSensitive) &&
+            Client->PendingAttached->HasPriorRequest(Issued->RequestId) &&
             Client->PendingAttached->HasPriorCursor(Issued->Cursor) && Reads == BeforeRead + 1 && State.bBusy &&
             Panel->HasNoControls() && Panel->ReplayClick() && Posts == ExpectedPosts)) { return; }
         TestRunner->TestTrue(TEXT("Deliver B's action view"), Reply(Action.View));
@@ -171,13 +174,18 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
         const auto& State = Client->GetState();
         const auto After = Client->AttachedViews.FindRef(TEXT("player-b"));
         return After && After->Stage == EStage::DefenderAction && After->Revision == 191 && Client->AttachedReceipt &&
-            After->ProjectionHash == Client->AttachedReceipt->ProjectionHash && After->Cursor == Client->AttachedReceipt->Cursor &&
+            After->ProjectionHash.Equals(Client->AttachedReceipt->ProjectionHash, ESearchCase::CaseSensitive) &&
+            After->Cursor.Equals(Client->AttachedReceipt->Cursor, ESearchCase::CaseSensitive) &&
+            After->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) &&
+            After->RequestId.Equals(Client->AttachedReceipt->RequestId, ESearchCase::CaseSensitive) &&
             State.SessionRevision == After->Revision && State.ProjectionRevision == After->Revision &&
-            State.ViewerPlayerId == After->Viewer && !State.bUnknown && !State.bBusy && State.Error.IsEmpty() &&
+            State.ViewerPlayerId.Equals(After->Viewer, ESearchCase::CaseSensitive) && !State.bUnknown && !State.bBusy && State.Error.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction &&
             Panel->Prompt() == TEXT("Choose a movement action") && !State.Status.IsEmpty() && Panel->Status() == State.Status &&
-            Panel->HasNoControls() && Panel->Detail().Equals(TEXT("B selected Be'lakor. Read-only options\nAdvance\n"
-                "Advance - Take To Skies\nNormal Move\nNormal Move - Take To Skies\nRemain Stationary"), ESearchCase::CaseSensitive) &&
+            DefenderHoldControls(State, true) && After->DefenderHoldOffer == State.AttachedDefenderHold &&
+            Panel->HasHoldButton() && Panel->Detail().Equals(TEXT("B selected Be'lakor. Remain Stationary is available.\n"
+                "Read-only options\nAdvance\nAdvance - Take To Skies\nNormal Move\nNormal Move - Take To Skies"),
+                ESearchCase::CaseSensitive) &&
             SameBoard(State, Board, 2, 3) && !Panel->CanClick() && !Client->PendingCommand && !Client->PendingAttached &&
             Posts == ExpectedPosts && State.AcceptedActionCount == 1;
     }
@@ -210,7 +218,7 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
         {
             return GFrameCounter > SentFrame && Client->State.bBusy && Client->PendingCommand &&
                 Client->BlockedReplyForTests.GetValue() &&
-                Client->PendingCommand->Id == Id && !Client->State.bLastCommandHasOutcome && Posts == 1;
+                Client->PendingCommand->Id.Equals(Id, ESearchCase::CaseSensitive) && !Client->State.bLastCommandHasOutcome && Posts == 1;
         }, FTimespan::FromSeconds(2));
         ExpectAcceptance(1);
     }

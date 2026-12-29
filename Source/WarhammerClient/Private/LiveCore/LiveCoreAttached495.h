@@ -21,7 +21,7 @@ struct FReviewedPlacement
 enum class EStage : uint8
 {
     Deployment, Order, Form, Movement, Action, Overwatch, ShootingWindow, ShootingUnit, ShootingType, WarpSurge, BindingShadow,
-    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction
+    DefenderCommand, BeforeShock, AfterAbilities, DefenderMovement, DefenderAction, DefenderOverwatch
 };
 
 inline bool DeathWindow(EStage Stage)
@@ -73,7 +73,8 @@ struct FCheckpoint
             (Stage == EStage::BeforeShock && Prior == EStage::DefenderCommand) ||
             (Stage == EStage::AfterAbilities && Prior == EStage::BeforeShock) ||
             (Stage == EStage::DefenderMovement && Prior == EStage::AfterAbilities) ||
-            (Stage == EStage::DefenderAction && Prior == EStage::DefenderMovement);
+            (Stage == EStage::DefenderAction && Prior == EStage::DefenderMovement) ||
+            (Stage == EStage::DefenderOverwatch && Prior == EStage::DefenderAction);
     }
     // A player can miss several steps between handoffs. Carry the retired
     // aliases through both command receipts and subsequent verified reads.
@@ -169,6 +170,7 @@ struct FCheckpoint
     TSharedPtr<const FLiveCoreAttachedBinding> BindingOffer;
     TSharedPtr<const FLiveCoreAttachedDeath> DeathOffer;
     TSharedPtr<const FLiveCoreAttachedUnit> DefenderOffer;
+    TSharedPtr<const FLiveCoreAttachedHold> DefenderHoldOffer;
 };
 
 // Use the session's canonical JSON comparison, including exact numeric tokens.
@@ -178,7 +180,7 @@ FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
 FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 
 bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
-    const FString& RequestId);
+    const FString& RequestId, bool bTurnB);
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);
 bool ReadRecordedRejection(const TSharedPtr<FJsonObject>& Metadata, const FCheckpoint& Previous,
     const FString& Code, FCheckpoint& Out);
