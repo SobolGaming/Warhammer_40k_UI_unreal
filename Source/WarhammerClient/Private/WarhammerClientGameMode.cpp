@@ -806,8 +806,10 @@ public:
                         case ELiveCoreDecisionPresentation::GameComplete:
                             return FText::FromString(Warhammer::LiveCore::FinalResultDetails(Value) +
                                 TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
+                        case ELiveCoreDecisionPresentation::OpeningFirstUnitPlaced:
+                            return FText::FromString(TEXT("Inspect the five deployed Scouts. Player A's selection is pending."));
                         case ELiveCoreDecisionPresentation::OpeningPlacementPending:
-                            return FText::FromString(TEXT("Player B selected the Scouts. Placement is read-only in this client version."));
+                            return FText::FromString(TEXT("Hand off to Player B to place the five Scouts."));
                         case ELiveCoreDecisionPresentation::BattleFormationsComplete:
                             return FText::FromString(TEXT("Player B deploys first. No deployment request has been submitted."));
                         case ELiveCoreDecisionPresentation::NoPending:
