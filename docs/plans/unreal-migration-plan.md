@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 952, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 953, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,9 +16,9 @@ Return to [the standard two-player match](../development/p4-fixed-pair-495.md) w
 
 ### Implementation
 
-- [ ] Show the active player the remaining units in Core’s order with their original IDs, exact membership and locations. B waits. Keep all six orders possible when each unit remains stationary. A hold must remove exactly the selected unit from a known inventory. Keep the vehicle in reserve and leave all thirteen positions unchanged.
-- [ ] Bind each submission to the current viewer and offer. Preserve original-command recovery. Reject stale controls, duplicate rows, changed membership or order and inconsistent follow-up decisions. A later Scout activation offers Remain Stationary. Keep the existing Scout-first Normal Move when the selection proves all three units were available. When a client opens directly at the action choice, it cannot prove which units have already moved. Offer only Remain Stationary there. Preserve the separate path editor for a Normal Move that Core has already issued.
-- [ ] Keep the existing deployment, mission, attack, reaction, mixed Tactical, round-two and attached-unit routes. The two new checks stop before B answers the reaction. No additional Overwatch command is part of this milestone.
+- [x] Show the active player the remaining units in Core’s order with their original IDs, exact membership and locations. B waits. Keep all six orders possible when each unit remains stationary. A hold must remove exactly the selected unit from a known inventory. Keep the vehicle in reserve and leave all thirteen positions unchanged.
+- [x] Bind each submission to the current viewer and offer. Preserve original-command recovery. Reject stale controls, duplicate rows, changed membership or order and inconsistent follow-up decisions. A later Scout activation offers Remain Stationary. Keep the existing Scout-first Normal Move when the selection proves all three units were available. When a client opens directly at the action choice, it cannot prove which units have already moved. Offer only Remain Stationary there. Preserve the separate path editor for a Normal Move that Core has already issued.
+- [x] Keep the existing deployment, mission, attack, reaction, mixed Tactical, round-two and attached-unit routes. The two new checks stop before B answers the reaction. No additional Overwatch command is part of this milestone.
 
 ### Review correction
 
@@ -34,7 +34,7 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (13
 
 Use the [Windows playtest slot](#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p4-pair-order-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, all six stationary orders, Scout-first Normal Move and mixed controls, Resources and the 49.5.0 Managed and Attach, 49.4.0 Managed and default 49.3.0 Managed checks.
+- [x] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, all six stationary orders, Scout-first Normal Move and mixed controls, Resources and the 49.5.0 Managed and Attach, 49.4.0 Managed and default 49.3.0 Managed checks.
 - [ ] **P4-PAIR-ORDER495-V1 — Deep Strike first.** [Prepare and launch](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Deep Strike first. Hold Deep Strike, Scouts and vehicle. Refresh after selection and check both players at each handoff. With the Scout action pending after handoff, use Session > Return to start, then reopen the same session as A. Check that only Remain Stationary is available and that no previous receipt is shown. Confirm once and verify HTTP 200 with only the vehicle left to activate. Verify the unchanged board, both histories and shutdown.
 - [ ] **P4-PAIR-ORDER495-V2 — Vehicle first.** [Launch a fresh game](../development/p4-pair-order-495.md#open-the-two-test-games) after deploying Scouts first. Hold the vehicle, Deep Strike then Scouts. Verify the last activation offers only Remain Stationary, the reserve has no board position, the reaction is unanswered, both histories agree and shutdown is clean.
 
@@ -44,7 +44,41 @@ Windows x64 with the standard Core 49.5.0 roster and both players on the Fixed m
 
 On 2026-12-28 UTC, Codex checked [source `f5565b6`](evidence/2026-12-28-p4pairorder495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 2,206 checks passed across 2,024 synthetic histories, 147 other Python checks, 29 focused Editor tests and six live games with rendering disabled. Each game used a new local Core host. The six possible hold orders all left Fire Overwatch unanswered, with 13 models placed, one reserve and both players still at one command point and zero victory points. Each host stopped normally. The guard for reopening on a Scout action checks that only a hold is offered and covers a refused hold. The successful holds in these games start from an issued unit list.
 
-Both independent source reviews passed on the draft. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed on the draft. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+The Unit and Camera suite took 427.5 seconds of test time, compared with 496.8 on PR #266. Its shared `DraughtCommand` case took 153.3 seconds, compared with 222.5. The new run includes the [shared test fixture](../development/attached-test-performance.md). History tests took 495.9 seconds after 29.7 seconds of discovery. The previous run took 524.0 and 30.1 seconds respectively. These are individual runs under varying load.
+
+[PR #267](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/267) uses runtime `ceabeb67b4d713bc2019b49b31daaad78369d86c` on Windows x64 with UE 5.8.3. Both second Command routes and the paid Draught stop passed. Four standard Editor games covered two choices of deployment order with both players on Fixed missions and one control for each assignment of Tactical missions. Each started at creation and checked the rejected placement, replay and correction. All six stationary activation orders left thirteen models on the board, one vehicle in reserve and B’s Fire Overwatch unanswered. Codex verified [all 2916 automated checks and both independent reviews](evidence/2026-12-29-p4pairorder495-native.json) on 2026-12-29 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Coverage comparison 5 of 5
+
+The current and proposed selections both required all thirteen live games. Slot 8 changes recovery after reopening Movement. This requires full coverage even between scheduled runs. No tests were deferred. The next scheduled full run is slot 10. The selection saved zero seconds. This run cannot establish that a smaller selection would catch the same failures.
+
+The measured interval ran 56.6 minutes from the first recorded start through the final headless result, including 29.8 seconds of gaps. Parallel history work accounted for 521.3 seconds of overlap. The thirteen live games used 43.6 minutes including host setup and shutdown. The longest was `PairReturnHoldScoutFirst495` at 7.8 minutes. The median interval between its command responses was 8.0 seconds, including client work and intervening reads. The five packaged runs used 2.6 minutes. The five separate panel checks passed in 3.96 seconds of test time and 24.2 seconds including the Editor. The interval excludes desktop checks and does not separately time reviews, offline launcher checks or documentation.
+
+All planned identities matched. The history runner also matched the recorded order. Copies of the Unit and Camera report with an omitted, renamed, extra, duplicate, warning or failed case each failed comparison. The comparator also rejected simulated failures of `DraughtCommand`, `StaleOpening495` and `MalformedOpening495`. The real tests rejected stale submissions and a wrong viewer. The earlier revision was superseded during review. No acceptance test required a retry on the repaired source. Each of the ten standard roster games verified two expected HTTP 422 responses. The attached games had none.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,027,833,606 bytes. The executable SHA-256 is `eccf2289e8ef1f6d033265710d715ed130592b7c3f77d980256894e6e8867fde`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-pair-order-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A in both games. Open the separate session at A’s first redeployment. Check the deployment order before choosing any action.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p4pairorder495-outside-copy.json').Path
+$build = 'ceabeb67b4d713bc2019b49b31daaad78369d86c'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'eccf2289e8ef1f6d033265710d715ed130592b7c3f77d980256894e6e8867fde') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P5-ATTACHED-SECOND-COMMAND495 — Resolve B’s effect order and Shadow Form in round two
 
