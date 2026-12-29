@@ -2484,6 +2484,14 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::Respond(Peer.Get(), 200, Delivery(Control, BPlacement)) &&
                 Access::Respond(Peer.Get(), 200, Setup(Control, BPlacement)) && AtPlacement(PeerState, BPlacement) &&
                 Peer->BeginPlayerHandoff())) { return false; }
+            // Another client advances again between the two reads. A valid
+            // later projection cannot legitimize an alias reused in metadata.
+            const auto CrossedHeader = NextA.Replace(PlacedA.Alias(), BPlacement.SelectionAlias());
+            Peer->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("Reject B's earlier source in A's intermediate request even after selection"),
+                CrossedHeader != NextA && Access::Respond(Peer.Get(), 200, CrossedHeader) &&
+                Access::Respond(Peer.Get(), 200, PlacementView) && DisplayClearedForHandoff(PeerState) &&
+                NoActions(PeerState) && !PeerState.Error.IsEmpty())) { return false; }
             Peer->ContinuePlayerHandoff();
             if (!TestTrue(TEXT("A can select after a placement made elsewhere"),
                 Access::Respond(Peer.Get(), 200, NextA) && Access::Respond(Peer.Get(), 200, BoardA) &&

@@ -35,6 +35,8 @@ Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the c
 
 The Windows Editor build, six focused checks, three 49.6.0 games, delayed viewer and two transport checks passed on `b725c326`. Both reviewers identified the same gap. The first code review ended before a final verdict. If B reopened during placement and another client placed the Scouts, an inconsistent receipt for A’s selection could reuse B’s source request. Check that identifier before accepting the receipt. Extend the existing synthetic route to verify that a mismatch leaves A’s command unresolved and one explicit replay of the same body recovers the verified summary. Repeat reviews and verification on the repair.
 
+Both independent reviews passed on `2af6ddf8`. The Editor build, focused checks and dedicated live and transport checks also passed. A reviewer suggested an additional safeguard for an intermediate handoff read. If the other client selects while A is switching views, a valid final view must not hide reuse of B’s request in the earlier response. Check both reads and exercise the privacy curtain and successful retry within the same synthetic recovery case. Repeat the checks on this change.
+
 ### Next scope after P2-SELECT496
 
 Enable placement of the selected unit for A. Cover the one, three and five model editors, invalid placement recovery and the different next requests when A has zero, one or two units left. Keep later setup choices, Tactical privacy and delayed observation separately verifiable.

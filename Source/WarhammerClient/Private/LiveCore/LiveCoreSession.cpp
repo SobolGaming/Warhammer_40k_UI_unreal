@@ -21380,11 +21380,16 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
 
 // A direct reopen during placement knows the source selection even if this
 // client never submitted it. Reject its reuse before settling any receipt.
+static bool DistinctRequest(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    return Next.Request.IsEmpty() || (!Exact(Next.Request, Earlier.Request) &&
+        !Exact(Next.Request, Earlier.Selection));
+}
+
 static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     return !Exact(Next.Cursor, Earlier.Cursor) && !Exact(Next.Hash, Earlier.Hash) &&
-        (Next.Request.IsEmpty() || (!Exact(Next.Request, Earlier.Request) &&
-            !Exact(Next.Request, Earlier.Selection)));
+        DistinctRequest(Next, Earlier);
 }
 
 static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -28599,8 +28604,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         for (const auto& Prior : SetupViews)
         {
             if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
-                (PendingSetup && !PendingSetup->Request.IsEmpty() && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
-                    Exact(PendingSetup->Request, Prior.Value->Request)))
+                (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
+                    !LiveCoreProtocol::Setup496::DistinctRequest(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }
         }
         for (const auto& Retired : AcceptedSetupRequests)
