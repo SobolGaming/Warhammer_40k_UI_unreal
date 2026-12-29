@@ -4,6 +4,8 @@
 
 **P10-JSON** in [PR #284](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/284) improves [internal JSON writing](../development/bound-json-performance.md). [3,233 checks](evidence/2026-12-29-jsoncost-native.json) and [two packaged graphical runs](evidence/2026-12-29-jsoncost-visible.json) passed.
 
+**P2-R496** in [PR #285](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/285) covers [Declare reserves on Core 49.6.0](../development/p2-reserves-496.md). [3,229 automated checks](evidence/2026-12-29-p2reserves496-native.json), five Slate controls and [two graphical checks](evidence/2026-12-29-p2reserves496-visible.json) passed. The next step is B’s first deployment selection.
+
 **P10-C496** in [PR #272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) covers [Create, reopen and hand off a Core 49.6.0 game](../development/p10-core496-client.md). [3228 automated checks](evidence/2026-12-29-client496-native.json) and [both screen checks](evidence/2026-12-29-client496-visible.json) passed.
 
 **P10-R496** in [PR #271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) covers [Set up a standalone Core 49.6.0 host](../development/p10-core496-runtime.md). [3252 automated checks](evidence/2026-12-29-core496-native.json) and [the screen check](evidence/2026-12-29-core496-visible.json) passed.

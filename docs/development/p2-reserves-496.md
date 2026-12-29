@@ -201,7 +201,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Never repeat an uncertain command.
 
-- [ ] **P2-R496-V1** Create one game. Choose a Fixed pair as A. Hand off and confirm B cannot see A’s private selection or receipt. Choose Tactical as B. Hand back to A and check the three reserve options. Declare Deep Strike. Expect the vehicle and Complete with zero points spent. Switch to B and refresh. Expect waiting with no private choices. Return to A, choose Strategic Reserves and inspect the public rosters. Check Battle formations complete as A and B with no deployment controls. Close with Alt+F4 and verify owned shutdown.
+- [x] **P2-R496-V1** Create one game. Choose a Fixed pair as A. Hand off and confirm B cannot see A’s private selection or receipt. Choose Tactical as B. Hand back to A and check the three reserve options. Declare Deep Strike. Expect the vehicle and Complete with zero points spent. Switch to B and refresh. Expect waiting with no private choices. Return to A, choose Strategic Reserves and inspect the public rosters. Check Battle formations complete as A and B with no deployment controls. Close with Alt+F4 and verify owned shutdown.
 
 ## Attached game
 
@@ -212,4 +212,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-R496-V2** Create once, choose Tactical as A and hand off. Choose Fixed as B and return to A. Choose Strategic Reserves first. Refresh and check 300 of 1,000 points, Deep Strike and Complete with no second vehicle option. Choose Deep Strike. Check the same public stop and hand off to confirm B has no deployment button. Close with Alt+F4, then press Enter in the server shell and verify Attach health and owned shutdown.
+- [x] **P2-R496-V2** Create once, choose Tactical as A and hand off. Choose Fixed as B and return to A. Choose Strategic Reserves first. Refresh and check 300 of 1,000 points, Deep Strike and Complete with no second vehicle option. Choose Deep Strike. Check the same public stop and hand off to confirm B has no deployment button. Close with Alt+F4, then press Enter in the server shell and verify Attach health and owned shutdown.

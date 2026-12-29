@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 966, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 967, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,8 +28,8 @@ Codex runs the [Windows x64 procedure](../development/p2-reserves-496.md) on the
 
 - [x] **P2-R496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check privacy, both selection orders, early completion, stale buttons, uncertain retries, fresh reopen and recovery after failed refresh.
 - [x] **P2-R496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
-- [ ] **P2-R496-V1** Follow the [Managed game](../development/p2-reserves-496.md#managed-game). Choose Deep Strike first, inspect B’s hidden view, return to A and reserve the vehicle. Verify both players stop at B’s unanswered deployment.
-- [ ] **P2-R496-V2** Follow the [attached game](../development/p2-reserves-496.md#attached-game). Reserve the vehicle first, refresh, then choose Deep Strike. Confirm the point total and public stop. Check that the separately started host survives client exit, then stop it.
+- [x] **P2-R496-V1** Follow the [Managed game](../development/p2-reserves-496.md#managed-game). Choose Deep Strike first, inspect B’s hidden view, return to A and reserve the vehicle. Verify both players stop at B’s unanswered deployment.
+- [x] **P2-R496-V2** Follow the [attached game](../development/p2-reserves-496.md#attached-game). Reserve the vehicle first, refresh, then choose Deep Strike. Confirm the point total and public stop. Check that the separately started host survives client exit, then stop it.
 
 ### Candidate history
 
@@ -44,6 +44,13 @@ Codex verified [3,229 checks](evidence/2026-12-29-p2reserves496-native.json) and
 - All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
 - The three 49.6.0 games recorded one creation (201), one start (200) and respectively four, three and four accepted player commands (200). B waited without seeing A’s private detail. Both viewers reached the same unanswered deployment. The host stopped cleanly in each case.
 - Unit and Camera ran in 649.4 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 205.78 seconds. ReserveRoutes496 checked all five ordered paths, malformed refreshes, a failed handoff and recovery in 0.34 seconds. There were no additional live games for this feature. The three existing games took 9.66, 8.24 and 10.27 seconds inside the Editor on this run. No claim of a speedup from this workload.
+
+### Packaged graphical results
+
+Codex ran [both visible games](evidence/2026-12-29-p2reserves496-visible.json) on Windows x64 on 2026-12-29 UTC from the same fixed `current` installation at the `25901547` documentation checkpoint. Both used the tested `56980a8f` executable and Core 49.6.0. All 49 captures are private. Each run had one creation (201), a start and four player commands (all 200), zero deployment commands, normal exits and unchanged configuration. The ten-minute limit applied separately to each window. No owner retest is needed.
+
+- **P2-R496-V1** Managed passed. A chose A Grievous Blow and Bring It Down, B chose Tactical. After A declared Deep Strike the remaining vehicle cost 300 with zero spent. The curtain hid A’s choices and B still saw waiting at revision 13 after refresh. A returned and chose the vehicle. Both players saw the read-only deployment stop. The public roster showed three original units for A and one for B.
+- **P2-R496-V2** Attach passed. A chose Tactical and B chose Assassination and Bring It Down. A chose the vehicle first. Refresh showed only Complete and Deep Strike with 300 of 1,000 spent. A chose Deep Strike and both players reached the same read-only stop. B could inspect both public rosters. The independent host remained healthy after client exit and then stopped normally.
 
 ### Next scope after P2-R496
 
