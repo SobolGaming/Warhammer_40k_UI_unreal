@@ -20,6 +20,37 @@
 #include "Serialization/JsonWriter.h"
 #include <initializer_list>
 
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+#include "Misc/ScopeExit.h"
+
+// One diagnostic Editor process, one test. Use public route classes only.
+// Never log the endpoint, path, payload, cursor, principal or command ID.
+namespace LiveCoreTiming
+{
+static uint32 NextRequest()
+{
+    static const bool bEnabled = FParse::Param(FCommandLine::Get(), TEXT("WarhammerLiveTiming"));
+    static uint32 Sequence = 0;
+    return bEnabled ? ++Sequence : 0;
+}
+
+static int64 NowUs()
+{
+    return static_cast<int64>(FPlatformTime::Seconds() * 1000000.0);
+}
+
+static const TCHAR* Operation(const FString& Path)
+{
+    if (Path == TEXT("/rules-catalog")) { return TEXT("catalog"); }
+    if (Path == TEXT("/sessions")) { return TEXT("create"); }
+    if (Path.EndsWith(TEXT("/commands"))) { return TEXT("command"); }
+    if (Path.EndsWith(TEXT("/projection"))) { return TEXT("view"); }
+    if (Path.Contains(TEXT("/events?"))) { return TEXT("events"); }
+    return TEXT("metadata");
+}
+}
+#endif
+
 // Issued, validated subtrees of the current player's offer. Only this translation
 // unit can access the retained JSON. Never put a complete projection in a command.
 struct FLiveCoreStratagemBinding
@@ -24276,9 +24307,28 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     FReadReply OnDispatchFailure;
     if (bOptionalHistory) { OnDispatchFailure = OnReply; }
-    Http->OnProcessRequestComplete().BindLambda([Weak, ExpectedGeneration, bMutation, bOptionalHistory, OnReply = MoveTemp(OnReply)]
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    const uint32 Timing = LiveCoreTiming::NextRequest();
+#endif
+    Http->OnProcessRequestComplete().BindLambda([Weak, ExpectedGeneration, bMutation, bOptionalHistory,
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+        Timing,
+#endif
+        OnReply = MoveTemp(OnReply)]
         (FHttpRequestPtr CompletedRequest, FHttpResponsePtr Response, bool bSucceeded) mutable
         {
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+            const int64 Received = Timing ? LiveCoreTiming::NowUs() : 0;
+            ON_SCOPE_EXIT
+            {
+                if (Timing)
+                {
+                    const int64 Applied = LiveCoreTiming::NowUs();
+                    UE_LOG(LogTemp, Display, TEXT("WHLiveTime reply %u %lld %lld %d"), Timing, Received, Applied,
+                        Response.IsValid() ? Response->GetResponseCode() : 0);
+                }
+            };
+#endif
             const auto Self = Weak.Pin();
             if (!Self.IsValid() || !Self->IsCurrentReply(ExpectedGeneration, CompletedRequest)) { return; }
             check(IsInGameThread()); Self->ActiveRequest.Reset(); Self->State.bBusy = false;
@@ -24297,6 +24347,13 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     if (bStopped || Generation != ExpectedGeneration) { return; }
 #if WITH_DEV_AUTOMATION_TESTS
     if (RequestObserverForTests) { RequestObserverForTests(Verb, Path, bMutation, Credential == ECredential::Administrator); }
+#endif
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    if (Timing)
+    {
+        UE_LOG(LogTemp, Display, TEXT("WHLiveTime send %u %lld %s"), Timing,
+            LiveCoreTiming::NowUs(), LiveCoreTiming::Operation(Path));
+    }
 #endif
     if (!Http->ProcessRequest() && ActiveRequest == Http)
     {

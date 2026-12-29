@@ -2,6 +2,17 @@
 
 **Windows x64, UE 5.8.3.** See the [five-merge decision](#five-merge-decision). The [migration plan](unreal-migration-plan.md#balanced-live-regression) owns acceptance. This supporting plan changes no current gate. The goal is to catch wrong commands, broken player views and real Core regressions on every gameplay PR, while running every expensive variant at least once per five migration merges.
 
+## Live timing follow-up
+
+This is a diagnostic for the [test improvement plan](#trace-the-rest-of-the-critical-path). It measures the Windows Editor and the installed Core 49.5.0 server on loopback. The client records when it sends each request, receives the callback and finishes processing the reply. A disposable test host records the API and HTTP handler times. Pair only a complete ordered sequence with matching operation types and status codes.
+
+- [ ] Validate the instrumented host, privacy filters and reject incomplete or inconsistent timing data.
+- [ ] Run a short opening and a longer gameplay path separately with a fresh local Core and report measured time in the API, other server work, transport and scheduling, client callback, and remaining game time. Keep overlapping intervals separate.
+- [ ] Review the desktop waits separately, including the feasibility of waiting for the expected control state. Preserve the real packaged checks.
+- [ ] Run independent CODE and requirements reviews. Record limitations and reproducible instructions.
+
+The diagnostic is opt-in and confined to development Editor tests and a separate Python process. It changes no game rules, packaged executable behavior, public ports or acceptance schedule. No owner verification or new graphical approval is required. All raw logs stay private. Linux remains untested.
+
 ## Five-merge decision
 
 **Keep the current [balanced schedule](unreal-migration-plan.md#balanced-live-regression).** The proposed narrower selection saved **zero seconds** across #263–267. All five changes required full runs. These observations provide no evidence that dropping a case would be safe. Keep full histories, Unit and Camera, fresh hosts and the required packaged and rendered checks. Keep the existing rotation for eligible unchanged variants. Slot 10 remains the next scheduled sweep.
