@@ -7643,6 +7643,27 @@ static FString PairUnits(FAutomationTestBase& Test, const FControl& Control, int
     Board->SetStringField(TEXT("request_id"), Alias);
     return DrawJson(Root);
 }
+
+// Change only the order within the Scout row of an otherwise valid offer.
+static FString WithSwappedScoutMembers(const FString& Body)
+{
+    TSharedPtr<FJsonObject> Root;
+    Wire::FReadError Error;
+    if (!Wire::ParseObject(Body, Root, Error)) { return {}; }
+    const auto Request = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    for (const auto& Row : Request->GetArrayField(TEXT("options")))
+    {
+        const auto Option = Row->AsObject();
+        if (Option->GetStringField(TEXT("option_id")) != MoveScouts) { continue; }
+        const auto Payload = Option->GetObjectField(TEXT("payload"));
+        auto Members = Payload->GetArrayField(TEXT("model_instance_ids"));
+        if (Members.Num() != 5) { return {}; }
+        Members.Swap(0, 1);
+        Payload->SetArrayField(TEXT("model_instance_ids"), Members);
+        return DrawJson(Root);
+    }
+    return {};
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedPairOrder495Test,
@@ -7819,6 +7840,15 @@ bool FLiveCoreFixedPairOrder495Test::RunTest(const FString&)
             }
             const auto Good = bLast ? PairView(*this, Control, After, Next, false) :
                 PairUnits(*this, Control, After, Alias, Remaining);
+            if (bHandoff && I == 0 && Action == EHold::DeepAction)
+            {
+                const auto Swapped = WithSwappedScoutMembers(Good);
+                if (!TestTrue(TEXT("A hold cannot expose a successor with reordered Scout members"),
+                    !Swapped.IsEmpty() && Swapped != Good && Access::Respond(Client.Get(), 200, Swapped) &&
+                    !State.Error.IsEmpty() && State.bLastCommandAccepted && NoActions(State) &&
+                    !Client->CanBeginPlayerHandoff())) { return false; }
+                Client->Refresh();
+            }
             if (!TestTrue(TEXT("Only the expected successor restores the board without auto-selecting"),
                 Access::Respond(Client.Get(), 200, Good) && PairBoard(State, false, bLast) &&
                 State.ProjectionRevision == After && !State.bBusy)) { return false; }
@@ -7868,8 +7898,14 @@ bool FLiveCoreFixedPairOrderGuards495Test::RunTest(const FString&)
                 NoActions(State) && State.Models.IsEmpty())) { return false; }
             Client->Refresh();
         }
+        const auto Good = PairUnits(*this, Control, 55, ActionRequest, {1, 2}, bViewerB);
+        const auto Swapped = WithSwappedScoutMembers(Good);
+        if (!TestTrue(TEXT("Reordered Scout members block a fresh list for either viewer"),
+            !Swapped.IsEmpty() && Swapped != Good && Access::Respond(Client.Get(), 200, Swapped) &&
+            !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty())) { return false; }
+        Client->Refresh();
         if (!TestTrue(TEXT("A corrected list containing Scouts and vehicle restores only the actor's controls"),
-            Access::Respond(Client.Get(), 200, PairUnits(*this, Control, 55, ActionRequest, {1, 2}, bViewerB)) &&
+            Access::Respond(Client.Get(), 200, Good) &&
             PairBoard(State, bViewerB, false) && (bViewerB || (State.Options.Num() == 2 &&
                 State.Options[0].Id == MoveScouts && State.Options[1].Id == MoveVehicle)))) { return false; }
         Client->Shutdown();

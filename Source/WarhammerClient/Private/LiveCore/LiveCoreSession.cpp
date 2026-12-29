@@ -15470,9 +15470,9 @@ static bool MovementUnits(const FObject& Request, const FObject& Board, const FO
             Members.Num() != (bScouts ? 5 - (bPlayerB ? State.OpeningDestroyedScoutIds.Num() :
                 State.OpeningDestroyedAlphaScoutIds.Num()) : bVehicle ? 1 : 3))
         { return false; }
-        // Core emits sorted living IDs. Verify even units hidden by the
-        // round-two preview and the single reserve member in both views.
-        if (bAfterScouts)
+        // Core sorts living IDs within each unit, including remaining units
+        // after a hold. Check both viewers before exposing any options.
+        if (bAfterScouts || bPairOrder)
         {
             for (int32 I = 1; I < Members.Num(); ++I)
             {

@@ -20,6 +20,10 @@ Return to [the standard two-player match](../development/p4-fixed-pair-495.md) w
 - [ ] Bind each submission to the current viewer and offer. Preserve original-command recovery. Reject stale controls, duplicate rows, changed membership or order and inconsistent follow-up decisions. A later Scout activation offers Remain Stationary. Keep the existing Scout-first Normal Move when the selection proves all three units were available. When a client opens directly at the action choice, it cannot prove which units have already moved. Offer only Remain Stationary there. Preserve the separate path editor for a Normal Move that Core has already issued.
 - [ ] Keep the existing deployment, mission, attack, reaction, mixed Tactical, round-two and attached-unit routes. The two new checks stop before B answers the reaction. No additional Overwatch command is part of this milestone.
 
+### Review correction
+
+The first integrated revision `eb88ae1e` could accept the expected units with two Scout model IDs swapped. Core 49.5.0 sorts the living IDs in `engine/phases/movement_validation.py`. The Python verifier already checked this order. The client now rejects reordered IDs within each unit on both player views. The existing tests exercise a fresh offer as each player and a successor after Deep Strike holds. They then supply the original order to verify recovery. Pre-correction checks do not count toward acceptance.
+
 ### Verification
 
 [Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 8.** Follow [the fifth timing comparison](../development/p4-pair-order-495.md#coverage-comparison-for-pr-267) with the [#274 fixture improvement](../development/attached-test-performance.md). Reopening changes the permitted movement choices. Run all seven for recovery and all six stationary activation orders. Count overlapping controls once. The next scheduled full run is slot 10.
