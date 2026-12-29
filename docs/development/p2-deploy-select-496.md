@@ -209,7 +209,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Never repeat an uncertain command.
 
-- [ ] **P2-DEP496-V1** Create once. Choose a Fixed pair as A, hand off, confirm privacy and choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Confirm A is waiting without a unit button. Hand off to B. Select the one Scout unit and check Unit selected for deployment. Refresh and hand off to A. Confirm the same read-only stop with no placement, submission or repeat selection control. Check public rosters. Close with Alt+F4 and verify owned shutdown.
+- [x] **P2-DEP496-V1** Create once. Choose a Fixed pair as A, hand off, confirm privacy and choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Confirm A is waiting without a unit button. Hand off to B. Select the one Scout unit and check Unit selected for deployment. Refresh and hand off to A. Confirm the same read-only stop with no placement, submission or repeat selection control. Check public rosters. Close with Alt+F4 and verify owned shutdown.
 
 ## Attached game
 
@@ -220,4 +220,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-DEP496-V2** Create once, choose Tactical as A and hand off. Choose Fixed as B and return to A. Choose Strategic Reserves then Deep Strike. Check A waits and hand off to B. Refresh, verify only one Scout unit is offered and choose it once. Check Unit selected for deployment, refresh and hand off. Confirm both players see the read-only stop without placement controls. Close with Alt+F4, then press Enter in the server shell and verify Attach health and owned shutdown.
+- [x] **P2-DEP496-V2** Create once, choose Tactical as A and hand off. Choose Fixed as B and return to A. Choose Strategic Reserves then Deep Strike. Check A waits and hand off to B. Refresh, verify only one Scout unit is offered and choose it once. Check Unit selected for deployment, refresh and hand off. Confirm both players see the read-only stop without placement controls. Close with Alt+F4, then press Enter in the server shell and verify Attach health and owned shutdown.

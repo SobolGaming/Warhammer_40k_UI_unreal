@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **[P2-DEP496 / PR #286](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/286)**. Follow [Select B’s first deployment unit](docs/development/p2-deploy-select-496.md). Only B selects the five Scouts on this profile. Check each viewer’s separate request and stop before placing models.
+Completed **[P2-DEP496 / PR #286](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/286)**. Follow [Select B’s first deployment unit](docs/development/p2-deploy-select-496.md). Only B selects the five Scouts on this profile. Check each viewer’s separate request and stop before placing models. [3,229 automated checks](docs/plans/evidence/2026-12-29-p2deployselect496-native.json) plus five Slate controls and [two graphical games](docs/plans/evidence/2026-12-29-p2deployselect496-visible.json) passed. No owner retest is required.
 
 Completed **[P2-R496 / PR #285](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/285)**. Follow [Declare reserves](docs/development/p2-reserves-496.md). Only A has eligible units on the standard 49.6.0 roster. Keep B’s view private until reveal and use the next milestone for B’s selection. [3,229 automated checks](docs/plans/evidence/2026-12-29-p2reserves496-native.json) plus five Slate controls and [two graphical games](docs/plans/evidence/2026-12-29-p2reserves496-visible.json) passed. No owner retest is required.
 
