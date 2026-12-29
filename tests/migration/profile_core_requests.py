@@ -108,7 +108,12 @@ class Profile:
                 profile.cpu_ns = cpu() - started if cpu else None
                 return response
 
-        server = create_http_server(host="127.0.0.1", port=19159, api=MeasuredAPI())
+        api = MeasuredAPI()
+        # Managed runs also read the catalog before the game. Pay cold provider
+        # initialization in hostReadySeconds, before the normal 3 s Attach check.
+        # This makes the client request a warm sample, never a cold-start claim.
+        api.rules_catalog_provider()
+        server = create_http_server(host="127.0.0.1", port=19159, api=api)
 
         class MeasuredHandler(server.RequestHandlerClass):
             timeout = 30
