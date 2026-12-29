@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 955, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 956, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,9 +16,9 @@ Players can create a standard 49.5.0 game and end up at a read-only deployment b
 
 ### Implementation
 
-- [ ] On each player’s own current secondary mission offer, suggest Fixed / Assassination and Bring It Down to both players as a first game. Keep the warning that submission locks in the choice. Never disclose which missions the other player took.
-- [ ] On A’s current reserve offer explain how to keep deployment interactive. Reserve just the vehicle using Declare Strategic Reserves. With the positive reserve total and only Complete and Deep Strike left, recommend Complete Reserve Declarations and passing to B. Keep costs and labels tied to the actual rows.
-- [ ] Keep stale, unavailable, hidden or mismatched offers free of route recommendations. Keep the same available commands and order, exact viewer and option bindings, refresh and handoff protections, earlier profiles and both mission paths.
+- [x] On each player’s own current secondary mission offer, suggest Fixed / Assassination and Bring It Down to both players as a first game. Keep the warning that submission locks in the choice. Never disclose which missions the other player took.
+- [x] On A’s current reserve offer explain how to keep deployment interactive. Reserve just the vehicle using Declare Strategic Reserves. With the positive reserve total and only Complete and Deep Strike left, recommend Complete Reserve Declarations and passing to B. Keep costs and labels tied to the actual rows.
+- [x] Keep stale, unavailable, hidden or mismatched offers free of route recommendations. Keep the same available commands and order, exact viewer and option bindings, refresh and handoff protections, earlier profiles and both mission paths.
 
 ### Verification
 
@@ -32,7 +32,7 @@ The four additional [activation orders](../development/p4-pair-order-495.md#dedi
 
 Use the clean integrated `codex/p6-opening-guide-495` revision for verification. Record the full client commit with the results. Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p6-opening-guide-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and the 49.5.0 preview. Keep one visible game open at a time for up to 30 minutes. Record source, package, tester, time, results and shutdown. Keep logs, receipts and captures private. All three checks block this PR. No owner retest is required.
 
-- [ ] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, fresh Core setup and gameplay controls, Resources, Managed and Attach 49.5.0, Managed 49.4.0 and default Managed 49.3.0.
+- [x] Pass independent reviews, history and launcher checks, Windows Editor and Game builds, Unit and Camera, the live selection above, fresh Core setup and gameplay controls, Resources, Managed and Attach 49.5.0, Managed 49.4.0 and default Managed 49.3.0.
 - [ ] **P6-OPENING-GUIDE495-V1 — Follow the suggestion.** [Create and play](../development/p6-opening-guide-495.md#open-the-two-test-games) with the suggested pair on both sides. Refresh each player’s mission prompt before submitting. Check A’s initial and completion advice again after each Refresh and handoff. B must see neutral waiting instructions at both reserve steps. Only the vehicle goes into reserve. Verify B can choose the Scouts at deployment and leave the choice unanswered.
 - [ ] **P6-OPENING-GUIDE495-V2 — Take a different route.** [Create a fresh game](../development/p6-opening-guide-495.md#open-the-two-test-games) with Tactical A and Fixed Bring It Down and Cleanse for B. Complete without reserving a unit. Verify the read-only deployment in both views, privacy, the submission count, continued host health and clean shutdown.
 
@@ -42,7 +42,33 @@ Windows x64 with the standard Core 49.5.0 roster. Guidance is optional. This cha
 
 On 2026-12-28 UTC, Codex checked [source `3f9381e`](evidence/2026-12-28-p6openingguide495-draft.json) on Windows x64 with UE 5.8.3 and the Core 49.5.0 preview. All 156 fresh checks passed. These covered 147 Python tests, seven focused Editor cases and both deployment orders in separate live Core games without graphics. Each host stopped normally. The earlier 2,024 history results from PR #267 cover unchanged Python tests and scripts. They are excluded from this total and the full suite remains required on integration. The initial requirements review flagged a missing source check and a broken slot link. The corrected guide pins all nine command blocks, clarifies how to inspect choices without submitting them and links to the published slot instructions. The guards rejected an unrelated checkout and accepted the exact source.
 
-Both independent source reviews passed for the earlier draft. The updated tests require the full neutral waiting message through both reserve stages. Checking only the title or a few terms could miss the advice to complete declarations. No gameplay logic changed. The integrated branch requires fresh reviews and separate automated and packaged checks. Native Linux remains untested.
+Both independent source reviews passed for the earlier draft. The updated tests require the full neutral waiting message through both reserve stages. Checking only the title or a few terms could miss the advice to complete declarations. No gameplay logic changed. The checks below cover the integrated branch. Native Linux remains untested.
+
+### Windows verification
+
+[PR #270](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/270) uses runtime `28902adfbf7533966509c125ee9e29b1e8a9386e` on Windows x64 with UE 5.8.3. Two standard Editor games covered combat after Deep Strike deployed first and Tactical B after Scouts deployed first. The opposite combat order and Tactical A were deferred under the balanced schedule. Each required game started at creation and checked the rejected placement, replay and correction. Both suggested setup orders led to thirteen models placed, one in reserve and an unanswered reaction. The three unchanged attached controls are also deferred to slot 10. Codex verified [all 2907 automated checks and both independent reviews](evidence/2026-12-29-p6openingguide495-native.json) on 2026-12-29 UTC. Five panel tests and the separate Managed startup, Attach health and normal shutdown check also passed outside this total. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+The optimized runner matched the ordered list of 2,024 history tests. Editor discovery and the actual Unit and Camera report agreed on all 562 names. The measured interval from the first timed build or history execution through the last headless game was 31.5 minutes. The four live games accounted for 14.2 minutes. The new checks share existing prompt setups. No new test identities or workflows were added to Unit and Camera.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,027,887,878 bytes. The executable SHA-256 is `bb468a79338066e4c8a8afe0c95c5547b6a48fca623ad604c86edb46eedde96e`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p6-opening-guide-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Use Create a game as Player A for both checks. Keep the separate host running until the client has closed.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\p6openingguide495-outside-copy.json').Path
+$build = '28902adfbf7533966509c125ee9e29b1e8a9386e'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'bb468a79338066e4c8a8afe0c95c5547b6a48fca623ad604c86edb46eedde96e') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
+```
 
 ## P4-PAIR-ORDER495 — Choose any of A’s three units first in round-one Movement
 
@@ -10667,7 +10693,7 @@ When adopting a newer contract, retire the oldest in the same change. Reconcile 
 
 ## Balanced live regression
 
-The [test update proposal](test-update.md) measures current costs and outlines a trial of faster checks. The acceptance rules below remain in force throughout the trial.
+The [five-merge comparison](test-update.md#five-merge-decision) retained this schedule. Use the measured optimizations and follow the selection rules below.
 
 ### Profiling the test suite
 

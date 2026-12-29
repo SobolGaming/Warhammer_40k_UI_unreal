@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P6-OPENING-GUIDE495** covers [Choose a playable setup from Create a game on Core 49.5.0](../development/p6-opening-guide-495.md).
+**P6-OPENING-GUIDE495** in [PR #270](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/270) covers [Choose a playable setup from Create a game on Core 49.5.0](../development/p6-opening-guide-495.md). [2907 automated checks](evidence/2026-12-29-p6openingguide495-native.json) passed.
 
 **P4-PAIR-ORDER495** in [PR #267](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/267) covers [Choose which unit activates first on Core 49.5.0](../development/p4-pair-order-495.md). [2916 automated checks](evidence/2026-12-29-p4pairorder495-native.json) and [both screen checks](evidence/2026-12-29-p4pairorder495-visible.json) passed.
 
