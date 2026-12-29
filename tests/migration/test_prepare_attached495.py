@@ -59,6 +59,8 @@ DEFENDER_HOLD_CASES = {"--verify-commanderwreatheddefenderhold": (True, WREATHED
                        "--verify-shadowlorddefenderhold": (False, LORD)}
 DEFENDER_DECLINE_CASES = {"--verify-commanderwreatheddefenderdecline": (True, WREATHED),
                           "--verify-shadowlorddefenderdecline": (False, LORD)}
+DEFENDER_END_CASES = {"--verify-commanderwreatheddefenderend": (True, WREATHED),
+                      "--verify-shadowlorddefenderend": (False, LORD)}
 SYNTHETIC_DEATH = dict(stratagem_id="000009979004", name="DEATH DENIED", command_point_cost=1,
                        source_id="synthetic-death-denied", handler_id="generic:rule-ir")
 SYNTHETIC_PROVIDERS = dict(provider_binding_inventory=[dict(hook_id="synthetic")], provider_dispositions=[],
@@ -81,7 +83,11 @@ SYNTHETIC_RULE = dict(rule_id="synthetic-rule", source_id="synthetic-rule", ir_h
 SYNTHETIC_DRAUGHT = dict(stratagem_id="000008437004", name="Draught of Terror", command_point_cost=1,
                          source_id="synthetic-source", handler_id="generic:rule-ir",
                          effect_payload=dict(rule_ir=SYNTHETIC_RULE))
+SYNTHETIC_OBJECTIVES = [dict(objective_id=f"synthetic-{i}", status="uncontrolled", controlled_by_player_id=None,
+                             contributors=[], scores=[], retained_control_source_id=None, unsupported_reason=None)
+                        for i in range(6)]
 MISSION = dict(mission_pack_id="pack", deployment_map_id="map", terrain_layout_id=probe.LAYOUT, source_id="source",
+               objective_markers=[dict(objective_marker_id=f"synthetic-{i}") for i in reversed(range(6))],
                deployment_zones=[dict(deployment_zone_id="zone-" + p, player_id=p) for p in (A, B)])
 FIXTURE = probe.Fixture(SESSION, "1" * 64, dict(version="rules"),
                         dict(catalog_id="catalog", source_package_id="source", source_hash="2" * 64,
@@ -226,6 +232,29 @@ def finite_request(request, kind, field, count):
                 is_parameterized=False, interaction=ui)
 
 
+def round_order(number, key, ref):
+    descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-{number:02d}:battle-round:start:descriptor",
+                      trigger_kind="start_battle_round", metadata=None, phase=None, source_step="battle_round",
+                      source_rule_id="core-rules-lifecycle-timing")
+    window = dict(game_id=FIXTURE.game, active_player_id=A, phase=None, battle_round=number, trigger_event_id=None,
+                  window_id=f"view-window-{ref:064x}", descriptor=descriptor)
+    ids = [f"{COMMANDER}:{B}:defender:round:{number}", f"{SHADOW}:record-Shadow Form:{ENEMY}"]
+    conflict = f"timing-batch:battle-round-start:{FIXTURE.game}:{number}:generation-0:tier-2"
+    commander = dict(battle_round=number, source_model_id="defender")
+    payload = dict(secret=False, sequencing_model="select_next_participant", previously_selected_participant_ids=[],
+                   eligible_tier=2, sequencing_source_rule_id="gw-11e-core-sequencing:rules-sequencing",
+                   sequencing_conflict=dict(conflict_id=conflict, game_id=FIXTURE.game, player_ids=[A, B],
+                                           active_player_id=A, timing_window=window, sequence_exception_source_id=None),
+                   participants=[dict(player_id=B, participant_id=p, secret=False, requirement="mandatory",
+                                      label=None, origin="player", source_rule_id=source, payload=effect)
+                                 for p, source, effect in ((ids[0], COMMANDER, commander), (ids[1], SHADOW, None))])
+    options = [dict(option_id="next:" + p, label=p, payload=dict(deciding_player_id=B, sequencing_conflict_id=conflict,
+                    timing_window=window, previously_selected_participant_ids=[], remaining_participant_ids=ids,
+                    selected_participant_id=p)) for p in ids]
+    req = dict(actor_id=B, request_id=key, decision_type="resolve_sequencing_order", options=options, payload=payload)
+    return window, req
+
+
 def final_frame(viewer, before):
     meta, data = deepcopy(before)
     view = data["projection"]
@@ -245,25 +274,7 @@ def final_frame(viewer, before):
         for component, group in ((CLAWS, placements[:10]), (HARP, placements[10:]))]))
     ref = 101 if viewer == A else 202
     key, kind = request_id(viewer, 8), "resolve_sequencing_order"
-    descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-01:battle-round:start:descriptor",
-                      trigger_kind="start_battle_round", metadata=None, phase=None, source_step="battle_round",
-                      source_rule_id="core-rules-lifecycle-timing")
-    window = dict(game_id=FIXTURE.game, active_player_id=A, phase=None, battle_round=1, trigger_event_id=None,
-                  window_id=f"view-window-{ref:064x}", descriptor=descriptor)
-    ids = [f"{COMMANDER}:{B}:defender:round:1", f"{SHADOW}:record-Shadow Form:{ENEMY}"]
-    conflict = f"timing-batch:battle-round-start:{FIXTURE.game}:1:generation-0:tier-2"
-    payload = dict(secret=False, sequencing_model="select_next_participant", previously_selected_participant_ids=[],
-                   eligible_tier=2, sequencing_source_rule_id="gw-11e-core-sequencing:rules-sequencing",
-                   sequencing_conflict=dict(conflict_id=conflict, game_id=FIXTURE.game, player_ids=[A, B],
-                                            active_player_id=A, timing_window=window, sequence_exception_source_id=None),
-                   participants=[dict(player_id=B, participant_id=p, secret=False, requirement="mandatory",
-                                      label=None, origin="player", source_rule_id=source, payload=effect)
-                                 for p, source, effect in ((ids[0], COMMANDER, dict(battle_round=1, source_model_id="defender")),
-                                                           (ids[1], SHADOW, None))])
-    options = [dict(option_id="next:" + p, label=p, payload=dict(deciding_player_id=B, sequencing_conflict_id=conflict,
-                    timing_window=window, previously_selected_participant_ids=[], remaining_participant_ids=ids,
-                    selected_participant_id=p)) for p in ids]
-    req = dict(actor_id=B, request_id=key, decision_type=kind, options=options, payload=payload)
+    window, req = round_order(1, key, ref)
     view.update(stage="battle", current_setup_step=None, active_player_id=A, battle_round=1,
                 current_battle_phase="command", pending_proposal=None,
                 pending_decision=finite_request(req, "ordered_sequencing", "ordered_options", None))
@@ -657,7 +668,7 @@ def append_decline(viewer, meta, data, delta, *, owner, ref):
     previous = next(e["payload"] for e in reversed(delta["events"])
                     if e["event_type"] == "objective_marker_phase_start_proximity_snapshot")
     if owner == A:
-        objectives = [dict(objective_id="synthetic", status="uncontrolled", contributors=[])]
+        objectives = deepcopy(SYNTHETIC_OBJECTIVES)
         boundary = next(e["payload"] for e in reversed(delta["events"])
                         if e["event_type"] == "end_boundary_objective_control_determined")
         previous.update(source_objective_control_record=dict(record_id=boundary["record_ids"][0], results=objectives),
@@ -878,7 +889,7 @@ def normal_frame(viewer, before, commander, form, *, paid=False):
                     removed_model_ids=[], objective_ids_by_unit_instance_id={},
                     source_objective_control_record=dict(charge, record_id=f"view-record-{ref + 2:064x}",
                         timing="phase_end", battlefield_id="board",
-                        results=[dict(objective_id="synthetic", status="uncontrolled", contributors=[])]))
+                        results=deepcopy(SYNTHETIC_OBJECTIVES)))
     key = f"view-request-{ref:064x}"
     context = dict(charge, player_id=A, trigger_kind="during_phase", timing_window_id=f"view-window-{ref + 2:064x}")
     catalog = dict(record_id=f"view-record-{ref + 3:064x}", definition=SYNTHETIC_SURGE, disabled=False,
@@ -912,18 +923,20 @@ def normal_frame(viewer, before, commander, form, *, paid=False):
 
 def fight_events(fight):
     stages = ("start", "pile_in", "fight", "consolidate", "end")
+    owner = fight["active_player_id"]
+    other = A if owner == B else B
     for kind, step, band, next_actor, piled, consolidated in (
-            ("fight_phase_started", "pile_in", 0, A, [], []),
-            ("pile_in_step_completed", "fight", 0, A, [A, B], []),
-            ("fight_step_completed", "consolidate", 1, B, [A, B], []),
-            ("consolidate_step_completed", "end", 1, B, [A, B], [A, B])):
+            ("fight_phase_started", "pile_in", 0, owner, [], []),
+            ("pile_in_step_completed", "fight", 0, owner, [A, B], []),
+            ("fight_step_completed", "consolidate", 1, other, [A, B], []),
+            ("consolidate_step_completed", "end", 1, other, [A, B], [A, B])):
         statuses = ["complete"] * stages.index(step) + ["active"] + ["pending"] * (4 - stages.index(step))
         state = dict(
-            battle_round=1, active_player_id=A, current_step=step, phase_complete=False, active_activation=None,
+            battle_round=1, active_player_id=owner, current_step=step, phase_complete=False, active_activation=None,
             allocated_model_ids_this_phase=[], attack_sequence=None, overrun_pile_in_completed_activation_result_ids=[],
             step_states=[dict(step=s, status=v) for s, v in zip(stages, statuses, strict=True)],
-            pile_in_state=dict(completed_player_ids=piled, completed_unit_ids=[], next_player_id=A, step="pile_in"),
-            consolidate_state=dict(completed_player_ids=consolidated, completed_unit_ids=[], next_player_id=A,
+            pile_in_state=dict(completed_player_ids=piled, completed_unit_ids=[], next_player_id=owner, step="pile_in"),
+            consolidate_state=dict(completed_player_ids=consolidated, completed_unit_ids=[], next_player_id=owner,
                                    step="consolidate"),
             fight_order_state=dict(
                 activation_selections=[], current_band_index=band, eligible_passes=[], next_player_id=next_actor,
@@ -1009,7 +1022,8 @@ def scoring_event(view, turn, control):
                                    logical_terrain_area_ids=[], wounds_remaining={HARP: 3, CLAWS: 1, ENEMY: 20}[key],
                                    model_placement_json=json.dumps(pose, sort_keys=True, separators=(",", ":")),
                                    source_objective_control_json=oc, resolved_objective_control_json=oc))
-    checkpoint = dict(turn, phase="fight", player_id=A, boundary_kind="primary_scoring_commit", battlefield_id="board",
+    checkpoint = dict(turn, phase="fight", player_id=turn["active_player_id"], boundary_kind="primary_scoring_commit",
+                      battlefield_id="board",
                       schema_version="primary-mission-boundary-checkpoint-v1", active_primary_marker_jsons=[],
                       active_secondary_mission_ids=["assassination", "bring-it-down"], mission_action_prior_use_jsons=[],
                       attached_unit_formation_jsons=deepcopy(SYNTHETIC_FORMATION), shot_unit_instance_ids=[],
@@ -1017,7 +1031,7 @@ def scoring_event(view, turn, control):
                       objective_control_modifier_sources=[], model_states=sorted(states, key=lambda m: m["model_instance_id"]))
     key = probe.digest(checkpoint)
     checkpoint.update(checkpoint_hash=key, checkpoint_id="primary-mission-boundary:" + key)
-    return dict(checkpoint=checkpoint, scoring_player_id=A, scoring_boundary_kind="ordinary",
+    return dict(checkpoint=checkpoint, scoring_player_id=turn["active_player_id"], scoring_boundary_kind="ordinary",
                 objective_control_record_id=control)
 
 
@@ -1236,6 +1250,112 @@ def defender_unit_frame(viewer, before, commander, form):
                              may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
     view["battlefield_view"]["interaction"].update(request_id=key, selected_or_acting_entity_ids=[ENEMY],
                                                   legal_candidate_refs=[])
+    return append_events(viewer, meta, data, delta, sequence, ref)
+
+
+def append_defender_end(viewer, meta, data, delta):
+    view = data["projection"]
+    issued = deepcopy(probe.reader.decision(view["pending_decision"]))
+    ref = 7200 if viewer == A else 7500
+    turn = dict(game_id=FIXTURE.game, active_player_id=B, battle_round=1)
+    result = dict(actor_id=B, request_id=issued["request_id"], result_id=f"view-result-{ref:064x}",
+                  decision_type="select_shooting_unit", selected_option_id="complete_shooting_phase",
+                  payload=deepcopy(issued["options"][1]["payload"]))
+    record = dict(record_id=f"view-record-{ref:064x}", request=issued, result=result)
+    declared = dict(turn, phase="shooting", phase_body_status="shooting_phase_complete", skipped_unit_ids=[ENEMY])
+    shooting = delta["events"][-4]["payload"]["source_objective_control_record"]
+    sequence = [
+        ("decision_recorded", record), ("shooting_phase_completion_declared", declared),
+        ("shooting_phase_completed", dict(declared, phase_body_status="complete", skipped_unit_ids=[ENEMY])),
+    ]
+
+    def boundary(phase, key):
+        sequence.append(("end_boundary_objective_control_determined", dict(
+            game_id=FIXTURE.game, battle_round=1, phase=phase, record_ids=[key],
+            source_rule_id="gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-control-first")))
+
+    def window(phase, edge, i):
+        item = phase_window(turn, phase, edge, ref + i)
+        sequence.extend([("timing_window_opened", item), ("timing_window_resolved", deepcopy(item))])
+
+    def proximity(phase, i):
+        key = f"view-record-{ref + i:064x}"
+        obj = dict(turn, phase=phase, removed_model_ids=[], objective_ids_by_unit_instance_id={},
+                   snapshot_id=f"objective-proximity:{FIXTURE.game}:round-01:turn:player-b:phase:{phase}:start",
+                   source_objective_control_record=dict(deepcopy(shooting), phase=phase, record_id=key))
+        sequence.append(("objective_marker_phase_start_proximity_snapshot", obj))
+        return key
+
+    boundary("shooting", shooting["record_id"])
+    window("shooting", "end", 0)
+    sequence.append(("battle_phase_completed", dict(turn, completed_phase="shooting", next_phase="charge",
+                                                   phase_body_status="shooting_phase_complete")))
+    window("charge", "start", 1)
+    charge = proximity("charge", 1)
+    sequence.append(("charge_phase_completed", dict(turn, phase="charge", phase_body_status="charge_phase_complete",
+                                                   skipped_unit_ids=[])))
+    boundary("charge", charge)
+    window("charge", "end", 2)
+    sequence.append(("battle_phase_completed", dict(turn, completed_phase="charge", next_phase="fight",
+                                                   phase_body_status="charge_phase_complete")))
+    fight = proximity("fight", 2)
+    window("fight", "start", 3)
+    sequence.extend(fight_events(dict(turn, phase="fight")))
+    complete = deepcopy(sequence[-1][1])
+    complete["phase_body_status"] = "fight_phase_complete"
+    complete["fight_phase_state"]["phase_complete"] = True
+    complete["fight_phase_state"]["step_states"][-1]["status"] = "complete"
+    boundary("fight", fight)
+    finish = phase_window(turn, "fight", "end", ref + 4)
+    sequence.extend([("timing_window_opened", finish), ("fight_phase_completed", complete),
+                     ("timing_window_resolved", deepcopy(finish))])
+    control = f"view-record-{ref + 3:064x}"
+    boundary("fight", control)
+    end = phase_window(turn, None, "end", ref + 5)
+    sequence.append(("timing_window_opened", end))
+    if viewer == B:
+        sequence.append(("primary_scoring_commit_checkpoint_recorded", scoring_event(view, turn, control)))
+    sequence.append(("timing_window_resolved", deepcopy(end)))
+    descriptor = dict(descriptor_id=f"timing-window:{FIXTURE.game}:round-01:battle-round:end:descriptor",
+                      phase=None, source_rule_id="core-rules-lifecycle-timing", source_step="battle_round",
+                      trigger_kind="end_battle_round", metadata=None)
+    closed = dict(timing_window=dict(turn, active_player_id=A, window_id=f"view-window-{ref + 6:064x}",
+                                     trigger_event_id=None, phase=None, descriptor=descriptor),
+                  resolution_order=["non_mission_rules", "mission_rules"])
+    following = dict(turn, active_player_id=A, battle_round=2)
+    snapshots = view["primary_rules_unit_turn_start_snapshots"]
+    snapshots.append(dict(deepcopy(snapshots[0]), battle_round=2,
+                          snapshot_id=f"primary-rules-unit-turn-start:{FIXTURE.game}:round-02:player-a",
+                          source_id=f"{FIXTURE.game}:primary-rules-unit-turn-start:round-02:player-a"))
+    source = dict(deepcopy(shooting), **following, phase="command", timing="turn_start",
+                  record_id=f"view-record-{ref + 4:064x}")
+    objective = dict(following, player_id=A, controlled_objective_ids=[], source_objective_control_record=source,
+                     state_id=f"primary-turn-start:{FIXTURE.game}:round-02:player-a",
+                     source_id=f"{FIXTURE.game}:primary-turn-start:round-02:player-a")
+    evidence = dict(following, primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[-1]),
+                    primary_objective_turn_start_state=objective)
+    key = f"view-request-{ref:064x}"
+    opened, req = round_order(2, key, ref + 7)
+    notice = dict(actor_id=B, decision_type="resolve_sequencing_order", game_id=FIXTURE.game,
+                  battle_round=2, request_id=key)
+    sequence.extend([
+        ("timing_window_opened", closed), ("timing_window_resolved", deepcopy(closed)),
+        ("primary_turn_start_evidence_recorded", evidence),
+        ("battle_phase_completed", dict(following, completed_phase="fight", next_phase="command",
+                                        phase_body_status="fight_phase_complete")),
+        ("timing_window_opened", dict(timing_window=deepcopy(opened), resolution_order=[])),
+        ("decision_requested", deepcopy(req)), ("battle_round_start_faction_rule_requested", notice),
+    ])
+    meta["lifecycle_status"].update(pending_request_id=key, decision_type="resolve_sequencing_order")
+    pending = finite_request(req, "ordered_sequencing", "ordered_options", None)
+    ui = pending["interaction"]
+    ui["display_hints"] = dict(confirm_label="Confirm Order", decline_label=None)
+    ui["submission_variants"][0]["display_label"] = "Confirm Order"
+    ui["constraints"].update(entity_kinds=[], placement_kinds=[], maximum_distance_in=None,
+                             minimum_enemy_distance_in=None, must_preserve_coherency=None,
+                             may_enter_engagement_range=None, exact_model_count=None, proposal_schema_ref=None)
+    view.update(following, current_battle_phase="command", pending_decision=pending)
+    view["battlefield_view"]["interaction"].update(request_id=key, legal_candidate_refs=[])
     return append_events(viewer, meta, data, delta, sequence, ref)
 
 
@@ -4747,6 +4867,283 @@ class Attached495(unittest.TestCase):
                     (view["public_command_point_ledgers"][0], "command_points", 1),
                     (view["public_command_point_ledgers"][1], "command_points", 2),
                     (view["public_victory_point_ledgers"][1], "victory_points", 1)))
+        self.post.assert_not_called()
+
+    def defender_end(self, mode):
+        self.defender_decline(mode.removesuffix("end") + "decline")
+        self.final = {p: append_defender_end(p, *self.final[p]) for p in (A, B)}
+        return [mode, str(self.path)]
+
+    def end_payloads(self, p):
+        count = 36 if p == A else 37
+        return [event["payload"] for event in self.final[p][2]["events"][-count:]]
+
+    def test_defender_end_reads_both_histories_and_leaves_b_order_unanswered_with_a_active(self):
+        self.binding_setup()
+        saved = self.path.read_bytes()
+        for mode, (commander, form) in DEFENDER_END_CASES.items():
+            args = self.defender_end(mode)
+            self.assertEqual([len(self.final[p][2]["events"]) for p in (A, B)], [171 + 36, 169 + 37])
+            self.reads.clear()
+            start = self.output.tell()
+            probe.run(args)
+            base = f"/sessions/{SESSION}"
+            self.assertEqual(self.reads, [
+                (p, base + f"/events?cursor={check[p]['event_cursor']}&limit=500")
+                for check in ({p: self.after[p][0] for p in (A, B)}, self.split) for p in (A, B)] +
+                [(p, base + end) for p in (A, B) for end in ("", "/projection")])
+            output = self.output.getvalue()[start:]
+            for expected in ("Strategic Commander first" if commander else "Shadow Form first", CATALOG[form]["name"],
+                             "A at 2 CP", "B at 3 CP", "no score change", "twelve unchanged poses",
+                             "declining Draught of Terror for free", "A declining Fire Overwatch once for free",
+                             "B skipping Be'lakor once with Complete Shooting Phase",
+                             "leaving B's round-two sequencing order unanswered with A active"):
+                self.assertIn(expected, output)
+            for private in (SESSION, FIXTURE.game, "synthetic-", "view-", "private-", ENEMY, CLAWS, HARP):
+                self.assertNotIn(private, output)
+            self.assertEqual(saved, self.path.read_bytes())
+        self.post.assert_not_called()
+
+    def test_defender_end_rejects_other_routes_missing_events_and_further_commands(self):
+        self.binding_setup()
+        for invalid in (PAID + "defenderend", FREE + "defenderend", "--verify-commanderpalldefenderend",
+                        "--verify-shadowwreatheddefenderend", "--verify-shadowlorddefenderdeclineend"):
+            with self.assertRaises(SystemExit):
+                probe.run([invalid, str(self.path)])
+        self.assertFalse(self.reads)
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for other in (*DEFENDER_END_CASES, *DEFENDER_DECLINE_CASES, *DEFENDER_HOLD_CASES, *SHOOTER_CASES, PAID):
+                if other != mode:
+                    with self.subTest(mode=mode, other=other), self.assertRaises(SystemExit):
+                        probe.run([other, str(self.path)])
+            for p, count in ((A, 36), (B, 37)):
+                delta = self.final[p][2]
+                for i in range(-count, 0):
+                    with (self.subTest(mode=mode, p=p, i=i), patch.dict(delta["events"][i], event_type="unexpected"),
+                          self.assertRaisesRegex(SystemExit, "history")):
+                        probe.run(args)
+                with patch.dict(delta, events=delta["events"][:-1]), self.assertRaisesRegex(SystemExit, "history"):
+                    probe.run(args)
+                for kind in ("decision_recorded", "command_points_gained", "timing_window_resolved",
+                             "shooting_unit_selected", "decision_requested"):
+                    follow = append_events(p, *deepcopy(self.final[p]), [(kind, {})], 8000)
+                    with patch.dict(self.final, {p: follow}), self.assertRaisesRegex(SystemExit, "history"):
+                        probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_end_requires_b_skipping_only_belakor_and_both_completion_statuses(self):
+        self.binding_setup()
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for p in (A, B):
+                record, declaration, completion = self.end_payloads(p)[:3]
+                result = record["result"]
+                select, skip = record["request"]["options"]
+                self.death_mutations(args, p, (
+                    (record, "extra", {}), (record["request"], "actor_id", A),
+                    (record["request"], "options", [skip, select]), (result, "actor_id", A),
+                    (result, "request_id", "other"), (result, "decision_type", "select_shooting_type"),
+                    (result, "selected_option_id", ENEMY), (result["payload"], "submission_kind", "normal"),
+                    (result["payload"], "battle_round", True), (result["payload"], "skipped_unit_ids", []),
+                    (declaration, "phase_body_status", "complete"), (declaration, "skipped_unit_ids", [probe.ATTACHED]),
+                    (completion, "phase_body_status", "shooting_phase_complete"), (completion, "active_player_id", A),
+                    (completion, "skipped_unit_ids", [ENEMY, ENEMY]), (completion, "battle_round", 1.0)))
+                # The other genuine option is a different workflow, even with an exact copy of its payload.
+                with (patch.dict(result, selected_option_id=ENEMY, payload=deepcopy(select["payload"])),
+                      self.assertRaisesRegex(SystemExit, "Complete Shooting Phase")):
+                    probe.run(args)
+                issued = self.final[p][2]["events"][-len(self.end_payloads(p)) - 1]["payload"]
+                with (patch.dict(skip["payload"], skipped_unit_ids=[ENEMY, ENEMY]),
+                      patch.dict(issued, options=deepcopy(record["request"]["options"])),
+                      patch.dict(result, payload=deepcopy(skip["payload"])),
+                      patch.dict(declaration, skipped_unit_ids=[ENEMY, ENEMY]),
+                      patch.dict(completion, skipped_unit_ids=[ENEMY, ENEMY]),
+                      self.assertRaisesRegex(SystemExit, "attached Shooting selection")):
+                    probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_end_checks_each_phase_window_control_snapshot_and_fight_step(self):
+        self.binding_setup()
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for p in (A, B):
+                tail = self.end_payloads(p)
+                self.death_mutations(args, p, (
+                    (tail[3], "record_ids", tail[11]["record_ids"]), (tail[3], "battle_round", True),
+                    (tail[5], "resolution_order", []), (tail[6], "next_phase", "fight"),
+                    (tail[8]["timing_window"], "phase", "shooting"), (tail[9], "removed_model_ids", ["leader"]),
+                    (tail[9]["source_objective_control_record"], "timing", "turn_start"),
+                    (tail[10], "skipped_unit_ids", [ENEMY]), (tail[10], "phase_body_status", "complete"),
+                    (tail[11], "source_rule_id", "other"), (tail[11], "record_ids", tail[22]["record_ids"]),
+                    (tail[14], "active_player_id", A), (tail[15], "objective_ids_by_unit_instance_id", {ENEMY: ["x"]}),
+                    (tail[15]["source_objective_control_record"], "results", []), (tail[15], "snapshot_id", "x"),
+                    (tail[18]["fight_phase_state"], "active_player_id", A),
+                    (tail[19]["fight_phase_state"]["pile_in_state"], "completed_player_ids", [B]),
+                    (tail[20]["fight_phase_state"]["fight_order_state"], "next_player_id", B),
+                    (tail[20]["fight_phase_state"]["fight_order_state"], "selected_to_fight_unit_ids", [ENEMY]),
+                    (tail[21]["fight_phase_state"]["consolidate_state"], "completed_unit_ids", [ENEMY]),
+                    (tail[22], "record_ids", tail[26]["record_ids"]),
+                    (tail[24]["fight_phase_state"], "phase_complete", False),
+                    (tail[24]["fight_phase_state"]["step_states"][-1], "status", "active"),
+                    (tail[26], "phase", "shooting"), (tail[26], "record_ids", tail[22]["record_ids"]),
+                    (tail[-6]["timing_window"], "window_id", tail[27]["timing_window"]["window_id"])))
+                for i, j in ((4, 5), (7, 8), (12, 13), (16, 17), (23, 25), (27, -8), (-7, -6)):
+                    window = tail[i]["timing_window"]
+                    wrong = A if window["active_player_id"] == B else B
+                    with (self.subTest(mode=mode, p=p, i=i), patch.dict(window, active_player_id=wrong),
+                          patch.dict(tail[j], timing_window=deepcopy(window)),
+                          self.assertRaisesRegex(SystemExit, "timing")):
+                        probe.run(args)
+            # Even matching reports in both histories must agree with this mission's marker inventory.
+            changed = json.loads(json.dumps(self.final).replace('"objective_id": "synthetic-0"',
+                                                                '"objective_id": "synthetic-1"'))
+            with patch.dict(self.final, changed), self.assertRaisesRegex(SystemExit, "attached objective history"):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_end_checks_b_private_turn_checkpoint_against_control_and_twelve_models(self):
+        self.binding_setup()
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            tail = self.end_payloads(B)
+            score = tail[28]
+            checkpoint = score["checkpoint"]
+            models = checkpoint["model_states"]
+            self.death_mutations(args, B, (
+                (score, "scoring_player_id", A), (score, "scoring_boundary_kind", "other"),
+                (score, "objective_control_record_id", tail[22]["record_ids"][0]),
+                (checkpoint, "checkpoint_hash", "c" * 64), (checkpoint, "checkpoint_id", "other")))
+            for obj, key, value in (
+                    (checkpoint, "battle_round", 2), (checkpoint, "player_id", A), (checkpoint, "active_player_id", A),
+                    (checkpoint, "phase", "command"), (checkpoint, "active_secondary_mission_ids", []),
+                    (checkpoint, "shot_unit_instance_ids", [ENEMY]), (checkpoint, "attached_unit_formation_jsons", []),
+                    (checkpoint, "model_states", models[:-1]), (models[0], "alive", 1),
+                    (models[0], "owner_player_id", A), (models[0], "wounds_remaining", 19),
+                    (models[1], "model_placement_json", models[0]["model_placement_json"]),
+                    (models[1], "resolved_objective_control_json", models[0]["resolved_objective_control_json"])):
+                with self.subTest(mode=mode, key=key), patch.dict(obj, {key: value}):
+                    body = {k: v for k, v in checkpoint.items() if k not in ("checkpoint_id", "checkpoint_hash")}
+                    hashed = probe.digest(body)
+                    key_id = "primary-mission-boundary:" + hashed
+                    with (patch.dict(checkpoint, checkpoint_hash=hashed, checkpoint_id=key_id),
+                          self.assertRaisesRegex(SystemExit, "end-turn")):
+                        probe.run(args)
+            event = self.final[B][2]["events"][-9]
+            with (patch.dict(self.final[A][2]["events"][-8], event_type=event["event_type"], payload=score),
+                  self.assertRaisesRegex(SystemExit, "history")):
+                probe.run(args)
+            with (patch.dict(event, event_type="timing_window_resolved", payload=tail[29]),
+                  self.assertRaisesRegex(SystemExit, "history")):
+                probe.run(args)
+        self.post.assert_not_called()
+
+    def test_defender_end_binds_turn_start_memberships_and_the_unanswered_board(self):
+        self.binding_setup()
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                view = data["projection"]
+                snapshots = view["primary_rules_unit_turn_start_snapshots"]
+                evidence, transition, opened, request, notice = self.end_payloads(p)[-5:]
+                objective = evidence["primary_objective_turn_start_state"]
+                source = objective["source_objective_control_record"]
+                pending = view["pending_decision"]
+                ui = pending["interaction"]
+                board = view["battlefield_view"]["interaction"]
+                self.death_mutations(args, p, (
+                    (evidence, "active_player_id", B), (objective, "controlled_objective_ids", ["synthetic-0"]),
+                    (objective, "battle_round", 1), (source, "timing", "phase_end"), (source, "results", []),
+                    (source, "battlefield_id", "other"),
+                    (evidence, "primary_rules_unit_turn_start_snapshot", snapshots[0]),
+                    (transition, "active_player_id", B), (transition, "battle_round", 2.0),
+                    (transition, "next_phase", "movement"), (opened, "resolution_order", ["non_mission_rules"]),
+                    (opened["timing_window"], "active_player_id", B), (notice, "battle_round", 1),
+                    (notice, "request_id", "other"), (notice, "actor_id", A), (request, "extra", {}),
+                    (meta["lifecycle_status"], "actor_id", A), (pending, "actor_id", A),
+                    (pending, "is_parameterized", True), (view, "active_player_id", B),
+                    (view, "current_battle_phase", "shooting"), (view, "battle_round", 1), (view, "battle_round", 2.0),
+                    (view, "primary_rules_unit_turn_start_snapshots", snapshots[:2]),
+                    (view, "nested_interaction_requests", [{}]), (view, "pending_proposal", {}),
+                    (ui, "submission_kind", "parameterized"), (ui, "selected_entity_ids", [ENEMY]),
+                    (ui["submission_variants"][0], "display_label", "Confirm Option"),
+                    (ui["constraints"], "candidate_option_ids", []), (ui["constraints"], "minimum_selections", 1),
+                    (board, "request_id", delta["events"][11]["payload"]["request_id"]),
+                    (board, "legal_candidate_refs", [{}]), (board, "path_overlays", [{}]),
+                    (view, "public_stratagem_use_records", [{}]),
+                    (view["battlefield_state"], "removed_model_ids", ["leader"]),
+                    (view["model_display_by_id"]["guard-1"], "wounds_remaining", 0),
+                    (view["model_display_by_id"]["defender"], "wounds_remaining", 19),
+                    (view["public_command_point_ledgers"][0], "command_points", 3),
+                    (view["public_command_point_ledgers"][1], "command_points", 4),
+                    (view["public_victory_point_ledgers"][0], "victory_points", 1)))
+                attached = snapshots[-1]["rules_unit_memberships"][1]
+                with (patch.dict(attached, component_memberships=attached["component_memberships"][:1]),
+                      patch.dict(evidence, primary_rules_unit_turn_start_snapshot=deepcopy(snapshots[-1]))):
+                    reseal(meta, data, delta)
+                    with self.assertRaisesRegex(SystemExit, "turn memberships"):
+                        probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_defender_end_rejects_consistent_substitutions_of_the_round_two_order(self):
+        self.binding_setup()
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for p in (A, B):
+                meta, data, delta = self.final[p]
+                req = data["projection"]["pending_decision"]
+                payload = req["payload"]
+                commander, shadow = payload["participants"]
+                first, second = req["options"]
+                initial = delta["events"][11]["payload"]
+                for obj, key, value in (
+                        (req, "payload", initial["payload"]), (payload, "previously_selected_participant_ids", ["x"]),
+                        (payload, "participants", [shadow, commander]), (payload, "eligible_tier", 2.0),
+                        (payload["sequencing_conflict"], "active_player_id", B),
+                        (payload["sequencing_conflict"], "timing_window",
+                         delta["events"][10]["payload"]["timing_window"]),
+                        (commander["payload"], "battle_round", 1), (commander["payload"], "source_model_id", "leader"),
+                        (shadow, "requirement", "optional"), (shadow, "player_id", A), (shadow, "secret", True),
+                        (req, "options", [second, first]), (req, "options", [first, first]),
+                        (first, "option_id", initial["options"][0]["option_id"]),
+                        (second["payload"], "deciding_player_id", A),
+                        (second["payload"], "remaining_participant_ids", [shadow["participant_id"]])):
+                    with (self.subTest(mode=mode, p=p, key=key), patch.dict(obj, {key: value}),
+                          patch.dict(delta["events"][-2], payload=deepcopy(probe.reader.decision(req)))):
+                        reseal(meta, data, delta)
+                        with self.assertRaisesRegex(SystemExit, "sequencing"):
+                            probe.run(args)
+                reseal(meta, data, delta)
+        self.post.assert_not_called()
+
+    def test_defender_end_rejects_local_and_cross_view_alias_reuse_even_when_all_copies_agree(self):
+        self.binding_setup()
+
+        def aliases(p):
+            tail = self.end_payloads(p)
+            return (tail[0]["record_id"], tail[0]["result"]["result_id"], tail[11]["record_ids"][0],
+                    tail[22]["record_ids"][0], tail[26]["record_ids"][0],
+                    tail[-5]["primary_objective_turn_start_state"]["source_objective_control_record"]["record_id"],
+                    *(tail[i]["timing_window"]["window_id"] for i in (4, 7, 12, 16, 23, 27, -7, -3)),
+                    tail[-2]["request_id"])
+
+        for mode in DEFENDER_END_CASES:
+            args = self.defender_end(mode)
+            for p, other in ((A, B), (B, A)):
+                events = self.final[p][2]["events"]
+                placement, opened, order = (events[i]["payload"] for i in (0, 10, 11))
+                prior = dict(record=placement["record_id"], result=placement["result"]["result_id"],
+                             window=opened["timing_window"]["window_id"], request=order["request_id"])
+                for old, shared in zip(aliases(p), aliases(other), strict=True):
+                    local = prior[old.split("-")[1]]
+                    for value, reason in ((local, "reused player alias"), (shared, "inconsistent player histories")):
+                        changed = json.loads(json.dumps(self.final[p]).replace(old, value))
+                        reseal(*changed)
+                        with (self.subTest(mode=mode, p=p, reason=reason), patch.dict(self.final, {p: changed}),
+                              self.assertRaisesRegex(SystemExit, reason)):
+                            probe.run(args)
         self.post.assert_not_called()
 
     def test_untrusted_receipts_are_rejected_before_reads(self):

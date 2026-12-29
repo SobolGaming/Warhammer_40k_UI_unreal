@@ -1064,6 +1064,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedDefenderAction,
     AttachedDefenderOverwatch,
     AttachedDefenderShooting,
+    AttachedRoundTwoOrder,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1231,6 +1232,12 @@ struct FLiveCoreAttachedHold
     uint64 ProjectionVersion = 0;
 };
 
+struct FLiveCoreAttachedEnd
+{
+    FString UnitId, OptionId;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreAttachedDecline
 {
     FString UnitId, WindowId;
@@ -1319,6 +1326,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
     TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
     TSharedPtr<const FLiveCoreAttachedDecline> AttachedDefenderDecline;
+    TSharedPtr<const FLiveCoreAttachedEnd> AttachedDefenderEnd;
     TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
@@ -1719,6 +1727,7 @@ public:
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
     bool SubmitAttachedBinding(const TSharedPtr<const FLiveCoreAttachedBinding>& Offer);
+    bool SubmitAttachedDefenderEnd(const TSharedPtr<const FLiveCoreAttachedEnd>& Offer);
     bool SubmitAttachedDefenderDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
     bool SubmitAttachedDefenderHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDefenderUnit(const TSharedPtr<const FLiveCoreAttachedUnit>& Offer);
@@ -1786,6 +1795,7 @@ private:
         TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
         TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
         TSharedPtr<const FLiveCoreAttachedDecline> AttachedDefenderDecline;
+        TSharedPtr<const FLiveCoreAttachedEnd> AttachedDefenderEnd;
         TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;

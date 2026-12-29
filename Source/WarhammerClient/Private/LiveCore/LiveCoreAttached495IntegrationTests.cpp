@@ -21,6 +21,7 @@
 // The defender unit cases select Be'lakor once and leave his action unanswered.
 // The defender hold cases choose Remain Stationary and stop at A's Fire Overwatch.
 // The defender decline cases let A pass and leave B's shooter selection unanswered.
+// The defender end cases skip Be'lakor and leave B's round-two effect order unanswered.
 namespace AttachedDeploymentIntegration
 {
 using LiveCoreSnap494Integration::Exact;
@@ -30,7 +31,7 @@ constexpr const TCHAR* Endpoint = TEXT("http://127.0.0.1:19159");
 enum class EAfterForm
 {
     Inspect, SelectUnit, Hold, Decline, Pass, Use, PassShooter, UseShooter, PassNormal, PassWarp, PassBinding,
-    PassDeath, DefenderUnit, DefenderHold, DefenderDecline
+    PassDeath, DefenderUnit, DefenderHold, DefenderDecline, DefenderEnd
 };
 
 class FAttachedSessionCheck final : public IAutomationLatentCommand
@@ -41,7 +42,7 @@ class FAttachedSessionCheck final : public IAutomationLatentCommand
         Deployment = 0, Order = 1, Form = 2, Unit = 3, Action = 4, Overwatch = 5, Shooting = 6, Shooter = 7,
         ShootingType = 8, WarpSurge = 9, BindingShadow = 10, DefenderCommand = 11,
         BeforeShock = 12, AfterAbilities = 13, DefenderMovement = 14, DefenderAction = 15, DefenderOverwatch = 16,
-        DefenderShooting = 17
+        DefenderShooting = 17, RoundTwoOrder = 18
     };
 
 public:
@@ -68,7 +69,8 @@ public:
             return false;
         }
         // The final handoff and both streamed histories add loopback reads.
-        const double DeadlineSeconds = AfterForm == EAfterForm::DefenderDecline ? 720.0 :
+        const double DeadlineSeconds = AfterForm == EAfterForm::DefenderEnd ? 780.0 :
+            AfterForm == EAfterForm::DefenderDecline ? 720.0 :
             AfterForm == EAfterForm::DefenderHold ? 660.0 :
             AfterForm == EAfterForm::DefenderUnit ? 600.0 :
             AfterForm == EAfterForm::PassDeath ? 540.0 :
@@ -110,7 +112,7 @@ public:
         {
             if (Requests.ReceiptStatus != 200 || (bA == StartsWithA() && Requests.ReceiptRevision != State.ProjectionRevision) ||
                 !Placed(State, bA))
-            { return Finish(TEXT("Expected three unchanged units, both balances and the correct round-one decision.")); }
+            { return Finish(TEXT("Expected three unchanged units, both balances and the current decision.")); }
             if (Step == EStep::Shooting && !bA && State.ProjectionRevision <= DeclineRevision)
             { return Finish(TEXT("B's view did not advance after the decline.")); }
             if (Step == EStep::Shooter && bA && State.ProjectionRevision <= DraughtRevision)
@@ -137,6 +139,15 @@ public:
             { return Finish(TEXT("Expected seven visible events for this player after Be'lakor remained stationary.")); }
             if (Step == EStep::DefenderShooting && State.ProjectionRevision - DefenderDeclineRevisions[bA ? 0 : 1] != 10)
             { return Finish(TEXT("Expected ten visible events for this player after A declined Fire Overwatch.")); }
+            if (Step == EStep::RoundTwoOrder)
+            {
+                if (State.ProjectionRevision - DefenderEndRevisions[bA ? 0 : 1] != (bA ? 36 : 37))
+                { return Finish(TEXT("Unexpected visible event count for this player after B ended Shooting.")); }
+                if (!SubmittedOrder || Session->SubmitAttachedOrder(SubmittedOrder, ELiveCoreAttachedEffect::Commander) ||
+                    Session->SubmitAttachedOrder(SubmittedOrder, ELiveCoreAttachedEffect::Shadow) ||
+                    Requests.Posts != 18 || Requests.RequestsSeen != ExpectedRequests)
+                { return Finish(TEXT("A round-one order button was still available in round two.")); }
+            }
             // Keep previous buttons across refresh, handoff, handback and
             // acceptance. No retired button may dispatch again.
             if (OldUnit && (OldUnit == State.AttachedUnit || Session->SubmitAttachedUnit(OldUnit) ||
@@ -247,6 +258,10 @@ public:
             { return Finish(TEXT("A stale Fire Overwatch decline for A was still available.")); }
             if (State.AttachedDefenderDecline && !RememberDefenderDecline(State))
             { return Finish(TEXT("Expected a fresh delivery of A's distinct Fire Overwatch request and window.")); }
+            if (!DefenderEndRetired(State) || Requests.RequestsSeen != ExpectedRequests)
+            { return Finish(TEXT("A stale Complete Shooting Phase offer for B was still available.")); }
+            if (State.AttachedDefenderEnd && !RememberDefenderEnd(State))
+            { return Finish(TEXT("Expected a fresh delivery of B's distinct Shooting request.")); }
             if (State.AttachedForms && !bRefreshed) { OldForms = State.AttachedForms; }
             else if (State.AttachedForms && (!OldForms || OldForms == State.AttachedForms ||
                 Session->SubmitAttachedForm(OldForms, 0)))
@@ -284,16 +299,17 @@ public:
         const bool bDeath = DeathWindow() && AfterForm >= EAfterForm::PassDeath;
         const bool bDefenderUnit = Step == EStep::DefenderMovement && AfterForm >= EAfterForm::DefenderUnit;
         const bool bDefenderHold = Step == EStep::DefenderAction && AfterForm >= EAfterForm::DefenderHold;
-        const bool bDefenderDecline = Step == EStep::DefenderOverwatch && AfterForm == EAfterForm::DefenderDecline;
+        const bool bDefenderDecline = Step == EStep::DefenderOverwatch && AfterForm >= EAfterForm::DefenderDecline;
+        const bool bDefenderEnd = Step == EStep::DefenderShooting && AfterForm == EAfterForm::DefenderEnd;
         const bool bHandoffBeforeRefresh = Effect == ELiveCoreAttachedEffect::Shadow &&
             (((bWarp || bDeath || bDefenderUnit || bDefenderHold) && Visit == 0) ||
-                ((bBinding || bDefenderDecline) && Visit == 1));
+                ((bBinding || bDefenderDecline || bDefenderEnd) && Visit == 1));
         if (!bRefreshed && !bHandoffBeforeRefresh && !(bDraught && bA && UsesDraught()))
         {
             bRefreshed = true;
             Session->Refresh();
             if (!State.bBusy || !NoControls(State) || !DraughtRetired(State) || !ShooterRetired(State) ||
-                !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) || !DeathRetired(State) || !DefenderUnitRetired(State) || !DefenderHoldRetired(State) || !DefenderDeclineRetired(State) || !DraftCleared() || !BoardCleared(State))
+                !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) || !DeathRetired(State) || !DefenderUnitRetired(State) || !DefenderHoldRetired(State) || !DefenderDeclineRetired(State) || !DefenderEndRetired(State) || !DraftCleared() || !BoardCleared(State))
             { return Finish(TEXT("Refresh retained the previous view or controls.")); }
             return false;
         }
@@ -302,7 +318,7 @@ public:
         const bool bChooseOrder = Step == EStep::Order && Effect != ELiveCoreAttachedEffect::None;
         const bool bChooseUnit = Step == EStep::Unit && AfterForm >= EAfterForm::SelectUnit;
         const bool bDecline = Step == EStep::Overwatch && AfterForm >= EAfterForm::Decline;
-        const bool bSwitchActor = bDecline || bDraught || bBinding || bDefenderDecline;
+        const bool bSwitchActor = bDecline || bDraught || bBinding || bDefenderDecline || bDefenderEnd;
         const int32 Visits = bSwitchActor && Effect == ELiveCoreAttachedEffect::Commander ? 2 :
             bChooseOrder || bChooseUnit || bSwitchActor ? 4 : 3;
         if (++Visit == Visits)
@@ -316,6 +332,7 @@ public:
                 if (!Session->SubmitAttachedOrder(Current, Effect) || Requests.Posts != 2 || !State.bBusy ||
                     !NoControls(State) || Session->SubmitAttachedOrder(Current, Effect))
                 { return Finish(TEXT("Expected one order submission and no further controls.")); }
+                SubmittedOrder = Current;
                 BeforeRefresh.Reset();
                 return false;
             }
@@ -495,6 +512,28 @@ public:
                 { return Finish(TEXT("Expected exactly one free Fire Overwatch decline from A and no further controls.")); }
                 return false;
             }
+            if (bDefenderEnd)
+            {
+                const auto Current = State.AttachedDefenderEnd;
+                if (bA || !Current || Revisions[0] < 0 || Revisions[1] < 0 ||
+                    Session->SubmitAttachedDefenderEnd(MakeShared<FLiveCoreAttachedEnd>(*Current)) ||
+                    Requests.Posts != 17 || Requests.RequestsSeen != ExpectedRequests)
+                { return Finish(TEXT("Expected only B's current Complete Shooting Phase offer after checking both views.")); }
+                DefenderEndRevisions[0] = Revisions[0];
+                DefenderEndRevisions[1] = Revisions[1];
+                BeginStep(EStep::RoundTwoOrder);
+                if (!Session->SubmitAttachedDefenderEnd(Current) || !State.bBusy || !NoControls(State) ||
+                    Session->CanBeginPlayerHandoff() || Session->CanRefresh() || !DefenderEndRetired(State) ||
+                    Requests.Posts != 18 || Requests.RequestsSeen != ExpectedRequests + 1)
+                { return Finish(TEXT("Expected B to complete Shooting exactly once and retire the controls.")); }
+                return false;
+            }
+            if (Step == EStep::RoundTwoOrder)
+            {
+                Test->AddInfo(FString::Printf(TEXT("AttachedDefenderEnd495 PASS posts=18 http=200 models=12 units=3 views=2 cp=2,3 first=%s form=%d choice=pass round2_b=unanswered"),
+                    Effect == ELiveCoreAttachedEffect::Commander ? TEXT("Commander") : TEXT("Shadow"), Form));
+                return Finish(nullptr);
+            }
             if (Step == EStep::DefenderShooting)
             {
                 Test->AddInfo(FString::Printf(TEXT("AttachedDefenderDecline495 PASS posts=17 http=200 models=12 units=3 views=2 cp=2,3 first=%s form=%d choice=pass shooting_b=unanswered"),
@@ -591,7 +630,7 @@ public:
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !NoControls(State) || !DraughtRetired(State) ||
             !ShooterRetired(State) || !NormalRetired(State) || !WarpRetired(State) || !BindingRetired(State) ||
             !DeathRetired(State) || !DefenderUnitRetired(State) || !DefenderHoldRetired(State) ||
-            !DefenderDeclineRetired(State) || !DraftCleared() ||
+            !DefenderDeclineRetired(State) || !DefenderEndRetired(State) || !DraftCleared() ||
             !Exact(State.HandoffTargetPlayerId, bA ? TEXT("player-b") : TEXT("player-a")) ||
             State.bLastCommandHasOutcome || State.bLastCommandAccepted || State.bLastCommandCommitted ||
             State.AcceptedActionCount != 0 || !State.LastOutcomeCode.IsEmpty() || State.PublicPoints ||
@@ -611,7 +650,7 @@ private:
 
     // The submitting viewer sees the result first. B chooses the order and
     // form, declines Fire Overwatch, Binding Shadow and Death Denied, then selects and holds Be'lakor.
-    // A sees the result of declining Fire Overwatch before B can inspect Shooting.
+    // A sees the result of declining Fire Overwatch first. B sees round two first after ending Shooting.
     bool StartsWithA() const
     {
         return Step == EStep::DefenderShooting ||
@@ -660,7 +699,7 @@ private:
     static bool NoControls(const FLiveCoreState& State)
     {
         return NoEarlierControls(State) && !State.AttachedDefenderUnit && !State.AttachedDefenderHold &&
-            !State.AttachedDefenderDecline && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
+            !State.AttachedDefenderDecline && !State.AttachedDefenderEnd && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
     }
 
     bool DraughtRetired(const FLiveCoreState& State) const
@@ -723,7 +762,13 @@ private:
             !Session->SubmitAttachedDefenderDecline(OldDefenderDecline) && Requests.Posts == int32(Step));
     }
 
-    bool NewMovementRequest(const FLiveCoreState& State) const
+    bool DefenderEndRetired(const FLiveCoreState& State) const
+    {
+        return !OldDefenderEnd || (OldDefenderEnd != State.AttachedDefenderEnd &&
+            !Session->SubmitAttachedDefenderEnd(OldDefenderEnd) && Requests.Posts == int32(Step));
+    }
+
+    bool NewDefenderRequest(const FLiveCoreState& State) const
     {
         for (const auto& Prior : DeathRequests)
         {
@@ -734,7 +779,7 @@ private:
 
     bool RememberDefenderUnit(const FLiveCoreState& State)
     {
-        if (!NewMovementRequest(State) ||
+        if (!NewDefenderRequest(State) ||
             (OldDefenderUnit && (!Exact(State.RequestId, DefenderRequestId) ||
                 (bRefreshed && OldDefenderUnit->ProjectionVersion == State.ProjectionVersion)))) { return false; }
         DefenderRequestId = State.RequestId;
@@ -744,7 +789,7 @@ private:
 
     bool RememberDefenderHold(const FLiveCoreState& State)
     {
-        if (!OldDefenderUnit || !NewMovementRequest(State) || Exact(State.RequestId, DefenderRequestId) ||
+        if (!OldDefenderUnit || !NewDefenderRequest(State) || Exact(State.RequestId, DefenderRequestId) ||
             !Exact(State.AttachedDefenderHold->UnitId, OldDefenderUnit->UnitId) ||
             (OldDefenderHold && (!Exact(State.RequestId, DefenderHoldRequestId) ||
                 (bRefreshed && OldDefenderHold->ProjectionVersion == State.ProjectionVersion)))) { return false; }
@@ -768,6 +813,19 @@ private:
                 (bRefreshed && OldDefenderDecline->ProjectionVersion == Offer->ProjectionVersion)))) { return false; }
         DefenderDeclineRequestId = State.RequestId;
         OldDefenderDecline = Offer;
+        return true;
+    }
+
+    bool RememberDefenderEnd(const FLiveCoreState& State)
+    {
+        const auto& Offer = State.AttachedDefenderEnd;
+        if (!OldDefenderDecline || !NewDefenderRequest(State) || !Exact(Offer->UnitId, OldDefenderDecline->UnitId) ||
+            Exact(State.RequestId, DefenderRequestId) || Exact(State.RequestId, DefenderHoldRequestId) ||
+            Exact(State.RequestId, DefenderDeclineRequestId) || Exact(State.RequestId, ShooterRequestId) ||
+            (OldDefenderEnd && (!Exact(State.RequestId, DefenderEndRequestId) ||
+                (bRefreshed && OldDefenderEnd->ProjectionVersion == Offer->ProjectionVersion)))) { return false; }
+        DefenderEndRequestId = State.RequestId;
+        OldDefenderEnd = Offer;
         return true;
     }
 
@@ -820,7 +878,7 @@ private:
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment ||
             State.AttachedNormal || State.AttachedShooter || State.AttachedDraught || State.AttachedDecline || State.AttachedHold || State.AttachedUnit ||
             State.AttachedForms || State.AttachedOrder || State.AttachedWarp || State.AttachedBinding || State.AttachedDeath ||
-            State.AttachedDefenderUnit || State.AttachedDefenderHold || State.AttachedDefenderDecline ||
+            State.AttachedDefenderUnit || State.AttachedDefenderHold || State.AttachedDefenderDecline || State.AttachedDefenderEnd ||
             !State.AttachedDeployment || State.AttachedDeployment->LeaderCount != 1 ||
             State.AttachedDeployment->BodyguardCount != 10 || !Exact(State.RequestType, TEXT("submit_deployment_placement")))
         { return false; }
@@ -901,7 +959,18 @@ private:
     bool Controls(const FLiveCoreState& State, bool bA) const
     {
         const bool bActorA = Step == EStep::Unit || Step == EStep::Action || Step == EStep::Shooting || Step == EStep::Shooter;
-        if (Step == EStep::DefenderShooting) { return NoControls(State); }
+        if (Step == EStep::RoundTwoOrder) { return NoControls(State); }
+        if (Step == EStep::DefenderShooting)
+        {
+            if (bA) { return NoControls(State); }
+            const auto& Offer = State.AttachedDefenderEnd;
+            return Offer && NoEarlierControls(State) && !State.AttachedDefenderUnit && !State.AttachedDefenderHold &&
+                !State.AttachedDefenderDecline && Offer->ProjectionVersion == State.ProjectionVersion &&
+                Exact(Offer->UnitId, DefenderUnit) && Exact(Offer->UnitId, TEXT("army-beta:belakor")) &&
+                Exact(Offer->OptionId, TEXT("complete_shooting_phase")) && Exact(State.RequestType, TEXT("select_shooting_unit")) &&
+                State.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive);
+        }
+        if (State.AttachedDefenderEnd) { return false; }
         if (Step == EStep::DefenderOverwatch)
         {
             if (!bA) { return NoControls(State); }
@@ -1074,6 +1143,11 @@ private:
             return State.DecisionPresentation == Presentation::AttachedDefenderShooting && Prompt->Title &&
                 Exact(Prompt->Title, TEXT("Shooting unit selection")) && Detail.Contains(TEXT("Player B")) &&
                 Detail.Contains(TEXT("Be'lakor")) && Detail.Contains(TEXT("Complete Shooting Phase"));
+        case EStep::RoundTwoOrder:
+            return State.DecisionPresentation == Presentation::AttachedRoundTwoOrder && Prompt->Title &&
+                Exact(Prompt->Title, TEXT("Round 2 effect order")) && Detail.Contains(TEXT("Player B")) &&
+                Detail.Contains(TEXT("Player A's turn")) &&
+                Detail.Contains(TEXT("Strategic Commander")) && Detail.Contains(TEXT("Shadow Form"));
         case EStep::Overwatch:
         case EStep::Shooting:
         {
@@ -1098,7 +1172,8 @@ private:
         const int32 ExpectedA = bDefenderTurn ? 2 : bAfterCommand && !(Step >= EStep::Shooter && UsesDraught()) ? 1 : 0;
         const int32 ExpectedB = bDefenderTurn ? 3 : bAfterCommand ? 2 :
             Step == EStep::Form && Effect == ELiveCoreAttachedEffect::Commander ? 1 : 0;
-        const TCHAR* Phase = Step == EStep::DefenderShooting ? TEXT("battle / shooting") :
+        const TCHAR* Phase = Step == EStep::RoundTwoOrder ? TEXT("battle / command") :
+            Step == EStep::DefenderShooting ? TEXT("battle / shooting") :
             Step >= EStep::DefenderMovement ? TEXT("battle / movement") :
             bDefenderTurn ? TEXT("battle / command") : Step == EStep::BindingShadow ? TEXT("battle / fight") :
             Step == EStep::WarpSurge ? TEXT("battle / charge") : Step >= EStep::Shooting ? TEXT("battle / shooting") :
@@ -1152,6 +1227,7 @@ private:
     TSharedPtr<const FLiveCoreAttachedShooter> OldShooter;
     TSharedPtr<const FLiveCoreAttachedForms> OldForms;
     TSharedPtr<const FLiveCoreAttachedOrder> BeforeRefresh;
+    TSharedPtr<const FLiveCoreAttachedOrder> SubmittedOrder;
     FLiveCoreSnap494TestAccess Requests;
     int32 ExpectedRequests = 0;
     FDeploymentDraft Draft;
@@ -1182,6 +1258,9 @@ private:
     FString DefenderDeclineRequestId;
     TSharedPtr<const FLiveCoreAttachedDecline> OldDefenderDecline;
     int64 DefenderDeclineRevisions[2] = {-1, -1};
+    FString DefenderEndRequestId;
+    TSharedPtr<const FLiveCoreAttachedEnd> OldDefenderEnd;
+    int64 DefenderEndRevisions[2] = {-1, -1};
     int64 Revisions[2] = {-1, -1};
     int32 Visit = 0;
     bool bRefreshed = false;
@@ -1462,5 +1541,21 @@ bool FLiveCoreAttachedShadowLordDefenderDecline495Test::RunTest(const FString&)
 {
     return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
         AttachedDeploymentIntegration::EAfterForm::DefenderDecline);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedCommanderWreathedDefenderEnd495Test,
+    "Warhammer.LiveCore.Setup.AttachedCommanderWreathedDefenderEnd495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedCommanderWreathedDefenderEnd495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Commander, 0,
+        AttachedDeploymentIntegration::EAfterForm::DefenderEnd);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttachedShadowLordDefenderEnd495Test,
+    "Warhammer.LiveCore.Setup.AttachedShadowLordDefenderEnd495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAttachedShadowLordDefenderEnd495Test::RunTest(const FString&)
+{
+    return AttachedDeploymentIntegration::Run(*this, true, ELiveCoreAttachedEffect::Shadow, 2,
+        AttachedDeploymentIntegration::EAfterForm::DefenderEnd);
 }
 #endif

@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-ATTACHED-DEFENDER-END495** in [PR #265](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/265) covers [End the first round after B skips Shooting on Core 49.5.0](../development/p5-attached-defender-end-495.md). [2892 automated checks](evidence/2026-12-29-p5attacheddefenderend495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefenderend495-visible.json) passed.
+
 **P5-ATTACHED-DEFENDER-DECLINE495** in [PR #264](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/264) covers [Decline A’s Fire Overwatch on Core 49.5.0](../development/p5-attached-defender-decline-495.md). [2883 automated checks](evidence/2026-12-29-p5attacheddefenderdecline495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefenderdecline495-visible.json) passed.
 
 **P5-ATTACHED-DEFENDER-HOLD495** in [PR #263](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/263) covers [Keep Be’lakor in place on Core 49.5.0](../development/p5-attached-defender-hold-495.md). [2876 automated checks](evidence/2026-12-29-p5attacheddefenderhold495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefenderhold495-visible.json) passed.
