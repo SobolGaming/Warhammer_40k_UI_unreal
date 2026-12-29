@@ -592,6 +592,13 @@ Retain the independent three-role discipline: implementer, fresh independent COD
 
 Keep review scope proportionate: changed code, directly used contracts and slice requirements. Expand for concrete findings. Broad transitive SDK and exhaustive profile certification are deferred, not PASS. Ordinary implementation/builds/focused checks do not require elaborate historical packet/phase-GO machinery. Historical failed runs remain failures; closed run authorities do not transfer.
 
+### Treat performance as part of correctness
+
+- Apply this to product code, UI, Core integration, build and launch tools, and tests. Consider the cost of repeated work as the game, history and suite grow. Keep blocking work off the game thread where possible. Fix avoidable overhead in the affected path. Explain any substantial cost retained for correctness or another concrete reason.
+- For a slow path or a material change in cost, compare equivalent inputs before and after on the same platform. Report wall time, relevant phase timings, sample count and concurrent load in the PR. Use the [timing guide](docs/plans/test-update.md#core-and-client-time-on-the-same-requests) to separate Core processing from Unreal work, transport, setup and desktop observation. Keep expensive profiling out of routine acceptance.
+- Prefer bounded waits for the expected viewer, revision and enabled control over fixed sleeps. Reacquire controls after a rebuild. If a tool exposes only images, inspect a fresh frame and recheck until ready or until a deadline. Fail on an unexpected state. Never repeat a command just because its response is slow. Keep real input and rendered evidence where required.
+- Preserve privacy, transaction and recovery checks, contract validation, freshness, test isolation and distinct failure cases. Keep unrelated or upstream changes in their own bounded work. Document any remaining material cost and the next measurement that could resolve it.
+
 ### Keep recurring tests fast
 
 Every test in a required suite adds cost to every future PR. Design for fast execution from the first implementation. Apply this to Unreal automation, Python histories and launcher checks.
