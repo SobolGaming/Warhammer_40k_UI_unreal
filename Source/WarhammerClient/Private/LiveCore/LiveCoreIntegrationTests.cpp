@@ -450,8 +450,13 @@ struct FLiveCoreSessionIntegrationTestAccess
 
 namespace LiveCoreFormations495Integration
 {
+constexpr TCHAR Complete[] = TEXT("complete_reserve_declarations");
+constexpr TCHAR Deep[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit");
+constexpr TCHAR Strategic[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
+bool Same(const FString& Value, const FString& Expected);
 bool NoChoice(const FLiveCoreState& View);
 bool Waiting(const FLiveCoreState& View, bool bFormations);
+bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic, bool bAfterDeep = false);
 }
 
 namespace LiveCoreSetup496Integration
@@ -471,23 +476,24 @@ constexpr FMission Missions[] = {
     {TEXT("tactical"), TEXT("Tactical"), TEXT("tactical")}
 };
 
-bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed)
+bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed, bool bDeployment = false)
 {
     if (!View.Setup496 || !View.bHasSession || View.bHandoffPending || View.LastHttpStatus != 200 || View.bCanReconcile ||
         !View.ViewerPlayerId.Equals(bPlayerB ? TEXT("player-b") : TEXT("player-a"), ESearchCase::CaseSensitive) ||
         View.SessionRevision < 0 || View.ProjectionRevision != View.SessionRevision ||
         View.OpeningChoices.IsValid() != bRevealed || !View.TacticalCards.IsEmpty() || !View.OpeningTacticalOwner.IsEmpty() ||
         View.OpeningDrawOffer || View.OpeningKeepOffer || View.TacticalDraw || View.NewOrders || View.MissionReplacement ||
-        View.ReserveOffer || View.ScoutUnitOffer || View.RedeployOffer || View.PrebattleOffer || View.Deployment ||
+        View.ReserveOffer.IsValid() != (bRevealed && !bPlayerB && !bDeployment) ||
+        View.ScoutUnitOffer || View.RedeployOffer || View.PrebattleOffer || View.Deployment ||
         View.BattleTurn || View.FinalResult || !View.Models.IsEmpty() || View.UnplacedModelCount != 14 ||
         !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2) { return false; }
-    const auto HasArmy = [&View](const TCHAR* Player, const TCHAR* Army, int32 Units)
+    const auto HasArmy = [&View, bDeployment](const TCHAR* Player, const TCHAR* Army, int32 Units)
     {
         return View.PublicArmyRosters.ContainsByPredicate([&](const FLiveCorePublicArmyRoster& Row)
         {
-            const bool bOwn = Row.PlayerId.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
+            const bool bDisclosed = bDeployment || Row.PlayerId.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
             return Row.PlayerId.Equals(Player, ESearchCase::CaseSensitive) && Row.ArmyId.Equals(Army, ESearchCase::CaseSensitive) &&
-                Row.UnitSelectionIds.Num() == Units && Row.bAttachmentsDisclosed == bOwn && Row.bStartingCargoDisclosed == bOwn &&
+                Row.UnitSelectionIds.Num() == Units && Row.bAttachmentsDisclosed == bDisclosed && Row.bStartingCargoDisclosed == bDisclosed &&
                 Row.Attachments.IsEmpty() && Row.StartingCargo.IsEmpty();
         });
     };
@@ -513,8 +519,8 @@ bool CurrentOffer(const FLiveCoreState& View, bool bPlayerB)
 }
 
 // Keep observing through client replacement, refresh, the curtain and shutdown.
-// Creation and start are distinct administrator POSTs. Only mission choices
-// can produce a player POST, always against the original session.
+// Creation and start are distinct administrator POSTs. Mission and reserve
+// choices must use the original session, including after a fresh open.
 struct FRequests
 {
     void Observe(const FLiveCoreState& View, const FString& Verb, const FString& Path, bool bMutation, bool bAdministrator)
@@ -528,8 +534,10 @@ struct FRequests
             }
             else
             {
-                bUnexpected |= Starts != 1 || (!Path.Equals(SessionPath, ESearchCase::CaseSensitive) &&
-                    !Path.Equals(SessionPath + TEXT("/projection"), ESearchCase::CaseSensitive));
+                bUnexpected |= Starts != 1;
+                if (Path.Equals(SessionPath, ESearchCase::CaseSensitive)) { ++Metadata; }
+                else if (Path.Equals(SessionPath + TEXT("/projection"), ESearchCase::CaseSensitive)) { ++Projections; }
+                else { bUnexpected = true; }
             }
             return;
         }
@@ -556,7 +564,154 @@ struct FRequests
     }
     FString SessionPath;
     int32 Catalogs = 0, Creates = 0, Starts = 0, PlayerPosts = 0;
+    int32 Metadata = 0, Projections = 0;
     bool bUnexpected = false;
+};
+
+// Continue each live game from its existing A mission row. The handoff test
+// (0) plays Strategic then Deep. RealSessionAction (1) plays Deep then Complete.
+// ReopenSessionAction (2) completes immediately. All stop before B deploys.
+struct FReserveRoute
+{
+    enum class EStep { Start, ChooseB, HiddenB, FirstA, RemainingA, WaitingB, ReopenA, DeployA, DeployB };
+    EStep Step = EStep::Start;
+    int32 Posts = 0, Metadata = 0, Projections = 0;
+    int64 Before = -1, WaitingRevision = -1;
+    FString PreviousRequest;
+    TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer;
+
+    bool Active() const { return Step != EStep::Start; }
+
+    bool Advance(FAutomationTestBase& Test, TSharedPtr<FLiveCoreSession>& Client, FRequests& Network,
+        const FString& Endpoint, int32 FixedRow)
+    {
+        using namespace LiveCoreFormations495Integration;
+        const auto& View = Client->GetState();
+        const bool bStrategicFirst = FixedRow == 0;
+        const bool bCompleteNow = FixedRow == 2;
+        const auto Observe = [&]()
+        {
+            FLiveCoreSessionIntegrationTestAccess::ObserveRequests(*Client,
+                [&Client, &Network](const FString& Verb, const FString& Path, bool bMutation, bool bAdministrator)
+                { Network.Observe(Client->GetState(), Verb, Path, bMutation, bAdministrator); });
+        };
+        const auto Stop = [&]() { Client->Shutdown(); return true; };
+        const auto Cleared = [&]()
+        {
+            return !View.Setup496 && !View.OpeningChoices && !View.OpeningButtonOffer() && NoChoice(View) &&
+                View.MissionSummary.IsEmpty() && !View.bHasPublicArmyRosters && View.PublicArmyRosters.IsEmpty();
+        };
+        const auto Handoff = [&](EStep Next, const TCHAR* Target)
+        {
+            if (!Test.TestTrue(TEXT("Handoff hides all prior choices, points, roster and receipt before Ready"),
+                Client->BeginPlayerHandoff() && View.bHandoffPending && Same(View.HandoffTargetPlayerId, Target) &&
+                Cleared() && !View.bLastCommandHasOutcome && Network.Metadata == Metadata &&
+                Network.Projections == Projections && Network.PlayerPosts == Posts)) { return Stop(); }
+            Step = Next;
+            ++Metadata;
+            ++Projections;
+            Client->ContinuePlayerHandoff();
+            return false;
+        };
+        const auto Submit = [&](EStep Next, const TCHAR* Id)
+        {
+            const auto* Row = View.Options.FindByPredicate([Id](const auto& Option) { return Same(Option.Id, Id); });
+            if (!Test.TestTrue(TEXT("Only the authenticated live button may send this option"),
+                Row && View.HasAvailableOption(Row->Id) && View.OpeningButtonOffer())) { return Stop(); }
+            const FString Choice = Row->Id;
+            PreviousRequest = View.RequestId;
+            PreviousOffer = View.OpeningButtonOffer();
+            Before = View.SessionRevision;
+            Step = Next;
+            ++Posts;
+            ++Projections;
+            Client->SubmitOption(Choice, PreviousOffer);
+            if (!Test.TestTrue(TEXT("One setup click retires its entire delivery and issues one player POST"),
+                View.bBusy && Cleared() && Network.Matches(View, Posts))) { return Stop(); }
+            return false;
+        };
+        if (!Active())
+        {
+            Observe();
+            Posts = bStrategicFirst ? 2 : 1;
+            Metadata = Network.Metadata;
+            Projections = Network.Projections;
+            if (!Test.TestTrue(TEXT("Continue the same 49.6 game after the opening checks"), Network.Matches(View, Posts)))
+            { return Stop(); }
+            if (!bStrategicFirst) { return Handoff(EStep::ChooseB, TEXT("player-b")); }
+            Step = EStep::FirstA;
+        }
+        const bool bReceipt = Step == EStep::HiddenB || Step == EStep::RemainingA || Step == EStep::DeployA;
+        const int32 Accepted = bReceipt ? (Step == EStep::DeployA && !bStrategicFirst && !bCompleteNow ? 2 : 1) : 0;
+        if (!Test.TestTrue(TEXT("Each Ready or reopen reads metadata and projection. Each setup POST reads one projection."),
+            Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
+            View.AcceptedActionCount == Accepted && View.bLastCommandHasOutcome == bReceipt &&
+            View.bLastCommandAccepted == bReceipt && View.bLastCommandCommitted == bReceipt &&
+            (!bReceipt || (View.SessionRevision > Before && !Same(View.RequestId, PreviousRequest)))))
+        { return Stop(); }
+        if (Step == EStep::ChooseB)
+        {
+            if (!Test.TestTrue(TEXT("B sees a fresh secondary offer without A's choice"), CurrentOffer(View, true)))
+            { return Stop(); }
+            return Submit(EStep::HiddenB, Missions[3].Id);
+        }
+        const bool bB = Step == EStep::HiddenB || Step == EStep::WaitingB || Step == EStep::DeployB;
+        const bool bDeployment = Step == EStep::DeployA || Step == EStep::DeployB;
+        if (!Test.TestTrue(TEXT("Both selected missions persist, with only this viewer's summary and permitted disclosures"),
+            SetupView(View, bB, true, bDeployment) && Same(View.MissionSummary, Missions[bB ? 3 : FixedRow].Summary)))
+        { return Stop(); }
+        if (bDeployment)
+        {
+            if (!Test.TestTrue(TEXT("Both players stop before B's first deployment with no deployment command"),
+                Same(View.Phase, TEXT("setup / deploy_armies")) && NoChoice(View) && !View.OpeningButtonOffer() &&
+                View.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete &&
+                View.SetupPrompt(true, false).IsSet() && Posts == (bCompleteNow ? 3 : 4))) { return Stop(); }
+            if (!bB) { return Handoff(EStep::DeployB, TEXT("player-b")); }
+            Client->Shutdown();
+            Test.TestTrue(TEXT("Shutdown clears the completed setup display without another write"),
+                Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts);
+            return true;
+        }
+        if (bB)
+        {
+            if (!Test.TestTrue(TEXT("B sees no reserve request, prices or choice while A declares privately"),
+                Waiting(View, true) && !View.OpeningButtonOffer() &&
+                (Step == EStep::HiddenB || View.SessionRevision == WaitingRevision))) { return Stop(); }
+            if (Step == EStep::HiddenB) { return Handoff(EStep::FirstA, TEXT("player-a")); }
+            const FString SessionId = View.SessionId;
+            Client->Shutdown();
+            Client = FLiveCoreSession::Create();
+            Observe();
+            Step = EStep::ReopenA;
+            ++Metadata;
+            ++Projections;
+            Client->OpenExistingSession(Endpoint, SessionId, TEXT("player-a"));
+            return false;
+        }
+        const bool bFirst = Step == EStep::FirstA;
+        if (!Test.TestTrue(TEXT("A has exactly the remaining private rows and the Core-supplied points"),
+            ReserveRows(View, !bFirst && bStrategicFirst, !bFirst && !bStrategicFirst))) { return Stop(); }
+        if (bFirst)
+        {
+            if (bCompleteNow) { return Submit(EStep::DeployA, Complete); }
+            return Submit(EStep::RemainingA, bStrategicFirst ? Strategic : Deep);
+        }
+        if (Step == EStep::RemainingA && bStrategicFirst)
+        {
+            PreviousRequest = View.RequestId;
+            PreviousOffer = View.OpeningButtonOffer();
+            Before = View.SessionRevision;
+            return Handoff(EStep::WaitingB, TEXT("player-b"));
+        }
+        if (Step == EStep::ReopenA)
+        {
+            Client->SubmitOption(Deep, PreviousOffer);
+            if (!Test.TestTrue(TEXT("Only the fresh client's button can answer the exact same remaining request"),
+                !View.bBusy && Network.Matches(View, Posts) && View.SessionRevision == Before &&
+                Same(View.RequestId, PreviousRequest) && PreviousOffer != View.OpeningButtonOffer())) { return Stop(); }
+        }
+        return Submit(EStep::DeployA, bStrategicFirst ? Deep : Complete);
+    }
 };
 }
 
@@ -676,11 +831,12 @@ public:
         {
             // The UI retains the actual error; automation records only classification,
             // avoiding private session data in the distributable test log.
-            Test->AddError(FString::Printf(TEXT("Real Core check stopped: HTTP %d, unknown=%d, stage=%d"),
-                State.LastHttpStatus, State.bUnknown, Step));
+            Test->AddError(FString::Printf(TEXT("Real Core check stopped: HTTP %d, unknown=%d, stage=%d, reserve step=%d"),
+                State.LastHttpStatus, State.bUnknown, Step, static_cast<int32>(Reserves.Step)));
             Session->Shutdown();
             return true;
         }
+        if (Reserves.Active()) { return Reserves.Advance(*Test, Session, Requests, Endpoint, FixedRow496()); }
         if (Step == AwaitWaitingB)
         {
             CheckPublicRosterSummary(*Test, State);
@@ -842,9 +998,10 @@ public:
         Test->TestTrue(TEXT("Successful refresh advances only the applied DTO delivery version"), State.ProjectionVersion > AfterProjectionVersion);
         if (bOpening496)
         {
-            Test->TestTrue(TEXT("Refresh checks player metadata before reading the projection"),
-                RefreshRequestAttempts == 2 && !bUnexpectedRefreshRequest);
-            CheckSelection496(State);
+            if (!Test->TestTrue(TEXT("Refresh checks player metadata before reading the projection"),
+                RefreshRequestAttempts == 2 && !bUnexpectedRefreshRequest) || !CheckSelection496(State))
+            { Session->Shutdown(); return true; }
+            return Reserves.Advance(*Test, Session, Requests, Endpoint, FixedRow496());
         }
         else
         {
@@ -852,11 +1009,6 @@ public:
             Test->TestFalse(TEXT("Refresh and roster presentation send only the player projection read"), bUnexpectedRefreshRequest);
         }
         Session->Shutdown();
-        if (bOpening496)
-        {
-            Test->TestTrue(TEXT("Shutdown clears A's setup view without another POST"),
-                !State.Setup496 && State.MissionSummary.IsEmpty() && !Requests.bUnexpected && Requests.PlayerPosts == 1);
-        }
         return true;
     }
 
@@ -900,6 +1052,7 @@ private:
     }
     bool bOpening496 = false;
     LiveCoreSetup496Integration::FRequests Requests;
+    LiveCoreSetup496Integration::FReserveRoute Reserves;
     TSharedPtr<const FLiveCoreOpeningOffer> ExpiredOffer;
     FAutomationTestBase* Test;
     FString Endpoint;
@@ -975,9 +1128,6 @@ bool FLiveCoreSessionReopenIntegrationTest::RunTest(const FString& Parameters)
 namespace LiveCoreFormations495Integration
 {
 using Presentation = ELiveCoreDecisionPresentation;
-constexpr TCHAR Complete[] = TEXT("complete_reserve_declarations");
-constexpr TCHAR Deep[] = TEXT("declare_deep_strike:army-alpha:deep-strike-unit");
-constexpr TCHAR Strategic[] = TEXT("declare_strategic_reserves:army-alpha:strategic-reserve-unit");
 
 bool Same(const FString& Value, const FString& Expected)
 { return Value.Equals(Expected, ESearchCase::CaseSensitive); }
@@ -1007,7 +1157,7 @@ bool Waiting(const FLiveCoreState& View, bool bFormations)
 }
 
 // The canonical game supplies these rows and totals. Never use them to build an option.
-bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic)
+bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic, bool bAfterDeep)
 {
     const auto Prompt = View.SetupPrompt(true, false);
     if (View.DecisionPresentation != Presentation::FiniteOptions || !View.ReserveOffer ||
@@ -1015,11 +1165,12 @@ bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic)
         !Same(View.Phase, TEXT("setup / declare_battle_formations")) || !Same(View.ViewerPlayerId, TEXT("player-a")) ||
         !Same(View.RequestType, TEXT("select_reserve_declaration")) || View.RequestId.IsEmpty() ||
         View.Deployment || View.Shooting || View.Melee || !Prompt || !Same(Prompt->Title, TEXT("Declare reserves")) ||
-        View.Options.Num() != (bAfterStrategic ? 2 : 3) || !Same(View.Options[0].Id, Complete) ||
+        View.Options.Num() != (bAfterStrategic || bAfterDeep ? 2 : 3) || !Same(View.Options[0].Id, Complete) ||
         !Same(View.Options[0].Label, TEXT("Complete Reserve Declarations")) || View.Options[0].ReserveFigures ||
         !View.HasAvailableOption(Complete) || !Prompt->Detail ||
-        !FString(Prompt->Detail).Contains(bAfterStrategic ? TEXT("Complete Reserve Declarations now") :
-            TEXT("Declare Strategic Reserves for the vehicle"))) { return false; }
+        (View.Setup496 ? View.OpeningButtonOffer() != View.ReserveOffer :
+            !FString(Prompt->Detail).Contains(bAfterStrategic ? TEXT("Complete Reserve Declarations now") :
+                TEXT("Declare Strategic Reserves for the vehicle")))) { return false; }
     const auto Check = [&](int32 Index, const TCHAR* Id, const TCHAR* Label, int64 Now, int64 Contribution, int64 After)
     {
         const auto& Row = View.Options[Index];
@@ -1030,8 +1181,8 @@ bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic)
             Points->After == After && Points->Limit == 1000 && View.FiniteOptionLabel(Index).Contains(TEXT(" pts after"));
     };
     const int64 Current = bAfterStrategic ? 300 : 0;
-    return Check(1, Deep, TEXT("Declare Deep Strike army-alpha:deep-strike-unit"), Current, 0, Current) &&
-        (bAfterStrategic || Check(2, Strategic,
+    return (bAfterDeep || Check(1, Deep, TEXT("Declare Deep Strike army-alpha:deep-strike-unit"), Current, 0, Current)) &&
+        (bAfterStrategic || Check(bAfterDeep ? 1 : 2, Strategic,
             TEXT("Declare Strategic Reserves army-alpha:strategic-reserve-unit"), 0, 300, 300));
 }
 }
@@ -1054,8 +1205,8 @@ public:
                 [this](const FString& Verb, const FString& Path, bool bMutation, bool bAdministrator)
                 {
                     if (bOpening496) { Requests.Observe(Session->GetState(), Verb, Path, bMutation, bAdministrator); }
-                    // After creation only A's and B's mission choices may write. Keep
-                    // observing through automatic projections, Ready and both refreshes.
+                    // Until the 49.6 reserve route takes over, only A's and B's
+                    // mission choices may write, including during both refreshes.
                     if (bCheckOpening && !SessionId.IsEmpty() && (bMutation || bAdministrator || Verb != TEXT("GET")))
                     {
                         ++OpeningCommands;
@@ -1078,14 +1229,16 @@ public:
             Session->CreateAndStart(Endpoint); return false;
         }
         if (FPlatformTime::Seconds() - Started > 170.0)
-        { Test->AddError(TEXT("Real local handoff exceeded170 seconds; completion may be unknown.")); Session->Shutdown(); return true; }
+        { Test->AddError(TEXT("Real local handoff exceeded 170 seconds. Completion may be unknown.")); Session->Shutdown(); return true; }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         if (!State.Error.IsEmpty() || State.bUnknown)
         {
-            Test->AddError(FString::Printf(TEXT("Real handoff stopped: HTTP%d, unknown=%d, stage=%d"), State.LastHttpStatus, State.bUnknown, Step));
+            Test->AddError(FString::Printf(TEXT("Real handoff stopped: HTTP %d, unknown=%d, stage=%d, reserve step=%d"),
+                State.LastHttpStatus, State.bUnknown, Step, static_cast<int32>(Reserves.Step)));
             Session->Shutdown(); return true;
         }
+        if (Reserves.Active()) { return Reserves.Advance(*Test, Session, Requests, Endpoint, 0); }
         if (Step == 0)
         {
             if (!Test->TestTrue(TEXT("Real player-a setup choice is offered"), State.bHasSession && State.ViewerPlayerId == TEXT("player-a") &&
@@ -1180,11 +1333,15 @@ public:
                     State.SessionRevision == RefreshRevision && State.ProjectionVersion > RefreshVersion) ||
                 !CheckOpeningResult(bPlayerB, true))
             { Session->Shutdown(); return true; }
-            if (bPlayerB) { return BeginHandback(); }
+            if (bPlayerB)
+            {
+                Reserves.WaitingRevision = State.SessionRevision;
+                return BeginHandback();
+            }
+            if (bOpening496) { return Reserves.Advance(*Test, Session, Requests, Endpoint, 0); }
             Session->Shutdown();
             Test->TestTrue(TEXT("Shutdown clears the opening presentation without another command"),
-                State.MissionSummary.IsEmpty() && LiveCoreFormations495Integration::NoChoice(State) && OpeningCommands == 2 &&
-                (!bOpening496 || (!State.Setup496 && !State.OpeningChoices && !Requests.bUnexpected && Requests.PlayerPosts == 2)));
+                State.MissionSummary.IsEmpty() && LiveCoreFormations495Integration::NoChoice(State) && OpeningCommands == 2);
             return true;
         }
         Test->AddError(TEXT("Unexpected real handoff stage.")); Session->Shutdown(); return true;
@@ -1237,16 +1394,8 @@ private:
             State.SessionRevision > (bPlayerB ? BeforePlayerBRevision : InitialRevision))) { return false; }
         if (bFormations && !bPlayerB)
         {
-            if (bOpening496)
-            {
-                return Test->TestTrue(TEXT("A's first battle formations request remains unanswered without any reserve controls"),
-                    State.Phase.Equals(TEXT("setup / declare_battle_formations"), ESearchCase::CaseSensitive) &&
-                    State.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsPending &&
-                    State.SetupPrompt(true, false).IsSet() && LiveCoreFormations495Integration::NoChoice(State) &&
-                    !State.OpeningButtonOffer() && Session->CanBeginPlayerHandoff());
-            }
             return Test->TestTrue(TEXT("A sees the first reserve offer without submitting it"),
-                LiveCoreFormations495Integration::ReserveRows(State, false));
+                LiveCoreFormations495Integration::ReserveRows(State, false) && (!bOpening496 || Session->CanBeginPlayerHandoff()));
         }
         return Test->TestTrue(TEXT("The waiting player has no access to the other player's secret choice"),
             Session->CanBeginPlayerHandoff() && LiveCoreFormations495Integration::Waiting(State, bFormations));
@@ -1302,6 +1451,7 @@ private:
     bool bObserveReads = false, bUnexpectedRead = false;
     bool bCheckOpening = false, bOpening496 = false;
     LiveCoreSetup496Integration::FRequests Requests;
+    LiveCoreSetup496Integration::FReserveRoute Reserves;
     int32 OpeningCommands = 0;
     int64 RefreshRevision = -1;
     uint64 RefreshVersion = 0;
