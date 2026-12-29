@@ -69,11 +69,13 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
         Panel = MakeUnique<FDefenderPanelPilot>(Client.ToSharedRef());
         Board = State.Models;
         if (!Panel->HasNoControls() || Panel->Click() || Posts || !SameBoard(State, Board, 2, 3) ||
-            Panel->Prompt() != TEXT("Select a unit to move") || !Client->BeginPlayerHandoff() ||
+            Panel->Prompt() != TEXT("Select a unit to move") ||
+            Panel->Detail() != TEXT("Waiting for Player B to select Be'lakor.") || !Client->BeginPlayerHandoff() ||
             !State.bHandoffPending || !State.Models.IsEmpty() || !Panel->HasNoControls()) { return false; }
         Client->HandleExistingReply(200, Movement.Meta, TEXT("session-test"));
         return Reply(Movement.View) && DefenderUnitControls(State, true) && SameBoard(State, Board, 2, 3) &&
             Panel->CanClick() && Panel->Prompt() == TEXT("Select a unit to move") &&
+            Panel->Detail() == TEXT("Select Be'lakor for Player B. This does not move the model.") &&
             !State.Status.IsEmpty() && Panel->Status() == State.Status && !Posts && Reads == 2;
     }
 
@@ -163,6 +165,8 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             State.ViewerPlayerId == After->Viewer && !State.bUnknown && !State.bBusy && State.Error.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::AttachedDefenderAction &&
             Panel->Prompt() == TEXT("Choose a movement action") && !State.Status.IsEmpty() && Panel->Status() == State.Status &&
+            Panel->HasNoControls() && Panel->Detail().Equals(TEXT("B selected Be'lakor. Read-only options\nAdvance\n"
+                "Advance - Take To Skies\nNormal Move\nNormal Move - Take To Skies\nRemain Stationary"), ESearchCase::CaseSensitive) &&
             SameBoard(State, Board, 2, 3) && !Panel->CanClick() && Panel->ReplayClick() &&
             !Client->PendingCommand && !Client->PendingAttached && Posts == ExpectedPosts && State.AcceptedActionCount == 1);
     }

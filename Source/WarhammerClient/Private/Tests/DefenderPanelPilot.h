@@ -16,6 +16,7 @@ public:
     ~FDefenderPanelPilot();
 
     FString Prompt() const;
+    FString Detail() const;
     FString Status() const;
     bool HasNoControls() const;
     bool CanClick() const;

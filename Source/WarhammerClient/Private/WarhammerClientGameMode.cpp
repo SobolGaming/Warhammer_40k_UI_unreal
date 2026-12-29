@@ -765,7 +765,12 @@ public:
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
                 })]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
-            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true).Text_Lambda([this]()
+#if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
+            [SAssignNew(DetailForTests, STextBlock)
+#else
+            [SNew(STextBlock)
+#endif
+                .Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true).Text_Lambda([this]()
                 {
                     const auto& Value = State();
                     if (const auto Prompt = SetupPrompt())
@@ -3681,6 +3686,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
     friend class FDefenderPanelPilot;
     TWeakPtr<STextBlock> PromptForTests;
+    TWeakPtr<STextBlock> DetailForTests;
     TWeakPtr<STextBlock> StatusForTests;
 #endif
     using FDeploymentDraft = Warhammer::LiveCore::FDeploymentDraft;
@@ -4482,6 +4488,12 @@ void FDefenderPanelPilot::BindProjection()
 FString FDefenderPanelPilot::Prompt() const
 {
     const auto Text = Scene ? Scene->Panel->PromptForTests.Pin() : nullptr;
+    return Text ? Text->GetText().ToString() : FString();
+}
+
+FString FDefenderPanelPilot::Detail() const
+{
+    const auto Text = Scene ? Scene->Panel->DetailForTests.Pin() : nullptr;
     return Text ? Text->GetText().ToString() : FString();
 }
 
