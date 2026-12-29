@@ -1,5 +1,7 @@
 # Warhammer 40k Unreal client
 
+Use `-CoreVersion 49.5.0` for current player development. The [active Core profiles](docs/development/core-startup.md) are 49.5.0, 49.4.0 and 49.3.0. Omitting the version still selects 49.3.0. Keep each session on its original Core.
+
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
 The [battle header](docs/development/p2-battle-turn.md) distinguishes who is viewing the game from whose turn it is and who must act. For example, **PLAYER A / R1 / TURN B / ACT A** means A is looking at the board and has a decision during B’s turn in round one. When the current decision cannot be verified, use the Action panel and refresh.
@@ -210,7 +212,7 @@ Use **Session → Preferences** to [hide the phase in the header or change how o
 
 Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, broader battlefield selection and additional decision editors remain future work.
 
-[PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) merged as `674e9e1`. It added the read-only roster summary of original selections, with separate notices for unavailable, empty and undisclosed information. Its [P3a package and test instructions](docs/development/p3a-manual-testing.md) require the explicit `-CoreVersion 46.0.0` profile. Keep older packages, installations and sessions paired with their original Core.
+[PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) merged as `674e9e1`. It added the read-only roster summary of original selections, with separate notices for unavailable, empty and undisclosed information. Its [P3a package and test instructions](docs/development/p3a-manual-testing.md) are historical and require the matching scripts from that revision. Keep older packages, installations and sessions paired with their original Core.
 
 ## Get started playing
 
@@ -235,15 +237,9 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 
 Managed starts the prepared development Core hidden, waits for authenticated readiness and then opens the client. Close the client normally to stop only that owned host. For a packaged executable or a retained Attach host, use the current guide's complete commands, which define the actual executable path and both terminals. `WarhammerClient/Binaries/...` is inside the packaged Windows folder; it is not a source-tree executable, and a fresh shell has no `$taskExe` value until assigned.
 
-The preserved P2b 44.5 package is already prepared on this workstation. To repeat that **old** workflow without rebuilding, explicitly select its matching old profile:
+The [P2b manual guide](docs/development/manual-testing.md) records an older workflow. Its package was retired. To reproduce a historical check, use the matching source revision, launcher and Core in an isolated checkout.
 
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreVersion 44.5.0 -CoreMode Managed -Port 19128 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
-
-The [retained P2b manual guide](docs/development/manual-testing.md) supplies its exact historical actions and Attach route. Those results and revision numbers are specific to 44.5.
-
-The Editor route defaults to `C:\Program Files\Epic Games\UE_5.8`. For another installed matching native engine, pass `-EngineRoot 'D:\Unreal\UE_5.8'`. PowerShell does not automatically read `UE_ROOT`. The default Core 49.3.0 profile uses `.local/core-source-49.3.0` and `.local/core-49.3.0`. Use `-CoreRoot` to select a clean source at the same pin. Older clients require their matching `-CoreVersion` of `46.0.0`, `44.5.0` or `44.3.33`. The default port is 8765. Startup waits 60 seconds by default and accepts `-ReadinessSeconds` up to 120. [Core startup](docs/development/core-startup.md) covers installation, foreground hosting and Attach.
+The Editor route defaults to `C:\Program Files\Epic Games\UE_5.8`. For another installed matching native engine, pass `-EngineRoot 'D:\Unreal\UE_5.8'`. PowerShell does not automatically read `UE_ROOT`. The default Core 49.3.0 profile uses `.local/core-source-49.3.0` and `.local/core-49.3.0`. Use `-CoreRoot` to select a clean source at the same pin. The current launchers reject retired versions. The default port is 8765. Startup waits 60 seconds by default and accepts `-ReadinessSeconds` up to 120. [Core startup](docs/development/core-startup.md) covers installation, foreground hosting and Attach.
 
 Current client endpoints must be **`http://127.0.0.1:<port>`**, optionally with a trailing slash. Other URL forms remain unsupported.
 

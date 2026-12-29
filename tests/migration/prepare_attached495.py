@@ -1161,11 +1161,15 @@ def recorded_hold(ctx, issued, history, alias, *, movement=None):
     return request, end, payload["proposal_request"]["catalog_record"]["record_id"]
 
 
-def proximity_snapshot(view, turn, previous, snapshot, alias, name):
+def proximity_snapshot(view, turn, previous, snapshot, alias, name, *, boundary=None):
     # The unit held. Compare Core's two proximity results without computing control in the client.
     phase = dict(turn, phase=name)
     source = snapshot["source_objective_control_record"]
-    alias(source["record_id"], "record")
+    if boundary is None:
+        alias(source["record_id"], "record")
+    else:
+        # movement_request or recorded_hold already registered this viewer's phase-end alias.
+        require(boundary["record_ids"] == [source["record_id"]], f"wrong {name.title()} control reference")
     results = previous["source_objective_control_record"]["results"]
     expected = dict(phase, timing="phase_end", battlefield_id=view["battlefield_state"]["battlefield_id"],
                     record_id=source["record_id"], results=results)
@@ -1568,7 +1572,7 @@ def turn_snapshots(ctx, view, *, round_two):
             "wrong turn memberships" if round_two else "wrong first-round turn memberships")
 
 
-def turn_start(view, turn, evidence, fight, alias, index):
+def turn_start(view, turn, evidence, proximity, alias, index):
     owner = turn["active_player_id"]
     suffix = f"round-{turn['battle_round']:02d}:{owner}"
     snapshot = view["primary_rules_unit_turn_start_snapshots"][index]
@@ -1576,13 +1580,14 @@ def turn_start(view, turn, evidence, fight, alias, index):
     alias(key, "record")
     source = dict(turn, phase="command", record_id=key, timing="turn_start",
                   battlefield_id=view["battlefield_state"]["battlefield_id"],
-                  results=fight["source_objective_control_record"]["results"])
+                  results=proximity["source_objective_control_record"]["results"])
     objective = dict(turn, player_id=owner, controlled_objective_ids=[], source_objective_control_record=source,
                      source_id=f"{turn['game_id']}:primary-turn-start:{suffix}",
                      state_id=f"primary-turn-start:{turn['game_id']}:{suffix}")
+    turn_name = ("A", "B", "round-two")[index]
     require(digest(evidence) == digest(dict(turn, primary_objective_turn_start_state=objective,
                                             primary_rules_unit_turn_start_snapshot=snapshot)),
-            "wrong B turn-start evidence" if owner == B else "wrong round-two turn-start evidence")
+            f"wrong {turn_name} turn-start evidence")
 
 
 def binding_command(take, turn):
@@ -1949,11 +1954,6 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
 
         if binding:
             turn_snapshots(ctx, view, round_two=round_two)
-            first = placement[PLACEMENT_EVENTS.index("primary_turn_start_evidence_recorded")]
-            opening = first["primary_objective_turn_start_state"]["source_objective_control_record"]
-            alias(opening["record_id"], "record")
-            require(digest(first["primary_rules_unit_turn_start_snapshot"]) ==
-                    digest(view["primary_rules_unit_turn_start_snapshots"][0]), "wrong A turn-start membership")
 
         current = order
         if sequencing_events:
@@ -1988,8 +1988,18 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                 movement = command[-3]
                 source = movement["source_objective_control_record"]
                 boundary = history[unit_end + HOLD_EVENTS.index("end_boundary_objective_control_determined")]
-                require(boundary["record_ids"] == [source["record_id"]], "wrong Movement control reference")
+                if not binding:
+                    require(boundary["record_ids"] == [source["record_id"]], "wrong Movement control reference")
                 public[-1].update(control=source["results"], proximity=movement["objective_ids_by_unit_instance_id"])
+                if binding:
+                    # The board is unchanged from A's opening turn through the Movement snapshot.
+                    first = placement[PLACEMENT_EVENTS.index("primary_turn_start_evidence_recorded")]
+                    opening = dict(game_id=ctx.game, active_player_id=A, battle_round=1)
+                    initial = command[COMMAND_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
+                    control = command[COMMAND_EVENTS.index("end_boundary_objective_control_determined")]
+                    proximity_snapshot(view, opening, movement, initial, alias, "command", boundary=control)
+                    proximity_snapshot(view, opening, initial, movement, alias, "movement", boundary=boundary)
+                    turn_start(view, opening, first, movement, alias, 0)
                 # after_overwatch registers B's issued request along with its one answer.
                 decline_end = hold_end + len(DECLINE_EVENTS)
                 current = recorded_decline(view, current, movement_end, movement, history[hold_end:decline_end],
