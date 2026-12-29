@@ -70,22 +70,20 @@ try {
         foreach ($Mode in @('Managed', 'Attach')) { Assert-Refused $guard 'requires Attach' }
     }
     $Mode = 'Attach'
-    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0')) {
+    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0', '49.3.0')) {
         $runtimeProfile = @{ version = $CoreVersion }
         Assert-Refused $guard 'requires Attach'
     }
-    foreach ($CoreVersion in @('49.3.0', '49.4.0')) {
-        $runtimeProfile = @{ version = $CoreVersion }
-        $Mode = 'Managed'
-        Assert-Refused $guard 'requires Attach'
-        $Mode = 'Attach'
-        foreach ($name in $excluded) {
-            [Environment]::SetEnvironmentVariable($name, 'synthetic-excluded', 'Process')
-            Assert-Refused $guard 'isolate'
-            [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
-        }
-        & $guard
+    $runtimeProfile = @{ version = '49.4.0' }
+    $Mode = 'Managed'
+    Assert-Refused $guard 'requires Attach'
+    $Mode = 'Attach'
+    foreach ($name in $excluded) {
+        [Environment]::SetEnvironmentVariable($name, 'synthetic-excluded', 'Process')
+        Assert-Refused $guard 'isolate'
+        [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
     }
+    & $guard
 
     $valid = 'DEV_SPECTATOR_TOKEN = "synthetic-spectator"'
     foreach ($registry in @('', 'DEV_ADMIN_TOKEN = "synthetic-admin"', ($valid + [Environment]::NewLine + $valid))) {
@@ -122,14 +120,14 @@ try {
     Assert-Refused $readiness 'did not return JSON'
     $DelayedSpectator = $false; $fake.MediaType = 'application/json'
     $fake.Expected = 'synthetic-admin'; $env:WH_CORE_ADMIN_TOKEN = $fake.Expected
-    foreach ($CoreVersion in @('49.3.0', '49.4.0', '49.5.0', '49.6.0')) {
+    foreach ($CoreVersion in @('49.4.0', '49.5.0', '49.6.0')) {
         $runtimeProfile = @{ version = $CoreVersion }
         & $guard
         $health = & $readiness
         Assert-True ($health.httpStatus -eq 200 -and $health.authenticated) 'Ordinary Attach readiness failed.'
         $cases++
     }
-    Assert-True ($fake.Sends -eq 10 -and $fake.Disposals -eq 10) 'Readiness retried, fell back or missed disposal.'
+    Assert-True ($fake.Sends -eq 9 -and $fake.Disposals -eq 9) 'Readiness retried, fell back or missed disposal.'
 
     # Exercise the child environment filters independently, with a synthetic
     # dictionary. None of these build/package scripts runs at top level.

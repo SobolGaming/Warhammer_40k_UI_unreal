@@ -1,12 +1,92 @@
 # Unreal client migration and development plan
 
-**Revision 960, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 964, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-C496 — Choose secondary missions as either player on Core 49.6.0
+
+[PR #271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) merged at 2026-12-29 14:20:07 UTC as `40fc9207d0331c06fdf6b6d471042375a630c5a4`. Branch `codex/p10-core496-client` started at `90209c9362cbd20a3d27d19a29a456ceea953cbe` and incorporates that merge. [P10-R496](../development/p10-core496-runtime.md) prepares the server. Use its exact [Core revision](https://github.com/SobolGaming/Warhammer_40k_AI/commit/275cd2ffc4c140373a54a3c5062a9801fdf471a0) for the new player preview. Follow the [player guide](../development/p10-core496-client.md) for commands, limits and observations.
+
+### Implementation
+
+- [x] Offer 49.6.0 explicitly for standard player startup, Managed and Attach. Follow the three-contract limit. Promote 49.4.0 to default, retain 49.5.0 and retire 49.3.0 across preparation, hosting, player, observer and package entry points. Remove `-Standalone496`. Keep historical evidence and require the original client and Core for retired sessions. Reject 49.6.0 for delayed observers and incompatible presets.
+- [x] Package a separate pinned 49.6.0 session template. Create a fresh game or reopen an existing game as either player. Validate the complete supported session identity, public rosters, current viewer and revision. Never use service health as proof of the session build.
+- [x] Present only the acting player’s issued secondary choices. Require Tactical and the three legal Fixed pairs. Keep both players’ information private until Core reveals it. Bind submissions to the current request. Reject stale controls, surface refusals and reconcile uncertain results without repeating creation or inventing commands.
+- [x] Stop at A’s unanswered battle formations request with no reserve action or gameplay command. Keep the earlier Fixed failure on its original build. Verify in-game Tactical privacy separately before enabling gameplay.
+
+### Verification
+
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full slot 11.** The new player version changes session identity, viewer privacy and recovery. Run all seven on 49.5.0 and all three setup integrations on 49.6.0. Stop the new client before reserves. The next scheduled full run is slot 15. Test delayed setup separately on a fresh 49.4.0 host with `Test-DelayedSpectatorLive494.ps1` (Prepare, Native, Verify).
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Codex runs all four checks on Windows x64 in PowerShell 7 against the integrated source and matching package. All four checks passed. No owner retest is required. Keep raw logs, identifiers, receipts and captures private. Record UTC, tester, exact client and Core revisions, package identity, outcomes and remaining limits. Native Linux remains unverified.
+
+- [x] Obtain fresh independent code and requirements reviews. Run the live selection above. Run launcher, history, Unit and Camera tests. Run all three [live setup tests](../development/p10-core496-client.md#dedicated-setup-tests). Check package resources, fixture identity, fresh creation, both viewers, reopen, mismatch, stale controls, privacy and recovery.
+- [x] Use the [fixed Windows slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for all packaged tests. Run Managed and Attach on 49.6.0 and Managed compatibility checks on 49.5.0, explicit 49.4.0 and omitted version (49.4.0). Run `Test-DelayedSpectatorTransport.ps1` twice after the Editor build. Check 49.4.0 observer connection refusal and the separate synthetic 49.6.0 player timeout. Neither log may reveal the synthetic session ID or credential. Prove the remaining 49.4.0 Attach spectator can read setup without changing either game. Verify retirement errors and refusal of cross-version sessions. Check server ownership and shutdown.
+- [x] **P10-C496-V1 — Managed.** [Create a fresh game](../development/p10-core496-client.md#managed-game), play Fixed as A and Tactical as B. Verify the curtain, privacy, rosters, HTTP results, refresh and the read-only stop.
+- [x] **P10-C496-V2 — Attach.** [Use a separate server](../development/p10-core496-client.md#attached-game) and a fresh session. Verify B waits before A chooses Tactical. Choose a different Fixed pair as B. Check the same stop, handoff, server survival and shutdown.
+
+### Next scope after P10-C496
+
+Prioritize the standard 49.6.0 reserve declarations for both players. Stop before deployment and check each viewer’s privacy, reopen and handoff. Use separate PRs for deployment and in-game Tactical privacy before enabling those actions. Track delayed battle and final status as a P7 parity gap. Only the retired 49.3.0 observer supported those stages. Restore them on an integrated Core after proving release timing and viewer isolation. Do not re-enable a retired launcher to cover that gap.
+
+### Integrated checks and repairs
+
+On 2026-12-29 UTC, Codex tested `255b0ee3` on Windows x64. The Editor built and discovered all 567 Unit and Camera tests. Five Slate controls, 605 launcher and related checks and all 2,024 history cases passed. Three of the 567 native cases failed. Charge.TargetProjection, Charge.UnitProjection and Fight.StartFallback expected generic 49.3.0 handling after the default changed. The corrected tests check the historical parser explicitly and require 49.4.0 to block the malformed alternatives.
+
+Independent review requested binding the creation timestamp across viewer changes, checking the standard mission and treating contradictory uncommitted receipts as unresolved. The revised client checks the public mission, verifies the original timestamp and keeps the exact command for reconciliation. The startup guide now prepares 49.5.0 without a retired interpreter. The delayed transport failure test is separate from live setup. Recheck the repaired candidate before acceptance.
+
+On `dd17b520`, the eight focused cases, three live player setups, delayed observation and its transport failure control passed. Review then found that a restarted host could accept a replay before the response identity check. Retain request ownership across handoff and external progress. Check identity before reconciliation, reject retired and cross-viewer aliases, and keep session URLs private on player timeouts. A change of host between the check and the replay still requires server-side protection. The results below cover the revised source.
+
+### Checks before parent integration
+
+On 2026-12-28 UTC, Codex checked [source `f4de33b`](evidence/2026-12-28-client496-draft.json) on Windows x64 using offline checks and UE 5.8.3 headless Editor automation. The first candidate `db3a942` built successfully. Both independent reviews found a startup error that the original synthetic case missed. A successful administrator start could appear in A’s first view. The new client clears those receipt fields before requesting A’s projection. The test checks all three flags, the outcome code and the count of player actions. The launch guide also checks the client branch in every command block. A subsequent review of `da4a394` found a contradictory HTTP 422 could discard a recoverable command. Refusals now require a matching Core lifecycle. The test includes both refusal codes, contradictory replies, and reconciliation with the original command. The original Editor run passed 567 Unit and Camera cases and three resource tests. It emitted two C4701 warnings. The focused run on `da4a394` passed twelve cases. Both early wrappers incorrectly required the game-only StartupResources case in Editor. Those reports are excluded. On `da4a394`, 2,636 distinct offline checks passed, including 2,024 history tests. Only C++ changed after that run. On `f4de33b` the corrected wrapper confirmed a clean Editor build and all twelve focused tests (nine client and three resource cases). Only those twelve count for this revision. The game-only test remains required from `current`.
+
+Both independent source reviews passed for the earlier draft. The results below cover the integrated candidate. No native Linux run is claimed.
+
+### Windows verification
+
+Codex checked [PR #272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) on Windows x64 with UE 5.8.3 on 2026-12-29 UTC. [The native evidence](evidence/2026-12-29-client496-native.json) covers runtime `63cec41dc91e71f96badce5a83d8f8d9ca3d9b20`. Both independent source reviews passed. The pinned 49.6.0 template matched Core byte for byte. The three real 49.6.0 player tests passed, as did delayed spectator setup on 49.4.0. The separate synthetic observer refusal and player timeout tests checked the logs after exit. All seven 49.5.0 games passed. A trusted host must remain in place between the reconciliation check and replay.
+
+The 3,228 checks include 489 offline launcher and host checks, 116 additional Python controls, 2,024 ordered history tests, 567 Unit and Camera cases, 19 packaged tests, 11 live tests and two transport controls. All five additional Slate checks passed. Every packaged launch used the verified installation in `current`. Managed and Attach passed on 49.6.0. Managed compatibility passed on 49.5.0, explicit 49.4.0 and default 49.4.0. Launch logs recorded 0 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp. Native Linux remains untested.
+
+The elapsed interval on this workstation was 80.6 minutes, including 7.7 minutes outside the recorded stages. A separate diagnostic and other builds shared the workstation. Do not use this interval as an isolated timing baseline. Histories took 11.3 minutes and overlapped other checks. The 11 live runs including startup and shutdown took 52.2 minutes. The measured stages exclude earlier attempts, reviews and graphical checks.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,028,492,499 bytes. The executable SHA-256 is `f3fafca0432fe8565951ee0f8295ffa98747e7ba4ff148169f570b5ce2e8f54b`. From a fresh PowerShell 7 terminal use the command below. Follow [the Managed game](../development/p10-core496-client.md#managed-game) after startup. Select the 49.6.0 preview explicitly.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
+$receipt = (Resolve-Path -LiteralPath '.local\development\client496-outside-copy.json').Path
+$build = '63cec41dc91e71f96badce5a83d8f8d9ca3d9b20'
+$checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
+if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
+    $checked.executableSha256 -ine 'f3fafca0432fe8565951ee0f8295ffa98747e7ba4ff148169f570b5ce2e8f54b') { throw 'Check the installed game before proceeding.' }
+& .\scripts\Start-Client.ps1 -CoreMode Managed -CoreVersion 49.6.0 -Port 19159 -ClientExecutable $checked.clientExecutable
+```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P10-C496-V1 and P10-C496-V2 passed](evidence/2026-12-29-client496-visible.json) using Computer Use from 2026-12-29 18:49:22 to 2026-12-29 18:53:14 UTC. Codex launched the Windows x64 copy built from `63cec41` at checkpoint `0d9760d` on two separate Core 49.6.0 hosts. Both closed host logs showed exactly one creation (HTTP 201), one automatic `start_session` and two secondary choices (all HTTP 200). No reserves were submitted.
+
+Managed opened with the three Fixed pairs and Tactical, without Cleanse. A chose A Grievous Blow and Assassination. Refresh left A waiting. B entered through the privacy screen with all four choices and no A receipt or selection, chose Tactical and refreshed. Each choice showed HTTP 200 and one acceptance. After the return curtain, A saw revision 14, unanswered battle formations and no reserve action. Both public rosters were populated. A separate fresh Managed opening also confirmed both public rosters before either player chose.
+
+Attach showed B waiting with no choices before A acted. Returning through the curtain and refreshing restored A’s four choices. A chose Tactical and refreshed. B entered through the curtain without A’s selection or receipt, refreshed and chose Assassination and Bring It Down. Both commands showed HTTP 200 and one acceptance. B refreshed and handed back through the curtain. A saw the same read-only stop at revision 14 with both public rosters intact.
+
+Both game windows and launchers closed normally. Managed stopped its owned host. The separate server survived Attach and then stopped cleanly. Linux remains untested.
 
 ## P10-R496 — Prepare Core 49.6.0 in isolation
 
@@ -10775,7 +10855,7 @@ On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGamin
 
 ## Supported Core contracts
 
-**Owner decision, 2026-12-29 UTC.** Prioritize the newest integrated Core. Keep at most three exact client contracts in total, including the newest. Current player development targets 49.5.0. Keep 49.4.0 and default 49.3.0 for compatibility. Older proof material remains evidence only. This rule supersedes earlier instructions to keep retired launch profiles active.
+**Owner decision, 2026-12-29 UTC.** Prioritize the newest integrated Core. Keep at most three exact client contracts in total, including the newest. P10-C496 targets the 49.6.0 standard opening. Use 49.5.0 for the existing longer playable routes. Default to 49.4.0 for its broader controls and delayed setup observer. The earlier 49.3.0 default and the P10-R496 host switch are historical. Older proof material remains evidence only. This rule supersedes earlier instructions to keep retired launch profiles active.
 
 When adopting a newer contract, retire the oldest in the same change. Reconcile defaults, player and spectator capabilities, launch and preparation choices, exact pins, package checks and guides. Carry necessary behavior and negative tests forward. Keep sessions bound to the exact original Core. Never route an unsupported request to a different version.
 
@@ -10785,6 +10865,54 @@ When adopting a newer contract, retire the oldest in the same change. Reconcile 
 ## Balanced live regression
 
 The [five-merge comparison](test-update.md#five-merge-decision) retained this schedule. Use the measured optimizations and follow the selection rules below.
+
+### Client JSON performance
+
+See the [bounded performance guide](../development/bound-json-performance.md).
+
+**P10-JSON, Windows x64, UE 5.8.3.** Based on [the 49.6.0 player branch](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [the offline timing investigation](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/283). Use `codex/faster-bound-json`. Improve the client work performed every time it checks a projection or compares an offer. Preserve every Core request and validation step. Keep direct command and creation payloads on the existing serializer. No change to profile selection, hashes, schema, UI controls or supported actions.
+
+#### Implementation
+
+- [x] Reduce temporary allocations during condensed JSON writing for internal bindings. Keep UE string escaping, original numeric tokens, case-sensitive key order and array order. Do not reuse computed results between reads.
+- [x] Compare exact output against the previous path, including empty and nested values, keys and strings with escapes, preserved numeric spelling, ordinary numbers, reordered objects and mixed arrays. Preserve the distinction between projection and offer digests.
+
+#### Verification
+
+- [x] Run a separate equivalence check on synthetic deliveries. Compare the isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` case in three alternating baseline/candidate pairs. Record test and process durations, ranges and any failures. Keep only a reproducible improvement. Require independent CODE and requirements review.
+- [x] Full slot 12 after P10-C496 for a shared validation change. No variants deferred. Next scheduled full slot 15. Check actual parent before integration. Run all histories and launcher controls, Unit and Camera, Slate controls, E01 JSON preservation, packaged Resources, 49.6.0 Managed and Attach, 49.5.0 and 49.4.0 Managed and default Managed. Check delayed setup on 49.4.0 and both transport controls. Use fresh hosts and both player histories. Run all selectors below.
+
+Core 49.5.0 under `Warhammer.LiveCore.Setup.` requires `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495` and `AttachedShadowLordUseShooter495`. Core 49.6.0 under `Warhammer.LiveCore.Integration.` requires `RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction`. Follow [the player guide](../development/p10-core496-client.md) for runtime preparation and the same test commands, selecting this branch's integrated source and fresh output paths.
+
+On 29 December 2026 UTC the independent code and requirements reviews passed. On Windows x64, `f8b41da3` matched every one of 570,284 previous writer outputs in the separate diagnostic. In three isolated pairs the median Draught case fell from 239.37 to 190.58 seconds (20.4%). The same 567 Unit and Camera tests passed in 562.85 seconds against an earlier 560.22 seconds, so there is no demonstrated suite-wide saving. Five offscreen Slate controls, 2,024 histories, 605 other offline checks, eleven real Core checks and two transport controls also passed. The integrated build also passed all 19 packaged checks. Both visible checks remain open. See [measurements and scope](../development/bound-json-performance.md#equivalence-and-repeated-work).
+
+The [integrated build and package evidence](evidence/2026-12-29-jsoncost-native.json) covers `eeb2f6806051793ce5bc700148e5cea36f66b97a` on Windows x64. The [headless source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/f8b41da36d5ac2dabb2f14f3f0dad5f64a4039e7) and this integration differ only in documentation. All files under Source, Config, Content, scripts and tests and the project descriptor are identical. PR #283 was documentation only. This is migration slot 12. Codex rebuilt the Editor, compiled and cooked the game and ran all 19 packaged checks on the verified physical `current` installation. The separately owned host survived Attach. No forced cleanup was needed. The graphical results follow.
+
+#### Graphical checks
+
+Codex completed both required checks. To reproduce, follow these steps. No owner retest is required. Native Linux remains untested. Use Windows x64, PowerShell 7, a clean integrated `codex/faster-bound-json` checkout and the prepared 49.6.0 runtime. Finish the native checks first. Build and verify this candidate's complete package as in [Prepare and compile](../development/p10-core496-client.md#prepare-and-compile), using the primary checkout. In those commands, replace `codex/p10-core496-client` with `codex/faster-bound-json`. Enter the printed absolute receipt path when prompted. Use the [fixed installation](#windows-playtest-slot) for all launches. Do not permit public network access. Run the following before each test.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$head = (git rev-parse HEAD).Trim()
+if ((git branch --show-current) -cne 'codex/faster-bound-json' -or (git status --porcelain)) { throw 'Check candidate.' }
+$resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
+$receipt = (Resolve-Path -LiteralPath (Read-Host 'Absolute rebuilt package receipt path')).Path
+$exe = & $resolveClient -CopyReceipt $receipt -SourceHead $head
+if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe') { throw 'Check fixed installation.' }
+```
+
+- [x] **P10-JSON-V1** Run `./scripts/Start-Client.ps1 -CoreMode Managed -CoreVersion 49.6.0 -Port 19159 -ClientExecutable $exe`. Create one game. Choose a Fixed pair with A Grievous Blow as A, refresh, hand off through the privacy screen and choose Tactical as B. Refresh B and return to A. Confirm HTTP 200 for both choices, no private A choice on B's screen, intact rosters and a read-only stop before reserves. Close with Alt+F4. Confirm owned shutdown.
+- [x] **P10-JSON-V2** Start the [separate server](../development/p10-core496-client.md#separate-server) on loopback port 19159 in another terminal. Run `./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe`. Create once, hand off to B and check waiting with no choices. Return to A, refresh and choose Tactical. Hand off to B and choose Fixed Assassination with Bring It Down. Verify both acceptances, privacy, refresh and the same stop as V1. Close with Alt+F4. Confirm host survival and stop the separate server.
+
+For each game limit the single window to ten minutes. Observe each expected state before acting. Never repeat an uncertain command. Record candidate, package identity, Core identity, UTC, actions, HTTP results, private capture locations and clean shutdown.
+
+Codex verified the Windows x64 package built from `eeb2f680` at checkpoint `7e3c7be0` using Computer Use on 29 December 2026 UTC. [Both visible checks passed](evidence/2026-12-29-jsoncost-visible.json). All 50 files were verified at the physical `current` path before each launch. Each Core 49.6.0 host recorded a fresh creation (HTTP 201), one automatic start and exactly two player commands (all HTTP 200). Both players saw one acceptance. No reserve command was sent. Managed stopped its owned host. The separate host survived Attach and then stopped cleanly. No manual verification remains.
+
+V1 passed in Managed mode. A chose A Grievous Blow and Bring It Down. Refresh kept A waiting. The curtain hid A’s selection and receipt from B. B chose Tactical and refreshed. After a second curtain, A confirmed both public rosters and the stop at the first unanswered battle formations request.
+
+V2 passed in Attach mode. B waited with no choices before A acted. A returned through the curtain, refreshed and chose Tactical. B saw no private A selection or receipt and chose Assassination and Bring It Down. B refreshed and handed back through the curtain. A saw both public rosters and the same read-only stop.
 
 ### Profiling the test suite
 

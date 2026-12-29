@@ -1,5 +1,7 @@
 # Current Core launch profiles
 
+**Version history.** Use [Core startup](core-startup.md) for the current version table and commands. P10-C496 adopts 49.6.0 for standard player setup, retains 49.5.0 and makes 49.4.0 the default and only delayed viewer (setup only). Older launchers, including the 49.3.0 observer for battle and completed games, require the original client and Core. The following record describes the previous three versions.
+
 The [migration plan](../plans/unreal-migration-plan.md#supported-core-contracts) limits active support to three integrated contracts. This launcher maintenance change starts at `b1abf3ba32839d0d78ba6e3956fca17ef7c125ae`. There are no new server features, changes to player or spectator behavior, packaged game changes, graphical tests or manual criteria.
 
 ## Acceptance

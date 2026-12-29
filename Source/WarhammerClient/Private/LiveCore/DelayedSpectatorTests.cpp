@@ -17,8 +17,8 @@ const FString URL = Origin + TEXT("/sessions/") + Id;
 // arbitrary labels in ignored fields to exercise the display boundary.
 const FString Metadata = TEXT(R"({
     "schema_version":"session-metadata-v47-contract",
-    "server_contract_version":"49.3.0",
-    "engine_build_id":"warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+    "server_contract_version":"49.4.0",
+    "engine_build_id":"warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021",
     "session_id":"session-synthetic-watch","game_id":"synthetic-watch",
     "session_revision":17,"session_state":"active","last_activity_at":null,"terminal_reason":null,
     "visibility":{"role":"delayed_spectator","player_id":null,"delay_revisions":1,
@@ -69,45 +69,47 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     using namespace DelayedSpectatorTests;
     FDelayedSpectatorDetails Details;
     using LiveCoreProtocol::ECoreProfile;
-    const auto Read = [&](const FString& Body, ECoreProfile Profile = ECoreProfile::Core493)
+    const auto Read = [&](const FString& Body, ECoreProfile Profile = ECoreProfile::Core494)
     {
         return LiveCoreProtocol::ReadDelayedSpectator(Bytes(Body), Id, -1, Profile, Details);
     };
     TestTrue(TEXT("Setup status"), Read(Metadata) && Details.Lifecycle == TEXT("active") &&
         Details.Stage == TEXT("setup") && Details.Revision == 17);
-    TestTrue(TEXT("Battle status"), Read(Change(TEXT("setup"), TEXT("battle"))) && Details.Stage == TEXT("battle"));
+    TestFalse(TEXT("Battle status is outside delayed setup"), Read(Change(TEXT("setup"), TEXT("battle"))));
     for (const TCHAR* Kind : {TEXT("invalid"), TEXT("unsupported")})
     {
         const FString Delayed = Change(TEXT("waiting_for_decision"), Kind);
-        for (const TCHAR* Stage : {TEXT("setup"), TEXT("battle")})
-        {
-            TestTrue(TEXT("A committed rejection retains only public status"),
-                Read(Delayed.Replace(TEXT("setup"), Stage)) && Details.Stage == Stage &&
-                Details.Lifecycle == TEXT("active") && Details.Revision == 17);
-        }
+        TestTrue(TEXT("A committed rejection retains only public setup status"),
+            Read(Delayed) && Details.Stage == TEXT("setup") &&
+            Details.Lifecycle == TEXT("active") && Details.Revision == 17);
+        TestFalse(TEXT("A rejection cannot extend observation into battle"), Read(Delayed.Replace(TEXT("setup"), TEXT("battle"))));
         TestFalse(TEXT("A rejected action cannot be a creation status"), Read(Delayed.Replace(TEXT("active"), TEXT("created"))));
     }
     TestTrue(TEXT("Delayed creation"), Read(Change(TEXT("active"), TEXT("created"))
         .Replace(TEXT("waiting_for_decision"), TEXT("advanced"))) && Details.Lifecycle == TEXT("created"));
-    TestTrue(TEXT("Terminal status"), Read(Change(TEXT("active"), TEXT("terminal"))
+    TestFalse(TEXT("Terminal status is outside delayed setup"), Read(Change(TEXT("active"), TEXT("terminal"))
         .Replace(TEXT("setup"), TEXT("complete")).Replace(TEXT("waiting_for_decision"), TEXT("terminal"))
-        .Replace(TEXT("\"terminal_reason\":null"), TEXT("\"terminal_reason\":{\"code\":\"game_complete\",\"message\":\"ignored\"}")))
-        && Details.Lifecycle == TEXT("terminal") && Details.Stage == TEXT("complete"));
+        .Replace(TEXT("\"terminal_reason\":null"), TEXT("\"terminal_reason\":{\"code\":\"game_complete\",\"message\":\"ignored\"}"))));
 
     const auto Reject = [&](const TCHAR* From, const TCHAR* To)
     {
         TestFalse(FString::Printf(TEXT("Reject changed %s"), From), Read(Change(From, To)));
     };
     Reject(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v46-contract"));
-    Reject(TEXT("49.3.0"), TEXT("49.2.0"));
+    Reject(TEXT("49.4.0"), TEXT("49.2.0"));
     TestFalse(TEXT("Invalid observer profile"), Read(Metadata, ECoreProfile::Invalid));
-    const FString PlayerPreview = Change(TEXT("49.3.0"), TEXT("49.5.0")).Replace(
-        TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
+    const FString PlayerPreview = Change(TEXT("49.4.0"), TEXT("49.5.0")).Replace(
+        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"),
         TEXT("e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326"));
     TestFalse(TEXT("Even matching 49.5 setup metadata is outside the observer profile"),
         Read(PlayerPreview, ECoreProfile::Core495));
-    TestFalse(TEXT("49.3 rejects the 49.4 version alone"), Read(Change(TEXT("49.3.0"), TEXT("49.4.0"))));
-    Reject(TEXT("c139c8bd"), TEXT("c139c8bD"));
+    const FString SetupPreview = Change(TEXT("49.4.0"), TEXT("49.6.0")).Replace(
+        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"),
+        TEXT("4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd"));
+    TestFalse(TEXT("Matching 49.6 player setup metadata cannot enable delayed observation"),
+        Read(SetupPreview, ECoreProfile::Core496));
+    Reject(TEXT("49.4.0"), TEXT("49.3.0"));
+    Reject(TEXT("0a6c9c22"), TEXT("0A6c9c22"));
     Reject(TEXT("session-synthetic-watch"), TEXT("session-Synthetic-watch"));
     Reject(TEXT("\"game_id\":\"synthetic-watch\""), TEXT("\"game_id\":\"other\""));
     Reject(TEXT("\"last_activity_at\":null"), TEXT("\"last_activity_at\":\"hidden\""));
@@ -133,7 +135,7 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":-1"));
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":1.7"));
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":17,\"session_revision\":17"));
-    TestFalse(TEXT("Bounded UTF-8"), LiveCoreProtocol::ReadDelayedSpectator({0xff}, Id, -1, ECoreProfile::Core493, Details));
+    TestFalse(TEXT("Bounded UTF-8"), LiveCoreProtocol::ReadDelayedSpectator({0xff}, Id, -1, ECoreProfile::Core494, Details));
     return true;
 }
 
@@ -144,7 +146,7 @@ bool FDelayedSpectatorMetadataTest::RunTest(const FString&)
     using namespace DelayedSpectatorTests;
     using Access = FDelayedSpectatorTestAccess;
     for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion=46.0.0"), TEXT("-WarhammerCoreVersion="),
-        TEXT("-WarhammerCoreVersion=49.5.0"),
+        TEXT("-WarhammerCoreVersion=49.3.0"), TEXT("-WarhammerCoreVersion=49.5.0"), TEXT("-WarhammerCoreVersion=49.6.0"),
         TEXT("-WarhammerCoreVersion=49.4.1"), TEXT("--WarhammerCoreVersion=49.4.0"),
         TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.3.0"),
         TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.4.0")})
@@ -199,28 +201,29 @@ bool FDelayedSpectatorProfileTest::RunTest(const FString&)
     using Access = FDelayedSpectatorTestAccess;
     const TCHAR* OldBuild = TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f");
     const TCHAR* NewBuild = TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021");
-    const FString VersionOnly = Change(TEXT("49.3.0"), TEXT("49.4.0"));
-    const FString BuildOnly = Change(OldBuild, NewBuild);
-    const FString Active = VersionOnly.Replace(OldBuild, NewBuild);
+    const FString VersionOnly = Change(TEXT("49.4.0"), TEXT("49.3.0"));
+    const FString BuildOnly = Change(NewBuild, OldBuild);
+    const FString Retired = VersionOnly.Replace(NewBuild, OldBuild);
+    const FString& Active = Metadata;
     const FString Created = Active.Replace(TEXT("active"), TEXT("created"))
         .Replace(TEXT("waiting_for_decision"), TEXT("advanced"));
     const FString Terminal = Active.Replace(TEXT("active"), TEXT("terminal"))
         .Replace(TEXT("setup"), TEXT("complete")).Replace(TEXT("waiting_for_decision"), TEXT("terminal"))
         .Replace(TEXT("\"terminal_reason\":null"), TEXT("\"terminal_reason\":{\"code\":\"game_complete\",\"message\":\"ignored\"}"));
-    for (const TCHAR* Selector : {TEXT(""), TEXT("-WarhammerCoreVersion=49.3.0")})
+    FDelayedSpectatorDetails Details;
+    TestFalse(TEXT("A matching retired version and build cannot authorize observation"),
+        LiveCoreProtocol::ReadDelayedSpectator(Bytes(Retired), Id, -1, LiveCoreProtocol::ECoreProfile::Core493, Details));
+    const auto Default = Access::Offline();
+    Default->Open(Origin, Id);
+    for (const FString& Wrong : {Retired, VersionOnly, BuildOnly})
     {
-        const auto Previous = Access::Offline(TEXT("synthetic-observer"), Selector);
-        Previous->Open(Origin, Id);
-        for (const FString& Wrong : {Active, VersionOnly, BuildOnly})
-        {
-            Access::Reply(Previous.Get(), Access::Pending(Previous.Get()), 200, Wrong);
-            TestTrue(TEXT("49.3 rejects mismatched version or build"), Previous->CanRefresh() &&
-                !Previous->GetState().Details.IsSet() && !Previous->GetState().Error.IsEmpty());
-            Previous->Refresh();
-        }
-        Access::Reply(Previous.Get(), Access::Pending(Previous.Get()), 200, Metadata);
-        TestTrue(TEXT("49.3 remains bound after rejected reads"), Previous->GetState().Details.IsSet());
+        Access::Reply(Default.Get(), Access::Pending(Default.Get()), 200, Wrong);
+        TestTrue(TEXT("Default rejects mismatched version or build"), Default->CanRefresh() &&
+            !Default->GetState().Details.IsSet() && !Default->GetState().Error.IsEmpty());
+        Default->Refresh();
     }
+    Access::Reply(Default.Get(), Access::Pending(Default.Get()), 200, Active);
+    TestTrue(TEXT("Default remains bound to 49.4 after rejected reads"), Default->CanReadMissions());
 
     const auto Watch = Access::Offline(TEXT("synthetic-observer"), TEXT("-WarhammerCoreVersion=49.4.0"));
     const auto& State = Watch->GetState();
@@ -237,7 +240,7 @@ bool FDelayedSpectatorProfileTest::RunTest(const FString&)
     Watch->Refresh();
     Access::Reply(Watch.Get(), First, 200, Active);
     TestTrue(TEXT("Late created read cannot satisfy refresh"), State.bBusy && !State.Details.IsSet());
-    for (const FString& Wrong : {Metadata, VersionOnly, BuildOnly,
+    for (const FString& Wrong : {Retired, VersionOnly, BuildOnly,
         Active.Replace(TEXT("0a6c9c22"), TEXT("0A6c9c22"), ESearchCase::CaseSensitive),
         Active.Replace(TEXT("delayed_spectator"), TEXT("player")),
         Active.Replace(TEXT("\"delay_revisions\":1"), TEXT("\"delay_revisions\":0")),
@@ -283,8 +286,7 @@ bool FDelayedSpectatorRefreshTest::RunTest(const FString&)
     Session->Open(Origin, Id);
     const auto First = Access::Pending(Session.Get());
     Access::Reply(Session.Get(), First, 200, Metadata);
-    Session->ReadMissions();
-    TestTrue(TEXT("Default 49.3 stays metadata-only"), !Session->CanReadMissions() && !Access::Pending(Session.Get()));
+    TestTrue(TEXT("Default offers missions without reading them automatically"), Session->CanReadMissions() && !Access::Pending(Session.Get()));
     TestTrue(TEXT("Validated status only"), State.Details.IsSet() && State.Details->Revision == 17 &&
         State.Details->Lifecycle == TEXT("active") && State.Details->Stage == TEXT("setup") && State.Error.IsEmpty());
     Session->Refresh();
@@ -317,10 +319,7 @@ bool FDelayedSpectatorRefreshTest::RunTest(const FString&)
 namespace DelayedSpectatorTests
 {
 const FString MissionURL = URL + TEXT("/projection");
-const FString MissionStatus = Change(TEXT("49.3.0"), TEXT("49.4.0"))
-    .Replace(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"))
-    .Replace(TEXT(R"("session_revision":17)"), TEXT(R"("session_revision":17,"event_cursor":"opaque",
+const FString MissionStatus = Change(TEXT(R"("session_revision":17)"), TEXT(R"("session_revision":17,"event_cursor":"opaque",
         "projection_state_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")"));
 const FString Fixed = TEXT(R"({"player_id":"player-a","selected":true,"hidden":false,
     "mode":"fixed","fixed_mission_ids":["assassination","bring_it_down"]})");
@@ -361,7 +360,7 @@ bool FDelayedSpectatorMissionPolicyTest::RunTest(const FString&)
     {
         return LiveCoreProtocol::ReadDelayedSpectator(Bytes(Body), Id, -1, Profile, Details, &Anchor);
     };
-    TestFalse(TEXT("A 49.3 observer cannot bind missions"), Status(Metadata, ECoreProfile::Core493));
+    TestFalse(TEXT("A 49.3 observer cannot bind missions"), Status(MissionStatus, ECoreProfile::Core493));
     TestFalse(TEXT("Missing cursor"), Status(MissionStatus.Replace(TEXT("event_cursor"), TEXT("other"))));
     TestFalse(TEXT("Empty cursor"), Status(MissionStatus.Replace(TEXT("opaque"), TEXT(" "))));
     TestFalse(TEXT("Malformed hash"), Status(MissionStatus.Replace(TEXT("012345"), TEXT("01234G"))));

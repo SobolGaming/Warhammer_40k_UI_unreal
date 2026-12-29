@@ -1,0 +1,153 @@
+{
+  "dateUtc": "2026-12-29",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "40fc9207d0331c06fdf6b6d471042375a630c5a4",
+  "criteria": "f3aae2d008111cdb5f5cbd3c72e1b0d77f33f61d",
+  "runtimeSource": "63cec41dc91e71f96badce5a83d8f8d9ca3d9b20",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "package": {
+    "files": 50,
+    "bytes": 1028492499,
+    "executableSha256": "f3fafca0432fe8565951ee0f8295ffa98747e7ba4ff148169f570b5ce2e8f54b",
+    "inventory": {
+      "privatePath": ".local/development/client496-outside-copy.json",
+      "sha256": "ed83e563cd899dea3c6f1bd972e0e471e3db2824108510842f7ef23a955adc16"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/client496-package-result.json",
+      "sha256": "0061fc6e7a78db5a354dcdb1936c94bb01adaa8fc23291778c54f26fc79d6449"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "F3FAFCA0432FE8565951EE0F8295FFA98747E7BA4FF148169F570B5CE2E8F54B",
+    "installation": {
+      "privatePath": ".local/development/client496-current-63cec41.json",
+      "sha256": "b39a28b5b71783b4a76214df2aa468a5ca9a7d8eb0e9366d23d47ae6e70e218d"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0d9760d5d5b59428322d66d3b4a4ad5100d56a32",
+  "captures": {
+    "count": 42,
+    "index": {
+      "privatePath": ".local/development/client496-visible-captures/index.json",
+      "sha256": "a9d082b4bf31d4a842c5e0bfa509b6603988a2ba75260321e42b30a31ed435e6"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 2,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261229T184923Z-45cf30385430413fa3f0407aa7a6d3c8/stderr.log",
+      "sha256": "97e5cd14dafb77bd8ea966c949a7f6d7fce4b3fe06ae3323657d04f06ac5ea5a"
+    },
+    "launch": {
+      "privatePath": ".local/development/client496-visible-20261229T184922Z-3b8340b12cbf4d48936c571b7a6736ba/result.json",
+      "sha256": "bd23671b5cdbf92cb1cc5c7d6c9ff288a9a682b2b1cdcdef59d4f80c41bfa992"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T184923Z-45cf30385430413fa3f0407aa7a6d3c8/receipt.json",
+      "sha256": "81a29b8101e45e76e26e4e99679365afbc8def46b71a2d031f868c479f289d2b"
+    },
+    "log": {
+      "privatePath": ".local/development/client496-visible-20261229T184922Z-3b8340b12cbf4d48936c571b7a6736ba/native.log",
+      "sha256": "d3399434949a2f614af80cbf42aea5eb63f8a24a4714b299ab14febdf29bf37f"
+    },
+    "observation": {
+      "startedUtc": "2026-12-29T18:49:22.0489673Z",
+      "finishedUtc": "2026-12-29T18:51:13.7017674Z",
+      "gameLifetimeSeconds": 96.6003272,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 2,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261229T185125Z-7f97c328947c4df0ac556a9e148e0135/stderr.log",
+      "sha256": "1f011013861d0dcc559168272b5de1ca5f89982172af0b450c3aea72d3b697ba"
+    },
+    "launch": {
+      "privatePath": ".local/development/client496-visible-20261229T185124Z-86039e9cac1946d5b79aa320683a66bc/result.json",
+      "sha256": "aa149637f2d1c9c9c9559d2b5db2529112e16017f5973dd5480f51d1e64d0e91"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T185125Z-7f97c328947c4df0ac556a9e148e0135/receipt.json",
+      "sha256": "158c5eda69e8391e7871db176d87463ef827e4b20a49d4f5e8faf125f3267f05"
+    },
+    "log": {
+      "privatePath": ".local/development/client496-visible-20261229T185124Z-86039e9cac1946d5b79aa320683a66bc/native.log",
+      "sha256": "bbe3ddfbf038b8411826f64d058fe1444381bb0b44aabc4b01070f5ec6521e66"
+    },
+    "observation": {
+      "startedUtc": "2026-12-29T18:51:24.1688448Z",
+      "finishedUtc": "2026-12-29T18:53:14.0941297Z",
+      "gameLifetimeSeconds": 79.2136177,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P10-C496-V1": "Managed opened with the three Fixed pairs and Tactical, without Cleanse. A chose A Grievous Blow and Assassination. Refresh left A waiting. B entered through the privacy screen with all four choices and no A receipt or selection, chose Tactical and refreshed. Each choice showed HTTP 200 and one acceptance. After the return curtain, A saw revision 14, unanswered battle formations and no reserve action. Both public rosters were populated. A separate fresh Managed opening also confirmed both public rosters before either player chose.",
+  "P10-C496-V2": "Attach showed B waiting with no choices before A acted. Returning through the curtain and refreshing restored A’s four choices. A chose Tactical and refreshed. B entered through the curtain without A’s selection or receipt, refreshed and chose Assassination and Bring It Down. Both commands showed HTTP 200 and one acceptance. B refreshed and handed back through the curtain. A saw the same read-only stop at revision 14 with both public rosters intact.",
+  "limits": "49.6.0 covers standard players through both secondary choices. No custom rosters, reserve actions, spectator mode or Tactical draws on that version. 49.4.0 is the default and supports only setup for delayed spectators. Linux is untested.",
+  "initialRoster": {
+    "launch": {
+      "privatePath": ".local/development/client496-opening-20261229T185348Z-b03c7eb7cf904b6e8e9461c316319e5f/result.json",
+      "sha256": "d1194cef9fd5f5ef4e237fda393cebda9f91bc3f339c761ea5ee440db21dae71"
+    },
+    "captures": {
+      "privatePath": ".local/development/client496-opening-captures/index.json",
+      "sha256": "41a65ad4fd033dd00b6381837de86aef42204d818c1885861d2a1d56d11358d9"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261229T185349Z-e88bca7602594a11a2119d88498898ab/receipt.json",
+      "sha256": "1804aa2a9db6ec84fa10f056cc5824d21c201b6e7f9ad7b44bbaceefc31e3a3a"
+    },
+    "playerCommands": 0,
+    "startedUtc": "2026-12-29T18:53:48.5061388Z",
+    "finishedUtc": "2026-12-29T18:54:24.6219466Z"
+  }
+}
