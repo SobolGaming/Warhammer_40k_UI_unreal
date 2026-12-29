@@ -1,5 +1,7 @@
 # P2c Core 46 manual verification
 
+> **Historical record only.** These commands, package paths and preparation claims belong to [revision `7ee4a4fa`](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/tree/7ee4a4fac6f3cb04aa1f255135000036f270d77b). Current launchers reject this Core version. For current development use [Core startup](core-startup.md). To reproduce old evidence use the matching historical scripts and client in an isolated checkout. Always follow the [current Windows staging rules](../plans/unreal-migration-plan.md#windows-playtest-slot) and launch packaged tests only from the verified `current` installation. Do not run the historical paths below.
+
 P2c adapts the existing workflow to exact Core `fc52e9166ff6380b606269ce362f4f1cbc6a2835` /46.0.0. The [canonical plan](../plans/unreal-migration-plan.md) owns P2C-V1/V2 and their actual status. These are required workflow checks, not a claim that Linux, clean-machine installation or full gameplay is verified. Run visible checks only after the affected build/native/SOURCE gates pass.
 
 P2C-V1/V2 passed on2026-11-16 through supported computer use in three sequential bounded launches; [exact results](../plans/evidence/2026-11-16-p2c-visible.json) retain source/package/Core identities, actual observations and private-evidence hashes. These steps remain reproducible checks, not a new owner-only blocker.
