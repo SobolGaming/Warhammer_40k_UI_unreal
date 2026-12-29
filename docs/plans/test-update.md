@@ -160,6 +160,8 @@ First confirm that the active play viewport exposes the actual game subtree. Sco
 
 ## Bounded implementation PRs
 
+See [profiling the test suite](../development/test-profile-report.md) for step 1 commands, assumptions and results. The model runs offline and cannot change the acceptance suite.
+
 | Order | Deliverable | Acceptance before moving on |
 | --- | --- | --- |
 | 1 | Timings, [deep profiling](#deep-profiling-and-optimization-decisions) and selection report | Reconstruct the full run from machine-readable spans, verify membership, rank the top three opportunities by removable wall time and report proposed deferrals without changing what runs. |
@@ -167,6 +169,8 @@ First confirm that the active play viewport exposes the actual game subtree. Sco
 | 3 | One CQTest fixture and one Slate interaction | Pass success and failure cases, independent replay and cleanup. Identify the exact code path that still needs a real input test. |
 | 4 | One rendered Automation Driver scenario and a separate Inspector feasibility check | Detect obstructed input and stale controls. Restore the desktop after injected failure. Keep Inspector optional if it cannot observe the game panel reliably. |
 | 5 | Compare focused selection with full runs, then decide adoption | Complete a five-merge trial with no missed required failure, no unaccounted IDs and no concealed retries. Publish the measurements and revise the canonical policy, guides, PR instructions and agent guidance together if accepted. |
+
+The [Python fixture comparison](../development/history-fixture-cost.md) records the step 2 measurements and isolation checks. Native comparisons remain with #274.
 
 For PR 2, the [#268 optimization](../development/unit-test-performance.md) already shares inputs and [#269](../development/history-discovery.md) optimizes discovery. On #268’s local profile, 399 paired histories took 604.5 of 774.6 test seconds. On #262, `Attached495.DraughtCommand` took 108.9 of 440.0 native test seconds. Evaluate [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) before duplicating work. Reuse immutable inputs only. Preserve every real parser call, independent mutation and diagnostic name. Keep the combined command test intact when affected. Run the optimized histories once and the separate launcher and host checks once, following [#262’s instructions](../development/p5-attached-defender-495.md#prepare-and-compile).
 

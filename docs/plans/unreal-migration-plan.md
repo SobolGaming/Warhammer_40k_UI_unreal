@@ -10271,9 +10271,32 @@ The owner limits development to **10 active lines** across all agents, chats and
 
 On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [#271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) to reduce the queue from 12 to 10. Both remote branches were preserved. Neither closure counts as acceptance. With capacity available, reopen the original Core 49.6 host PR after #270, followed by the player preview after the host. Recheck each base, resolve remaining review findings and verify the integrated candidate before merging.
 
+## Supported Core contracts
+
+**Owner decision, 2026-12-29 UTC.** Prioritize the newest integrated Core. Keep at most three exact client contracts in total, including the newest. Current player development targets 49.5.0. Keep 49.4.0 and default 49.3.0 for compatibility. Older proof material remains evidence only. This rule supersedes earlier instructions to keep retired launch profiles active.
+
+When adopting a newer contract, retire the oldest in the same change. Reconcile defaults, player and spectator capabilities, launch and preparation choices, exact pins, package checks and guides. Carry necessary behavior and negative tests forward. Keep sessions bound to the exact original Core. Never route an unsupported request to a different version.
+
+- [x] Limit the [active launch and preparation paths](../development/core-profile-window.md) to the current three profiles. Keep historical artifacts and exact-session checks intact.
+- [x] Verify all retained profiles and early rejection of retired selections. This tooling change has no new gameplay, manual or graphical criteria and does not advance the gameplay merge count.
+
 ## Balanced live regression
 
 The [test update proposal](test-update.md) measures current costs and outlines a trial of faster checks. The acceptance rules below remain in force throughout the trial.
+
+### Profiling the test suite
+
+This [first test tooling milestone](../development/test-profile-report.md) does not advance the merge counter. It changes no selection, game or UI behavior. All checks are offline. No manual or graphical verification is required.
+
+- [x] Implement per-history timing with opt-in reporting, replay the archived timing spans and model eligible live selections without skipping tests.
+- [x] Verify exact membership and failure detection, reproduce the measured costs and rank three opportunities over five merges. Keep full gates throughout the trial.
+
+### Reducing repeated test setup
+
+The [Python fixture milestone](../development/history-fixture-cost.md) changes synthetic input preparation only. No migration slot, live test, graphical check or manual verification is required for this work.
+
+- [x] Reduce repeated construction of the paired declaration and copying of the attached event pages. Preserve all viewer distinctions, negatives, assertions and verifier calls.
+- [x] Confirm isolated mutations, three alternating timing comparisons and the full ordered suite. Keep only measured improvements.
 
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
