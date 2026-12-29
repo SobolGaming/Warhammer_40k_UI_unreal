@@ -630,6 +630,8 @@ Three completed P1b visible launches used the actual packaged manual route: Mana
 
 ## Tests, experiments and evidence
 
+The offline [history runner](tests/migration/run_history_tests.py) can check a reviewed ID digest and write per-case timings. The [archived run reader](tests/migration/profile_run_spans.py) verifies recorded final candidates against private evidence. Its [comparison tool](tests/migration/compare_test_runs.py) models coverage and elapsed time without changing test selection. See [profiling the test suite](docs/development/test-profile-report.md) for scope and limitations.
+
 | Area | What it establishes, within its recorded scope |
 |---|---|
 | [LiveCore tests](Source/WarhammerClient/Private/LiveCore/) | Protocol/identity/visibility/uncertainty regressions, creation/reopen safety, runtime-data failure handling and explicitly opted-in real-Core create and reopen/action/refresh checks. P2a passed16 Unit,4 resources and both integration workflows in Managed and Attach modes:24 executions/22 distinct names. The native reopen test replaces client objects within one process; separate-process copy/paste belongs to visible verification. |

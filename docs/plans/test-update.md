@@ -160,6 +160,8 @@ First confirm that the active play viewport exposes the actual game subtree. Sco
 
 ## Bounded implementation PRs
 
+See [profiling the test suite](../development/test-profile-report.md) for step 1 commands, assumptions and results. The model runs offline and cannot change the acceptance suite.
+
 | Order | Deliverable | Acceptance before moving on |
 | --- | --- | --- |
 | 1 | Timings, [deep profiling](#deep-profiling-and-optimization-decisions) and selection report | Reconstruct the full run from machine-readable spans, verify membership, rank the top three opportunities by removable wall time and report proposed deferrals without changing what runs. |
