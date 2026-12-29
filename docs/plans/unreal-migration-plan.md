@@ -22,7 +22,7 @@ Use `-Standalone496` only for pre-adoption host verification. Never combine it w
 
 ### Integrated review
 
-Review of `09712cdd` identified an installation record that could specify a different base interpreter while preserving its hash. Managed startup now compares the recorded base interpreter path with the one derived from the environment configuration before verifying the hash. Regression tests cover missing, non-string, differing and embedded-null paths. The first E01 boundary invocation used the system interpreter without JSON Schema. The isolated Python 3.14 run passed all 87 cases. The guide now selects the prepared interpreter explicitly. Repeat the checks on the corrected revision.
+Review of `09712cdd` identified an installation record that could specify a different base interpreter while preserving its hash. Managed startup now compares the recorded base interpreter path with the one derived from the environment configuration before verifying the hash. Regression tests cover missing, non-string, differing and embedded-null paths. The first E01 boundary invocation used the system interpreter without JSON Schema. The isolated Python 3.14 run passed all 87 cases. The guide now selects the prepared interpreter explicitly. The first standalone preparation on `aa87d928` failed before installation. PowerShell applied the three-version parameter constraint again when the script reassigned it. Preparation and startup now use the resolved profile directly after selection. Offline tests check that neither script reuses the constrained input and that spectator guards use the resolved version. Repeat the checks on the corrected revision.
 
 ### Verification
 

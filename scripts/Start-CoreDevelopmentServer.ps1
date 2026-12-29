@@ -18,7 +18,6 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $hostRoot = Join-Path $repo '.local/development/core-host'
 . (Join-Path $PSScriptRoot 'CoreRuntimeProfile.ps1')
 $runtimeProfile = Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters
-$CoreVersion = $runtimeProfile.version
 $expectedCommit = $runtimeProfile.commit
 $expectedBuild = $runtimeProfile.build
 if (!$CoreRoot) { $CoreRoot = $runtimeProfile.sourceRoot }
@@ -212,7 +211,7 @@ function Test-Catalog([uri]$Base, [double]$TimeoutSeconds, [switch]$DelayedSpect
 
 $Endpoint = Resolve-CoreEndpoint $Endpoint $Mode $Port
 if ($DelayedSpectator) {
-    if ($Mode -ne 'Attach' -or $CoreVersion -cnotin @('49.3.0', '49.4.0')) { throw 'Delayed spectator requires Attach and Core 49.3.0 or 49.4.0.' }
+    if ($Mode -ne 'Attach' -or $runtimeProfile.version -cnotin @('49.3.0', '49.4.0')) { throw 'Delayed spectator requires Attach and Core 49.3.0 or 49.4.0.' }
     foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
         if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Use Start-Client.ps1 -DelayedSpectator to isolate the spectator environment.' }
     }
@@ -225,7 +224,7 @@ if ($Mode -eq 'Managed' -and !$IsWindows) { throw 'The prepared managed runtime 
 $git = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $gitOptions = @('--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-c', 'core.hooksPath=NUL', '-C', $CoreRoot)
 $head = @(& $git @gitOptions rev-parse HEAD 2>&1)
-if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $expectedCommit) { throw ('Core checkout must be at selected ' + $CoreVersion + ' commit ' + $expectedCommit + '. Prepare its separate source or pass a matching CoreRoot.') }
+if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $expectedCommit) { throw ('Core checkout must be at selected ' + $runtimeProfile.version + ' commit ' + $expectedCommit + '. Prepare its separate source or pass a matching CoreRoot.') }
 $changes = @(& $git @gitOptions status --porcelain=v1 --untracked-files=normal 2>&1)
 if ($LASTEXITCODE -ne 0 -or $changes.Count) { throw 'Core checkout must be clean; this helper never resets or changes it.' }
 
@@ -294,12 +293,12 @@ sys.argv = [launcher, '--host', '127.0.0.1', '--port', port, '--shutdown-file', 
 runpy.run_path(launcher, run_name='__main__')
 '@
     [IO.File]::WriteAllText($bootstrapPath, $bootstrap + "`n", $utf8)
-    $arguments = @('-I', '-B', '-u', $bootstrapPath, $runtime, (Join-Path $CoreRoot 'scripts/run_phase18m_reference_server.py'), $expectedBuild, [string]$runtimeProfile.resourceCount, $CoreVersion, [string]$Port, $shutdown, $nonce)
+    $arguments = @('-I', '-B', '-u', $bootstrapPath, $runtime, (Join-Path $CoreRoot 'scripts/run_phase18m_reference_server.py'), $expectedBuild, [string]$runtimeProfile.resourceCount, $runtimeProfile.version, [string]$Port, $shutdown, $nonce)
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in launch argument.' }; '"' + $_ + '"' }) -join ' '
     $launcher = Start-Process -FilePath $python -ArgumentList $quoted -WorkingDirectory $runRoot -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $null = $launcher.SafeHandle
-    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $CoreVersion; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher @($python) $clock $ReadinessSeconds); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
+    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $runtimeProfile.version; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher @($python) $clock $ReadinessSeconds); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
     Write-Receipt $receiptPath $receipt
     Write-Receipt $current ([ordered]@{ receiptPath = $receiptPath })
     $healthFailure = 'Core readiness marker not observed.'

@@ -99,6 +99,13 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     if ($hostScript) {
         $bindings = @($parameterAst.FindAll({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$runtimeProfile' }, $true))
         Assert-True ($bindings.Count -eq 1 -and $bindings[0].Right.Extent.Text -ceq 'Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters') ('Profile consumer must bind the requested profile: ' + $leaf)
+        # The validated input cannot be reassigned to an out-of-window host version.
+        # All consumers after selection must read the resolved profile instead.
+        $inputUses = @($parameterAst.FindAll({ param($node)
+            $node -is [Management.Automation.Language.VariableExpressionAst] -and $node.VariablePath.UserPath -ieq 'CoreVersion' -and
+                $node.Extent.StartOffset -ge $bindings[0].Extent.EndOffset
+        }, $true))
+        Assert-True ($inputUses.Count -eq 0) "Unexpected reuse of the CoreVersion parameter in $leaf"
         $select = [scriptblock]::Create($parameterAst.ParamBlock.Extent.Text + [Environment]::NewLine + $bindings[0].Right.Extent.Text)
         foreach ($profile in $profiles) {
             $selection = if ($profile.version -ceq $hostOnly.version) { @{ Standalone496=$true } } else { @{ CoreVersion=$profile.version } }

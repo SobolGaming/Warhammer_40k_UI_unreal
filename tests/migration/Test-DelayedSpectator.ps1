@@ -66,11 +66,16 @@ try {
     $DelayedSpectator = $true
     $Endpoint = [uri]'http://127.0.0.1:19749/'
     foreach ($CoreVersion in @('49.5.0', '49.6.0')) {
+        $runtimeProfile = @{ version = $CoreVersion }
         foreach ($Mode in @('Managed', 'Attach')) { Assert-Refused $guard 'requires Attach' }
     }
     $Mode = 'Attach'
-    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0')) { Assert-Refused $guard 'requires Attach' }
+    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0')) {
+        $runtimeProfile = @{ version = $CoreVersion }
+        Assert-Refused $guard 'requires Attach'
+    }
     foreach ($CoreVersion in @('49.3.0', '49.4.0')) {
+        $runtimeProfile = @{ version = $CoreVersion }
         $Mode = 'Managed'
         Assert-Refused $guard 'requires Attach'
         $Mode = 'Attach'
@@ -118,6 +123,7 @@ try {
     $DelayedSpectator = $false; $fake.MediaType = 'application/json'
     $fake.Expected = 'synthetic-admin'; $env:WH_CORE_ADMIN_TOKEN = $fake.Expected
     foreach ($CoreVersion in @('49.3.0', '49.4.0', '49.5.0', '49.6.0')) {
+        $runtimeProfile = @{ version = $CoreVersion }
         & $guard
         $health = & $readiness
         Assert-True ($health.httpStatus -eq 200 -and $health.authenticated) 'Ordinary Attach readiness failed.'

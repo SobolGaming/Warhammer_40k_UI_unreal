@@ -12,7 +12,6 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This preparation command requires native Windows; use the documented Linux Attach route (UNTESTED).' }
 . (Join-Path $PSScriptRoot 'CoreRuntimeProfile.ps1')
 $runtimeProfile = Get-CoreDevelopmentHostProfile $CoreVersion $PSBoundParameters
-$CoreVersion = $runtimeProfile.version
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $reference = [IO.Path]::GetFullPath($ReferenceCoreRoot)
 $python = [IO.Path]::GetFullPath($PythonExecutable)
