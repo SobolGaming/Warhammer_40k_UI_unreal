@@ -112,8 +112,10 @@ try {
     $case = $result.tests[0]
     $record.state = $case.state
     $record.testSeconds = $case.duration
-    if ($case.entries.Count -ne ($expectedInfo.Count + [int]$InjectFailure.IsPresent)) {
-        throw 'Expected exactly three input observations and only the requested failure.'
+    # UE also exports the trailing LogTemp cleanup event when the test fails.
+    $expectedCount = if ($InjectFailure) { $expectedInfo.Count + 2 } else { $expectedInfo.Count }
+    if ($case.entries.Count -ne $expectedCount) {
+        throw 'Unexpected number of session form observations.'
     }
     for ($i = 0; $i -lt $expectedInfo.Count; $i++) {
         $observation = $case.entries[$i].event
@@ -122,9 +124,11 @@ try {
         }
     }
     if ($InjectFailure) {
-        $failure = $case.entries[-1].event
+        $failure = $case.entries[$expectedInfo.Count].event
+        $cleanup = $case.entries[-1].event
         if ($case.state -cne 'Fail' -or $result.failed -ne 1 -or $result.succeeded -or
-            $case.errors -ne 1 -or $failure.type -cne 'Error' -or $failure.message -cne $expectedError) {
+            $case.errors -ne 1 -or $failure.type -cne 'Error' -or $failure.message -cne $expectedError -or
+            $cleanup.type -cne 'Info' -or $cleanup.message -cne 'LogTemp: SessionFormDriverProof cleanup complete') {
             throw 'Expected only the deliberate post-input failure.'
         }
         $record.status = 'EXPECTED_FAILURE_CLEANED_UP'
