@@ -1,0 +1,244 @@
+{
+  "dateUtc": "2026-12-29",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "44a196f6bae9b264a4aae78df42e9853a983f9bf",
+  "criteria": "0252d7e003ead79c21c8ebe388da7fff881f9919",
+  "runtimeSource": "eeb2f6806051793ce5bc700148e5cea36f66b97a",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "package": {
+    "files": 50,
+    "bytes": 1028529875,
+    "executableSha256": "b61b8595ad43fe9cdda3d93f69baeab0883efb945b4a19ccbae1806be409e25b",
+    "inventory": {
+      "privatePath": ".local/development/jsoncost-outside-copy.json",
+      "sha256": "441c31488070000b3fda9ee00ecdf0be83704e66d96f6a95a513203d8ce3aa72"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/jsoncost-package-result.json",
+      "sha256": "d1727bf2d8bb7ff45119c594205906b69fad29641cfcc705a124d1bb295aa35c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261229T185757Z-4e1c5f1c/uat-stdout.log",
+      "sha256": "7de1fc92f3d4bcc0d5a18f41088a0bf77c69ef9fafe848dd306ab1dc05e1e78e"
+    },
+    "startedUtc": "2026-12-29T18:57:57.0457543Z",
+    "finishedUtc": "2026-12-29T19:00:53.9618749Z",
+    "installedCopy": {
+      "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "verifiedFiles": 50,
+      "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c",
+      "verification": "All six packaged test reports selected this executable. At evidence collection each installed file matched its recorded size and SHA-256, was independent of the archived build and had a single hard link. No symbolic links or directory junctions along the installed paths."
+    }
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190111Z-9cf1b3e31255461aaf13bcb6fe49b9f4/result.json",
+        "sha256": "b67db2f07339282d3fcbd236d9350a11e9f29f2884335f1a9c443805ae13d465"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190121Z-a16d8b47f4a14e4b99dd3a0d6f9c9e5e/result.json",
+        "sha256": "b2d6562e43502614fb711c5353c66805555602cc6cb196c1ae8a82065288dbfe"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261229T190122Z-42d050096dcf4158aa8e0fd2f82ac5ea/receipt.json",
+        "sha256": "b51472c20462cf4574e391562ed50706349bd1cf22d5b437c198a369f0fdee75"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190209Z-c6c1477d65884410ad8eadcaaf76e5e2/result.json",
+        "sha256": "7504dd40763bdc109fffcc6e17ccfdf3be30d7408435f6133f6737faf276419f"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/jsoncost-attach-result.json",
+        "sha256": "8dbb2b35bb5e078eac602b4f5184277b451e47311532d250a28ca42f9a0d633f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261229T190156Z-838069056f2d4f78930c5c3231b7b042/receipt.json",
+        "sha256": "714aaa99bd6ad37da8033206013724877e59ce0136d5cc90e0e8d664c756c19d"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190409Z-34a8d2cee0a84def8c439135a2fc2527/result.json",
+        "sha256": "8e1ae8cf5ff4022cb7149fd43da23287763deb09d82148e734eb557598d1c7c8"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261229T190409Z-ff360af7eca649f0ad2b089574035c3b/receipt.json",
+        "sha256": "aabd8bb79372009b40e67b7212bc9965521629de7de0aad8176c4c144c51295a"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190323Z-4ef1c469cd444ef9a920befbba3f3b4e/result.json",
+        "sha256": "9561604c7ea8d1b137dc9f8b15702e05b75ca60b596fc98eb257c3bde117206b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261229T190324Z-3a3b7806e62d457fab3d53fcffbfc1ab/receipt.json",
+        "sha256": "08112a6dd5bb30e103ac2bd4e5b826eadf78e9b7eaa6a2e7f8ff488a91daf2d1"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    },
+    "Prior": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261229T190234Z-d3e864e96d2242daa47a1d1a69fcc078/result.json",
+        "sha256": "219cd59ea74ebc4c04cf783f5da1ac583f827fe977d986ec66510fbe56f915ee"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261229T190234Z-bfb8d61e9aea4c18bb9189c9188807ec/receipt.json",
+        "sha256": "abc17a9d55ef06aa665623403e9f80fc6255d7189b24f42b8d2b2d6c001f878c"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe"
+    }
+  },
+  "headless": {
+    "runtimeSource": "f8b41da36d5ac2dabb2f14f3f0dad5f64a4039e7",
+    "sourceTree": "cf3d6695709b68188b52f1c6ba9a967469c88b68",
+    "documentationDelta": [
+      "AGENTS.md",
+      "docs/development/attached-projection-cost.md",
+      "docs/development/bound-json-performance.md",
+      "docs/development/p10-core496-client.md",
+      "docs/plans/README.md",
+      "docs/plans/evidence/2026-12-29-client496-native.json",
+      "docs/plans/evidence/2026-12-29-client496-visible.json",
+      "docs/plans/unreal-migration-plan.md"
+    ],
+    "unitAndCamera": 567,
+    "slate": 5,
+    "offline": 605,
+    "histories": 2024,
+    "orderedHistoryIDs": "aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6",
+    "historyReportSHA256": "b8623e3d6027d4aba40a2fef828b0dd7f2c766be3cd2b4d416797611e898822c",
+    "liveAndTransport": [
+      {
+        "name": "Warhammer.LiveCore.Integration.RealSessionAction",
+        "version": "49.6.0",
+        "seconds": 7.03,
+        "reportSHA256": "3f398781ad73c9d6ef36881aa02dc3e242d2e6bad4211d4e702a7d4371b96dc8"
+      },
+      {
+        "name": "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "version": "49.6.0",
+        "seconds": 7.07,
+        "reportSHA256": "37b0d588f81d4f4fa87db53701a4bb152dd1c07c39c3a23492448123a2fc42d2"
+      },
+      {
+        "name": "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction",
+        "version": "49.6.0",
+        "seconds": 9.87,
+        "reportSHA256": "66a8bc63d31ea7c424310ebdd090fefce06fbcec131a755e3ec6aa159358cf74"
+      },
+      {
+        "name": "Warhammer.LiveCore.Session.DelayedWatchSession",
+        "version": "49.4.0",
+        "seconds": 0.19,
+        "reportSHA256": "03b5c932b5b66c02e8059d59b0b2868f74db92b8fcbf1c192075ed27c7f546e6"
+      },
+      {
+        "name": "Warhammer.LiveCore.Session.DelayedWatchTransportFailure",
+        "version": "Synthetic",
+        "seconds": 2.07,
+        "reportSHA256": "0abb435ecd52a7b00c5fa29033f1f9272f2208bee27e54eb873bab025579094c"
+      },
+      {
+        "name": "Warhammer.LiveCore.Session.PlayerTransportTimeout496",
+        "version": "Synthetic",
+        "seconds": 30.03,
+        "reportSHA256": "5b0832bd2cc508e35ae75100ba7829c570b62c0f8366b9661e6df75aeac6da41"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.AttachedCommanderWreathedSecondCommand495",
+        "version": "49.5.0",
+        "seconds": 339.9,
+        "reportSHA256": "e7f237146b249858d7d9e1cbe5061ca9af171637131ca3ec48975a3cb345a819"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.AttachedShadowLordSecondCommand495",
+        "version": "49.5.0",
+        "seconds": 329.48,
+        "reportSHA256": "45c348c31efc4d1f13e2d65493baf7cd6595becbdc346a25850af2df8804c4ff"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.AttachedShadowLordUseShooter495",
+        "version": "49.5.0",
+        "seconds": 106.47,
+        "reportSHA256": "652105a19091aa20ae82aa46b242a5c0527face26bdb6cb2c254378efe8cb9f0"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.PairReturnHoldDeepFirst495",
+        "version": "49.5.0",
+        "seconds": 538.21,
+        "reportSHA256": "9b2eaec2e73b6db432f586d83ca97f0e0320a49325ccb404e459e4487bdd0cc5"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.FixedMovementScoutFirst495",
+        "version": "49.5.0",
+        "seconds": 183.0,
+        "reportSHA256": "825c10084cd7b8de2ae6bcc60700d70da365782e8a7c800d76c4ebb86e1c6cd0"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.PairReturnHoldScoutFirst495",
+        "version": "49.5.0",
+        "seconds": 619.43,
+        "reportSHA256": "280c264fe2612b35c6442ea349e7c20216869b0d220d0a2af5343d870d82c99b"
+      },
+      {
+        "name": "Warhammer.LiveCore.Setup.TacticalDrawADeepFirst495",
+        "version": "49.5.0",
+        "seconds": 129.11,
+        "reportSHA256": "43fd02de4d94f04a232947ea0b0be8840db475abc66f06c6617b18e9b27f7294"
+      }
+    ]
+  },
+  "packagedPassed": 19,
+  "automatedPassed": 3233,
+  "limits": "49.6.0 covers standard players through both secondary choices. No custom rosters, reserve actions, spectator mode or Tactical draws on that version. 49.4.0 is the default and supports only setup for delayed spectators. Linux is untested.",
+  "commands": [
+    "See docs/development/bound-json-performance.md and docs/development/p10-core496-client.md for the commands. Reuse the exact tested client source for headless results. Package the integrated revision from the primary checkout."
+  ],
+  "editorBuild": {
+    "privatePath": ".local/development/284-eeb2f68/build/build.out",
+    "sha256": "a10c3ca352b067fceec0452dbfa02d8b46efdc1d45b97fd91bea78ef3b868a8a"
+  }
+}
