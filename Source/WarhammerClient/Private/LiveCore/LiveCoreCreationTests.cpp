@@ -2473,6 +2473,38 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const auto Waiting = Setup(Control, PendingB);
             if (!TestTrue(TEXT("Fresh views agree on A's selected unit and neither enables placement"),
                 Opens(PendingA, PlacementView, true) && Opens(PendingB, Waiting, true))) { return false; }
+            // Open directly at B's placement. A second client places those
+            // Scouts. The first client knows B's source only from the open.
+            TArray<FOpenRequestAttempt> PeerAttempts;
+            auto Peer = MakeShared<FLiveCoreSession>(Launch);
+            Access::HoldRequests(Peer.Get(), PeerAttempts);
+            const auto& PeerState = Peer->GetState();
+            Peer->OpenExistingSession(Endpoint, Control.Id, BPlacement.Viewer());
+            if (!TestTrue(TEXT("B reopens before the other client places the Scouts"),
+                Access::Respond(Peer.Get(), 200, Delivery(Control, BPlacement)) &&
+                Access::Respond(Peer.Get(), 200, Setup(Control, BPlacement)) && AtPlacement(PeerState, BPlacement) &&
+                Peer->BeginPlayerHandoff())) { return false; }
+            Peer->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A can select after a placement made elsewhere"),
+                Access::Respond(Peer.Get(), 200, NextA) && Access::Respond(Peer.Get(), 200, BoardA) &&
+                AtPlaced(PeerState, PlacedA))) { return false; }
+            PeerAttempts.Reset();
+            Peer->SubmitOption(Route.SelectA, PeerState.OpeningButtonOffer());
+            Wire::FCommandEnvelope Choice;
+            Wire::FReadError ReadError;
+            const auto Body = Access::PendingBody(Peer.Get());
+            if (!TestTrue(TEXT("A submits one finite selection from the reopened game"), PeerAttempts.Num() == 1 &&
+                Wire::ReadCommandEnvelope(Body, Choice, ReadError, Wire::EWireProfile::Contract49))) { return false; }
+            const auto Reply = Delivery(Control, PendingA, EReply::Accepted, Choice.CommandId, PlacedA.Cursor());
+            const auto Reused = Reply.Replace(PendingA.Alias(), BPlacement.SelectionAlias());
+            if (!TestTrue(TEXT("B's earlier source cannot become A's next request or retire A's original command"),
+                Reused != Reply && Access::Respond(Peer.Get(), 200, Reused) && PeerAttempts.Num() == 1 &&
+                PeerState.bUnknown && NoActions(PeerState) && !PeerState.bLastCommandHasOutcome &&
+                Reconcile(Peer.Get(), PeerAttempts, false, Delivery(Control, PendingA), true) &&
+                Access::PendingBody(Peer.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
+                Access::Respond(Peer.Get(), 200, Reply) && Access::Respond(Peer.Get(), 200, PlacementView) &&
+                AtPlaced(PeerState, PendingA) && PeerState.AcceptedActionCount == 1 && !PeerState.bUnknown))
+            { return false; }
             const auto WrongMember = PlacementView.Replace(TEXT(R"("model_instance_ids":["army-alpha:scout-redeploy-unit:1")"),
                 TEXT(R"("model_instance_ids":["army-beta:scout-redeploy-unit:1")"));
             if (!TestTrue(TEXT("Five members including an opposing Scout cannot authorize A's placement"),

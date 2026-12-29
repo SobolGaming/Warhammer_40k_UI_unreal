@@ -21378,10 +21378,13 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     return true;
 }
 
+// A direct reopen during placement knows the source selection even if this
+// client never submitted it. Reject its reuse before settling any receipt.
 static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     return !Exact(Next.Cursor, Earlier.Cursor) && !Exact(Next.Hash, Earlier.Hash) &&
-        (Next.Request.IsEmpty() || !Exact(Next.Request, Earlier.Request));
+        (Next.Request.IsEmpty() || (!Exact(Next.Request, Earlier.Request) &&
+            !Exact(Next.Request, Earlier.Selection)));
 }
 
 static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -21438,7 +21441,6 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     {
         return DistinctCheckpoint(Next, Earlier) &&
             (Next.Selection.IsEmpty() || (!Exact(Next.Selection, Earlier.Request) && !Exact(Next.Selection, Earlier.Selection))) &&
-            (Earlier.Selection.IsEmpty() || !Exact(Next.Request, Earlier.Selection)) &&
             (Next.SelectionResult.IsEmpty() || !Exact(Next.SelectionResult, Earlier.SelectionResult));
     }
     if (bSameActor)
@@ -28070,8 +28072,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     bVisibleNext == Outcome.Setup496->Request.IsEmpty() ||
                     (bUnit || bFinish || bPlace) != Outcome.Setup496->bDeployment ||
                     bUnit != Outcome.Setup496->bPlacement || (bPlace || (bUnit && Prior->bPlaced)) != Outcome.Setup496->bPlaced ||
-                    (bPlace && (Exact(Prior->Selection, Outcome.Setup496->Request) ||
-                        (Other && Exact(Other->Selection, Outcome.Setup496->Request)))) ||
+                    (bPlace && Exact(Prior->Selection, Outcome.Setup496->Request)) ||
                     (bVisibleNext && (bReused || Exact(Prior->Request, Outcome.Setup496->Request))))))))
         {
             MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 976, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 977, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -30,6 +30,10 @@ Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the c
 - [ ] **P2-SELECT496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-SELECT496-V1** Follow the [Managed game](../development/p2-select-496.md#managed-game). Complete without reserves. Place B’s Scouts. Verify three choices for A, select the vehicle and check the read-only summary and unchanged board for each player. Verify shutdown.
 - [ ] **P2-SELECT496-V2** Follow the [attached game](../development/p2-select-496.md#attached-game). Reserve both units. Place B’s Scouts. Verify A has just the Scouts, select them and check both views. Verify separate host health and shutdown.
+
+### Candidate history
+
+The Windows Editor build, six focused checks, three 49.6.0 games, delayed viewer and two transport checks passed on `b725c326`. Both reviewers identified the same gap. The first code review ended before a final verdict. If B reopened during placement and another client placed the Scouts, an inconsistent receipt for A’s selection could reuse B’s source request. Check that identifier before accepting the receipt. Extend the existing synthetic route to verify that a mismatch leaves A’s command unresolved and one explicit replay of the same body recovers the verified summary. Repeat reviews and verification on the repair.
 
 ### Next scope after P2-SELECT496
 
