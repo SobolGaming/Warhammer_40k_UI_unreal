@@ -387,6 +387,10 @@ The selected array index and weak token components belong to one scene delivery.
 
 The [P3c setup helper](tests/migration/prepare_p3c_session.py) runs only in tests. It uses authenticated HTTP to create a separate disposable position, then compares both viewer revisions and hashes on request. P4-DEP1 reuses only its initial position. The [deployment verifier](tests/migration/verify_p4_deployment.py) reads both player views and checks the actual model identities and poses. It cannot mutate a session.
 
+### Internal JSON comparisons
+
+[LiveCoreBindingJson](Source/WarhammerClient/Private/LiveCore/LiveCoreBindingJson.cpp) writes the already sorted objects used by offer and attached projection checks directly through Unreal's condensed writer. It preserves the original numeric tokens and array order. Trees beyond the bounded traversal use Unreal's iterative serializer. The caller still owns parsing, key ordering, field exclusions, encoding and digest checks. Command bodies and session creation use the existing serializer. The writer adds no cross-request cache.
+
 ### Attached unit deployment
 
 The [Core 49.5.0 placement editor](docs/development/p4-attached-place-495.md) extends the [inspection workflow](docs/development/p4-attached-view-495.md) for the December tournament catalog on layout 1. The [attached unit reader](Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495.cpp) requires authenticated metadata and the matching projection for an existing player session. Creation and ordinary five-model deployment retain their own catalog and size checks.

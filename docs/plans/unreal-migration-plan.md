@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 963, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 964, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10865,6 +10865,54 @@ When adopting a newer contract, retire the oldest in the same change. Reconcile 
 ## Balanced live regression
 
 The [five-merge comparison](test-update.md#five-merge-decision) retained this schedule. Use the measured optimizations and follow the selection rules below.
+
+### Client JSON performance
+
+See the [bounded performance guide](../development/bound-json-performance.md).
+
+**P10-JSON, Windows x64, UE 5.8.3.** Based on [the 49.6.0 player branch](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [the offline timing investigation](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/283). Use `codex/faster-bound-json`. Improve the client work performed every time it checks a projection or compares an offer. Preserve every Core request and validation step. Keep direct command and creation payloads on the existing serializer. No change to profile selection, hashes, schema, UI controls or supported actions.
+
+#### Implementation
+
+- [x] Reduce temporary allocations during condensed JSON writing for internal bindings. Keep UE string escaping, original numeric tokens, case-sensitive key order and array order. Do not reuse computed results between reads.
+- [x] Compare exact output against the previous path, including empty and nested values, keys and strings with escapes, preserved numeric spelling, ordinary numbers, reordered objects and mixed arrays. Preserve the distinction between projection and offer digests.
+
+#### Verification
+
+- [x] Run a separate equivalence check on synthetic deliveries. Compare the isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` case in three alternating baseline/candidate pairs. Record test and process durations, ranges and any failures. Keep only a reproducible improvement. Require independent CODE and requirements review.
+- [x] Full slot 12 after P10-C496 for a shared validation change. No variants deferred. Next scheduled full slot 15. Check actual parent before integration. Run all histories and launcher controls, Unit and Camera, Slate controls, E01 JSON preservation, packaged Resources, 49.6.0 Managed and Attach, 49.5.0 and 49.4.0 Managed and default Managed. Check delayed setup on 49.4.0 and both transport controls. Use fresh hosts and both player histories. Run all selectors below.
+
+Core 49.5.0 under `Warhammer.LiveCore.Setup.` requires `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495` and `AttachedShadowLordUseShooter495`. Core 49.6.0 under `Warhammer.LiveCore.Integration.` requires `RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction`. Follow [the player guide](../development/p10-core496-client.md) for runtime preparation and the same test commands, selecting this branch's integrated source and fresh output paths.
+
+On 29 December 2026 UTC the independent code and requirements reviews passed. On Windows x64, `f8b41da3` matched every one of 570,284 previous writer outputs in the separate diagnostic. In three isolated pairs the median Draught case fell from 239.37 to 190.58 seconds (20.4%). The same 567 Unit and Camera tests passed in 562.85 seconds against an earlier 560.22 seconds, so there is no demonstrated suite-wide saving. Five offscreen Slate controls, 2,024 histories, 605 other offline checks, eleven real Core checks and two transport controls also passed. The integrated build also passed all 19 packaged checks. Both visible checks remain open. See [measurements and scope](../development/bound-json-performance.md#equivalence-and-repeated-work).
+
+The [integrated build and package evidence](evidence/2026-12-29-jsoncost-native.json) covers `eeb2f6806051793ce5bc700148e5cea36f66b97a` on Windows x64. The [headless source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/f8b41da36d5ac2dabb2f14f3f0dad5f64a4039e7) and this integration differ only in documentation. All files under Source, Config, Content, scripts and tests and the project descriptor are identical. PR #283 was documentation only. This is migration slot 12. Codex rebuilt the Editor, compiled and cooked the game and ran all 19 packaged checks on the verified physical `current` installation. The separately owned host survived Attach. No forced cleanup was needed. The graphical results follow.
+
+#### Graphical checks
+
+Codex completed both required checks. To reproduce, follow these steps. No owner retest is required. Native Linux remains untested. Use Windows x64, PowerShell 7, a clean integrated `codex/faster-bound-json` checkout and the prepared 49.6.0 runtime. Finish the native checks first. Build and verify this candidate's complete package as in [Prepare and compile](../development/p10-core496-client.md#prepare-and-compile), using the primary checkout. In those commands, replace `codex/p10-core496-client` with `codex/faster-bound-json`. Enter the printed absolute receipt path when prompted. Use the [fixed installation](#windows-playtest-slot) for all launches. Do not permit public network access. Run the following before each test.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$head = (git rev-parse HEAD).Trim()
+if ((git branch --show-current) -cne 'codex/faster-bound-json' -or (git status --porcelain)) { throw 'Check candidate.' }
+$resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
+$receipt = (Resolve-Path -LiteralPath (Read-Host 'Absolute rebuilt package receipt path')).Path
+$exe = & $resolveClient -CopyReceipt $receipt -SourceHead $head
+if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe') { throw 'Check fixed installation.' }
+```
+
+- [x] **P10-JSON-V1** Run `./scripts/Start-Client.ps1 -CoreMode Managed -CoreVersion 49.6.0 -Port 19159 -ClientExecutable $exe`. Create one game. Choose a Fixed pair with A Grievous Blow as A, refresh, hand off through the privacy screen and choose Tactical as B. Refresh B and return to A. Confirm HTTP 200 for both choices, no private A choice on B's screen, intact rosters and a read-only stop before reserves. Close with Alt+F4. Confirm owned shutdown.
+- [x] **P10-JSON-V2** Start the [separate server](../development/p10-core496-client.md#separate-server) on loopback port 19159 in another terminal. Run `./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe`. Create once, hand off to B and check waiting with no choices. Return to A, refresh and choose Tactical. Hand off to B and choose Fixed Assassination with Bring It Down. Verify both acceptances, privacy, refresh and the same stop as V1. Close with Alt+F4. Confirm host survival and stop the separate server.
+
+For each game limit the single window to ten minutes. Observe each expected state before acting. Never repeat an uncertain command. Record candidate, package identity, Core identity, UTC, actions, HTTP results, private capture locations and clean shutdown.
+
+Codex verified the Windows x64 package built from `eeb2f680` at checkpoint `7e3c7be0` using Computer Use on 29 December 2026 UTC. [Both visible checks passed](evidence/2026-12-29-jsoncost-visible.json). All 50 files were verified at the physical `current` path before each launch. Each Core 49.6.0 host recorded a fresh creation (HTTP 201), one automatic start and exactly two player commands (all HTTP 200). Both players saw one acceptance. No reserve command was sent. Managed stopped its owned host. The separate host survived Attach and then stopped cleanly. No manual verification remains.
+
+V1 passed in Managed mode. A chose A Grievous Blow and Bring It Down. Refresh kept A waiting. The curtain hid A’s selection and receipt from B. B chose Tactical and refreshed. After a second curtain, A confirmed both public rosters and the stop at the first unanswered battle formations request.
+
+V2 passed in Attach mode. B waited with no choices before A acted. A returned through the curtain, refreshed and chose Tactical. B saw no private A selection or receipt and chose Assassination and Bring It Down. B refreshed and handed back through the curtain. A saw both public rosters and the same read-only stop.
 
 ### Profiling the test suite
 
