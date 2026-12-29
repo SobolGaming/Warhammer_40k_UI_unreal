@@ -10237,6 +10237,15 @@ The [Python fixture milestone](../development/history-fixture-cost.md) changes s
 - [x] Reduce repeated construction of the paired declaration and copying of the attached event pages. Preserve all viewer distinctions, negatives, assertions and verifier calls.
 - [x] Confirm isolated mutations, three alternating timing comparisons and the full ordered suite. Keep only measured improvements.
 
+### CQTest and the defender panel
+
+The [development Editor pilot](../development/defender-panel-pilot.md) exercises one synthetic decision with real Slate handlers under NullRHI. It does not replace live games, packaged checks or desktop input. This test-only milestone has no manual or graphical acceptance criteria and does not advance the gameplay counter.
+
+- [x] Exercise both viewers, a delayed success, a stale button, a duplicate click, rejection, transport loss and cleanup through bounded CQTest steps.
+- [x] Build Development Editor and verify exact discovery, independent replay, timeout handling, cleanup and existing regression coverage. Keep physical input verification separate in the later rendered pilot.
+
+On 2026-12-29 UTC, Windows x64 Editor source `e237fb3e` passed all five cases twice in separate hidden processes, then all 556 Unit and Camera cases. The [results](../development/defender-panel-pilot.md#results-on-2026-12-29-utc) include the failed refusal assertion and its correction. On later milestones verify the newly supported controls in the same test. The pilot sends only the unit selection and, on loss, its exact reconciliation.
+
 **Owner decision, 2026-12-28 UTC.** Run the client against real Core on every migration PR. Rotate only unchanged live Editor variants. This policy governs new work and the updated open checklists. Preserve historical results. The [fixed Windows installation](#windows-playtest-slot) remains mandatory for all packaged tests.
 
 ### Select the cases before testing
