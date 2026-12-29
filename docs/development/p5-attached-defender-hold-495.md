@@ -10,19 +10,21 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 ## Verified Windows copy
 
-Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
+The whole Windows x64 Development package has 50 files and 1,026,861,830 bytes. The executable SHA-256 is `902d2c50c61d8793de4bfd0aad8f0a66a86c7f753c3b9a16ca35df7a2cff8232`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+Attach as A for V1 or B for V2. Each game starts at A’s attached deployment before any placement for A.
+
+On this workstation use the [permanent playtest slot](../plans/unreal-migration-plan.md#windows-playtest-slot) and its local verification tool. If another build is installed, restage this milestone’s complete archive there first. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 $publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
 $receipt = (Resolve-Path -LiteralPath '.local\development\p5attacheddefenderhold495-outside-copy.json').Path
-$build = (git rev-parse HEAD).Trim()
-if ($LASTEXITCODE -or (git status --porcelain)) { throw 'Check the clean runtime revision.' }
-$null = & $publisher -CopyReceipt $receipt -SourceHead $build
+$build = '6b0c90283bc9447166fe613a1873e3cb3a5a402f'
 $checked = & $publisher -CopyReceipt $receipt -SourceHead $build -VerifyOnly
 if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe' -or
-    $checked.executableSha256 -ine (Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json).executableSha256) { throw 'Check the installed game before proceeding.' }
+    $checked.executableSha256 -ine '902d2c50c61d8793de4bfd0aad8f0a66a86c7f753c3b9a16ca35df7a2cff8232') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
 
@@ -115,7 +117,7 @@ if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.erro
 $taskUnitResult | Select-Object succeeded, failed, notRun
 ```
 
-Run the [host and launcher controls](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
+Use the [Core host check](../development/p10-core495-runtime.md#automated-controls-and-host-checks) on this candidate. Run only its second PowerShell block in a separate terminal and confirm the host stops. Skip its first block. This guide includes the optimized history suite and all offline launcher checks below. Run each suite once. Use the separate server below and run this Attach automation in a fresh second terminal. Stop that server with Enter after the test. Use a new server for each graphical Attach game.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -171,6 +173,23 @@ python -I -B tests/migration/run_history_tests.py --expected 1995
 if ($LASTEXITCODE) { throw 'Check the offline tests.' }
 & ./.local/core-49.5.0/Scripts/python.exe -I -B -S ./tests/migration/prepare_attached495.py
 if ($LASTEXITCODE) { throw 'Check the Core fixture.' }
+```
+
+## Check the launchers offline
+
+From the Unreal checkout, use PowerShell 7 with Python on PATH. The history command above runs the fixture checks once. The following commands cover the launchers without starting Unreal or a Core server.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python launcher tests failed.' }
+foreach ($name in @('Test-CoreRuntimeProfiles','Test-StartClient','Test-CoreStartupControls','Test-CoreDevelopmentCredentials','Test-CoreStopControls','Test-ClientPackageGuards','Test-DelayedSpectator')) {
+    $result = & "./tests/migration/$name.ps1"
+    if ($result -is [string]) { $result = $result | ConvertFrom-Json }
+    if ($result.status -notlike 'PASS*' -or !$result.cases) { throw "Failed $name" }
+    "$name passed $($result.cases) checks."
+}
 ```
 
 ## Dedicated setup tests
@@ -343,6 +362,8 @@ try {
 }
 ```
 
+[Automated checks](../plans/evidence/2026-12-29-p5attacheddefenderhold495-native.json) and [P5-ATTACHED-DEFENDER-HOLD495-V1 and V2](../plans/evidence/2026-12-29-p5attacheddefenderhold495-visible.json) passed. Reproduction is optional.
+
 ## Open the two test games
 
 Use a fresh server for each case. Finish the standalone Attach control and stop its host first. The following test helper uses the separately prepared [49.5.0 environment](../development/p10-core495-runtime.md) to construct strict rosters, then drives the public API. It creates one disposable game, chooses two Fixed missions for each player, leaves the armies out of reserve, places B’s lone model and selects A’s attached group. Never retry a failed mutation. Discard that host and start fresh.
@@ -405,3 +426,11 @@ try {
 20. Click Select Be'lakor once as B. Require HTTP 200. The next prompt must identify Be’lakor and show Advance, Normal Move, both Take To Skies variants and Remain Stationary. Only Remain Stationary has a button. Refresh B and confirm the same controls. In V2 pass to A before holding, verify that none of the actions are selectable, refresh and return to B. Do not expose B’s receipt on A’s screen.
 21. Click Remain Stationary once as B. Require HTTP 200 and a Fire Overwatch prompt naming Player A with no action button. Refresh B, pass to A, refresh and return to B. Confirm the same reaction, twelve poses, wounds and point totals in both views. Leave the reaction unanswered. Both player histories must confirm the selection, stationary action and new reaction window.
 22. Close normally with Alt+F4. Press Enter in terminal 1 after both histories pass. Require twenty-five POSTs including creation, healthy attachment and normal shutdown. Keep logs and captures private.
+
+## Editor pilot integration after PR #280
+
+Keep the [Development Editor panel checks](defender-panel-pilot.md#reproduce-on-windows-x64) separate from the original gameplay evidence. For this integration use the existing 557 Unit and Camera identities from `951b33df` in place of the 556 at `261ffb7a`. Run the pilot twice and the full offscreen selector once. Verify that B’s new action panel has exactly one enabled **Remain Stationary** button and four read-only options. The synthetic pilot must stop without submitting that action. Check the viewer, request, command and option identifiers case-sensitively. Preserve the refusal message and both negative tests on the hold. This changes no shipped behavior and adds no physical checks. V1 and V2 above still apply.
+
+On 2026-12-29 UTC the Windows x64 Editor integration at `a8acfaf0bec989ab873438367638c004fd8b4268` passed all five panel cases twice (6.07 and 5.69 s in tests, 28.19 and 27.07 s overall). Both runs reached one enabled Remain Stationary button and four read-only choices without sending the hold. All 557 original Unit and Camera identities passed with no warnings or skips in 359.23 s of test time. Some compilation overlapped this regression. The independent CODE review of `5639aa8e` identified case-insensitive comparisons. Exact-case checks now span both decision stages and reject altered viewer and request casing. Fresh independent CODE and requirements reviewers passed the corrected source. Both worked read-only from the original criteria and relevant sources, without inherited history, memory, network, author notes or peer verdicts. The auditor checked both pilot reports. The implementer checked the full regression separately.
+
+Development Editor and Game compiled with `WITH_WARHAMMER_CQTEST` set to 1 and 0 respectively. The changes to GameMode and the session header outside the disabled pilot branches consist of line wrapping and spacing only. All 50 files in the verified `current` installation still match the existing `6b0c9028` package. The separate Game compile did not replace that package. Its original 2,876 checks remain attributed to their original revision. The new reports are in `.local/development/280/build-2` in the gameplay checkout. The [launcher and history integration](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/263) at `951b33df` also passed 301 controls, 1,995 ordered histories and three loopback Managed, Attach and shutdown checks. This test-only integration grants no graphical credit.

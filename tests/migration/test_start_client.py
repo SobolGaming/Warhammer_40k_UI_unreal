@@ -21,7 +21,7 @@ SPEC.loader.exec_module(launcher)
 
 class ManualClientTests(unittest.TestCase):
     def test_runtime_profiles_remain_distinct_exact_snapshots(self):
-        self.assertEqual(set(launcher.CORE_PROFILES), {"49.5.0", "49.4.0", "49.3.0", "46.0.0", "44.5.0", "44.3.33"})
+        self.assertEqual(set(launcher.CORE_PROFILES), {"49.5.0", "49.4.0", "49.3.0"})
         self.assertEqual(launcher.CORE_COMMIT, "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1")
         self.assertEqual(launcher.CORE_BUILD, "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f")
         self.assertEqual(launcher.CORE_RESOURCE_COUNT, 3480)
@@ -35,26 +35,34 @@ class ManualClientTests(unittest.TestCase):
             "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021",
             3512,
         ))
-        self.assertEqual(launcher.CORE_PROFILES["46.0.0"], ("fc52e9166ff6380b606269ce362f4f1cbc6a2835", "warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256))
-        self.assertEqual(launcher.CORE_PROFILES["44.5.0"][0], "4f9bef0df2fb974d1285232a1009b8781926361d")
-        self.assertEqual(launcher.CORE_PROFILES["44.5.0"][2], 3130)
-        self.assertEqual(launcher.CORE_PROFILES["44.3.33"][0], "5f509724da25a2f6ded0c2739a8e7c84bdf59c91")
-        self.assertNotEqual(launcher.CORE_PROFILES["44.3.33"][1], launcher.CORE_BUILD)
+        self.assertEqual(launcher.CORE_PROFILES["49.3.0"], (
+            launcher.CORE_COMMIT, launcher.CORE_BUILD, launcher.CORE_RESOURCE_COUNT,
+        ))
 
     def test_unsupported_profile_is_rejected_before_runtime_checks(self):
-        for version in ("49.4.1", "49.5", "49.5.1", "49.6.0"):
+        unsupported = ("44.3.33", "44.5.0", "46.0.0", "49.4.1", "49.5", "49.5.1", "49.6.0")
+        for selection, version in product(("--client-executable", "--engine-root"), unsupported):
             with (
-                self.subTest(version=version),
+                self.subTest(selection=selection, version=version),
                 patch.object(launcher, "packaged_path") as packaged,
+                patch.object(launcher, "editor_path") as editor,
+                patch.object(launcher, "verify_core_reference") as reference,
                 patch.object(launcher, "verify_installed_core") as check,
                 patch.object(launcher, "development_environment") as environment,
-                patch.object(launcher.subprocess, "run") as run,
-                contextlib.redirect_stderr(io.StringIO()),
+                patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,
+                contextlib.redirect_stderr(io.StringIO()) as errors,
             ):
                 with self.assertRaises(SystemExit) as failure:
-                    launcher.main(["--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765", "--core-version", version])
+                    launcher.main([
+                        selection, "synthetic", "--endpoint", "http://127.0.0.1:8765",
+                        "--core-root", "synthetic-core", "--core-version", version,
+                    ])
                 self.assertEqual(failure.exception.code, 2)
+                self.assertIn("--core-version", errors.getvalue())
+                self.assertIn(version, errors.getvalue())
                 packaged.assert_not_called()
+                editor.assert_not_called()
+                reference.assert_not_called()
                 check.assert_not_called()
                 environment.assert_not_called()
                 run.assert_not_called()
@@ -93,7 +101,7 @@ class ManualClientTests(unittest.TestCase):
                 ])
 
     def test_repeated_profile_is_rejected_before_startup(self):
-        for version, other in product(("49.4.0", "49.5.0"), ("49.3.0", "49.4.0", "49.5.0")):
+        for version, other in product(("49.3.0", "49.4.0", "49.5.0"), repeat=2):
             with (
                 self.subTest(version=version, other=other),
                 patch.object(launcher, "packaged_path") as packaged,
@@ -115,11 +123,19 @@ class ManualClientTests(unittest.TestCase):
                 run.assert_not_called()
 
     def test_explicit_retained_profiles_keep_original_arguments(self):
-        for version in ("49.3.0", "46.0.0", "44.5.0", "44.3.33"):
-            with self.subTest(version=version), patch.object(launcher, "packaged_path", return_value=Path("synthetic.exe")), patch.object(launcher, "verify_installed_core") as check, patch.object(launcher, "development_environment", return_value={}), patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run, contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(launcher.main(["--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765", "--core-version", version]), 0)
-            check.assert_called_once_with(version)
-            self.assertEqual(run.call_args.args[0], ["synthetic.exe", "-windowed", "-CoreUrl=http://127.0.0.1:8765"])
+        with (
+            patch.object(launcher, "packaged_path", return_value=Path("synthetic.exe")),
+            patch.object(launcher, "verify_installed_core") as check,
+            patch.object(launcher, "development_environment", return_value={}),
+            patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(launcher.main([
+                "--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765",
+                "--core-version", "49.3.0",
+            ]), 0)
+        check.assert_called_once_with("49.3.0")
+        self.assertEqual(run.call_args.args[0], ["synthetic.exe", "-windowed", "-CoreUrl=http://127.0.0.1:8765"])
 
     def test_installed_identity_default_rejects_an_older_or_wrong_resource_runtime(self):
         core = types.ModuleType("warhammer40k_core")
@@ -129,9 +145,11 @@ class ManualClientTests(unittest.TestCase):
             (launcher.CORE_BUILD, 3480, True),
             (launcher.CORE_PROFILES["49.5.0"][1], 3549, False),
             ("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512, False),
-            (launcher.CORE_PROFILES["44.5.0"][1], 3130, False),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd", 3617, False),
             (launcher.CORE_BUILD, 3479, False),
-            (launcher.CORE_PROFILES["46.0.0"][1], 3256, False),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256, False),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba", 3130, False),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:65fc8414407ae5d6a8ea779c8e737a22733459094db679a160c60f6e2129f96a", 3116, False),
         ):
             identity_module.verified_engine_build_identity = lambda: types.SimpleNamespace(build_id=build, resource_count=count)
             with self.subTest(build=build, count=count), patch.dict(sys.modules, {core.__name__: core, identity_module.__name__: identity_module}), patch.object(launcher.sys, "version_info", (3, 14, 5)), patch.object(launcher.sys, "flags", types.SimpleNamespace(isolated=1)), patch.object(launcher.sys, "dont_write_bytecode", True):
@@ -379,10 +397,14 @@ class ManualClientTests(unittest.TestCase):
             self.assertEqual(launcher.editor_path(Path("ue")), Path("ue/Engine/Binaries/Linux/UnrealEditor"))
 
     def test_help_does_not_check_runtime_or_launch(self):
-        with patch.object(launcher, "verify_installed_core") as check, patch.object(launcher.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(launcher, "verify_installed_core") as check, patch.object(launcher.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()) as output:
             with self.assertRaises(SystemExit) as failure:
                 launcher.main(["--help"])
         self.assertEqual(failure.exception.code, 0)
+        for version in ("49.3.0", "49.4.0", "49.5.0"):
+            self.assertIn(version, output.getvalue())
+        for version in ("44.3.33", "44.5.0", "46.0.0", "49.6.0"):
+            self.assertNotIn(version, output.getvalue())
         check.assert_not_called()
         run.assert_not_called()
 
