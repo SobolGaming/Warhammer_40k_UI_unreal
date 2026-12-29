@@ -10210,6 +10210,15 @@ The owner limits development to **10 active lines** across all agents, chats and
 
 On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [#271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) to reduce the queue from 12 to 10. Both remote branches were preserved. Neither closure counts as acceptance. With capacity available, reopen the original Core 49.6 host PR after #270, followed by the player preview after the host. Recheck each base, resolve remaining review findings and verify the integrated candidate before merging.
 
+## Supported Core contracts
+
+**Owner decision, 2026-12-29 UTC.** Prioritize the newest integrated Core. Keep at most three exact client contracts in total, including the newest. Current player development targets 49.5.0. Keep 49.4.0 and default 49.3.0 for compatibility. Older proof material remains evidence only. This rule supersedes earlier instructions to keep retired launch profiles active.
+
+When adopting a newer contract, retire the oldest in the same change. Reconcile defaults, player and spectator capabilities, launch and preparation choices, exact pins, package checks and guides. Carry necessary behavior and negative tests forward. Keep sessions bound to the exact original Core. Never route an unsupported request to a different version.
+
+- [x] Limit the [active launch and preparation paths](../development/core-profile-window.md) to the current three profiles. Keep historical artifacts and exact-session checks intact.
+- [x] Verify all retained profiles and early rejection of retired selections. This tooling change has no new gameplay, manual or graphical criteria and does not advance the gameplay merge count.
+
 ## Balanced live regression
 
 The [test update proposal](test-update.md) measures current costs and outlines a trial of faster checks. The acceptance rules below remain in force throughout the trial.
