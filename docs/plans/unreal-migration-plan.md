@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 965, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 966, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,8 +26,8 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 Codex runs the [Windows x64 procedure](../development/p2-reserves-496.md) on the clean branch and its own matching package. Use PowerShell 7, UE 5.8.3 and the pinned local host. Record exact build, UTC, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No visual design decision or owner retest is required. Linux remains unverified.
 
-- [ ] **P2-R496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check privacy, both selection orders, early completion, stale buttons, uncertain retries, fresh reopen and recovery after failed refresh.
-- [ ] **P2-R496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-R496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check privacy, both selection orders, early completion, stale buttons, uncertain retries, fresh reopen and recovery after failed refresh.
+- [x] **P2-R496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-R496-V1** Follow the [Managed game](../development/p2-reserves-496.md#managed-game). Choose Deep Strike first, inspect B’s hidden view, return to A and reserve the vehicle. Verify both players stop at B’s unanswered deployment.
 - [ ] **P2-R496-V2** Follow the [attached game](../development/p2-reserves-496.md#attached-game). Reserve the vehicle first, refresh, then choose Deep Strike. Confirm the point total and public stop. Check that the separately started host survives client exit, then stop it.
 
@@ -36,6 +36,14 @@ Codex runs the [Windows x64 procedure](../development/p2-reserves-496.md) on the
 On Windows x64, `4636e0c3` built and passed all three live 49.6.0 integrations with clean shutdown. Five of six focused tests passed. The new synthetic ReserveRoutes496 test failed at immediate completion. The fixture used integer coordinates for the issued zone while the pinned mission preserved decimal tokens. The next candidate aligns that fixture and adds regression tests for conflicting board geometry and a replaced public deployment request. The guide now checks 568 registrations and specifies the new player command totals.
 
 On `8009df08` all six focused checks passed, including the corrected synthetic routes. All three live reserve games, delayed setup, both transport controls and 605 launcher and related checks passed. Review identified two missing guards. Bind the public unit and model membership across players and require each metadata read to fit between the last verified stage and the new projection.
+
+### Automated results
+
+Codex verified [3,229 checks](evidence/2026-12-29-p2reserves496-native.json) and five additional Slate controls on Windows x64, UE 5.8.3, 2026-12-29 UTC. Independent code review and a separate requirements audit passed on `56980a8f105d53d8c0aa64d5238d9ebdc77accf0`. Both used fresh contexts with read-only instructions and no memory or peer verdicts. They reviewed source and tests. Codex ran the live and package checks separately.
+
+- All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games recorded one creation (201), one start (200) and respectively four, three and four accepted player commands (200). B waited without seeing A’s private detail. Both viewers reached the same unanswered deployment. The host stopped cleanly in each case.
+- Unit and Camera ran in 649.4 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 205.78 seconds. ReserveRoutes496 checked all five ordered paths, malformed refreshes, a failed handoff and recovery in 0.34 seconds. There were no additional live games for this feature. The three existing games took 9.66, 8.24 and 10.27 seconds inside the Editor on this run. No claim of a speedup from this workload.
 
 ### Next scope after P2-R496
 
