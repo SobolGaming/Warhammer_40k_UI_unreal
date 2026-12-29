@@ -1206,8 +1206,18 @@ FString ShootingDecision(bool bUse, EStage Stage)
     return Body;
 }
 
-constexpr auto GuardTurnEvidence = TEXT(R"("logical_terrain_area_ids":["area-1"],"objective_marker_witnesses":[
-    {"objective_marker_id":"marker-1","model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"]}])");
+// The layout links the attacker home objective to area 03. Limit edits to
+// the turn evidence so that the pinned layout itself stays byte-for-byte intact.
+constexpr auto GuardAreas = TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03"])");
+constexpr auto OtherAreas = TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-logical-terrain-contact-icon-05"])");
+constexpr auto GuardMarker = TEXT(R"("objective_marker_id":"take-and-hold-vs-purge-the-foe-layout-1-attacker-home-01","model_instance_ids":)");
+constexpr auto OtherMarker = TEXT(R"("objective_marker_id":"take-and-hold-vs-purge-the-foe-layout-1-central-01","model_instance_ids":)");
+const FString& GuardTurnEvidence()
+{
+    static const FString Evidence = FString(GuardAreas) + TEXT(R"(,"objective_marker_witnesses":[{)") + GuardMarker +
+        TEXT(R"(["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"]}])");
+    return Evidence;
+}
 
 FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst = false,
     const FString& Reaction = {}, EDraught Choice = EDraught::None)
@@ -1321,11 +1331,10 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst 
     Body.ReplaceInline(TEXT("@alpha"), bPlaced ? TEXT(R"({@attack,"unit_placements":[
         {@attack,"unit_instance_id":"army-alpha:guard","model_placements":[@guardRows]},
         {@attack,"unit_instance_id":"army-alpha:leader","model_placements":[@leadRow]}]},)") : TEXT(""));
-    FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,@turnIds
+    const FString Snapshot = TEXT(R"({"active_player_id":"@turnOwner","game_id":"game-test","battle_round":1,
+        "snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
+        "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",
         "rules_unit_memberships":[@rows]})");
-    Snapshot.ReplaceInline(TEXT("@turnIds"), bDefenderTurn ?
-        TEXT(R"("snapshot_id":"primary-rules-unit-turn-start:game-test:round-01:@turnOwner",
-            "source_id":"game-test:primary-rules-unit-turn-start:round-01:@turnOwner",)") : TEXT(""));
     // Reverse both kinds of unit row for B without changing the evidence.
     const auto Turn = [&](bool bSecond)
     {
@@ -1339,7 +1348,7 @@ FString Projection(bool bViewerB, EStage Stage, EEffect First, bool bGuardFirst 
         Result.ReplaceInline(TEXT("@leader"), TEXT(R"({"unit_instance_id":"army-alpha:leader","evaluated_model_instance_ids":["army-alpha:leader:000001589:infernal-enrapturess:001"],
             "logical_terrain_area_ids":[],"objective_marker_witnesses":[]})"));
         Result.ReplaceInline(TEXT("@bodyguards"), TEXT(R"({"unit_instance_id":"army-alpha:guard","evaluated_model_instance_ids":[@guards],@evidence})"));
-        Result.ReplaceInline(TEXT("@evidence"), GuardTurnEvidence);
+        Result.ReplaceInline(TEXT("@evidence"), *GuardTurnEvidence());
         return Result;
     };
     FString Turns = bPlaced ? Turn(false) : FString();
@@ -1671,13 +1680,16 @@ struct FExample
         return ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
-    bool DeclineWindow(EStage Next)
+    bool PrepareDecline(EStage Next)
     {
         auto Before = Checkpoint;
         const auto Decision = Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-        if (!Before.BindTiming(Decision) || !LoadShooting(Before, Next, EDraught::Pass) || !Checkpoint.Follows(Before.Stage))
-        { return false; }
-        return ReadProjection(Envelope, Checkpoint, Candidate);
+        return Before.BindTiming(Decision) && LoadShooting(Before, Next, EDraught::Pass) && Checkpoint.Follows(Before.Stage);
+    }
+
+    bool DeclineWindow(EStage Next)
+    {
+        return PrepareDecline(Next) && ReadProjection(Envelope, Checkpoint, Candidate);
     }
 
     void RejectResult(FAutomationTestBase& Test, const TCHAR* Label, const FString& From, const FString& To, int32 Copies) const
@@ -1709,7 +1721,8 @@ struct FExample
             return;
         }
         FLiveCoreState State = Candidate;
-        Test.TestFalse(Label, ReadProjection(Object, Checkpoint, State));
+        auto Bound = Checkpoint;
+        Test.TestFalse(Label, ReadProjection(Object, Bound, State));
         Test.TestTrue(TEXT("Failed reads retain no editor, points or request"), ClearedControls(State) && !State.PublicPoints);
     }
 };
@@ -1900,11 +1913,22 @@ bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
         if (!TestEqual(TEXT("Both turn memberships supplied"), Rows.Num(), 2)) { return false; }
         Rows.Swap(0, 1);
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
-        auto Checkpoint = Example->Checkpoint;
-        Checkpoint.Expected = AlternateReview;
         auto Candidate = Example->Candidate;
+        auto Original = Example->Checkpoint;
+        Original.Expected = AlternateReview;
+        TestFalse(TEXT("Renaming the defender cannot rewrite an observed turn"),
+            ReadProjection(Placed, Original, Candidate));
+        // This is a new deployment. Start from metadata without the original army's witnesses.
+        FCheckpoint Checkpoint;
+        if (!TestTrue(TEXT("Read fresh Order metadata"),
+            ReadMetadata(Example->Header, Example->Candidate.ViewerPlayerId, Checkpoint))) { return false; }
+        Checkpoint.Expected = AlternateReview;
         TestTrue(TEXT("Both viewers verify the attached unit before the defender"),
             ReadProjection(Placed, Checkpoint, Candidate));
+        Rows.Swap(0, 1);
+        Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
+        TestTrue(TEXT("The same evidence in either row order is valid"), ReadProjection(Placed, Checkpoint, Candidate));
+        Rows.Swap(0, 1);
         const auto DefenderEntry = Rows[1];
         Rows[1] = Rows[0];
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
@@ -1914,6 +1938,27 @@ bool FLiveCoreAttached495PlacedTest::RunTest(const FString&)
         Snapshot->SetArrayField(TEXT("rules_unit_memberships"), Rows);
         TestFalse(TEXT("Duplicate defender membership"), ReadProjection(Placed, Checkpoint, Candidate));
     }
+    // Check the first delivery, with no previous witnesses to compare against.
+    FExample Unseen = A;
+    if (!TestTrue(TEXT("Fresh placement metadata"),
+        ReadMetadata(A.Header, A.Candidate.ViewerPlayerId, Unseen.Checkpoint))) { return false; }
+    Unseen.Checkpoint.Expected = Reviewed;
+    Unseen.RejectResult(*this, TEXT("Reject an unknown logical area from the outset"), GuardAreas,
+        TEXT(R"("logical_terrain_area_ids":["area-1"])"), 1);
+    Unseen.RejectResult(*this, TEXT("Physical area 02 is not itself a logical area"), GuardAreas,
+        TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-02"])"), 1);
+    Unseen.RejectResult(*this, TEXT("Reject an unknown objective from the outset"), GuardMarker,
+        TEXT(R"("objective_marker_id":"marker-1","model_instance_ids":)"), 1);
+    FDelivery Different{A.Meta, A.View};
+    TSharedPtr<FJsonObject> DifferentView;
+    Wire::FReadError DifferentError;
+    if (!TestTrue(TEXT("Prepare a different valid pair of references for a fresh turn"),
+        Different.ReplaceResult(GuardAreas, OtherAreas, 1) && Different.ReplaceResult(GuardMarker, OtherMarker, 1) &&
+        Wire::ParseObject(Different.View, DifferentView, DifferentError))) { return false; }
+    Unseen.Checkpoint.ProjectionHash = DifferentView->GetStringField(TEXT("projection_state_hash"));
+    TestTrue(TEXT("A first read can reference a shared logical area and another marker on the layout"),
+        ReadProjection(DifferentView, Unseen.Checkpoint, Unseen.Candidate));
+
     const auto& Offer = B.Candidate.AttachedOrder;
     const auto& Options = B.Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"));
     if (!TestTrue(TEXT("B receives both issued IDs with B's alias and delivery"), Offer && Options.Num() == 2 &&
@@ -2824,11 +2869,16 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
     for (const bool bViewerB : {false, true})
     {
         const auto& Checked = Example.Checkpoint;
-        if (!TestTrue(TEXT("B's decline reaches Command with the same terrain and witnesses in reordered units"),
+        if (!TestTrue(TEXT("Carry the confirmed Fight witnesses into Command before reading its first projection"),
             Example.Load(bViewerB, Reviewed, EStage::ShootingWindow, EEffect::Commander) &&
             Example.FinishDraught(EDraught::Pass) && Example.SelectShooter() && Example.FinishNormal() &&
             Example.DeclineWindow(EStage::BindingShadow) && BindingControls(State, bViewerB) &&
-            Example.DeclineWindow(EStage::DefenderCommand) && Checked.Stage == EStage::DefenderCommand &&
+            Example.PrepareDecline(EStage::DefenderCommand) && !Checked.OpeningDigest.IsEmpty())) { return false; }
+        // Both copies can agree with each other yet contradict the earlier Fight view.
+        Example.RejectResult(*this, TEXT("The Command snapshots must preserve the observed marker"),
+            GuardMarker, OtherMarker, 2);
+        if (!TestTrue(TEXT("B's decline reaches Command with the same terrain and witnesses in reordered units"),
+            ReadProjection(Example.Envelope, Example.Checkpoint, Example.Candidate) && Checked.Stage == EStage::DefenderCommand &&
             Checked.Follows(EStage::BindingShadow) && !Checked.Follows(EStage::WarpSurge) &&
             !Checked.Follows(EStage::DefenderCommand) && Checked.RequestId == CommandRequest(bViewerB) &&
             Checked.PriorRequests.Contains(BindingRequest(bViewerB)) && Checked.PriorRequests.Contains(WarpRequest(bViewerB)) &&
@@ -2911,12 +2961,13 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
             TEXT(R"("logical_terrain_area_ids":[])"), TEXT(R"("logical_terrain_area_ids":null)"), 4);
         Example.RejectResult(*this, TEXT("Objective evidence must be an array"),
             TEXT(R"("objective_marker_witnesses":[])"), TEXT(R"("objective_marker_witnesses":{})"), 4);
-        Example.RejectResult(*this, TEXT("Area IDs are strings"), TEXT(R"(["area-1"])"), TEXT("[1]"), 2);
-        Example.RejectResult(*this, TEXT("No duplicate areas"), TEXT(R"(["area-1"])"), TEXT(R"(["area-1","area-1"])"), 2);
-        Example.RejectResult(*this, TEXT("Require a marker ID"), TEXT(R"("objective_marker_id":"marker-1")"),
-            TEXT(R"("objective_marker_id":"")"), 2);
-        Example.RejectResult(*this, TEXT("No duplicate markers"), TEXT(R"("objective_marker_id":"marker-1")"),
-            TEXT(R"("objective_marker_id":"marker-1","model_instance_ids":["army-alpha:guard:000001142:daemonettes:001"]},{"objective_marker_id":"marker-1")"), 2);
+        Example.RejectResult(*this, TEXT("Area IDs are strings"), GuardAreas, TEXT(R"("logical_terrain_area_ids":[1])"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate areas"), GuardAreas,
+            TEXT(R"("logical_terrain_area_ids":["take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03","take-and-hold-vs-purge-the-foe-layout-1-terrain-area-03"])"), 2);
+        Example.RejectResult(*this, TEXT("Require a marker ID"), GuardMarker,
+            TEXT(R"("objective_marker_id":"","model_instance_ids":)"), 2);
+        Example.RejectResult(*this, TEXT("No duplicate markers"), GuardMarker,
+            FString(GuardMarker) + TEXT(R"(["army-alpha:guard:000001142:daemonettes:001"]},{)") + GuardMarker, 2);
         const FString WitnessModels = TEXT(R"("model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:guard:000001142:daemonettes:002"])");
         Example.RejectResult(*this, TEXT("Witnesses must name a model"), WitnessModels, TEXT(R"("model_instance_ids":[])"), 2);
         Example.RejectResult(*this, TEXT("No repeated witness models"), WitnessModels,
@@ -2924,11 +2975,11 @@ bool FLiveCoreAttached495DefenderCommandTest::RunTest(const FString&)
         Example.RejectResult(*this, TEXT("Witnesses belong to the evaluated component"), WitnessModels,
             TEXT(R"("model_instance_ids":["army-alpha:guard:000001142:alluress:001","army-alpha:leader:000001589:infernal-enrapturess:001"])"), 2);
         // The guard is the last component only in B's snapshot.
-        const FString SecondGuard = FString(GuardTurnEvidence) + TEXT("}]");
+        const FString SecondGuard = GuardTurnEvidence() + TEXT("}]");
         Example.RejectResult(*this, TEXT("No terrain change between stationary turns"), SecondGuard,
-            SecondGuard.Replace(TEXT("area-1"), TEXT("area-2")), 1);
+            SecondGuard.Replace(GuardAreas, OtherAreas), 1);
         Example.RejectResult(*this, TEXT("No marker change between stationary turns"), SecondGuard,
-            SecondGuard.Replace(TEXT("marker-1"), TEXT("marker-2")), 1);
+            SecondGuard.Replace(GuardMarker, OtherMarker), 1);
         Example.RejectResult(*this, TEXT("No witness model change between stationary turns"), SecondGuard,
             SecondGuard.Replace(TEXT("army-alpha:guard:000001142:daemonettes:002"), TEXT("army-alpha:guard:000001142:daemonettes:001")), 1);
     }
@@ -3045,7 +3096,7 @@ bool FLiveCoreAttached495DefenderActionTest::RunTest(const FString&)
             Checked.RequestId == CommandRequest(bViewerB, Checked.Stage) && Checked.Revision - Before.Revision == 3 &&
             Checked.PriorRequests.Contains(Before.RequestId) && Checked.HasPriorCursor(Before.Cursor))) { return false; }
         if (!TestTrue(TEXT("Both players see five unanswered actions with unchanged points"),
-            ReadProjection(Example.Envelope, Checked, Example.Candidate) && ClearedControls(State) && NoAttacks(State) &&
+            ReadProjection(Example.Envelope, Example.Checkpoint, Example.Candidate) && ClearedControls(State) && NoAttacks(State) &&
             State.PublicPoints && State.PublicPoints->CommandA == 2 && State.PublicPoints->CommandB == 3 &&
             !State.PublicPoints->VictoryA && !State.PublicPoints->VictoryB && State.PublicPoints->Revision == Checked.Revision &&
             State.PublicPoints->ViewerPlayerId == Checked.Viewer && State.PublicPoints->ProjectionVersion == State.ProjectionVersion))
@@ -3835,7 +3886,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
     enum class ERefusal { None, WarpSurge, BindingShadow, DeathDenied, DefenderUnit };
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bSkipShooter, bool bShowTypeToB, bool bShowWarpToB = true,
         ERefusal Refuse = ERefusal::None, bool bSelectDefender = false, int32 OtherForm = INDEX_NONE,
-        EStage AlteredStage = EStage::Deployment)
+        EStage AlteredStage = EStage::Deployment,
+        bool bChangePoseToken = false)
     {
         const auto First = bRecover ? EEffect::Shadow : EEffect::Commander;
         const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
@@ -3905,14 +3957,22 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         {
             const auto LastB = Client->AttachedViews.FindRef(TEXT("player-b"));
             const int32 PostCount = Posts;
-            if (!TestTrue(TEXT("Commit B's receipt with both objective witnesses changed in its matching projection"),
-                LastB && !LastB->PublicDigest.IsEmpty() &&
-                Changed.ReplaceResult(TEXT(R"("objective_marker_id":"marker-1")"),
-                    TEXT(R"("objective_marker_id":"marker-2")"), 2) &&
+            // Both changes have matching metadata and receipt hashes. A changed objective
+            // fails the opening check first. Equivalent coordinates with a different
+            // wire spelling pass that check but change the public board digest.
+            const TCHAR* ExpectedError = bChangePoseToken
+                ? TEXT("The attached deployment changed during inspection.")
+                : TEXT("The attached deployment differs from this player's verified setup.");
+            const bool bChanged = bChangePoseToken
+                ? Changed.ReplaceResult(TEXT("25.25"), TEXT("25.250"), 2)
+                : Changed.ReplaceResult(GuardMarker, OtherMarker, 2);
+            if (!TestTrue(TEXT("Commit the receipt while retaining the original board and turn history"),
+                LastB && !LastB->PublicDigest.IsEmpty() && !LastB->OpeningDigest.IsEmpty() && bChanged &&
                 Reply(Receipt(SentId, Before.Meta, Changed.Meta, true)) &&
                 State.bLastCommandAccepted && State.bLastCommandCommitted && !Client->PendingCommand &&
                 Client->PendingAttached && Client->PendingAttached->Stage == AlteredStage &&
-                Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+                Client->PendingAttached->PublicDigest == LastB->PublicDigest &&
+                Client->PendingAttached->OpeningDigest == LastB->OpeningDigest)) { return false; }
             for (int32 ReadIndex = 0; ReadIndex < 2; ++ReadIndex)
             {
                 if (ReadIndex)
@@ -3920,10 +3980,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     Client->Refresh();
                     if (!TestTrue(TEXT("Refresh recovers the board check from the original command"),
                         Hidden() && Reply(Changed.Meta) && Client->PendingAttached &&
-                        Client->PendingAttached->PublicDigest == LastB->PublicDigest)) { return false; }
+                        Client->PendingAttached->PublicDigest == LastB->PublicDigest &&
+                        Client->PendingAttached->OpeningDigest == LastB->OpeningDigest)) { return false; }
                 }
-                if (!TestTrue(TEXT("Reject the same changed turn history on initial read and refresh"),
-                    Reply(Changed.View) && State.Error.Contains(TEXT("changed during inspection")) &&
+                if (!TestTrue(FString::Printf(TEXT("Read %d rejects the altered %s and keeps the original view"),
+                    ReadIndex + 1, bChangePoseToken ? TEXT("board") : TEXT("turn history")),
+                    Reply(Changed.View) && State.Error == ExpectedError &&
                     Hidden() && !Client->PendingAttached && !Client->PendingCommand && Client->CanRefresh() &&
                     !Client->CanBeginPlayerHandoff() && Posts == PostCount &&
                     Client->AttachedViews.FindRef(TEXT("player-b")) == LastB)) { return false; }
@@ -4599,7 +4661,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         // The journal advances this player's checkpoint even though Core refuses
         // the decline. No new decision or board is available at that checkpoint.
         constexpr int32 RefusalRevision = 222;
-        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window) -> FString
+        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window,
+            const FString& RecordedHash = {}) -> FString
         {
             TSharedPtr<FJsonObject> Recorded;
             Wire::FReadError Error;
@@ -4607,7 +4670,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             { return {}; }
             Recorded->SetNumberField(TEXT("session_revision"), RefusalRevision);
             Recorded->SetStringField(TEXT("event_cursor"), FString::ChrN(62, '3') + TEXT("ac"));
-            Recorded->SetStringField(TEXT("projection_state_hash"), FString::ChrN(62, 'c') + TEXT("12"));
+            Recorded->SetStringField(TEXT("projection_state_hash"),
+                RecordedHash.IsEmpty() ? FString::ChrN(62, 'c') + TEXT("12") : RecordedHash);
             const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
             Status->SetStringField(TEXT("status_kind"), TEXT("unsupported"));
             Status->SetStringField(TEXT("message"), TEXT("Stratagem decline refused."));
@@ -4720,6 +4784,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         // Keep the metadata and hashes consistent while substituting each
         // observed Charge or Shooting alias into B's first Fight projection.
         TArray<FDelivery> InvalidFight;
+        if (!TestTrue(TEXT("B cannot inherit another game's opening snapshot"),
+            InvalidFight.Add_GetRef(BBinding).ReplaceResult(TEXT("game-test:primary-rules-unit-turn-start:round-01:player-a"),
+                TEXT("other-game:primary-rules-unit-turn-start:round-01:player-a"), 1))) { return false; }
         for (const bool bFromB : {false, true})
         {
             const auto Previous = bFromB ? PeerBeforeFight : Charge;
@@ -4828,6 +4895,23 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     Client->PendingCommand->AttachedBindingId == Binding->PassId &&
                     Client->PendingCommand->Body.Equals(BindingBody, ESearchCase::CaseSensitive) && SentOption(*Fight, Binding->PassId);
             };
+            // Receipt() copies the supplied hash to both session and checkpoint.
+            // Reject an internally consistent reference to a different delivery.
+            TSharedPtr<FJsonObject> CommandMetadata;
+            Wire::FReadError ParseError;
+            if (!TestTrue(TEXT("Read B's Command identity"), Wire::ParseObject(BCommand.Meta, CommandMetadata, ParseError)))
+            { return false; }
+            const auto WrongProjection = [&](const FString& Hash)
+            {
+                FString Mixed = BCommand.Meta;
+                const FString Expected = CommandMetadata->GetStringField(TEXT("projection_state_hash"));
+                return Hash != Expected && Mixed.ReplaceInline(*Expected, *Hash, ESearchCase::CaseSensitive) == 1 &&
+                    Reconcile(Receipt(BindingId, BBinding.Meta, Mixed, true)) &&
+                    Reconcile(Refusal(BindingId, BBinding, Hash), 422);
+            };
+            if (!TestTrue(TEXT("Neither a 200 nor a 422 may reuse A's Fight or Charge view or B's previous view"),
+                WrongProjection(PeerFight->ProjectionHash) && WrongProjection(Charge->ProjectionHash) &&
+                WrongProjection(Other->ProjectionHash))) { return false; }
             FString WrongActor = BCommand.Meta, Retired = BCommand.Meta, OldCursor = BCommand.Meta, Shared = BCommand.Meta;
             if (!TestTrue(TEXT("Prepare a wrong actor and reused aliases for B's next offer"),
                 WrongActor.ReplaceInline(TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"), ESearchCase::CaseSensitive) == 1 &&
@@ -4941,6 +5025,10 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 if (!TestTrue(TEXT("Begin the handoff to A during B's Command phase"), Client->BeginPlayerHandoff()))
                 { return false; }
                 TArray<FDelivery> InvalidCommand;
+                if (Stage == EStage::DefenderCommand &&
+                    !TestTrue(TEXT("Rehash both Command snapshots with a different terrain area for A"),
+                        InvalidCommand.Add_GetRef(ACommand).ReplaceResult(GuardAreas, OtherAreas, 2)))
+                { return false; }
                 if (!bShowTypeToB && Stage == EStage::AfterAbilities)
                 {
                     // A saw the first offer but missed the second. The intact
@@ -5264,8 +5352,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("A gets a fresh view of B's selection"),
             ActionView(true) && Refresh(BEnd) && ActionView(true) &&
             Skipped.ReplaceInline(TEXT(R"("session_revision":216)"), TEXT(R"("session_revision":217)")) == 1 &&
-            AlteredTargets.ReplaceResult(TEXT(R"("objective_marker_id":"marker-1")"),
-                TEXT(R"("objective_marker_id":"marker-2")"), 2) &&
+            AlteredTargets.ReplaceResult(GuardMarker,
+                OtherMarker, 2) &&
             Client->BeginPlayerHandoff() && Hidden())) { return false; }
         Client->HandleExistingReply(200, Skipped, TEXT("session-test"));
         if (!TestTrue(TEXT("A's view must advance by exactly the three visible selection events"),
@@ -5295,8 +5383,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             if (!RunCase(EDraught::Pass, bShadowFirst, false, true, true, ERefusal::None, false, OtherForm)) { return false; }
         }
     }
-    if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::None, false, INDEX_NONE, EStage::DefenderMovement))
-    { return false; }
+    for (const bool bChangePoseToken : {false, true})
+    {
+        if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::None,
+                false, INDEX_NONE, EStage::DefenderMovement, bChangePoseToken))
+        { return false; }
+    }
     if (!RunCase(EDraught::Pass, false, false, true, true, ERefusal::None, true, INDEX_NONE, EStage::DefenderAction))
     { return false; }
     // On these two routes B last saw Draught or the shooter, never the type.

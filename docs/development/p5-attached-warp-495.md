@@ -4,7 +4,7 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 ## Live test selection
 
-[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full baseline.** All seven 49.5 games have passed on this runtime. Preserve that evidence and both outstanding visible checks. This is the last complete baseline before slot 1. The next scheduled full run is slot 5.
+[Balanced live testing](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/45a8211778614aff846db9eebf35d3a0bdb02d10/docs/plans/unreal-migration-plan.md#balanced-live-regression) applies. **Full baseline.** All seven 49.5 games have passed on this runtime. Both graphical checks also passed on the same runtime after the documentation update in [PR #273](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/273). This is the last complete baseline before slot 1. The next scheduled full run is slot 5.
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedPassWarp495`, `AttachedShadowLordPassWarp495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred.
 
@@ -337,6 +337,8 @@ try {
     }
 }
 ```
+
+[Automated checks](../plans/evidence/2026-12-28-p5attachedwarp495-native.json) and [P5-ATTACHED-WARP495-V1 and V2](../plans/evidence/2026-12-28-p5attachedwarp495-visible.json) passed. Reproduction is optional.
 
 ## Open the two test games
 
