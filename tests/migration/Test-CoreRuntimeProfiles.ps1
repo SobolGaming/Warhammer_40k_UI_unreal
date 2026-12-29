@@ -14,26 +14,28 @@ Assert-True ($setup.version -ceq '49.5.0' -and $setup.commit -ceq '5429e04139c73
 $candidate = Get-CoreRuntimeProfile '49.4.0'
 Assert-True ($candidate.version -ceq '49.4.0' -and $candidate.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $candidate.resourceCount -eq 3512 -and
     $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Opt-in Core profile changed'
-$retained = Get-CoreRuntimeProfile '44.5.0'
-$previous = Get-CoreRuntimeProfile '44.3.33'
-$roster = Get-CoreRuntimeProfile '46.0.0'
 Assert-True ($current.version -ceq '49.3.0' -and $current.commit -ceq 'c343c5b43614dfe6b2c42a50818c38dbdf8d98d1' -and $current.resourceCount -eq 3480 -and
     $current.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f') 'Selected adoption profile changed without updating its contract controls'
-Assert-True ($roster.version -ceq '46.0.0' -and $roster.commit -ceq 'fc52e9166ff6380b606269ce362f4f1cbc6a2835' -and $roster.resourceCount -eq 3256 -and
-    $roster.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19') 'Preserved roster profile changed'
-Assert-True ($retained.commit -ceq '4f9bef0df2fb974d1285232a1009b8781926361d' -and $retained.resourceCount -eq 3130 -and
-    $retained.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba' -and !$retained.legacyProvenance) 'Retained handoff profile changed'
-Assert-True ($previous.commit -ceq '5f509724da25a2f6ded0c2739a8e7c84bdf59c91' -and $previous.resourceCount -eq 3116 -and $previous.legacyProvenance) 'Retained preview profile changed'
-$profiles = @($setup, $candidate, $current, $roster, $retained, $previous)
+$profiles = @($setup, $candidate, $current)
+$profileVersions = (Get-Command Get-CoreRuntimeProfile).Parameters['Version'].Attributes |
+    Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] }
+Assert-True (($profileVersions.ValidValues -join ',') -ceq ($profiles.version -join ',')) 'Unexpected Core profile choices'
+$retired = @('46.0.0', '44.5.0', '44.3.33')
+foreach ($version in $retired) {
+    $rejected = $false
+    try { Get-CoreRuntimeProfile $version | Out-Null }
+    catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'Version' }
+    Assert-True $rejected "Retired version $version resolved to a runtime"
+}
 foreach ($property in @('sourceRoot', 'runtimeRoot', 'build', 'commit')) {
     Assert-True (@($profiles | ForEach-Object { $_.$property } | Sort-Object -Unique).Count -eq $profiles.Count) ('Core profiles must not share ' + $property)
 }
-foreach ($profile in @($setup, $candidate, $current, $roster, $retained)) {
+foreach ($profile in $profiles) {
     Assert-True ($profile.sourceRoot -ieq (Join-Path $repo ('.local/core-source-' + $profile.version)) -and
         $profile.runtimeRoot -ieq (Join-Path $repo ('.local/core-' + $profile.version)) -and
-        $profile.provenanceLeaf -ceq '.development-provenance.json' -and !$profile.legacyProvenance) 'Newer profiles must use separate local source/runtime/provenance'
+        $profile.provenanceLeaf -ceq '.development-provenance.json') 'Active profiles must use separate local source/runtime/provenance'
 }
-$cases = $profiles.Count + 2
+$cases = $profiles.Count + $retired.Count + 2
 # Read fresh production parameter declarations, never run their top-level launch logic.
 foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prepare-CoreDevelopmentRuntime.ps1', 'Test-ClientPackage.ps1')) {
     $parameterTokens = $null; $parameterErrors = $null
@@ -43,11 +45,23 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     Assert-True ($parameters.Count -eq 1 -and $parameters[0].DefaultValue.SafeGetValue() -ceq '49.3.0') ('Profile consumer must explicitly default to 49.3: ' + $leaf)
     $validation = @($parameters[0].Attributes | Where-Object { $_.TypeName.Name -ceq 'ValidateSet' })
     $allowed = @($validation.PositionalArguments | ForEach-Object { $_.SafeGetValue() })
-    $expectedVersions = switch ($leaf) {
-        'Prepare-CoreDevelopmentRuntime.ps1' { @('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0') }
-        default { @('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
-    }
+    $expectedVersions = @('49.5.0', '49.4.0', '49.3.0')
     Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Unexpected Core version choices in ' + $leaf)
+    if ($leaf -in @('Prepare-CoreDevelopmentRuntime.ps1', 'Test-ClientPackage.ps1')) {
+        # Exercise actual parameter binding without running an installer or executable.
+        $bind = [scriptblock]::Create($parameterAst.ParamBlock.Extent.Text + [Environment]::NewLine + '$CoreVersion')
+        $arguments = if ($leaf -ceq 'Test-ClientPackage.ps1') {
+            @{ClientExecutable='unused.exe'}
+        } else { @{PythonExecutable='unused.exe'; ReferenceCoreRoot='unused'} }
+        Assert-True ((& $bind @arguments) -ceq $current.version) "Unexpected default binding in $leaf"
+        foreach ($version in $retired) {
+            $rejected = $false
+            try { & $bind @arguments -CoreVersion $version | Out-Null }
+            catch [Management.Automation.ParameterBindingException] { $rejected = $_.Exception.ParameterName -ceq 'CoreVersion' }
+            Assert-True $rejected "Retired version $version accepted by $leaf"
+            $cases++
+        }
+    }
     if ($leaf -ceq 'Test-ClientPackage.ps1') {
         # Evaluate only the package runner's argument list, with inert log and report paths.
         $bindings = @($parameterAst.FindAll({ param($node)

@@ -7,7 +7,7 @@ param(
     [ValidateSet('Managed', 'Attach')][string]$CoreMode = 'Managed',
     [ValidateRange(1024, 65535)][int]$Port = 19084,
     [string]$Endpoint,
-    [ValidateSet('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
+    [ValidateSet('49.5.0', '49.4.0', '49.3.0')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot
 )
 
@@ -138,8 +138,7 @@ $record = [ordered]@{
 }
 [string[]]$expected = if ($Mode -eq 'Resources') {
     @('Warhammer.RuntimeData.CanonicalSession', 'Warhammer.RuntimeData.MissingSessionFails', 'Warhammer.RuntimeData.CorruptSessionFails', 'Warhammer.RuntimeData.StartupResources')
-} elseif ($CoreVersion -eq '44.3.33') { @('Warhammer.LiveCore.Integration.RealSessionAction') }
-else { @('Warhammer.LiveCore.Integration.RealSessionAction', 'Warhammer.LiveCore.Integration.ReopenSessionAction', 'Warhammer.LiveCore.Integration.LocalPlayerHandoffAction') }
+} else { @('Warhammer.LiveCore.Integration.RealSessionAction', 'Warhammer.LiveCore.Integration.ReopenSessionAction', 'Warhammer.LiveCore.Integration.LocalPlayerHandoffAction') }
 $hostInfo = $null; $native = $null; $started = $false; $outFile = $null; $errFile = $null; $outReader = $null; $errReader = $null
 $timer = $null; $stage = 'INPUTS'; $validated = $false
 try {

@@ -1,5 +1,7 @@
 # Retained P2b 44.5 manual testing
 
+> **Historical record only.** The package source is [revision `a6dbb1ca`](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/tree/a6dbb1ca4ca34be2aaeef767286a9738145a439a). The archived [instructions and tooling at `e9a495eb`](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/e9a495eb852d97f9fcaf77eac5cce142d438f220/docs/development/manual-testing.md) describe the original setup. Current launchers reject this Core version. For current development use [Core startup](core-startup.md). To reproduce old evidence use the matching historical scripts and client in an isolated checkout. Always follow the [current Windows staging rules](../plans/unreal-migration-plan.md#windows-playtest-slot) and launch packaged tests only from the verified `current` installation. Do not run the historical paths below.
+
 This guide repeats the merged P2b 44.5 workflow only. Current P2c 46 instructions and verification criteria are in [P2c manual testing](p2c-manual-testing.md). P2b revisions1/2/3 below must not be applied to Core 46 viewer revisions. The owner reported these manual tests passed before PR #8 merged as 6e76f4a.
 
 The [canonical migration plan](../plans/unreal-migration-plan.md#required-p2b-manual-verification) owns the P2B-V1/V2 criteria. This guide supplies their complete setup and reproduction commands. Use PowerShell 7 on native Windows x64. Run one game window at a time; allow up to ten minutes per verification launch.

@@ -8,6 +8,15 @@ Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-cor
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. No scheduled cases deferred.
 
+### Coverage comparison for PR #266
+
+Use the clean integrated source commit for this guide on `codex/p5-attached-second-command-495`, based on `a32848d4a2e5fd407781b1a5fe1564b947fba575`, and Core 49.5.0 at `5429e04139c7378ed6e5e95ee0ec537a90f53a95`. Record the resolved commit in the PR before execution. This is observation 4 of 5 in the [testing trial](../plans/test-update.md). Slot 7 requires full coverage because the round-specific receipts, missed handoffs and viewer history affect recovery. Both selections include every case below. Defer none. Compare against a single full run and record failures, retries, elapsed time and overlapping work separately. Slot 10 is the next periodic full check.
+
+- Require all 2,019 ordered histories. The preceding 2,009 remain and ten `test_second_command_` methods join the attached suite. Use `--expected-sha256 e976a439ae96a158e145efcf931eb0d4733561cda5b5059b088e74bbbd2a4dcf` with the history command below and preserve a new report with `--report`.
+- Require all 301 offline checks from the eight suites below. Check the complete Unit and Camera sets against Editor discovery. The previous 559 names plus `Warhammer.LiveCore.Unit.Attached495.RoundTwoChoices` give 560 unique names. The SHA-256 of the case-sensitive sorted names joined with LF and no trailing LF is `811717eade6da9c1f89bf8f897daa839f2ca0ee89a8ab5d3199e20d53823958f`. Retain execution order separately.
+- Run all seven named games above, all 16 packaged checks below and both desktop checks. Resolve the two different orders and forms, then confirm A’s unanswered Movement choice. Check both routes, the paid stop and the combined DraughtCommand case.
+- Run the five separate [defender panel checks](defender-panel-pilot.md#reproduce-on-windows-x64) for the shared refusal fixture. Keep them outside the 2,903 total. Check both refusal shapes, stale requests and both viewers. Keep all reports private.
+
 ## Verified Windows copy
 
 Use the workstation’s fixed test directory. Keep the build-specific copy for verification and evidence only. Run every packaged check from the verified installation in `current`. Before launching, use the local publisher to stage this build from its validated receipt. For a fresh build, use the receipt and rebuilt launcher under Prepare and compile. The prepared command below requires a verified copy for this exact clean commit. Verify it again before the second run.
