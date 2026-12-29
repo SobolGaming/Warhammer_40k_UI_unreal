@@ -10836,28 +10836,30 @@ See the [bounded performance guide](../development/bound-json-performance.md).
 
 #### Implementation
 
-- [ ] Reduce temporary allocations during condensed JSON writing for internal bindings. Keep UE string escaping, original numeric tokens, case-sensitive key order and array order. Do not reuse computed results between reads.
-- [ ] Compare exact output against the previous path, including empty and nested values, keys and strings with escapes, preserved numeric spelling, ordinary numbers, reordered objects and mixed arrays. Preserve the distinction between projection and offer digests.
+- [x] Reduce temporary allocations during condensed JSON writing for internal bindings. Keep UE string escaping, original numeric tokens, case-sensitive key order and array order. Do not reuse computed results between reads.
+- [x] Compare exact output against the previous path, including empty and nested values, keys and strings with escapes, preserved numeric spelling, ordinary numbers, reordered objects and mixed arrays. Preserve the distinction between projection and offer digests.
 
 #### Verification
 
-- [ ] Run a separate equivalence check on real synthetic deliveries. Compare the isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` case in three alternating baseline/candidate pairs. Record test and process durations, ranges and any failures. Keep only a reproducible improvement. Require independent CODE and requirements review.
+- [x] Run a separate equivalence check on synthetic deliveries. Compare the isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` case in three alternating baseline/candidate pairs. Record test and process durations, ranges and any failures. Keep only a reproducible improvement. Require independent CODE and requirements review.
 - [ ] Full slot 12 after P10-C496 for a shared validation change. No variants deferred. Next scheduled full slot 15. Check actual parent before integration. Run all histories and launcher controls, Unit and Camera, Slate controls, E01 JSON preservation, packaged Resources, 49.6.0 Managed and Attach, 49.5.0 and 49.4.0 Managed and default Managed. Check delayed setup on 49.4.0 and both transport controls. Use fresh hosts and both player histories. Run all selectors below.
 
 Core 49.5.0 under `Warhammer.LiveCore.Setup.` requires `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495` and `AttachedShadowLordUseShooter495`. Core 49.6.0 under `Warhammer.LiveCore.Integration.` requires `RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction`. Follow [the player guide](../development/p10-core496-client.md) for runtime preparation and the same test commands, selecting this branch's integrated source and fresh output paths.
 
+On 29 December 2026 UTC the independent code and requirements reviews passed. On Windows x64, `f8b41da3` matched every one of 570,284 previous writer outputs in the separate diagnostic. In three isolated pairs the median Draught case fell from 239.37 to 190.58 seconds (20.4%). The same 567 Unit and Camera tests passed in 562.85 seconds against an earlier 560.22 seconds, so there is no demonstrated suite-wide saving. Five offscreen Slate controls, 2,024 histories, 605 other offline checks, eleven real Core checks and two transport controls also passed. Package and visible checks remain open for the integrated branch. See [measurements and scope](../development/bound-json-performance.md#equivalence-and-repeated-work).
+
 #### Graphical checks
 
-Codex runs both checks after the screen is released. Both block merge. No owner retest is required. Native Linux remains untested. Use Windows x64, PowerShell 7, a clean integrated `codex/faster-bound-json` checkout and the prepared 49.6.0 runtime. Finish the native checks first. Build and verify this candidate's complete package as in [Prepare and compile](../development/p10-core496-client.md#prepare-and-compile), substituting this branch and its commit for the old candidate. Use the [fixed installation](#windows-playtest-slot) for all launches. Do not permit public network access. In the client repository run the following before each test.
+Codex runs both checks after the screen is released. Both block merge. No owner retest is required. Native Linux remains untested. Use Windows x64, PowerShell 7, a clean integrated `codex/faster-bound-json` checkout and the prepared 49.6.0 runtime. Finish the native checks first. Build and verify this candidate's complete package as in [Prepare and compile](../development/p10-core496-client.md#prepare-and-compile), using the primary checkout. In those commands, replace `codex/p10-core496-client` with `codex/faster-bound-json`. Enter the printed absolute receipt path when prompted. Use the [fixed installation](#windows-playtest-slot) for all launches. Do not permit public network access. Run the following before each test.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $head = (git rev-parse HEAD).Trim()
 if ((git branch --show-current) -cne 'codex/faster-bound-json' -or (git status --porcelain)) { throw 'Check candidate.' }
-$publisher = 'C:\SWDev\warhammer\.local\manual-client\tools\Publish-CurrentClient.ps1'
-$receipt = (Resolve-Path -LiteralPath '.local/development/jsoncost-outside-copy.json').Path
-$verified = & $publisher -CopyReceipt $receipt -SourceHead $head -VerifyOnly
-$exe = $verified.clientExecutable
+$resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
+$receipt = (Resolve-Path -LiteralPath (Read-Host 'Absolute rebuilt package receipt path')).Path
+$exe = & $resolveClient -CopyReceipt $receipt -SourceHead $head
 if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe') { throw 'Check fixed installation.' }
 ```
 
