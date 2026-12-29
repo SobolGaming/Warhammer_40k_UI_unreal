@@ -246,12 +246,16 @@ TEST_CLASS_WITH_FLAGS(DefenderSlate495, "Warhammer.TestPilot",
             return !State.bUnknown && !State.bCanReconcile && !State.bBusy && State.bLastCommandHasOutcome &&
                 !State.bLastCommandAccepted && State.bLastCommandCommitted && State.LastHttpStatus == 422 &&
                 State.LastOutcomeCode == TEXT("rule_path_unsupported") && State.Error.Contains(TEXT("422")) &&
-                State.SessionRevision == RefusalRevision && !State.AcceptedActionCount && !State.Status.IsEmpty() &&
-                Panel->Status() == State.Status && Panel->HasNoControls() && !Client->PendingCommand;
+                State.SessionRevision == RefusalRevision && !State.AcceptedActionCount && State.Models.IsEmpty() &&
+                State.Status == TEXT("Core rejected the selection of Be'lakor. This preview cannot continue.") &&
+                Panel->Status() == State.Status && Panel->HasNoControls() &&
+                // A bound rejection retains the command record but has no outstanding request.
+                !Client->BlockedReplyForTests.GetValue() && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff();
         }, FTimespan::FromSeconds(2)).Then([this]()
         {
             Client->ReconcileUnknown();
-            TestRunner->TestTrue(TEXT("A journalled refusal cannot be retried"), Panel->ReplayClick() && Posts == 1);
+            TestRunner->TestTrue(TEXT("A journalled refusal cannot be retried"), Panel->ReplayClick() &&
+                Posts == 1 && Reads == 2 && !Client->BlockedReplyForTests.GetValue());
         });
     }
 
