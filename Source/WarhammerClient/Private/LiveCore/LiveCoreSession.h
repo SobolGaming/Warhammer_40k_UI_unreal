@@ -1916,6 +1916,9 @@ private:
     friend class FLiveCoreRapidPlacement494Test;
     friend class FLiveCoreReturnPanelTest;
     friend class FLiveCoreWarlordPanelTest;
+#if WITH_WARHAMMER_CQTEST
+    friend struct DefenderSlate495;
+#endif
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
     friend struct FLiveCoreChargeDeclineTestAccess;

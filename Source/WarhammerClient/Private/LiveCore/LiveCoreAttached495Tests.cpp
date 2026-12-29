@@ -1484,6 +1484,35 @@ struct FDelivery
     }
 };
 
+// The journal advances this player's checkpoint even when the command is refused.
+constexpr int32 RefusalRevision = 222;
+FString Refusal(FAutomationTestBase& Test, const FString& CommandId, const FDelivery& Window,
+    const FString& RecordedHash = {})
+{
+    TSharedPtr<FJsonObject> Recorded;
+    Wire::FReadError Error;
+    if (!Test.TestTrue(TEXT("Read the issuing player's window"), Wire::ParseObject(Window.Meta, Recorded, Error)))
+    { return {}; }
+    Recorded->SetNumberField(TEXT("session_revision"), RefusalRevision);
+    Recorded->SetStringField(TEXT("event_cursor"), FString::ChrN(62, '3') + TEXT("ac"));
+    Recorded->SetStringField(TEXT("projection_state_hash"),
+        RecordedHash.IsEmpty() ? FString::ChrN(62, 'c') + TEXT("12") : RecordedHash);
+    const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
+    Status->SetStringField(TEXT("status_kind"), TEXT("unsupported"));
+    Status->SetStringField(TEXT("message"), TEXT("Decision refused."));
+    for (const TCHAR* Field : {TEXT("actor_id"), TEXT("pending_request_id"), TEXT("decision_type")})
+    { Status->SetField(Field, MakeShared<FJsonValueNull>()); }
+    FString RecordedMeta;
+    if (!Test.TestTrue(TEXT("Write the recorded refusal"),
+        FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&RecordedMeta))))
+    { return {}; }
+    FString Body = Receipt(CommandId, Window.Meta, RecordedMeta, true);
+    Test.TestTrue(TEXT("Synthesize a journaled 422 without accepting the decision"),
+        Body.ReplaceInline(TEXT("command_committed"), TEXT("rule_path_unsupported"), ESearchCase::CaseSensitive) == 1 &&
+        Body.ReplaceInline(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"), ESearchCase::CaseSensitive) == 1);
+    return Body;
+}
+
 bool NoOtherControls(const FLiveCoreState& State, bool bBinding = false, bool bDeath = false,
     bool bDefenderUnit = false, bool bDefenderHold = false)
 {
@@ -4844,38 +4873,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Client->PendingCommand->Id != NormalId && Client->PendingCommand->Id != Id)) { return false; }
         ++ExpectedPosts;
         const FString WarpId = Client->PendingCommand->Id, WarpBody = Client->PendingCommand->Body;
-        // The journal advances this player's checkpoint even though Core refuses
-        // the decline. No new decision or board is available at that checkpoint.
-        constexpr int32 RefusalRevision = 222;
-        const auto Refusal = [&](const FString& CommandId, const FDelivery& Window,
-            const FString& RecordedHash = {}) -> FString
-        {
-            TSharedPtr<FJsonObject> Recorded;
-            Wire::FReadError Error;
-            if (!TestTrue(TEXT("Read the issuing player's window"), Wire::ParseObject(Window.Meta, Recorded, Error)))
-            { return {}; }
-            Recorded->SetNumberField(TEXT("session_revision"), RefusalRevision);
-            Recorded->SetStringField(TEXT("event_cursor"), FString::ChrN(62, '3') + TEXT("ac"));
-            Recorded->SetStringField(TEXT("projection_state_hash"),
-                RecordedHash.IsEmpty() ? FString::ChrN(62, 'c') + TEXT("12") : RecordedHash);
-            const auto Status = Recorded->GetObjectField(TEXT("lifecycle_status"));
-            Status->SetStringField(TEXT("status_kind"), TEXT("unsupported"));
-            Status->SetStringField(TEXT("message"), TEXT("Decision refused."));
-            for (const TCHAR* Field : {TEXT("actor_id"), TEXT("pending_request_id"), TEXT("decision_type")})
-            { Status->SetField(Field, MakeShared<FJsonValueNull>()); }
-            FString RecordedMeta;
-            if (!TestTrue(TEXT("Write the recorded refusal"),
-                FJsonSerializer::Serialize(Recorded.ToSharedRef(), TJsonWriterFactory<>::Create(&RecordedMeta))))
-            { return {}; }
-            FString Body = Receipt(CommandId, Window.Meta, RecordedMeta, true);
-            TestTrue(TEXT("Synthesize a journaled 422 without accepting the decision"),
-                Body.ReplaceInline(TEXT("command_committed"), TEXT("rule_path_unsupported"), ESearchCase::CaseSensitive) == 1 &&
-                Body.ReplaceInline(TEXT(R"("accepted":true)"), TEXT(R"("accepted":false)"), ESearchCase::CaseSensitive) == 1);
-            return Body;
-        };
         if (Refuse == ERefusal::WarpSurge)
         {
-            if (!Reply(Refusal(WarpId, AWarp), 422)) { return false; }
+            if (!Reply(Refusal(*this, WarpId, AWarp), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A bound Charge rejection stays visible and cannot be replayed"),
                 State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
@@ -5055,7 +5055,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const FString BindingId = Client->PendingCommand->Id, BindingBody = Client->PendingCommand->Body;
         if (Refuse == ERefusal::BindingShadow)
         {
-            if (!Reply(Refusal(BindingId, BBinding), 422)) { return false; }
+            if (!Reply(Refusal(*this, BindingId, BBinding), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A bound Fight rejection is visible and cannot be replayed"),
                 State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
@@ -5093,7 +5093,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 const FString Expected = CommandMetadata->GetStringField(TEXT("projection_state_hash"));
                 return Hash != Expected && Mixed.ReplaceInline(*Expected, *Hash, ESearchCase::CaseSensitive) == 1 &&
                     Reconcile(Receipt(BindingId, BBinding.Meta, Mixed, true)) &&
-                    Reconcile(Refusal(BindingId, BBinding, Hash), 422);
+                    Reconcile(Refusal(*this, BindingId, BBinding, Hash), 422);
             };
             if (!TestTrue(TEXT("Neither a 200 nor a 422 may reuse A's Fight or Charge view or B's previous view"),
                 WrongProjection(PeerFight->ProjectionHash) && WrongProjection(Charge->ProjectionHash) &&
@@ -5105,8 +5105,8 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Shared.ReplaceInline(*CommandRequest(true), *PeerFight->RequestId, ESearchCase::CaseSensitive) == 1 &&
                 OldCursor.ReplaceInline(*(FString::ChrN(63, '4') + TEXT("e")), *Other->Cursor, ESearchCase::CaseSensitive) == 1) ||
                 !TestTrue(TEXT("Timeout retains B's exact decline"), Reconcile({}, 0)) ||
-                !TestTrue(TEXT("A's refusal cannot settle B's decline"), Reconcile(Refusal(BindingId, ABinding), 422)) ||
-                !TestTrue(TEXT("A refusal starting in Command cannot settle B's Fight decline"), Reconcile(Refusal(BindingId, BCommand), 422)) ||
+                !TestTrue(TEXT("A's refusal cannot settle B's decline"), Reconcile(Refusal(*this, BindingId, ABinding), 422)) ||
+                !TestTrue(TEXT("A refusal starting in Command cannot settle B's Fight decline"), Reconcile(Refusal(*this, BindingId, BCommand), 422)) ||
                 !TestTrue(TEXT("Command still belongs to B"), Reconcile(Receipt(BindingId, BBinding.Meta, WrongActor, true))) ||
                 !TestTrue(TEXT("Command cannot repeat Draught"), Reconcile(Receipt(BindingId, BBinding.Meta, Retired, true))) ||
                 !TestTrue(TEXT("No reuse of A's Fight request"), Reconcile(Receipt(BindingId, BBinding.Meta, Shared, true))) ||
@@ -5320,7 +5320,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             CommandIds.Add(DeathId);
             if (Refuse == ERefusal::DeathDenied && Stage == EStage::BeforeShock)
             {
-                if (!Reply(Refusal(DeathId, BCommand), 422)) { return false; }
+                if (!Reply(Refusal(*this, DeathId, BCommand), 422)) { return false; }
                 Client->ReconcileUnknown();
                 const bool bKnown = TestTrue(TEXT("A refusal in the second window stays visible and cannot be retried"),
                     State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
@@ -5364,7 +5364,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     !TestTrue(TEXT("A timeout retains this exact window"), Reconcile({}, 0)) ||
                     !TestTrue(TEXT("A contradictory refusal retains the original pass"), Reconcile(Unrecorded, 422)) ||
                     !TestTrue(TEXT("A bare HTTP 422 cannot settle a pass"), Reconcile(NoReceipt, 422)) ||
-                    !TestTrue(TEXT("A refusal starting in the next window cannot settle this pass"), Reconcile(Refusal(DeathId, BNext), 422)) ||
+                    !TestTrue(TEXT("A refusal starting in the next window cannot settle this pass"), Reconcile(Refusal(*this, DeathId, BNext), 422)) ||
                     !TestTrue(TEXT("The first request cannot recur"), Reconcile(Receipt(DeathId, BCommand.Meta, Retired, true))) ||
                     !TestTrue(TEXT("B cannot inherit A's request"), Reconcile(Receipt(DeathId, BCommand.Meta, Borrowed, true))) ||
                     !TestTrue(TEXT("The visible event count must match"), Reconcile(Receipt(DeathId, BCommand.Meta, Extra, true))) ||
@@ -5459,7 +5459,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const FString DefenderId = Client->PendingCommand->Id, DefenderBody = Client->PendingCommand->Body;
         if (Refuse == ERefusal::DefenderUnit)
         {
-            if (!Reply(Refusal(DefenderId, BCommand), 422)) { return false; }
+            if (!Reply(Refusal(*this, DefenderId, BCommand), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A bound refusal stays visible and cannot be submitted again"),
                 State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
@@ -5492,7 +5492,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Extra.ReplaceInline(TEXT(R"("session_revision":191)"), TEXT(R"("session_revision":192)"),
                     ESearchCase::CaseSensitive) == 1) ||
                 !TestTrue(TEXT("Reconcile a timeout using the original ID and bytes"), Reconcile({}, 0)) ||
-                !TestTrue(TEXT("A refusal starting after the selection is not bound"), Reconcile(Refusal(DefenderId, BEnd), 422)) ||
+                !TestTrue(TEXT("A refusal starting after the selection is not bound"), Reconcile(Refusal(*this, DefenderId, BEnd), 422)) ||
                 !TestTrue(TEXT("No borrowed alias"), Reconcile(Receipt(DefenderId, BCommand.Meta, Borrowed, true))) ||
                 !TestTrue(TEXT("No recycled Command alias"), Reconcile(Receipt(DefenderId, BCommand.Meta, Retired, true))) ||
                 !TestTrue(TEXT("Require three visible events"), Reconcile(Receipt(DefenderId, BCommand.Meta, Extra, true))) ||
@@ -5621,7 +5621,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const FString HoldId = Client->PendingCommand->Id, HoldBody = Client->PendingCommand->Body;
         if (Refuse == ERefusal::DefenderHold)
         {
-            if (!Reply(Refusal(HoldId, BEnd), 422)) { return false; }
+            if (!Reply(Refusal(*this, HoldId, BEnd), 422)) { return false; }
             Client->ReconcileUnknown();
             const bool bKnown = TestTrue(TEXT("A recorded refusal ends the hold without a duplicate submission"),
                 State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.bLastCommandCommitted &&
@@ -5655,7 +5655,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 Extra.ReplaceInline(TEXT(R"("session_revision":198)"), TEXT(R"("session_revision":199)")) == 1 &&
                 WrongActor.ReplaceInline(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")")) == 1) ||
                 !TestTrue(TEXT("Reconcile a lost reply with B's original hold ID and bytes"), Reconcile({}, 0)) ||
-                !TestTrue(TEXT("A refusal must start at the hold"), Reconcile(Refusal(HoldId, BStop), 422)) ||
+                !TestTrue(TEXT("A refusal must start at the hold"), Reconcile(Refusal(*this, HoldId, BStop), 422)) ||
                 !TestTrue(TEXT("Reject A's alias"), Reconcile(Receipt(HoldId, BEnd.Meta, Borrowed, true))) ||
                 !TestTrue(TEXT("Reject an earlier selection alias"), Reconcile(Receipt(HoldId, BEnd.Meta, Retired, true))) ||
                 !TestTrue(TEXT("Require seven visible events"), Reconcile(Receipt(HoldId, BEnd.Meta, Extra, true))) ||
@@ -6195,5 +6195,9 @@ bool FLiveCoreAttached495RetryTest::RunTest(const FString&)
     }
     return true;
 }
+
+#if WITH_WARHAMMER_CQTEST
+#include "Tests/DefenderPanelPilotTests.inl"
+#endif
 
 #endif
