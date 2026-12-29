@@ -52,6 +52,14 @@ end Shooting as A, select and hold B's Scouts. Press Enter while A's Fire
 Overwatch is unanswered. Decline as A and end Shooting as B. Press Enter
 again at A's unanswered round-two Movement choice.
 
+For P4-PAIR-ORDER495 use --prepare-pair and the same four passes. With
+Deep Strike deployed at Y=50, hold Deep Strike first and use
+--verify-pair-order-dsv for Scouts then vehicle, or --verify-pair-order-dvs
+for vehicle then Scouts. With Scouts deployed at Y=50, hold the vehicle
+first and use --verify-pair-order-vsd for Scouts then Deep Strike, or
+--verify-pair-order-vds for Deep Strike then Scouts. Stop at B's unanswered
+Fire Overwatch on A's first turn.
+
 For B's Normal Move, use --prepare-pair and the same holds by A. Start
 --verify-pair-b-normal-scout-first or --verify-pair-b-normal-deep-first
 before B declines Fire Overwatch. End Shooting as A without firing. As B
@@ -451,7 +459,14 @@ CONTROL = "gw-11e-rules-and-event-updates-2026-07-22:app-core-rules:14.02.01-con
 FIXED_MISSIONS = {A: ["assassination", "bring_it_down"], B: ["bring_it_down", "cleanse"]}
 FIXED_CARDS = {A: ["assassination", "bring-it-down"], B: ["bring-it-down", "cleanse"]}
 PAIR = "P4-PAIR495"
+PAIR_ORDER_STOPS = {
+    "--verify-pair-order-dsv": (DEEP, [DEEP, SCOUT[A], VEHICLE], "Deep Strike, Scouts and vehicle"),
+    "--verify-pair-order-dvs": (DEEP, [DEEP, VEHICLE, SCOUT[A]], "Deep Strike, vehicle and Scouts"),
+    "--verify-pair-order-vsd": (SCOUT[A], [VEHICLE, SCOUT[A], DEEP], "vehicle, Scouts and Deep Strike"),
+    "--verify-pair-order-vds": (SCOUT[A], [VEHICLE, DEEP, SCOUT[A]], "vehicle, Deep Strike and Scouts"),
+}
 PAIR_STOPS = {
+    **PAIR_ORDER_STOPS,
     "--verify-pair-scout-first": (SCOUT[A], [SCOUT[A], VEHICLE, DEEP], "Scouts, vehicle and Deep Strike"),
     "--verify-pair-deep-first": (DEEP, [SCOUT[A], DEEP, VEHICLE], "Scouts, Deep Strike and vehicle"),
 }
@@ -1845,9 +1860,10 @@ def finite_answer(take, unique, request, *, required=None):
 
 
 def movement_history(take, unique, game, groups, request, answers, *, owner=A, decline=False, catalog_id=None,
-                     normal_first_group=None, battle_round=1):
+                     normal_first_group=None, battle_round=1, first_unit=None):
     request, selections = movement_choices(take, unique, game, groups, request, answers, owner=owner,
-                                           normal_first_group=normal_first_group, battle_round=battle_round)
+                                           normal_first_group=normal_first_group, battle_round=battle_round,
+                                           first_unit=first_unit)
     if request is None:
         request, opened, catalog_id = overwatch_window(take, unique, game, owner, catalog_id=catalog_id,
                                                        battle_round=battle_round)
@@ -1857,8 +1873,11 @@ def movement_history(take, unique, game, groups, request, answers, *, owner=A, d
     return request, selections, catalog_id
 
 
-def movement_choices(take, unique, game, groups, request, answers, *, owner, battle_round, normal_first_group=None):
+def movement_choices(take, unique, game, groups, request, answers, *, owner, battle_round, normal_first_group=None,
+                     first_unit=None):
     # Count finite selections and actions. Scout proposals use the same viewer stream and alias set.
+    if first_unit is None:
+        first_unit = SCOUT[owner]
     selections = []
     last = 9 if owner == A else 5
     for index in range(4, 4 + answers):
@@ -1870,7 +1889,7 @@ def movement_choices(take, unique, game, groups, request, answers, *, owner, bat
             continue
         movement_offer(request, game, groups, index, selections, owner=owner, battle_round=battle_round)
         action = index in ACTION_STOPS
-        required = HOLD if action else SCOUT[owner] if index == 4 else None
+        required = HOLD if action else first_unit if index == 4 else None
         result = finite_answer(take, unique, request, required=required)
         if not action:
             selections.append(result["selected_option_id"])
@@ -2152,7 +2171,8 @@ def setup_history(take, unique, game, old, current, groups, count, *, fixed, ful
     return following
 
 
-def history(session, old, current, pending, groups, count, *, fixed=False, normal=False, b_normal_end=False):
+def history(session, old, current, pending, groups, count, *, fixed=False, normal=False, b_normal_end=False,
+            first_unit=None):
     game = session.removeprefix("session-")
     viewer = old["viewer"]
     b_normal = count == 14 or b_normal_end
@@ -2186,7 +2206,7 @@ def history(session, old, current, pending, groups, count, *, fixed=False, norma
     if fixed:
         following, selections, catalog = movement_history(
             take, unique, game, groups, following, min(count, 10) - 4, decline=count >= 11,
-            normal_first_group=current["first_group"] if normal else None)
+            normal_first_group=current["first_group"] if normal else None, first_unit=first_unit)
         if count >= 12:
             turn = after_shooting(take, unique, game, viewer, following, current, groups, owner=A, scout_moved=normal)
             if b_normal or full_round:
@@ -5475,6 +5495,8 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
     normal = in_range or pair_stop in (*PAIR_NORMAL_STOPS, *PAIR_NORMAL_HOLDS_STOPS, *PAIR_NORMAL_ROUND_STOPS,
                                        *PAIR_SECOND_STOPS, *PAIR_ARRIVAL_STOPS)
     session, baseline = validate_receipt(saved, fixed=fixed, draw=False, pair=pair, in_range=in_range)
+    # Only these four round-one stops replace the original Scout-first requirement.
+    first_unit = PAIR_ORDER_STOPS[pair_stop][1][0] if pair_stop in PAIR_ORDER_STOPS else None
     orders, memberships = {}, {}
     for viewer in PLAYERS:
         old = baseline[viewer]
@@ -5488,7 +5510,7 @@ def verify(saved, count, *, fixed=False, pair_stop=None, checkpoints=None):
                 and row["projection"] != old["projection"]
                 and all(row[key] == old[key] for key in ("board", "rules", "source")), "unchanged view or altered board")
         orders[viewer] = history(session, old, row, pending, groups, count, fixed=fixed, normal=normal,
-                                 b_normal_end=b_normal_end)
+                                 b_normal_end=b_normal_end, first_unit=first_unit)
         if count == 14 or b_normal_end or (normal and count in (16, 21, 23)):
             memberships[viewer] = [turn["rules_unit_memberships"] for turn in row["turn"]]
     # Compare only the public unit order and complete membership rows. Keep
@@ -6270,7 +6292,8 @@ def run(argv):
                 return
             if argv[0] in PAIR_STOPS:
                 verify(json.loads(path.read_bytes()), 10, pair_stop=argv[0])
-                print(f"PASS - {PAIR} both histories confirm four active Fixed cards, no Tactical draw, "
+                label = "P4-PAIR-ORDER495" if argv[0] in PAIR_ORDER_STOPS else PAIR
+                print(f"PASS - {label} both histories confirm four active Fixed cards, no Tactical draw, "
                       f"three selections and holds in order ({PAIR_STOPS[argv[0]][2]}), 13 unchanged poses, "
                       "the reserved vehicle, 1 CP and 0 VP each and B's unanswered Fire Overwatch on A's turn.")
                 return

@@ -1,8 +1,28 @@
 # Faster feedback on Unreal client PRs
 
-**Proposal for Windows x64, UE 5.8.3, 2026-12-29.** The [migration plan](unreal-migration-plan.md#balanced-live-regression) owns acceptance. This supporting plan changes no current gate. The goal is to catch wrong commands, broken player views and real Core regressions on every gameplay PR, while running every expensive variant at least once per five migration merges.
+**Windows x64, UE 5.8.3.** See the [five-merge decision](#five-merge-decision). The [migration plan](unreal-migration-plan.md#balanced-live-regression) owns acceptance. This supporting plan changes no current gate. The goal is to catch wrong commands, broken player views and real Core regressions on every gameplay PR, while running every expensive variant at least once per five migration merges.
 
-## Recommendation
+## Five-merge decision
+
+**Keep the current [balanced schedule](unreal-migration-plan.md#balanced-live-regression).** The proposed narrower selection saved **zero seconds** across #263–267. All five changes required full runs. These observations provide no evidence that dropping a case would be safe. Keep full histories, Unit and Camera, fresh hosts and the required packaged and rendered checks. Keep the existing rotation for eligible unchanged variants. Slot 10 remains the next scheduled sweep.
+
+The times below are minutes on Windows x64, UE 5.8.3 and Core 49.5.0. Headless time includes the live games. Builds and histories overlap. Desktop time covers both host lifetimes, including setup, inputs and observation. These rows describe the recorded runs on the verified sources. The times exclude reviews, repairs and earlier diagnostic runs.
+
+| PR | Slot | Full-run reason | Live games | Through headless | Within that, live | Desktop |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| [#263](unreal-migration-plan.md#p5-attached-defender-hold495--let-b-remain-stationary-and-inspect-as-fire-overwatch) | 4 | Reversed roles and shared reactions | 7 | ≈55.8 | 39.0 | Excluded |
+| [#264](evidence/2026-12-29-p5attacheddefenderdecline495-visible.json) | 5 | Scheduled sweep | 7 | 47.1 | 30.8 | 39.1 |
+| [#265](evidence/2026-12-29-p5attacheddefenderend495-visible.json) | 6 | Private scoring event | 7 | 48.0 | 31.4 | 41.5 |
+| [#266](evidence/2026-12-29-p5attachedsecondcommand495-visible.json) | 7 | Round-specific recovery | 7 | 52.6 | 34.7 | 40.6 |
+| [#267](evidence/2026-12-29-p4pairorder495-visible.json) | 8 | Reopening a pending action | 13 | 56.6 | 43.6 | 17.3 |
+
+The first observation is retrospective. It lacks an independent inventory and complete attempt records. Exclude it from medians and any equivalence claim. On the remaining four, the median through headless completion was **50.3 min**. The median from the first recorded start to the last host shutdown was **89.0 min**. The two largest costs were the desktop games (39.8 min) and headless live games (33.0 min). Editor Unit and Camera took 7.3 min. Histories took 8.9 min and overlapped other checks. Median total live host startup was 1.3 min. Command intervals also include Unreal work and other reads, so these measurements cannot isolate Core response latency.
+
+Across the five observations the plan required 41 live games. The four prospective comparisons checked 34 live results, ordered Python IDs, Editor discovery and observed reports. The final comparison rejected omitted, renamed, extra, duplicate, warning and failed entries, including simulated failures of the combined command, stale submission and wrong-viewer guards. The actual negative cases still exercised the client. The initial #267 source needed a model-order correction. Only the repaired run appears above.
+
+**Keep the measured improvements.** Reuse immutable test inputs and the faster discovery runner. Use the five panel tests for fast feedback on the affected control. Use Automation Driver for related routed-input changes and Slate Inspector for diagnosis. None of these replaces real Core or package verification. For a future timing experiment, first isolate repeated desktop preparation on an unchanged route, then compare request and processing time on the longest live path. Revisit additional rotation only when a genuinely eligible change has a protected fast counterpart and independently verified coverage. No change to acceptance or owner testing is required.
+
+## Original recommendation
 
 1. Run the fastest checks against the change first. Reuse setup within a test process. Keep a real HTTP exchange and a playable route through [Warhammer_40k_AI](https://github.com/SobolGaming/Warhammer_40k_AI) on every migration PR.
 2. Spend the most effort on the two repeated desktop playthroughs. Test the same Slate controls against short, deterministic scenarios. Prove one small interaction with actual input routing. Keep packaged testing for what only a packaged game can establish.
@@ -101,7 +121,7 @@ For each finding, record the source and profile, test ID, operation, call count,
 
 Compare at least three unprofiled baseline/candidate pairs with alternating order on the same machine. Pin engine, Core, build mode, fixture workload and concurrency. Separate cold and warm measurements. Report median, range, first failure signal and end-to-end wall time. If the gain is smaller than the run-to-run spread, collect more data or mark it inconclusive. Require identical test identities, relevant assertions, positive and negative results, viewer boundaries and cleanup. Rerun all affected gates and check the next full sweep for a regression. Keep only reproducible gains.
 
-## Proposed schedule
+## Schedule evaluated in the trial
 
 Use the [existing merge counter and complementary pair](unreal-migration-plan.md#choose-complementary-games). After #259, #260 was slot 1. Documentation, test maintenance, drafts and retries do not advance the counter. Recompute against the actual parent before merge. A forced full run never resets it. For example, #263 at slot 4 needs all seven for reversed viewer roles and catalog reuse. Slot 5 still needs the full set.
 
@@ -184,7 +204,9 @@ See [the defender panel pilot](../development/defender-panel-pilot.md) for step 
 
 [The rendered session form pilot](../development/session-form-pilot.md#windows-results-on-2026-12-29-utc) completes step 4. Retain Driver for related input changes and Inspector as an optional local diagnostic. Starting a separate Editor for every change would cost about 21 seconds on this workstation. No existing acceptance check was removed.
 
-For PR 2, the [#268 optimization](../development/unit-test-performance.md) already shares inputs and [#269](../development/history-discovery.md) optimizes discovery. On #268’s local profile, 399 paired histories took 604.5 of 774.6 test seconds. On #262, `Attached495.DraughtCommand` took 108.9 of 440.0 native test seconds. [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) reuses serialized inputs within that one test. Reuse immutable inputs only. Preserve every real parser call, independent mutation and diagnostic name. Keep the combined command test intact when affected. Run the optimized histories once and the separate launcher and host checks once, following [#262’s instructions](../development/p5-attached-defender-495.md#prepare-and-compile).
+For step 2, the [#268 optimization](../development/unit-test-performance.md) already shares inputs and [#269](../development/history-discovery.md) optimizes discovery. On #268’s local profile, 399 paired histories took 604.5 of 774.6 test seconds. On #262, `Attached495.DraughtCommand` took 108.9 of 440.0 native test seconds. [#274](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/274) reuses serialized inputs within that one test. Reuse immutable inputs only. Preserve every real parser call, independent mutation and diagnostic name. Keep the combined command test intact when affected. Run the optimized histories once and the separate launcher and host checks once, following [#262’s instructions](../development/p5-attached-defender-495.md#prepare-and-compile).
+
+[The five-merge decision](#five-merge-decision) closes step 5. The existing rotation stays in effect. The incomplete first observation and the lack of eligible deferrals prevent a claim of equivalent coverage from a smaller suite.
 
 ## What would count as faster
 

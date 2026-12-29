@@ -1120,6 +1120,7 @@ enum class EStop
     MixedTacticalDeepFirst, MixedTacticalScoutFirst,
     MixedFixedDeepFirst, MixedFixedScoutFirst,
     PairMovementDeepFirst, PairMovementScoutFirst,
+    PairOrderDSV, PairOrderDVS, PairOrderVSD, PairOrderVDS,
     PairNormalDeepFirst, PairNormalScoutFirst,
     PairNormalHoldsDeepFirst, PairNormalHoldsScoutFirst,
     PairScoutTypeDeepFirst, PairScoutTypeScoutFirst,
@@ -1554,11 +1555,26 @@ void AppendDrawRoute(TArray<FStep>& Route, EView Stage, bool bSubmit)
     AppendCheckedChoice(Route, Result, Actor, EAction::Stop);
 }
 
-void AppendRemainingHolds(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
+// Deployment order and the three explicit unit choices are independent.
+struct FOpeningOrder
 {
-    AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Submit, bDeepFirst ? MoveDeep : MoveVehicle);
+    const TCHAR* First;
+    const TCHAR* Second;
+    const TCHAR* Last;
+    const TCHAR* Holds;
+};
+
+FOpeningOrder ScoutsFirstOrder(bool bDeepFirst)
+{
+    return bDeepFirst ? FOpeningOrder{MoveScouts, MoveDeep, MoveVehicle, TEXT("scouts,deep,vehicle")} :
+        FOpeningOrder{MoveScouts, MoveVehicle, MoveDeep, TEXT("scouts,vehicle,deep")};
+}
+
+void AppendRemainingHolds(TArray<FStep>& Route, const FOpeningOrder& Order, EAction Reaction)
+{
+    AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Submit, Order.Second);
     AppendCheckedChoice(Route, EView::SecondAction, A, EAction::Submit, Stay);
-    AppendCheckedChoice(Route, EView::LastUnit, A, EAction::Submit, bDeepFirst ? MoveVehicle : MoveDeep);
+    AppendCheckedChoice(Route, EView::LastUnit, A, EAction::Submit, Order.Last);
     AppendCheckedChoice(Route, EView::LastAction, A, EAction::Submit, Stay);
 
     // Return to B and refresh again, so even the delivery number repeats.
@@ -1566,11 +1582,11 @@ void AppendRemainingHolds(TArray<FStep>& Route, bool bDeepFirst, EAction Reactio
     AppendCheckedChoice(Route, EView::FireOverwatch, B, Reaction);
 }
 
-void AppendStationaryRoute(TArray<FStep>& Route, bool bDeepFirst, EAction Reaction)
+void AppendStationaryRoute(TArray<FStep>& Route, const FOpeningOrder& Order, EAction Reaction)
 {
-    AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, MoveScouts);
+    AppendCheckedChoice(Route, EView::MovementUnit, A, EAction::Submit, Order.First);
     AppendCheckedChoice(Route, EView::MovementAction, A, EAction::Submit, Stay);
-    AppendRemainingHolds(Route, bDeepFirst, Reaction);
+    AppendRemainingHolds(Route, Order, Reaction);
 }
 
 void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst, bool bHoldRemaining, EAction Reaction,
@@ -1583,7 +1599,7 @@ void AppendNormalRoute(TArray<FStep>& Route, bool bDeepFirst, bool bHoldRemainin
     const bool bDetour = !bDeepFirst && !bDirectOnly;
     AppendCheckedChoice(Route, EView::NormalPath, A, bDetour ? EAction::Detour : EAction::Confirm);
     if (bDetour) { AppendCheckedChoice(Route, EView::NormalCorrection, A, EAction::Confirm); }
-    if (bHoldRemaining) { AppendRemainingHolds(Route, bDeepFirst, Reaction); }
+    if (bHoldRemaining) { AppendRemainingHolds(Route, ScoutsFirstOrder(bDeepFirst), Reaction); }
     else { AppendCheckedChoice(Route, EView::SecondUnit, A, EAction::Stop); }
 }
 
@@ -1918,6 +1934,7 @@ struct FMovementGroups
     int32 BPathSubmissions;
     int32 PlacedRound;
     int32 OpeningSubsetCount;
+    FOpeningOrder Order;
 
     bool MatchesNormalEditor(const FLiveCoreState& View, bool bForB) const
     {
@@ -2010,6 +2027,31 @@ struct FMovementGroups
         {
             if (!Unit.ModelIds.ContainsByPredicate([&](const FString& Id) { return Same(Id, Member.ModelId); }))
             { return false; }
+        }
+        return true;
+    }
+
+    bool MatchesOpeningUnits(const FLiveCoreState& View, EView Stage) const
+    {
+        // Core keeps its original row order after each activation, including
+        // the unplaced vehicle. Only the remaining deployed models can focus.
+        int32 Index = 0;
+        for (const TCHAR* Unit : {MoveDeep, MoveScouts, MoveVehicle})
+        {
+            if ((Stage != EView::MovementUnit && Same(Unit, Order.First)) ||
+                (Stage == EView::LastUnit && Same(Unit, Order.Second))) { continue; }
+            const int32 Placed = Same(Unit, MoveScouts) ? 5 : Same(Unit, MoveDeep) ? 3 : 0;
+            if (!View.Options.IsValidIndex(Index) || !MatchesUnit(View.Options[Index], Unit) ||
+                Warhammer::LiveCore::FocusMembers(View, Index).Num() != Placed) { return false; }
+            ++Index;
+        }
+        if (Index != View.Options.Num()) { return false; }
+        for (int32 I = 0; I < View.Models.Num(); ++I)
+        {
+            const auto& Model = View.Models[I];
+            const int32 Expected = View.Options.IndexOfByPredicate([&](const FLiveCoreOption& Row)
+            { return Same(Row.Id, Model.PlacedUnitId); });
+            if (Warhammer::LiveCore::FocusForModel(View, I) != Expected) { return false; }
         }
         return true;
     }
@@ -3347,7 +3389,7 @@ struct FAfterDeploymentView
         const bool bEnd = bA && (ScoutsWithoutAttacks(Stage) || bAfterHits) && DeepOnly(View);
         const bool bWound = bAfterHits && !bGroups && !bEnd && bA && View.DecisionPresentation == Presentation::FiniteOptions;
         // Only intact two-Fixed games offer B a path before any Scout attack.
-        const bool bCanMove = !bLater && ((bA && Stage == EView::MovementAction) ||
+        const bool bCanMove = !bLater && ((bA && Stage == EView::MovementAction && Same(Groups.Order.First, MoveScouts)) ||
             (!bA && Stage == EView::MovementActionB && Groups.bBothFixed && !EndPrompt));
         const int32 Round = bLater ? Groups.PlacedRound : EndPrompt ? EndPrompt->Round : bRoundTwo ? 2 : 1;
         const FString Header = View.DecisionPresentation == Presentation::OpeningHiddenChoice ?
@@ -3697,7 +3739,7 @@ struct FAfterDeploymentView
                 Same(Prompt.Title, TEXT("Waiting for a decision")) &&
                 Same(Prompt.Detail, TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready."));
         }
-        const int32 Count = bLater && Stage == EView::MovementUnit ? 3 :
+        const int32 Count = (bLater || Groups.bBothFixed) && Stage == EView::MovementUnit ? 3 :
             Stage == EView::SecondUnit || bCanMove ? 2 : 1;
         if (!Offer || View.DecisionPresentation != Presentation::FiniteOptions || View.Options.Num() != Count ||
             !Request.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive)) { return false; }
@@ -3714,9 +3756,11 @@ struct FAfterDeploymentView
                 Same(Prompt.Title, TEXT("Bring in the vehicle")) &&
                 Same(Prompt.Detail, TEXT("Submit now selects Ingress. Review its placement before confirming."));
         }
-        const bool bScoutAction = Stage == EView::MovementAction || Stage == EView::MovementActionB ||
-            Stage == EView::RoundTwoScoutAction;
-        if (bScoutAction || Stage == EView::SecondAction || Stage == EView::LastAction || Stage == EView::RoundTwoDeepAction)
+        const TCHAR* OpeningUnit = Stage == EView::MovementAction ? Groups.Order.First :
+            Stage == EView::SecondAction ? Groups.Order.Second : Stage == EView::LastAction ? Groups.Order.Last : nullptr;
+        const bool bScoutAction = Stage == EView::MovementActionB || Stage == EView::RoundTwoScoutAction ||
+            (OpeningUnit && Same(OpeningUnit, MoveScouts));
+        if (bScoutAction || OpeningUnit || Stage == EView::RoundTwoDeepAction)
         {
             const auto& Hold = View.Options.Last();
             if (!Same(View.RequestType, TEXT("select_movement_action")) || !Same(Hold.Id, Stay) ||
@@ -3749,7 +3793,7 @@ struct FAfterDeploymentView
                 return Same(Prompt.Title, TEXT("Keep the Scouts in place")) &&
                     Same(Prompt.Detail, TEXT("Submit now chooses Remain Stationary for the five Scouts."));
             }
-            const bool bDeep = Stage == EView::RoundTwoDeepAction || (Stage == EView::SecondAction) == Groups.bDeepFirst;
+            const bool bDeep = Stage == EView::RoundTwoDeepAction || Same(OpeningUnit, MoveDeep);
             return Same(Prompt.Title, bDeep ? TEXT("Keep Deep Strike in place") : TEXT("Keep the vehicle in reserve")) &&
                 Same(Prompt.Detail, bDeep ? TEXT("Submit now chooses Remain Stationary for the Deep Strike unit.") :
                     TEXT("Submit now leaves the vehicle in Strategic Reserves."));
@@ -3779,6 +3823,18 @@ struct FAfterDeploymentView
             if (Stage == EView::LastUnit) { return Offered(MoveVehicle); }
             return (Stage == EView::SecondUnit || (Stage == EView::MovementUnit && Offered(MoveScouts))) &&
                 Offered(MoveDeep) && Offered(MoveVehicle);
+        }
+        if (Groups.bBothFixed && (Stage == EView::MovementUnit || Stage == EView::SecondUnit || Stage == EView::LastUnit))
+        {
+            if (!Groups.MatchesOpeningUnits(View, Stage)) { return false; }
+            if (Stage == EView::MovementUnit)
+            {
+                const FString Detail(Prompt.Detail);
+                return Same(Prompt.Title, TEXT("Choose the first unit")) && Detail.Contains(TEXT("Scout")) &&
+                    Detail.Contains(TEXT("Normal Move")) && Detail.Contains(TEXT("Remain Stationary"));
+            }
+            return Same(Prompt.Title, Stage == EView::SecondUnit ? TEXT("Select the next unit") : TEXT("Select the last unit")) &&
+                Same(Prompt.Detail, TEXT("Submit now selects this unit. Only Remain Stationary is available in this preview."));
         }
         if (Stage == EView::MovementUnit || Stage == EView::MovementUnitB || Stage == EView::RoundTwo)
         {
@@ -3969,7 +4025,7 @@ public:
             const auto Reaction = DeclinesOverwatch() ? EAction::Submit : EAction::Stop;
             AppendHandoff(Route, EView::MovementUnit, B);
             if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst(), HoldsAfterNormal(), Reaction, DeclaresScouts()); }
-            else { AppendStationaryRoute(Route, DeepFirst(), Reaction); }
+            else { AppendStationaryRoute(Route, OpeningOrder(), Reaction); }
             if (ChoosesScoutType()) { AppendScoutType(Route, ScoutStop(), PlaysScoutOne()); }
             else if (DeclinesOverwatch())
             { AppendAfterDecline(Route, BothFixed(), PlaysSecondMovement(), PlacesVehicle(), DeepFirst(), CompletesGame(), RouteB()); }
@@ -4456,7 +4512,7 @@ public:
         if (!bLater && Step.View == EView::MovementAction && Step.Action == EAction::Submit)
         {
             if (!NoReceipt(View) || !MovementCounts(1))
-            { return Finish(TEXT("Expected one Scout selection and no answer to A's movement action.")); }
+            { return Finish(TEXT("Expected one unit selection and no answer to A's movement action.")); }
         }
         if (NormalEditor(Step.View) && (Step.Action == EAction::Detour || Step.Action == EAction::Confirm))
         {
@@ -4470,7 +4526,7 @@ public:
             if (!Same(Step.Player, A) || !NoReceipt(View) || !MovementCounts(2) ||
                 AfterDeploymentB.Stage != EView::SecondUnit || (Step.Action == EAction::Stop) != bStop ||
                 (bStop && Index + 1 != Route.Num()))
-            { return Finish(TEXT("Expected A's refreshed, unanswered choice between Deep Strike and the vehicle.")); }
+            { return Finish(TEXT("Expected A's refreshed, unanswered choice between the two remaining units.")); }
             if (MovesScouts() && !NormalCounts(Step, 10))
             { return Finish(TEXT("Expected only A's Scout selection, Normal Move and reviewed paths.")); }
             if (bStop) { return Finish(nullptr); }
@@ -5170,7 +5226,7 @@ public:
                 if (DrawsA() && Command.bReplacement)
                 {
                     if (MovesScouts()) { AppendNormalRoute(Route, DeepFirst(), true, EAction::Stop); }
-                    else { AppendStationaryRoute(Route, DeepFirst(), EAction::Stop); }
+                    else { AppendStationaryRoute(Route, OpeningOrder(), EAction::Stop); }
                 }
                 else { AppendCheckedChoice(Route, Step.View, Step.Player, EAction::Stop); }
             }
@@ -6400,9 +6456,22 @@ private:
             Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairDeploymentScoutFirst;
     }
 
+    FOpeningOrder OpeningOrder() const
+    {
+        switch (Stop)
+        {
+        case EStop::PairOrderDSV: return {MoveDeep, MoveScouts, MoveVehicle, TEXT("deep,scouts,vehicle")};
+        case EStop::PairOrderDVS: return {MoveDeep, MoveVehicle, MoveScouts, TEXT("deep,vehicle,scouts")};
+        case EStop::PairOrderVSD: return {MoveVehicle, MoveScouts, MoveDeep, TEXT("vehicle,scouts,deep")};
+        case EStop::PairOrderVDS: return {MoveVehicle, MoveDeep, MoveScouts, TEXT("vehicle,deep,scouts")};
+        default: return ScoutsFirstOrder(DeepFirst());
+        }
+    }
+
     bool BothFixed() const
     {
-        return RangeBoard() || Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairDeploymentScoutFirst ||
+        return !Same(OpeningOrder().First, MoveScouts) || RangeBoard() ||
+            Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairDeploymentScoutFirst ||
             Stop == EStop::PairMovementDeepFirst || Stop == EStop::PairMovementScoutFirst || MovesB() || PlaysToRoundTwo() ||
             (MovesScouts() && !MixedMove());
     }
@@ -6484,7 +6553,11 @@ private:
             bA && (Step.View == EView::LastAction || VehicleAction(Step.View)) ? 1 :
             !bA && Step.View == EView::MovementActionB ? 1 : 0;
         const bool bScoutFinish = ChecksScoutFinish(Step);
-        if (Step.PlacedRound || bScoutFinish)
+        const bool bOpeningSelection = bA && BothFixed() &&
+            (Step.View == EView::MovementUnit || Step.View == EView::MovementAction ||
+             Step.View == EView::SecondUnit || Step.View == EView::SecondAction ||
+             Step.View == EView::LastUnit || Step.View == EView::LastAction);
+        if (Step.PlacedRound || bScoutFinish || bOpeningSelection)
         {
             // The acting player must retain the full issued list while
             // refreshing, handing off and returning to a pending hold.
@@ -6665,6 +6738,7 @@ private:
             Stop == EStop::FixedDeploymentDeepFirst || Stop == EStop::FixedMovementDeepFirst ||
             Stop == EStop::MixedTacticalDeepFirst || Stop == EStop::MixedFixedDeepFirst ||
             Stop == EStop::PairDeploymentDeepFirst || Stop == EStop::PairMovementDeepFirst ||
+            Stop == EStop::PairOrderDSV || Stop == EStop::PairOrderDVS ||
             Stop == EStop::PairNormalDeepFirst || Stop == EStop::PairNormalHoldsDeepFirst ||
             Stop == EStop::PairScoutTypeDeepFirst || Stop == EStop::PairScoutRangeDeepFirst ||
             Stop == EStop::PairHoldFireDeepFirst || Stop == EStop::PairScoutSubsetDeepFirst ||
@@ -7090,7 +7164,7 @@ private:
                 return (bA ? AfterDeploymentA : AfterDeploymentB).Matches(View, Step.View, Prompt,
                     FMovementGroups{Scouts, DeepStrike, BMembers, DeepFirst(), UsesFixedOpening(), BothFixed(), RangeBoard(),
                         CoherencyBoard(), CleanupCount() > 0, bDeclinedBravery, CarriesReturnDamage(Step),
-                        PathSubmissions(Step), BPathSubmissions(Step), Step.PlacedRound, OpeningSubsetCount()},
+                        PathSubmissions(Step), BPathSubmissions(Step), Step.PlacedRound, OpeningSubsetCount(), OpeningOrder()},
                     Step.View == EView::ReturnRifle || (Step.View == EView::RoundTwo && PlaysReturnVolley()) ? ReturnRifle.Answers() :
                         Step.View == EView::AfterBravery ? CoherencyChoices.Num() + 1 :
                         CoherencyStage(Step.View) ? CoherencyChoices.Num() : Command.Submitted) &&
@@ -7848,12 +7922,17 @@ private:
                 TEXT("placed=13 reserve=1 cp-each=1 vp-each=0"),
                 DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), DeepFirst() ? 0 : 1));
         }
+        else if (!Same(OpeningOrder().First, MoveScouts))
+        {
+            Test->AddInfo(FString::Printf(TEXT("P4-PAIR-ORDER495 player=A order=%s holds=%s ")
+                TEXT("overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
+                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), OpeningOrder().Holds));
+        }
         else if (BothFixed() && !StopsAfterFixedDeployment())
         {
             Test->AddInfo(FString::Printf(TEXT("P4-PAIR495 player=A order=%s holds=%s ")
                 TEXT("overwatch=unanswered placed=13 reserve=1 cp-each=1 vp-each=0"),
-                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"),
-                DeepFirst() ? TEXT("scouts,deep,vehicle") : TEXT("scouts,vehicle,deep")));
+                DeepFirst() ? TEXT("deep-first") : TEXT("scout-first"), OpeningOrder().Holds));
         }
         else if (DrawsA() || DeclinesOverwatch())
         {
@@ -8157,6 +8236,38 @@ bool FLiveCorePairMovementScoutFirst495RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreFormations495Integration;
     return StartSetup495(this, EStop::PairMovementScoutFirst);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairOrderDSV495RealTest,
+    "Warhammer.LiveCore.Setup.PairOrderDSV495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairOrderDSV495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairOrderDSV);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairOrderDVS495RealTest,
+    "Warhammer.LiveCore.Setup.PairOrderDVS495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairOrderDVS495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairOrderDVS);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairOrderVSD495RealTest,
+    "Warhammer.LiveCore.Setup.PairOrderVSD495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairOrderVSD495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairOrderVSD);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairOrderVDS495RealTest,
+    "Warhammer.LiveCore.Setup.PairOrderVDS495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCorePairOrderVDS495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::PairOrderVDS);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePairNormalScoutFirst495RealTest,

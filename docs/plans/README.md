@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-PAIR-ORDER495** in [PR #267](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/267) covers [Choose which unit activates first on Core 49.5.0](../development/p4-pair-order-495.md). [2916 automated checks](evidence/2026-12-29-p4pairorder495-native.json) and [both screen checks](evidence/2026-12-29-p4pairorder495-visible.json) passed.
+
 **P5-ATTACHED-SECOND-COMMAND495** in [PR #266](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/266) covers [Choose round-two effects for Be’lakor on Core 49.5.0](../development/p5-attached-second-command-495.md). [2903 automated checks](evidence/2026-12-29-p5attachedsecondcommand495-native.json) and [both screen checks](evidence/2026-12-29-p5attachedsecondcommand495-visible.json) passed.
 
 **P5-ATTACHED-DEFENDER-END495** in [PR #265](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/265) covers [End the first round after B skips Shooting on Core 49.5.0](../development/p5-attached-defender-end-495.md). [2892 automated checks](evidence/2026-12-29-p5attacheddefenderend495-native.json) and [both screen checks](evidence/2026-12-29-p5attacheddefenderend495-visible.json) passed.

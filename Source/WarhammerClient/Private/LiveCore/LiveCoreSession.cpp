@@ -15421,7 +15421,7 @@ static const TCHAR* ScoutRoundTwoDecision(EScoutStop Stop)
 
 static bool MovementUnits(const FObject& Request, const FObject& Board, const FObject& Models,
     const TArray<TSharedPtr<FJsonValue>>& Options, FLiveCoreState& State, bool bPlayerB = false, bool bPlaced = false,
-    bool bAfterScouts = false)
+    bool bAfterScouts = false, bool bPairOrder = false)
 {
     const auto Payload = Object(Request, TEXT("payload"));
     const auto UI = Object(Request, TEXT("interaction"));
@@ -15436,12 +15436,21 @@ static bool MovementUnits(const FObject& Request, const FObject& Board, const FO
     TArray<FString> Candidates;
     if (!StringIds(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), Candidates) ||
         Candidates.Num() != Options.Num()) { return false; }
+    int32 PreviousRank = INDEX_NONE;
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
-        if (bPlaced && !PlacedUnit(Candidates[Index], bPlayerB)) { return false; }
-        const bool bVehicle = bPlaced ? Exact(Candidates[Index], Vehicle) :
+        if ((bPlaced || bPairOrder) && !PlacedUnit(Candidates[Index], bPlayerB)) { return false; }
+        if (bPairOrder)
+        {
+            // The player chooses the activation order. Core keeps the rows in
+            // the original order, dropping only the units that have acted.
+            const int32 Rank = Exact(Candidates[Index], Deep) ? 0 : Exact(Candidates[Index], Squad) ? 1 : 2;
+            if (Rank <= PreviousRank) { return false; }
+            PreviousRank = Rank;
+        }
+        const bool bVehicle = (bPlaced || bPairOrder) ? Exact(Candidates[Index], Vehicle) :
             !bPlayerB && Index == Options.Num() - 1 && (Index > 0 || Exact(Candidates[Index], Vehicle));
-        const bool bScouts = bPlayerB || (bPlaced ? Exact(Candidates[Index], Squad) : Options.Num() == 3 && Index == 1);
+        const bool bScouts = bPlayerB || ((bPlaced || bPairOrder) ? Exact(Candidates[Index], Squad) : Options.Num() == 3 && Index == 1);
         const TCHAR* Unit = bPlayerB ? Scouts : bVehicle ? Vehicle : bScouts ? Squad : Deep;
         const TCHAR* Label = bVehicle ? TEXT("CORE Vehicle Monster") :
             bScouts ? TEXT("CORE Intercessor-like Infantry") : TEXT("CORE Deep Strike Unit");
@@ -15461,9 +15470,9 @@ static bool MovementUnits(const FObject& Request, const FObject& Board, const FO
             Members.Num() != (bScouts ? 5 - (bPlayerB ? State.OpeningDestroyedScoutIds.Num() :
                 State.OpeningDestroyedAlphaScoutIds.Num()) : bVehicle ? 1 : 3))
         { return false; }
-        // Core emits sorted living IDs. Verify even units hidden by the
-        // round-two preview and the single reserve member in both views.
-        if (bAfterScouts)
+        // Core sorts living IDs within each unit, including remaining units
+        // after a hold. Check both viewers before exposing any options.
+        if (bAfterScouts || bPairOrder)
         {
             for (int32 I = 1; I < Members.Num(); ++I)
             {
@@ -15531,6 +15540,12 @@ static bool MovementActions(const FObject& View, const FObject& Request, const F
     return MovementActionContext(View, Request, Game, State, Actor, Round, Unit) && Exact(Unit, Selected);
 }
 
+static bool OpeningPairOrder(const FLiveCoreScoutDelivery& Delivery)
+{
+    return Delivery.Turn && Delivery.Turn->Round == 1 && !Delivery.PlacedRound && !Delivery.bAfterScoutShooting &&
+        Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth && Exact(Delivery.Actor, TEXT("player-a"));
+}
+
 static bool SupportsNormal(const FLiveCoreScoutDelivery& Delivery)
 {
     // Both viewers can inspect a pending move. The actor's retained Tactical
@@ -15544,6 +15559,11 @@ static bool SupportsNormal(const FLiveCoreScoutDelivery& Delivery)
         return bPair && Exact(Delivery.Unit, Scouts) && Delivery.DestroyedScouts.IsEmpty() &&
             Delivery.DestroyedAlphaScouts.IsEmpty();
     }
+    // A finite Normal Move requires the complete list from the Scout-first
+    // selection. A reopened action alone cannot establish which units acted.
+    if (bPair && (Delivery.Movement == EMovement::SelectUnit || Delivery.Movement == EMovement::RemainStationary ||
+        Delivery.Movement == EMovement::NormalMove) &&
+        !SameInventory(Delivery.MovementInventory, {Deep, Squad, Vehicle})) { return false; }
     return Exact(Delivery.Actor, TEXT("player-a")) && Exact(Delivery.Unit, Squad) &&
         (bPair || Delivery.FixedPair == EOpeningFixedPair::AssassinationBringItDownForA ||
             Delivery.FixedPair == EOpeningFixedPair::BringItDownCleanseForB);
@@ -15721,7 +15741,8 @@ static bool OpeningArrival(const FObject& View, const FObject& Request, const FO
 
 static bool OpeningMovement(const FObject& View, const FObject& Models, const FObject& Request, const FObject& Board,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State,
-    const TSharedRef<FLiveCoreScoutDelivery>& Delivery, bool bInspectSurvivors = false)
+    const TSharedRef<FLiveCoreScoutDelivery>& Delivery, bool bInspectSurvivors = false,
+    const FLiveCoreScoutCheckpoint* Checkpoint = nullptr)
 {
     FString Actor;
     const bool bPlayerB = IsString(View, TEXT("active_player_id"), TEXT("player-b"));
@@ -15735,6 +15756,8 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
         Board->Values.Num() != 5) { return false; }
     State.RequestId = Delivery->RequestId;
     const bool bAction = Exact(State.RequestType, MovementAction);
+    const bool bPairOrder = !bPlaced && !bRoundTwo && !bPlayerB && !Delivery->bAfterScoutShooting &&
+        Delivery->FixedPair == EOpeningFixedPair::AssassinationBringItDownForBoth;
     const bool bInspect = Delivery->IsPlacedInspection() || bInspectSurvivors;
     const bool bActing = !bInspect && Exact(State.ViewerPlayerId, Actor);
     if (bAction)
@@ -15743,7 +15766,7 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
         { return false; }
     }
     else if (!Exact(State.RequestType, Movement) ||
-        !MovementUnits(Request, Board, Models, Options, State, bPlayerB, bPlaced, Delivery->bAfterScoutShooting) ||
+        !MovementUnits(Request, Board, Models, Options, State, bPlayerB, bPlaced, Delivery->bAfterScoutShooting, bPairOrder) ||
         (bRoundTwo && Options.Num() == 1 && !Exact(State.Options[0].Id, Vehicle)))
     { return false; }
     const bool bIngress = bRoundTwo && bAction && Exact(Delivery->Unit, Vehicle);
@@ -15783,18 +15806,28 @@ static bool OpeningMovement(const FObject& View, const FObject& Models, const FO
     }
     else if (bAction)
     {
+        if (bPairOrder && Checkpoint)
+        {
+            const auto& Sent = Checkpoint->Sent;
+            const bool bSelection = Sent && Sent->Movement == EMovement::SelectUnit;
+            Delivery->MovementInventory = bSelection ? Sent->MovementInventory : Checkpoint->ReopenedInventory;
+            Delivery->MovementUnitCount = bSelection ? Sent->MovementUnitCount : Checkpoint->ReopenedUnitCount;
+            if (Delivery->MovementInventory.Num() != Delivery->MovementUnitCount ||
+                (Delivery->MovementUnitCount && !Delivery->MovementInventory.ContainsByPredicate(
+                    [&](const FString& Id) { return Exact(Id, Delivery->Unit); }))) { return false; }
+        }
         // All issued rows were checked above, including Ingress for the vehicle.
         State.Options.RemoveAt(0, State.Options.Num() - (SupportsNormal(*Delivery) ? 2 : 1));
         // B has one unit. After arrival A can choose the Scouts at any point.
         if (bPlayerB) { Delivery->MovementUnitCount = 1; }
-        else if (!bPlaced && Exact(Delivery->Unit, Squad)) { Delivery->MovementUnitCount = 3; }
+        else if (!bPlaced && !bPairOrder && Exact(Delivery->Unit, Squad)) { Delivery->MovementUnitCount = 3; }
     }
     else
     {
         BindUnitOptions(View, Request, Options, Models, Game, State, INDEX_NONE);
         if (Step && State.Options.ContainsByPredicate([](const auto& Row) { return !Row.OfferedUnit; })) { return false; }
         Delivery->MovementUnitCount = Options.Num();
-        if (bPlaced)
+        if (bPlaced || bPairOrder)
         {
             for (const auto& Row : State.Options) { Delivery->MovementInventory.Add(Row.Id); }
         }
@@ -18814,7 +18847,7 @@ static bool FirstBattle(const FObject& View, const FObject& Models, const TArray
     else if (bPair || RevealedTactical(View, TEXT("player-b")))
     {
         if (bShooting) { return FixedShooting(View, Models, Request, Board, Options, Game, State, Delivery); }
-        return OpeningMovement(View, Models, Request, Board, Options, Game, State, Delivery);
+        return OpeningMovement(View, Models, Request, Board, Options, Game, State, Delivery, false, Checkpoint);
     }
     else
     {
@@ -19873,7 +19906,17 @@ static bool CurrentMovement(const FLiveCoreState& State, const FLiveCoreScoutDel
     }
     const int32 Count = bScouts ? 5 - (bPlayerB ? Delivery.DestroyedScouts.Num() : Delivery.DestroyedAlphaScouts.Num()) :
         bVehicle ? 1 : 3;
-    const int32 Inventory = !Delivery.PlacedRound && bScouts && !bPlayerB ? 3 : bRoundTwo && !bVehicle ? 2 : State.Options.Num();
+    const bool bPairOrder = OpeningPairOrder(Delivery);
+    if (bPairOrder)
+    {
+        if (Delivery.MovementInventory.Num() != State.Options.Num()) { return false; }
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            if (!Exact(Delivery.MovementInventory[Index], State.Options[Index].Id)) { return false; }
+        }
+    }
+    const int32 Inventory = !bPairOrder && !Delivery.PlacedRound && bScouts && !bPlayerB ? 3 :
+        bRoundTwo && !bVehicle ? 2 : State.Options.Num();
     if (!Row.OfferedUnit || Row.OfferedUnit->bRemainingCombat ||
         Row.OfferedUnit->Location != (bVehicle && !Delivery.PlacedRound ? ELocation::Reserve : ELocation::Battlefield) ||
         Row.OfferedUnit->ModelIds.Num() != Count || Delivery.UnitMembers.Num() != Count ||
@@ -20789,7 +20832,7 @@ static bool MatchesCheckpoint(const FLiveCoreScoutCheckpoint& Expected, const FO
                 Exact(State.FixedMovementOffer->Options[0].Scout->Unit, Sent.Unit);
         }
         if (!Exact(State.RequestType, Movement)) { return false; }
-        if (Sent.PlacedRound)
+        if (Sent.PlacedRound || OpeningPairOrder(Sent))
         {
             // A fresh open directly on an action lacks the preceding list.
             // Never infer its order or count. With a selection receipt, require
@@ -24876,6 +24919,13 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                     return FLiveCoreActionPrompt{TEXT("Select the vehicle"),
                         TEXT("Submit now selects the vehicle in Strategic Reserves. Choose Ingress next.")};
                 }
+            }
+            if (LiveCoreProtocol::Opening495::OpeningPairOrder(*First))
+            {
+                return FLiveCoreActionPrompt{Options.Num() == 3 ? TEXT("Choose the first unit") :
+                    Options.Num() == 2 ? TEXT("Select the next unit") : TEXT("Select the last unit"),
+                    Options.Num() == 3 ? TEXT("Select the Scouts first for Normal Move. All three units can choose Remain Stationary.") :
+                    TEXT("Submit now selects this unit. Only Remain Stationary is available in this preview.")};
             }
             if (!Exact(First->Unit, LiveCoreProtocol::Opening495::Squad) &&
                 !Exact(First->Unit, LiveCoreProtocol::Opening495::Scouts))
