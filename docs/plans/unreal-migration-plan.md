@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 938, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 939, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -29,11 +29,11 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 **Test performance.** This branch includes [#268](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/268) and [#269](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/269) from main at `4a58bae`. Run the [optimized history suite](../development/history-discovery.md) with `--expected 1987`. Pre-merge results apply only to the revisions named in their records.
 
-Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-defender-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks block this PR. No owner retest is required.
+Use the [Windows playtest slot](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/05cf44041c19d98efc412a7960f9543974748bb5/docs/plans/unreal-migration-plan.md#windows-playtest-slot) for every packaged check. Codex runs the [build and tests](../development/p5-attached-defender-495.md#prepare-and-compile) on Windows x64 with UE 5.8.3 and a fresh Core 49.5.0 server per case. Allow one visible game at a time for up to 30 minutes. Record tester, UTC, source, package, results and shutdown. Keep logs, screenshots and receipts private. All three checks passed. No owner retest is required.
 
 - [x] Pass independent reviews, offline and launcher tests, Editor and Game builds, Unit and Camera suites, both free paths and the existing paid stop in live games, all four standard controls, packaged Resources, Managed and Attach on 49.5.0 and Managed on 49.4.0 and default 49.3.0. Check that the read-only history collector detects lost events and mixed player histories across pages.
-- [ ] **P5-ATTACHED-DEFENDER495-V1 — Select the defender.** [Prepare and launch](../development/p5-attached-defender-495.md#open-the-two-test-games). Start as A. Place the attached group, choose Strategic Commander first and Wreathed in Shadows, then take the free path through the three separate Death Denied declines. Refresh B. Select Be’lakor once. Verify HTTP 200, the Movement action prompt in both views, unchanged board, points, histories and normal shutdown.
-- [ ] **P5-ATTACHED-DEFENDER495-V2 — Hand off before selection.** [Repeat on a fresh game](../development/p5-attached-defender-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Follow the same free path. Before selecting Be’lakor, pass to A, check the waiting view, refresh and return to B. Confirm that B must still select the unit. Check the read-only stop, privacy, both histories and shutdown.
+- [x] **P5-ATTACHED-DEFENDER495-V1 — Select the defender.** [Prepare and launch](../development/p5-attached-defender-495.md#open-the-two-test-games). Start as A. Place the attached group, choose Strategic Commander first and Wreathed in Shadows, then take the free path through the three separate Death Denied declines. Refresh B. Select Be’lakor once. Verify HTTP 200, the Movement action prompt in both views, unchanged board, points, histories and normal shutdown.
+- [x] **P5-ATTACHED-DEFENDER495-V2 — Hand off before selection.** [Repeat on a fresh game](../development/p5-attached-defender-495.md#open-the-two-test-games). Start as B, choose Shadow Form first and Shadow Lord. Follow the same free path. Before selecting Be’lakor, pass to A, check the waiting view, refresh and return to B. Confirm that B must still select the unit. Check the read-only stop, privacy, both histories and shutdown.
 
 Windows x64 on the Core 49.5.0 preview with Fixed missions and December layout 1. Moving the model, paying for stratagems, resuming midgame, other rosters and native Linux remain open. Preserve the existing paid Draught stop.
 
@@ -68,6 +68,18 @@ if ($checked.clientExecutable -ine 'C:\SWDev\warhammer\.local\manual-client\curr
     $checked.executableSha256 -ine '0f84f320d0e2a5553cab83c77dc8ddd630c8c0060f13199043d5ee895a0d389f') { throw 'Check the installed game before proceeding.' }
 & .\scripts\Start-Client.ps1 -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $checked.clientExecutable
 ```
+
+### Packaged screen result
+
+For these runs Codex used the workstation’s fixed test folder. Before each launch Codex verified the complete installation against the archived package. The next upgrade can replace the installed copy. Older builds follow the [retention and rebuild instructions](#windows-playtest-slot). This procedure leaves the firewall settings in place.
+
+[P5-ATTACHED-DEFENDER495-V1 and P5-ATTACHED-DEFENDER495-V2 passed](evidence/2026-12-29-p5attacheddefender495-visible.json) using Computer Use from 2026-12-29 00:59:30 to 2026-12-29 01:35:19 UTC. Codex launched the Windows x64 copy built from `6a28aa0` at checkpoint `3c3f02a` on two separate Core 49.5.0 hosts. Both dedicated hosts used the tracked Managed launcher with the 15-second catalog probe cap from [PR #202](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/202). The disposable setups each stopped before A’s attached placement. Both servers recorded nine setup writes. Each client sent fifteen commands. Both histories confirmed the placement, order, form, unit selection, stationary group and B’s free Fire Overwatch decline. A declined Draught of Terror, selected the attached unit, confirmed Normal Shooting without attacks and declined Warp Surge. B declined Binding Shadow and each of the three free Death Denied offers. B selected Be’lakor once. Both players saw the same twelve models and the unanswered movement action with 2 CP for A, 3 CP for B and no score change.
+
+Strategic Commander first and Wreathed in Shadows. Missing Y, Refresh, review and Edit kept the draft local. B selected Be’lakor once at revision 179. Both views showed five read-only Movement actions after Refresh and handoff (B 182 and A 184), no shared receipt, twelve unchanged poses, defender 20/20 at (40.8, 2.4), A 2 CP, B 3 CP, zero VP. Both histories passed and the game and host closed normally.
+
+B opened first. A’s partial board pick failed review and cleared on handoff. Shadow Form first and Shadow Lord led to three distinct free declines. A saw only the wait for B at each offer and before selection. B selected Be’lakor once at revision 179. Both players saw the same five read-only options across Refresh and handoff (B 182 and A 184), with no shared receipt or movement. The inspector still showed 20/20 at (40.8, 2.4). Both histories passed.
+
+Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 340 screenshots. No owner retest is required.
 
 ## P5-ATTACHED-DEATH495 — Decline three Death Denied offers and reach B’s Movement phase
 
