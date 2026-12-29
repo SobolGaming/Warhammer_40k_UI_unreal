@@ -18,6 +18,9 @@ tool = SimpleNamespace(**runpy.run_path(str(HERE.with_name("profile_core_request
 
 
 class Adapter:
+    def rules_catalog_provider(self):
+        pass
+
     def handle(self, **request):
         self.received = request
         return 422 if request["body"] else 200

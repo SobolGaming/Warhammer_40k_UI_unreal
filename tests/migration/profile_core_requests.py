@@ -70,9 +70,11 @@ class Profile:
         self.active = threading.Lock()
         self.failed = threading.Event()
         self.seq = 0
+        self.failure = "unknown"
 
     def request(self, handler, method, dispatch):
-        if not self.active.acquire(blocking=False):
+        if not self.active.acquire(timeout=1):
+            self.failure = "lock"
             self.failed.set()
             return
         committed = False
@@ -92,6 +94,7 @@ class Profile:
             committed = True
         finally:
             if not committed:
+                self.failure = "dispatch"
                 self.failed.set()
             self.active.release()
 
@@ -128,10 +131,15 @@ class Profile:
                 self.status = int(code)
 
             def log_message(self, *args):
+                profile.failure = "message"
                 profile.failed.set()  # Suppress request text on transport errors.
 
         server.RequestHandlerClass = MeasuredHandler
-        server.handle_error = lambda *args: profile.failed.set()  # No request traceback.
+        def failed(*args):
+            profile.failure = "handler"
+            profile.failed.set()  # No request traceback.
+
+        server.handle_error = failed
         server.timeout = 0.1
         return server
 
@@ -186,7 +194,7 @@ def main():
                     profile = Profile(output)
                     profile.serve(profile.server(*core), args.shutdown_file, args.timeout_seconds, console)
             except (Exception, KeyboardInterrupt):
-                print("FAILED", file=console, flush=True)
+                print("FAILED" if "profile" not in locals() else "FAILED " + profile.failure, file=console, flush=True)
                 return 1
     print("STOPPED", flush=True)
     return 0
