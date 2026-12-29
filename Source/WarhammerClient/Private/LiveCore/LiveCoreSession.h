@@ -1063,6 +1063,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     AttachedDefenderMovement,
     AttachedDefenderAction,
     AttachedDefenderOverwatch,
+    AttachedDefenderShooting,
     ScoutDeployed,
     FirstADeployed,
     DeploymentComplete,
@@ -1317,6 +1318,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedBinding> AttachedBinding;
     TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
     TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
+    TSharedPtr<const FLiveCoreAttachedDecline> AttachedDefenderDecline;
     TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
@@ -1717,6 +1719,7 @@ public:
     bool SubmitAttachedNormal(const TSharedPtr<const FLiveCoreAttachedNormal>& Offer);
     bool SubmitAttachedWarp(const TSharedPtr<const FLiveCoreAttachedWarp>& Offer);
     bool SubmitAttachedBinding(const TSharedPtr<const FLiveCoreAttachedBinding>& Offer);
+    bool SubmitAttachedDefenderDecline(const TSharedPtr<const FLiveCoreAttachedDecline>& Offer);
     bool SubmitAttachedDefenderHold(const TSharedPtr<const FLiveCoreAttachedHold>& Offer);
     bool SubmitAttachedDefenderUnit(const TSharedPtr<const FLiveCoreAttachedUnit>& Offer);
     bool SubmitAttachedDeath(const TSharedPtr<const FLiveCoreAttachedDeath>& Offer);
@@ -1782,6 +1785,7 @@ private:
         FString AttachedBindingId;
         TSharedPtr<const FLiveCoreAttachedUnit> AttachedDefenderUnit;
         TSharedPtr<const FLiveCoreAttachedHold> AttachedDefenderHold;
+        TSharedPtr<const FLiveCoreAttachedDecline> AttachedDefenderDecline;
         TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
         ELiveCoreDraughtChoice DraughtChoice = ELiveCoreDraughtChoice::None;
         ELiveCoreAttachedEffect FirstEffect = ELiveCoreAttachedEffect::None;

@@ -35,6 +35,8 @@ and stop at B's unanswered Movement unit selection.
 continue through B selecting Be'lakor and leave all five actions unanswered.
 --verify-commanderwreatheddefenderhold and --verify-shadowlorddefenderhold
 also check B's Remain Stationary and stop at A's unanswered Fire Overwatch.
+--verify-commanderwreatheddefenderdecline and --verify-shadowlorddefenderdecline
+check A's free decline and stop at B's unanswered Shooting unit selection.
 """
 
 import hashlib
@@ -119,6 +121,7 @@ BINDING_MODES = {mode + "passbinding": mode for mode in UNIT_MODES.values()}
 DEATH_MODES = {mode + "passdeath": mode for mode in UNIT_MODES.values()}
 DEFENDER_UNIT_MODES = {mode + "defenderunit": mode for mode in UNIT_MODES.values()}
 DEFENDER_HOLD_MODES = {mode + "defenderhold": mode for mode in UNIT_MODES.values()}
+DEFENDER_DECLINE_MODES = {mode + "defenderdecline": mode for mode in UNIT_MODES.values()}
 POST_FORM_MODES = {**UNIT_MODES, **HOLD_MODES, **DECLINE_MODES, **DRAUGHT_MODES}
 STEPS = ((A, reader.MISSIONS), (B, reader.MISSIONS), (A, RESERVE), (B, RESERVE),
          (B, SELECT), (B, PLACE), (A, SELECT))
@@ -575,12 +578,12 @@ UNIT_EVENTS = ("decision_recorded", "movement_unit_selected", "decision_requeste
 HOLD_EVENTS = ("decision_recorded", "movement_activation_completed", "move_units_completed",
                "end_boundary_objective_control_determined", "timing_window_opened", "reaction_window_opened",
                "decision_requested")
-DECLINE_EVENTS = (
+OVERWATCH_DECLINE_EVENTS = (
     "decision_recorded", "stratagem_window_declined", "reaction_window_resolved", "reaction_parent_resumed",
     "timing_window_resolved", "battle_phase_completed", "objective_marker_phase_start_proximity_snapshot",
     "timing_window_opened", "timing_window_resolved", "decision_requested",
-    "active_shooting_phase_stratagem_window_opened",
 )
+DECLINE_EVENTS = OVERWATCH_DECLINE_EVENTS + ("active_shooting_phase_stratagem_window_opened",)
 DRAUGHT_EVENTS = {
     PASS_DRAUGHT: ("decision_recorded", "stratagem_window_declined", "decision_requested"),
     USE_DRAUGHT: ("decision_recorded", "command_points_spent", "stratagem_used", "rule_execution_target_bound",
@@ -726,7 +729,7 @@ def history_events(ctx, viewer, old, meta, expected_types, collected=None):
 
 
 def placement_events(viewer, order, form, mode, *, shooter, normal, warp, binding=False, death=False,
-                     defender=False, defender_hold=False):
+                     defender=False, defender_hold=False, defender_decline=False):
     expected_types = PLACEMENT_EVENTS + ORDER_EVENTS[order]
     if form:
         deferred = ("command_points_gained",) if order == VERIFY_SHADOW else ()
@@ -757,6 +760,8 @@ def placement_events(viewer, order, form, mode, *, shooter, normal, warp, bindin
                 expected_types += UNIT_EVENTS
             if defender_hold:
                 expected_types += HOLD_EVENTS
+            if defender_decline:
+                expected_types += OVERWATCH_DECLINE_EVENTS
     return expected_types
 
 
@@ -1147,13 +1152,15 @@ def proximity_snapshot(view, turn, previous, snapshot, alias, name, *, boundary=
             f"wrong {name.title()} proximity snapshot")
 
 
-def recorded_decline(view, issued, end, movement, history, alias):
-    turn = dict(game_id=view["game_id"], active_player_id=A, battle_round=1)
+def recorded_decline(view, issued, end, movement, history, alias, *, owner):
+    turn = dict(game_id=view["game_id"], active_player_id=owner, battle_round=1)
+    kinds = DECLINE_EVENTS if owner == A else OVERWATCH_DECLINE_EVENTS
     # The Standard game has no objective snapshot here. Check this fixture's
     # extra event separately and keep both timing resolutions in order.
-    index = DECLINE_EVENTS.index("objective_marker_phase_start_proximity_snapshot")
+    require(len(history) == len(kinds), "wrong attached decline event count")
+    index = kinds.index("objective_marker_phase_start_proximity_snapshot")
     proximity_snapshot(view, turn, movement, history[index], alias, "shooting")
-    stream = zip(DECLINE_EVENTS, history, strict=True)
+    stream = zip(kinds, history, strict=True)
     events = (event for i, event in enumerate(stream) if i != index)
 
     def take(kind):
@@ -1162,6 +1169,10 @@ def recorded_decline(view, issued, end, movement, history, alias):
         return payload
 
     request = p4.after_overwatch(take, alias, turn, issued, end)
+    if owner == B:
+        # Only A's Shooting phase opens a Draught of Terror window here.
+        require(view["public_stratagem_use_records"] == [], "unexpected Fire Overwatch use")
+        return shooting_request(request, dict(turn, phase="shooting"), alias)
     opened = take("active_shooting_phase_stratagem_window_opened")
     key = request["request_id"]
     window = request["payload"]["stratagem_context"]["timing_window_id"]
@@ -1261,18 +1272,26 @@ def recorded_draught(view, issued, history, mode, alias):
                         result_id=result["result_id"])
         require(digest(declined) == digest(expected) and view["public_stratagem_use_records"] == [],
                 "wrong free Draught decline")
+    return shooting_request(request, phase, alias), spend
+
+
+def shooting_request(request, phase, alias):
+    owner = phase["active_player_id"]
+    if owner == A:
+        unit, label = ATTACHED, "Attached Unit: Daemonettes / Infernal Enrapturess"
+    else:
+        unit, label = ENEMY, "Be'lakor"
     key = request["request_id"]
     alias(key, "request")
     complete = "complete_shooting_phase"
     options = [
-        dict(option_id=ATTACHED, label="Attached Unit: Daemonettes / Infernal Enrapturess",
-             payload=dict(unit_instance_id=ATTACHED)),
+        dict(option_id=unit, label=label, payload=dict(unit_instance_id=unit)),
         dict(option_id=complete, label="Complete Shooting Phase", payload=dict(
-            phase, submission_kind=complete, phase_body_status="shooting_phase_complete", skipped_unit_ids=[ATTACHED])),
+            phase, submission_kind=complete, phase_body_status="shooting_phase_complete", skipped_unit_ids=[unit])),
     ]
-    require(digest(request) == digest(dict(actor_id=A, decision_type=SHOOTING, request_id=key,
+    require(digest(request) == digest(dict(actor_id=owner, decision_type=SHOOTING, request_id=key,
                                           options=options, payload=phase)), "wrong attached Shooting selection")
-    return request, spend
+    return request
 
 
 def recorded_shooter(issued, history, alias):
@@ -1718,7 +1737,8 @@ def unanswered(view, issued):
 
 def form_route(mode):
     # Both Normal Shooting routes require the free answer. Keep each route's original order and form.
-    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES, DEFENDER_HOLD_MODES):
+    for routes in (NORMAL_MODES, WARP_MODES, BINDING_MODES, DEATH_MODES, DEFENDER_UNIT_MODES,
+                   DEFENDER_HOLD_MODES, DEFENDER_DECLINE_MODES):
         if mode in routes:
             return PASS_DRAUGHT, *FORM_MODES[routes[mode]]
     mode = SHOOTER_MODES.get(mode, mode)
@@ -1728,7 +1748,8 @@ def form_route(mode):
 
 def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     public, aliases = [], []
-    defender_hold = mode in DEFENDER_HOLD_MODES
+    defender_decline = mode in DEFENDER_DECLINE_MODES
+    defender_hold = defender_decline or mode in DEFENDER_HOLD_MODES
     defender = defender_hold or mode in DEFENDER_UNIT_MODES
     death = defender or mode in DEATH_MODES
     binding = death or mode in BINDING_MODES
@@ -1737,13 +1758,16 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
     shooter = normal or mode in SHOOTER_MODES
     mode, order_mode, form = form_route(mode)
     expected = {p: placement_events(p, order_mode, form, mode, shooter=shooter, normal=normal, warp=warp,
-                                    binding=binding, death=death, defender=defender, defender_hold=defender_hold)
+                                    binding=binding, death=death, defender=defender, defender_hold=defender_hold,
+                                    defender_decline=defender_decline)
                 for p in PLAYERS}
     if binding:
         # The full A history exceeds Core's revision retention limit. Start at
         # the saved placement cursor and follow both viewers until the stop.
         collected = collect_history(ctx, saved["baseline"], expected)
-    if defender_hold:
+    if defender_decline:
+        actor, family = B, SHOOTING
+    elif defender_hold:
         actor, family = A, p4.REACTION
     elif defender:
         actor, family = B, ACTION
@@ -1774,7 +1798,9 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                        projection_state_hash=old["projection"], lifecycle_status=waiting(A, PLACE, issued["request_id"]))
         require(digest(initial) == saved["checkpoints"][viewer]
                 and deployment_digest(ctx, view, issued) == old["deployment"], "placement differs from fixture")
-        if death:
+        if defender_decline:
+            phase = "shooting"
+        elif death:
             phase = "movement"
         elif binding:
             phase = "command"
@@ -1850,7 +1876,8 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
                     binding_turn_start(ctx, view, opening, first, movement, alias)
                 # after_overwatch registers B's issued request along with its one answer.
                 decline_end = hold_end + len(DECLINE_EVENTS)
-                current = recorded_decline(view, current, movement_end, movement, history[hold_end:decline_end], alias)
+                current = recorded_decline(view, current, movement_end, movement, history[hold_end:decline_end],
+                                           alias, owner=A)
         if mode in DRAUGHT_MODES:
             draught_end = decline_end + len(DRAUGHT_EVENTS[mode])
             current, spend = recorded_draught(view, current, history[decline_end:draught_end], mode, alias)
@@ -1881,11 +1908,15 @@ def verify_placement(ctx, saved, mode=VERIFY_PLACEMENT, *, collected=None):
         if defender_hold:
             # Both turns use the same catalog entry for this viewer. Only the
             # first offer registers it, while each window and request is fresh.
+            held = defender_end + len(HOLD_EVENTS)
             movement = history[binding_end + DEATH_EVENTS.index("objective_marker_phase_start_proximity_snapshot")]
-            current, _, catalog = recorded_hold(
-                ctx, current, history[defender_end:], alias, movement=movement)
+            current, movement_end, catalog = recorded_hold(
+                ctx, current, history[defender_end:held], alias, movement=movement)
             require(catalog == overwatch_catalog, "changed Fire Overwatch catalog record")
-            alias(current["request_id"], "request")
+            if defender_decline:
+                current = recorded_decline(view, current, movement_end, movement, history[held:], alias, owner=B)
+            else:
+                alias(current["request_id"], "request")
         command_points(view, gains, command, spend, next_gains=next_gains)
         unanswered(view, current)
         require(len(set(local)) == len(local), "reused player alias")
@@ -1943,7 +1974,7 @@ def receipt(path, mode):
 
 def main(argv):
     form_modes = (*FORM_MODES, *POST_FORM_MODES, *SHOOTER_MODES, *NORMAL_MODES, *WARP_MODES, *BINDING_MODES,
-                  *DEATH_MODES, *DEFENDER_UNIT_MODES, *DEFENDER_HOLD_MODES)
+                  *DEATH_MODES, *DEFENDER_UNIT_MODES, *DEFENDER_HOLD_MODES, *DEFENDER_DECLINE_MODES)
     modes = (FRESH, VERIFY, *ORDER_EVENTS, *form_modes)
     require(not argv or (len(argv) == 2 and argv[0] in modes),
             "use no arguments for offline validation or an exact mode and private receipt")
@@ -1965,7 +1996,8 @@ def main(argv):
         ctx = fixture(inputs, saved["session_id"])
         if mode in form_modes:
             verify_placement(ctx, saved, mode)
-            defender_hold = mode in DEFENDER_HOLD_MODES
+            defender_decline = mode in DEFENDER_DECLINE_MODES
+            defender_hold = defender_decline or mode in DEFENDER_HOLD_MODES
             defender = defender_hold or mode in DEFENDER_UNIT_MODES
             death = defender or mode in DEATH_MODES
             binding = death or mode in BINDING_MODES
@@ -1982,7 +2014,11 @@ def main(argv):
                 if binding:
                     last = "leaving Death Denied unanswered in B's Command phase"
                     if death:
-                        if defender_hold:
+                        if defender_decline:
+                            movement = ("selecting Be'lakor once, choosing Remain Stationary once, "
+                                        "A declining Fire Overwatch once for free and leaving B's choice of "
+                                        "Be'lakor or Complete Shooting Phase unanswered")
+                        elif defender_hold:
                             movement = ("selecting Be'lakor once, choosing Remain Stationary once "
                                         "and leaving A's Fire Overwatch unanswered")
                         elif defender:
