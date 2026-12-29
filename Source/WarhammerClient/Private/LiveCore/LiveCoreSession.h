@@ -1104,8 +1104,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningPrivateChoice,
     OpeningHiddenChoice,
     OpeningReplacement,
-    OpeningCommandComplete,
-    BattleFormationsPending
+    OpeningCommandComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1479,7 +1478,7 @@ struct FLiveCoreState
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
-        if (Setup496) { return SecondaryOffer; }
+        if (Setup496) { return ReserveOffer ? ReserveOffer : SecondaryOffer; }
         if (ScoutCoherencyOffer) { return ScoutCoherencyOffer; }
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
@@ -1820,6 +1819,7 @@ private:
         bool bReplayedInvalidPlacement = false;
         FString ReserveRequestId;
         FString SecondaryOption;
+        FString ReserveOption;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
