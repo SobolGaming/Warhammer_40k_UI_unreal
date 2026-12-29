@@ -10,7 +10,12 @@ $editor = 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor
 $project = Join-Path $root 'WarhammerClient.uproject'
 $module = Join-Path $root 'Binaries/Win64/UnrealEditor-WarhammerClient.dll'
 $selector = 'Warhammer.Rendered.SessionForm.Driver'
-$expected = 'SessionFormDriverProof injected failure after routed text entry'
+$expectedInfo = @(
+    'SessionFormDriverProof obstruction owns the Slate hit path and Driver rejects interaction'
+    'SessionFormDriverProof stale handle rejected and both IDs reacquired uniquely'
+    'SessionFormDriverProof routed focus and text verified with zero request attempts'
+)
+$expectedError = 'SessionFormDriverProof injected failure after routed text entry'
 function Get-TestRevision {
     $rev = git -C $root rev-parse HEAD
     if ($LASTEXITCODE -or $rev -cnotmatch '^[a-f0-9]{40}$') { throw 'No candidate revision.' }
@@ -60,12 +65,43 @@ try {
     } finally {
         if ($job) {
             $job.Dispose()
-            $record.cleanExit = $drained -and $job.CleanupConfirmed
+            $drained = $drained -and $job.CleanupConfirmed
         }
     }
     $timer.Stop()
-    if (!$record.cleanExit -or $timer.Elapsed.TotalSeconds -gt 600 -or (Get-TestRevision) -cne $source -or
+    if (!$drained -or $timer.Elapsed.TotalSeconds -gt 600 -or (Get-TestRevision) -cne $source -or
         (Get-FileHash $module).Hash -cne $hash) { throw 'Check termination and build identity.' }
+    # With -TestExit, UE 5.8 on Windows exits with status 0 even for a failed test.
+    # The first argument of RequestExitWithStatus is the force flag, not the exit code.
+    $completion = if ($InjectFailure) {
+        'Error: Test Completed. Result={Fail}'
+    } else {
+        'Display: Test Completed. Result={Success}'
+    }
+    $expectedLog = @(
+        'LogTemp: Display: SessionFormDriverProof cleanup complete'
+        "LogAutomationController: $completion Name={Driver} Path={$selector}"
+        'LogAutomationCommandLine: Display: ...Automation Test Queue Empty 1 tests performed.'
+        'LogExit: Display: **** TestExit: Automation Test Queue Empty ****'
+        'LogWindows: FPlatformMisc::RequestExitWithStatus(1, 0, FEngineLoop::Tick.GScopedTestExit)'
+    )
+    $markers = @(Select-String -LiteralPath $native -SimpleMatch -CaseSensitive -Pattern @(
+        'LogTemp: Display: SessionFormDriverProof cleanup'
+        'LogAutomationController: Display: Test Completed.'
+        'LogAutomationController: Error: Test Completed.'
+        'LogAutomationCommandLine: Display: ...Automation Test Queue Empty'
+        'LogExit: Display: **** TestExit:'
+        'LogWindows: FPlatformMisc::RequestExitWithStatus('
+    ))
+    if ($record.exitCode -ne 0 -or $markers.Count -ne $expectedLog.Count) {
+        throw 'Expected a single restored test and a zero-status automation queue exit.'
+    }
+    for ($i = 0; $i -lt $expectedLog.Count; $i++) {
+        if (!$markers[$i].Line.EndsWith(']' + $expectedLog[$i], [StringComparison]::Ordinal)) {
+            throw "Expected ordered Editor log marker: $($expectedLog[$i])"
+        }
+    }
+    $record.cleanExit = $true
     $path = Join-Path $report 'index.json'
     $result = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
     $record.reportSha256 = (Get-FileHash $path).Hash
@@ -76,17 +112,24 @@ try {
     $case = $result.tests[0]
     $record.state = $case.state
     $record.testSeconds = $case.duration
-    $cleanup = @(Select-String -Path $native -Pattern 'LogTemp: Display: SessionFormDriverProof cleanup complete\s*$' -CaseSensitive)
-    if ($cleanup.Count -ne 1) { throw 'Missing unique restoration confirmation.' }
+    if ($case.entries.Count -ne ($expectedInfo.Count + [int]$InjectFailure.IsPresent)) {
+        throw 'Expected exactly three input observations and only the requested failure.'
+    }
+    for ($i = 0; $i -lt $expectedInfo.Count; $i++) {
+        $observation = $case.entries[$i].event
+        if ($observation.type -cne 'Info' -or $observation.message -cne $expectedInfo[$i]) {
+            throw "Expected ordered input observation: $($expectedInfo[$i])"
+        }
+    }
     if ($InjectFailure) {
-        $errors = @($case.entries | Where-Object { $_.event.type -ceq 'Error' })
-        if ($record.exitCode -notin @(0,1) -or $case.state -cne 'Fail' -or $result.failed -ne 1 -or
-            $result.succeeded -or $case.errors -ne 1 -or $errors.Count -ne 1 -or $errors[0].event.message -cne $expected) {
+        $failure = $case.entries[-1].event
+        if ($case.state -cne 'Fail' -or $result.failed -ne 1 -or $result.succeeded -or
+            $case.errors -ne 1 -or $failure.type -cne 'Error' -or $failure.message -cne $expectedError) {
             throw 'Expected only the deliberate post-input failure.'
         }
         $record.status = 'EXPECTED_FAILURE_CLEANED_UP'
     } else {
-        if ($record.exitCode -or $case.state -cne 'Success' -or $result.failed -or $result.succeeded -ne 1 -or $case.errors) {
+        if ($case.state -cne 'Success' -or $result.failed -or $result.succeeded -ne 1 -or $case.errors) {
             throw 'The routed input test failed.'
         }
         $record.status = 'PASS'
