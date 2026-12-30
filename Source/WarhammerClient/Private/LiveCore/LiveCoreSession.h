@@ -1484,6 +1484,7 @@ struct FLiveCoreState
     {
         if (Setup496)
         {
+            if (PrebattleOffer) { return PrebattleOffer; }
             if (RedeployOffer) { return RedeployOffer; }
             return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer;
         }
@@ -1829,7 +1830,7 @@ private:
         FString SecondaryOption;
         FString ReserveOption;
         FString SetupUnitId;
-        bool bCompleteSetupRedeploy = false;
+        bool bCompleteSetupPass = false;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
