@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 977, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 978, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -26,8 +26,8 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned local host. Record exact build, UTC, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No visual design decision or owner retest is required. Linux remains unverified.
 
-- [ ] **P2-SELECT496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all reserve paths, stale offers, recovery and continuity of the board and the chosen unit.
-- [ ] **P2-SELECT496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-SELECT496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all reserve paths, stale offers, recovery and continuity of the board and the chosen unit.
+- [x] **P2-SELECT496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-SELECT496-V1** Follow the [Managed game](../development/p2-select-496.md#managed-game). Complete without reserves. Place B’s Scouts. Verify three choices for A, select the vehicle and check the read-only summary and unchanged board for each player. Verify shutdown.
 - [ ] **P2-SELECT496-V2** Follow the [attached game](../development/p2-select-496.md#attached-game). Reserve both units. Place B’s Scouts. Verify A has just the Scouts, select them and check both views. Verify separate host health and shutdown.
 
@@ -36,6 +36,14 @@ Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the c
 The Windows Editor build, six focused checks, three 49.6.0 games, delayed viewer and two transport checks passed on `b725c326`. Both reviewers identified the same gap. The first code review ended before a final verdict. If B reopened during placement and another client placed the Scouts, an inconsistent receipt for A’s selection could reuse B’s source request. Check that identifier before accepting the receipt. Extend the existing synthetic route to verify that a mismatch leaves A’s command unresolved and one explicit replay of the same body recovers the verified summary. Repeat reviews and verification on the repair.
 
 Both independent reviews passed on `2af6ddf8`. The Editor build, focused checks and dedicated live and transport checks also passed. A reviewer suggested an additional safeguard for an intermediate handoff read. If the other client selects while A is switching views, a valid final view must not hide reuse of B’s request in the earlier response. Check both reads and exercise the privacy curtain and successful retry within the same synthetic recovery case. Repeat the checks on this change.
+
+### Automated results
+
+Codex verified [3,229 checks](evidence/2026-12-30-p2select496-native.json) and five additional Slate controls on Windows x64, UE 5.8.3, 2026-12-30 UTC. Independent code review and a separate requirements audit passed on `c020784db9105a4ef6f307d65db2d1db7d8899a5`. Both used fresh contexts with read-only instructions and no memory or peer verdicts. They reviewed source and tests. Codex ran the live and package checks separately.
+
+- All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games recorded one creation (201), one start (200) and respectively seven, six and seven accepted player commands (200). RealSessionAction also received two matching 422 responses for the same out-of-zone placement. A single explicit replay, verified reads and a fresh corrected placement restored play. A selected the vehicle, Deep Strike and Scouts respectively. Both viewers saw the correct unit and count, five placed Scouts, nine unplaced models and no placement controls. The host stopped cleanly in each case.
+- Unit and Camera ran in 507.0 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 172.09 seconds. ReserveRoutes496 checked all five ordered paths, stale controls, failed reads, viewer isolation, changed requests, repeated rejections and board recovery in 2.16 seconds. There were no additional live games for this feature. The three existing games took 27.82, 21.70, 24.91 seconds inside the Editor on this run. No claim of a speedup from this workload.
 
 ### Next scope after P2-SELECT496
 
