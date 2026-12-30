@@ -21339,7 +21339,79 @@ static bool MatchingZones(const FObject& View, const FLiveCoreDeploymentZones& Z
     return true;
 }
 
-static bool StandardMission(const FObject& View, const FBox2D& Bounds)
+// Core normalizes winding in battlefield_view. Keep the actual mission ring
+// (including its starting vertex) and require the same edges in the projection.
+static bool MatchingFootprint(const FObject& Shape, const TArray<FVector2D>& Ring)
+{
+    const FRows* Vertices = nullptr;
+    double Rotation;
+    if (!Shape || Shape->Values.Num() != 7 || !IsString(Shape, TEXT("kind"), TEXT("polygon")) ||
+        !Null(Shape, TEXT("center")) || !Null(Shape, TEXT("radius_inches")) ||
+        !Null(Shape, TEXT("length_inches")) || !Null(Shape, TEXT("width_inches")) ||
+        !Number(Shape, TEXT("rotation_degrees"), Rotation) || Rotation != 0 ||
+        !Array(Shape, TEXT("vertices"), Vertices) || Vertices->Num() != Ring.Num()) { return false; }
+    bool bForward = true, bReverse = true;
+    for (int32 Index = 0; Index < Ring.Num(); ++Index)
+    {
+        const auto& Value = (*Vertices)[Index];
+        const auto Point = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        FVector2D XY;
+        if (!Point || Point->Values.Num() != 2 || !Number(Point, TEXT("x_inches"), XY.X) ||
+            !Number(Point, TEXT("y_inches"), XY.Y)) { return false; }
+        bForward &= XY == Ring[Index];
+        bReverse &= XY == Ring[Ring.Num() - 1 - Index];
+        if (!bForward && !bReverse) { return false; }
+    }
+    return true;
+}
+
+static bool MatchingAreas(const FObject& Mission, const FObject& Authoritative, TArray<FLiveCoreTerrainArea>& Out)
+{
+    const auto Areas = Object(Authoritative, TEXT("terrain_areas_by_id"));
+    const auto Objectives = Object(Authoritative, TEXT("objectives_by_id"));
+    const FRows* Definitions = nullptr;
+    const FRows* Markers = nullptr;
+    TArray<FLiveCoreTerrainArea> Rows;
+    if (!Areas || !Objectives || !Array(Mission, TEXT("terrain_areas"), Definitions) ||
+        Areas->Values.Num() != Definitions->Num() || !Array(Mission, TEXT("objective_markers"), Markers) ||
+        Objectives->Values.Num() != Markers->Num() ||
+        !LiveCoreAttached495::ReadPinnedTerrainAreas(Mission, Rows)) { return false; }
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
+    {
+        const auto& Row = Rows[Index];
+        const auto Entity = Object(Areas, *Row.Id);
+        FString Source;
+        if (!Entity || Entity->Values.Num() != 6 || !IsString(Entity, TEXT("entity_kind"), TEXT("terrain_area")) ||
+            !IsString(Entity, TEXT("terrain_area_id"), *Row.Id) ||
+            !IsString(Entity, TEXT("logical_terrain_area_id"), *Row.LogicalId) ||
+            !IsString(Entity, TEXT("classification"), *Row.Classification) ||
+            !String((*Definitions)[Index]->AsObject(), TEXT("source_id"), Source) ||
+            !IsString(Entity, TEXT("source_id"), *Source) ||
+            !MatchingFootprint(Object(Entity, TEXT("footprint")), Row.PolygonInches)) { return false; }
+    }
+    // Every linked marker must refer to the same public objective we will draw.
+    for (const auto& Value : *Markers)
+    {
+        const auto Marker = Value->AsObject();
+        FString Id, Role, Source, Anchor;
+        FVector Center, Projected;
+        double Millimeters, Inches;
+        if (!String(Marker, TEXT("objective_marker_id"), Id) || !String(Marker, TEXT("objective_role"), Role) ||
+            !String(Marker, TEXT("source_id"), Source) || !String(Marker, TEXT("measurement_anchor"), Anchor) ||
+            !Position(Marker, Center) || !Number(Marker, TEXT("marker_diameter_mm"), Millimeters)) { return false; }
+        const auto Entity = Object(Objectives, *Id);
+        const auto Point = Object(Entity, TEXT("position"));
+        if (!Entity || Entity->Values.Num() != 7 || !IsString(Entity, TEXT("objective_role"), *Role) ||
+            !IsString(Entity, TEXT("source_id"), *Source) || !IsString(Entity, TEXT("measurement_anchor"), *Anchor) ||
+            !Point || Point->Values.Num() != 3 || !Position(Point, Projected) || Projected != Center ||
+            !Number(Entity, TEXT("marker_diameter_inches"), Inches) ||
+            !FMath::IsNearlyEqual(Inches, Millimeters / 25.4, 1.e-12)) { return false; }
+    }
+    Out = MoveTemp(Rows);
+    return true;
+}
+
+static bool StandardMission(const FObject& View, const FBox2D& Bounds, TArray<FLiveCoreTerrainArea>& Areas)
 {
     const auto Mission = Object(View, TEXT("mission_setup"));
     double MinZ;
@@ -21353,7 +21425,8 @@ static bool StandardMission(const FObject& View, const FBox2D& Bounds)
     const FString Canonical = Json(Mission.ToSharedRef());
     const FTCHARToUTF8 Bytes(*Canonical, Canonical.Len());
     return FSHA1::HashBuffer(Bytes.Get(), Bytes.Length()).ToString().Equals(
-        TEXT("4307D2696735E922A451ACA4EE67864970E31FB8"), ESearchCase::IgnoreCase);
+        TEXT("4307D2696735E922A451ACA4EE67864970E31FB8"), ESearchCase::IgnoreCase) &&
+        MatchingAreas(Mission, Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")), Areas);
 }
 
 static bool Projection(const FObject& Envelope, const FObject& View, const FObject& Models,
@@ -21376,7 +21449,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         (!bDeployment && (!ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
             !ExactStrings(Board, TEXT("legal_candidate_refs"), {}))) ||
         !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
-        Board->Values.Num() != 5 || !StandardMission(View, State.BoardBoundsInches) ||
+        Board->Values.Num() != 5 || !StandardMission(View, State.BoardBoundsInches, State.TerrainAreas) ||
         (bDeployment && (!State.DeploymentZones || !MatchingZones(View, State.DeploymentZones.GetValue()))) ||
         !Opening495::StandardRosters(State, !bDeployment) ||
         !Array(View, TEXT("public_army_rosters"), Rosters) || Rosters->Num() != 2 ||
@@ -22989,9 +23062,10 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
-        State.TerrainAreas.Reset();
         State.bOpeningDeployment = false;
     }
+    // Layout 3 also has footprints before either player starts deployment.
+    State.TerrainAreas.Reset();
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
     for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); Model.PlacedUnitName.Reset(); }

@@ -217,6 +217,10 @@ FString Digest(const TSharedPtr<FJsonObject>& Object);
 FString ProjectionHash(const TSharedPtr<FJsonObject>& View);
 FString UnitName(const TSharedPtr<FJsonObject>& Unit, const FString& Id);
 
+// Layout 1 (attached 49.5) and Layout 3 (standard 49.6) use the same public area rows.
+// Each caller must first verify its own complete mission pin.
+bool ReadPinnedTerrainAreas(const TSharedPtr<FJsonObject>& Mission, TArray<FLiveCoreTerrainArea>& Out);
+
 bool ReadOverwatch(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Request,
     const FString& RequestId, bool bTurnB);
 bool ReadMetadata(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer, FCheckpoint& Out);

@@ -58,7 +58,9 @@
 #include "Widgets/SViewport.h"
 #include "Widgets/Text/STextBlock.h"
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Engine/Engine.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 #endif
 #if WITH_DEV_AUTOMATION_TESTS && WITH_WARHAMMER_CQTEST
 #include "Tests/DefenderPanelPilot.h"
@@ -168,7 +170,7 @@ struct FLiveCoreScene
     void Initialize();
     void Attach();
     void Changed();
-    void RebuildBoard();
+    void RebuildBoard(const FLiveCoreState& State);
     void Shutdown();
     bool UpdateCameraLayout(const FGeometry& Geometry);
     void UpdateCamera();
@@ -5599,13 +5601,12 @@ void FLiveCoreScene::Changed()
         !RenderedViewer.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
         RenderedProjectionVersion != State.ProjectionVersion)
     {
-        RebuildBoard();
+        RebuildBoard(State);
     }
 }
 
-void FLiveCoreScene::RebuildBoard()
+void FLiveCoreScene::RebuildBoard(const FLiveCoreState& State)
 {
-    const auto& State = Session->GetState();
     if (!State.BoardBoundsInches.bIsValid) { return; }
     ClearBoard();
     const FVector2D Centre = State.BoardBoundsInches.GetCenter();
@@ -5668,6 +5669,105 @@ void FLiveCoreScene::RebuildBoard()
     RenderedViewer = State.ViewerPlayerId;
     RenderedProjectionVersion = State.ProjectionVersion;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTerrainSceneTest,
+    "Warhammer.LiveCore.Unit.Terrain.FootprintScene",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreTerrainSceneTest::RunTest(const FString&)
+{
+    // Exercise the real board rebuild and its registered meshes without a viewport, Core host or world tick.
+    UWorld::InitializationValues Settings;
+    Settings.AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false).ShouldSimulatePhysics(false)
+        .CreateNavigation(false).CreateAISystem(false).CreateFXSystem(false).SetTransactional(false);
+    UWorld* Preview = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true,
+        ERHIFeatureLevel::Num, &Settings);
+    if (!TestNotNull(TEXT("Terrain preview world"), Preview)) { return false; }
+    // Keep the world registered through scene shutdown, including actor removal.
+    GEngine->CreateNewWorldContext(Preview->WorldType).SetCurrentWorld(Preview);
+    ON_SCOPE_EXIT
+    {
+        Preview->DestroyWorld(false);
+        GEngine->DestroyWorldContext(Preview);
+    };
+    auto* Owner = Preview->SpawnActor<AWarhammerClientGameMode>();
+    if (!TestNotNull(TEXT("Terrain scene owner"), Owner)) { return false; }
+    FLiveCoreScene Local(Owner);
+    Local.Initialize();
+    ON_SCOPE_EXIT { Local.Shutdown(); };
+    if (!TestTrue(TEXT("Engine display assets available"), Local.SceneError.IsEmpty())) { return false; }
+
+    FLiveCoreState View;
+    View.BoardBoundsInches = FBox2D(FVector2D(0, 0), FVector2D(44, 60));
+    View.TerrainAreas.SetNum(2);
+    View.TerrainAreas[0].PolygonInches = {{4, 6}, {14, 6}, {14, 12}, {4, 12}};
+    View.TerrainAreas[1].ObjectiveId = TEXT("objective-1");
+    View.TerrainAreas[1].RotationDegrees = 45;
+    View.TerrainAreas[1].PolygonInches = {{26, 32}, {29, 35}, {25, 39}, {22, 36}};
+    Local.RebuildBoard(View);
+
+    TArray<FTransform> Layout, Linked;
+    int32 BoardCount = 0;
+    for (const auto& Actor : Local.BoardActors)
+    {
+        if (!TestTrue(TEXT("Board actor alive and visible"), Actor.IsValid() && !Actor->IsHidden())) { continue; }
+        auto* Mesh = Cast<UStaticMeshComponent>(Actor->GetRootComponent());
+        if (!TestNotNull(TEXT("Board mesh"), Mesh)) { continue; }
+        TestTrue(TEXT("Registered visible cube"), Mesh->IsRegistered() && Mesh->IsVisible() &&
+            Mesh->GetStaticMesh() == Local.Cube.Get());
+        if (Mesh->GetComponentLocation().Z < 0)
+        {
+            ++BoardCount;
+            TestTrue(TEXT("Board surface below both layers"), FMath::IsNearlyZero(
+                Mesh->GetComponentTransform().TransformPosition(FVector(0, 0, 50)).Z, 0.001));
+            continue;
+        }
+        TestTrue(TEXT("Footprints do not block picking"), Mesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+        auto* Material = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+        if (!TestNotNull(TEXT("Footprint material"), Material)) { continue; }
+        const FLinearColor Tint = Material->K2_GetVectorParameterValue(TEXT("Color"));
+        const bool bLinked = Tint.Equals(FLinearColor(0.95f, 0.68f, 0.12f));
+        TestTrue(TEXT("Gold or teal footprint"), bLinked || Tint.Equals(FLinearColor(0.18f, 0.50f, 0.40f)));
+        auto& Edges = bLinked ? Linked : Layout;
+        if (auto* Batch = Cast<UInstancedStaticMeshComponent>(Mesh))
+        {
+            for (int32 Index = 0; Index < Batch->GetInstanceCount(); ++Index)
+            {
+                FTransform Edge;
+                if (TestTrue(TEXT("World-space strip"), Batch->GetInstanceTransform(Index, Edge, true))) { Edges.Add(Edge); }
+            }
+        }
+        else { Edges.Add(Mesh->GetComponentTransform()); }
+    }
+
+    // The engine cube spans 100 cm. Check its end faces against Core's already-rotated vertices,
+    // including the closing edge, independently of the production point conversion.
+    auto CheckRing = [this](const TCHAR* Label, const TArray<FTransform>& Edges, const TArray<FVector2D>& Ring,
+        double HeightCm, double WidthCm)
+    {
+        if (!TestEqual(Label, Edges.Num(), Ring.Num())) { return; }
+        auto Point = [HeightCm](FVector2D P) { return FVector((P.X - 22) * 2.54, (30 - P.Y) * 2.54, HeightCm); };
+        for (int32 Index = 0; Index < Edges.Num(); ++Index)
+        {
+            const auto& Edge = Edges[Index];
+            TestTrue(FString::Printf(TEXT("%s edge %d at board position and height"), Label, Index),
+                Edge.TransformPosition(FVector(-50, 0, 0)).Equals(Point(Ring[Index]), 0.001) &&
+                Edge.TransformPosition(FVector(50, 0, 0)).Equals(Point(Ring[(Index + 1) % Ring.Num()]), 0.001));
+            TestTrue(TEXT("Footprint width and thickness"), FMath::IsNearlyEqual(Edge.GetScale3D().Y * 100, WidthCm, 0.001) &&
+                FMath::IsNearlyEqual(Edge.GetScale3D().Z * 100, 0.02, 0.001));
+        }
+    };
+    TestEqual(TEXT("One board slab"), BoardCount, 1);
+    CheckRing(TEXT("Layout"), Layout, View.TerrainAreas[0].PolygonInches, 0.08, 0.45);
+    CheckRing(TEXT("Objective"), Linked, View.TerrainAreas[1].PolygonInches, 0.11, 0.60);
+    const auto OldActors = Local.BoardActors;
+    View.TerrainAreas.Reset();
+    Local.RebuildBoard(View);
+    TestEqual(TEXT("Only the board remains without areas"), Local.BoardActors.Num(), 1);
+    TestFalse(TEXT("No stale footprints"), OldActors.ContainsByPredicate([](const auto& Actor) { return Actor.IsValid(); }));
+    return true;
+}
+#endif
 
 void FLiveCoreScene::Shutdown()
 {

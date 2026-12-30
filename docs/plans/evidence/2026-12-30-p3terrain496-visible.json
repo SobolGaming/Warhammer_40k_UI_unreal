@@ -1,0 +1,326 @@
+{
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f3d1fb99098d9055b2d74798ba46bae33d48a1fc",
+  "criteria": "7e6ba45c0afb23dd8818cbc69edf819b4c233542",
+  "runtimeSource": "f79b47fad835cdbfa16d4e936ee63388a47ac4b2",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "limits": "49.6.0 covers the standard game through all ordinary deployments. Redeployment is read-only. 49.4.0 is the default. Linux is untested.",
+  "P3-TERRAIN496-V1": "Player A saw ten green and six gold outlines and the six marker discs at the opening choice. The same rings were visible after Refresh. The game closed normally and the owned host stopped.",
+  "P3-TERRAIN496-V2": "Both transfers hid the board behind the privacy curtain. Player B saw the same outlines while waiting. A saw the same board after return and Refresh. The attached host stayed healthy until its separate owner stopped it.",
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "804BBC841E7F2B36B7DFCEFE1E261FDDF61B55E18735BB9B6DD7E21047D455A9",
+    "installation": {
+      "privatePath": "../.local/manual-client/current/manifest.json",
+      "sha256": "8afa5a235c2f1d0320a4e63adf0ceeb379b58a5bfee9843e201462b19b73c756"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "package": {
+    "files": 50,
+    "bytes": 1029234899,
+    "executableSha256": "804bbc841e7f2b36b7dfcefe1e261fddf61b55e18735bb9b6dd7e21047d455a9",
+    "inventory": {
+      "privatePath": ".local/development/p3terrain496-outside-copy.json",
+      "sha256": "2871697b32fc40e3861388684e33af227dcbb9b1296e7b102227cdfa55689b38"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3terrain496-package-result.json",
+      "sha256": "91b996662f7adab973da0dd9fd797e2746b9134a994f0573a134ce4ed17d80ee"
+    }
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 0,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T144507Z-e940df7cfd8847c88f0527f4c6c363d6/stderr.log",
+      "sha256": "a40ecdddcdc0d53ff4af19a6813b08561dff074ed17da287a32d558ff3f70cd7"
+    },
+    "launch": {
+      "privatePath": ".local/development/p3terrain496-visible-20261230T144506Z-00b58ef19cf9465ba353b266c851815a/result.json",
+      "sha256": "1515bd30ed780838f94b930a00eee2dc834b7f95fad75c197b6b1094e73d0dd8"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T144507Z-e940df7cfd8847c88f0527f4c6c363d6/receipt.json",
+      "sha256": "9254f5e97315267e4c39d75072a5f2d4545451a4772679eb814ceb0232860520"
+    },
+    "log": {
+      "privatePath": ".local/development/p3terrain496-visible-20261230T144506Z-00b58ef19cf9465ba353b266c851815a/native.log",
+      "sha256": "eca217a216479923604f1708b30c757940691250538f9e14a3841732bcc0e99e"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T14:45:06.3583829Z",
+      "finishedUtc": "2026-12-30T14:45:59.5068504Z",
+      "gameLifetimeSeconds": 39.5084231,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 0,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T144618Z-86223fd2083a46bf93c41a2ce5011f6f/stderr.log",
+      "sha256": "37009a3bed11502c9697bf6acdd88a200e62feb91e18a43b8f3c66b06e06eabb"
+    },
+    "launch": {
+      "privatePath": ".local/development/p3terrain496-visible-20261230T144617Z-81e4c0b1db944d21942d81059a3951d6/result.json",
+      "sha256": "63ad01b1f3972f91eec97b7e55e6a3818d61ea2605af010410a1280052e6d4b1"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T144618Z-86223fd2083a46bf93c41a2ce5011f6f/receipt.json",
+      "sha256": "481268e5785cb48064ea58662e940d9d32a75e1f517e8ac825495ae0de61bdf2"
+    },
+    "log": {
+      "privatePath": ".local/development/p3terrain496-visible-20261230T144617Z-81e4c0b1db944d21942d81059a3951d6/native.log",
+      "sha256": "c8bb7380ff4ec8b42c6332e23349435e50da48629668fa1abe375695e79cc464"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T14:46:17.5426411Z",
+      "finishedUtc": "2026-12-30T14:47:21.2916915Z",
+      "gameLifetimeSeconds": 49.1919388,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "dateUtc": "2026-12-30",
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f79b47fad835cdbfa16d4e936ee63388a47ac4b2",
+  "captures": {
+    "count": 8,
+    "managed": [
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/managed-a-before-1798641946629.jpg",
+        "sha256": "934d368bb8ba650f288ffc00f92417646d85ae2051d0dfa21d77625a255a118f"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/managed-a-refreshed-1798641957088.jpg",
+        "sha256": "d357faed1a4b91c4a6afa73444486daebc3d1c71211c36c344fa94a3564b6da3"
+      }
+    ],
+    "attach": [
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-a-before-1798642013108.jpg",
+        "sha256": "b77f3462189075c072d19fef87a24464e5530da2341764dbb13517b045a83f1c"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-curtain-b-1798642016409.jpg",
+        "sha256": "c6f1ac5211faf2026065a61d1aaf65548f65f366456c10f0d6dbe21d7a88e5d1"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-b-board-1798642022435.jpg",
+        "sha256": "a61eb44db579c5366704c3a29cba34ef58aa3069263d2a5a2fe4b718d9034ab9"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-curtain-a-1798642026130.jpg",
+        "sha256": "16f38b8bf4418804db233143db431abab391bd72d706f7e2f5c982424c3583eb"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-a-restored-1798642032218.jpg",
+        "sha256": "de833b97b6189d88ef035b2e993f23499cae3d5e1aa8bbf36046a0e010be3e98"
+      },
+      {
+        "privatePath": ".local/development/p3terrain496-visible-captures/attach-a-refreshed-1798642037918.jpg",
+        "sha256": "d900ed7483a2e359d417397f82127a204a7e224a9e0fbf186c61cb5480de50fa"
+      }
+    ]
+  },
+  "perimeterChecks": {
+    "source": "f79b47fad835cdbfa16d4e936ee63388a47ac4b2",
+    "controlSource": "816c68bf227f05185c1d4fa5200167719a32d558",
+    "checker": {
+      "path": "tests/migration/check_terrain_footprints.py",
+      "sha256": "d8981b28ec063e950507d31ec42d70ae3a18d24108b4148682ab42bfab3b37fe"
+    },
+    "minimumPercentOfExposedPerimeterPerRing": 60,
+    "minimumExposedPercent": 8,
+    "minimumSamples": 8,
+    "objectiveDiscsPerCapture": 6,
+    "cases": {
+      "negative": {
+        "sha256": "66e04b2ff2067e259a6383cdf5b39dc8b4fad27ac08133545999abcd6869a8d5",
+        "exit": 1,
+        "passed": false,
+        "exposedPerimeterPercent": {
+          "green": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "gold": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "managed-a-before": {
+        "sha256": "934d368bb8ba650f288ffc00f92417646d85ae2051d0dfa21d77625a255a118f",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            86,
+            85,
+            87
+          ]
+        }
+      },
+      "managed-a-refreshed": {
+        "sha256": "d357faed1a4b91c4a6afa73444486daebc3d1c71211c36c344fa94a3564b6da3",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            86,
+            82
+          ]
+        }
+      },
+      "attach-b-board": {
+        "sha256": "a61eb44db579c5366704c3a29cba34ef58aa3069263d2a5a2fe4b718d9034ab9",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            73,
+            82,
+            87,
+            87
+          ]
+        }
+      },
+      "attach-a-refreshed": {
+        "sha256": "d900ed7483a2e359d417397f82127a204a7e224a9e0fbf186c61cb5480de50fa",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            91,
+            87,
+            86,
+            85
+          ]
+        }
+      }
+    },
+    "reviewedBlob": "53266fe6f36c7e3d58b4fc0c74b198eaa26ad731",
+    "reviews": {
+      "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only task instructions, no memory, network, delegation, builds or test execution permitted. Local shell text inspection under the workspace permissions. No separate OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+      "code": {
+        "privatePath": ".local/development/291-f79b47f/checker-code.md",
+        "sha256": "32972b9ea45b5385c6f267360f0acddf6dac15b0bb100e0ebc8b77ef39d1528e"
+      },
+      "requirements": {
+        "privatePath": ".local/development/291-f79b47f/checker-req.md",
+        "sha256": "102f6b69c2207569a6a21871d5449263d1520d54749031f141f10682b079cc4f"
+      }
+    },
+    "sceneSeconds": 0.010693199932575226
+  },
+  "sensitivity": "Offline sample controls rejected each individually suppressed ring, each wrong-colour predicate and each uniform fill. The handoff curtain was unusable for board registration.",
+  "initialCheck": "The first check overestimated exposed perimeter and rejected the rendered green layer. The revised offline check accounts for wall occlusion using the public layout and camera. Client and captures unchanged."
+}
