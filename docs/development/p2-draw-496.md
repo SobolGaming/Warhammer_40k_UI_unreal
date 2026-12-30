@@ -8,14 +8,16 @@ For each player, **Complete Pre-battle Actions** finishes that player’s turn w
 
 Before the draw check one CP and zero VP per player. Only A may draw and only when Tactical. Expect two public titles for A. The hand varies. A card can require an additional choice before any keep or replace decision. Leave the next request unanswered. Neither player should see private choices belonging to the other.
 
+Codex verified [the Windows package and automation](../plans/evidence/2026-12-30-p2draw496-native.json) and [both graphical games](../plans/evidence/2026-12-30-p2draw496-visible.json). The checked steps below reproduce these paths. Before each pass both players have zero CP and VP. Confirm one CP and zero VP each on entering battle.
+
 ## Verified Windows copy
 
-Use `git switch --detach CANDIDATE_SHA` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
+Use `git switch --detach 34c99eed42b7679036477940b968f03e6656de05` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$build = 'CANDIDATE_SHA'
+$build = '34c99eed42b7679036477940b968f03e6656de05'
 $copyReceipt = (Resolve-Path -LiteralPath '.local\development\p2draw496-outside-copy.json').Path
 $resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
 ```
@@ -56,7 +58,7 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '34c99eed42b7679036477940b968f03e6656de05'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -81,7 +83,7 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '34c99eed42b7679036477940b968f03e6656de05'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -144,7 +146,7 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '34c99eed42b7679036477940b968f03e6656de05'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -175,7 +177,7 @@ For packaged Attach start the [separate 49.6.0 server](#separate-server), then r
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '34c99eed42b7679036477940b968f03e6656de05'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -197,7 +199,7 @@ In terminal 1 start the 49.6.0 server for Attach only. Leave the terminal open u
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '34c99eed42b7679036477940b968f03e6656de05'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -255,7 +257,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Keep uncertain placements locked for explicit reconciliation. Neither visible game requires a rejection.
 
-- [ ] **P2-DRAW496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Check that both viewers after refresh see the same two public cards, unchanged positions, terrain, one CP and zero VP each. Check the curtain at handoff and no further action. Verify thirteen accepted player commands and owned shutdown.
+- [x] **P2-DRAW496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Check that both viewers after refresh see the same two public cards, unchanged positions, terrain, one CP and zero VP each. Check the curtain at handoff and no further action. Verify thirteen accepted player commands and owned shutdown.
 
 ## Attached game
 
@@ -266,4 +268,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-DRAW496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. B must wait. Hand back to A, refresh and draw once. Check the same public hand and B’s Fixed missions, unchanged positions, terrain and points after refresh on both boards. Check the curtain and no follow-up controls. Verify fifteen accepted player commands and a healthy separate server after client exit.
+- [x] **P2-DRAW496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. B must wait. Hand back to A, refresh and draw once. Check the same public hand and B’s Fixed missions, unchanged positions, terrain and points after refresh on both boards. Check the curtain and no follow-up controls. Verify fifteen accepted player commands and a healthy separate server after client exit.
