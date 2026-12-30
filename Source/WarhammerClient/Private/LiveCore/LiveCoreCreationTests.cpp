@@ -3668,13 +3668,35 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const auto SingleSource = Hand.Replace(*(TEXT("view-result-") + FString::ChrN(64, TEXT('d'))),
                 *(TEXT("view-result-") + FString::ChrN(64, TEXT('f'))));
             if (!TestTrue(TEXT("A single draw source can reopen directly"), SingleSource != Hand && Opens(After, SingleSource, true)) ||
-                !Reject(TEXT("both paid rows have a malformed policy"), After, SingleSource,
-                    TEXT(R"("once_per_turn":false)"), TEXT(R"("once_per_turn":"false")")) ||
                 !Reject(TEXT("both paid rows lack the effect payload"), Peer, OtherHand,
-                    TEXT("effect_payload"), TEXT("other_payload")) ||
-                !Reject(TEXT("the target has extra requirements"), After, SingleSource,
-                    TEXT(R"("required_keywords":[])"), TEXT(R"("required_keywords":["INFANTRY"])")))
-            { return false; }
+                    TEXT("effect_payload"), TEXT("other_payload"))) { return false; }
+
+            // Change both definitions structurally, independent of JSON whitespace.
+            TSharedPtr<FJsonObject> CatalogView;
+            Wire::FReadError CatalogError;
+            if (!Wire::ParseObject(SingleSource, CatalogView, CatalogError)) { return false; }
+            const auto& Offers = CatalogView->GetObjectField(TEXT("projection"))->
+                GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"));
+            if (!TestEqual(TEXT("Decline and two paid targets"), Offers.Num(), 3)) { return false; }
+            for (const bool bBadPolicy : {true, false})
+            {
+                for (int32 Index = 1; Index < Offers.Num(); ++Index)
+                {
+                    const auto Definition = Offers[Index]->AsObject()->GetObjectField(TEXT("payload"))->
+                        GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+                    const auto Policy = Definition->GetObjectField(TEXT("restriction_policy"));
+                    if (bBadPolicy) { Policy->SetStringField(TEXT("once_per_turn"), TEXT("false")); }
+                    else
+                    {
+                        Policy->SetBoolField(TEXT("once_per_turn"), false);
+                        Definition->GetObjectField(TEXT("target_spec"))->SetArrayField(TEXT("required_keywords"),
+                            {MakeShared<FJsonValueString>(TEXT("INFANTRY"))});
+                    }
+                }
+                if (!TestTrue(bBadPolicy ? TEXT("Reject identical malformed policies") :
+                    TEXT("Reject identical extra target requirements"), Opens(After, DrawJson(CatalogView), false)))
+                { return false; }
+            }
         }
         if (Follow == EDrawStop::When)
         {
