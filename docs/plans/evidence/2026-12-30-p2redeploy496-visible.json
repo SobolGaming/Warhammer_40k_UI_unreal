@@ -1,0 +1,565 @@
+{
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "800aff082bbb323e22d726dbf95a30fabcec59f4",
+  "criteria": "7052448572a772241162b7f62b11b7c5a001a83f",
+  "runtimeSource": "9e1e21d055342b87799993287cd767c34c6ee47e",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "limits": "49.6.0 covers the standard game through both redeployment passes. The first pre-battle action is read-only. 49.4.0 is the default. Linux is untested.",
+  "P2-REDEPLOY496-V1": "A chose Fixed and B chose Tactical. The vehicle and Deep Strike stayed in reserve. B placed five Scouts and A placed five. A refreshed and completed redeployment once. B completed after a curtained handoff. Both saw the warning that repositioning is unavailable. Both refreshed at the first pre-battle decision with no controls. Ten models stayed in place and four remained unplaced. The owned host stopped.",
+  "P2-REDEPLOY496-V2": "A chose Tactical and B chose Fixed. Only the vehicle stayed in reserve. After the five Scouts for B and three Deep Strike models and five Scouts for A, B saw the waiting board without a pass. Both players saw the warning, completed in order through curtained handoffs and retained thirteen placed and one unplaced. The pre-battle request stayed read-only for both, including after A refreshed. The attached host survived client exit until the separate owner stopped it.",
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "5D109C90C3C2912363490420614A4B0B60296D12E90CF42466E71D97DEBAB61F",
+    "installation": {
+      "privatePath": "../.local/manual-client/current/manifest.json",
+      "sha256": "1cfbd4d50bf5308057d9d08b65734ba20f5be63ada9891d7ad5ef6ce1936fd8b"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "package": {
+    "files": 50,
+    "bytes": 1029286099,
+    "executableSha256": "5d109c90c3c2912363490420614a4b0b60296d12e90cf42466e71d97debab61f",
+    "inventory": {
+      "privatePath": ".local/development/p2redeploy496-outside-copy.json",
+      "sha256": "cb26e72cd1f84ad8d99aee768604610f779307fd528c600b23218a9a55598f4e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2redeploy496-package-result.json",
+      "sha256": "b63df6c04e2ba3316ebe0abc5a6a6e5ce64267cfc7ed383805393b43a526ff65"
+    }
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 10,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T155948Z-f5b951f930334421bf9198b4d3c1fb04/stderr.log",
+      "sha256": "3ad895240c693173a550e0d35b2d50f9556ca0fe0b52ca7656fe4dc470dcb74f"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2redeploy496-visible-20261230T155947Z-ad89eb4b15b5416b98d1bd34c99df00e/result.json",
+      "sha256": "fdbccea63724c4db10b8671826bebf570dded9bb4dd69b07b7f5d5f165cf84b6"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T155948Z-f5b951f930334421bf9198b4d3c1fb04/receipt.json",
+      "sha256": "f8070ab8fcd883e248cb53f27ddb630539f04bc9e1effee36868c47b45c66d31"
+    },
+    "log": {
+      "privatePath": ".local/development/p2redeploy496-visible-20261230T155947Z-ad89eb4b15b5416b98d1bd34c99df00e/native.log",
+      "sha256": "6bd82aca946d3ff75b5092a6fd2f6074d2d19b06966bd510b16f81e0ac4372bc"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T15:59:47.1770198Z",
+      "finishedUtc": "2026-12-30T16:05:17.5831595Z",
+      "gameLifetimeSeconds": 315.7367648,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 12,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T160536Z-7731630c79034d349665d1da187acb24/stderr.log",
+      "sha256": "c0c415988f9972c501b9e367f048ef41bab714483f4ddbccbf4f83506946ddfe"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2redeploy496-visible-20261230T160535Z-a49e15dadf8e45e5a9b34bfb106a9378/result.json",
+      "sha256": "65c4cbeca927b5915ad59ed956fbe58c9d8663618d7299cf210aa65a76e6e58d"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T160536Z-7731630c79034d349665d1da187acb24/receipt.json",
+      "sha256": "1ddf2d04518375b44ede4f34ded49d8c0666a77d0e63e9fd9b4747d6a232db55"
+    },
+    "log": {
+      "privatePath": ".local/development/p2redeploy496-visible-20261230T160535Z-a49e15dadf8e45e5a9b34bfb106a9378/native.log",
+      "sha256": "85325a6cdbf0107538a97a19e150919ed9179446fde1c398e6a2b8256c9828ba"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T16:05:35.7757653Z",
+      "finishedUtc": "2026-12-30T16:12:21.8950916Z",
+      "gameLifetimeSeconds": 391.4348755,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "dateUtc": "2026-12-30",
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "9e1e21d055342b87799993287cd767c34c6ee47e",
+  "captures": {
+    "count": 32,
+    "managed": [
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-before-1798646418240.jpg",
+        "sha256": "57de513ffa31d1020393fd60109e9e4d9b95ef7095b1d64af6c7398d91c05733"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-reserved-1798646456545.jpg",
+        "sha256": "4b3e72c15cf89e800b13ebff87aa220bff413ca5c70e6c8acb7a41de25c23a50"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-draft-1798646557771.jpg",
+        "sha256": "c0b3bc5dfce012bd5fa1e56189d6d385e92e9047ea8e1619121edffdd8ece16e"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-placed-1798646564562.jpg",
+        "sha256": "eabc7d945770c76adc56143a045c55f0605f9639c7ed95675d5db17b402210e4"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-refresh-1798646569967.jpg",
+        "sha256": "05eefd26e45de9034eee76d240749baeba0fbd6a9341528896adca21978255fd"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-draft-1798646655518.jpg",
+        "sha256": "6805a2a17092ae5bbf42da073c3085d353e0e3a1b17bd43435b4312909871224"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-redeploy-1798646663281.jpg",
+        "sha256": "dcd419b203514cf46b5ec1a56c0d362f020fb444337dec1af7bc9d7ae37c15f9"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-refreshed-1798646668534.jpg",
+        "sha256": "a94362dddcd80cf93d21064f0468b6e278ca62fc70d746c5340af89d9954a061"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-passed-1798646676672.jpg",
+        "sha256": "f034731ed00097603e97d34b361ed34d105bb6a4efb04e911d2d2db2cf80a5b7"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-curtain-1798646679778.jpg",
+        "sha256": "f5c7da5e62927e296721e893252a12a3ed7b2921ddaa8ad9432579696537f895"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-redeploy-1798646685771.jpg",
+        "sha256": "59229b493f379f3a9b4679fb31617e97a5d7af9ce5656eda8e3c60670c0a871c"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-prebattle-1798646693032.jpg",
+        "sha256": "7f0ce90de5fa146ebc3e882abe8c7cf06470bdb5be7410303ab9834c4cded100"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-b-final-1798646700921.jpg",
+        "sha256": "ddd82032091f81c4102cd2260e0f0af960db295124a384384f2aa6ca7da482ed"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-prebattle-1798646708734.jpg",
+        "sha256": "c7815d24be15554623d1706f22db76202d2d5d5ea4202504fda6a700281e27a0"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/managed-a-final-1798646714783.jpg",
+        "sha256": "c9431488c76b3ec3dcef144e3692466aec7ed0f52b74005a3106d127257eec2e"
+      }
+    ],
+    "attach": [
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-before-1798646772075.jpg",
+        "sha256": "f3e95f6d2dbe0001d3427cb4f4970f7eea9be830a6bc718763d64e2e22ac3313"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-reserved-1798646808861.jpg",
+        "sha256": "7292aef8d30febb535ebea5ed7c70ef5021adb1e51fec45f4115b25e86b00d1f"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-draft-1798646920401.jpg",
+        "sha256": "3dbbf4b148981b8ca0d7464a544c4dcc2b5e395244f43d9847dc72cea1158076"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-placed-1798646928969.jpg",
+        "sha256": "fda97ce7ed19cfc91786141f20f0f3c9a4af619e3de0a95b7dda159a440edefe"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-refresh-1798646935027.jpg",
+        "sha256": "4ec4b81f54c8ef11485140ee44ad4e4d7c1ec55fc1f90b326083ddf0dd565e75"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-deep-1798646991720.jpg",
+        "sha256": "43101e48097703fb2c7e0bb5c71ddc1c89b850048cae296c200f1d8e3bdc3be3"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-deep-placed-1798646999680.jpg",
+        "sha256": "ead4bafb50edca4e8901d37426058644771504fe1d74e14eea609b160f8f7d46"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-draft-1798647072413.jpg",
+        "sha256": "76b5bf6478a0e59b9871f8831787cbfa6f5c731b8ab3b8693a38a8672029779d"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-redeploy-1798647081278.jpg",
+        "sha256": "86a69a45afe5b57f55c92b2e992582c6205f2e9fe65aa8d267841e0304c01af4"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-curtain-1798647084615.jpg",
+        "sha256": "75e2ab9f0b173ede65bfe4ff42b2d11e4166e0a7a1633fc650c767ee8368e14f"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-waiting-1798647091634.jpg",
+        "sha256": "b4581ab0dea88beda7f1136177c44a70b6504c014cf0288d5283de3950ac10dd"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-return-1798647100621.jpg",
+        "sha256": "9a9ba1c78abef980db8bca6b27d0fd89b16325703c9bd95ba602ca175f50bcb8"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-passed-1798647106975.jpg",
+        "sha256": "d29ef8e1f088be8b5ac967605f02812d77f4813d026ef77c9bdd81bdb1b288a0"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-redeploy-1798647116558.jpg",
+        "sha256": "2eb74b0312182fe635a324c7827de8491e3d5ce5b99cd4e8f4d7ce5b4566e202"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-b-final-1798647124690.jpg",
+        "sha256": "ab08d8085e345640bc7b844d9c61846cdfdfbc001eff0c5bf1a1d529167d781b"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-prebattle-1798647133124.jpg",
+        "sha256": "5c858e34a4e822895286f6a48df9bd938710e577bf37a6efc5229722b1a50c09"
+      },
+      {
+        "privatePath": ".local/development/p2redeploy496-visible-captures/attach-a-final-1798647138984.jpg",
+        "sha256": "b4eb2dd5ada4254815f8e78baaff7083582ab378694778cf384bc5bbfdd92f04"
+      }
+    ]
+  },
+  "perimeterChecks": {
+    "source": "9e1e21d055342b87799993287cd767c34c6ee47e",
+    "checker": {
+      "path": "tests/migration/check_terrain_footprints.py",
+      "gitBlob": "53266fe6f36c7e3d58b4fc0c74b198eaa26ad731"
+    },
+    "cases": {
+      "managed-a-before": {
+        "sha256": "57de513ffa31d1020393fd60109e9e4d9b95ef7095b1d64af6c7398d91c05733",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            88,
+            87
+          ]
+        }
+      },
+      "managed-a-redeploy": {
+        "sha256": "dcd419b203514cf46b5ec1a56c0d362f020fb444337dec1af7bc9d7ae37c15f9",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            95,
+            91,
+            87,
+            87,
+            86
+          ]
+        }
+      },
+      "managed-b-redeploy": {
+        "sha256": "59229b493f379f3a9b4679fb31617e97a5d7af9ce5656eda8e3c60670c0a871c",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            75,
+            81,
+            86,
+            86
+          ]
+        }
+      },
+      "managed-a-final": {
+        "sha256": "c9431488c76b3ec3dcef144e3692466aec7ed0f52b74005a3106d127257eec2e",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            92,
+            87,
+            88,
+            86
+          ]
+        }
+      },
+      "managed-b-final": {
+        "sha256": "ddd82032091f81c4102cd2260e0f0af960db295124a384384f2aa6ca7da482ed",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            97,
+            95,
+            94,
+            88,
+            90,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            93,
+            88,
+            88,
+            86
+          ]
+        }
+      },
+      "attach-a-before": {
+        "sha256": "f3e95f6d2dbe0001d3427cb4f4970f7eea9be830a6bc718763d64e2e22ac3313",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            97,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            88,
+            86,
+            86
+          ]
+        }
+      },
+      "attach-a-redeploy": {
+        "sha256": "86a69a45afe5b57f55c92b2e992582c6205f2e9fe65aa8d267841e0304c01af4",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            94,
+            91,
+            87,
+            87,
+            84
+          ]
+        }
+      },
+      "attach-b-redeploy": {
+        "sha256": "2eb74b0312182fe635a324c7827de8491e3d5ce5b99cd4e8f4d7ce5b4566e202",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            93,
+            75,
+            80,
+            88,
+            87
+          ]
+        }
+      },
+      "attach-a-final": {
+        "sha256": "b4eb2dd5ada4254815f8e78baaff7083582ab378694778cf384bc5bbfdd92f04",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            92,
+            93,
+            92,
+            87,
+            88,
+            86
+          ]
+        }
+      },
+      "attach-b-final": {
+        "sha256": "ab08d8085e345640bc7b844d9c61846cdfdfbc001eff0c5bf1a1d529167d781b",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            95,
+            91,
+            86,
+            88,
+            87
+          ]
+        }
+      },
+      "attach-b-waiting": {
+        "sha256": "b4581ab0dea88beda7f1136177c44a70b6504c014cf0288d5283de3950ac10dd",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            92,
+            94,
+            75,
+            80,
+            88,
+            86
+          ]
+        }
+      }
+    },
+    "sceneSeconds": 0.009498201310634613
+  }
+}

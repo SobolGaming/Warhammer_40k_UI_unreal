@@ -4,14 +4,16 @@ Use [the canonical plan](../plans/unreal-migration-plan.md) for scope. On Window
 
 For a rebuild use a clean checkout at the source commit, close any running client and keep both local ports 19158 and 19159 available. Run the following from the project directory. Stage the verified copy once. Never run the archive, the versioned copy or a link. Use loopback only and keep the Public inbound blocks enabled. Record the actual executable path and SHA-256 from the verified installation.
 
+Codex verified [the Windows package and automation](../plans/evidence/2026-12-30-p2redeploy496-native.json) and [both graphical games](../plans/evidence/2026-12-30-p2redeploy496-visible.json). The checkboxes below describe the tested paths for reproduction. Confirm that both actors see the warning that this preview does not support repositioning. Save the full opening board before choosing a mission and run the [footprint check](p3-terrain-496.md#automated-footprint-check) on that image.
+
 ## Verified Windows copy
 
-Use `git switch --detach CANDIDATE_SHA` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
+Use `git switch --detach 9e1e21d055342b87799993287cd767c34c6ee47e` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$build = 'CANDIDATE_SHA'
+$build = '9e1e21d055342b87799993287cd767c34c6ee47e'
 $copyReceipt = (Resolve-Path -LiteralPath '.local\development\p2redeploy496-outside-copy.json').Path
 $resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
 ```
@@ -52,7 +54,7 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '9e1e21d055342b87799993287cd767c34c6ee47e'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -77,7 +79,7 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '9e1e21d055342b87799993287cd767c34c6ee47e'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -140,7 +142,7 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '9e1e21d055342b87799993287cd767c34c6ee47e'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -171,7 +173,7 @@ For packaged Attach start the [separate 49.6.0 server](#separate-server), then r
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '9e1e21d055342b87799993287cd767c34c6ee47e'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -193,7 +195,7 @@ In terminal 1 start the 49.6.0 server for Attach only. Leave the terminal open u
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '9e1e21d055342b87799993287cd767c34c6ee47e'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -251,7 +253,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Keep uncertain placements locked for explicit reconciliation. Neither visible game requires a rejection.
 
-- [ ] **P2-REDEPLOY496-V1** In Managed, create one game. Choose a Fixed pair for A and Tactical for B. Reserve the vehicle then the Deep Strike unit. Deploy both Scout squads as below. Verify ten models placed and four unplaced. Refresh A and submit Complete Redeploys exactly once. A must see a handoff prompt. Pass through the opaque curtain and let B do the same. Inspect both boards and refresh at the first read-only pre-battle decision. Check ten accepted player commands and owned shutdown.
+- [x] **P2-REDEPLOY496-V1** In Managed, create one game. Choose the Fixed pair Assassination and Bring It Down for A and Tactical for B. Reserve the vehicle then the Deep Strike unit. Deploy B’s Scouts and then A’s Scouts using the guide’s position tables. Verify ten models placed and four unplaced. Refresh A and submit Complete Redeploys exactly once. A must see a handoff prompt. Pass through the opaque curtain and let B do the same. Inspect both boards and refresh at the first read-only pre-battle decision. Check ten accepted player commands and owned shutdown.
 
 ## Attached game
 
@@ -262,4 +264,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-REDEPLOY496-V2** In Attach, create a fresh game. Choose Tactical for A and a Fixed pair for B. Put the vehicle in Strategic Reserves then finish declarations. Deploy B’s Scouts, A’s Deep Strike unit and A’s Scouts in that order. Confirm thirteen placed and one unplaced. Inspect B’s waiting board before A finishes redeployment. Hand back and complete for A. Complete for B only after the next handoff. Verify twelve accepted player commands, unchanged boards, no pre-battle controls and separate server health after closing the client.
+- [x] **P2-REDEPLOY496-V2** In Attach, create a fresh game. Choose Tactical for A and the Fixed pair Assassination and Bring It Down for B. Put the vehicle in Strategic Reserves then finish declarations. Deploy B’s Scouts, A’s Deep Strike unit and A’s Scouts in that order. Confirm thirteen placed and one unplaced. Inspect B’s waiting board before A finishes redeployment. Hand back and complete for A. Complete for B only after the next handoff. Verify twelve accepted player commands, unchanged boards, no pre-battle controls and separate server health after closing the client.

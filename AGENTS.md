@@ -6,9 +6,9 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P2-REDEPLOY496**. Follow [the redeployment guide](docs/development/p2-redeploy-496.md). Offer only the acting player’s completion without relocation. End at A’s first pre-battle decision.
+Completed **[P2-REDEPLOY496 / PR #292](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/292)**. Follow the [redeployment guide](docs/development/p2-redeploy-496.md). Only the acting player may complete without repositioning. Preserve both viewers’ checkpoints and the stationary board through A’s first pre-battle decision. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2redeploy496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2redeploy496-visible.json) passed. No owner retest is required.
 
-Completed **[P3-TERRAIN496 / PR #291](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/291)**. [3,230 automated checks](docs/plans/evidence/2026-12-30-p3terrain496-native.json), five Slate cases and [both packaged views](docs/plans/evidence/2026-12-30-p3terrain496-visible.json) passed. Preserve the separate public terrain outlines and objective links. Leave redeployment read-only until the next slice.
+Completed **[P3-TERRAIN496 / PR #291](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/291)**. [3,230 automated checks](docs/plans/evidence/2026-12-30-p3terrain496-native.json), five Slate cases and [both packaged views](docs/plans/evidence/2026-12-30-p3terrain496-visible.json) passed. Preserve the separate public terrain outlines and objective links. See P2-REDEPLOY496 above for the next action.
 
 Keep `Warhammer.LiveCore.Unit.Terrain.FootprintScene` in regular automation. For board rendering, terrain decoding or camera framing changes, use the [footprint check](docs/development/p3-terrain-496.md#automated-footprint-check) on an existing default Layout 3 capture. Require every outline to pass. Keep images private and record the per-ring scores. Reuse a scheduled graphical run when possible.
 
