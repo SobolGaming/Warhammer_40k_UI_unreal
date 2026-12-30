@@ -19302,6 +19302,22 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     }
     if (IsString(View, TEXT("current_setup_step"), Redeploy) || IsString(View, TEXT("current_setup_step"), Prebattle))
     {
+        // The standard 49.6 game has no point transactions until Command.
+        // Check both viewers, including a waiting view after the first pass.
+        if (Setup && IsString(View, TEXT("current_setup_step"), Prebattle))
+        {
+            if (!OpeningPoints(State, 0)) { return false; }
+            for (const TCHAR* Key : {TEXT("public_command_point_ledgers"), TEXT("public_victory_point_ledgers")})
+            {
+                const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+                if (!Array(View, Key, Rows)) { return false; }
+                for (const auto& Row : *Rows)
+                {
+                    // OpeningPoints requires two well-formed, viewer-bound rows per ledger.
+                    if (!ExactStrings(Row->AsObject(), TEXT("transactions"), {})) { return false; }
+                }
+            }
+        }
         // 49.6 verifies the actual reserve set and all placed poses above.
         // The older route always reserves the vehicle and places thirteen models.
         return !bParameterized && Undeployed.IsEmpty() &&

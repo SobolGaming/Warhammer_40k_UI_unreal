@@ -1536,6 +1536,14 @@ static FString Setup(const FControl& Control, FSetupSnapshot View)
         Replace(TEXT(R"("battlefield_view":{)"),
             TEXT(R"("battlefield_view":{"authoritative_geometry_hash":"7799113377991133779911337799113377991133779911337799113377991133",)"));
     }
+    if (View.Prebattle())
+    {
+        Replace(TEXT(R"("stage":"setup")"), TEXT(R"("stage":"setup",
+            "public_command_point_ledgers":[{"player_id":"player-a","command_points":0,"transactions":[]},
+                {"player_id":"player-b","command_points":0,"transactions":[]}],
+            "public_victory_point_ledgers":[{"player_id":"player-a","victory_points":0,"transactions":[]},
+                {"player_id":"player-b","victory_points":0,"transactions":[]}])"));
+    }
     if (View.Battle())
     {
         Replace(TEXT(R"("stage":"battle")"), TEXT(R"("stage":"battle","public_stratagem_use_records":[])"));
@@ -2101,6 +2109,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
             if (View.Prebattle())
             {
+                if (!State.PublicPoints || State.PublicPoints->CommandA || State.PublicPoints->CommandB ||
+                    State.PublicPoints->VictoryA || State.PublicPoints->VictoryB ||
+                    State.PublicPoints->ViewerPlayerId != View.Viewer() || State.PublicPoints->Revision != View.Revision)
+                { return false; }
                 if (!View.Acting())
                 {
                     return NoActions(State) && !State.OpeningButtonOffer() &&
@@ -2402,7 +2414,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             // Vary one contradiction on each route and recover via reads alone.
             const TCHAR* Fault = nullptr;
             FString Altered;
-            if (Before.Prebattle() && Route.Public != Step::NoReserve)
+            if (Before.Prebattle() && !Before.bB &&
+                (Route.Public == Step::DeepOnly || (Route.Public == Step::BothReserved && !bFixedA)))
+            {
+                Fault = TEXT("A's accepted pass cannot publish missing or premature points on B's turn");
+                Altered = Route.Public == Step::DeepOnly ?
+                    Projection.Replace(TEXT("public_command_point_ledgers"), TEXT("missing_ledger")) :
+                    Projection.Replace(TEXT(R"("player_id":"player-b","command_points":0)"),
+                        TEXT(R"("player_id":"player-b","command_points":1)"));
+            }
+            else if (Before.Prebattle() && Route.Public != Step::NoReserve)
             {
                 if (bFixedA)
                 {
@@ -3457,6 +3478,23 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const FSetupSnapshot WaitA{false, 2, 65, Step::Deployment, Unit::Placed, Placed, Pass::PrebattleB};
     const FSetupSnapshot BattleA{false, 2, 82, Step::Deployment, Unit::Placed, Placed, Pass::Battle};
     const auto Opening = Setup(Control, ReadyA);
+    const auto CheckPoints = [&](const FSetupSnapshot& Actor, const FString& Valid)
+    {
+        const auto Reject = [&](const TCHAR* Why, const TCHAR* From, const TCHAR* To)
+        {
+            const FString Invalid = Valid.Replace(From, To);
+            return TestTrue(FString(Actor.Viewer()) + TEXT(" pre-battle / ") + Why,
+                Invalid != Valid && Opens(Actor, Invalid, false));
+        };
+        return Reject(TEXT("missing VP"), TEXT("public_victory_point_ledgers"), TEXT("missing_ledger")) &&
+            Reject(TEXT("missing CP"), TEXT("public_command_point_ledgers"), TEXT("missing_ledger")) &&
+            Reject(TEXT("early CP"), TEXT(R"("player_id":"player-a","command_points":0)"),
+                TEXT(R"("player_id":"player-a","command_points":1)")) &&
+            Reject(TEXT("early VP"), TEXT(R"("player_id":"player-b","victory_points":0)"),
+                TEXT(R"("player_id":"player-b","victory_points":1)")) &&
+            Reject(TEXT("unexplained transaction"), TEXT(R"("transactions":[])"), TEXT(R"("transactions":[{}])"));
+    };
+    if (!CheckPoints(ReadyA, Opening) || !CheckPoints(ReadyB, Setup(Control, ReadyB))) { return false; }
     const auto Middle = Delivery(Control, WaitA);
     const auto Latest = Delivery(Control, BattleA);
     const auto Boundary = Setup(Control, BattleA);
