@@ -235,7 +235,8 @@ bool DisplayClearedForHandoff(const FLiveCoreState& Value)
         Value.MissionSummary.IsEmpty() && Value.RecordedCommandError.IsEmpty() && Value.LastOutcomeCode.IsEmpty() &&
         !Value.bLastCommandHasOutcome && !Value.bLastCommandAccepted && !Value.bLastCommandCommitted && Value.AcceptedActionCount == 0 &&
         Value.SessionRevision == -1 && Value.ProjectionRevision == -1 && Value.ProjectionVersion == 0 &&
-        !Value.BoardBoundsInches.bIsValid && Value.Terrain.IsEmpty() && Value.Objectives.IsEmpty() && Value.Models.IsEmpty() &&
+        !Value.BoardBoundsInches.bIsValid && Value.Terrain.IsEmpty() && Value.TerrainAreas.IsEmpty() &&
+        Value.Objectives.IsEmpty() && Value.Models.IsEmpty() &&
         Value.Options.IsEmpty() && !Value.Deployment.IsSet() && !Value.bHasPublicArmyRosters && Value.PublicArmyRosters.IsEmpty() &&
         Value.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable;
 }
@@ -1429,6 +1430,57 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         return FJsonSerializer::Serialize(PublicMission->ToSharedRef(), Writer) ? Result : FString();
     }();
     if (Mission.IsEmpty()) { return {}; }
+    // Match the public projection independently of the client decoder. Construct
+    // the two maps once for all synthetic reads, including later deployment.
+    static const FString Board = []()
+    {
+        TSharedPtr<FJsonObject> Layout;
+        Wire::FReadError Error;
+        if (!Wire::ParseObject(Mission, Layout, Error)) { return FString(); }
+        const auto Areas = MakeShared<FJsonObject>();
+        for (const auto& Entry : Layout->GetArrayField(TEXT("terrain_areas")))
+        {
+            const auto Area = Entry->AsObject();
+            const auto Row = MakeShared<FJsonObject>();
+            Row->SetStringField(TEXT("entity_kind"), TEXT("terrain_area"));
+            for (const TCHAR* Key : {TEXT("terrain_area_id"), TEXT("logical_terrain_area_id"), TEXT("classification"), TEXT("source_id")})
+            { Row->SetStringField(Key, Area->GetStringField(Key)); }
+            const auto Shape = MakeShared<FJsonObject>();
+            Shape->SetStringField(TEXT("kind"), TEXT("polygon"));
+            for (const TCHAR* Key : {TEXT("center"), TEXT("radius_inches"), TEXT("length_inches"), TEXT("width_inches")})
+            { Shape->SetField(Key, MakeShared<FJsonValueNull>()); }
+            Shape->SetNumberField(TEXT("rotation_degrees"), 0.0);
+            Shape->SetArrayField(TEXT("vertices"), Area->GetArrayField(TEXT("footprint_polygon")));
+            Row->SetObjectField(TEXT("footprint"), Shape);
+            Areas->SetObjectField(Area->GetStringField(TEXT("terrain_area_id")), Row);
+        }
+        const auto Markers = MakeShared<FJsonObject>();
+        for (const auto& Entry : Layout->GetArrayField(TEXT("objective_markers")))
+        {
+            const auto Marker = Entry->AsObject();
+            const auto Row = MakeShared<FJsonObject>();
+            const FString Id = Marker->GetStringField(TEXT("objective_marker_id"));
+            Row->SetStringField(TEXT("entity_kind"), TEXT("objective"));
+            Row->SetStringField(TEXT("objective_id"), Id);
+            for (const TCHAR* Key : {TEXT("objective_role"), TEXT("source_id"), TEXT("measurement_anchor")})
+            { Row->SetStringField(Key, Marker->GetStringField(Key)); }
+            const auto Center = MakeShared<FJsonObject>();
+            for (const TCHAR* Key : {TEXT("x_inches"), TEXT("y_inches"), TEXT("z_inches")})
+            { Center->SetNumberField(Key, Marker->GetNumberField(Key)); }
+            Row->SetObjectField(TEXT("position"), Center);
+            Row->SetNumberField(TEXT("marker_diameter_inches"), Marker->GetNumberField(TEXT("marker_diameter_mm")) / 25.4);
+            Markers->SetObjectField(Id, Row);
+        }
+        const auto Maps = MakeShared<FJsonObject>();
+        Maps->SetObjectField(TEXT("terrain_areas_by_id"), Areas);
+        Maps->SetObjectField(TEXT("objectives_by_id"), Markers);
+        FString Result;
+        const auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Result);
+        if (!FJsonSerializer::Serialize(Maps, Writer)) { return FString(); }
+        return Result.Mid(1, Result.Len() - 2);
+    }();
+    if (Board.IsEmpty()) { return {}; }
+    Replace(TEXT(R"("objectives_by_id":{})"), *Board);
     if (View.Revealed())
     {
         // Keep the existing synthetic deployment interaction and both board zones.
@@ -1632,6 +1684,12 @@ bool FLiveCoreOpeningViews496Test::RunTest(const FString&)
             State.bHasPublicArmyRosters && State.PublicArmyRosters.Num() == 2 && State.UnplacedModelCount == 14 &&
             State.Models.IsEmpty() && State.TacticalCards.IsEmpty() && !State.BattleTurn &&
             State.OpeningChoices.IsValid() == (View.Choices == 2))) { return false; }
+        TestTrue(Label + TEXT(" includes the Layout 3 footprint and objective layers"),
+            State.TerrainAreas.Num() == 16 && State.Objectives.Num() == 6 &&
+            State.TerrainAreas[0].PolygonInches.Num() == 14 &&
+            State.TerrainAreas[0].PolygonInches[0].Equals(FVector2D(16.55, 53.15), 1.e-8) &&
+            State.TerrainAreas[0].ObjectiveId == TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01") &&
+            State.TerrainAreas[1].ObjectiveId.IsEmpty());
         for (const auto& Army : State.PublicArmyRosters)
         {
             const bool bOwner = Army.PlayerId == View.Viewer();
@@ -1696,7 +1754,7 @@ bool FLiveCoreOpeningViews496Test::RunTest(const FString&)
             Access::PendingBody(Client.Get()).IsEmpty());
         Client->Shutdown();
         TestTrue(Label + TEXT(" clears the entire private display"), State.MissionSummary.IsEmpty() &&
-            NoActions(State) && !State.OpeningChoices && !State.bHasPublicArmyRosters);
+            NoActions(State) && !State.OpeningChoices && !State.bHasPublicArmyRosters && State.TerrainAreas.IsEmpty());
     }
     return true;
 }
@@ -3039,12 +3097,21 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
             TestTrue(Name, !Changed.Equals(Body, ESearchCase::CaseSensitive) &&
                 Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Changed) &&
                 !State.Error.IsEmpty() && NoActions(State) && State.MissionSummary.IsEmpty() &&
-                !State.bHasPublicArmyRosters && State.TacticalCards.IsEmpty() && !State.bBusy && Attempts.Num() == 2);
+                !State.bHasPublicArmyRosters && State.TacticalCards.IsEmpty() && State.TerrainAreas.IsEmpty() &&
+                !State.bBusy && Attempts.Num() == 2);
         };
         const auto Change = [&](const TCHAR* Name, const TCHAR* From, const TCHAR* To)
         { Reject(Name, Body.Replace(From, To, ESearchCase::CaseSensitive)); };
         if (View.Choices == 2)
         {
+            Change(TEXT("Missing authoritative areas"), TEXT("terrain_areas_by_id"), TEXT("missing_areas"));
+            Change(TEXT("Changed objective diameter"), TEXT("marker_diameter_inches"), TEXT("missing_diameter"));
+            // Move one projected corner while retaining a valid polygon, count and mission.
+            FString Shifted = Body;
+            const int32 Edge = Shifted.Find(TEXT(R"("vertices":[{"x_inches":16.)"), ESearchCase::CaseSensitive);
+            if (!TestTrue(TEXT("First projected area has the expected vertex"), Edge != INDEX_NONE)) { return false; }
+            Shifted[Edge + FCString::Strlen(TEXT(R"("vertices":[{"x_inches":1)"))] = TEXT('7');
+            Reject(TEXT("A footprint cannot drift from the public layout"), Shifted);
             Change(TEXT("A requires the same primary mission at reveal"), TEXT("primary-immovable-object"), TEXT("primary-delaying-action"));
             Change(TEXT("A cannot use a reserve decision during deployment"), TEXT("declare_battle_formations"), TEXT("deploy_armies"));
             Change(TEXT("A cannot see the same declaration twice"), DeepId, DeclareId);

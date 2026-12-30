@@ -415,7 +415,12 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
     {
         if (!SameObject(AsObject((*Features)[Index]), AsObject((*StateFeatures)[Index]))) { return false; }
     }
+    return ReadPinnedTerrainAreas(Mission, Out);
+}
+}
 
+bool ReadPinnedTerrainAreas(const FObject& Mission, TArray<FLiveCoreTerrainArea>& Out)
+{
     // Read the verified area polygons directly from Core, preserving its
     // mapping from each objective marker to one physical area.
     const auto* Associations = Items(Mission, TEXT("objective_terrain_areas"), 6);
@@ -431,12 +436,13 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
         ObjectiveByArea.Add(AreaId, MarkerId);
     }
     TArray<FLiveCoreTerrainArea> Bound;
+    Bound.Reserve(Areas->Num());
     for (const auto& Value : *Areas)
     {
         const auto Area = AsObject(Value);
-        const auto Polygon = Field(Area, TEXT("footprint_polygon"));
+        const auto* Polygon = Items(Field(Area, TEXT("footprint_polygon")));
         auto& Row = Bound.AddDefaulted_GetRef();
-        if (!Polygon || Polygon->Type != EJson::Array ||
+        if (!Polygon || Polygon->Num() < 3 ||
             !Id(Area, TEXT("terrain_area_id"), Row.Id) || !Id(Area, TEXT("classification"), Row.Classification) ||
             !Id(Area, TEXT("logical_terrain_area_id"), Row.LogicalId) ||
             !Id(Area, TEXT("footprint_template_id"), Row.TemplateId) ||
@@ -444,7 +450,8 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
             !Number(Area, TEXT("center_y_inches"), Row.CenterInches.Y) ||
             !Number(Area, TEXT("rotation_degrees"), Row.RotationDegrees)) { return false; }
         Row.ObjectiveId = ObjectiveByArea.FindRef(Row.Id);
-        for (const auto& Vertex : Polygon->AsArray())
+        Row.PolygonInches.Reserve(Polygon->Num());
+        for (const auto& Vertex : *Polygon)
         {
             FVector2D Point;
             if (!Number(AsObject(Vertex), TEXT("x_inches"), Point.X) ||
@@ -456,6 +463,8 @@ bool LayoutGeometry(const FObject& Mission, const FObject& State, const FObject&
     return true;
 }
 
+namespace
+{
 bool MissionSetup(const FObject& View, const FObject& Proposal, const FString& GameId,
     TArray<FLiveCoreTerrainArea>& Areas)
 {

@@ -495,6 +495,28 @@ constexpr FMission Missions[] = {
 
 enum class EDeploymentView { None, SelectB, PlacementB, SelectA, PlacementA, PlacedA };
 
+// Independent expectations for the standard Layout 3, including distinct
+// physical pieces that share a logical area. Check every accepted live read.
+static bool StandardTerrain(const FLiveCoreState& View)
+{
+    constexpr int32 Counts[] = {14, 11, 14, 15, 14, 14, 11, 9, 9, 11, 14, 14, 15, 14, 11, 14};
+    constexpr const TCHAR* Links[] = {
+        TEXT("attacker-home-01"), nullptr, nullptr, nullptr, nullptr, TEXT("expansion-01"), nullptr, TEXT("central-01"),
+        TEXT("central-02"), nullptr, TEXT("expansion-02"), nullptr, nullptr, nullptr, nullptr, TEXT("defender-home-01")};
+    static_assert(UE_ARRAY_COUNT(Counts) == UE_ARRAY_COUNT(Links));
+    if (View.Terrain.Num() != 30 || View.Objectives.Num() != 6 ||
+        View.TerrainAreas.Num() != static_cast<int32>(UE_ARRAY_COUNT(Counts))) { return false; }
+    const FString Prefix = TEXT("take-and-hold-vs-purge-the-foe-layout-3-");
+    for (int32 Index = 0; Index < View.TerrainAreas.Num(); ++Index)
+    {
+        const auto& Area = View.TerrainAreas[Index];
+        if (Area.Id != Prefix + FString::Printf(TEXT("terrain-area-%02d"), Index + 1) ||
+            Area.PolygonInches.Num() != Counts[Index] ||
+            Area.ObjectiveId != (Links[Index] ? Prefix + Links[Index] : FString())) { return false; }
+    }
+    return true;
+}
+
 bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
     EDeploymentView Deployment = EDeploymentView::None, int32 AlphaPlaced = 0)
 {
@@ -503,7 +525,8 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
         Deployment == EDeploymentView::PlacementA) ? 5 + AlphaPlaced : 0;
     const bool bChoosing = bPlayerB ? Deployment == EDeploymentView::SelectB : Deployment == EDeploymentView::SelectA;
     const bool bEditing = bPlayerB ? Deployment == EDeploymentView::PlacementB : Deployment == EDeploymentView::PlacementA;
-    if (!View.Setup496 || !View.bHasSession || View.bHandoffPending || View.LastHttpStatus != 200 || View.bCanReconcile ||
+    if (!View.Setup496 || !StandardTerrain(View) || !View.bHasSession || View.bHandoffPending ||
+        View.LastHttpStatus != 200 || View.bCanReconcile ||
         !View.ViewerPlayerId.Equals(bPlayerB ? TEXT("player-b") : TEXT("player-a"), ESearchCase::CaseSensitive) ||
         View.SessionRevision < 0 || View.ProjectionRevision != View.SessionRevision ||
         View.OpeningChoices.IsValid() != bRevealed || !View.TacticalCards.IsEmpty() || !View.OpeningTacticalOwner.IsEmpty() ||
