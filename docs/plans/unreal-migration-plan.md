@@ -1,12 +1,38 @@
 # Unreal client migration and development plan
 
-**Revision 980, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 981, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-DEPLOY496 — Finish Player A’s deployment on Core 49.6.0
+
+This branch, `codex/p2-deploy-496`, depends on [P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) at `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. Integrate the accepted parent before merge. Use the standard roster on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay. Leave redeployment unanswered.
+
+### Implementation
+
+- [ ] After each accepted placement, offer A only the remaining unreserved units in Core’s order. Bind each selection and placement to the current viewer, revision, request, ordered members and board. Preserve the draft and command during uncertainty and keep explicit recovery for [Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588).
+- [ ] Retain B’s five Scouts and every previous A pose. Reject altered earlier placements, stale requests and repeated submissions. Verify both boards, refresh, reopen, handoff and the complete transition to A’s read-only redeployment request with zero, one or two reserves.
+
+### Verification
+
+**Full slot 18.** Run all seven because this change affects shared selection, placement history, viewer identity checks and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/c57933a55730c3a4427f69aa1366ccd5bdff70b3/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 20.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+All four checks block this PR. Codex runs the [Windows x64 procedure](../development/p2-deploy-496.md) with PowerShell 7, UE 5.8.3 and fresh loopback games on the exact clean source and matching build. Record UTC time, tester, revisions, Core version, actual executable path and hash, HTTP outcomes, observed boards, shutdown and local evidence references. Keep identifiers, credentials, raw logs and captures private. No owner retest or design decision is required. Linux remains unverified.
+
+- [ ] **P2-DEPLOY496-A** Obtain fresh independent source and requirements reviews. Build the Editor. Run Unit, Camera, Slate, history and launcher suites, the selected live games, delayed viewer and both transport checks. Verify invalid placement recovery, old offer rejection and ordered members at later placements.
+- [ ] **P2-DEPLOY496-B** Build the matching Development game. Verify the physical installation in [current](#windows-playtest-slot) before each packaged check. Run Resources, Managed and Attach 49.6.0, Managed 49.5.0 and both explicit and default 49.4.0.
+- [ ] **P2-DEPLOY496-V1** In the [Managed game](../development/p2-deploy-496.md#managed-game) take no reserves. Deploy B’s Scouts, then A’s vehicle, Deep Strike and Scouts. Check 6, 9 and 14 placed, all poses retained on both boards, redeployment read-only and owned shutdown.
+- [ ] **P2-DEPLOY496-V2** In the [attached game](../development/p2-deploy-496.md#attached-game) reserve the vehicle. Deploy B’s Scouts, then A’s Scouts and Deep Strike. Check 10 then 13 placed, one reserved, both boards, no redeployment action and separate host health and shutdown.
+
+### Next scope after P2-DEPLOY496
+
+Let the issued actor complete redeployment without relocating a unit. Keep Scout moves and other pre-battle decisions separate.
 
 ## P2-ALPHA496 — Place Player A’s first deployment unit on Core 49.6.0
 
