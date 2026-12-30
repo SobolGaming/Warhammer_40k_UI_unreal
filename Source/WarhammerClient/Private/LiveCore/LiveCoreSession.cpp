@@ -24366,10 +24366,10 @@ FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
 void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfBound(); }
 void FLiveCoreSession::RememberInterruptedSetup()
 {
-    // Only an established game can anchor a newer public turn. No board, control,
-    // credential or private projection is published from an incomplete read.
-    if (!PendingSetup || SetupViews.IsEmpty() ||
-        PendingSetup->AfterDeployment < EAfterDeployment496::PrebattleA) { return; }
+    // Even on the first open a lost projection must not re-enable a consumed
+    // pass. Keep only a private lower bound for retries of this exact viewer
+    // and game. The first open still needs a complete pair before publication.
+    if (!PendingSetup || PendingSetup->AfterDeployment < EAfterDeployment496::PrebattleA) { return; }
     // HandleExistingReply already checked game, viewer, missions, turn order,
     // revision and retired checkpoints. Discard conflicting identifiers too.
     for (const auto& Retired : AcceptedSetupRequests)
@@ -24670,13 +24670,20 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     PlayerToken = Player; AdministratorToken.Reset(); ExpectedViewerPlayerId = ViewerPlayerId;
     if (!bHandoff)
     {
+        // Do not bind unrelated opens to an interrupted initial read. Check
+        // game and creation time separately once authenticated metadata arrives.
+        if (!InterruptedSetup || !Exact(State.Endpoint, Endpoint) || !Exact(InterruptedSetup->Session, SessionId) ||
+            !Exact(InterruptedSetup->Viewer, ViewerPlayerId))
+        {
+            InterruptedSetup.Reset(); PreviousSetupCheckpoints.Reset(); AcceptedSetupRequests.Reset();
+        }
         // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
         State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
         HandoffMinimumRevision = -1; VerifiedGameId.Reset(); SetupCreatedAt.Reset();
         bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
-        AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
+        AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
         VerifiedOpeningChoices.Reset();
-        PendingSetup.Reset(); InterruptedSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
+        PendingSetup.Reset(); SetupViews.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -24750,6 +24757,11 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     { Fail(TEXT("The existing session changed its deployment catalog.")); return; }
     if (Metadata.Setup496)
     {
+        if (InterruptedSetup && SetupViews.IsEmpty() && (!Exact(InterruptedSetup->Game, Metadata.GameId) ||
+            !Exact(InterruptedSetup->CreatedAt, Metadata.Setup496->CreatedAt)))
+        {
+            InterruptedSetup.Reset(); PreviousSetupCheckpoints.Reset(); AcceptedSetupRequests.Reset();
+        }
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
         // Retain the original UTC string, including sub-millisecond precision.
         if (!SetupCreatedAt.IsEmpty() && !Exact(Metadata.Setup496->CreatedAt, SetupCreatedAt))

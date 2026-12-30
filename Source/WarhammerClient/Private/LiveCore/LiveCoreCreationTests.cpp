@@ -3508,6 +3508,44 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const auto Middle = Delivery(Control, WaitA);
     const auto Latest = Delivery(Control, BattleA);
     const auto Boundary = Setup(Control, BattleA);
+    // No projection has ever succeeded here. Retry only with player credentials.
+    enum class EOpenRetry { Matching, Later, OtherPlayer, OtherHost, Recreated };
+    for (const auto Scenario : {EOpenRetry::Matching, EOpenRetry::Later, EOpenRetry::OtherPlayer,
+        EOpenRetry::OtherHost, EOpenRetry::Recreated})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, ReadyA.Viewer());
+        if (!TestTrue(TEXT("An unavailable initial board exposes no viewer, credentials or action"),
+            Access::Respond(Client.Get(), 200, Middle) &&
+            Access::Respond(Client.Get(), Scenario == EOpenRetry::Later ? 200 : 503, {}) &&
+            !State.bBusy && !State.bHasSession && State.ViewerPlayerId.IsEmpty() && !State.Setup496 &&
+            Access::CredentialsCleared(Client.Get()) && !State.Error.IsEmpty() && State.Models.IsEmpty() && NoActions(State))) { return false; }
+        if (Scenario == EOpenRetry::Matching || Scenario == EOpenRetry::Later)
+        {
+            Client->OpenExistingSession(Endpoint, Control.Id, ReadyA.Viewer());
+            if (!TestTrue(TEXT("Retrying the same game cannot restore A's old turn on first open"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, ReadyA)) && !State.bBusy &&
+                !State.bHasSession && State.ViewerPlayerId.IsEmpty() && !State.Error.IsEmpty() &&
+                Access::CredentialsCleared(Client.Get()) && NoActions(State) && Attempts.Num() == 3)) { return false; }
+        }
+        const auto& Target = Scenario == EOpenRetry::Matching ? WaitA : Scenario == EOpenRetry::Later ? BattleA :
+            Scenario == EOpenRetry::OtherPlayer ? WaitB : ReadyA;
+        const TCHAR* Server = Scenario == EOpenRetry::OtherHost ? TEXT("http://127.0.0.1:8766") : Endpoint;
+        Client->OpenExistingSession(Server, Control.Id, Target.Viewer());
+        auto Confirmation = Delivery(Control, Target);
+        if (Scenario == EOpenRetry::Recreated)
+        {
+            Confirmation.ReplaceInline(TEXT("2026-07-18T20:00:00Z"), TEXT("2026-07-19T20:00:00Z"));
+        }
+        if (!TestTrue(TEXT("Matching or later retry and unrelated opens succeed independently without a command"),
+            Access::Respond(Client.Get(), 200, Confirmation) && Access::Respond(Client.Get(), 200, Setup(Control, Target)) &&
+            State.Error.IsEmpty() && AtPlaced(State, Target) && State.AcceptedActionCount == 0 &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
+    }
     // Only metadata arrives before the connection drops. Neither a refresh
     // nor a curtain retry may re-enable the superseded completion.
     for (bool bSwitch : {false, true})
