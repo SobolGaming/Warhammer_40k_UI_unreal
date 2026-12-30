@@ -499,8 +499,8 @@ bool SetupView(const FLiveCoreState& View, bool bPlayerB, bool bRevealed,
     EDeploymentView Deployment = EDeploymentView::None, int32 AlphaPlaced = 0)
 {
     const bool bDeployment = Deployment != EDeploymentView::None;
-    const int32 Placed = Deployment == EDeploymentView::PlacedA ? 5 + AlphaPlaced :
-        (Deployment == EDeploymentView::SelectA || Deployment == EDeploymentView::PlacementA) ? 5 : 0;
+    const int32 Placed = (Deployment == EDeploymentView::PlacedA || Deployment == EDeploymentView::SelectA ||
+        Deployment == EDeploymentView::PlacementA) ? 5 + AlphaPlaced : 0;
     const bool bChoosing = bPlayerB ? Deployment == EDeploymentView::SelectB : Deployment == EDeploymentView::SelectA;
     const bool bEditing = bPlayerB ? Deployment == EDeploymentView::PlacementB : Deployment == EDeploymentView::PlacementA;
     if (!View.Setup496 || !View.bHasSession || View.bHandoffPending || View.LastHttpStatus != 200 || View.bCanReconcile ||
@@ -602,17 +602,13 @@ struct FAlphaUnit
     const TCHAR* Label;
     int32 Count;
     const TCHAR* PlacementSummary;
-    const TCHAR* PlacedSummary;
 };
 constexpr FAlphaUnit AlphaScouts{TEXT("deploy:army-alpha:scout-redeploy-unit"), TEXT("Deploy army-alpha:scout-redeploy-unit"), 5,
-    TEXT("Scouts / 5 models. Hand off to Player A for placement."),
-    TEXT("Deployment complete. Player A can redeploy next. This preview ends here.")};
+    TEXT("Scouts / 5 models. Hand off to Player A for placement.")};
 constexpr FAlphaUnit AlphaVehicle{TEXT("deploy:army-alpha:strategic-reserve-unit"), TEXT("Deploy army-alpha:strategic-reserve-unit"), 1,
-    TEXT("Vehicle / 1 model. Hand off to Player A for placement."),
-    TEXT("Deployment continues with 1 unit left for Player A. This preview ends here.")};
+    TEXT("Vehicle / 1 model. Hand off to Player A for placement.")};
 constexpr FAlphaUnit AlphaDeep{TEXT("deploy:army-alpha:deep-strike-unit"), TEXT("Deploy army-alpha:deep-strike-unit"), 3,
-    TEXT("Deep Strike / 3 models. Hand off to Player A for placement."),
-    TEXT("Deployment continues with 2 units left for Player A. This preview ends here.")};
+    TEXT("Deep Strike / 3 models. Hand off to Player A for placement.")};
 
 bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle)
 {
@@ -632,7 +628,7 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // Continue each live game from its existing A mission row. The handoff test
 // (0) plays Strategic then Deep. RealSessionAction (1) plays Deep then Complete.
 // ReopenSessionAction (2) completes immediately. After placing B's Scouts,
-// A selects and places the Scouts (0), vehicle (1) or Deep Strike (2).
+// A deploys Deep Strike (2 only), the vehicle (1 and 2), then Scouts (all).
 // Share fresh opens and refreshes across games. Correct one pose for B in
 // RealSessionAction and one for A in ReopenSessionAction.
 struct FReserveRoute
@@ -648,10 +644,11 @@ struct FReserveRoute
     EStep Step = EStep::Start;
     int32 Posts = 0, Metadata = 0, Projections = 0;
     int64 Before = -1, WaitingRevision = -1, BoardRevisionA = -1, BoardRevisionB = -1;
-    FString PreviousRequest;
+    FString PreviousRequest, PreviousChoice, AlphaChoiceRequest;
     TSharedPtr<const FLiveCoreOpeningOffer> PreviousOffer;
-    // Retain the two reviews as independent expectations for the public board.
+    // Retain each review as an independent expectation for both public boards.
     FDeploymentDraft Beta, Alpha;
+    TArray<FDeploymentDraft> PlacedAlpha;
     FString InvalidId, InvalidBody, Diagnostic;
 
     bool Active() const { return Step != EStep::Start; }
@@ -674,6 +671,9 @@ struct FReserveRoute
         // Use the editor's decimal rows in the exact issued order. Only Core judges the endpoint.
         constexpr const TCHAR* AlphaY[] = {TEXT("57"), TEXT("55.2"), TEXT("53.4")};
         constexpr const TCHAR* BetaY[] = {TEXT("3"), TEXT("4.8"), TEXT("6.6")};
+        constexpr const TCHAR* Columns[][2] = {{TEXT("3"), TEXT("4.8")}, {TEXT("11"), TEXT("12.8")}, {TEXT("19"), TEXT("20.8")}};
+        const int32 Slot = bPlayerB ? 0 : PlacedAlpha.Num();
+        if (Slot >= static_cast<int32>(UE_ARRAY_COUNT(Columns))) { return false; }
         TArray<FDeploymentRow> Rows;
         Rows.Reserve(Count);
         for (int32 Index = 0; Index < Count; ++Index)
@@ -682,7 +682,7 @@ struct FReserveRoute
             if (Member.ModelId.IsEmpty() || Member.Rectangle || Member.Ellipse ||
                 !FMath::IsNearlyEqual(Member.RadiusInches, (Count == 1 ? 60.0 : 16.0) / 25.4, 1.e-9) ||
                 Rows.ContainsByPredicate([&](const auto& Row) { return Same(Row.ModelId, Member.ModelId); })) { return false; }
-            Rows.Add(FDeploymentRow{Member.ModelId, Index < 3 ? TEXT("3") : TEXT("4.8"),
+            Rows.Add(FDeploymentRow{Member.ModelId, Columns[Slot][Index / 3],
                 bPlayerB ? BetaY[Index % 3] : AlphaY[Index % 3], bPlayerB ? TEXT("180") : TEXT("0")});
         }
         const TCHAR* Outside = bPlayerB ? TEXT("45") : TEXT("15");
@@ -718,7 +718,7 @@ struct FReserveRoute
             Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered && Draft.Poses.Num() == Count && Draft.Error.IsEmpty();
     }
 
-    static bool OnBoard(const FLiveCoreState& View, const FDeploymentDraft& Draft)
+    static bool OnBoard(const FLiveCoreState& View, const FDeploymentDraft& Draft, int32 Slot)
     {
         using LiveCoreFormations495Integration::Same;
         if (!Draft.Offer || Draft.Stage != FDeploymentDraft::EStage::Submitted ||
@@ -730,7 +730,7 @@ struct FReserveRoute
             const auto& Pose = Draft.Poses[Index];
             const auto* Model = View.Models.FindByPredicate([&](const auto& Row) { return Same(Row.Id, Pose.ModelId); });
             const double Offset = 1.8 * (Index % 3);
-            const FVector2D Input(3.0 + 1.8 * (Index / 3), bPlayerB ? 3.0 + Offset : 57.0 - Offset);
+            const FVector2D Input(3.0 + 8.0 * Slot + 1.8 * (Index / 3), bPlayerB ? 3.0 + Offset : 57.0 - Offset);
             if (!Model || !Same(Pose.ModelId, Offer.Members[Index].ModelId) || !Same(Model->OwnerPlayerId, Offer.PlayerId) ||
                 !Same(Model->PlacedUnitId, Offer.UnitId) || !Pose.PositionInches.Equals(Input, 1.e-9) ||
                 Pose.FacingDegrees != (bPlayerB ? 180.0 : 0.0) || !Pose.Waypoints.IsEmpty() ||
@@ -749,7 +749,6 @@ struct FReserveRoute
         const bool bStrategicFirst = FixedRow == 0;
         const bool bCompleteNow = FixedRow == 2;
         const bool bCorrectB = FixedRow == 1;
-        const auto& AlphaUnit = bStrategicFirst ? AlphaScouts : bCompleteNow ? AlphaDeep : AlphaVehicle;
         const auto Observe = [&]()
         {
             FLiveCoreSessionIntegrationTestAccess::ObserveRequests(*Client,
@@ -822,6 +821,7 @@ struct FReserveRoute
                 Row && View.HasAvailableOption(Row->Id) && View.OpeningButtonOffer())) { return Stop(); }
             const FString Choice = Row->Id;
             PreviousRequest = View.RequestId;
+            PreviousChoice = Choice;
             PreviousOffer = View.OpeningButtonOffer();
             Before = View.SessionRevision;
             Step = Next;
@@ -877,7 +877,11 @@ struct FReserveRoute
             Step == EStep::PlacementB || Step == EStep::PlacedB || Step == EStep::RefreshPlacedB ||
             Step == EStep::SelectedA || Step == EStep::RefreshSelectedA ||
             Step == EStep::AlphaPlaced || Step == EStep::RefreshAlpha;
-        const int32 Accepted = bReceipt ? (Step == EStep::DeployA && !bStrategicFirst && !bCompleteNow ? 2 : 1) : 0;
+        // Deep then Complete and the last two units on the reopen route each
+        // include two consecutive commands by A before the next handoff.
+        const bool bConsecutive = (Step == EStep::DeployA && bCorrectB) ||
+            (Step == EStep::SelectedA && bCompleteNow && PlacedAlpha.Num() == 2);
+        const int32 Accepted = bReceipt ? (bConsecutive ? 2 : 1) : 0;
         if (!Test.TestTrue(TEXT("Each read and command matches this viewer's expected requests and receipt"),
             Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections &&
             View.AcceptedActionCount == Accepted && View.bLastCommandHasOutcome == bReceipt &&
@@ -890,35 +894,45 @@ struct FReserveRoute
             { return Stop(); }
             return Submit(EStep::HiddenB, Missions[3].Id);
         }
+        if (Step == EStep::AlphaPlaced)
+        {
+            PlacedAlpha.Add(MoveTemp(Alpha));
+            Alpha = FDeploymentDraft();
+        }
+        const int32 Remaining = FixedRow + 1 - PlacedAlpha.Num();
+        const auto& AlphaUnit = Remaining == 3 ? AlphaDeep : Remaining == 2 ? AlphaVehicle : AlphaScouts;
         const bool bPlacedB = Step == EStep::PlacedB || Step == EStep::RefreshPlacedB || Step == EStep::ReopenPlacedB;
-        const bool bChoosingA = Step == EStep::PlacedA || Step == EStep::ReopenPlacedA;
         const bool bSelectedA = Step == EStep::SelectedA || Step == EStep::RefreshSelectedA ||
             Step == EStep::BSeesSelection || Step == EStep::ReturnSelectedA || Step == EStep::RecoveredA;
         const bool bAlphaPlaced = Step == EStep::AlphaPlaced || Step == EStep::RefreshAlpha ||
             Step == EStep::ReopenAlpha || Step == EStep::BSeesBoard || Step == EStep::RefreshBoardB;
-        const bool bPlaced = bPlacedB || bChoosingA || bSelectedA || bAlphaPlaced;
         const bool bEditing = Step == EStep::PlacementB || Step == EStep::ReopenPlacementB || Step == EStep::ReturnB ||
             Step == EStep::RefreshB || Step == EStep::RecoveredB;
         const bool bB = Step == EStep::HiddenB || Step == EStep::WaitingB || Step == EStep::DeployB ||
             Step == EStep::ReopenChoiceB || bEditing || bPlacedB || Step == EStep::BSeesSelection ||
             Step == EStep::BSeesBoard || Step == EStep::RefreshBoardB;
+        const bool bChoosingA = Step == EStep::PlacedA || Step == EStep::ReopenPlacedA ||
+            (bAlphaPlaced && !bB && Remaining > 0);
+        const bool bPlaced = bPlacedB || bChoosingA || bSelectedA || bAlphaPlaced;
         const bool bSelecting = Step == EStep::DeployA || Step == EStep::DeployB || Step == EStep::ReopenChoiceB;
         const bool bSelected = bEditing || Step == EStep::PlacementA || Step == EStep::ReopenPlacementA;
-        const auto Deployment = bAlphaPlaced ? EDeploymentView::PlacedA :
+        const auto Deployment = bAlphaPlaced && Remaining == 0 ? EDeploymentView::PlacedA :
             bSelectedA ? EDeploymentView::PlacementA : bPlaced ? EDeploymentView::SelectA :
             bSelecting ? EDeploymentView::SelectB : bSelected ? EDeploymentView::PlacementB : EDeploymentView::None;
+        int32 AlphaModels = 0;
+        for (const auto& Review : PlacedAlpha) { AlphaModels += Review.Poses.Num(); }
         if (!Test.TestTrue(TEXT("Both selected missions persist, with only this viewer's summary and permitted disclosures"),
-            SetupView(View, bB, true, Deployment, AlphaUnit.Count) && Same(View.MissionSummary, Missions[bB ? 3 : FixedRow].Summary)))
+            Remaining >= 0 && SetupView(View, bB, true, Deployment, AlphaModels) && Same(View.MissionSummary, Missions[bB ? 3 : FixedRow].Summary)))
         { return Stop(); }
         if (Deployment != EDeploymentView::None)
         {
             using Presentation = ELiveCoreDecisionPresentation;
             const auto Prompt = View.SetupPrompt(true, true);
-            const int32 Rejected = Recovered() || (bCorrectB && bPlaced) || (bCompleteNow && bAlphaPlaced) ? 2 : 0;
-            if (!Test.TestTrue(TEXT("Only two selections, two placements and the specified invalid attempt and replay may be sent"),
-                Same(View.Phase, bAlphaPlaced && bStrategicFirst ? TEXT("setup / redeploy_units") : TEXT("setup / deploy_armies")) && Prompt &&
+            const int32 Rejected = Recovered() || (bCorrectB && bPlaced) || (bCompleteNow && !PlacedAlpha.IsEmpty()) ? 2 : 0;
+            if (!Test.TestTrue(TEXT("Only one selection and placement per unit plus the specified invalid attempt and replay may be sent"),
+                Same(View.Phase, Remaining == 0 ? TEXT("setup / redeploy_units") : TEXT("setup / deploy_armies")) && Prompt &&
                 Posts == (bCompleteNow ? 3 : 4) + (bSelecting ? 0 : 1) + (bPlaced ? 1 : 0) +
-                    (bAlphaPlaced ? 2 : bSelectedA ? 1 : 0) + Rejected)) { return Stop(); }
+                    2 * PlacedAlpha.Num() + (bSelectedA ? 1 : 0) + Rejected)) { return Stop(); }
             if (Step == EStep::DeployA)
             {
                 if (!Test.TestTrue(TEXT("A sees no actionable choice while B selects a deployment unit"),
@@ -952,7 +966,7 @@ struct FReserveRoute
                         (View.SessionRevision == Before && Same(View.RequestId, PreviousRequest))))) { return Stop(); }
                 return Submit(EStep::PlacementB, ScoutChoice);
             }
-            Client->SubmitOption(bSelectedA || bAlphaPlaced ? AlphaUnit.Id : ScoutChoice, PreviousOffer);
+            Client->SubmitOption(PreviousChoice, PreviousOffer);
             if (!Test.TestTrue(TEXT("Retired selections and reviews cannot send another command or change the current delivery"),
                 LiveButton == View.OpeningButtonOffer() && !View.SecondaryOffer && (bChoosingA || (!LiveButton && View.Options.IsEmpty())) &&
                 (!Beta.Offer || !Client->SubmitDeployment(*Beta.Offer, Beta.Poses)) &&
@@ -966,8 +980,16 @@ struct FReserveRoute
                 int64& BoardRevision = bB ? BoardRevisionB : BoardRevisionA;
                 const bool bChanged = Step == EStep::SelectedA || Step == EStep::BSeesSelection ||
                     Step == EStep::AlphaPlaced || Step == EStep::BSeesBoard;
+                for (int32 Slot = 0; Slot < PlacedAlpha.Num(); ++Slot)
+                {
+                    const auto& Review = PlacedAlpha[Slot];
+                    if (!Test.TestTrue(TEXT("Earlier A reviews match the public poses and cannot answer a later request"),
+                        OnBoard(View, Review, Slot) && !Client->SubmitDeployment(*Review.Offer, Review.Poses) &&
+                        !View.bBusy && Network.Matches(View, Posts) && Network.Metadata == Metadata &&
+                        Network.Projections == Projections)) { return Stop(); }
+                }
                 if (!Test.TestTrue(TEXT("Each board preserves B's five Scouts and every accepted pose for A"),
-                    OnBoard(View, Beta) && (!bAlphaPlaced || OnBoard(View, Alpha)) &&
+                    OnBoard(View, Beta, 0) &&
                     (!bReceipt || Same(View.LastOutcomeCode, TEXT("command_committed"))) &&
                     (BoardRevision < 0 || (bChanged ? View.SessionRevision >= BoardRevision : View.SessionRevision == BoardRevision))))
                 { return Stop(); }
@@ -984,23 +1006,39 @@ struct FReserveRoute
                 }
                 if (bChoosingA)
                 {
-                    if (!Test.TestTrue(TEXT("Only A receives every unreserved deployment option in Core order"),
+                    if (!Test.TestTrue(TEXT("Only A receives every remaining unreserved deployment option in Core order"),
                         View.DecisionPresentation == Presentation::FiniteOptions && Same(Prompt->Title, TEXT("Choose a unit to deploy")) &&
                         Prompt->Detail && Same(Prompt->Detail, TEXT("Select a unit, then review its positions before confirming placement.")) &&
                         Same(View.RequestType, TEXT("select_deployment_unit")) &&
                         View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
-                        LiveButton == View.ScoutUnitOffer && AlphaRows(View, bCompleteNow, !bStrategicFirst)))
+                        LiveButton == View.ScoutUnitOffer && AlphaRows(View, Remaining == 3, Remaining >= 2) &&
+                        (Step == EStep::AlphaPlaced ? !Same(View.RequestId, AlphaChoiceRequest) :
+                            AlphaChoiceRequest.IsEmpty() || Same(View.RequestId, AlphaChoiceRequest))))
                     { return Stop(); }
+                    AlphaChoiceRequest = View.RequestId;
                     Client->SubmitOption(AlphaUnit.Id);
-                    Client->SubmitOption(AlphaUnit.Id, PreviousOffer);
+                    if (!Same(PreviousChoice, AlphaUnit.Id)) { Client->SubmitOption(AlphaUnit.Id, PreviousOffer); }
                     if (!Test.TestTrue(TEXT("A's bare ID and expired button cannot select a unit"),
                         !View.bBusy && View.Error.IsEmpty() && Network.Matches(View, Posts) &&
                         Network.Metadata == Metadata && Network.Projections == Projections &&
                         LiveButton == View.OpeningButtonOffer() && PreviousOffer != LiveButton &&
-                        (Step != EStep::ReopenPlacedA || Same(View.RequestId, PreviousRequest)))) { return Stop(); }
+                        Same(View.RequestId, AlphaChoiceRequest))) { return Stop(); }
+                    if (bAlphaPlaced)
+                    {
+                        // Select again immediately after placing the vehicle.
+                        // B checks the vehicle on the board while A's Scouts are selected.
+                        if (bCompleteNow && PlacedAlpha.Num() == 2) { return Submit(EStep::SelectedA, AlphaUnit.Id); }
+                        PreviousChoice = AlphaUnit.Id;
+                        PreviousOffer = LiveButton;
+                        if (Step == EStep::AlphaPlaced && PlacedAlpha.Num() == 1)
+                        {
+                            return bCorrectB ? Refresh(EStep::RefreshAlpha) : Reopen(EStep::ReopenAlpha, TEXT("player-a"));
+                        }
+                        return Handoff(EStep::BSeesBoard, TEXT("player-b"));
+                    }
                     if (Step == EStep::PlacedA && bStrategicFirst)
                     {
-                        PreviousRequest = View.RequestId;
+                        PreviousChoice = AlphaUnit.Id;
                         PreviousOffer = LiveButton;
                         return Reopen(EStep::ReopenPlacedA, TEXT("player-a"));
                     }
@@ -1008,12 +1046,14 @@ struct FReserveRoute
                 }
                 if (bAlphaPlaced)
                 {
-                    if (!Test.TestTrue(TEXT("Both players see the next setup step with no further request or controls"),
+                    const TCHAR* Detail = Remaining == 2 ? TEXT("Hand off to Player A to deploy one of 2 remaining units.") :
+                        Remaining == 1 ? TEXT("Hand off to Player A to deploy the remaining unit.") :
+                        TEXT("Deployment complete. Player A can redeploy next. This preview ends here.");
+                    if (!Test.TestTrue(TEXT("B waits between units and both players stop at redeployment without controls"),
                         View.DecisionPresentation == Presentation::OpeningAlphaPlaced && NoChoice(View) &&
                         Same(Prompt->Title, TEXT("Player A deployed a unit")) && Prompt->Detail &&
-                        Same(Prompt->Detail, AlphaUnit.PlacedSummary))) { return Stop(); }
-                    if (Step == EStep::AlphaPlaced && bCorrectB) { return Refresh(EStep::RefreshAlpha); }
-                    if (Step == EStep::AlphaPlaced && bCompleteNow) { return Reopen(EStep::ReopenAlpha, TEXT("player-a")); }
+                        Same(Prompt->Detail, Detail))) { return Stop(); }
+                    if (Remaining > 0) { return Handoff(EStep::PlacedA, TEXT("player-a")); }
                     if (!bB) { return Handoff(EStep::BSeesBoard, TEXT("player-b")); }
                     if (Step == EStep::BSeesBoard && bStrategicFirst) { return Refresh(EStep::RefreshBoardB); }
                     Client->Shutdown();
@@ -1049,7 +1089,8 @@ struct FReserveRoute
                 Same(Prompt->Title, TEXT("Place models")) && Same(View.RequestType, TEXT("submit_deployment_placement")) &&
                 View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive))) { return Stop(); }
             auto& Draft = bB ? Beta : Alpha;
-            const bool bInvalid = (Step == EStep::ReturnB && bCorrectB) || (Step == EStep::ReturnSelectedA && bCompleteNow);
+            const bool bInvalid = (Step == EStep::ReturnB && bCorrectB) ||
+                (Step == EStep::ReturnSelectedA && bCompleteNow && PlacedAlpha.IsEmpty());
             if (!Test.TestTrue(TEXT("The same placement has fresh authority after handoff, refresh, reopen and recovery"),
                 ReviewPlacement(View, Draft, bB ? ScoutChoice : AlphaUnit.Id, bB ? 5 : AlphaUnit.Count, bB, bInvalid) &&
                 !View.bBusy && Network.Matches(View, Posts) && Network.Metadata == Metadata && Network.Projections == Projections))
@@ -1058,7 +1099,7 @@ struct FReserveRoute
             if (Step == EStep::PlacementB || Step == EStep::ReopenPlacementB)
             { return Handoff(EStep::PlacementA, TEXT("player-a")); }
             if (Step == EStep::ReturnB && bCompleteNow) { return Refresh(EStep::RefreshB); }
-            if (Step == EStep::SelectedA && bCorrectB) { return Refresh(EStep::RefreshSelectedA); }
+            if (Step == EStep::SelectedA && bCorrectB && PlacedAlpha.IsEmpty()) { return Refresh(EStep::RefreshSelectedA); }
             if (Step == EStep::SelectedA || Step == EStep::RefreshSelectedA)
             { return Handoff(EStep::BSeesSelection, TEXT("player-b")); }
             const auto& Offer = *Draft.Offer;

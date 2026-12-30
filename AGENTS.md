@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **[P2-DEPLOY496](docs/development/p2-deploy-496.md)** on `codex/p2-deploy-496`. Finish A’s remaining deployment decisions on the standard 49.6.0 roster and check both boards. Leave redeployment read-only. Verify and merge the parent first.
+Active **[P2-DEPLOY496 / PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290)**. Follow [the deployment guide](docs/development/p2-deploy-496.md) on `codex/p2-deploy-496`. Finish A’s remaining deployment decisions on the standard 49.6.0 roster and check both boards. Leave redeployment read-only. Verify and merge the parent first.
 
 Parent **[P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289)**. Follow [Place A’s first unit](docs/development/p2-alpha-496.md). Keep B’s five Scouts in place and check both boards after A deploys. Leave the next deployment or redeployment choice unanswered.
 

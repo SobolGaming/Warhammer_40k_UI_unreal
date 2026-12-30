@@ -10,12 +10,12 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P2-DEPLOY496 — Finish Player A’s deployment on Core 49.6.0
 
-This branch, `codex/p2-deploy-496`, depends on [P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) at `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. Integrate the accepted parent before merge. Use the standard roster on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay. Leave redeployment unanswered.
+[PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290) on `codex/p2-deploy-496` depends on [P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) at `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. Integrate the accepted parent before merge. Use the standard roster on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay. Leave redeployment unanswered.
 
 ### Implementation
 
-- [ ] After each accepted placement, offer A only the remaining unreserved units in Core’s order. Bind each selection and placement to the current viewer, revision, request, ordered members and board. Preserve the draft and command during uncertainty and keep explicit recovery for [Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588).
-- [ ] Retain B’s five Scouts and every previous A pose. Reject altered earlier placements, stale requests and repeated submissions. Verify both boards, refresh, reopen, handoff and the complete transition to A’s read-only redeployment request with zero, one or two reserves.
+- [x] After each accepted placement, offer A only the remaining unreserved units in Core’s order. Bind each selection and placement to the current viewer, revision, request, ordered members and board. Preserve the draft and command during uncertainty and keep explicit recovery for [Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588).
+- [x] Retain B’s five Scouts and every previous A pose. Reject altered earlier placements, stale requests and repeated submissions. Verify both boards, refresh, reopen, handoff and the complete transition to A’s read-only redeployment request with zero, one or two reserves.
 
 ### Verification
 
