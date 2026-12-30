@@ -4073,6 +4073,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::Respond(Client.Get(), 200, WaitingHeader) &&
                 Access::Respond(Client.Get(), 200, Remap(WaitingHand, TEXT('6'), TEXT('9'))) &&
                 !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
+            if (bReplace)
+            {
+                // (5,6) -> (8,6) -> (8,9) keeps one alias per hop but neither from the draw.
+                const auto Drift = Remap(Remap(WaitingHand, TEXT('7'), TEXT('8')), TEXT('6'), TEXT('9'));
+                Client->ContinuePlayerHandoff();
+                if (!TestTrue(Case + TEXT("successive remaps cannot retire both of B's original draw aliases"),
+                    Drift != WaitingHand && Access::Respond(Client.Get(), 200, WaitingHeader) &&
+                    Access::Respond(Client.Get(), 200, Drift) && !State.Error.IsEmpty() &&
+                    DisplayClearedForHandoff(State) && Cleared())) { return false; }
+            }
             if (!TestTrue(Case + TEXT("B sees neither a control nor A's receipt"),
                 ReceiveHand(EndB, WaitingHeader, WaitingHand))) { return false; }
             Client->SubmitOption(ReplaceDecline, Current);

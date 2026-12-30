@@ -21881,6 +21881,19 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         IsString(Object(View, TEXT("pending_decision")), TEXT("request_id"), *Prior->Request);
     if (!Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, &Current.Get()) ||
         !Missions(View, Choices, *Current)) { return false; }
+    // B's private shuffle alias can change. Carry only the card/source pairs
+    // that have survived every verified read by B. Never narrow the stored
+    // checkpoint until the entire new projection has passed.
+    if (Prior && Exact(Current->Viewer, TEXT("player-b")) && Exact(Prior->Viewer, Current->Viewer) &&
+        !Current->bSharedSource && !Current->DrawSources.IsEmpty() && !Prior->DrawSources.IsEmpty())
+    {
+        for (auto It = Current->DrawSources.CreateIterator(); It; ++It)
+        {
+            const auto* Previous = Prior->DrawSources.Find(It.Key());
+            if (!Previous || !Exact(*Previous, It.Value())) { It.RemoveCurrent(); }
+        }
+        if (Current->DrawSources.IsEmpty()) { return false; }
+    }
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Hidden &&
         !Exact(Current->DrawDecision, Opening495::HiddenType) &&
         !String(Object(View, TEXT("pending_decision")), TEXT("request_id"), Current->Request)) { return false; }
@@ -21931,7 +21944,13 @@ static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSet
 
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    if (Earlier.AfterDeployment < EAfterDeployment496::AfterDraw) { return true; }
+    // Before Tactical A's draw we cannot use a bare Movement status as
+    // proof of progress. Only Fixed A enters Movement straight from setup.
+    if (Earlier.AfterDeployment < EAfterDeployment496::Battle)
+    {
+        return Next.AfterDeployment != EAfterDeployment496::Movement || !Exact(Earlier.ChoiceA, TEXT("tactical"));
+    }
+    if (Earlier.AfterDeployment == EAfterDeployment496::Battle) { return true; }
     if (Next.AfterDeployment != Earlier.AfterDeployment)
     {
         const bool bOrders = Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
@@ -21971,8 +21990,7 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     for (const auto& Card : Earlier.DrawSources)
     {
         const auto* Source = Next.DrawSources.Find(Card.Key);
-        if (!Source) { return false; }
-        if (Exact(*Source, Card.Value)) { ++Unchanged; }
+        if (Source && Exact(*Source, Card.Value)) { ++Unchanged; }
     }
     return Unchanged == 2 || (Unchanged == 1 && !Next.bSharedSource && Exact(Next.Viewer, TEXT("player-b")));
 }
