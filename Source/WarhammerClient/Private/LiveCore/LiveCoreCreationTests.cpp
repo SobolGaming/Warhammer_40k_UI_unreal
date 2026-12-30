@@ -3072,6 +3072,42 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         auto Previous = ChooseA;
         const auto WaitingForA = Watching;
         const auto InitialPass = Choosing;
+        if (Route.Public == Step::NoReserve)
+        {
+            // A completes elsewhere between B's two reads. A newer valid
+            // projection must never legitimize metadata copied from A.
+            TArray<FOpenRequestAttempt> SwitchingReads;
+            auto Switching = MakeShared<FLiveCoreSession>(Launch);
+            Access::HoldRequests(Switching.Get(), SwitchingReads);
+            const auto& Switched = Switching->GetState();
+            Switching->OpenExistingSession(Endpoint, Control.Id, InitialPass.Viewer());
+            if (!TestTrue(TEXT("Open directly on A's redeployment before B has any history"),
+                Access::Respond(Switching.Get(), 200, Delivery(Control, InitialPass)) &&
+                Access::Respond(Switching.Get(), 200, Setup(Control, InitialPass)) &&
+                AtPlaced(Switched, InitialPass) && Switching->BeginPlayerHandoff())) { return false; }
+            auto Advanced = WaitingForA;
+            Advanced.Next = Pass::PlayerB;
+            Advanced.Revision += 4;
+            const auto WaitingMetadata = Delivery(Control, WaitingForA);
+            const auto AdvanceHandoff = [&](const FString& Reply)
+            {
+                Switching->ContinuePlayerHandoff();
+                return Access::Respond(Switching.Get(), 200, Reply) &&
+                    Access::Respond(Switching.Get(), 200, Setup(Control, Advanced));
+            };
+            for (const auto& Collision : {WaitingMetadata.Replace(*WaitingForA.Cursor(), *InitialPass.Cursor()),
+                WaitingMetadata.Replace(*WaitingForA.Digest(), *InitialPass.Digest())})
+            {
+                if (!TestTrue(TEXT("B cannot advance from A's active cursor or hash"),
+                    Collision != WaitingMetadata && AdvanceHandoff(Collision) && !Switched.bBusy &&
+                    !Switched.Error.IsEmpty() && DisplayClearedForHandoff(Switched) && NoActions(Switched)))
+                { return false; }
+            }
+            if (!TestTrue(TEXT("A clean retry can advance B to the issued pass without a write"),
+                AdvanceHandoff(WaitingMetadata) && Switched.Error.IsEmpty() && AtPlaced(Switched, Advanced) &&
+                Switched.RedeployOffer && !SwitchingReads.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; })))
+            { return false; }
+        }
         for (bool bActorB : {false, true})
         {
             const auto Before = bActorB ? Watching : Choosing;
@@ -3083,15 +3119,14 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (Route.Public == Step::NoReserve)
             {
                 const auto OldPass = State.OpeningButtonOffer();
-                const auto Header = Delivery(Control, Before);
                 const auto Board = Setup(Control, Before);
                 if (bActorB)
                 {
-                    const auto Other = Board.Replace(TEXT("77991133"), TEXT("77991134"));
+                    const auto ChangedGeometry = Board.Replace(TEXT("77991133"), TEXT("77991134"));
                     Client->Refresh();
                     if (!TestTrue(TEXT("The public geometry cannot change during the two passes"),
-                        Other != Board && Access::Respond(Client.Get(), 200, Header) &&
-                        Access::Respond(Client.Get(), 200, Other) && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+                        ChangedGeometry != Board && Access::Respond(Client.Get(), 200, Delivery(Control, Before)) &&
+                        Access::Respond(Client.Get(), 200, ChangedGeometry) && !State.Error.IsEmpty() && NoActions(State))) { return false; }
                 }
                 Client->Refresh();
                 if (!TestTrue(Who + TEXT(" needs a fresh button even if the pass request did not change"),

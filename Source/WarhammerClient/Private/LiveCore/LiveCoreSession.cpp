@@ -28829,7 +28829,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         {
             if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
                 (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
-                    !LiveCoreProtocol::Setup496::DistinctRequest(*PendingSetup, *Prior.Value)))
+                    !LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }
         }
         for (const auto& Retired : AcceptedSetupRequests)
