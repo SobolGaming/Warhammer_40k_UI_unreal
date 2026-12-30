@@ -2100,7 +2100,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     constexpr const TCHAR* OrdersDecline = TEXT("decline_stratagem_window");
     constexpr const TCHAR* PaidOrders = TEXT("use-stratagem:new-orders:target:cleanse");
     constexpr const TCHAR* ReplaceDecline = TEXT("decline_tactical_secondary_replacement");
-    const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View)
+    const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View, bool bUnproven = false)
     {
         const auto Prompt = State.SetupPrompt(true, true);
         int32 Added = 0;
@@ -2140,7 +2140,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             const bool bDraw = View.Battle() && !View.Drawn() && !View.bFixedA && !View.bB;
             const bool bOrders = View.Next == Pass::Drawn && View.Follow == EDrawStop::Orders;
-            const bool bCanDecline = bOrders && !View.bB;
+            const bool bCanDecline = bOrders && !View.bB && !bUnproven;
             if (State.MissionSummary != View.RevealedMissions() || State.BattleTurn.IsValid() != (bDraw || bCanDecline) ||
                 (!View.Drawn() && (!State.TacticalCards.IsEmpty() || !State.OpeningTacticalOwner.IsEmpty()))) { return false; }
             if (View.Battle())
@@ -2185,6 +2185,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (!bOrders) { return Message.Contains(TEXT("Tactical cards drawn")); }
                     if (FString(Prompt->Title) != TEXT("New Orders")) { return false; }
                     if (View.bB) { return State.DecisionPresentation == Presentation::OpeningNewOrders; }
+                    if (bUnproven)
+                    {
+                        return State.DecisionPresentation == Presentation::PrebattleComplete &&
+                            Message.Contains(TEXT("original draw receipt is unavailable"));
+                    }
                     return State.DecisionPresentation == Presentation::FiniteOptions &&
                         State.OpeningButtonOffer() == State.OpeningKeepOffer && !State.OpeningDrawOffer && !State.TacticalDraw &&
                         State.RequestId == View.Alias() && State.RequestType == TEXT("use_stratagem") &&
@@ -3635,13 +3640,42 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const FString Label = FString(TEXT("Draw / ")) + FollowType(Follow, false, EDrawOwner::A) +
             (Follow == EDrawStop::Discard ? TEXT(" / discard") : TEXT(""));
         if (!TestTrue(Label + TEXT(" / both players can independently reopen the same public hand"),
-            Opens(After, Hand, true) && Opens(Peer, OtherHand, true))) { return false; }
+            (Follow == EDrawStop::Orders || Opens(After, Hand, true)) && Opens(Peer, OtherHand, true))) { return false; }
         const auto Reject = [&](const TCHAR* Reason, const FSetupSnapshot& Viewer, const FString& Valid,
             const TCHAR* From, const TCHAR* To)
         {
             const auto Invalid = Valid.Replace(From, To, ESearchCase::CaseSensitive);
             return TestTrue(Label + TEXT(" / ") + Reason, Invalid != Valid && Opens(Viewer, Invalid, false));
         };
+        if (Follow == EDrawStop::Orders)
+        {
+            // This very same mixed-source hand can follow either a mandatory
+            // redraw or an earlier voluntary shuffle. A fresh client lacks
+            // the draw receipt exercised below. Refresh cannot create one.
+            TArray<FOpenRequestAttempt> FreshAttempts;
+            auto Fresh = MakeShared<FLiveCoreSession>(Launch);
+            Access::HoldRequests(Fresh.Get(), FreshAttempts);
+            Fresh->OpenExistingSession(Endpoint, Control.Id, After.Viewer());
+            for (int32 Read = 0; Read < 2; ++Read)
+            {
+                if (Read) { Fresh->Refresh(); }
+                if (!TestTrue(TEXT("A split hand without a receipt is review only"),
+                    Access::Respond(Fresh.Get(), 200, Header) && Access::Respond(Fresh.Get(), 200, Hand) &&
+                    Fresh->GetState().Error.IsEmpty() && AtPlaced(Fresh->GetState(), After, true))) { return false; }
+                Fresh->SubmitOption(OrdersDecline, Fresh->GetState().OpeningButtonOffer());
+                if (!TestEqual(TEXT("No ambiguous submission"), FreshAttempts.Num(), 2 * (Read + 1))) { return false; }
+            }
+            const auto SingleSource = Hand.Replace(*(TEXT("view-result-") + FString::ChrN(64, TEXT('d'))),
+                *(TEXT("view-result-") + FString::ChrN(64, TEXT('f'))));
+            if (!TestTrue(TEXT("A single draw source can reopen directly"), SingleSource != Hand && Opens(After, SingleSource, true)) ||
+                !Reject(TEXT("both paid rows have a malformed policy"), After, SingleSource,
+                    TEXT(R"("once_per_turn":false)"), TEXT(R"("once_per_turn":"false")")) ||
+                !Reject(TEXT("both paid rows lack the effect payload"), Peer, OtherHand,
+                    TEXT("effect_payload"), TEXT("other_payload")) ||
+                !Reject(TEXT("the target has extra requirements"), After, SingleSource,
+                    TEXT(R"("required_keywords":[])"), TEXT(R"("required_keywords":["INFANTRY"])")))
+            { return false; }
+        }
         if (Follow == EDrawStop::When)
         {
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||

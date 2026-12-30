@@ -1273,9 +1273,10 @@ struct FReserveRoute
                             OrdersRequest = View.RequestId;
                             PreviousOffer = LiveButton;
                             PreviousChoice = DeclineOrders;
-                            if (Step == EStep::ReopenDrawnA)
+                            if (Step == EStep::ReturnDrawnA)
                             {
-                                // Repeat the same two-view reads at the replacement boundary, without drawing again.
+                                // Decline while this session still has the direct draw receipt.
+                                // Reopen both viewers at the resulting read-only boundary.
                                 bDeclinedOrders = true;
                                 return Submit(EStep::DrawnA, DeclineOrders);
                             }
@@ -1290,9 +1291,6 @@ struct FReserveRoute
                         if (Step == EStep::RefreshDrawnA) { return Handoff(EStep::DrawnB, TEXT("player-b")); }
                         if (Step == EStep::DrawnB) { return Refresh(EStep::RefreshDrawnB); }
                         if (Step == EStep::RefreshDrawnB) { return Handoff(EStep::ReturnDrawnA, TEXT("player-a")); }
-                        // Reopen the actor last when a command is pending. Both players still reopen exactly once.
-                        if (bOrders && Step == EStep::ReturnDrawnA) { return Reopen(EStep::ReopenDrawnB, TEXT("player-b")); }
-                        if (bOrders && Step == EStep::ReopenDrawnB) { return Reopen(EStep::ReopenDrawnA, TEXT("player-a")); }
                         if (Step == EStep::ReturnDrawnA) { return Reopen(EStep::ReopenDrawnA, TEXT("player-a")); }
                         if (Step == EStep::ReopenDrawnA) { return Reopen(EStep::ReopenDrawnB, TEXT("player-b")); }
                     }
