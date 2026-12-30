@@ -3632,6 +3632,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !Reject(TEXT("B must not receive a private request alias"), Peer, OtherHand, TEXT("hidden-request"), After.Alias()))
             { return false; }
         }
+        // With distinct sources A Grievous Blow can replace Defend Stronghold
+        // alongside A Tempting Target. Bring It Down would have interrupted that redraw.
+        if (Follow == EDrawStop::Discard &&
+            (!Reject(TEXT("A cannot reopen a later shuffle as the first draw"), After, Hand,
+                TEXT("a-tempting-target"), TEXT("bring-it-down")) ||
+             !Reject(TEXT("B's mask cannot conceal an impossible redraw"), Peer, OtherHand,
+                TEXT("a-tempting-target"), TEXT("bring-it-down")))) { return false; }
         if ((Follow == EDrawStop::Target || Follow == EDrawStop::Guard) &&
             !TestTrue(Label + TEXT(" / incomplete target list or skipped Guard marker despite consistent options"),
                 Opens(After, DrawView(*this, Control, Follow, false, EDrawOwner::A, true, &After, true), false))) { return false; }
@@ -7814,11 +7821,11 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         const TCHAR* Second = Snapshot && Stop == EDrawStop::Discard ? TEXT("a-tempting-target") : TEXT("no-prisoners");
         Card->SetStringField(TEXT("secondary_mission_id"), Index == 0 ? Mission : Second);
         // A mandatory shuffle can leave a replacement with a separate result.
-        const bool bReplacement = Index == 0 && Stop == EDrawStop::Orders;
+        const bool bReplacement = Index == 0 && (Stop == EDrawStop::Orders || (Snapshot && Stop == EDrawStop::Discard));
         Card->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) +
             FString::ChrN(64, Snapshot && bViewerB ? (bReplacement ? TEXT('5') : TEXT('6')) :
                 (bReplacement ? TEXT('d') : TEXT('f'))));
-        if (bReplacement && bViewerB == (Owner == EDrawOwner::B))
+        if (bReplacement && Stop == EDrawStop::Orders && bViewerB == (Owner == EDrawOwner::B))
         {
             TSharedPtr<FJsonObject> Resolved;
             if (!Wire::ParseObject(TEXT(R"({"beacon_unit_instance_id":null,"guard_selection_battle_round":null,

@@ -18015,7 +18015,15 @@ static bool FirstDraw496(const FObject& Request, const FString& Kind, const FDra
     if (Cards.Num() != 2) { return false; }
     Cards.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
     const bool bOriginalPair = SharedSource(Hand.Sources);
-    if (!bOriginalPair && Hand.Sources.Contains(TEXT("defend-stronghold"))) { return false; }
+    // Two sources require an automatic Defend Stronghold redraw. If both
+    // cards would interrupt it, neither could be the unchanged original.
+    const auto BeforeRedraw = [](const FString& Id)
+    {
+        return Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("behind-enemy-lines")) ||
+            Exact(Id, TEXT("bring-it-down"));
+    };
+    if (!bOriginalPair && (Hand.Sources.Contains(TEXT("defend-stronghold")) ||
+        (BeforeRedraw(Cards[0]) && BeforeRedraw(Cards[1])))) { return false; }
     const bool bPair = Hand.Sources.Contains(TEXT("cleanse")) && Hand.Sources.Contains(TEXT("plunder"));
     // A mandatory redraw can supply Plunder after Cleanse was automatically kept.
     // A fresh draw cannot contain an earlier player choice.
@@ -18033,7 +18041,13 @@ static bool FirstDraw496(const FObject& Request, const FString& Kind, const FDra
         if (bDiscard || bShuffle)
         {
             if (bViewerB) { return bHidden; }
-            if (bOriginalPair && Exact(Id, Cards[0]) && !Hand.Resolved.IsEmpty()) { return false; }
+            if (Exact(Id, Cards[0]))
+            {
+                // Only Cleanse could have been automatically kept before a
+                // replacement brought an earlier optional choice to the front.
+                const bool bPriorCleanse = !bOriginalPair && BeforeRedraw(Id) && Exact(Cards[1], TEXT("cleanse"));
+                if (bPriorCleanse != !Hand.Resolved.IsEmpty()) { return false; }
+            }
             TArray<FString> Legal;
             return Exact(Kind, WhenDrawn) && IsString(Payload, TEXT("secondary_mission_id"), *Id) &&
                 StringIds(Payload, TEXT("legal_option_ids"), Legal) && Legal.Num() == 2 &&
