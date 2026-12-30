@@ -3105,13 +3105,11 @@ bool FLiveCoreOpeningGuards496Test::RunTest(const FString&)
         if (View.Choices == 2)
         {
             Change(TEXT("Missing authoritative areas"), TEXT("terrain_areas_by_id"), TEXT("missing_areas"));
-            Change(TEXT("Changed objective diameter"), TEXT("marker_diameter_inches"), TEXT("missing_diameter"));
-            // Move one projected corner while retaining a valid polygon, count and mission.
-            FString Shifted = Body;
-            const int32 Edge = Shifted.Find(TEXT(R"("vertices":[{"x_inches":16.)"), ESearchCase::CaseSensitive);
-            if (!TestTrue(TEXT("First projected area has the expected vertex"), Edge != INDEX_NONE)) { return false; }
-            Shifted[Edge + FCString::Strlen(TEXT(R"("vertices":[{"x_inches":1)"))] = TEXT('7');
-            Reject(TEXT("A footprint cannot drift from the public layout"), Shifted);
+            Change(TEXT("Changed positive objective diameter"),
+                TEXT(R"("marker_diameter_inches":1.)"), TEXT(R"("marker_diameter_inches":2.)"));
+            // Change only a projected corner, retaining a valid polygon, count and mission.
+            Change(TEXT("A footprint cannot drift from the public layout"),
+                TEXT(R"("vertices":[{"x_inches":16.)"), TEXT(R"("vertices":[{"x_inches":17.)"));
             Change(TEXT("A requires the same primary mission at reveal"), TEXT("primary-immovable-object"), TEXT("primary-delaying-action"));
             Change(TEXT("A cannot use a reserve decision during deployment"), TEXT("declare_battle_formations"), TEXT("deploy_armies"));
             Change(TEXT("A cannot see the same declaration twice"), DeepId, DeclareId);

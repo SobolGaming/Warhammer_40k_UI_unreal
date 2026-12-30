@@ -23062,9 +23062,10 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
         State.bOpeningDeployment || (State.FinalResult && State.OpeningChoices))
     {
         State.Models.Reset();
-        State.TerrainAreas.Reset();
         State.bOpeningDeployment = false;
     }
+    // Layout 3 also has footprints before either player starts deployment.
+    State.TerrainAreas.Reset();
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
     for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); Model.PlacedUnitName.Reset(); }
