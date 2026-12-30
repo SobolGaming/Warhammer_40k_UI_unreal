@@ -58,14 +58,25 @@ Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7)
 
 All four checks block PR #289. Codex runs the [Windows x64 procedure](../development/p2-alpha-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned loopback host. Record tester, UTC, source, Core, package, actual executable path and hash, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No owner review or retest is required. Linux remains unverified.
 
-- [ ] **P2-ALPHA496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all three unit sizes, ordered poses, stale controls, invalid placement recovery and both viewers’ boards.
-- [ ] **P2-ALPHA496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-ALPHA496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all three unit sizes, ordered poses, stale controls, invalid placement recovery and both viewers’ boards.
+- [x] **P2-ALPHA496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
 - [ ] **P2-ALPHA496-V1** Follow the [Managed game](../development/p2-alpha-496.md#managed-game). Complete without reserves and place B’s Scouts. Have A select, review and place the vehicle. Check both views for six placed, eight unplaced, two units left and no next action. Verify shutdown.
 - [ ] **P2-ALPHA496-V2** Follow the [attached game](../development/p2-alpha-496.md#attached-game). Reserve both units and place B’s Scouts. Have A select, review and place five Scouts. Check both views for ten placed, four unplaced and redeployment next with no action enabled. Verify separate host health and shutdown.
 
 ### Candidate history
 
 On `3099e3b6` the Editor build, six focused checks, three 49.6.0 games, delayed observer and both transport checks passed. The requirements audit passed. Code review identified an inconsistent geometry check. Reopening directly at the vehicle editor could accept a rectangular support that both selection and the placed board would reject. Require the same centered circle throughout standard 49.6.0 deployment. Exercise fresh opens with both valid and altered geometry in the existing reserve test. Repeat validation on the repaired source.
+
+### Automated results
+
+Codex verified [3,229 automated checks](evidence/2026-12-30-p2alpha496-native.json) and five additional Slate cases on Windows x64 with UE 5.8.3 on 2026-12-30 UTC. Independent code and requirements reviews passed on `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. The unrendered checks and source reviews do not establish graphical acceptance.
+
+- The Editor build, six focused checks, 568 Unit and Camera cases, 2,024 histories, 605 launcher and related controls, all seven 49.5.0 games, three 49.6.0 games, delayed observer, both transport checks and 19 packaged cases passed. The six focused cases are included in the 568. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games each recorded creation (201) and start (200), followed by eight, seven and eight accepted player commands (200), respectively. In the first two games an out-of-zone pose received a bare 422 and the identical explicit replay returned the same 422. Only the corrected new command succeeded. Both players saw the vehicle, three Deep Strike models or five Scouts placed, with one, two or zero eligible units left. No next choice was submitted. All owned hosts stopped cleanly. The separately started Attach server remained healthy until stopped by its owner.
+- Each of the six packaged runs used the verified physical 50-file installation at `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe`, SHA-256 `c4554bd233f2a7151ec906bc874e632993422dc8dbc76ed8c790ac82899e5ec5`. See the [rebuild and launch guide](../development/p2-alpha-496.md#verified-windows-copy). Restage this exact build before testing if another PR occupies the slot.
+- One run on this workstation took 724.1 seconds for Unit and Camera including Editor startup. The slowest test was DraughtCommand at 238.08 seconds. ReserveRoutes496 took 3.32 seconds. The three existing 49.6.0 tests took 32.22, 31.03, 30.36 seconds respectively inside the Editor. All live games including host preparation and shutdown took 54.8 minutes. The package build took 195.3 seconds and packaged checks took 395.6 seconds. The Python histories overlapped Unit and Camera. The gameplay run overlapped a separate worktree build and offline tests. Wall time includes an app pause. The interrupted attempts are excluded.
+
+Both graphical checks remain pending during the owner’s display hold. They block merge. No owner input or retest is required for the listed gameplay checks. Linux remains unverified.
 
 ### Next scope after P2-ALPHA496
 
