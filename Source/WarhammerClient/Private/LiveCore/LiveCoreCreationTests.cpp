@@ -2273,6 +2273,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 State.RequestId == Second.Alias() && !State.HasAvailableOption(DeepId) &&
                 !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation; }))) { return false; }
     }
+    int32 PrebattlePointFailures = 0;
     for (const auto& Route : Routes)
     {
         const FString Label = FString(Route.First) + TEXT(" / ") + (Route.Second ? Route.Second : TEXT("done"));
@@ -2414,16 +2415,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             // Vary one contradiction on each route and recover via reads alone.
             const TCHAR* Fault = nullptr;
             FString Altered;
-            if (Before.Prebattle() && !Before.bB &&
-                (Route.Public == Step::DeepOnly || (Route.Public == Step::BothReserved && !bFixedA)))
-            {
-                Fault = TEXT("A's accepted pass cannot publish missing or premature points on B's turn");
-                Altered = Route.Public == Step::DeepOnly ?
-                    Projection.Replace(TEXT("public_command_point_ledgers"), TEXT("missing_ledger")) :
-                    Projection.Replace(TEXT(R"("player_id":"player-b","command_points":0)"),
-                        TEXT(R"("player_id":"player-b","command_points":1)"));
-            }
-            else if (Before.Prebattle() && Route.Public != Step::NoReserve)
+            if (Before.Prebattle() && Route.Public != Step::NoReserve)
             {
                 if (bFixedA)
                 {
@@ -2523,16 +2515,31 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Altered = Projection.Replace(Before.Alias(), BattleRequest);
                 }
             }
-            if (Fault)
+            const auto Recover = [&](const TCHAR* Why, const FString& Broken)
             {
-                if (!TestTrue(Label + TEXT(" ") + Fault,
-                    Altered != Projection && Access::Respond(Client.Get(), 200, Altered) && !State.Error.IsEmpty() &&
-                    NoActions(State) && State.bLastCommandAccepted && !State.bUnknown && Client->CanRefresh() &&
-                    Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+                const int32 ReadsBefore = Attempts.Num();
+                if (!TestTrue(Label + TEXT(" ") + Why,
+                    Broken != Projection && Access::Respond(Client.Get(), 200, Broken) && !State.Error.IsEmpty() &&
+                    NoActions(State) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+                    !State.bUnknown && Client->CanRefresh() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
                 Client->Refresh();
-                if (!TestTrue(TEXT("Recover the accepted command with authenticated reads only"),
-                    Access::Respond(Client.Get(), 200, Delivery(Control, Next)) && Attempts.Num() == 4 &&
-                    !Attempts[2].bMutation && !Attempts[3].bMutation)) { return false; }
+                return TestTrue(TEXT("Recover the accepted command with authenticated reads only"),
+                    Access::Respond(Client.Get(), 200, Delivery(Control, Next)) && Attempts.Num() == ReadsBefore + 2 &&
+                    !Attempts[ReadsBefore].bMutation && !Attempts[ReadsBefore].bAdministrator &&
+                    !Attempts.Last().bMutation && !Attempts.Last().bAdministrator && NoActions(State));
+            };
+            if (Fault && !Recover(Fault, Altered)) { return false; }
+            if (Before.Prebattle() && !Before.bB && Route.Public == Step::NoReserve)
+            {
+                // Continue the same accepted pass. Each failed read must preserve
+                // the receipt and leave A without a button on B's turn.
+                if (!Recover(TEXT("A's waiting view requires both command point balances"),
+                    Projection.Replace(TEXT("public_command_point_ledgers"), TEXT("missing_ledger")))) { return false; }
+                ++PrebattlePointFailures;
+                if (!Recover(TEXT("B cannot gain a command point before completing pre-battle"),
+                    Projection.Replace(TEXT(R"("player_id":"player-b","command_points":0)"),
+                        TEXT(R"("player_id":"player-b","command_points":1)")))) { return false; }
+                ++PrebattlePointFailures;
             }
             const bool bRead = Access::Respond(Client.Get(), 200, Projection) && State.Error.IsEmpty() &&
                 State.bLastCommandAccepted && State.bLastCommandCommitted && State.ProjectionRevision == Next.Revision &&
@@ -3468,6 +3475,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             { return false; }
         }
     }
+
+    if (!TestEqual(TEXT("Both waiting-view point faults ran after A's accepted pass"), PrebattlePointFailures, 2))
+    { return false; }
 
     // Separate sessions start at the same deployed board. The first advances
     // between handoff reads. The second loses A's reply while B finishes elsewhere.
