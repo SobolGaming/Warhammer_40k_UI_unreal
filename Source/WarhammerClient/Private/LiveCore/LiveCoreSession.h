@@ -1485,6 +1485,7 @@ struct FLiveCoreState
         if (Setup496)
         {
             if (OpeningDrawOffer) { return OpeningDrawOffer; }
+            if (OpeningKeepOffer) { return OpeningKeepOffer; }
             if (PrebattleOffer) { return PrebattleOffer; }
             if (RedeployOffer) { return RedeployOffer; }
             return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer;
@@ -1605,7 +1606,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
     ECoreProfile Profile = DefaultCoreProfile, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
-    FLiveCoreScoutCheckpoint* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr);
+    FLiveCoreScoutCheckpoint* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr,
+    const FLiveCoreSetup496* PriorSetup = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1832,7 +1834,7 @@ private:
         FString ReserveOption;
         FString SetupUnitId;
         bool bCompleteSetupPass = false;
-        bool bSetupDraw = false;
+        bool bSetupCommandPhase = false;
         // At most one observation per later public turn during explicit recovery.
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
