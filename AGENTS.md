@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P2-ORDERS496**. Follow the [New Orders guide](docs/development/p2-orders-496.md). Enable only A’s issued free decline directly after the draw. Stop at replacement. Preserve the other read-only branches.
+Completed **[P2-ORDERS496 / PR #295](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/295)**. Follow the [New Orders guide](docs/development/p2-orders-496.md). Only A can decline the direct New Orders offer for free. Preserve public titles and points through the separate replacement decision. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2orders496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2orders496-visible.json) passed. No owner retest is required.
 
 Completed **[P2-DRAW496 / PR #294](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/294)**. Follow the [Tactical draw guide](docs/development/p2-draw-496.md). Only Tactical A can draw the opening pair. Preserve both public titles, points and board through refresh and handoff. Leave the next request and Fixed Movement unanswered. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2draw496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2draw496-visible.json) passed. No owner retest is required.
 
