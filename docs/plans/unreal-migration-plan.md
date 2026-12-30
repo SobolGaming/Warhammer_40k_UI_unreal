@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 995, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 997, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-DRAW496 — Draw A’s first Tactical cards
+
+[PR #294](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/294) builds on [PR #293](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/293) merge `b352b5a5` on `codex/p2-draw-496`. Use the standard Core 49.6.0 player game. Keep 49.4.0 as default and 49.5.0 for longer gameplay.
+
+- [x] Only A with Tactical missions can submit the first issued draw in Command. Validate the actor, current offer, command, receipt, order and successor. Keep Fixed A at the read-only Movement request.
+- [x] Display exactly the two public card titles to both viewers. Preserve B’s missions, points, terrain, reserves and deployment. Verify the actual follow-up for the cards drawn including masked decisions. Leave the next request unanswered. No card resolution, replacement, New Orders or Movement controls.
+- [x] Check stale and duplicate input, inconsistent responses, interruption and recovery, refresh, curtain, handoff and reopening. No hidden decision details or previous viewer’s controls may survive a switch.
+- [x] Obtain independent code and requirements reviews and record the exact Windows builds, Unit and Camera tests, Slate checks, historical and launcher checks, transports, delayed viewer, gameplay, package checks and timings.
+
+### Verification
+
+**Full slot 22.** Run all seven because the draw uses shared viewer privacy, turn validation and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/b352b5a530aeb2081617952a543137f42b07cf60/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 25.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both following checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from the verified [current](#windows-playtest-slot) installation. Use the [build and test guide](../development/p2-draw-496.md) for the exact candidate, package, setup, coordinates and launch commands. Retain private captures, verify HTTP responses, executable identity and clean shutdown. No owner verification is needed for these existing controls. Linux remains untested.
+
+- [x] **P2-DRAW496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Check that both viewers after refresh see the same two public cards, unchanged positions, terrain, one CP and zero VP each. Check the curtain at handoff and no further action. Verify thirteen accepted player commands and owned shutdown.
+- [x] **P2-DRAW496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. B must wait. Hand back to A, refresh and draw once. Check the same public hand and B’s Fixed missions, unchanged positions, terrain and points after refresh on both boards. Check the curtain and no follow-up controls. Verify fifteen accepted player commands and a healthy separate server after client exit.
+
+### Results
+
+Codex ran both graphical checks on Windows x64 with UE 5.8.3 and Core 49.6.0 at `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Independent code and requirements reviewers passed the [tested source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/34c99eed42b7679036477940b968f03e6656de05). No owner retest is required. Linux remains untested.
+
+- The [automated results for 2026-12-30 UTC](evidence/2026-12-30-p2draw496-native.json) cover 3,230 checks and five separate Slate cases. The 569 Unit and Camera checks include the extended ReserveRoutes496 and footprint scene cases. The run also covered 2,024 histories, 605 launcher and related controls, seven 49.5.0 games, three 49.6.0 games, the delayed viewer, both transport controls and 19 package checks. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- Reviews identified gaps in handling a committed refusal and a conflicting hidden decision after a handoff. The client now checks the refusal against the right setup or battle request and excludes inconsistent private metadata when determining which responses are current. The client also checks objective sets and action types, the order of decisions in mixed hands and whether automatic replacements fit the opening draw. The final review and gates used a clean candidate. Earlier revisions are excluded.
+- The three 49.6.0 games accepted 14, 16 and 12 commands. The first two checked repeated HTTP 422 responses for [Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588). Test bodies took 45.73, 60.81, 33.06 seconds in one run each. Unit and Camera took 396.9 seconds with startup, including 0.011 seconds for the footprint scene. Against PR #293, Unit and Camera wall time fell from 412 to 399 seconds. Live checks including host setup rose from 2,281 to 2758 seconds and package checks from 410 to 547 seconds. These are single runs on this machine. The comparison cannot isolate a cause. Building the package took 145 seconds. Histories ran for 528 seconds overlapping other work. Desktop time is separate.
+- The [graphical results for 2026-12-30 UTC](evidence/2026-12-30-p2draw496-visible.json) cover the same physical `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe`, SHA-256 `6cd08d98000078ae8d20bfca3daedca35c11795f054a54182d73379a1c13d361`, used for package testing. The record identifies 55 private captures. In each game B waited and A refreshed and drew once. After refresh and the handoff curtain both players saw the same public titles and no further controls. Each player kept one CP and zero VP.
+- **V1 Managed** accepted thirteen commands. Both chose Tactical. Ten models stayed placed and four unplaced. A drew Centre Ground and Plunder. The owned server stopped on exit.
+- **V2 Attach** accepted fifteen commands. Thirteen models stayed placed and one unplaced. A drew Assassination and Overwhelming Force. B’s Fixed pair stayed Assassination and Bring It Down. The separate server remained healthy until its owner stopped it.
+- The [footprint checker](../../tests/migration/check_terrain_footprints.py) passed all 16 rings in each of 22 captures, including both empty boards, redeployment, pre-battle, B waiting, A about to draw and both players before and after refresh of the drawn hand. Minimum exposed coverage was 72% across 352 checks.
+
+### Next scope after P2-DRAW496
+
+Handle the next issued Tactical decision separately. Card-specific requests may precede a decision about replacing a card. Keep Fixed Movement separate.
 
 ## P2-PREBATTLE496 — Finish pre-battle without Scout moves
 
