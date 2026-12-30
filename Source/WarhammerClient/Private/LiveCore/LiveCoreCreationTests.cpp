@@ -2553,6 +2553,23 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !Client->SubmitDeployment(Forged, AlphaPoses) && Attempts.Num() == Before;
         };
         if (!TestTrue(Label + TEXT(" A cannot reuse a selection or B's delivery"), NoAlphaPost())) { return false; }
+        if (Route.PlacementA == Unit::AlphaVehicle)
+        {
+            // Change only the vehicle and keep all copies of the model identical.
+            // A fresh reopen has no earlier selection to check its footprint.
+            const int32 Start = PlacementView.Find(TEXT(R"("army-alpha:strategic-reserve-unit:1":{"entity_kind":"model")"));
+            const int32 End = PlacementView.Find(TEXT(R"("state":"undeployed")"), ESearchCase::CaseSensitive,
+                ESearchDir::FromStart, Start);
+            if (!TestTrue(TEXT("Find the undeployed vehicle geometry"), Start != INDEX_NONE && End > Start)) { return false; }
+            const auto Original = PlacementView.Mid(Start, End - Start);
+            const auto Rectangle = Original.Replace(TEXT(R"("kind":"circle")"), TEXT(R"("kind":"rectangle")"))
+                .Replace(TEXT(R"("radius_inches":0.63,"length_inches":null,"width_inches":null)"),
+                    TEXT(R"("radius_inches":null,"length_inches":4,"width_inches":2)"));
+            if (!TestTrue(TEXT("A direct vehicle placement open requires the same circular support as selection"),
+                Rectangle.Contains(TEXT(R"("kind":"rectangle")")) && Rectangle.Contains(TEXT(R"("length_inches":4)")) &&
+                Opens(PendingA, PlacementView, true) && Opens(PendingA, PlacementView.Replace(*Original, *Rectangle), false)))
+            { return false; }
+        }
         const auto AlphaHeader = Delivery(Control, PendingA);
         const int32 Advance = Route.Public == Step::BothReserved ? 7 : 4;
         const FSetupSnapshot FinishedA{false, 2, PendingA.Revision + Advance, Route.Public, Route.PlacementA, true};

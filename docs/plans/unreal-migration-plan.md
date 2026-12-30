@@ -31,6 +31,10 @@ All four checks block PR #289. Codex runs the [Windows x64 procedure](../develop
 - [ ] **P2-ALPHA496-V1** Follow the [Managed game](../development/p2-alpha-496.md#managed-game). Complete without reserves and place B’s Scouts. Have A select, review and place the vehicle. Check both views for six placed, eight unplaced, two units left and no next action. Verify shutdown.
 - [ ] **P2-ALPHA496-V2** Follow the [attached game](../development/p2-alpha-496.md#attached-game). Reserve both units and place B’s Scouts. Have A select, review and place five Scouts. Check both views for ten placed, four unplaced and redeployment next with no action enabled. Verify separate host health and shutdown.
 
+### Candidate history
+
+On `3099e3b6` the Editor build, six focused checks, three 49.6.0 games, delayed observer and both transport checks passed. The requirements audit passed. Code review identified an inconsistent geometry check. Reopening directly at the vehicle editor could accept a rectangular support that both selection and the placed board would reject. Require the same centered circle throughout standard 49.6.0 deployment. Exercise fresh opens with both valid and altered geometry in the existing reserve test. Repeat validation on the repaired source.
+
 ### Next scope after P2-ALPHA496
 
 Let A select and place the remaining deployment units. Handle redeployment separately.

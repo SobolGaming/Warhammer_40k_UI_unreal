@@ -15220,7 +15220,9 @@ static bool StandardBoard(const TSharedPtr<FJsonObject>& Models, const FString& 
             {
                 double Radius;
                 const bool bVehicle = Exact(Unit.Id, Vehicle);
-                if ((!bVehicle || IsString(Model, TEXT("state"), TEXT("placed"))) &&
+                // A fresh 49.6 reopen can go straight to the vehicle editor.
+                // Check the same support as selection and the resulting board.
+                if ((bSetup496 || !bVehicle || IsString(Model, TEXT("state"), TEXT("placed"))) &&
                     !CenteredCircle(Model, Radius)) { return false; }
                 auto* Losses = Exact(Unit.Id, Scouts) ? DestroyedScouts : Exact(Unit.Id, Squad) ? DestroyedAlphaScouts : nullptr;
                 if (Losses && IsString(Model, TEXT("state"), TEXT("destroyed")))
