@@ -1484,6 +1484,7 @@ struct FLiveCoreState
     {
         if (Setup496)
         {
+            if (PrebattleOffer) { return PrebattleOffer; }
             if (RedeployOffer) { return RedeployOffer; }
             return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer;
         }
@@ -1829,7 +1830,9 @@ private:
         FString SecondaryOption;
         FString ReserveOption;
         FString SetupUnitId;
-        bool bCompleteSetupRedeploy = false;
+        bool bCompleteSetupPass = false;
+        // At most one observation per later public turn during explicit recovery.
+        TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
@@ -1884,6 +1887,10 @@ private:
     TArray<TPair<FString, FString>> PreviousSetupCheckpoints;
     bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
+    // A retry may not restore a turn that Core has already reported as over.
+    TMap<FString, TSharedPtr<const FLiveCoreSetup496>> InterruptedSetup;
+    bool FollowsInterruptedSetup(const FLiveCoreSetup496& Next) const;
+    void RememberInterruptedSetup();
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
     // A handoff keeps the verified checkpoint and the size of any selection
