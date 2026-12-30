@@ -3508,6 +3508,58 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const auto Middle = Delivery(Control, WaitA);
     const auto Latest = Delivery(Control, BattleA);
     const auto Boundary = Setup(Control, BattleA);
+    // A committed refusal changes the lifecycle even if the reply is lost.
+    // Recover only the exact recorded refusal, never a new pass or a replacement.
+    for (bool bPrebattlePass : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        auto Actor = bPrebattlePass ? ReadyA : ReadyB;
+        if (!bPrebattlePass) { Actor.Next = Pass::RedeployB; }
+        Client->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
+        if (!TestTrue(TEXT("Open a completion before a lost recorded refusal"),
+            Access::Respond(Client.Get(), 200, Delivery(Control, Actor)) &&
+            Access::Respond(Client.Get(), 200, Setup(Control, Actor)) && AtPlaced(State, Actor))) { return false; }
+        const auto Button = State.OpeningButtonOffer();
+        const TCHAR* Id = bPrebattlePass ? PrebattleId : PassId;
+        Client->SubmitOption(Id, Button);
+        const auto Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        if (!TestTrue(TEXT("Losing the completion reply does not confirm the decision"),
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Client.Get(), 0, {}) && State.bUnknown && State.bCanReconcile)) { return false; }
+        auto Denied = Actor;
+        Denied.Revision += 7;
+        const auto Kind = bPrebattlePass ? EReply::Unsupported : EReply::Recorded;
+        const auto OtherKind = bPrebattlePass ? EReply::Recorded : EReply::Unsupported;
+        const auto Receipt = Delivery(Control, Denied, Kind, Command.CommandId, Actor.Cursor());
+        TSharedPtr<FJsonObject> Root;
+        FString Header;
+        if (!Wire::ParseObject(Receipt, Root, Error) ||
+            !FJsonSerializer::Serialize(Root->GetObjectField(TEXT("session")).ToSharedRef(),
+                TJsonWriterFactory<>::Create(&Header))) { return false; }
+        if (!TestTrue(TEXT("A refusal must advance the cursor before the retained pass can replay"),
+            Reconcile(Client.Get(), Attempts, false, Header.Replace(*Denied.Cursor(), *Actor.Cursor()), false) &&
+            Reconcile(Client.Get(), Attempts, false, Header, true) &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+        if (!TestTrue(TEXT("A different refusal cannot settle the observed checkpoint"),
+            Access::Respond(Client.Get(), 422, Delivery(Control, Denied, OtherKind, Command.CommandId, Actor.Cursor())) &&
+            State.bUnknown && !State.bLastCommandHasOutcome && NoActions(State) &&
+            Reconcile(Client.Get(), Attempts, false, Header, true))) { return false; }
+        Attempts.Reset();
+        if (!Access::Respond(Client.Get(), 422, Receipt)) { return false; }
+        Client->ReconcileUnknown();
+        Client->Refresh();
+        Client->SubmitOption(Id, Button);
+        if (!TestTrue(TEXT("One matched refusal settles the pass without another write or board read"),
+            Attempts.IsEmpty() && State.LastHttpStatus == 422 && State.bLastCommandHasOutcome &&
+            !State.bLastCommandAccepted && State.bLastCommandCommitted && State.SessionRevision == Denied.Revision &&
+            State.Error.Contains(bPrebattlePass ? TEXT("rule_path_unsupported") : TEXT("proposal_invalid")) &&
+            !State.bUnknown && !State.bCanReconcile && State.AcceptedActionCount == 0 && NoActions(State))) { return false; }
+    }
     // No projection has ever succeeded here. Retry only with player credentials.
     enum class EOpenRetry { Matching, Later, OtherPlayer, OtherHost, Recreated };
     for (const auto Scenario : {EOpenRetry::Matching, EOpenRetry::Later, EOpenRetry::OtherPlayer,

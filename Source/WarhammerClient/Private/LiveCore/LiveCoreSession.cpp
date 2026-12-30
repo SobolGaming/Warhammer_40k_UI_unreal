@@ -143,6 +143,7 @@ enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA,
 struct FLiveCoreSetup496
 {
     FString Session, Game, Viewer, Hash, Cursor, Request, Digest, CreatedAt;
+    FString RefusalCode;
     int64 Revision = -1;
     int32 Selections = INDEX_NONE;
     FString ChoiceA, ChoiceB;
@@ -12370,6 +12371,7 @@ static bool Metadata(const FObject& Source, const FString& Viewer, bool bAdmin,
             !IsString(Status, TEXT("status_kind"), bInvalid ? TEXT("invalid") : TEXT("unsupported")) ||
             !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
             !Null(Status, TEXT("pending_request_id"))) { return false; }
+        View->RefusalCode = Refusal;
     }
     else if (!Null(Status, TEXT("message")) || !Null(Status, TEXT("payload"))) { return false; }
     else if (bCreated)
@@ -21630,6 +21632,12 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
+    // A recorded refusal is a journal checkpoint, never a new playable turn.
+    if (!Earlier.RefusalCode.IsEmpty() || !Next.RefusalCode.IsEmpty())
+    {
+        return Exact(Next.RefusalCode, Earlier.RefusalCode) && Exact(Next.Viewer, Earlier.Viewer) &&
+            Next.Revision == Earlier.Revision && Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash);
+    }
     if (!Earlier.Members.IsEmpty())
     {
         if (Next.Members.Num() != Earlier.Members.Num()) { return false; }
@@ -28450,7 +28458,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             for (const auto& Observed : Retained.ObservedPasses)
             {
                 const auto& Journal = *Outcome.Setup496;
-                if (!Outcome.bAccepted || !(Journal.Revision >= Observed->Revision ?
+                if (Outcome.bAccepted != Observed->RefusalCode.IsEmpty() || !(Journal.Revision >= Observed->Revision ?
                     LiveCoreProtocol::Setup496::Follows(Journal, *Observed) :
                     LiveCoreProtocol::Setup496::Follows(*Observed, Journal)))
                 { bConsistent = false; break; }
@@ -29499,8 +29507,14 @@ void FLiveCoreSession::ReconcileUnknown()
                     TSharedPtr<const FLiveCoreSetup496> Observed;
                     const auto Consistent = [&]()
                     {
-                        if (!Prior || !LiveCoreProtocol::Setup496::Metadata(Metadata, Retained.ViewerPlayerId, false, Observed) ||
-                            Observed->AfterDeployment < Prior->AfterDeployment || Observed->ConflictsWithMissions(Prior->ChoiceA) ||
+                        // A lost, committed 422 leaves the lifecycle at invalid or
+                        // unsupported. Only replay can recover the bound receipt.
+                        const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
+                        const FString Refusal = IsString(Lifecycle, TEXT("status_kind"), TEXT("invalid")) ?
+                            TEXT("proposal_invalid") : IsString(Lifecycle, TEXT("status_kind"), TEXT("unsupported")) ?
+                            TEXT("rule_path_unsupported") : TEXT("");
+                        if (!Prior || !LiveCoreProtocol::Setup496::Metadata(Metadata, Retained.ViewerPlayerId, false, Observed, Refusal) ||
+                            Observed->ConflictsWithMissions(Prior->ChoiceA) ||
                             Self->RetiredSetupCheckpoint(*Observed) ||
                             (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Other))) { return false; }
                         for (const auto& Retired : Self->AcceptedSetupRequests)
@@ -29510,6 +29524,10 @@ void FLiveCoreSession::ReconcileUnknown()
                         for (const auto& Earlier : Retained.ObservedPasses)
                         {
                             if (!LiveCoreProtocol::Setup496::Follows(*Observed, *Earlier)) { return false; }
+                        }
+                        if (!Observed->RefusalCode.IsEmpty())
+                        {
+                            return Observed->Revision > Prior->Revision && !Exact(Observed->Cursor, Prior->Cursor);
                         }
                         // Metadata omits poses, so compare an unchanged read
                         // against the full prior projection in this direction.
