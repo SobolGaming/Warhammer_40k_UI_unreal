@@ -1,12 +1,36 @@
 # Unreal client migration and development plan
 
-**Revision 995, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 996, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-DRAW496 — Draw A’s first Tactical cards
+
+Start at [PR #293](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/293) merge `b352b5a5` on `codex/p2-draw-496`. Use the standard Core 49.6.0 player game. Keep 49.4.0 as default and 49.5.0 for longer gameplay.
+
+- [ ] Only A with Tactical missions can submit the first issued draw in Command. Validate the actor, current offer, command, receipt, order and successor. Keep Fixed A at the read-only Movement request.
+- [ ] Display exactly the two public card titles to both viewers. Preserve B’s missions, points, terrain, reserves and deployment. Verify the actual follow-up for the cards drawn including masked decisions. Leave the next request unanswered. No card resolution, replacement, New Orders or Movement controls.
+- [ ] Check stale and duplicate input, inconsistent responses, interruption and recovery, refresh, curtain, handoff and reopening. No hidden decision details or previous viewer’s controls may survive a switch.
+- [ ] Obtain independent code and requirements reviews and record the exact Windows builds, Unit and Camera tests, Slate checks, historical and launcher checks, transports, delayed viewer, gameplay, package checks and timings.
+
+### Verification
+
+**Full slot 22.** Run all seven because the draw uses shared viewer privacy, turn validation and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/b352b5a530aeb2081617952a543137f42b07cf60/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 25.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both following checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from the verified [current](#windows-playtest-slot) installation. Use the [build and test guide](../development/p2-draw-496.md) for the exact candidate, package, setup, coordinates and launch commands. Retain private captures, verify HTTP responses, executable identity and clean shutdown. No owner verification is needed for these existing controls. Linux remains untested.
+
+- [ ] **P2-DRAW496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Check that both viewers after refresh see the same two public cards, unchanged positions, terrain, one CP and zero VP each. Check the curtain at handoff and no further action. Verify thirteen accepted player commands and owned shutdown.
+- [ ] **P2-DRAW496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. B must wait. Hand back to A, refresh and draw once. Check the same public hand and B’s Fixed missions, unchanged positions, terrain and points after refresh on both boards. Check the curtain and no follow-up controls. Verify fifteen accepted player commands and a healthy separate server after client exit.
+
+### Next scope after P2-DRAW496
+
+Handle the next issued Tactical decision separately. Card-specific requests may precede a decision about replacing a card. Keep Fixed Movement separate.
 
 ## P2-PREBATTLE496 — Finish pre-battle without Scout moves
 

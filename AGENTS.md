@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P2-DRAW496**. Follow the [Tactical draw guide](docs/development/p2-draw-496.md). Only A can draw. Show both public cards and stop before the next choice. Keep Fixed A at Movement.
+
 Completed **[P2-PREBATTLE496 / PR #293](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/293)**. Follow the [pre-battle guide](docs/development/p2-prebattle-496.md). Only the acting player may finish without moving Scouts. Preserve the verified point ledgers, board and separate viewer checkpoints up to A’s first Movement selection or Tactical draw. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2prebattle496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2prebattle496-visible.json) passed. No owner retest is required.
 
 Completed **[P2-REDEPLOY496 / PR #292](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/292)**. Follow the [redeployment guide](docs/development/p2-redeploy-496.md). Only the acting player may complete without repositioning. Preserve both viewers’ checkpoints and the stationary board through A’s first pre-battle decision. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2redeploy496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2redeploy496-visible.json) passed. No owner retest is required.
