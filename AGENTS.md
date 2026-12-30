@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P2-PREBATTLE496**. Follow the [pre-battle guide](docs/development/p2-prebattle-496.md). Each player can finish pre-battle without moving Scouts. Stop at A’s first Movement choice or Tactical draw in round one.
+
 Completed **[P2-REDEPLOY496 / PR #292](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/292)**. Follow the [redeployment guide](docs/development/p2-redeploy-496.md). Only the acting player may complete without repositioning. Preserve both viewers’ checkpoints and the stationary board through A’s first pre-battle decision. [3,230 automated checks](docs/plans/evidence/2026-12-30-p2redeploy496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-30-p2redeploy496-visible.json) passed. No owner retest is required.
 
 Completed **[P3-TERRAIN496 / PR #291](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/291)**. [3,230 automated checks](docs/plans/evidence/2026-12-30-p3terrain496-native.json), five Slate cases and [both packaged views](docs/plans/evidence/2026-12-30-p3terrain496-visible.json) passed. Preserve the separate public terrain outlines and objective links. See P2-REDEPLOY496 above for the next action.
