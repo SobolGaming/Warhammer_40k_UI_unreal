@@ -24364,6 +24364,16 @@ FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
 }
 FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
 void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfBound(); }
+bool FLiveCoreSession::FollowsInterruptedSetup(const FLiveCoreSetup496& Next) const
+{
+    // Same game, at most two observations. Follows enforces public order and
+    // battle mode across viewers, but compares revisions only within a viewer.
+    for (const auto& Earlier : InterruptedSetup)
+    {
+        if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value)) { return false; }
+    }
+    return true;
+}
 void FLiveCoreSession::RememberInterruptedSetup()
 {
     // Even on the first open a lost projection must not re-enable a consumed
@@ -24383,14 +24393,14 @@ void FLiveCoreSession::RememberInterruptedSetup()
                 (PendingSetup->Revision <= Known.Value->Revision ||
                  PendingSetup->AfterDeployment <= Known.Value->AfterDeployment))) { return; }
     }
-    if (InterruptedSetup)
+    if (const auto Earlier = InterruptedSetup.FindRef(ExpectedViewerPlayerId))
     {
-        if (InterruptedSetup->Revision == PendingSetup->Revision) { return; }
-        // Each retry has already been checked against the last interrupted read.
-        PreviousSetupCheckpoints.AddUnique({InterruptedSetup->Cursor, InterruptedSetup->Hash});
-        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(InterruptedSetup->Request);
+        if (Earlier->Revision == PendingSetup->Revision) { return; }
+        // Each retry has already been checked against both interrupted reads.
+        PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash});
+        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request);
     }
-    InterruptedSetup = PendingSetup;
+    InterruptedSetup.Add(ExpectedViewerPlayerId, PendingSetup);
 }
 void FLiveCoreSession::Fail(const FString& Message)
 {
@@ -24672,8 +24682,8 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     {
         // Do not bind unrelated opens to an interrupted initial read. Check
         // game and creation time separately once authenticated metadata arrives.
-        if (!InterruptedSetup || !Exact(State.Endpoint, Endpoint) || !Exact(InterruptedSetup->Session, SessionId) ||
-            !Exact(InterruptedSetup->Viewer, ViewerPlayerId))
+        if (InterruptedSetup.IsEmpty() || !Exact(State.Endpoint, Endpoint) ||
+            !Exact(InterruptedSetup.CreateConstIterator().Value()->Session, SessionId))
         {
             InterruptedSetup.Reset(); PreviousSetupCheckpoints.Reset(); AcceptedSetupRequests.Reset();
         }
@@ -24757,10 +24767,13 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     { Fail(TEXT("The existing session changed its deployment catalog.")); return; }
     if (Metadata.Setup496)
     {
-        if (InterruptedSetup && SetupViews.IsEmpty() && (!Exact(InterruptedSetup->Game, Metadata.GameId) ||
-            !Exact(InterruptedSetup->CreatedAt, Metadata.Setup496->CreatedAt)))
+        if (!InterruptedSetup.IsEmpty() && SetupViews.IsEmpty())
         {
-            InterruptedSetup.Reset(); PreviousSetupCheckpoints.Reset(); AcceptedSetupRequests.Reset();
+            const auto& Bound = InterruptedSetup.CreateConstIterator().Value();
+            if (!Exact(Bound->Game, Metadata.GameId) || !Exact(Bound->CreatedAt, Metadata.Setup496->CreatedAt))
+            {
+                InterruptedSetup.Reset(); PreviousSetupCheckpoints.Reset(); AcceptedSetupRequests.Reset();
+            }
         }
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
         // Retain the original UTC string, including sub-millisecond precision.
@@ -24779,8 +24792,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496))
         { Fail(TEXT("Setup metadata reused an earlier checkpoint.")); return; }
-        if (InterruptedSetup && (!Exact(InterruptedSetup->Viewer, ExpectedViewerPlayerId) ||
-            !LiveCoreProtocol::Setup496::Follows(*Metadata.Setup496, *InterruptedSetup)))
+        if (!FollowsInterruptedSetup(*Metadata.Setup496))
         { Fail(TEXT("The retry conflicts with the last verified setup turn.")); return; }
         PendingSetup = MoveTemp(Metadata.Setup496);
         State.Status = TEXT("Checking this player's current setup with Core…");
@@ -26582,6 +26594,13 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 
 bool FLiveCoreSession::RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const
 {
+    // Receipts and reconciliation metadata also cannot borrow an identifier
+    // from an interrupted read for the other local player.
+    for (const auto& Earlier : InterruptedSetup)
+    {
+        if (!Exact(Earlier.Key, View.Viewer) &&
+            !LiveCoreProtocol::Setup496::DistinctCheckpoint(View, *Earlier.Value)) { return true; }
+    }
     return PreviousSetupCheckpoints.ContainsByPredicate([&View](const auto& Earlier)
     { return Exact(Earlier.Key, View.Cursor) || Exact(Earlier.Value, View.Hash); });
 }
@@ -29002,7 +29021,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     {
         const auto& Fresh = Candidate.Setup496;
         bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh) &&
-            (!InterruptedSetup || LiveCoreProtocol::Setup496::Follows(*Fresh, *InterruptedSetup)) &&
+            FollowsInterruptedSetup(*Fresh) &&
             (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
@@ -29273,7 +29292,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         VerifiedGameId = Candidate.Setup496->Game;
         // Another client can answer before refresh or between metadata and projection.
         // Retire superseded aliases only after the complete read has been verified.
-        for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup, InterruptedSetup})
+        for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup,
+            InterruptedSetup.FindRef(ExpectedViewerPlayerId)})
         {
             if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
             { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
@@ -29289,7 +29309,7 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
             }
         }
         SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
-        PendingSetup.Reset(); InterruptedSetup.Reset();
+        PendingSetup.Reset(); InterruptedSetup.Remove(ExpectedViewerPlayerId);
     }
     if (PendingAttached)
     {

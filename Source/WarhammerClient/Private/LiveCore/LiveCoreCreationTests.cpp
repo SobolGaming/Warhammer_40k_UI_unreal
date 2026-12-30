@@ -3532,7 +3532,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::CredentialsCleared(Client.Get()) && NoActions(State) && Attempts.Num() == 3)) { return false; }
         }
         const auto& Target = Scenario == EOpenRetry::Matching ? WaitA : Scenario == EOpenRetry::Later ? BattleA :
-            Scenario == EOpenRetry::OtherPlayer ? WaitB : ReadyA;
+            Scenario == EOpenRetry::OtherPlayer ? ReadyB : ReadyA;
         const TCHAR* Server = Scenario == EOpenRetry::OtherHost ? TEXT("http://127.0.0.1:8766") : Endpoint;
         Client->OpenExistingSession(Server, Control.Id, Target.Viewer());
         auto Confirmation = Delivery(Control, Target);
@@ -3543,6 +3543,51 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (!TestTrue(TEXT("Matching or later retry and unrelated opens succeed independently without a command"),
             Access::Respond(Client.Get(), 200, Confirmation) && Access::Respond(Client.Get(), 200, Setup(Control, Target)) &&
             State.Error.IsEmpty() && AtPlaced(State, Target) && State.AcceptedActionCount == 0 &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
+    }
+    // A and B have independent revisions. A's public battle observation
+    // nevertheless rules out B's consumed button, even on a first open.
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        auto BattleB = ReadyB;
+        BattleB.Next = Pass::Battle;
+        BattleB.Revision += 11;
+        auto WrongMode = BattleB;
+        WrongMode.bFixedA = !BattleB.bFixedA;
+        const auto Lost = [&](const FSetupSnapshot& View)
+        {
+            Client->OpenExistingSession(Endpoint, Control.Id, View.Viewer());
+            return Access::Respond(Client.Get(), 200, Delivery(Control, View)) && State.bBusy &&
+                Access::Respond(Client.Get(), 503, {}) && !State.bBusy && Access::CredentialsCleared(Client.Get()) &&
+                !State.bHasSession && !State.Error.IsEmpty() && NoActions(State);
+        };
+        if (!TestTrue(TEXT("A's battle header remains private after failed first open"), Lost(BattleA))) { return false; }
+        const auto BlockHeader = [&](const FSetupSnapshot& Who, const FString& Body)
+        {
+            Client->OpenExistingSession(Endpoint, Control.Id, Who.Viewer());
+            return Access::Respond(Client.Get(), 200, Body) && !State.bBusy && !State.Error.IsEmpty() &&
+                !State.bHasSession && Access::CredentialsCleared(Client.Get()) && NoActions(State);
+        };
+        if (!TestTrue(TEXT("B cannot regress the public turn, change A's mode or borrow A's alias"),
+            BlockHeader(ReadyB, Delivery(Control, ReadyB)) && BlockHeader(WrongMode, Delivery(Control, WrongMode)) &&
+            BlockHeader(BattleB, Delivery(Control, BattleB).Replace(BattleB.Alias(), BattleA.Alias()))) ||
+            !TestTrue(TEXT("Neither player's observed request can change after both projections fail"),
+                Lost(BattleB) && BlockHeader(BattleA, Latest.Replace(BattleA.Alias(), BattleRequest)) &&
+                BlockHeader(BattleB, Delivery(Control, BattleB).Replace(BattleB.Alias(), BattleRequest))))
+        { return false; }
+        Client->OpenExistingSession(Endpoint, Control.Id, BattleB.Viewer());
+        if (!TestTrue(TEXT("B may reopen the matching battle at a lower private revision"),
+            Access::Respond(Client.Get(), 200, Delivery(Control, BattleB)) &&
+            Access::Respond(Client.Get(), 200, Setup(Control, BattleB)) && AtPlaced(State, BattleB) &&
+            State.Error.IsEmpty() && Client->BeginPlayerHandoff())) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("A recovers the same battle through a clean handoff"),
+            Access::Respond(Client.Get(), 200, Latest) && Access::Respond(Client.Get(), 200, Boundary) &&
+            State.Error.IsEmpty() && AtPlaced(State, BattleA) &&
             !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
         { return false; }
     }

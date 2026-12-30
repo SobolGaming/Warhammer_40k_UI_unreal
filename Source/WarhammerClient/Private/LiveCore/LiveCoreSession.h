@@ -1888,7 +1888,8 @@ private:
     bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
     // A retry may not restore a turn that Core has already reported as over.
-    TSharedPtr<const FLiveCoreSetup496> InterruptedSetup;
+    TMap<FString, TSharedPtr<const FLiveCoreSetup496>> InterruptedSetup;
+    bool FollowsInterruptedSetup(const FLiveCoreSetup496& Next) const;
     void RememberInterruptedSetup();
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
