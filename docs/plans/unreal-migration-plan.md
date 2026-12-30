@@ -1,12 +1,38 @@
 # Unreal client migration and development plan
 
-**Revision 999, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1000, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-REPLACE496 — Keep both Tactical cards and reach Movement
+
+Start at [PR #295](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/295) merge `7d6be8a6` on `codex/p2-replace-496`. Use the standard Core 49.6.0 player game. Keep 49.4.0 as default and 49.5.0 for longer gameplay.
+
+- [ ] Only Tactical A may decline the issued replacement offer for free after a direct New Orders decline. Validate the full offer. With two draw sources require the original matching receipt. Never expose a paid action, swap, card setup or Movement submission.
+- [ ] Require a matching receipt and a distinct first Movement request for A, read-only for both players. Preserve the same two public cards, points, positions, reserves, terrain and B’s missions. Keep the Fixed branch and all other read-only stops intact.
+- [ ] Check stale, conflicting, duplicate and unauthorized input, lost responses, recovery, refresh, curtain, handoff and reopening. No stale control or previous viewer’s receipt may survive a switch.
+- [ ] Obtain independent code and requirements reviews and record the exact Windows builds, Unit and Camera tests, Slate checks, historical and launcher checks, transports, delayed viewer, gameplay, package checks and timings.
+
+### Verification
+
+**Full slot 24.** Run all seven because this changes shared turn validation and the transition to Movement. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/7d6be8a6a3daf0435e38513de03809b2c298c152/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 25.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both following checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from the verified [current](#windows-playtest-slot) installation. Use the [build and test guide](../development/p2-replace-496.md) for the exact candidate, package, setup, coordinates and launch commands. Retain private captures, verify HTTP responses, executable identity and clean shutdown. No owner verification is needed for these existing controls. Linux remains untested.
+
+- [ ] **P2-REPLACE496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus two if A declined both offers. Check owned shutdown.
+- [ ] **P2-REPLACE496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus two if A declined both offers and separate server health after client exit.
+
+**Decision check for both games.** Record A’s two public titles and refresh. On a direct New Orders offer, check B has no button, return to A and choose **Decline New Orders (free)** once. Verify HTTP 200 and **Tactical replacement**. Refresh, hand off to B, verify both titles without controls and return to A. Choose **Decline replacement (free)** once. Expect HTTP 200, **Movement** and no further control. If a card choice preceded New Orders, instead verify both views stop at **Tactical cards drawn** without controls. Refresh both players at the end. Check the curtain on every switch, the same public cards, positions, terrain, one CP and zero VP each. Verify all 16 terrain footprints on the opening and final boards. Never pay, swap a card, answer a card-specific prompt or submit Movement. Require at least one visible pair of declines across both games. If neither offers it, repeat the Managed route in fresh bounded games until observed, reporting every outcome.
+
+### Next scope after P2-REPLACE496
+
+Address outstanding card setup decisions in subsequent slices. Never skip an issued choice to reach the next phase.
 
 ## P2-ORDERS496 — Decline New Orders after A’s Tactical draw
 
