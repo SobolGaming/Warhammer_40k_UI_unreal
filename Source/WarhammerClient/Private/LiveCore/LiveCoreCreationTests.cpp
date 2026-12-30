@@ -1345,7 +1345,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
 // Exercise the private read separately from the replay so each original
 // receipt test still measures exactly the commands and projections it expects.
 static bool Reconcile(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts,
-    bool bAdmin, const FString& Metadata, bool bExpectPost, int32 Status = 200, bool bLastReplay = false)
+    bool bAdmin, const FString& Metadata, bool bExpectPost, int32 Status = 200, bool bLastReplay = false,
+    int32 ExpectedActions = 0)
 {
     const auto& State = Client.GetState();
     const auto Original = Access::PendingBody(Client);
@@ -1362,7 +1363,7 @@ static bool Reconcile(FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Att
     Attempts.Reset();
     if (!Access::Respond(Client, Status, Metadata) || !State.bUnknown || State.bCanReconcile == bLastReplay ||
         State.SessionRevision != Revision || State.ViewerPlayerId != Viewer || !NoActions(State) ||
-        State.bLastCommandHasOutcome || State.AcceptedActionCount != 0 || Original.IsEmpty() ||
+        State.bLastCommandHasOutcome || State.AcceptedActionCount != ExpectedActions || Original.IsEmpty() ||
         !Access::PendingBody(Client).Equals(Original, ESearchCase::CaseSensitive)) { return false; }
     if (!bExpectPost)
     {
@@ -2097,11 +2098,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Initial) &&
             State.ReserveOffer && State.HasAvailableOption(Route.First))) { return false; }
         const auto FirstButton = State.OpeningButtonOffer();
-        const auto Handoff = [&](FSetupSnapshot To)
+        const auto Handoff = [&](FSetupSnapshot To, const FSetupSnapshot* MetadataView = nullptr)
         {
             if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !NoActions(State)) { return false; }
             Client->ContinuePlayerHandoff();
-            return Access::Respond(Client.Get(), 200, Delivery(Control, To)) &&
+            return Access::Respond(Client.Get(), 200, Delivery(Control, MetadataView ? *MetadataView : To)) &&
                 Access::Respond(Client.Get(), 200, Setup(Control, To)) && State.Error.IsEmpty() &&
                 State.ViewerPlayerId == To.Viewer() && State.ProjectionRevision == To.Revision;
         };
@@ -2374,9 +2375,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const FString Who = Label + TEXT(" ") + View.Viewer();
             Outside.Last().Y = View.bB ? TEXT("45") : TEXT("5");
             const auto Current = *State.Deployment;
+            // A consecutive selection has already committed in this view.
+            // Neither a failed check nor a refusal may change that count.
+            const int32 ExpectedActions = View.Board.Num() ? 1 : 0;
             Attempts.Reset();
             if (!TestTrue(Who + TEXT(" sends an out-of-zone pose for Core to judge"),
-                Editor.Rows.IsEmpty() && Editor.Review(Current, Outside) && Client->SubmitDeployment(Current, Editor.Poses)))
+                State.AcceptedActionCount == ExpectedActions && Editor.Rows.IsEmpty() &&
+                Editor.Review(Current, Outside) && Client->SubmitDeployment(Current, Editor.Poses)))
             { return false; }
             Editor.Stage = FDeploymentDraft::EStage::Submitted;
             Wire::FCommandEnvelope First;
@@ -2390,11 +2395,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             // A failed metadata GET did not replay the body. Retrying the read
             // still uses exactly one POST and the original diagnostic.
             if (!TestTrue(Who + TEXT(" needs an unchanged authenticated placement after the repeated 422"),
-                Reconcile(Client.Get(), Attempts, false, FString(), false, 503) &&
-                Reconcile(Client.Get(), Attempts, false, MetadataReply, true, 200, true) && Access::Respond(Client.Get(), 422, Invalid) &&
+                Reconcile(Client.Get(), Attempts, false, FString(), false, 503, false, ExpectedActions) &&
+                Reconcile(Client.Get(), Attempts, false, MetadataReply, true, 200, true, ExpectedActions) &&
+                Access::Respond(Client.Get(), 422, Invalid) &&
                 Attempts.Num() == 2 && !Attempts.Last().bMutation && Attempts.Last().Path.EndsWith(TEXT("/projection")) &&
                 State.bUnknown && NoActions(State) && Access::Respond(Client.Get(), 200, PlacementView) &&
-                !State.bUnknown && !State.bLastCommandHasOutcome && (View.bB ? AtPlacement(State, View) : AtPlaced(State, View)) &&
+                !State.bUnknown && !State.bLastCommandHasOutcome && State.AcceptedActionCount == ExpectedActions &&
+                (View.bB ? AtPlacement(State, View) : AtPlaced(State, View)) &&
                 !Client->SubmitDeployment(Current, OutsidePoses))) { return false; }
             Editor.OnSessionChanged(State);
             return TestTrue(Who + TEXT(" can edit the original private text without reusing the review"),
@@ -2895,9 +2902,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             return TestTrue(Who + TEXT(" retires that selection and editor even when another unit remains"),
                 !Client->SubmitDeployment(Approved, Editor.Poses) && Attempts.Num() == After && Stop());
         };
+        TOptional<FSetupSnapshot> Intermediate;
         if (Route.Public == Step::NoReserve)
         {
             if (!ContinueDeployment(Unit::AlphaDeep, ADeepId)) { return false; }
+            // B last saw one A unit. The metadata now sees two, and the
+            // projection will arrive after A has placed the third elsewhere.
+            Intermediate = Watching;
             auto Premature = Choosing;
             Premature.Step = Step::Deployment;
             Client->Refresh();
@@ -2914,7 +2925,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         else if (!ContinueDeployment(Unit::AlphaScouts, AScoutId)) { return false; }
         if (!TestTrue(Label + TEXT(" both boards agree and neither viewer can redeploy yet"),
-            Choosing.Redeploy() && NoActions(State) && Handoff(Watching) && AtPlaced(State, Watching) &&
+            Choosing.Redeploy() && NoActions(State) &&
+            Handoff(Watching, Intermediate.IsSet() ? &Intermediate.GetValue() : nullptr) && AtPlaced(State, Watching) &&
             !State.bLastCommandHasOutcome && Stop() && Opens(Choosing, Setup(Control, Choosing), true)))
         { return false; }
     }

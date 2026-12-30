@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 982, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 983, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -33,6 +33,8 @@ All four checks block this PR. Codex runs the [Windows x64 procedure](../develop
 ### Candidate history
 
 On `56cdf142` both reviewers identified missing coverage for an invalid placement after A’s first unit. The code review passed and the requirements review requested changes. In the no-reserves synthetic route, submit an out-of-zone Deep Strike model after A has deployed Scouts. Verify the locked draft, explicit reconciliation with the same command, repeated 422, unchanged earlier poses, restored rows and a corrected submission with a new command. Keep the three live games and their expected HTTP counts unchanged. Repeat both reviews on the repair.
+
+On `9619c4c7` both source reviews and the Windows Editor build passed. The focused suite failed in ReserveRoutes496 on the new later rejection. Its test helper required zero accepted actions even after a successful selection. Check the exact count before submission, after the metadata checks and after the repeated refusal. Retain the original zero requirement on the other reconciliation paths. Exercise B receiving metadata after the second placement and the board after the third. The initial boundary run used system Python without jsonschema. All 87 passed under the documented prepared interpreter.
 
 ### Next scope after P2-DEPLOY496
 
