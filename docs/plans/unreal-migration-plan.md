@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 978, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 979, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -28,8 +28,8 @@ Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the c
 
 - [x] **P2-SELECT496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all reserve paths, stale offers, recovery and continuity of the board and the chosen unit.
 - [x] **P2-SELECT496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
-- [ ] **P2-SELECT496-V1** Follow the [Managed game](../development/p2-select-496.md#managed-game). Complete without reserves. Place B’s Scouts. Verify three choices for A, select the vehicle and check the read-only summary and unchanged board for each player. Verify shutdown.
-- [ ] **P2-SELECT496-V2** Follow the [attached game](../development/p2-select-496.md#attached-game). Reserve both units. Place B’s Scouts. Verify A has just the Scouts, select them and check both views. Verify separate host health and shutdown.
+- [x] **P2-SELECT496-V1** Follow the [Managed game](../development/p2-select-496.md#managed-game). Complete without reserves. Place B’s Scouts. Verify three choices for A, select the vehicle and check the read-only summary and unchanged board for each player. Verify shutdown.
+- [x] **P2-SELECT496-V2** Follow the [attached game](../development/p2-select-496.md#attached-game). Reserve both units. Place B’s Scouts. Verify A has just the Scouts, select them and check both views. Verify separate host health and shutdown.
 
 ### Candidate history
 
@@ -44,6 +44,13 @@ Codex verified [3,229 checks](evidence/2026-12-30-p2select496-native.json) and f
 - All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
 - The three 49.6.0 games recorded one creation (201), one start (200) and respectively seven, six and seven accepted player commands (200). RealSessionAction also received two matching 422 responses for the same out-of-zone placement. A single explicit replay, verified reads and a fresh corrected placement restored play. A selected the vehicle, Deep Strike and Scouts respectively. Both viewers saw the correct unit and count, five placed Scouts, nine unplaced models and no placement controls. The host stopped cleanly in each case.
 - Unit and Camera ran in 507.0 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 172.09 seconds. ReserveRoutes496 checked all five ordered paths, stale controls, failed reads, viewer isolation, changed requests, repeated rejections and board recovery in 2.16 seconds. There were no additional live games for this feature. The three existing games took 27.82, 21.70, 24.91 seconds inside the Editor on this run. No claim of a speedup from this workload.
+
+### Packaged graphical results
+
+Codex ran [both visible games](evidence/2026-12-30-p2select496-visible.json) on Windows x64 on 2026-12-30 UTC from the same fixed `current` installation at the `c3f315b9` documentation checkpoint. Both used the tested `c020784d` executable and Core 49.6.0. All 140 captures are private. After one creation (201) and start (200) each, Managed recorded six and Attach seven accepted player commands (200). Both stopped before A’s first placement. Exits were normal and configuration remained unchanged. The ten-minute limit applied separately to each window. No owner retest is needed.
+
+- **P2-SELECT496-V1** Managed passed. A chose Fixed and completed without reserves. B chose Tactical, reviewed and placed five Scouts. After refresh and handoff A saw all three units and chose the vehicle. Both viewers saw Vehicle / 1 model, five placed and nine unplaced, with no placement controls. The privacy curtain hid the prior view on each switch. The managed host stopped cleanly.
+- **P2-SELECT496-V2** Attach passed. A chose Tactical, B chose Fixed and A declared Strategic Reserves then Deep Strike. After B placed and refreshed the Scouts, A saw only the Scout option. Both viewers saw Scouts / 5 models with the original five tokens and nine unplaced. Refresh and private handoffs preserved the selection. No placement controls appeared. The separate host stayed healthy after the client exited and stopped normally.
 
 ### Next scope after P2-SELECT496
 

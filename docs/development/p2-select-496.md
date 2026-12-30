@@ -223,7 +223,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Do not confirm an uncertain placement again. Neither graphical game calls for a deliberately invalid placement.
 
-- [ ] **P2-SELECT496-V1** Create once. As A choose a Fixed pair. Hand off and choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Hand off to B, select the only unit and enter the [Scout positions](#scout-positions). Review and confirm all five once. Perform the board checks above. A should see Deep Strike, Scouts and the vehicle. Select the strategic-reserve-unit on the deploy list. Verify Vehicle / 1 model on both views. Close with Alt+F4 and verify owned shutdown.
+- [x] **P2-SELECT496-V1** Create once. As A choose a Fixed pair. Hand off and choose Tactical as B. Hand back to A and choose Complete without reserving either unit. Hand off to B, select the only unit and enter the [Scout positions](#scout-positions). Review and confirm all five once. Perform the board checks above. A should see Deep Strike, Scouts and the vehicle. Select the strategic-reserve-unit on the deploy list. Verify Vehicle / 1 model on both views. Close with Alt+F4 and verify owned shutdown.
 
 ## Attached game
 
@@ -234,4 +234,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-SELECT496-V2** Create once. Choose Tactical as A and a Fixed pair as B. Return to A, choose Strategic Reserves then Deep Strike. Hand off to B, select the Scouts and enter the [Scout positions](#scout-positions). Review and confirm all five once. Perform the board checks above. A should see just the Scouts. Select that unit and verify Scouts / 5 models on both views. Close with Alt+F4. Press Enter in the server shell, check Attach health and verify owned shutdown.
+- [x] **P2-SELECT496-V2** Create once. Choose Tactical as A and a Fixed pair as B. Return to A, choose Strategic Reserves then Deep Strike. Hand off to B, select the Scouts and enter the [Scout positions](#scout-positions). Review and confirm all five once. Perform the board checks above. A should see just the Scouts. Select that unit and verify Scouts / 5 models on both views. Close with Alt+F4. Press Enter in the server shell, check Attach health and verify owned shutdown.

@@ -4,6 +4,8 @@
 
 **P10-JSON** in [PR #284](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/284) improves [internal JSON writing](../development/bound-json-performance.md). [3,233 checks](evidence/2026-12-29-jsoncost-native.json) and [two packaged graphical runs](evidence/2026-12-29-jsoncost-visible.json) passed.
 
+**P2-SELECT496** in [PR #288](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/288) covers [Select A’s first deployment unit on Core 49.6.0](../development/p2-select-496.md). [3,229 automated checks](evidence/2026-12-30-p2select496-native.json), five Slate controls and [two graphical checks](evidence/2026-12-30-p2select496-visible.json) passed. The next step is A’s first placement.
+
 **P2-PLACE496** in [PR #287](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/287) covers [Place B’s five Scouts on Core 49.6.0](../development/p2-place-496.md). [3,229 automated checks](evidence/2026-12-29-p2place496-native.json), five Slate controls and [two graphical checks](evidence/2026-12-29-p2place496-visible.json) passed. The next step is A’s first selection.
 
 **P2-DEP496** in [PR #286](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/286) covers [Select B’s first deployment unit on Core 49.6.0](../development/p2-deploy-select-496.md). [3,229 automated checks](evidence/2026-12-29-p2deployselect496-native.json), five Slate controls and [two graphical checks](evidence/2026-12-29-p2deployselect496-visible.json) passed. The next step is B’s first placement.
