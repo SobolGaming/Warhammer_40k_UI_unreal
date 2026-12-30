@@ -809,7 +809,9 @@ public:
                         case ELiveCoreDecisionPresentation::OpeningFirstUnitPlaced:
                             return FText::FromString(TEXT("Inspect the five deployed Scouts. Player A's selection is pending."));
                         case ELiveCoreDecisionPresentation::OpeningAlphaPlacementPending:
-                            return FText::FromString(TEXT("Player A selected a unit. Placement is read-only."));
+                            return FText::FromString(TEXT("Hand off to Player A for placement."));
+                        case ELiveCoreDecisionPresentation::OpeningAlphaPlaced:
+                            return FText::FromString(TEXT("Player A deployed a unit. Inspect the board."));
                         case ELiveCoreDecisionPresentation::OpeningPlacementPending:
                             return FText::FromString(TEXT("Hand off to Player B to place the five Scouts."));
                         case ELiveCoreDecisionPresentation::BattleFormationsComplete:

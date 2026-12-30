@@ -1107,7 +1107,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningCommandComplete,
     OpeningPlacementPending,
     OpeningFirstUnitPlaced,
-    OpeningAlphaPlacementPending
+    OpeningAlphaPlacementPending,
+    OpeningAlphaPlaced
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.

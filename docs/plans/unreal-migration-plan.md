@@ -1,12 +1,58 @@
 # Unreal client migration and development plan
 
-**Revision 979, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 987, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-ALPHA496 — Place Player A’s first deployment unit on Core 49.6.0
+
+[PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) on `codex/p2-alpha-496` follows [P2-SELECT496 / PR #288](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/288) at `c57933a55730c3a4427f69aa1366ccd5bdff70b3`. Use the standard game on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay intact. Stop after A’s first placement, before answering the next request.
+
+### Implementation
+
+- [x] After B deploys five Scouts and A selects a unit, let only A edit, review and confirm its placement. Match the ordered members and poses for one vehicle, three Deep Strike models or five Scouts. Leave legality to Core.
+- [x] Bind the draft to the current viewer, request, board and revision. Reject stale controls and repeated submissions. Preserve the original command through uncertainty. For a bare HTTP 422 ([Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588)), require explicit reconciliation, the same refusal and a verified unchanged offer before correction.
+- [x] Verify A’s reviewed poses on both boards across refresh, reopen and handoff. Preserve B’s five Scouts, revealed choices and reserves. Check A’s next request without offering controls. Expect `select_deployment_unit` with one or two units left, otherwise `select_redeploy_unit`.
+
+### Verification
+
+**Full slot 17.** Run all seven because this change affects the shared placement editor, viewer identity checks and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/c57933a55730c3a4427f69aa1366ccd5bdff70b3/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 20.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+All four checks block PR #289. Codex runs the [Windows x64 procedure](../development/p2-alpha-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned loopback host. Record tester, UTC, source, Core, package, actual executable path and hash, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No owner review or retest is required. Linux remains unverified.
+
+- [x] **P2-ALPHA496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all three unit sizes, ordered poses, stale controls, invalid placement recovery and both viewers’ boards.
+- [x] **P2-ALPHA496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-ALPHA496-V1** Follow the [Managed game](../development/p2-alpha-496.md#managed-game). Complete without reserves and place B’s Scouts. Have A select, review and place the vehicle. Check both views for six placed, eight unplaced, two units left and no next action. Verify shutdown.
+- [x] **P2-ALPHA496-V2** Follow the [attached game](../development/p2-alpha-496.md#attached-game). Reserve both units and place B’s Scouts. Have A select, review and place five Scouts. Check both views for ten placed, four unplaced and redeployment next with no action enabled. Verify separate host health and shutdown.
+
+### Candidate history
+
+On `3099e3b6` the Editor build, six focused checks, three 49.6.0 games, delayed observer and both transport checks passed. The requirements audit passed. Code review identified an inconsistent geometry check. Reopening directly at the vehicle editor could accept a rectangular support that both selection and the placed board would reject. Require the same centered circle throughout standard 49.6.0 deployment. Exercise fresh opens with both valid and altered geometry in the existing reserve test. Repeat validation on the repaired source.
+
+### Automated results
+
+Codex verified [3,229 automated checks](evidence/2026-12-30-p2alpha496-native.json) and five additional Slate cases on Windows x64 with UE 5.8.3 on 2026-12-30 UTC. Independent code and requirements reviews passed on `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. The unrendered checks and source reviews do not establish graphical acceptance.
+
+- The Editor build, six focused checks, 568 Unit and Camera cases, 2,024 histories, 605 launcher and related controls, all seven 49.5.0 games, three 49.6.0 games, delayed observer, both transport checks and 19 packaged cases passed. The six focused cases are included in the 568. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games each recorded creation (201) and start (200), followed by eight, seven and eight accepted player commands (200), respectively. In the first two games an out-of-zone pose received a bare 422 and the identical explicit replay returned the same 422. Only the corrected new command succeeded. Both players saw the vehicle, three Deep Strike models or five Scouts placed, with one, two or zero eligible units left. No next choice was submitted. All owned hosts stopped cleanly. The separately started Attach server remained healthy until stopped by its owner.
+- Each of the six packaged runs used the verified physical 50-file installation at `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe`, SHA-256 `c4554bd233f2a7151ec906bc874e632993422dc8dbc76ed8c790ac82899e5ec5`. See the [rebuild and launch guide](../development/p2-alpha-496.md#verified-windows-copy). Restage this exact build before testing if another PR occupies the slot.
+- One run on this workstation took 724.1 seconds for Unit and Camera including Editor startup. The slowest test was DraughtCommand at 238.08 seconds. ReserveRoutes496 took 3.32 seconds. The three existing 49.6.0 tests took 32.22, 31.03, 30.36 seconds respectively inside the Editor. All live games including host preparation and shutdown took 54.8 minutes. The package build took 195.3 seconds and packaged checks took 395.6 seconds. The Python histories overlapped Unit and Camera. The gameplay run overlapped a separate worktree build and offline tests. Wall time includes an app pause. The interrupted attempts are excluded.
+
+### Graphical results
+
+**[Attach passed](evidence/2026-12-30-p2alpha496-attach.json)** on Windows x64 on 2026-12-30 UTC. Codex ran the verified build above from `current` for 375.3 seconds. Core returned HTTP 201 for creation and 200 for start and all 8 player commands. A chose Tactical and B chose Assassination and Bring It Down. A reserved the vehicle and Deep Strike. B deployed five Scouts. Only A could select the remaining Scouts. The five preview markers matched the reviewed positions. After confirmation, refresh and handoff, both players saw ten placed and four unplaced, B’s original positions intact and A’s redeployment next without controls. The client and launcher exited normally. The separate Core host remained healthy after exit and stopped cleanly under its owner. The evidence links 14 private captures by hash.
+
+**[Managed passed](evidence/2026-12-30-p2alpha496-managed.json)** on Windows x64 on 2026-12-30 UTC. Codex ran the same verified build from `current` for 292.4 seconds. Core returned HTTP 201 for creation and 200 for start and all 7 player commands. A chose Assassination and Bring It Down as a Fixed pair. B chose Tactical. A took no reserves. After B deployed five Scouts, only A could select one of three units. A reviewed the single vehicle marker and confirmed it once. Both boards retained all five Scouts and the vehicle after refresh and handoff, with six placed, eight unplaced and two units left for A. Neither player could take the next action. The launcher, game and owned Core host shut down normally. The evidence links 15 private captures by hash. The incomplete first attempt stopped before B’s Tactical selection and is excluded. The owner confirmed the Managed choices before this fresh game. Linux remains unverified.
+
+### Next scope after P2-ALPHA496
+
+Let A select and place the remaining deployment units. Handle redeployment separately.
 
 ## P2-SELECT496 — Select A’s first deployment unit on Core 49.6.0
 
