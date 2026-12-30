@@ -3222,7 +3222,8 @@ bool FLiveCoreOpeningMetadata496Test::RunTest(const FString&)
     BadOpen(TEXT("B refuses missing overlays"), Active.Replace(TEXT("rules_overlay_ids"), TEXT("missing")));
     BadOpen(TEXT("B refuses a battle"), Active.Replace(TEXT("\"setup\""), TEXT("\"battle\"")));
     BadOpen(TEXT("B cannot own a private reserve request"), Active.Replace(TEXT("select_secondary_missions"), TEXT("select_reserve_declaration")));
-    BadOpen(TEXT("B refuses redeployment"), Active.Replace(TEXT("select_secondary_missions"), TEXT("select_redeploy_unit")));
+    BadOpen(TEXT("B cannot own the first pre-battle action"),
+        Active.Replace(TEXT("select_secondary_missions"), TEXT("select_prebattle_action")));
     for (bool bPlacement : {false, true})
     {
         TSharedPtr<FJsonObject> Row;
