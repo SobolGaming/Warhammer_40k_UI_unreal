@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 981, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 982, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -29,6 +29,10 @@ All four checks block this PR. Codex runs the [Windows x64 procedure](../develop
 - [ ] **P2-DEPLOY496-B** Build the matching Development game. Verify the physical installation in [current](#windows-playtest-slot) before each packaged check. Run Resources, Managed and Attach 49.6.0, Managed 49.5.0 and both explicit and default 49.4.0.
 - [ ] **P2-DEPLOY496-V1** In the [Managed game](../development/p2-deploy-496.md#managed-game) take no reserves. Deploy B’s Scouts, then A’s vehicle, Deep Strike and Scouts. Check 6, 9 and 14 placed, all poses retained on both boards, redeployment read-only and owned shutdown.
 - [ ] **P2-DEPLOY496-V2** In the [attached game](../development/p2-deploy-496.md#attached-game) reserve the vehicle. Deploy B’s Scouts, then A’s Scouts and Deep Strike. Check 10 then 13 placed, one reserved, both boards, no redeployment action and separate host health and shutdown.
+
+### Candidate history
+
+On `56cdf142` both reviewers identified missing coverage for an invalid placement after A’s first unit. The code review passed and the requirements review requested changes. In the no-reserves synthetic route, submit an out-of-zone Deep Strike model after A has deployed Scouts. Verify the locked draft, explicit reconciliation with the same command, repeated 422, unchanged earlier poses, restored rows and a corrected submission with a new command. Keep the three live games and their expected HTTP counts unchanged. Repeat both reviews on the repair.
 
 ### Next scope after P2-DEPLOY496
 

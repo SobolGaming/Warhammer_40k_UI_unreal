@@ -2877,6 +2877,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 { return false; }
                 Editor.OnSessionChanged(State);
             }
+            else if (Pick == Unit::AlphaDeep)
+            {
+                // Reconcile a later placement with A's Scouts already on the board.
+                // The replay restores this draft only, and Place checks a new command.
+                if (!RejectOutside(Editing, Delivery(Control, Editing), Editor, Fields)) { return false; }
+            }
             Choosing.Board.Units[Choosing.Board.Num()] = AlphaUnit496(Pick);
             Watching.Board = Choosing.Board;
             const int32 Delta = Choosing.Redeploy() ? 7 : 4;
