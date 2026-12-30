@@ -24364,9 +24364,38 @@ FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
 }
 FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
 void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfBound(); }
+void FLiveCoreSession::RememberInterruptedSetup()
+{
+    // Only an established game can anchor a newer public turn. No board, control,
+    // credential or private projection is published from an incomplete read.
+    if (!PendingSetup || SetupViews.IsEmpty() ||
+        PendingSetup->AfterDeployment < EAfterDeployment496::PrebattleA) { return; }
+    // HandleExistingReply already checked game, viewer, missions, turn order,
+    // revision and retired checkpoints. Discard conflicting identifiers too.
+    for (const auto& Retired : AcceptedSetupRequests)
+    {
+        if (Retired.Value.Contains(PendingSetup->Request)) { return; }
+    }
+    for (const auto& Known : SetupViews)
+    {
+        if (!LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Known.Value) ||
+            (Exact(Known.Key, ExpectedViewerPlayerId) &&
+                (PendingSetup->Revision <= Known.Value->Revision ||
+                 PendingSetup->AfterDeployment <= Known.Value->AfterDeployment))) { return; }
+    }
+    if (InterruptedSetup)
+    {
+        if (InterruptedSetup->Revision == PendingSetup->Revision) { return; }
+        // Each retry has already been checked against the last interrupted read.
+        PreviousSetupCheckpoints.AddUnique({InterruptedSetup->Cursor, InterruptedSetup->Hash});
+        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(InterruptedSetup->Request);
+    }
+    InterruptedSetup = PendingSetup;
+}
 void FLiveCoreSession::Fail(const FString& Message)
 {
     PendingFinalResult.Reset(); PendingFinalView.Reset();
+    RememberInterruptedSetup();
     PendingSetup.Reset();
     PendingAttached.Reset();
     // A failed handoff read must not publish even partially validated next-viewer
@@ -24533,7 +24562,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
+    PendingSetup.Reset(); InterruptedSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -24647,7 +24676,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
         AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
         VerifiedOpeningChoices.Reset();
-        PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
+        PendingSetup.Reset(); InterruptedSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -24738,7 +24767,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496))
         { Fail(TEXT("Setup metadata reused an earlier checkpoint.")); return; }
-        // A failed first open or handoff must not pin unpaired metadata.
+        if (InterruptedSetup && (!Exact(InterruptedSetup->Viewer, ExpectedViewerPlayerId) ||
+            !LiveCoreProtocol::Setup496::Follows(*Metadata.Setup496, *InterruptedSetup)))
+        { Fail(TEXT("The retry conflicts with the last verified setup turn.")); return; }
         PendingSetup = MoveTemp(Metadata.Setup496);
         State.Status = TEXT("Checking this player's current setup with Core…");
         State.LastHttpStatus = 0;
@@ -25159,7 +25190,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
+    PendingSetup.Reset(); InterruptedSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -28959,6 +28990,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     {
         const auto& Fresh = Candidate.Setup496;
         bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh) &&
+            (!InterruptedSetup || LiveCoreProtocol::Setup496::Follows(*Fresh, *InterruptedSetup)) &&
             (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
@@ -29229,7 +29261,7 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         VerifiedGameId = Candidate.Setup496->Game;
         // Another client can answer before refresh or between metadata and projection.
         // Retire superseded aliases only after the complete read has been verified.
-        for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup})
+        for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup, InterruptedSetup})
         {
             if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
             { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
@@ -29245,7 +29277,7 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
             }
         }
         SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
-        PendingSetup.Reset();
+        PendingSetup.Reset(); InterruptedSetup.Reset();
     }
     if (PendingAttached)
     {
@@ -29518,6 +29550,6 @@ void FLiveCoreSession::Shutdown()
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
+    PendingSetup.Reset(); InterruptedSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

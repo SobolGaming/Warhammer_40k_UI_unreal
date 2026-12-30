@@ -3498,6 +3498,52 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const auto Middle = Delivery(Control, WaitA);
     const auto Latest = Delivery(Control, BattleA);
     const auto Boundary = Setup(Control, BattleA);
+    // Only metadata arrives before the connection drops. Neither a refresh
+    // nor a curtain retry may re-enable the superseded completion.
+    for (bool bSwitch : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, ReadyA.Viewer());
+        if (!TestTrue(TEXT("Start an established game before interrupting the second read"),
+            Access::Respond(Client.Get(), 200, Delivery(Control, ReadyA)) &&
+            Access::Respond(Client.Get(), 200, Opening) && AtPlaced(State, ReadyA))) { return false; }
+        const auto OldButton = State.OpeningButtonOffer();
+        auto BattleB = ReadyB;
+        BattleB.Next = Pass::Battle;
+        BattleB.Revision += 11;
+        const auto& OldTurn = bSwitch ? ReadyB : ReadyA;
+        const auto& LaterTurn = bSwitch ? BattleB : WaitA;
+        const auto Retry = [&]()
+        {
+            if (bSwitch) { Client->ContinuePlayerHandoff(); }
+            else { Client->Refresh(); }
+        };
+        if (bSwitch && !Client->BeginPlayerHandoff()) { return false; }
+        Retry();
+        const auto Header = Delivery(Control, LaterTurn);
+        if (!TestTrue(TEXT("The missing projection cannot authorize a completion"),
+            Access::Respond(Client.Get(), 200, Header) && State.bBusy && NoActions(State) &&
+            Access::Respond(Client.Get(), 503, {}) && !State.Error.IsEmpty() && NoActions(State) &&
+            (bSwitch ? DisplayClearedForHandoff(State) : Client->CanRefresh()))) { return false; }
+        Retry();
+        if (!TestTrue(TEXT("A stale retry cannot even request a projection for the retired offer"),
+            Access::Respond(Client.Get(), 200, Delivery(Control, OldTurn)) &&
+            !State.bBusy && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+        Retry();
+        if (!TestTrue(TEXT("The newer checkpoint cannot be replaced at the same revision"),
+            Access::Respond(Client.Get(), 200, Header.Replace(*LaterTurn.Digest(), *FString::ChrN(64, TEXT('b')))) &&
+            !State.bBusy && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+        Client->SubmitOption(PrebattleId, OldButton);
+        Retry();
+        if (!TestTrue(TEXT("A matching retry restores the later board without a command"),
+            Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, Setup(Control, LaterTurn)) &&
+            State.Error.IsEmpty() && AtPlaced(State, LaterTurn) && State.AcceptedActionCount == 0 &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
+    }
     for (bool bLost : {false, true})
     {
         TArray<FOpenRequestAttempt> Attempts;

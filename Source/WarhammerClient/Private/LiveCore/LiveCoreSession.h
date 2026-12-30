@@ -1887,6 +1887,9 @@ private:
     TArray<TPair<FString, FString>> PreviousSetupCheckpoints;
     bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
+    // A retry may not restore a turn that Core has already reported as over.
+    TSharedPtr<const FLiveCoreSetup496> InterruptedSetup;
+    void RememberInterruptedSetup();
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
     // A handoff keeps the verified checkpoint and the size of any selection
