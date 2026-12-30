@@ -744,7 +744,7 @@ static void Declaration(const FControl& Control, const TCHAR* Request, ESetupVie
 // spell the same rectangular zones in the two contract coordinate forms.
 // Keep A's reserve outcome in Step through all deployment selections.
 enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep, AlphaVehicle };
-enum class EAfterPlacement496 { RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn };
+enum class EAfterPlacement496 { RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, Drawn, DeclinedOrders };
 
 static bool AlphaPlacement496(EFirstUnit496 Unit)
 {
@@ -769,7 +769,7 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
     const bool bRemaining = Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep;
     const bool bAction = Step == ESetupView::ScoutAction;
     const bool bSecond = Step == ESetupView::RemainingUnits;
-    const bool bBattle496 = Next == EAfterPlacement496::Battle || Next == EAfterPlacement496::Drawn;
+    const bool bBattle496 = Next >= EAfterPlacement496::Battle;
     const bool bBattle = Step == ESetupView::Battle || bAction || bSecond || bBattle496;
     const bool bDraw = bBattle && !bFixedA;
     const bool bPassB = Step == ESetupView::RedeployB || Step == ESetupView::PrebattleB ||
@@ -1201,6 +1201,7 @@ enum class EDrawStop { When, Discard, Beacon, Guard, Target, Orders };
 enum class EDrawOwner { A, B };
 static bool DrawMasked(EDrawStop Stop, bool bViewerB, EDrawOwner Owner);
 static const TCHAR* FollowType(EDrawStop Stop, bool bViewerB, EDrawOwner Owner = EDrawOwner::B);
+static FString DrawJson(const TSharedPtr<FJsonObject>& Object);
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
     EDrawOwner Owner = EDrawOwner::B, bool bStandardObjectives = false,
     const Profile496Tests::FSetupSnapshot* Snapshot = nullptr, bool bWrongObjectives = false);
@@ -1234,7 +1235,8 @@ struct FSetupSnapshot
     EDrawStop Follow = EDrawStop::When;
     bool Deployed() const { return Board.Complete(Step); }
     bool Prebattle() const { return Next == EAfterPlacement496::PrebattleA || Next == EAfterPlacement496::PrebattleB; }
-    bool Drawn() const { return Next == EAfterPlacement496::Drawn; }
+    bool Drawn() const { return Next == EAfterPlacement496::Drawn || DeclinedOrders(); }
+    bool DeclinedOrders() const { return Next == EAfterPlacement496::DeclinedOrders; }
     bool Battle() const { return Next == EAfterPlacement496::Battle || Drawn(); }
     FSetupSnapshot FixedA() const
     {
@@ -1265,6 +1267,11 @@ struct FSetupSnapshot
     {
         if (!Placed()) { return bB ? PlaceRequest : DeployRequest; }
         // Each viewer has distinct aliases, including on the first public decision after a draw.
+        if (DeclinedOrders())
+        {
+            return bB ? TEXT("view-request-2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c") :
+                TEXT("view-request-1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c");
+        }
         if (Drawn())
         {
             return bB ? TEXT("view-request-2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b") :
@@ -1396,7 +1403,8 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     {
         Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
         if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
-        Status->SetStringField(TEXT("decision_type"), View.Drawn() ? FollowType(View.Follow, View.bB, EDrawOwner::A) :
+        Status->SetStringField(TEXT("decision_type"), View.DeclinedOrders() ? TEXT("replace_tactical_secondary_mission") :
+            View.Drawn() ? FollowType(View.Follow, View.bB, EDrawOwner::A) :
             View.Battle() ?
             (View.bFixedA ? TEXT("select_movement_unit") : TEXT("draw_tactical_secondary_missions")) :
             View.Prebattle() ? TEXT("select_prebattle_action") :
@@ -2089,6 +2097,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         return NoActions(State) && State.DecisionPresentation == Presentation::OpeningPlacementPending &&
             Prompt && FString(Prompt->Title) == TEXT("Unit selected for deployment");
     };
+    constexpr const TCHAR* OrdersDecline = TEXT("decline_stratagem_window");
+    constexpr const TCHAR* PaidOrders = TEXT("use-stratagem:new-orders:target:cleanse");
+    constexpr const TCHAR* ReplaceDecline = TEXT("decline_tactical_secondary_replacement");
     const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View)
     {
         const auto Prompt = State.SetupPrompt(true, true);
@@ -2128,14 +2139,17 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (View.Deployed())
         {
             const bool bDraw = View.Battle() && !View.Drawn() && !View.bFixedA && !View.bB;
-            if (State.MissionSummary != View.RevealedMissions() || State.BattleTurn.IsValid() != bDraw ||
+            const bool bOrders = View.Next == Pass::Drawn && View.Follow == EDrawStop::Orders;
+            const bool bCanDecline = bOrders && !View.bB;
+            if (State.MissionSummary != View.RevealedMissions() || State.BattleTurn.IsValid() != (bDraw || bCanDecline) ||
                 (!View.Drawn() && (!State.TacticalCards.IsEmpty() || !State.OpeningTacticalOwner.IsEmpty()))) { return false; }
             if (View.Battle())
             {
                 if (!State.PublicPoints || State.PublicPoints->ViewerPlayerId != View.Viewer() ||
                     State.PublicPoints->Revision != View.Revision || State.PublicPoints->CommandA != 1 ||
                     State.PublicPoints->CommandB != 1 || State.PublicPoints->VictoryA || State.PublicPoints->VictoryB ||
-                    State.MovementOrder || State.NewOrders || State.MissionReplacement || State.OpeningKeepOffer ||
+                    State.MovementOrder || State.NewOrders || State.MissionReplacement ||
+                    State.OpeningKeepOffer.IsValid() != bCanDecline ||
                     State.FixedMovementOffer || State.FixedShootingOffer || State.PrebattleOffer || State.RedeployOffer ||
                     State.ScoutUnitOffer || State.ReserveOffer || State.SecondaryOffer) { return false; }
                 if (bDraw)
@@ -2149,7 +2163,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         Draw->RequestId == State.RequestId && Draw->Revision == View.Revision &&
                         Draw->ProjectionVersion == State.ProjectionVersion && FString(Prompt->Title) == TEXT("Tactical missions");
                 }
-                if (!NoActions(State) || State.OpeningButtonOffer()) { return false; }
+                if (!bCanDecline && (!NoActions(State) || State.OpeningButtonOffer())) { return false; }
                 const FString Message = FString(Prompt->Title) + TEXT(" ") + Prompt->Detail;
                 if (View.Drawn())
                 {
@@ -2159,10 +2173,24 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         View.Follow == EDrawStop::Target ? TEXT("A Tempting Target") :
                         View.Follow == EDrawStop::Discard ? TEXT("A Grievous Blow") : TEXT("Behind Enemy Lines");
                     const TCHAR* Second = View.Follow == EDrawStop::Discard ? TEXT("A Tempting Target") : TEXT("No Prisoners");
-                    return State.OpeningTacticalOwner == TEXT("player-a") && State.TacticalCards.Num() == 2 &&
-                        State.TacticalCards[0] == First && State.TacticalCards[1] == Second &&
-                        State.OpeningTacticalSummary() == FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), First, Second) &&
-                        Message.Contains(TEXT("Tactical cards drawn"));
+                    if (State.OpeningTacticalOwner != TEXT("player-a") || State.TacticalCards.Num() != 2 ||
+                        State.TacticalCards[0] != First || State.TacticalCards[1] != Second ||
+                        State.OpeningTacticalSummary() != FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), First, Second))
+                    { return false; }
+                    if (View.DeclinedOrders())
+                    {
+                        return State.DecisionPresentation == Presentation::PrebattleComplete &&
+                            FString(Prompt->Title) == TEXT("Tactical replacement");
+                    }
+                    if (!bOrders) { return Message.Contains(TEXT("Tactical cards drawn")); }
+                    if (FString(Prompt->Title) != TEXT("New Orders")) { return false; }
+                    if (View.bB) { return State.DecisionPresentation == Presentation::OpeningNewOrders; }
+                    return State.DecisionPresentation == Presentation::FiniteOptions &&
+                        State.OpeningButtonOffer() == State.OpeningKeepOffer && !State.OpeningDrawOffer && !State.TacticalDraw &&
+                        State.RequestId == View.Alias() && State.RequestType == TEXT("use_stratagem") &&
+                        State.Options.Num() == 1 && State.HasAvailableOption(OrdersDecline) &&
+                        State.FiniteOptionLabel(0) == TEXT("Decline New Orders (free)") &&
+                        !State.HasAvailableOption(PaidOrders) && !State.HasAvailableOption(ReplaceDecline);
                 }
                 return View.bFixedA ? State.DecisionPresentation == Presentation::PrebattleComplete &&
                     FString(Prompt->Title) == TEXT("Pre-battle actions complete") &&
@@ -3740,15 +3768,18 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Label + TEXT(" / read the accepted checkpoint again"),
                 Access::Respond(Client.Get(), 200, Header) && Cleared())) { return false; }
         }
-        if (!TestTrue(Label + TEXT(" / stop before answering the next request"),
+        if (!TestTrue(Label + TEXT(" / only a direct New Orders window has a follow-up control"),
             Access::Respond(Client.Get(), 200, Hand) && State.Error.IsEmpty() && AtPlaced(State, After) &&
             State.AcceptedActionCount == 1 && State.bLastCommandAccepted)) { return false; }
+        const auto BeforeRefresh = State.OpeningButtonOffer();
         Draw();
         Client->SubmitOption(TEXT("keep:behind-enemy-lines"));
+        Client->SubmitOption(OrdersDecline, Button);
         Client->Refresh();
         if (!TestTrue(Label + TEXT(" / refresh preserves the hand and the curtain clears it"),
             Cleared() && Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, Hand) &&
-            AtPlaced(State, After) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared()))
+            AtPlaced(State, After) && (!BeforeRefresh || State.OpeningButtonOffer() != BeforeRefresh) &&
+            Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared()))
         { return false; }
         if (Follow == EDrawStop::Orders || Follow == EDrawStop::When)
         {
@@ -3773,10 +3804,136 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             AtPlaced(State, Peer) && State.Error.IsEmpty() && !State.bLastCommandHasOutcome &&
             State.AcceptedActionCount == 0 && Access::UsesPlayerBCredential(Client.Get()))) { return false; }
         Draw();
-        Client->SubmitOption(TEXT("decline_stratagem_window"));
+        Client->SubmitOption(OrdersDecline);
+        Client->SubmitOption(OrdersDecline, BeforeRefresh);
         if (!TestTrue(Label + TEXT(" / neither player sent a second decision"),
             AtPlaced(State, Peer) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
         { return false; }
+        if (Follow != EDrawStop::Orders) { continue; }
+
+        // Reuse the successful draw and both reads. A handoff invalidates the
+        // original button even when the private request ID has not changed.
+        const auto ReceiveHand = [&](const FSetupSnapshot& View, const FString& Metadata, const FString& Body)
+        {
+            Client->ContinuePlayerHandoff();
+            return Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Body) &&
+                State.Error.IsEmpty() && AtPlaced(State, View) && !State.bLastCommandHasOutcome &&
+                State.AcceptedActionCount == 0 &&
+                (View.bB ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get()));
+        };
+        if (!TestTrue(TEXT("A alone regains the free decline on returning from B"),
+            Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared() &&
+            ReceiveHand(After, Header, Hand) && State.OpeningButtonOffer() != BeforeRefresh)) { return false; }
+        Attempts.Reset();
+        const auto Current = State.OpeningButtonOffer();
+        const auto Decline = [&]() { Client->SubmitOption(OrdersDecline, Current); };
+        Client->SubmitOption(OrdersDecline, BeforeRefresh);
+        Client->SubmitOption(OrdersDecline);
+        for (const TCHAR* Id : {PaidOrders, TEXT("use-stratagem:new-orders:target:no-prisoners"), ReplaceDecline, TEXT("draw")})
+        { Client->SubmitOption(Id, Current); }
+        auto& Edited = Access::MutableState(Client.Get());
+        const auto Saved = State;
+        Edited.ViewerPlayerId = Peer.Viewer();
+        Decline();
+        Edited = Saved;
+        Edited.TacticalCards[1] = TEXT("Outflank");
+        Decline();
+        Edited = Saved;
+        Edited.RequestId = Before.Alias();
+        Decline();
+        Edited = Saved;
+        if (!TestTrue(TEXT("Stale, unbound, paid, other player, changed hand and wrong request choices cannot submit"),
+            Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty() && AtPlaced(State, After))) { return false; }
+        Decline();
+        Decline();
+        const auto Sent = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Free;
+        if (!TestTrue(TEXT("Exactly one free decline binds A's issued request and revision"),
+            Attempts.Num() == 1 && Attempts[0].bMutation && Attempts[0].Verb == TEXT("POST") && !Attempts[0].bAdministrator &&
+            Access::UsesPlayerACredential(Client.Get()) && State.bBusy && Cleared() &&
+            Wire::ReadCommandEnvelope(Sent, Free, Error, Wire::EWireProfile::Contract49) &&
+            Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Free.CommandId, After.Revision,
+                After.Alias(), OrdersDecline), ESearchCase::CaseSensitive))) { return false; }
+
+        auto EndA = After;
+        EndA.Next = Pass::DeclinedOrders;
+        EndA.Revision += 5;
+        auto EndB = EndA;
+        EndB.bB = true;
+        EndB.Revision = Peer.Revision + 3;
+        const auto FinalHeader = Delivery(Control, EndA);
+        const auto Accepted = Delivery(Control, EndA, EReply::Accepted, Free.CommandId, After.Cursor());
+        const auto FinalHand = DrawView(*this, Control, Follow, false, EDrawOwner::A, true, &EndA);
+        // In B's view the private shuffle alias may move while the public draw stays bound.
+        const auto Remap = [](const FString& Body, TCHAR From, TCHAR To)
+        {
+            const auto Source = [](TCHAR Digit) { return TEXT("view-result-") + FString::ChrN(64, Digit); };
+            return Body.Replace(*Source(From), *Source(To), ESearchCase::CaseSensitive);
+        };
+        const auto WaitingHand = Remap(DrawView(*this, Control, Follow, true, EDrawOwner::A, true, &EndB), TEXT('5'), TEXT('8'));
+        TSharedPtr<FJsonObject> WrongActor;
+        if (!Wire::ParseObject(FinalHand, WrongActor, Error)) { return false; }
+        WrongActor->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+            SetStringField(TEXT("actor_id"), Peer.Viewer());
+        if (!TestTrue(TEXT("Only A's complete replacement request is a valid read-only successor"),
+            Opens(EndA, FinalHand, true) && Opens(EndB, WaitingHand, true) && Opens(EndA, DrawJson(WrongActor), false)) ||
+            !Reject(TEXT("replacement has no unknown targets"), EndA, FinalHand, TEXT("replace:cleanse"), TEXT("replace:outflank")) ||
+            !Reject(TEXT("the offer must be unused"), EndB, WaitingHand, TEXT("replacement_used"), TEXT("missing_used")) ||
+            !Reject(TEXT("a free decline still requires two valid paid targets"), After, Hand,
+                TEXT("use-stratagem:new-orders:target:cleanse"), TEXT("use-stratagem:new-orders:target:outflank")))
+        { return false; }
+
+        Attempts.Reset();
+        if (!Access::Respond(Client.Get(), 0, {})) { return false; }
+        Decline();
+        Client->Refresh();
+        if (!TestTrue(TEXT("A lost decline stays locked. Only a distinct replacement checkpoint permits exact replay"),
+            Attempts.IsEmpty() && State.bUnknown && State.bCanReconcile && Cleared() && !Client->CanRefresh() &&
+            !Client->CanBeginPlayerHandoff() && Reconcile(Client.Get(), Attempts, false,
+                FinalHeader.Replace(EndA.Alias(), After.Alias()), false) &&
+            Reconcile(Client.Get(), Attempts, false, FinalHeader, true) &&
+            Access::PendingBody(Client.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+        const auto WrongReceipt = Accepted.Replace(*EndA.Digest(), *FString::ChrN(64, TEXT('1')));
+        if (!TestTrue(TEXT("A different journal hash cannot settle the observed decline"),
+            WrongReceipt != Accepted && Access::Respond(Client.Get(), 200, WrongReceipt) && State.bUnknown && Cleared() &&
+            Reconcile(Client.Get(), Attempts, false, FinalHeader, true) &&
+            Access::PendingBody(Client.Get()).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Accepted replay fetches the replacement projection before showing either card"),
+            Access::Respond(Client.Get(), 200, Accepted) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.AcceptedActionCount == 1 && State.bBusy && Cleared() && Attempts.Num() == 1 &&
+            !Attempts[0].bMutation && Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
+        for (const auto& Fault : {Remap(FinalHand, TEXT('f'), TEXT('9')),
+            FinalHand.Replace(TEXT("no-prisoners"), TEXT("outflank"))})
+        {
+            if (!TestTrue(TEXT("The free decline preserves both the draw source and the public hand"),
+                Fault != FinalHand && Access::Respond(Client.Get(), 200, Fault) && !State.Error.IsEmpty() &&
+                Cleared() && State.bLastCommandAccepted && Client->CanRefresh())) { return false; }
+            Decline();
+            Client->Refresh();
+            if (!TestTrue(TEXT("Read back the verified checkpoint without re-enabling the decline"),
+                Access::Respond(Client.Get(), 200, FinalHeader) && State.bBusy && Cleared())) { return false; }
+        }
+        if (!TestTrue(TEXT("Replacement is read-only for A with the original board, points and titles"),
+            Access::Respond(Client.Get(), 200, FinalHand) && State.Error.IsEmpty() && AtPlaced(State, EndA) &&
+            State.AcceptedActionCount == 1)) { return false; }
+        Decline();
+        Client->SubmitOption(ReplaceDecline);
+        const auto WaitingHeader = Delivery(Control, EndB);
+        if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !Cleared()) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B cannot receive two new card sources after A's free decline"),
+            Access::Respond(Client.Get(), 200, WaitingHeader) &&
+            Access::Respond(Client.Get(), 200, Remap(WaitingHand, TEXT('6'), TEXT('9'))) &&
+            !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
+        if (!TestTrue(TEXT("B can return from the earlier New Orders view with no control or receipt"),
+            ReceiveHand(EndB, WaitingHeader, WaitingHand))) { return false; }
+        Client->SubmitOption(ReplaceDecline, Current);
+        Client->Refresh();
+        if (!TestTrue(TEXT("Refreshing B's replacement view performs reads only"),
+            Cleared() && Access::Respond(Client.Get(), 200, WaitingHeader) && Access::Respond(Client.Get(), 200, WaitingHand) &&
+            State.Error.IsEmpty() && AtPlaced(State, EndB) && !Attempts.ContainsByPredicate([](const auto& Read)
+            { return Read.bMutation || Read.bAdministrator; }))) { return false; }
     }
 
     // A committed refusal changes the lifecycle even if the reply is lost.
@@ -7786,6 +7943,9 @@ static FString DrawBoard(FAutomationTestBase& Test, const FControl& Control, int
     return DrawJson(Root);
 }
 
+static TSharedPtr<FJsonObject> ReplacementRequest(FAutomationTestBase& Test, const FControl& Control,
+    const TCHAR* Player, const TCHAR* Mission);
+
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
     EDrawOwner Owner, bool bStandardObjectives, const Profile496Tests::FSetupSnapshot* Snapshot, bool bWrongObjectives)
 {
@@ -7837,6 +7997,14 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
     }
     View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
     Board->SetStringField(TEXT("request_id"), Alias);
+    if (Snapshot && Snapshot->DeclinedOrders())
+    {
+        const auto Pending = ReplacementRequest(Test, Control, Player, Mission);
+        if (!Pending) { return {}; }
+        Pending->SetStringField(TEXT("request_id"), Alias);
+        View->SetObjectField(TEXT("pending_decision"), Pending);
+        return DrawJson(Root);
+    }
     if (Stop == EDrawStop::Orders)
     {
         TSharedPtr<FJsonObject> Source, Changed;
@@ -8794,6 +8962,22 @@ static void KeepRows(const TSharedPtr<FJsonObject>& Request, const TArray<TShare
     { Row->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("legal_option_ids"), Ids); }
 }
 
+// Both profiles receive the same separate end-of-Command choice after declining New Orders.
+static TSharedPtr<FJsonObject> ReplacementRequest(FAutomationTestBase& Test, const FControl& Control,
+    const TCHAR* Player, const TCHAR* Mission)
+{
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Template, Pending;
+    if (!LiveCoreMissionReplaceTest::Build(Test, Template, Control.Game)) { return {}; }
+    const auto Source = Template->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Body = DrawJson(Source).Replace(TEXT("player-a"), Player).Replace(TEXT("behind-enemy-lines"), TEXT("no-prisoners"))
+        .Replace(TEXT("beacon"), Mission);
+    if (!Wire::ParseObject(Body, Pending, Error)) { return {}; }
+    const auto Rows = Pending->GetArrayField(TEXT("options"));
+    KeepRows(Pending, {Rows[0], Rows[2], Rows[1]}, false);
+    return Pending;
+}
+
 static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDrawOwner Owner, EDrawStop Stop,
     EKeepStep Step, bool bStandardObjectives = false)
 {
@@ -8878,13 +9062,8 @@ static FString KeepView(FAutomationTestBase& Test, const FControl& Control, EDra
     }
     else if (Step == EKeepStep::Replacement)
     {
-        if (!LiveCoreMissionReplaceTest::Build(Test, Template, Control.Game)) { return {}; }
-        const auto Source = Template->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-        const auto Body = DrawJson(Source).Replace(TEXT("player-a"), Player).Replace(TEXT("behind-enemy-lines"), TEXT("no-prisoners"))
-            .Replace(TEXT("beacon"), Mission);
-        if (!Wire::ParseObject(Body, Pending, Error)) { return {}; }
-        const auto Rows = Pending->GetArrayField(TEXT("options"));
-        KeepRows(Pending, {Rows[0], Rows[2], Rows[1]}, false);
+        Pending = ReplacementRequest(Test, Control, Player, Mission);
+        if (!Pending) { return {}; }
     }
     else if (Step == EKeepStep::Movement)
     {

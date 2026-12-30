@@ -136,7 +136,7 @@ struct FLiveCoreOpeningChoices
 };
 
 // Public setup requests after the last ordinary placement, in Core's order.
-enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw };
+enum class EAfterDeployment496 : uint8 { None, RedeployA, RedeployB, PrebattleA, PrebattleB, Battle, AfterDraw, AfterOrders };
 
 // One authenticated viewer's setup checkpoint. A masked request has no alias.
 // Choices are present only when Core disclosed them to this viewer.
@@ -180,6 +180,13 @@ struct FLiveCoreSetup496
     FString DrawDecision;
     TArray<FString> PublicHand;
     bool bSharedSource = false;
+    TMap<FString, FString> DrawSources;
+    bool CanDeclineOrders() const
+    {
+        return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
+            Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            DrawDecision.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive);
+    }
     bool CanDraw() const
     {
         return AfterDeployment == EAfterDeployment496::Battle && bTacticalDraw &&
@@ -18002,7 +18009,7 @@ static bool RevealedDraw(const FObject& View, const FString& Owner, EOpeningFixe
     return State.TacticalCards.Num() == 2 && ReadHand(View, State, Hand);
 }
 
-// Check only the first response on the pinned 49.6 board. B has a single
+// Check the opening hand on the pinned 49.6 board. B has a single
 // five-model Scout unit. Core offers both discard prompts on this roster.
 // The contract orders When Drawn before card targets, then opens New Orders.
 // Never publish the private kind or use this check to construct a choice.
@@ -18058,7 +18065,9 @@ static bool FirstDraw496(const FObject& Request, const FString& Kind, const FDra
     if (Hand.Sources.Contains(TEXT("a-tempting-target"))) { return Exact(Kind, Tempting); }
     if (Hand.Sources.Contains(TEXT("beacon"))) { return Exact(Kind, bViewerB ? HiddenType : Beacon); }
     if (Hand.Sources.Contains(TEXT("burden-of-trust"))) { return Exact(Kind, bViewerB ? HiddenType : Guard); }
-    return Exact(Kind, NewOrders);
+    // A replacement is a separate read after a free decline. It may only
+    // follow a direct New Orders hand, never an unresolved card decision.
+    return Exact(Kind, NewOrders) || Exact(Kind, Replacement);
 }
 
 // Read the public marker order directly from the verified mission. A fresh
@@ -18329,7 +18338,7 @@ static bool DrawFollowup(const FObject& View, const FObject& Request, const FObj
     const bool bKeep = Exact(State.RequestType, WhenDrawn);
     if (bOrders || bReplace)
     {
-        if ((Setup && bReplace) || !CompletedHand(Hand, State) || !CommandInteraction(Request, State, bOrders, bReplace)) { return false; }
+        if (!CompletedHand(Hand, State) || !CommandInteraction(Request, State, bOrders, bReplace)) { return false; }
         if (bOrders)
         {
             if (!Orders::Read(View, Request, Options, Game, State, Actor) || !Exact(State.Options[0].Id, Orders::Decline) ||
@@ -19271,10 +19280,11 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
         OpeningMovement(View, Models, Request, Board, Options, Game, State, Delivery);
 }
 
-// Reuse the Command decision validators but publish only the public hand.
-// A mandatory shuffle can give one card a separate viewer-scoped result alias.
+// Validate both hands using the same Command readers. Retain only an
+// issued free decline in A's view. Never bind a replacement or paid action.
 static bool Drawn496(const FObject& View, const FObject& Request, const FObject& Board,
-    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State, FLiveCoreSetup496& Setup)
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, FLiveCoreState& State, FLiveCoreSetup496& Setup,
+    const TSharedRef<FLiveCoreScoutDelivery>& Delivery)
 {
     TSet<FString> Unused;
     State.OpeningTacticalOwner = TEXT("player-a");
@@ -19286,13 +19296,36 @@ static bool Drawn496(const FObject& View, const FObject& Request, const FObject&
         !FirstDraw496(Request, Setup.DrawDecision, Hand, Exact(Setup.Viewer, TEXT("player-b"))) ||
         !DrawObjectives496(View, Request, Setup.DrawDecision) ||
         !DrawFollowup(View, Request, Board, Options, Game, false, State, Hand, Actor, &Setup)) { return false; }
-    Setup.AfterDeployment = EAfterDeployment496::AfterDraw;
+    Setup.AfterDeployment = Exact(Setup.DrawDecision, Replacement) ?
+        EAfterDeployment496::AfterOrders : EAfterDeployment496::AfterDraw;
     Setup.PublicHand = State.TacticalCards;
     Setup.bSharedSource = SharedSource(Hand.Sources);
+    Setup.DrawSources = Hand.Sources;
+    if (Setup.CanDeclineOrders())
+    {
+        // DrawFollowup has checked the complete stratagem window and
+        // retained the one free choice. Bind it to the authenticated turn.
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+        State.BattleTurn = ReadBattleTurn(View, State, Actor, false, ECoreProfile::Core496, Delivery->FixedPair);
+        if (!State.BattleTurn || State.Options.Num() != 1 || !Exact(State.Options[0].Id, Orders::Decline)) { return false; }
+        Delivery->Actor = Actor;
+        Delivery->Turn = State.BattleTurn;
+        Delivery->FixedMissions = State.MissionSummary;
+        auto Keep = MakeShared<FLiveCoreScoutDelivery::FKeep>();
+        Keep->Titles = State.TacticalCards;
+        Keep->Objectives = State.Objectives;
+        Keep->Sources = Hand.Sources;
+        Delivery->Keep = Keep;
+        auto Offer = BindFinite(State, Game);
+        Offer->Options[0].Scout = Delivery;
+        State.OpeningKeepOffer = Offer;
+        return true;
+    }
     State.Options.Reset();
     State.RequestId.Reset();
     State.RequestType.Reset();
-    State.DecisionPresentation = ELiveCoreDecisionPresentation::PrebattleComplete;
+    State.DecisionPresentation = Exact(Setup.DrawDecision, NewOrders) ?
+        ELiveCoreDecisionPresentation::OpeningNewOrders : ELiveCoreDecisionPresentation::PrebattleComplete;
     return true;
 }
 
@@ -19309,7 +19342,7 @@ static bool BattleOpening496(const FObject& View, const FObject& Models, const F
         !IsString(View, TEXT("current_battle_phase"), Phase) || !OpeningPoints(State) || !UnspentGrants(View, 1) ||
         !ExactStrings(View, TEXT("public_stratagem_use_records"), {})) { return false; }
     if (Setup.bTacticalDraw && !IsString(Request, TEXT("decision_type"), Draw))
-    { return Drawn496(View, Request, Board, Options, Game, State, Setup); }
+    { return Drawn496(View, Request, Board, Options, Game, State, Setup, Delivery); }
     if (!IsString(Request, TEXT("actor_id"), TEXT("player-a")) || !IsString(Payload, TEXT("phase"), Phase) ||
         !IsString(Payload, TEXT("game_id"), *Game) || !MatchesInteger(Payload, TEXT("battle_round"), 1)) { return false; }
     if (Setup.bTacticalDraw)
@@ -20271,7 +20304,9 @@ static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDeliver
     const auto& Kind = State.RequestType;
     const bool bDecline = Exact(Kind, Replacement) || Exact(Kind, NewOrders);
     return Delivery.Keep && DisplayedHandMatches(State, *Delivery.Keep) && !Delivery.bOverwatchDecline &&
-        SupportsDraw(Delivery.FixedPair, Owner) &&
+        (State.Setup496 ? State.Setup496->CanDeclineOrders() && Exact(Kind, NewOrders) &&
+            Exact(Owner, TEXT("player-a")) && Exact(Delivery.Actor, Owner) :
+            SupportsDraw(Delivery.FixedPair, Owner)) &&
         OpeningPoints(State, RoundOnePoints(Owner)) && Turn && Turn == Delivery.Turn && Turn->Round == 1 &&
         Turn->FixedPair == Delivery.FixedPair &&
         Turn->Presentation == State.DecisionPresentation && Exact(Turn->Phase, State.Phase) &&
@@ -21536,8 +21571,10 @@ static bool BattleStatus(const FObject& Status, const FString& Viewer, FLiveCore
         View.AfterDeployment = EAfterDeployment496::Battle;
         return Exact(Actor, TEXT("player-a"));
     }
-    if (!bHidden && !Opening495::AfterDraw(Kind, Viewer, Actor, TEXT("player-a"))) { return false; }
-    View.AfterDeployment = EAfterDeployment496::AfterDraw;
+    const bool bReplacement = Exact(Kind, Opening495::Replacement);
+    if (!bHidden && (bReplacement ? !Exact(Actor, TEXT("player-a")) :
+        !Opening495::AfterDraw(Kind, Viewer, Actor, TEXT("player-a")))) { return false; }
+    View.AfterDeployment = bReplacement ? EAfterDeployment496::AfterOrders : EAfterDeployment496::AfterDraw;
     View.DrawDecision = Kind;
     return true;
 }
@@ -21604,7 +21641,7 @@ static bool Missions(const FObject& View, const FRows& Choices, FLiveCoreSetup49
         if (!Supported(Selected)) { return false; }
         // Drawn496 and ReadHand checked both active rows, aliases and selections.
         // They must occupy the first two slots, ahead of any Fixed cards for B.
-        if (Index == 0 && Out.AfterDeployment == EAfterDeployment496::AfterDraw)
+        if (Index == 0 && Out.AfterDeployment >= EAfterDeployment496::AfterDraw)
         {
             if (!Fixed.IsEmpty() || Cards->Num() < 2) { return false; }
             for (; NextCard < 2; ++NextCard)
@@ -21793,9 +21830,10 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         Current->CanCompleteRedeploy() != State.RedeployOffer.IsValid() ||
         Current->CanCompletePrebattle() != State.PrebattleOffer.IsValid() ||
         Current->CanDraw() != State.OpeningDrawOffer.IsValid() || Current->CanDraw() != State.TacticalDraw.IsSet() ||
+        Current->CanDeclineOrders() != State.OpeningKeepOffer.IsValid() ||
         Current->ConflictsWithMissions(Current->ChoiceA) ||
         (!bChoosing && !bDeclaring && !bActing && !State.RedeployOffer && !State.PrebattleOffer && !State.OpeningDrawOffer &&
-            (!State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty()))) { return false; }
+            !State.OpeningKeepOffer && (!State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty()))) { return false; }
     if (bChoosing && (State.Options.Num() != 4 ||
         State.Options.ContainsByPredicate([](const auto& Row) { return !Supported(Row.Id); }))) { return false; }
     for (const auto& Pair : Models->Values)
@@ -21824,8 +21862,16 @@ static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSet
         DistinctRequest(Next, Earlier);
 }
 
-static bool SameDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
+    if (Earlier.AfterDeployment < EAfterDeployment496::AfterDraw) { return true; }
+    if (Next.AfterDeployment != Earlier.AfterDeployment)
+    {
+        return Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
+            Exact(Earlier.DrawDecision, Opening495::NewOrders) &&
+            Next.AfterDeployment == EAfterDeployment496::AfterOrders &&
+            Exact(Next.DrawDecision, Opening495::Replacement);
+    }
     // Named private decisions appear only in A's view. The public decision
     // kinds agree exactly, even when the requests have different aliases.
     const auto PublicKind = [](const FString& Kind) -> FString
@@ -21835,6 +21881,24 @@ static bool SameDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup
     };
     return Exact(Next.Viewer, Earlier.Viewer) ? Exact(Next.DrawDecision, Earlier.DrawDecision) :
         Exact(PublicKind(Next.DrawDecision), PublicKind(Earlier.DrawDecision));
+}
+
+// Source aliases are local to each viewer. In B's view an automatic
+// shuffle can have a projection-only alias that changes as events arrive.
+// The public draw itself always retains at least one event-backed alias.
+static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    if (Earlier.PublicHand.IsEmpty()) { return true; }
+    if (Next.PublicHand != Earlier.PublicHand || Next.bSharedSource != Earlier.bSharedSource) { return false; }
+    if (!Exact(Next.Viewer, Earlier.Viewer)) { return true; }
+    int32 Unchanged = 0;
+    for (const auto& Card : Earlier.DrawSources)
+    {
+        const auto* Source = Next.DrawSources.Find(Card.Key);
+        if (!Source) { return false; }
+        if (Exact(*Source, Card.Value)) { ++Unchanged; }
+    }
+    return Unchanged == 2 || (Unchanged == 1 && !Next.bSharedSource && Exact(Next.Viewer, TEXT("player-b")));
 }
 
 static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -21864,8 +21928,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         (Earlier.bPlaced && !Next.bPlaced) ||
         Next.AfterDeployment < Earlier.AfterDeployment ||
         (Earlier.AfterDeployment == EAfterDeployment496::Battle && Earlier.bTacticalDraw != Next.bTacticalDraw) ||
-        (Earlier.AfterDeployment == EAfterDeployment496::AfterDraw && !SameDrawDecision(Next, Earlier)) ||
-        (!Earlier.PublicHand.IsEmpty() && (Next.PublicHand != Earlier.PublicHand || Next.bSharedSource != Earlier.bSharedSource)) ||
+        !FollowsDrawDecision(Next, Earlier) || !SameHand(Next, Earlier) ||
         (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
@@ -25008,8 +25071,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             if (Metadata.Setup496->AfterDeployment < Known.Value->AfterDeployment ||
                 Metadata.Setup496->ConflictsWithMissions(Known.Value->ChoiceA) ||
-                (Known.Value->AfterDeployment == EAfterDeployment496::AfterDraw &&
-                    !LiveCoreProtocol::Setup496::SameDrawDecision(*Metadata.Setup496, *Known.Value)))
+                !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value))
             { Fail(TEXT("Setup metadata conflicts with the verified turn or missions.")); return; }
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496))
@@ -26032,6 +26094,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         if (Setup496)
         {
+            if (Setup496->AfterDeployment == EAfterDeployment496::AfterOrders)
+            {
+                return FLiveCoreActionPrompt{TEXT("Tactical replacement"),
+                    TEXT("New Orders declined. Both cards are unchanged. This preview stops before replacement.")};
+            }
             if (Setup496->AfterDeployment == EAfterDeployment496::AfterDraw)
             {
                 return FLiveCoreActionPrompt{TEXT("Tactical cards drawn"),
@@ -27454,6 +27521,8 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
         const bool bPrebattle = State.PrebattleOffer.IsValid();
         const bool bPass = bRedeploy || bPrebattle;
         const bool bDraw = State.OpeningDrawOffer.IsValid();
+        const bool bOrders = State.OpeningKeepOffer.IsValid();
+        const bool bCommandPhase = bDraw || bOrders;
         TSharedPtr<const FLiveCoreScoutDelivery> Selected;
         const bool bA = Exact(ExpectedViewerPlayerId, TEXT("player-a"));
         if (!bPlayerMode || ActiveRequest || !ButtonOffer || ButtonOffer != State.OpeningButtonOffer() ||
@@ -27461,9 +27530,10 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
             View->Revision != State.SessionRevision || View->Revision < 0 || View->Revision >= E01::MaximumExactRevision ||
             !Exact(View->Request, State.RequestId) || !Exact(View->Viewer, ExpectedViewerPlayerId) ||
             !Exact(View->Session, State.SessionId) || !Exact(View->Game, VerifiedGameId) ||
-            View->bDeployment != (bUnit || bPass || bDraw) || View->bPlacement ||
+            View->bDeployment != (bUnit || bPass || bCommandPhase) || View->bPlacement ||
             AlreadyAcceptedSetup(State.RequestId) ||
-            (bDraw ? (!View->CanDraw() || !bA || bPass || bUnit || bReserve || View->DeploymentBoard.IsEmpty()) :
+            (bCommandPhase ? (!bA || bDraw != View->CanDraw() || bOrders != View->CanDeclineOrders() ||
+                bPass || bUnit || bReserve || View->DeploymentBoard.IsEmpty()) :
              bPass ? (bRedeploy != View->CanCompleteRedeploy() || bPrebattle != View->CanCompletePrebattle() ||
                 View->DeploymentBoard.IsEmpty() || bReserve || bUnit) :
              bUnit ? (View->bPlaced != bA || bReserve ||
@@ -27471,7 +27541,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
              bReserve ? (!bA || View->Selections != 2 || !View->bKnowsReserves) :
                 (View->Selections != (bA ? 0 : 1) || !LiveCoreProtocol::Setup496::Supported(OptionId))) ||
             !LiveCoreProtocol::Opening495::Current(State, VerifiedGameId, ExpectedViewerPlayerId, OptionId, Selected) ||
-            Selected.IsValid() != (bUnit || bPass || bDraw)) { return; }
+            Selected.IsValid() != (bUnit || bPass || bCommandPhase)) { return; }
         Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
         Command.Operation = TEXT("submit_finite_decision");
         Command.ExpectedRevision = View->Revision;
@@ -27481,7 +27551,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId, TSharedPtr<c
             if (!View->DeploymentUnits.Contains(Selected->Unit)) { return; }
             Command.SetupUnitId = Selected->Unit;
         }
-        else if (bDraw) { Command.bSetupDraw = true; }
+        else if (bCommandPhase) { Command.bSetupCommandPhase = true; }
         else if (bPass) { Command.bCompleteSetupPass = true; }
         else if (bReserve) { Command.ReserveOption = OptionId; }
         else { Command.SecondaryOption = OptionId; }
@@ -28655,7 +28725,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const bool bReserve = !Retained.ReserveOption.IsEmpty();
         const bool bUnit = !Retained.SetupUnitId.IsEmpty();
         const bool bPlace = Exact(Retained.Operation, TEXT("submit_parameterized_decision"));
-        const bool bPass = Retained.bCompleteSetupPass || Retained.bSetupDraw;
+        const bool bPass = Retained.bCompleteSetupPass || Retained.bSetupCommandPhase;
         const bool bVisibleNext = bReserve || bUnit || bPlace || bPass;
         EAfterDeployment496 ExpectedStep = EAfterDeployment496::None;
         if (bPass && Prior)
@@ -28667,6 +28737,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 case EAfterDeployment496::PrebattleA: ExpectedStep = EAfterDeployment496::PrebattleB; break;
                 case EAfterDeployment496::PrebattleB: ExpectedStep = EAfterDeployment496::Battle; break;
                 case EAfterDeployment496::Battle: ExpectedStep = EAfterDeployment496::AfterDraw; break;
+                case EAfterDeployment496::AfterDraw: ExpectedStep = EAfterDeployment496::AfterOrders; break;
                 default: break;
             }
         }
@@ -28697,11 +28768,11 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         if (!bConsistent || !Outcome.Setup496 || RetiredSetupCheckpoint(*Outcome.Setup496) || !Exact(Outcome.GameId, VerifiedGameId) ||
             !Exact(Outcome.Setup496->CreatedAt, SetupCreatedAt) ||
             !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
-            (!Outcome.bAccepted && Outcome.Setup496->bBattleRefusal != Retained.bSetupDraw) ||
+            (!Outcome.bAccepted && Outcome.Setup496->bBattleRefusal != Retained.bSetupCommandPhase) ||
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
                 !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
                 (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Outcome.Setup496, *Other)) ||
-                (Retained.bSetupDraw ? !Prior->CanDraw() :
+                (Retained.bSetupCommandPhase ? (!Prior->CanDraw() && !Prior->CanDeclineOrders()) :
                  bPass ? (!Prior->CanCompleteRedeploy() && !Prior->CanCompletePrebattle()) :
                  bPlace ? (!Prior->bPlacement || Prior->AfterDeployment != EAfterDeployment496::None ||
                     !Prior->DeploymentUnits.Contains(Prior->SelectedUnit) ||
@@ -29136,6 +29207,11 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->BattlefieldId = Prior->BattlefieldId;
                 Accepted->PlacedAlpha = Prior->PlacedAlpha;
                 Accepted->PlacedPoses = Prior->PlacedPoses;
+                // Receipt metadata omits the cards. Carry the last verified
+                // hand across the decline, including a lost subsequent GET.
+                Accepted->PublicHand = Prior->PublicHand;
+                Accepted->bSharedSource = Prior->bSharedSource;
+                Accepted->DrawSources = Prior->DrawSources;
                 if (Exact(Retained.Operation, TEXT("submit_parameterized_decision")))
                 {
                     // Preserve the reviewed positions even when the board read fails.
@@ -29721,15 +29797,15 @@ void FLiveCoreSession::ReconcileUnknown()
                     !LiveCoreProtocol::Setup496::SessionIdentity(Metadata, Retained.ViewerPlayerId, bAdmin, Current) ||
                     !Exact(Current.Session, Self->State.SessionId) || !Exact(Current.Game, Self->VerifiedGameId) ||
                     !Exact(Current.CreatedAt, Self->SetupCreatedAt) || Current.Revision < Retained.ExpectedRevision ||
-                    (Current.bBattleRefusal && !Retained.bSetupDraw) ||
-                    (!Retained.bCompleteSetupPass && !Retained.bSetupDraw && Current.AfterDeployment >= EAfterDeployment496::Battle) ||
+                    (Current.bBattleRefusal && !Retained.bSetupCommandPhase) ||
+                    (!Retained.bCompleteSetupPass && !Retained.bSetupCommandPhase && Current.AfterDeployment >= EAfterDeployment496::Battle) ||
                     (!bAdmin && !Exact(Retained.ViewerPlayerId, Self->ExpectedViewerPlayerId)))
                 {
                     Self->MarkUnknown(ErrorText(Status, TEXT("session_verification_failed"),
                         TEXT("Could not confirm the original Core session. No command was sent.")), false);
                     return;
                 }
-                if (Retained.bCompleteSetupPass || Retained.bSetupDraw)
+                if (Retained.bCompleteSetupPass || Retained.bSetupCommandPhase)
                 {
                     const auto Prior = Self->SetupViews.FindRef(Retained.ViewerPlayerId);
                     const auto Other = Self->SetupViews.FindRef(Exact(Retained.ViewerPlayerId, TEXT("player-a")) ?
@@ -29757,7 +29833,7 @@ void FLiveCoreSession::ReconcileUnknown()
                         }
                         if (!Observed->RefusalCode.IsEmpty())
                         {
-                            return Observed->bBattleRefusal == Retained.bSetupDraw &&
+                            return Observed->bBattleRefusal == Retained.bSetupCommandPhase &&
                                 Observed->Revision > Prior->Revision && !Exact(Observed->Cursor, Prior->Cursor);
                         }
                         // Metadata omits poses, so compare an unchanged read
@@ -29765,6 +29841,7 @@ void FLiveCoreSession::ReconcileUnknown()
                         return Observed->Revision == Prior->Revision ?
                             LiveCoreProtocol::Setup496::Follows(*Prior, *Observed) :
                             Observed->AfterDeployment > Prior->AfterDeployment &&
+                                LiveCoreProtocol::Setup496::FollowsDrawDecision(*Observed, *Prior) &&
                                 LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Prior);
                     };
                     if (!Consistent())

@@ -1485,6 +1485,7 @@ struct FLiveCoreState
         if (Setup496)
         {
             if (OpeningDrawOffer) { return OpeningDrawOffer; }
+            if (OpeningKeepOffer) { return OpeningKeepOffer; }
             if (PrebattleOffer) { return PrebattleOffer; }
             if (RedeployOffer) { return RedeployOffer; }
             return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer;
@@ -1832,7 +1833,7 @@ private:
         FString ReserveOption;
         FString SetupUnitId;
         bool bCompleteSetupPass = false;
-        bool bSetupDraw = false;
+        bool bSetupCommandPhase = false;
         // At most one observation per later public turn during explicit recovery.
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
