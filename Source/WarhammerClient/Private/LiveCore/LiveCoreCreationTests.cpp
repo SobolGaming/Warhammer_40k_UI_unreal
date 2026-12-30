@@ -1203,7 +1203,7 @@ static bool DrawMasked(EDrawStop Stop, bool bViewerB, EDrawOwner Owner);
 static const TCHAR* FollowType(EDrawStop Stop, bool bViewerB, EDrawOwner Owner = EDrawOwner::B);
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
     EDrawOwner Owner = EDrawOwner::B, bool bStandardObjectives = false,
-    const Profile496Tests::FSetupSnapshot* Snapshot = nullptr);
+    const Profile496Tests::FSetupSnapshot* Snapshot = nullptr, bool bWrongObjectives = false);
 }
 
 namespace Profile496Tests
@@ -1383,6 +1383,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     if (Kind == EReply::Recorded || Kind == EReply::Unrecorded || Kind == EReply::Unsupported)
     {
         const bool bUnsupported = Kind == EReply::Unsupported;
+        if (View.Battle()) { Status->SetStringField(TEXT("stage"), TEXT("battle")); }
         if (bUnsupported) { Root->SetStringField(TEXT("outcome_code"), TEXT("rule_path_unsupported")); }
         Status->SetStringField(TEXT("status_kind"), bUnsupported ? TEXT("unsupported") : TEXT("invalid"));
         Status->SetStringField(TEXT("message"), TEXT("Secondary selection refused."));
@@ -3615,6 +3616,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (Follow == EDrawStop::When)
         {
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
+                !Reject(TEXT("Beacon has no Keep or Shuffle action"), After, Hand, TEXT("behind-enemy-lines"), TEXT("beacon")) ||
+                !Reject(TEXT("Cleanse alone cannot offer Shuffle"), After, Hand, TEXT("behind-enemy-lines"), TEXT("cleanse")) ||
                 !Reject(TEXT("unknown public card"), Peer, OtherHand, TEXT("no-prisoners"), TEXT("unknown-mission")) ||
                 !Reject(TEXT("wrong source alias"), After, Hand, TEXT("view-result-"), TEXT("view-request-")) ||
                 !Reject(TEXT("changed Fixed cards"), Peer, OtherHand, TEXT("bring-it-down"), TEXT("cleanse")) ||
@@ -3624,6 +3627,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !Reject(TEXT("B must not receive a private request alias"), Peer, OtherHand, TEXT("hidden-request"), After.Alias()))
             { return false; }
         }
+        if ((Follow == EDrawStop::Target || Follow == EDrawStop::Guard) &&
+            !TestTrue(Label + TEXT(" / incomplete target list or skipped Guard marker despite consistent options"),
+                Opens(After, DrawView(*this, Control, Follow, false, EDrawOwner::A, true, &After, true), false))) { return false; }
         if (Follow == EDrawStop::Beacon && !Reject(TEXT("no opponent unit in the private candidates"), After, Hand,
             TEXT("beacon:army-alpha:scout-redeploy-unit"), TEXT("beacon:army-beta:scout-redeploy-unit"))) { return false; }
         if (Follow == EDrawStop::Guard && !Reject(TEXT("reserved unit cannot replace deployed Scouts"), After, Hand,
@@ -3727,6 +3733,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Cleared() && Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, Hand) &&
             AtPlaced(State, After) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared()))
         { return false; }
+        if (Follow == EDrawStop::Orders || Follow == EDrawStop::When)
+        {
+            auto Conflict = Peer;
+            Conflict.Follow = Follow == EDrawStop::Orders ? EDrawStop::When : EDrawStop::Orders;
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(Label + TEXT(" / contradictory public decision cannot set the handoff retry floor"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, Conflict)) && !State.bBusy &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
+        }
         if (Follow == EDrawStop::When)
         {
             Client->ContinuePlayerHandoff();
@@ -3749,27 +3764,27 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
 
     // A committed refusal changes the lifecycle even if the reply is lost.
     // Recover only the exact recorded refusal, never a new pass or a replacement.
-    for (bool bPrebattlePass : {false, true})
+    for (const auto StepRefused : {Pass::RedeployB, Pass::PrebattleA, Pass::Battle})
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Client.Get(), Attempts);
         const auto& State = Client->GetState();
-        auto Actor = bPrebattlePass ? ReadyA : ReadyB;
-        if (!bPrebattlePass) { Actor.Next = Pass::RedeployB; }
+        const bool bPrebattlePass = StepRefused == Pass::PrebattleA;
+        const bool bDrawRefused = StepRefused == Pass::Battle;
+        auto Actor = bDrawRefused ? BattleA : bPrebattlePass ? ReadyA : ReadyB;
+        Actor.Next = StepRefused;
         Client->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
         if (!TestTrue(TEXT("Open a completion before a lost recorded refusal"),
             Access::Respond(Client.Get(), 200, Delivery(Control, Actor)) &&
             Access::Respond(Client.Get(), 200, Setup(Control, Actor)) && AtPlaced(State, Actor))) { return false; }
         const auto Button = State.OpeningButtonOffer();
-        const TCHAR* Id = bPrebattlePass ? PrebattleId : PassId;
+        const TCHAR* Id = bDrawRefused ? TEXT("draw") : bPrebattlePass ? PrebattleId : PassId;
         Client->SubmitOption(Id, Button);
         const auto Original = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Command;
         Wire::FReadError Error;
-        if (!TestTrue(TEXT("Losing the completion reply does not confirm the decision"),
-            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
-            Access::Respond(Client.Get(), 0, {}) && State.bUnknown && State.bCanReconcile)) { return false; }
+        if (!Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49)) { return false; }
         auto Denied = Actor;
         Denied.Revision += 7;
         const auto Kind = bPrebattlePass ? EReply::Unsupported : EReply::Recorded;
@@ -3780,6 +3795,21 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (!Wire::ParseObject(Receipt, Root, Error) ||
             !FJsonSerializer::Serialize(Root->GetObjectField(TEXT("session")).ToSharedRef(),
                 TJsonWriterFactory<>::Create(&Header))) { return false; }
+        if (bDrawRefused)
+        {
+            // Both documents describe a genuine advanced journal checkpoint except for the stage.
+            auto Status = Root->GetObjectField(TEXT("session"))->GetObjectField(TEXT("lifecycle_status"));
+            Status->SetStringField(TEXT("stage"), TEXT("setup"));
+            FString WrongReceipt, WrongHeader;
+            if (!FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&WrongReceipt)) ||
+                !FJsonSerializer::Serialize(Root->GetObjectField(TEXT("session")).ToSharedRef(),
+                    TJsonWriterFactory<>::Create(&WrongHeader)) ||
+                !TestTrue(TEXT("A setup refusal cannot either retire or replay a Command draw"),
+                    Access::Respond(Client.Get(), 422, WrongReceipt) && State.bUnknown && State.bCanReconcile &&
+                    Reconcile(Client.Get(), Attempts, false, WrongHeader, false))) { return false; }
+        }
+        else if (!TestTrue(TEXT("Losing the completion reply does not confirm the decision"),
+            Access::Respond(Client.Get(), 0, {}) && State.bUnknown && State.bCanReconcile)) { return false; }
         if (!TestTrue(TEXT("A refusal must advance the cursor before the retained pass can replay"),
             Reconcile(Client.Get(), Attempts, false, Header.Replace(*Denied.Cursor(), *Actor.Cursor()), false) &&
             Reconcile(Client.Get(), Attempts, false, Header, true) &&
@@ -7740,7 +7770,7 @@ static FString DrawBoard(FAutomationTestBase& Test, const FControl& Control, int
 }
 
 static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDrawStop Stop, bool bViewerB,
-    EDrawOwner Owner, bool bStandardObjectives, const Profile496Tests::FSetupSnapshot* Snapshot)
+    EDrawOwner Owner, bool bStandardObjectives, const Profile496Tests::FSetupSnapshot* Snapshot, bool bWrongObjectives)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Root;
@@ -7839,13 +7869,15 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Payload->SetStringField(TEXT("actor_player_id"), Opponent);
         for (const TCHAR* Id : TemptingObjectives)
         {
+            if (bWrongObjectives && FCString::Strcmp(Id, TemptingObjectives[1]) == 0) { continue; }
             const FString Marker(Id);
             Add(TEXT("tempting:") + Marker, TEXT("Select ") + Marker)->SetStringField(TEXT("objective_id"), Marker);
         }
     }
     else if (bBeacon || bGuard)
     {
-        const FString Marker = Snapshot ? TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01") : TEXT("central");
+        const FString Marker = bWrongObjectives ? TemptingObjectives[0] :
+            Snapshot ? TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01") : TEXT("central");
         if (bGuard)
         {
             Payload->SetStringField(TEXT("objective_id"), Marker);
