@@ -18002,16 +18002,49 @@ static bool RevealedDraw(const FObject& View, const FString& Owner, EOpeningFixe
     return State.TacticalCards.Num() == 2 && ReadHand(View, State, Hand);
 }
 
-// Match the issued action to its card in the pinned opening. Core decides
-// whether to issue a choice or automatically keep or replace the card.
-static bool WhenDrawn496(const FString& Mission, const TArray<FString>& Legal, const FDrawHand& Hand)
+// Check only the first response on the pinned 49.6 board. B has a single
+// five-model Scout unit. Core offers both discard prompts on this roster.
+// The contract orders When Drawn before card targets, then opens New Orders.
+// Never publish the private kind or use this check to construct a choice.
+static bool FirstDraw496(const FObject& Request, const FString& Kind, const FDrawHand& Hand, bool bViewerB)
 {
-    const bool bDiscard = Exact(Mission, TEXT("a-grievous-blow")) || Exact(Mission, TEXT("bring-it-down"));
-    const bool bShuffle = Exact(Mission, TEXT("behind-enemy-lines")) || Exact(Mission, TEXT("forward-position")) ||
-        ((Exact(Mission, TEXT("cleanse")) || Exact(Mission, TEXT("plunder"))) &&
-            Hand.Sources.Contains(TEXT("cleanse")) && Hand.Sources.Contains(TEXT("plunder")));
-    return Legal.Num() == 2 && (bDiscard || bShuffle) &&
-        Exact(Legal[1], FString(bDiscard ? TEXT("discard:") : TEXT("shuffle:")) + Mission);
+    const auto Payload = Object(Request, TEXT("payload"));
+    const bool bHidden = Exact(Kind, HiddenType);
+    TArray<FString> Cards;
+    Hand.Sources.GetKeys(Cards);
+    if (Cards.Num() != 2) { return false; }
+    Cards.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
+    const bool bOriginalPair = SharedSource(Hand.Sources);
+    if (!bOriginalPair && Hand.Sources.Contains(TEXT("defend-stronghold"))) { return false; }
+    const bool bPair = Hand.Sources.Contains(TEXT("cleanse")) && Hand.Sources.Contains(TEXT("plunder"));
+    // A mandatory redraw can supply Plunder after Cleanse was automatically kept.
+    // A fresh draw cannot contain an earlier player choice.
+    for (const auto& Id : Hand.Resolved)
+    {
+        if (!Exact(Id, TEXT("cleanse")) && !Exact(Id, TEXT("plunder"))) { return false; }
+        if (bPair && (!Exact(Id, TEXT("cleanse")) || bOriginalPair)) { return false; }
+    }
+    for (const auto& Id : Cards)
+    {
+        if (Hand.Resolved.Contains(Id)) { continue; }
+        if (Exact(Id, TEXT("defend-stronghold"))) { return false; } // shuffled before any later prompt
+        const bool bDiscard = Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("bring-it-down"));
+        const bool bShuffle = Exact(Id, TEXT("behind-enemy-lines")) || Exact(Id, TEXT("forward-position")) || bPair;
+        if (bDiscard || bShuffle)
+        {
+            if (bViewerB) { return bHidden; }
+            if (bOriginalPair && Exact(Id, Cards[0]) && !Hand.Resolved.IsEmpty()) { return false; }
+            TArray<FString> Legal;
+            return Exact(Kind, WhenDrawn) && IsString(Payload, TEXT("secondary_mission_id"), *Id) &&
+                StringIds(Payload, TEXT("legal_option_ids"), Legal) && Legal.Num() == 2 &&
+                Exact(Legal[1], FString(bDiscard ? TEXT("discard:") : TEXT("shuffle:")) + Id);
+        }
+        if (!bViewerB && (Exact(Id, TEXT("cleanse")) || Exact(Id, TEXT("plunder")))) { return false; }
+    }
+    if (Hand.Sources.Contains(TEXT("a-tempting-target"))) { return Exact(Kind, Tempting); }
+    if (Hand.Sources.Contains(TEXT("beacon"))) { return Exact(Kind, bViewerB ? HiddenType : Beacon); }
+    if (Hand.Sources.Contains(TEXT("burden-of-trust"))) { return Exact(Kind, bViewerB ? HiddenType : Guard); }
+    return Exact(Kind, NewOrders);
 }
 
 // Read the public marker order directly from the verified mission. A fresh
@@ -18070,7 +18103,6 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
         !StringIds(Payload, TEXT("legal_option_ids"), Legal) || Legal.Num() != Options.Num() ||
         (!bGuard && Hand.Resolved.Contains(Mission)) ||
         (bWhen && (Legal.Num() != 2 || Exact(Mission, TEXT("defend-stronghold")) ||
-            (Setup && !WhenDrawn496(Mission, Legal, Hand)) ||
             !IsString(Payload, TEXT("active_player_id"), *Owner))) ||
         (bGuard && (!Exact(Mission, TEXT("burden-of-trust")) || Legal.Num() != UnitCount + 1 ||
             !String(Payload, TEXT("objective_id"), Objective) || !MarkerOnBoard(State, Objective) ||
@@ -19237,6 +19269,7 @@ static bool Drawn496(const FObject& View, const FObject& Request, const FObject&
     FString Actor;
     if (State.TacticalCards.Num() != 2 || !ReadHand(View, State, Hand, true) || !Hand.Choices.IsEmpty() ||
         !String(Request, TEXT("decision_type"), Setup.DrawDecision) ||
+        !FirstDraw496(Request, Setup.DrawDecision, Hand, Exact(Setup.Viewer, TEXT("player-b"))) ||
         !DrawObjectives496(View, Request, Setup.DrawDecision) ||
         !DrawFollowup(View, Request, Board, Options, Game, false, State, Hand, Actor, &Setup)) { return false; }
     Setup.AfterDeployment = EAfterDeployment496::AfterDraw;

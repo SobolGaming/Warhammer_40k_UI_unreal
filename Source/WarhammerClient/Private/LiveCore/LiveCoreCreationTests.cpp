@@ -2158,9 +2158,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         View.Follow == EDrawStop::Orders ? TEXT("Cleanse") :
                         View.Follow == EDrawStop::Target ? TEXT("A Tempting Target") :
                         View.Follow == EDrawStop::Discard ? TEXT("A Grievous Blow") : TEXT("Behind Enemy Lines");
+                    const TCHAR* Second = View.Follow == EDrawStop::Discard ? TEXT("A Tempting Target") : TEXT("No Prisoners");
                     return State.OpeningTacticalOwner == TEXT("player-a") && State.TacticalCards.Num() == 2 &&
-                        State.TacticalCards[0] == First && State.TacticalCards[1] == TEXT("No Prisoners") &&
-                        State.OpeningTacticalSummary() == FString::Printf(TEXT("Player A's active Tactical missions\n%s\nNo Prisoners"), First) &&
+                        State.TacticalCards[0] == First && State.TacticalCards[1] == Second &&
+                        State.OpeningTacticalSummary() == FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), First, Second) &&
                         Message.Contains(TEXT("Tactical cards drawn"));
                 }
                 return View.bFixedA ? State.DecisionPresentation == Presentation::PrebattleComplete &&
@@ -3616,6 +3617,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (Follow == EDrawStop::When)
         {
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
+                !Reject(TEXT("both cards are public and neither has a private choice"), Peer, OtherHand,
+                    TEXT("behind-enemy-lines"), TEXT("centre-ground")) ||
+                !Reject(TEXT("a public target cannot be hidden"), Peer, OtherHand,
+                    TEXT("behind-enemy-lines"), TEXT("a-tempting-target")) ||
                 !Reject(TEXT("Beacon has no Keep or Shuffle action"), After, Hand, TEXT("behind-enemy-lines"), TEXT("beacon")) ||
                 !Reject(TEXT("Cleanse alone cannot offer Shuffle"), After, Hand, TEXT("behind-enemy-lines"), TEXT("cleanse")) ||
                 !Reject(TEXT("unknown public card"), Peer, OtherHand, TEXT("no-prisoners"), TEXT("unknown-mission")) ||
@@ -3635,8 +3640,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (Follow == EDrawStop::Guard && !Reject(TEXT("reserved unit cannot replace deployed Scouts"), After, Hand,
             TEXT("guard:take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01:army-alpha:scout-redeploy-unit"),
             TEXT("guard:take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01:army-alpha:deep-strike-unit"))) { return false; }
-        if (Follow == EDrawStop::Target && !Reject(TEXT("the target must be on Layout 3"), Peer, OtherHand,
-            TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-02"), TEXT("tempting:unknown"))) { return false; }
+        if (Follow == EDrawStop::Target &&
+            (!Reject(TEXT("the target must be on Layout 3"), Peer, OtherHand,
+                TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-02"), TEXT("tempting:unknown")) ||
+             !Reject(TEXT("A must see When Drawn before the public target"), After, Hand,
+                TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
+             !Reject(TEXT("B cannot receive a target before A's private shuffle"), Peer, OtherHand,
+                TEXT("no-prisoners"), TEXT("forward-position")))) { return false; }
 
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
@@ -7800,7 +7810,9 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         const auto Card = MakeShared<FJsonObject>(*Active);
         Card->SetStringField(TEXT("player_id"), Player);
         Card->SetStringField(TEXT("mode"), TEXT("tactical"));
-        Card->SetStringField(TEXT("secondary_mission_id"), Index == 0 ? Mission : TEXT("no-prisoners"));
+        // The public target must wait behind A's private discard choice.
+        const TCHAR* Second = Snapshot && Stop == EDrawStop::Discard ? TEXT("a-tempting-target") : TEXT("no-prisoners");
+        Card->SetStringField(TEXT("secondary_mission_id"), Index == 0 ? Mission : Second);
         // A mandatory shuffle can leave a replacement with a separate result.
         const bool bReplacement = Index == 0 && Stop == EDrawStop::Orders;
         Card->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) +
