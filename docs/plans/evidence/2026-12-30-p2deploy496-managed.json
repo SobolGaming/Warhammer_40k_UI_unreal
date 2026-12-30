@@ -1,0 +1,187 @@
+{
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "5400c0f7b1f238cc4ea9d7f7791c23660b6c3617",
+  "criteria": "7ca8b4044138b60b014efa8a2a8e37b492a2f7d1",
+  "runtimeSource": "816c68bf227f05185c1d4fa5200167719a32d558",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "limits": "49.6.0 covers the standard game through all ordinary deployments. Redeployment is read-only. 49.4.0 is the default. Linux is untested.",
+  "dateUtc": "2026-12-30",
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "816c68bf227f05185c1d4fa5200167719a32d558",
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "7A503CC866627C050489E9E970D0DD7DF8C90B961EDE78C80F9B32AC02EF71E8",
+    "installation": {
+      "privatePath": ".local/development/290-816c68b/v1-manifest.json",
+      "sha256": "f3b562fca81559fc4249b2769c4d9309db023451fd86480b5de9bc744792958b"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "package": {
+    "files": 50,
+    "bytes": 1029096147,
+    "executableSha256": "7a503cc866627c050489e9e970d0dd7df8c90b961ede78c80f9b32ac02ef71e8",
+    "inventory": {
+      "privatePath": ".local/development/p2deploy496-outside-copy.json",
+      "sha256": "1405842609296063390f90a39cd6e6ef6d7cffa64a5f2d630bb61a3fa5edf6c0"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2deploy496-package-result.json",
+      "sha256": "8f72f4dce438f1814955c073dfeeedd58cb94512963d6ab73c840f31afa723a2"
+    }
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 11,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T141209Z-afbc5cebcbdb4f2782aaeb099895a331/stderr.log",
+      "sha256": "58bdf9d7febc9c898bc430133ee6b6e2fee0e612dfef807c3d434648eaf1bde8"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2deploy496-visible-20261230T141208Z-375d137cafbb4525beb32811a37d1250/result.json",
+      "sha256": "86932bffdbe6049cbedcb7bbab0ed8616dd48ebc86042239f6cdbc3de07d4265"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T141209Z-afbc5cebcbdb4f2782aaeb099895a331/receipt.json",
+      "sha256": "cc525a89feb5853b919de42f6b52cd564efc7ea8f6afb4caba29568eeecaffd4"
+    },
+    "log": {
+      "privatePath": ".local/development/p2deploy496-visible-20261230T141208Z-375d137cafbb4525beb32811a37d1250/native.log",
+      "sha256": "637e9e581b7a9ac9b7126c14686835e7664cb7a8f1bf7e5dd048224f51c10b8a"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T14:12:08.5184278Z",
+      "finishedUtc": "2026-12-30T14:21:06.9273667Z",
+      "gameLifetimeSeconds": 523.6702618,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "captures": {
+    "count": 26,
+    "managed": [
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-fixed-1798639965692.jpg",
+        "sha256": "ead4e4e45d2399fd7802eda82b455831bfac22dd8c24951c2a73ca53492f3e51"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-curtain-1798639977109.jpg",
+        "sha256": "053d4c4e1c003b4208b9662a4732ff7e52d6b243eb74efa9e7cf5c19dff3f667"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-tactical-1798639980872.jpg",
+        "sha256": "f0cc1f35af37cda979df3944cb9c23158865d44da02e84005fdc51a377f4eaab"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-no-reserves-1798639996458.jpg",
+        "sha256": "3d32e0b71fdd7617bebacd971874a2ce58a94f9b40e01ab10bdab935568ee981"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-draft-1798640138374.jpg",
+        "sha256": "46638a65b8cc5ae8dcc1b16d55f7d755537a62e5a3b4650527f7ebc1e8cb1630"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-review-1798640142330.jpg",
+        "sha256": "00d57f242378b554f2be342ebe70c4da144a564e69f5192e3e0841c4b0307be5"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-placed-1798640149494.jpg",
+        "sha256": "34cca029deeef70e6a0d74e6e6ada9829e89045a05c026713b2179148bcaaee5"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-refresh-1798640157024.jpg",
+        "sha256": "8c8c4fb0f4a93cdad61ecb64daf7d136be30ae2beee28d2f3670b782eafe8e96"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-three-1798640168514.jpg",
+        "sha256": "66e04b2ff2067e259a6383cdf5b39dc8b4fad27ac08133545999abcd6869a8d5"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-vehicle-draft-1798640189455.jpg",
+        "sha256": "4d2871ea7cb37a548fa08171c567045359e91de10b9012c88b9d526d07a23d55"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-vehicle-review-1798640194042.jpg",
+        "sha256": "b66176480fa7ef4e4d35f9e80769f75747e8520c75e09aa635956b0e1e28b7a4"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-vehicle-placed-1798640201536.jpg",
+        "sha256": "fe8fae71cd0430b14b5390f7ff8b436d85942c354beac32222626bb0ad7f7916"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-six-1798640209895.jpg",
+        "sha256": "38d7cb6b3f1cd97d240b0c37fec5febf933e1bcf62aee3e9f3a593c509c2860f"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-six-1798640221085.jpg",
+        "sha256": "11f203581d439a43abb8643fac7fa7fdf3e87d9ed4df38610e8ba412ee349e0a"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-two-1798640231158.jpg",
+        "sha256": "cabe25a4bf7aa2e4f3db673ed6f3e865a765cf2137b6812d930807781ab47fb7"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-deep-draft-1798640292286.jpg",
+        "sha256": "b141a872fc03b83b1dbc5231dac3eb281f3b665ae2ef78664f60bd083afb67e1"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-deep-review-1798640295815.jpg",
+        "sha256": "5f98b9901d7e6b6b49774627313761c158712a6ada9ddcc5e9a06208bcddba83"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-deep-placed-1798640307745.jpg",
+        "sha256": "7dbd20b596b8902df9b74619b8dfcc2e81727eedca6e0187f50dc82dfe5222f7"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-nine-1798640316527.jpg",
+        "sha256": "69fff8591e09627e6b9268cd66b75e43efe5dbff664eac2122c6e9bf84f701f3"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-nine-1798640328376.jpg",
+        "sha256": "4779539bd0a8785eba0f7b64e63a8604e700923dad68ded4ef40aa4fc6d3894a"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-one-1798640340185.jpg",
+        "sha256": "d28f93af65406546cad4ae89be43065ce0c67a5c43d3b5fcf5dcf09898355cdd"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-scout-draft-1798640429141.jpg",
+        "sha256": "3b5c8257feb3dcb513647d64dda390bb2029b6273fdecc7b861f15f0b0884a8d"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-scout-review-1798640433061.jpg",
+        "sha256": "163b0c92b169ff4cb5f7d39f2909cfc640e05cac2c6e8208aaf131631d1085e8"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-all-placed-1798640444030.jpg",
+        "sha256": "2b5bebae20ae7a29d4315a9536fb9eb0a1f9b2c1d2e756745345f3003741f4ca"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-a-fourteen-1798640451246.jpg",
+        "sha256": "3e4ab9150d5d3240d0c3e390b43e793faf1012cc3e20101d711aeb7643a4b601"
+      },
+      {
+        "privatePath": ".local/development/p2deploy496-visible-captures/managed-b-fourteen-1798640463713.jpg",
+        "sha256": "235c9301d159ab02ecf7c41c6ee183dfe6f226d1ca7215adc96a0e08b77e8741"
+      }
+    ]
+  },
+  "P2-DEPLOY496-V1": "PASS. A chose Assassination and Bring It Down as a Fixed pair. B chose Tactical. A took no reserves. After B placed five Scouts, A deployed the vehicle, Deep Strike and Scouts in sequence. The previews showed one, three and five markers. Both players saw six, nine and fourteen placed after refresh and handoff with earlier positions intact. Only A saw the list shrink from three to two to one. B saw handoff prompts. Both ended with zero unplaced and redeployment next for A without controls."
+}

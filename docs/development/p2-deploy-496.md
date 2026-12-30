@@ -251,7 +251,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Keep uncertain placements locked for explicit reconciliation. Neither visible game requires a rejection.
 
-- [ ] **P2-DEPLOY496-V1** Create once. Choose a Fixed pair as A, then Tactical as B. Return to A and choose Complete without reserves. As B select the Scouts and confirm the [Scout positions](#scout-positions). Hand off to A. Use the [positions and checks for A](#positions-for-a). Place the vehicle first (6 placed, 8 unplaced), then Deep Strike (9 placed, 5 unplaced), then Scouts (14 placed, none unplaced). Verify the list shrinks from three units to two to one and then closes. Check both final boards. Close with Alt+F4 and verify owned shutdown.
+- [x] **P2-DEPLOY496-V1** Create once. Choose a Fixed pair as A, then Tactical as B. Return to A and choose Complete without reserves. As B select the Scouts and confirm the [Scout positions](#scout-positions). Hand off to A. Use the [positions and checks for A](#positions-for-a). Place the vehicle first (6 placed, 8 unplaced), then Deep Strike (9 placed, 5 unplaced), then Scouts (14 placed, none unplaced). Verify the list shrinks from three units to two to one and then closes. Check both final boards. Close with Alt+F4 and verify owned shutdown.
 
 ## Attached game
 

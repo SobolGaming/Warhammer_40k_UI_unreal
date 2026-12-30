@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 988, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 989, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -27,7 +27,7 @@ All four checks block this PR. Codex runs the [Windows x64 procedure](../develop
 
 - [x] **P2-DEPLOY496-A** Obtain fresh independent source and requirements reviews. Build the Editor. Run Unit, Camera, Slate, history and launcher suites, the selected live games, delayed viewer and both transport checks. Verify invalid placement recovery, old offer rejection and ordered members at later placements.
 - [x] **P2-DEPLOY496-B** Build the matching Development game. Verify the physical installation in [current](#windows-playtest-slot) before each packaged check. Run Resources, Managed and Attach 49.6.0, Managed 49.5.0 and both explicit and default 49.4.0.
-- [ ] **P2-DEPLOY496-V1** In the [Managed game](../development/p2-deploy-496.md#managed-game) take no reserves. Deploy B’s Scouts, then A’s vehicle, Deep Strike and Scouts. Check 6, 9 and 14 placed, all poses retained on both boards, redeployment read-only and owned shutdown.
+- [x] **P2-DEPLOY496-V1** In the [Managed game](../development/p2-deploy-496.md#managed-game) take no reserves. Deploy B’s Scouts, then A’s vehicle, Deep Strike and Scouts. Check 6, 9 and 14 placed, all poses retained on both boards, redeployment read-only and owned shutdown.
 - [x] **P2-DEPLOY496-V2** In the [attached game](../development/p2-deploy-496.md#attached-game) reserve the vehicle. Deploy B’s Scouts, then A’s Scouts and Deep Strike. Check 10 then 13 placed, one reserved, both boards, no redeployment action and separate host health and shutdown.
 
 ### Candidate history
@@ -50,7 +50,7 @@ Codex verified [3,229 automated checks](evidence/2026-12-30-p2deploy496-native.j
 
 **[Attach passed](evidence/2026-12-30-p2deploy496-attach.json)** on Windows x64 on 2026-12-30 UTC. Codex ran the verified build above from `current` for 348.5 seconds. Core returned HTTP 201 for creation and 200 for start and all 10 player commands. A chose Tactical and B chose Assassination and Bring It Down. A reserved only the vehicle. B deployed five Scouts. A saw Scouts and Deep Strike, then only Deep Strike. B saw a handoff message between placements. Five and three preview markers matched the drafts. Both views retained all prior positions through refresh and handoff at ten then thirteen placed. The vehicle remained in reserve. Both views ended at A’s read-only redeployment. The client and launcher exited normally. The separate Core host remained healthy after exit and stopped cleanly under its owner. The evidence links 20 private captures by hash.
 
-**Managed remains open.** The owner confirmed the Managed choices for both PRs. Use a fresh game with A choosing a Fixed pair and B choosing Tactical. Keep V1 unchecked until that run passes. Linux remains unverified.
+**[Managed passed](evidence/2026-12-30-p2deploy496-managed.json)** on Windows x64 on 2026-12-30 UTC. Codex ran the same verified build from `current` for 523.7 seconds. Core returned HTTP 201 for creation and 200 for start and all 11 player commands. A chose Assassination and Bring It Down as a Fixed pair. B chose Tactical. A took no reserves. After B placed five Scouts, A deployed the vehicle, Deep Strike and Scouts in sequence. The previews showed one, three and five markers. Both players saw six, nine and fourteen placed after refresh and handoff with earlier positions intact. Only A saw the list shrink from three to two to one. B saw handoff prompts. Both ended with zero unplaced and redeployment next for A without controls. The launcher, game and owned Core host shut down normally. The evidence links 26 private captures by hash. The first attempt failed before the game opened when Windows denied replacement of the local Core receipt at Start-CoreDevelopmentServer.ps1 line 83. The host stopped cleanly. This result uses a fresh run on the unchanged package. The cause of the file contention remains unconfirmed. Linux remains unverified.
 
 ### Next scope after P2-DEPLOY496
 
