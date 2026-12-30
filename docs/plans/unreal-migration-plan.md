@@ -1,12 +1,35 @@
 # Unreal client migration and development plan
 
-**Revision 989, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 990, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-TERRAIN496 — Show terrain footprints on the standard battlefield
+
+Based on [PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290) at `f3d1fb99` on branch `codex/p3-terrain-496`. The standard 49.6.0 projection supplies physical terrain areas distinct from raised terrain features. Before this change the client exposed those rings only in the 49.5.0 attached-unit scenario. The owner spotted the missing outlines during deployment testing and asked for a regression test.
+
+- [ ] Preserve all public Layout 3 polygons and objective links for both players from the validated 49.6.0 projection. Clear them with the board. Reject inconsistent geometry. Draw closed outlines in the existing two colours. Preserve 49.5.0 Layout 1, gameplay, handoff privacy and the read-only redeployment boundary.
+- [ ] Cover accepted and inconsistent views, the rendering path and a packaged window with an automated regression check. Compare the known missing-outline board and the fixed board. Use the existing games and avoid extra setup requests or work per frame.
+- [ ] Obtain independent code and requirements reviews. Run the Editor, Unit, Camera, Slate, histories, launcher, transport, delayed viewer, live and packaged compatibility checks. Record actual source, package, timings and outcomes. Keep captures, session identifiers and logs private.
+
+### Verification
+
+**Full slot 19.** Run all seven because this change affects shared terrain presentation and projection checks. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/f3d1fb99098d9055b2d74798ba46bae33d48a1fc/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 20.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Use the [build and graphical guide](../development/p3-terrain-496.md) for both blocking Windows checks. Only launch verified physical copies from [current](#windows-playtest-slot). No owner review is needed for restoration of the existing presentation. Linux remains untested.
+
+- [ ] **P3-TERRAIN496-V1** Create one standard Managed game. With the default camera, check all 16 area boundaries around the raised features, including six gold objective-linked rings and ten green rings. Check the separate objective discs and that the outlines survive Refresh. Capture the complete window before and after refresh, verify both with the image check, then close with Alt+F4. Check owned shutdown.
+- [ ] **P3-TERRAIN496-V2** Create a fresh standard game in Attach mode. Hand off through the opaque curtain to B before A chooses a mission. Check the waiting state, capture B’s board and verify the same footprints. Hand back to A, refresh and verify again. Confirm no player commands in either game. Close the client, check Attach health and stop the separately owned server.
+
+### Next scope after P3-TERRAIN496
+
+Let the issued actor complete redeployment without relocating a unit. Keep Scout moves and other pre-battle decisions separate.
 
 ## P2-DEPLOY496 — Finish Player A’s deployment on Core 49.6.0
 
