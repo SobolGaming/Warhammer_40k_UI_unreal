@@ -58,6 +58,7 @@
 #include "Widgets/SViewport.h"
 #include "Widgets/Text/STextBlock.h"
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Engine/Engine.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
 #endif
@@ -5682,7 +5683,13 @@ bool FLiveCoreTerrainSceneTest::RunTest(const FString&)
     UWorld* Preview = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true,
         ERHIFeatureLevel::Num, &Settings);
     if (!TestNotNull(TEXT("Terrain preview world"), Preview)) { return false; }
-    ON_SCOPE_EXIT { Preview->DestroyWorld(false); };
+    // Keep the world registered through scene shutdown, including actor removal.
+    GEngine->CreateNewWorldContext(Preview->WorldType).SetCurrentWorld(Preview);
+    ON_SCOPE_EXIT
+    {
+        Preview->DestroyWorld(false);
+        GEngine->DestroyWorldContext(Preview);
+    };
     auto* Owner = Preview->SpawnActor<AWarhammerClientGameMode>();
     if (!TestNotNull(TEXT("Terrain scene owner"), Owner)) { return false; }
     FLiveCoreScene Local(Owner);
