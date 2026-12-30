@@ -1106,7 +1106,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     OpeningReplacement,
     OpeningCommandComplete,
     OpeningPlacementPending,
-    OpeningFirstUnitPlaced
+    OpeningFirstUnitPlaced,
+    OpeningAlphaPlacementPending
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1822,7 +1823,7 @@ private:
         FString ReserveRequestId;
         FString SecondaryOption;
         FString ReserveOption;
-        bool bSetupUnit = false;
+        FString SetupUnitId;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;

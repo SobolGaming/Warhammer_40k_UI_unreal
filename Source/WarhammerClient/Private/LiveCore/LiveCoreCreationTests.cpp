@@ -719,14 +719,19 @@ static void Declaration(const FControl& Control, const TCHAR* Request, ESetupVie
 
 // Synthetic public setup with the standard roster. The mission and board
 // spell the same rectangular zones in the two contract coordinate forms.
-// Keep A's reserve outcome in Step while B selects and places the first unit.
-enum class EFirstUnit496 { Selection, Placement, Placed };
+// Keep A's reserve outcome in Step through both players' first selections.
+enum class EFirstUnit496 { Selection, Placement, Placed, AlphaScouts, AlphaDeep, AlphaVehicle };
+
+static bool AlphaPlacement496(EFirstUnit496 Unit)
+{
+    return Unit == EFirstUnit496::AlphaScouts || Unit == EFirstUnit496::AlphaDeep || Unit == EFirstUnit496::AlphaVehicle;
+}
 
 static FString DeploymentProjection(const FControl& Control, bool bViewerB, int32 Revision, ESetupView Step,
     bool bFixedA = false, bool bTacticalB = false, EFirstUnit496 FirstUnit = EFirstUnit496::Selection)
 {
-    const bool bSelected496 = FirstUnit == EFirstUnit496::Placement;
-    const bool bPlaced496 = FirstUnit == EFirstUnit496::Placed;
+    const bool bSelected496 = FirstUnit == EFirstUnit496::Placement || AlphaPlacement496(FirstUnit);
+    const bool bPlaced496 = FirstUnit == EFirstUnit496::Placed || AlphaPlacement496(FirstUnit);
     const bool bPlacement = bSelected496 || Step == ESetupView::Placement || Step == ESetupView::PlaceAScouts ||
         Step == ESetupView::PlaceADeep || LastPlacement(Step);
     const bool bPlaced = bPlaced496 || AfterB(Step);
@@ -803,10 +808,10 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
             "source_id":"source","mission_setup":@mission,"legal_deployment_zones":[@issued]})"));
         Body.ReplaceInline(TEXT("@source"), LastPlacement(Step) ? LastUnit : bPlaced ? NextUnit : DeployRequest);
         Body.ReplaceInline(TEXT("@issued"), bPlaced ? TEXT("@upper") : TEXT("@lower"));
-        const bool bDeep = Step == ESetupView::PlaceADeep || Step == ESetupView::LastDeep;
-        const int32 Count = bDeep ? 3 : 5;
-        const TCHAR* Unit = bDeep ? TEXT("army-alpha:deep-strike-unit") :
-            bPlaced ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+        const bool bDeep = FirstUnit == EFirstUnit496::AlphaDeep || Step == ESetupView::PlaceADeep || Step == ESetupView::LastDeep;
+        const bool bVehicle = FirstUnit == EFirstUnit496::AlphaVehicle;
+        const int32 Count = bVehicle ? 1 : bDeep ? 3 : 5;
+        const TCHAR* Unit = bVehicle ? MoveVehicle : bDeep ? MoveDeep : bPlaced ? MoveScouts : BetaScouts;
         TArray<FString> Members;
         for (int32 Index = 1; Index <= Count; ++Index)
         { Members.Add(FString::Printf(TEXT(R"("%s:%d")"), Unit, Index)); }
@@ -1162,6 +1167,7 @@ constexpr TCHAR Descriptor[] = TEXT("fac267ba1d5dab070a4ffc1f0e7f515e96a9ca5fa4b
 constexpr TCHAR PairA[] = TEXT("fixed:a-grievous-blow:assassination");
 constexpr TCHAR PairB[] = TEXT("fixed:assassination:bring-it-down");
 constexpr TCHAR ThirdPair[] = TEXT("fixed:a-grievous-blow:bring-it-down");
+constexpr TCHAR AVehicleId[] = TEXT("deploy:army-alpha:strategic-reserve-unit");
 
 // Each player receives a separate checkpoint. Admin start has its own cursor and request alias.
 struct FSetupSnapshot
@@ -1171,8 +1177,8 @@ struct FSetupSnapshot
     int32 Revision;
     ESetupView Step = ESetupView::Initial;
     EFirstUnit496 FirstUnit = EFirstUnit496::Selection;
-    bool Placement() const { return FirstUnit == EFirstUnit496::Placement; }
-    bool Placed() const { return FirstUnit == EFirstUnit496::Placed; }
+    bool Placement() const { return FirstUnit == EFirstUnit496::Placement || AlphaPlacement496(FirstUnit); }
+    bool Placed() const { return FirstUnit == EFirstUnit496::Placed || AlphaPlacement496(FirstUnit); }
     const TCHAR* Viewer() const { return bB ? TEXT("player-b") : TEXT("player-a"); }
     bool Revealed() const
     {
@@ -1180,15 +1186,24 @@ struct FSetupSnapshot
             Step == ESetupView::DeepOnly || Step == ESetupView::BothReserved;
     }
     bool Acting() const { return Revealed() ? bB != Placed() : bB == (Choices == 1); }
-    const TCHAR* SelectionAlias() const { return bB ? PlaceRequest : DeployRequest; }
+    const TCHAR* SelectionAlias() const
+    {
+        if (Placed()) { return bB ? LastUnit : RedeployRequest; }
+        return bB ? PlaceRequest : DeployRequest;
+    }
     const TCHAR* ResultAlias() const
     {
+        if (Placed())
+        {
+            return bB ? TEXT("view-result-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd") :
+                TEXT("view-result-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+        }
         return bB ? TEXT("view-result-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") :
             TEXT("view-result-9999999999999999999999999999999999999999999999999999999999999999");
     }
     const TCHAR* Alias() const
     {
-        if (Placed()) { return bB ? LastUnit : RedeployRequest; }
+        if (AlphaPlacement496(FirstUnit)) { return bB ? PrebattleBRequest : PrebattleRequest; }
         if (Placement()) { return bB ? LastPlace : APlace; }
         if (Revealed()) { return SelectionAlias(); }
         if (Choices == 2) { return Step == ESetupView::Initial ? FormationsRequest : NextUnit; }
@@ -1197,6 +1212,7 @@ struct FSetupSnapshot
     FString Cursor() const { return FString::ChrN(62, bB ? TEXT('b') : TEXT('a')) + FString::Printf(TEXT("%02d"), Revision); }
     FString Digest() const
     {
+        if (AlphaPlacement496(FirstUnit)) { return FString::ChrN(63, bB ? TEXT('0') : TEXT('f')) + TEXT("1"); }
         if (Placed()) { return FString::ChrN(64, bB ? TEXT('0') : TEXT('f')); }
         if (Placement()) { return FString::ChrN(64, bB ? TEXT('d') : TEXT('e')); }
         if (Revealed()) { return FString::ChrN(64, bB ? TEXT('c') : TEXT('6')); }
@@ -1224,7 +1240,7 @@ static FString Delivery(const FControl& Control, FSetupSnapshot View, EReply Kin
     const FString Digest = bStart ? FString::ChrN(64, TEXT('9')) : View.Digest();
     if (!bMetadata)
     {
-        if (View.Placed()) { Root->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision")); }
+        if (View.FirstUnit == EFirstUnit496::Placed) { Root->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision")); }
         const auto Range = Root->GetObjectField(TEXT("event_range"));
         const auto Checkpoint = Root->GetObjectField(TEXT("checkpoint"));
         Range->SetStringField(TEXT("from_cursor"), bStart ? Row->GetStringField(TEXT("event_cursor")) :
@@ -1373,7 +1389,7 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         // decimal coordinates in each player's synthetic request too.
         if (View.Placed())
         {
-            Replace(NextUnit, View.Alias());
+            Replace(NextUnit, View.SelectionAlias());
             Replace(TEXT(R"([{"x":0,"y":42},{"x":44,"y":42},{"x":44,"y":60},{"x":0,"y":60}])"),
                 TEXT(R"([{"x":0.0,"y":42.0},{"x":44.0,"y":42.0},{"x":44.0,"y":60.0},{"x":0.0,"y":60.0}])"));
         }
@@ -1386,12 +1402,12 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
         {
             // The two public proposals repeat the complete mission and the viewer's
             // local source aliases. Neither player receives the other's request IDs.
-            Replace(PlaceRequest, View.Alias());
+            Replace(View.Placed() ? APlace : PlaceRequest, View.Alias());
             Replace(TEXT(R"("source_id":"source")"), TEXT(R"("source_id":"gw-11e-warhammer-event-companion-v1-1-2026-07")"));
-            if (!View.bB) { Replace(B2.ResultAlias(), View.ResultAlias()); }
+            if (!View.bB || View.Placed()) { Replace(B2.ResultAlias(), View.ResultAlias()); }
             Replace(TEXT("@mission"), *Mission);
         }
-        if (View.bB) { Replace(DeployRequest, View.SelectionAlias()); }
+        if (View.bB && !View.Placed()) { Replace(DeployRequest, View.SelectionAlias()); }
     }
     else
     {
@@ -1789,18 +1805,27 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     using namespace Profile496Tests;
     using namespace Warhammer::LiveCore;
     using Step = ESetupView;
+    using Unit = EFirstUnit496;
     using Presentation = ELiveCoreDecisionPresentation;
     FControl Control;
     if (!Control.Load(*this)) { return false; }
     FScopedOpenCredentials Credentials;
     // A second unit exhausts the choices. Core never issues a Complete-only request.
-    struct FRoute { const TCHAR* First; Step Private; const TCHAR* Second; Step Public; };
+    struct FRoute
+    {
+        const TCHAR* First;
+        Step Private;
+        const TCHAR* Second;
+        Step Public;
+        const TCHAR* SelectA;
+        Unit PlacementA;
+    };
     constexpr FRoute Routes[] = {
-        {ReserveId, Step::Initial, nullptr, Step::NoReserve},
-        {DeclareId, Step::AfterStrategic, ReserveId, Step::Deployment},
-        {DeepId, Step::AfterDeep, ReserveId, Step::DeepOnly},
-        {DeepId, Step::AfterDeep, DeclareId, Step::BothReserved},
-        {DeclareId, Step::AfterStrategic, DeepId, Step::BothReserved}
+        {ReserveId, Step::Initial, nullptr, Step::NoReserve, AScoutId, Unit::AlphaScouts},
+        {DeclareId, Step::AfterStrategic, ReserveId, Step::Deployment, ADeepId, Unit::AlphaDeep},
+        {DeepId, Step::AfterDeep, ReserveId, Step::DeepOnly, AVehicleId, Unit::AlphaVehicle},
+        {DeepId, Step::AfterDeep, DeclareId, Step::BothReserved, AScoutId, Unit::AlphaScouts},
+        {DeclareId, Step::AfterStrategic, DeepId, Step::BothReserved, AScoutId, Unit::AlphaScouts}
     };
     const FSetupSnapshot Public{true, 2, 16, Step::BothReserved};
     const FString Reveal = Setup(Control, Public);
@@ -1844,9 +1869,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View)
     {
         const auto Prompt = State.SetupPrompt(true, false);
-        if (!PublicBoard(State) || State.ViewerPlayerId != View.Viewer() || !NoActions(State) ||
-            State.DecisionPresentation != Presentation::OpeningFirstUnitPlaced || State.OpeningButtonOffer() ||
-            !Prompt || FString(Prompt->Title) != TEXT("Scouts deployed") ||
+        if (!PublicBoard(State) || State.ViewerPlayerId != View.Viewer() || State.Deployment || !Prompt ||
             State.ProjectionRevision != View.Revision || State.SessionRevision != View.Revision ||
             State.Models.Num() != 5 || State.UnplacedModelCount != 9) { return false; }
         for (int32 Index = 1; Index <= 5; ++Index)
@@ -1856,7 +1879,34 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!Model || Model->OwnerPlayerId != TEXT("player-b") || Model->PlacedUnitId != BetaScouts ||
                 !Model->PlacedUnitName.IsEmpty() || Model->Wounds || Model->PositionInches != FVector(3, Index * 2, 0) || Model->FacingDegrees != 180) { return false; }
         }
-        return true;
+        if (View.Placement())
+        {
+            const TCHAR* Detail = View.FirstUnit == Unit::AlphaDeep ? TEXT("Deep Strike / 3 models. This preview ends before placement.") :
+                View.FirstUnit == Unit::AlphaVehicle ? TEXT("Vehicle / 1 model. This preview ends before placement.") :
+                TEXT("Scouts / 5 models. This preview ends before placement.");
+            return NoActions(State) && !State.OpeningButtonOffer() &&
+                State.DecisionPresentation == Presentation::OpeningAlphaPlacementPending &&
+                FString(Prompt->Title) == TEXT("Player A selected a unit") && FString(Prompt->Detail) == Detail;
+        }
+        if (View.bB)
+        {
+            return NoActions(State) && !State.OpeningButtonOffer() &&
+                State.DecisionPresentation == Presentation::OpeningFirstUnitPlaced && FString(Prompt->Title) == TEXT("Scouts deployed");
+        }
+        TArray<FString> Expected;
+        if (View.Step == Step::NoReserve || View.Step == Step::Deployment) { Expected.Add(ADeepId); }
+        Expected.Add(AScoutId);
+        if (View.Step == Step::NoReserve || View.Step == Step::DeepOnly) { Expected.Add(AVehicleId); }
+        if (State.Options.Num() != Expected.Num()) { return false; }
+        for (int32 Index = 0; Index < Expected.Num(); ++Index)
+        {
+            if (!State.Options[Index].Id.Equals(Expected[Index], ESearchCase::CaseSensitive) ||
+                !State.HasAvailableOption(Expected[Index])) { return false; }
+        }
+        return State.DecisionPresentation == Presentation::FiniteOptions && State.ScoutUnitOffer &&
+            State.OpeningButtonOffer() == State.ScoutUnitOffer && !State.ReserveOffer && !State.SecondaryOffer &&
+            State.RequestId == View.Alias() && State.RequestType == TEXT("select_deployment_unit") &&
+            FString(Prompt->Title) == TEXT("Choose a unit to deploy");
     };
     const auto Opens = [&](FSetupSnapshot View, const FString& Projection, bool bValid)
     {
@@ -1952,6 +2002,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Attempts.Reset();
             const auto Button = State.OpeningButtonOffer();
             if (!Button || Button != (Before.Revealed() ? State.ScoutUnitOffer : State.ReserveOffer) ||
+                !(Before.bB ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get())) ||
                 !State.HasAvailableOption(Id)) { return false; }
             Client->SubmitOption(Id, Button);
             Client->SubmitOption(Id, Button);
@@ -1964,7 +2015,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Command.SessionId != Control.Id || Command.SubmissionKind != TEXT("finite_option") ||
                 Command.ExpectedSessionRevision != Before.Revision || !Command.RequestId ||
                 *Command.RequestId != Before.Alias() ||
-                Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")) != Id) { return false; }
+                !Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Id, ESearchCase::CaseSensitive))
+            { return false; }
             const auto Accepted = Delivery(Control, Next, EReply::Accepted, Command.CommandId, Before.Cursor());
             const bool bSkipSelection = !Route.Second && !Next.Placement();
             if (bSkipSelection || (Route.Public == Step::Deployment && (Next.Step == Step::AfterStrategic || Next.Placement())))
@@ -1975,33 +2027,86 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!TestTrue(bSkipSelection ? TEXT("A reserve receipt cannot skip B's selection and offer placement") :
                     TEXT("A reused request cannot settle a command. Replay only the retained body"),
                     Invalid != Accepted && Access::Respond(Client.Get(), 200, Invalid) &&
-                    State.bUnknown && Attempts.Num() == 1 && Reconcile(Client.Get(), Attempts, false, Delivery(Control, Next), true) &&
+                    State.bUnknown && NoActions(State) && Attempts.Num() == 1)) { return false; }
+                if (Next.Placed())
+                {
+                    Client->SubmitOption(Id, Button);
+                    const auto WrongViewer = Delivery(Control, Next).Replace(TEXT("player-a"), TEXT("player-b"));
+                    if (!TestTrue(TEXT("A's uncertain selection stays locked when verification returns B's metadata"),
+                        Attempts.Num() == 1 && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
+                        Reconcile(Client.Get(), Attempts, false, WrongViewer, false))) { return false; }
+                }
+                if (!TestTrue(Label + TEXT(" replay the same finite selection after verifying the original player"),
+                    Reconcile(Client.Get(), Attempts, false, Delivery(Control, Next), true) &&
                     Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
             }
             if (!TestTrue(Label + TEXT(" acceptance requires a fresh projection for ") + Id,
                 Access::Respond(Client.Get(), 200, Accepted) && Attempts.Num() == 2 && !Attempts.Last().bMutation &&
                 Attempts.Last().Path.EndsWith(TEXT("/projection")) && NoActions(State))) { return false; }
             auto Projection = Setup(Control, Next);
-            const bool bWrongUnit = Next.Step == Step::AfterDeep && Route.Public == Step::DeepOnly;
-            const bool bWrongSource = Next.Placement() && Route.Public == Step::NoReserve;
-            const bool bWrongBoard = Next.Placement() && Route.Public == Step::DeepOnly;
-            const bool bWrongOrder = Next.Placement() && Route.Public == Step::BothReserved && Route.Private == Step::AfterDeep;
-            const bool bNewField = Next.Placement() && Route.Public == Step::BothReserved && Route.Private == Step::AfterStrategic;
-            if (bWrongUnit || bWrongSource || bWrongBoard || bWrongOrder || bNewField)
+            // Vary one contradiction on each route and recover via reads alone.
+            const TCHAR* Fault = nullptr;
+            FString Altered;
+            if (Next.Step == Step::AfterDeep && Route.Public == Step::DeepOnly)
             {
+                Fault = TEXT("a matching checkpoint cannot substitute a different declared unit");
                 auto Wrong = Next;
                 Wrong.Step = Step::AfterStrategic;
-                const auto Altered = bWrongUnit ? Setup(Control, Wrong) : bWrongSource ?
-                    Projection.Replace(Before.Alias(), DeployRequest) : bWrongOrder ?
-                    Projection.Replace(TEXT(R"("army-beta:scout-redeploy-unit:1","army-beta:scout-redeploy-unit:2")"),
-                        TEXT(R"("army-beta:scout-redeploy-unit:2","army-beta:scout-redeploy-unit:1")")) :
-                    bNewField ? Projection.Replace(TEXT(R"("battlefield_id":"field")"), TEXT(R"("battlefield_id":"other")")) :
-                    Projection.Replace(TEXT(R"("radius_inches":0.63)"), TEXT(R"("radius_inches":0.62)"));
-                if (!TestTrue(bWrongUnit ? TEXT("A matching checkpoint cannot substitute a different declared unit") :
-                    bWrongSource ? TEXT("B's placement cannot cite A's source alias") :
-                    bWrongOrder ? TEXT("The placement must retain the selected order of models") :
-                    bNewField ? TEXT("Matching placement IDs cannot substitute another battlefield after B selects") :
-                    TEXT("A unit selection cannot change the public board"),
+                Altered = Setup(Control, Wrong);
+            }
+            else if (Next.FirstUnit == Unit::Placement)
+            {
+                if (Route.Public == Step::NoReserve)
+                {
+                    Fault = TEXT("B's placement cannot cite A's source alias");
+                    Altered = Projection.Replace(Before.Alias(), DeployRequest);
+                }
+                else if (Route.Public == Step::DeepOnly)
+                {
+                    Fault = TEXT("a unit selection cannot change the public board");
+                    Altered = Projection.Replace(TEXT(R"("radius_inches":0.63)"), TEXT(R"("radius_inches":0.62)"));
+                }
+                else if (Route.Public == Step::BothReserved && Route.Private == Step::AfterDeep)
+                {
+                    Fault = TEXT("B's placement must retain the selected order of models");
+                    Altered = Projection.Replace(TEXT(R"("army-beta:scout-redeploy-unit:1","army-beta:scout-redeploy-unit:2")"),
+                        TEXT(R"("army-beta:scout-redeploy-unit:2","army-beta:scout-redeploy-unit:1")"));
+                }
+                else if (Route.Public == Step::BothReserved)
+                {
+                    Fault = TEXT("matching placement IDs cannot substitute another battlefield after B selects");
+                    Altered = Projection.Replace(TEXT(R"("battlefield_id":"field")"), TEXT(R"("battlefield_id":"other")"));
+                }
+            }
+            else if (Next.Placed())
+            {
+                if (Route.Public == Step::NoReserve)
+                {
+                    Fault = TEXT("another eligible unit cannot replace the Scouts selected by A");
+                    auto Wrong = Next;
+                    Wrong.FirstUnit = Unit::AlphaDeep;
+                    Altered = Setup(Control, Wrong);
+                }
+                else if (Route.Public == Step::Deployment)
+                {
+                    Fault = TEXT("Deep Strike members must retain A's selected order");
+                    Altered = Projection.Replace(TEXT(R"("army-alpha:deep-strike-unit:1","army-alpha:deep-strike-unit:2")"),
+                        TEXT(R"("army-alpha:deep-strike-unit:2","army-alpha:deep-strike-unit:1")"));
+                }
+                else if (Route.Public == Step::DeepOnly)
+                {
+                    Fault = TEXT("selecting the vehicle cannot move B's last Scout");
+                    Altered = Projection.Replace(TEXT(R"("x_inches":3,"y_inches":10)"), TEXT(R"("x_inches":4,"y_inches":10)"));
+                }
+                else if (Route.Private == Step::AfterDeep)
+                {
+                    Fault = TEXT("A's placement must refer to the selected request");
+                    Altered = Projection.Replace(Before.Alias(), BattleRequest);
+                }
+            }
+            if (Fault)
+            {
+                if (!TestTrue(Label + TEXT(" ") + Fault,
                     Altered != Projection && Access::Respond(Client.Get(), 200, Altered) && !State.Error.IsEmpty() &&
                     NoActions(State) && State.bLastCommandAccepted && !State.bUnknown && Client->CanRefresh() &&
                     Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
@@ -2275,6 +2380,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (!TestTrue(Label + TEXT(" B sees all five authoritative poses and no further choice"),
             Access::Respond(Client.Get(), 200, BoardB) && State.Error.IsEmpty() && AtPlaced(State, PlacedB) &&
             State.AcceptedActionCount == 1 && !Client->SubmitDeployment(Fresh, Draft.Poses))) { return false; }
+        Attempts.Reset();
+        Client->SubmitOption(Route.SelectA);
+        Client->SubmitOption(Route.SelectA, Select);
+        if (!TestTrue(Label + TEXT(" B cannot select any of A's public deployment options"),
+            Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
         if (!TestTrue(Label + TEXT(" handoff clears B's board and receipt"),
             Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
         const auto NextA = Delivery(Control, PlacedA);
@@ -2288,24 +2398,161 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 NoActions(State) && !State.Error.IsEmpty())) { return false; }
         }
         Client->ContinuePlayerHandoff();
-        if (!TestTrue(Label + TEXT(" A gets five public models without a receipt or another command"),
+        if (!TestTrue(Label + TEXT(" only A gets the complete ordered offer alongside B's five models"),
             Access::Respond(Client.Get(), 200, NextA) && Access::Respond(Client.Get(), 200, BoardA) &&
             State.Error.IsEmpty() && AtPlaced(State, PlacedA) && !State.bLastCommandHasOutcome &&
             State.AcceptedActionCount == 0 && NoPlacementPost())) { return false; }
         if (!Route.Second)
         {
-            if (!TestTrue(TEXT("Both viewers can reopen A's read-only choice after B places"),
+            if (!TestTrue(TEXT("Both viewers can reopen the choice after B places and only A can act"),
                 Opens(PlacedA, BoardA, true) && Opens(PlacedB, BoardB, true))) { return false; }
             const auto WrongUnit = BoardA.Replace(AScoutId, DeployId);
             if (!TestTrue(TEXT("The unanswered choice must not offer already placed Scouts"),
                 WrongUnit != BoardA && Opens(PlacedA, WrongUnit, false))) { return false; }
+            const auto WrongMember = BoardA.Replace(TEXT(R"("model_instance_ids":["army-alpha:strategic-reserve-unit:1"])"),
+                TEXT(R"("model_instance_ids":["army-alpha:deep-strike-unit:1"])"));
+            if (!TestTrue(TEXT("A's vehicle cannot borrow an eligible Deep Strike model"),
+                WrongMember != BoardA && Opens(PlacedA, WrongMember, false))) { return false; }
+            const auto Stale = State.OpeningButtonOffer();
             Attempts.Reset();
             Client->SubmitOption(AScoutId);
             Client->Refresh();
-            if (!TestTrue(TEXT("A's refresh preserves the exact read-only board without selecting a unit"),
+            if (!TestTrue(TEXT("A's refresh preserves the board and retires the old button without selecting a unit"),
                 Access::Respond(Client.Get(), 200, NextA) && Access::Respond(Client.Get(), 200, BoardA) &&
-                AtPlaced(State, PlacedA) && Attempts.Num() == 2 && !Attempts[0].bMutation && !Attempts[1].bMutation))
+                AtPlaced(State, PlacedA) && State.OpeningButtonOffer() != Stale &&
+                Attempts.Num() == 2 && !Attempts[0].bMutation && !Attempts[1].bMutation))
             { return false; }
+            Client->SubmitOption(Route.SelectA, Stale);
+            if (!TestTrue(TEXT("The old selection cannot cross A's same-revision refresh"),
+                Attempts.Num() == 2 && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+        }
+        const auto ChooseA = State.OpeningButtonOffer();
+        Attempts.Reset();
+        Client->SubmitOption(Route.SelectA);
+        Client->SubmitOption(Route.SelectA, Select);
+        Client->SubmitOption(Route.SelectA, FirstButton);
+        Client->SubmitOption(DeployId, ChooseA);
+        if (Route.Public == Step::DeepOnly || Route.Public == Step::BothReserved) { Client->SubmitOption(ADeepId, ChooseA); }
+        if (Route.Public == Step::Deployment || Route.Public == Step::BothReserved) { Client->SubmitOption(AVehicleId, ChooseA); }
+        if (!TestTrue(Label + TEXT(" A needs the current button and cannot select a reserved or deployed unit"),
+            Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty() && AtPlaced(State, PlacedA))) { return false; }
+        const FSetupSnapshot PendingA{false, 2, PlacedA.Revision + 3, Route.Public, Route.PlacementA};
+        const FSetupSnapshot PendingB{true, 2, 26, Route.Public, Route.PlacementA};
+        if (!TestTrue(Label + TEXT(" A selects once and stops at the verified placement for ") + Route.SelectA,
+            Send(PlacedA, Route.SelectA, PendingA) && AtPlaced(State, PendingA) &&
+            State.AcceptedActionCount == 1 && State.MissionSummary == TEXT("tactical"))) { return false; }
+        // Even a local draft naming the correct player, request and ordered
+        // models cannot create a placement editor or turn the summary into a POST.
+        auto Forged = Fresh;
+        Forged.Revision = PendingA.Revision;
+        Forged.PlayerId = PendingA.Viewer();
+        Forged.ArmyId = TEXT("army-alpha");
+        Forged.RequestId = PendingA.Alias();
+        Forged.UnitId = Route.PlacementA == Unit::AlphaDeep ? MoveDeep :
+            Route.PlacementA == Unit::AlphaVehicle ? MoveVehicle : MoveScouts;
+        Forged.Members.Reset();
+        TArray<FLiveCoreDeploymentPose> AlphaPoses;
+        const int32 Count = Route.PlacementA == Unit::AlphaDeep ? 3 : Route.PlacementA == Unit::AlphaVehicle ? 1 : 5;
+        for (int32 Index = 1; Index <= Count; ++Index)
+        {
+            const auto Model = FString::Printf(TEXT("%s:%d"), *Forged.UnitId, Index);
+            Forged.Members.Add(FLiveCoreDeploymentMember{Model, 0.63});
+            AlphaPoses.Add(FLiveCoreDeploymentPose{Model, FVector2D(3, 48 + Index * 2), 0});
+        }
+        const auto NoAlphaPost = [&]()
+        {
+            const int32 Before = Attempts.Num();
+            Client->SubmitOption(Route.SelectA, ChooseA);
+            Client->SubmitOption(TEXT("submit_parameterized_payload"), ChooseA);
+            return NoPlacementPost() && !Client->SubmitDeployment(Fresh, Draft.Poses) &&
+                !Client->SubmitDeployment(Forged, AlphaPoses) && Attempts.Num() == Before;
+        };
+        if (!TestTrue(Label + TEXT(" A cannot reuse a selection or submit a placement"), NoAlphaPost())) { return false; }
+        if (!Route.Second)
+        {
+            const auto Waiting = Setup(Control, PendingB);
+            if (!TestTrue(TEXT("Fresh views agree on A's selected unit and neither enables placement"),
+                Opens(PendingA, PlacementView, true) && Opens(PendingB, Waiting, true))) { return false; }
+            // Open directly at B's placement. A second client places those
+            // Scouts. The first client knows B's source only from the open.
+            TArray<FOpenRequestAttempt> PeerAttempts;
+            auto Peer = MakeShared<FLiveCoreSession>(Launch);
+            Access::HoldRequests(Peer.Get(), PeerAttempts);
+            const auto& PeerState = Peer->GetState();
+            Peer->OpenExistingSession(Endpoint, Control.Id, BPlacement.Viewer());
+            if (!TestTrue(TEXT("B reopens before the other client places the Scouts"),
+                Access::Respond(Peer.Get(), 200, Delivery(Control, BPlacement)) &&
+                Access::Respond(Peer.Get(), 200, Setup(Control, BPlacement)) && AtPlacement(PeerState, BPlacement) &&
+                Peer->BeginPlayerHandoff())) { return false; }
+            // Another client advances again between the two reads. A valid
+            // later projection cannot legitimize an alias reused in metadata.
+            const auto CrossedHeader = NextA.Replace(PlacedA.Alias(), BPlacement.SelectionAlias());
+            Peer->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("Reject B's earlier source in A's intermediate request even after selection"),
+                CrossedHeader != NextA && Access::Respond(Peer.Get(), 200, CrossedHeader) &&
+                Access::Respond(Peer.Get(), 200, PlacementView) && DisplayClearedForHandoff(PeerState) &&
+                NoActions(PeerState) && !PeerState.Error.IsEmpty())) { return false; }
+            Peer->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A can select after a placement made elsewhere"),
+                Access::Respond(Peer.Get(), 200, NextA) && Access::Respond(Peer.Get(), 200, BoardA) &&
+                AtPlaced(PeerState, PlacedA))) { return false; }
+            PeerAttempts.Reset();
+            Peer->SubmitOption(Route.SelectA, PeerState.OpeningButtonOffer());
+            Wire::FCommandEnvelope Choice;
+            Wire::FReadError ReadError;
+            const auto Body = Access::PendingBody(Peer.Get());
+            if (!TestTrue(TEXT("A submits one finite selection from the reopened game"), PeerAttempts.Num() == 1 &&
+                Wire::ReadCommandEnvelope(Body, Choice, ReadError, Wire::EWireProfile::Contract49))) { return false; }
+            const auto Reply = Delivery(Control, PendingA, EReply::Accepted, Choice.CommandId, PlacedA.Cursor());
+            const auto Reused = Reply.Replace(PendingA.Alias(), BPlacement.SelectionAlias());
+            if (!TestTrue(TEXT("B's earlier source cannot become A's next request or retire A's original command"),
+                Reused != Reply && Access::Respond(Peer.Get(), 200, Reused) && PeerAttempts.Num() == 1 &&
+                PeerState.bUnknown && NoActions(PeerState) && !PeerState.bLastCommandHasOutcome &&
+                Reconcile(Peer.Get(), PeerAttempts, false, Delivery(Control, PendingA), true) &&
+                Access::PendingBody(Peer.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
+                Access::Respond(Peer.Get(), 200, Reply) && Access::Respond(Peer.Get(), 200, PlacementView) &&
+                AtPlaced(PeerState, PendingA) && PeerState.AcceptedActionCount == 1 && !PeerState.bUnknown))
+            { return false; }
+            const auto WrongMember = PlacementView.Replace(TEXT(R"("model_instance_ids":["army-alpha:scout-redeploy-unit:1")"),
+                TEXT(R"("model_instance_ids":["army-beta:scout-redeploy-unit:1")"));
+            if (!TestTrue(TEXT("Five members including an opposing Scout cannot authorize A's placement"),
+                WrongMember != PlacementView && Opens(PendingA, WrongMember, false))) { return false; }
+            if (!TestTrue(TEXT("Passing A's selection clears the public board and private receipt"),
+                Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+            const auto WaitingHeader = Delivery(Control, PendingB);
+            auto DifferentUnit = PendingB;
+            DifferentUnit.FirstUnit = Unit::AlphaDeep;
+            const auto RejectWaiting = [&](const TCHAR* Name, const FString& Altered)
+            {
+                Client->ContinuePlayerHandoff();
+                return TestTrue(Name, Altered != Waiting && Access::Respond(Client.Get(), 200, WaitingHeader) &&
+                    Access::Respond(Client.Get(), 200, Altered) && !State.Error.IsEmpty() && DisplayClearedForHandoff(State) &&
+                    NoActions(State) && NoAlphaPost());
+            };
+            if (!RejectWaiting(TEXT("B cannot see a different eligible unit after A selects Scouts"), Setup(Control, DifferentUnit)) ||
+                !RejectWaiting(TEXT("B cannot receive A's source selection alias"),
+                    Waiting.Replace(PendingB.SelectionAlias(), PendingA.SelectionAlias())) ||
+                !RejectWaiting(TEXT("B cannot receive A's result alias"),
+                    Waiting.Replace(PendingB.ResultAlias(), PendingA.ResultAlias())) ||
+                !RejectWaiting(TEXT("B cannot reuse the result alias from the previous Scout selection"),
+                    Waiting.Replace(PendingB.ResultAlias(), BPlacement.ResultAlias())) ||
+                !RejectWaiting(TEXT("B's Scouts cannot turn while A selects"),
+                    Waiting.Replace(TEXT(R"("facing_degrees":180)"), TEXT(R"("facing_degrees":90)")))) { return false; }
+            Client->ContinuePlayerHandoff();
+            if (!TestTrue(TEXT("A good waiting view recovers after failed handoff"),
+                Access::Respond(Client.Get(), 200, WaitingHeader) && Access::Respond(Client.Get(), 200, Waiting) &&
+                State.Error.IsEmpty())) { return false; }
+        }
+        else if (!TestTrue(Label + TEXT(" pass A's unanswered placement to B"), Handoff(PendingB))) { return false; }
+        if (!TestTrue(Label + TEXT(" B sees the same selection and poses without A's receipt or controls"),
+            AtPlaced(State, PendingB) && State.MissionSummary == TEXT("fixed: assassination, bring-it-down") &&
+            !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 && NoAlphaPost())) { return false; }
+        if (Route.Public == Step::BothReserved && Route.Private == Step::AfterDeep)
+        {
+            auto Reserved = PendingA;
+            Reserved.FirstUnit = Unit::AlphaVehicle;
+            if (!TestTrue(TEXT("A fresh placement cannot target the vehicle held in Strategic Reserves"),
+                Opens(Reserved, Setup(Control, Reserved), false))) { return false; }
         }
     }
     return true;
@@ -2388,9 +2635,9 @@ bool FLiveCoreOpeningMetadata496Test::RunTest(const FString&)
         if (!Wire::ParseObject(Delivery(Control, View), Row, Error)) { return false; }
         Row->GetObjectField(TEXT("lifecycle_status"))->SetStringField(TEXT("actor_id"), TEXT("player-a"));
         if (!FJsonSerializer::Serialize(Row.ToSharedRef(), TJsonWriterFactory<>::Create(&WrongActor))) { return false; }
-        // A can own the next selection. The matching projection must then show the five placed Scouts.
-        if (bPlacement) { BadOpen(TEXT("B refuses A as the placement actor"), WrongActor); }
-        else { BadOpen(TEXT("A cannot own the first selection on an empty board"), WrongActor, Setup(Control, View)); }
+        // A can act only after B has placed the five Scouts.
+        BadOpen(bPlacement ? TEXT("A cannot own the first placement on an empty board") :
+            TEXT("A cannot own the first selection on an empty board"), WrongActor, Setup(Control, View));
     }
     return true;
 }

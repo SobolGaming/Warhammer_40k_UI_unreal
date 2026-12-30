@@ -1,12 +1,60 @@
 # Unreal client migration and development plan
 
-**Revision 975, 2026-12-29 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 979, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-SELECT496 — Select A’s first deployment unit on Core 49.6.0
+
+[PR #288](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/288) on `codex/p2-select-496` follows [PR #287](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/287) at `b7e9342c1a284ac2149b5b1d15ac5ac816979226`. Use the standard game on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the default and earlier profiles intact. End at A’s first verified placement request. Leave that placement unanswered.
+
+### Implementation
+
+- [x] After B deploys the five Scouts, only A may choose a unit. Display the exact options from Core. Cover Scouts, Deep Strike and the vehicle when eligible. Match the available set against the revealed reserves and the unplaced models.
+- [x] Bind the selection to the current viewer, request, board and revision. Reject stale controls and repeated replies. Reconcile uncertainty only on explicit request. Retain the selected unit and member order after a committed choice even if the projection fails.
+- [x] Check both viewers’ placement requests against the eligible unit, ordered members, source aliases, mission and zone. Preserve B’s five poses, revealed choices and reserves across refresh, reopen and handoff. Show A’s selected unit and count to both players with no placement editor, submission or later action.
+
+### Verification
+
+**Full slot 16.** Run all seven because this change affects the shared setup reader, viewer isolation and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/b7e9342c1a284ac2149b5b1d15ac5ac816979226/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 20.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Codex runs the [Windows x64 procedure](../development/p2-select-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned local host. Record exact build, UTC, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No visual design decision or owner retest is required. Linux remains unverified.
+
+- [x] **P2-SELECT496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all reserve paths, stale offers, recovery and continuity of the board and the chosen unit.
+- [x] **P2-SELECT496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [x] **P2-SELECT496-V1** Follow the [Managed game](../development/p2-select-496.md#managed-game). Complete without reserves. Place B’s Scouts. Verify three choices for A, select the vehicle and check the read-only summary and unchanged board for each player. Verify shutdown.
+- [x] **P2-SELECT496-V2** Follow the [attached game](../development/p2-select-496.md#attached-game). Reserve both units. Place B’s Scouts. Verify A has just the Scouts, select them and check both views. Verify separate host health and shutdown.
+
+### Candidate history
+
+The Windows Editor build, six focused checks, three 49.6.0 games, delayed viewer and two transport checks passed on `b725c326`. Both reviewers identified the same gap. The first code review ended before a final verdict. If B reopened during placement and another client placed the Scouts, an inconsistent receipt for A’s selection could reuse B’s source request. Check that identifier before accepting the receipt. Extend the existing synthetic route to verify that a mismatch leaves A’s command unresolved and one explicit replay of the same body recovers the verified summary. Repeat reviews and verification on the repair.
+
+Both independent reviews passed on `2af6ddf8`. The Editor build, focused checks and dedicated live and transport checks also passed. A reviewer suggested an additional safeguard for an intermediate handoff read. If the other client selects while A is switching views, a valid final view must not hide reuse of B’s request in the earlier response. Check both reads and exercise the privacy curtain and successful retry within the same synthetic recovery case. Repeat the checks on this change.
+
+### Automated results
+
+Codex verified [3,229 checks](evidence/2026-12-30-p2select496-native.json) and five additional Slate controls on Windows x64, UE 5.8.3, 2026-12-30 UTC. Independent code review and a separate requirements audit passed on `c020784db9105a4ef6f307d65db2d1db7d8899a5`. Both used fresh contexts with read-only instructions and no memory or peer verdicts. They reviewed source and tests. Codex ran the live and package checks separately.
+
+- All 568 Unit and Camera cases, 2,024 history cases, 605 launcher and related checks, seven 49.5.0 games, three 49.6.0 integrations, delayed setup, two transport checks and 19 packaged tests passed. All six packaged runs used the physical `current` copy with 50 verified files. MSVC repeated C4701 for Origin in E02WorldProofGameMode.cpp.
+- The three 49.6.0 games recorded one creation (201), one start (200) and respectively seven, six and seven accepted player commands (200). RealSessionAction also received two matching 422 responses for the same out-of-zone placement. A single explicit replay, verified reads and a fresh corrected placement restored play. A selected the vehicle, Deep Strike and Scouts respectively. Both viewers saw the correct unit and count, five placed Scouts, nine unplaced models and no placement controls. The host stopped cleanly in each case.
+- Unit and Camera ran in 507.0 seconds including Editor startup, with history checks running concurrently. DraughtCommand took 172.09 seconds. ReserveRoutes496 checked all five ordered paths, stale controls, failed reads, viewer isolation, changed requests, repeated rejections and board recovery in 2.16 seconds. There were no additional live games for this feature. The three existing games took 27.82, 21.70, 24.91 seconds inside the Editor on this run. No claim of a speedup from this workload.
+
+### Packaged graphical results
+
+Codex ran [both visible games](evidence/2026-12-30-p2select496-visible.json) on Windows x64 on 2026-12-30 UTC from the same fixed `current` installation at the `c3f315b9` documentation checkpoint. Both used the tested `c020784d` executable and Core 49.6.0. All 140 captures are private. After one creation (201) and start (200) each, Managed recorded six and Attach seven accepted player commands (200). Both stopped before A’s first placement. Exits were normal and configuration remained unchanged. The ten-minute limit applied separately to each window. No owner retest is needed.
+
+- **P2-SELECT496-V1** Managed passed. A chose Fixed and completed without reserves. B chose Tactical, reviewed and placed five Scouts. After refresh and handoff A saw all three units and chose the vehicle. Both viewers saw Vehicle / 1 model, five placed and nine unplaced, with no placement controls. The privacy curtain hid the prior view on each switch. The managed host stopped cleanly.
+- **P2-SELECT496-V2** Attach passed. A chose Tactical, B chose Fixed and A declared Strategic Reserves then Deep Strike. After B placed and refreshed the Scouts, A saw only the Scout option. Both viewers saw Scouts / 5 models with the original five tokens and nine unplaced. Refresh and private handoffs preserved the selection. No placement controls appeared. The separate host stayed healthy after the client exited and stopped normally.
+
+### Next scope after P2-SELECT496
+
+Enable placement of the selected unit for A. Cover the one, three and five model editors, invalid placement recovery and the different next requests when A has zero, one or two units left. Keep later setup choices, Tactical privacy and delayed observation separately verifiable.
 
 ## P2-PLACE496 — Place B’s five Scouts on Core 49.6.0
 

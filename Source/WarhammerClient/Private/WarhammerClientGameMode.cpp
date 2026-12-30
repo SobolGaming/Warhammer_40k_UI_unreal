@@ -808,6 +808,8 @@ public:
                                 TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
                         case ELiveCoreDecisionPresentation::OpeningFirstUnitPlaced:
                             return FText::FromString(TEXT("Inspect the five deployed Scouts. Player A's selection is pending."));
+                        case ELiveCoreDecisionPresentation::OpeningAlphaPlacementPending:
+                            return FText::FromString(TEXT("Player A selected a unit. Placement is read-only."));
                         case ELiveCoreDecisionPresentation::OpeningPlacementPending:
                             return FText::FromString(TEXT("Hand off to Player B to place the five Scouts."));
                         case ELiveCoreDecisionPresentation::BattleFormationsComplete:

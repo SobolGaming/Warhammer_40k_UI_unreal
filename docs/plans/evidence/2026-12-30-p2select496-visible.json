@@ -1,0 +1,138 @@
+{
+  "dateUtc": "2026-12-30",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b7e9342c1a284ac2149b5b1d15ac5ac816979226",
+  "criteria": "b725c3265d3f6e0b7a87c2a5db544be0685cc9df",
+  "runtimeSource": "c020784db9105a4ef6f307d65db2d1db7d8899a5",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "package": {
+    "files": 50,
+    "bytes": 1028970195,
+    "executableSha256": "7e7b2fa4c49f91d18bc83a01f7db54832de78316c7bbd355cc8076f40a200bcc",
+    "inventory": {
+      "privatePath": ".local/development/p2select496-outside-copy.json",
+      "sha256": "db48bcc13e8330388fa163bf588cc426e781eb4232d0284e7e7a9574fbb00c2f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2select496-package-result.json",
+      "sha256": "adde015f632b8c9f7595ed75dc575d544b53497d570bd179c2aece892ff04ef1"
+    }
+  },
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "7E7B2FA4C49F91D18BC83A01F7DB54832DE78316C7BBD355CC8076F40A200BCC",
+    "installation": {
+      "privatePath": ".local/development/p2select496-current-c020784.json",
+      "sha256": "979cc26e29599519b11a91ad24cf29560847111c5f05c3b2b96c25d20f406ed1"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c3f315b95b93efd921e4973444998915add1437f",
+  "captures": {
+    "count": 140,
+    "index": {
+      "privatePath": ".local/development/p2select496-visible-captures/index.json",
+      "sha256": "509788f24512a0276e5a3300e618659c26e41aee9a6aafdc2e83db25f0000d96"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1082,
+      655
+    ]
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 6,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T005014Z-eccee12bd3cb4fea9b90f03ea606d9cf/stderr.log",
+      "sha256": "91dfe7bc99f5f69b0918ecc0ad7cae0219887364bf5ac7b0790d0bb905d902e7"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2select496-visible-20261230T005012Z-6521140eb9c842548334231551613502/result.json",
+      "sha256": "82583f32e27946d951af6d4615ddd6c9ffc78c8d17ea46b3e3a048bb386e0091"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T005014Z-eccee12bd3cb4fea9b90f03ea606d9cf/receipt.json",
+      "sha256": "5b724a0c079667c9f8cecfb88cec0e83f731896356c32d2484b61ae16116b4ee"
+    },
+    "log": {
+      "privatePath": ".local/development/p2select496-visible-20261230T005012Z-6521140eb9c842548334231551613502/native.log",
+      "sha256": "12ded4bca2f8882305d4710bbb8a2032c65c5721c30921c12002f74b6ee57e5d"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T00:50:12.9417527Z",
+      "finishedUtc": "2026-12-30T00:53:20.4632925Z",
+      "gameLifetimeSeconds": 171.6155823,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 7,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261230T005332Z-c043e4de6ee8403988c59449615d3082/stderr.log",
+      "sha256": "cefbf7ee2fe76005b5479f1bb232d024a6b7d44a74170e1ef5ca2152aa012237"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2select496-visible-20261230T005331Z-e076e52f46484b23a0deddd5cbcd5aaa/result.json",
+      "sha256": "58d0d7c93b1ddba80f83b3e2851f239c22ce773f80dac1576cd963c96df8ab65"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261230T005332Z-c043e4de6ee8403988c59449615d3082/receipt.json",
+      "sha256": "f68c344548e3a540d713c6f57990ca0e8ce2a30688f478a0641bf4a73a7cf10a"
+    },
+    "log": {
+      "privatePath": ".local/development/p2select496-visible-20261230T005331Z-e076e52f46484b23a0deddd5cbcd5aaa/native.log",
+      "sha256": "66381d2d66c6f2e14c1a602be161bd5d9726e5b0664f0ed3290047a882ba3250"
+    },
+    "observation": {
+      "startedUtc": "2026-12-30T00:53:31.4482965Z",
+      "finishedUtc": "2026-12-30T00:56:46.8413788Z",
+      "gameLifetimeSeconds": 179.5110471,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P2-SELECT496-V1": "Managed passed. A chose Fixed and completed without reserves. B chose Tactical, reviewed and placed five Scouts. After refresh and handoff A saw all three units and chose the vehicle. Both viewers saw Vehicle / 1 model, five placed and nine unplaced, with no placement controls. The privacy curtain hid the prior view on each switch. The managed host stopped cleanly.",
+  "P2-SELECT496-V2": "Attach passed. A chose Tactical, B chose Fixed and A declared Strategic Reserves then Deep Strike. After B placed and refreshed the Scouts, A saw only the Scout option. Both viewers saw Scouts / 5 models with the original five tokens and nine unplaced. Refresh and private handoffs preserved the selection. No placement controls appeared. The separate host stayed healthy after the client exited and stopped normally.",
+  "limits": "49.6.0 covers the standard game through A’s first deployment selection. A’s placements and later turns on this profile are pending. 49.4.0 is the default. Linux is untested."
+}
