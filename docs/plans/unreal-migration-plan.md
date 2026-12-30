@@ -1,12 +1,39 @@
 # Unreal client migration and development plan
 
-**Revision 979, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 980, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-ALPHA496 — Place Player A’s first deployment unit on Core 49.6.0
+
+[PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) on `codex/p2-alpha-496` follows [P2-SELECT496 / PR #288](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/288) at `c57933a55730c3a4427f69aa1366ccd5bdff70b3`. Use the standard game on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay intact. Stop after A’s first placement, before answering the next request.
+
+### Implementation
+
+- [x] After B deploys five Scouts and A selects a unit, let only A edit, review and confirm its placement. Match the ordered members and poses for one vehicle, three Deep Strike models or five Scouts. Leave legality to Core.
+- [x] Bind the draft to the current viewer, request, board and revision. Reject stale controls and repeated submissions. Preserve the original command through uncertainty. For a bare HTTP 422 ([Core #588](https://github.com/SobolGaming/Warhammer_40k_AI/issues/588)), require explicit reconciliation, the same refusal and a verified unchanged offer before correction.
+- [x] Verify A’s reviewed poses on both boards across refresh, reopen and handoff. Preserve B’s five Scouts, revealed choices and reserves. Check A’s next request without offering controls. Expect `select_deployment_unit` with one or two units left, otherwise `select_redeploy_unit`.
+
+### Verification
+
+**Full slot 17.** Run all seven because this change affects the shared placement editor, viewer identity checks and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/c57933a55730c3a4427f69aa1366ccd5bdff70b3/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 20.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+All four checks block PR #289. Codex runs the [Windows x64 procedure](../development/p2-alpha-496.md) on the clean branch and matching package. Use PowerShell 7, UE 5.8.3 and the pinned loopback host. Record tester, UTC, source, Core, package, actual executable path and hash, actions, HTTP results, private evidence references and shutdown. Keep credentials, identifiers, raw logs and screenshots local. No owner review or retest is required. Linux remains unverified.
+
+- [ ] **P2-ALPHA496-A** Obtain independent code and requirements reviews. Build the Editor. Run Unit, Camera, Slate, offline launcher and history checks, the selected live suite, delayed setup and both transport controls. Check all three unit sizes, ordered poses, stale controls, invalid placement recovery and both viewers’ boards.
+- [ ] **P2-ALPHA496-B** Build the matching Development Game and stage a verified physical copy in [current](#windows-playtest-slot). Run every packaged check there, including resources, Managed and Attach 49.6.0, Managed 49.5.0, explicit 49.4.0 and omitted version.
+- [ ] **P2-ALPHA496-V1** Follow the [Managed game](../development/p2-alpha-496.md#managed-game). Complete without reserves and place B’s Scouts. Have A select, review and place the vehicle. Check both views for six placed, eight unplaced, two units left and no next action. Verify shutdown.
+- [ ] **P2-ALPHA496-V2** Follow the [attached game](../development/p2-alpha-496.md#attached-game). Reserve both units and place B’s Scouts. Have A select, review and place five Scouts. Check both views for ten placed, four unplaced and redeployment next with no action enabled. Verify separate host health and shutdown.
+
+### Next scope after P2-ALPHA496
+
+Let A select and place the remaining deployment units. Handle redeployment separately.
 
 ## P2-SELECT496 — Select A’s first deployment unit on Core 49.6.0
 
