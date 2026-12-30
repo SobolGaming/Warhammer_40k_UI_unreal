@@ -6,12 +6,12 @@ For a rebuild use a clean checkout at the source commit, close any running clien
 
 ## Verified Windows copy
 
-Before verification, substitute the full frozen source commit for `CANDIDATE_SHA` throughout this guide and use `git switch --detach CANDIDATE_SHA` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
+Use `git switch --detach f79b47fad835cdbfa16d4e936ee63388a47ac4b2` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$build = 'CANDIDATE_SHA'
+$build = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 $copyReceipt = (Resolve-Path -LiteralPath '.local\development\p3terrain496-outside-copy.json').Path
 $resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
 ```
@@ -52,7 +52,7 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -77,7 +77,7 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -140,7 +140,7 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -171,7 +171,7 @@ For packaged Attach start the [separate 49.6.0 server](#separate-server), then r
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -193,7 +193,7 @@ In terminal 1 start the 49.6.0 server for Attach only. Leave the terminal open u
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = 'f79b47fad835cdbfa16d4e936ee63388a47ac4b2'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -210,6 +210,25 @@ try {
 }
 ```
 
+## Automated footprint check
+
+Keep `Warhammer.LiveCore.Unit.Terrain.FootprintScene` in the regular Unit run above. It builds the real scene in a temporary preview world, checks both colours, verifies the start and end of each segment including the last segment back to the first point, and clears the board. The three 49.6.0 integration games check all 16 rings, 204 vertices and six links separately from the 30 raised features.
+
+The packaged client was built from `f79b47fad835cdbfa16d4e936ee63388a47ac4b2`. The offline checker was calibrated separately after capturing the game. Run it in the final PR checkout with the staged public mission. For a detached build checkout, retrieve the exact reviewed checker from the same repository using `git show 53266fe6f36c7e3d58b4fc0c74b198eaa26ad731 | Set-Content -Encoding utf8 .local/development/p3terrain496-image.py` after creating `.local/development` if needed. In that case use `.local/development/p3terrain496-image.py` as the script path below.
+
+Use the following offline check on each full-resolution game-window capture listed below. Use the default framed camera, standard HUD, grid and deployment zones off, and a far board edge at least 480 pixels wide. A PNG or JPEG of just the game window works. Keep images private. Use Python with Pillow installed. If needed, create a local environment once with `py -3.12 -m venv .local/footprint-check`, then run `./.local/footprint-check/Scripts/python.exe -m pip install Pillow` and substitute that interpreter for `python`.
+
+```powershell
+function Test-TerrainFootprintCapture([string]$CapturePath) {
+    if (!(Test-Path -LiteralPath $CapturePath -PathType Leaf)) { throw 'Supply the full captured game window.' }
+    python -I -B -X utf8 tests/migration/check_terrain_footprints.py $CapturePath
+    if ($LASTEXITCODE -eq 1) { throw 'A terrain perimeter is missing or too faint.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Check Python, Pillow, the mission file and capture framing.' }
+}
+```
+
+Pass each filename to `Test-TerrainFootprintCapture` as its argument. The [checker](../../tests/migration/check_terrain_footprints.py) verifies the mission hash, recovers the board perspective, locates the six objective discs and samples narrow strokes along the expected edges. Raised walls can hide the outline. The checker uses the public wall geometry and camera to exclude covered samples before checking colour. It requires at least eight samples and 8% of the perimeter to be testable, then at least 60% coverage of the exposed length of **each** of ten green and six gold rings. The scene check covers full closure independently. The output arrays follow mission order within each colour. A framing error is inconclusive and requires another capture. On a capture from the affected earlier client where only buildings and discs appear, require exit code 1 and inspect the coverage. A failure to register the image cannot serve as the negative control.
+
 ## Managed game
 
 In the original build shell use the following. For a fresh shell set `$build` to the exact source hash, `$copyReceipt` to the full rebuilt receipt path printed above and start in the repository root.
@@ -223,7 +242,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Keep uncertain placements locked for explicit reconciliation. Neither visible game requires a rejection.
 
-- [ ] **P3-TERRAIN496-V1** Create one standard Managed game. With the default camera, check all 16 area boundaries around the raised features, including six gold objective-linked rings and ten green rings. Check the separate objective discs and that the outlines survive Refresh. Capture the complete window before and after refresh, verify both with the image check, then close with Alt+F4. Check owned shutdown.
+- [x] **P3-TERRAIN496-V1** Create one standard Managed game. With the default camera, check all 16 area boundaries around the raised features, including six gold objective-linked rings and ten green rings. Check the separate objective discs and that the outlines survive Refresh. Capture the complete window before and after refresh, verify both with the image check, then close with Alt+F4. Check owned shutdown.
 
 ## Attached game
 
@@ -234,4 +253,4 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P3-TERRAIN496-V2** Create a fresh standard game in Attach mode. Hand off through the opaque curtain to B before A chooses a mission. Check the waiting state, capture B’s board and verify the same footprints. Hand back to A, refresh and verify again. Confirm no player commands in either game. Close the client, check Attach health and stop the separately owned server.
+- [x] **P3-TERRAIN496-V2** Create a fresh standard game in Attach mode. Hand off through the opaque curtain to B before A chooses a mission. Check the waiting state, capture B’s board and verify the same footprints. Hand back to A, refresh and verify again. Confirm no player commands in either game. Close the client, check Attach health and stop the separately owned server.

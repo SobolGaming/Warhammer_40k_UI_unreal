@@ -6,7 +6,9 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P3-TERRAIN496**. Use the [terrain guide](docs/development/p3-terrain-496.md). Guard the separate public terrain area outlines and objective links with both geometry and rendered checks. Keep the read-only redeployment boundary.
+Completed **[P3-TERRAIN496 / PR #291](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/291)**. [3,230 automated checks](docs/plans/evidence/2026-12-30-p3terrain496-native.json), five Slate cases and [both packaged views](docs/plans/evidence/2026-12-30-p3terrain496-visible.json) passed. Preserve the separate public terrain outlines and objective links. Leave redeployment read-only until the next slice.
+
+Keep `Warhammer.LiveCore.Unit.Terrain.FootprintScene` in regular automation. For board rendering, terrain decoding or camera framing changes, use the [footprint check](docs/development/p3-terrain-496.md#automated-footprint-check) on an existing default Layout 3 capture. Require every outline to pass. Keep images private and record the per-ring scores. Reuse a scheduled graphical run when possible.
 
 Completed **[P2-DEPLOY496 / PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290)**. Follow [the deployment guide](docs/development/p2-deploy-496.md) on `codex/p2-deploy-496`. Finish A’s remaining deployment decisions on the standard 49.6.0 roster and check both boards. Leave redeployment read-only. [3,229 automated checks](docs/plans/evidence/2026-12-30-p2deploy496-native.json), five Slate cases and both [Managed](docs/plans/evidence/2026-12-30-p2deploy496-managed.json) and [Attach](docs/plans/evidence/2026-12-30-p2deploy496-attach.json) graphical games passed. No owner retest is required.
 
