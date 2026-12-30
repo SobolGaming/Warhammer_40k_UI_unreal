@@ -1,12 +1,35 @@
 # Unreal client migration and development plan
 
-**Revision 991, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 992, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-REDEPLOY496 — Complete redeployment without moving units
+
+Start from [PR #291](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/291) merged at `800aff08`. Use branch `codex/p2-redeploy-496`. On the standard 49.6.0 game allow each player to finish redeployment with every model in place. Continue to support the 49.4.0 default and 49.5.0 gameplay.
+
+- [ ] Validate the complete public choice and board for each viewer. Offer only the issued **Complete Redeploys** option to the acting player. State that repositioning is unavailable. Keep both players’ reserves, placements, terrain and revealed missions intact. Never submit on handoff or refresh.
+- [ ] Validate the exact command, receipt and successor from A to B to the first pre-battle decision for A. Reject stale controls, reused aliases, changed boards, wrong viewers and out-of-order transitions. Support refresh and reopening at each boundary. Leave relocation, pre-battle actions and Scout moves outside this PR.
+- [ ] Obtain independent code and requirements reviews and pass the focused checks, full Unit and Camera suite, Slate, live games, histories, launcher, transport, delayed viewer and package checks. Record source, executable, timings and results.
+
+### Verification
+
+**Full slot 20.** Run all seven for the scheduled complete regression and the shared setup reader. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/800aff082bbb323e22d726dbf95a30fabcec59f4/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 25.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Use the [reproduction guide](../development/p2-redeploy-496.md) for both blocking graphical checks, including the model positions, compilation, packaging and startup commands. Run every package test from [current](#windows-playtest-slot). Use fresh loopback games and record only redacted results. No owner review is needed for the existing control style. Linux remains untested.
+
+- [ ] **P2-REDEPLOY496-V1** In Managed, create one game. Choose a Fixed pair for A and Tactical for B. Reserve the vehicle then the Deep Strike unit. Deploy both Scout squads as below. Verify ten models placed and four unplaced. Refresh A and submit Complete Redeploys exactly once. A must see a handoff prompt. Pass through the opaque curtain and let B do the same. Inspect both boards and refresh at the first read-only pre-battle decision. Check ten accepted player commands and owned shutdown.
+- [ ] **P2-REDEPLOY496-V2** In Attach, create a fresh game. Choose Tactical for A and a Fixed pair for B. Put the vehicle in Strategic Reserves then finish declarations. Deploy B’s Scouts, A’s Deep Strike unit and A’s Scouts in that order. Confirm thirteen placed and one unplaced. Inspect B’s waiting board before A finishes redeployment. Hand back and complete for A. Complete for B only after the next handoff. Verify twelve accepted player commands, unchanged boards, no pre-battle controls and separate server health after closing the client.
+
+### Next scope after P2-REDEPLOY496
+
+Expose completion of the two pre-battle turns without a Scout move. First inspect the resulting public request and decide the smallest supported stopping point.
 
 ## P3-TERRAIN496 — Show terrain footprints on the standard battlefield
 
