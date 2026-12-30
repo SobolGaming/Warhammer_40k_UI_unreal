@@ -21950,7 +21950,13 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
     {
         return Next.AfterDeployment != EAfterDeployment496::Movement || !Exact(Earlier.ChoiceA, TEXT("tactical"));
     }
-    if (Earlier.AfterDeployment == EAfterDeployment496::Battle) { return true; }
+    if (Earlier.AfterDeployment == EAfterDeployment496::Battle)
+    {
+        // An interrupted draw read cannot be confirmed by a bare Movement
+        // header. Only a verified waiting B may miss the whole Command phase.
+        return Next.AfterDeployment != EAfterDeployment496::Movement ||
+            (Exact(Earlier.Viewer, TEXT("player-b")) && Exact(Earlier.ChoiceA, TEXT("tactical")));
+    }
     if (Next.AfterDeployment != Earlier.AfterDeployment)
     {
         const bool bOrders = Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
