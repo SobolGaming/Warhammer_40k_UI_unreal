@@ -170,7 +170,7 @@ struct FLiveCoreSetup496
 
     int32 AlphaUnitCount() const { return 3 - int32(bVehicle) - int32(bDeep); }
     TArray<FLiveCoreDeploymentPose> PlacedPoses;
-    FString Selection, SelectionResult, DeploymentBoard, BattlefieldId;
+    FString Selection, SelectionResult, DeploymentBoard, BattlefieldId, FinalGeometryHash;
     // Public ordered model IDs for each eligible unit. At placement only the
     // selected row survives. Request and result aliases stay viewer-local.
     TMap<FString, TArray<FString>> DeploymentUnits;
@@ -19226,6 +19226,10 @@ static bool Deployment(const FObject& View, const FObject& Models, const TArray<
     }
     if (IsString(View, TEXT("current_setup_step"), Redeploy) || IsString(View, TEXT("current_setup_step"), Prebattle))
     {
+        // Core's physical geometry excludes interaction changes. Neither pass
+        // can change its public identity, even if the model counts agree.
+        if (Setup && (!String(Board, TEXT("authoritative_geometry_hash"), Setup->FinalGeometryHash) ||
+            !FightHexId(Setup->FinalGeometryHash))) { return false; }
         // 49.6 verifies the actual reserve set and all placed poses above.
         // The older route always reserves the vehicle and places thirteen models.
         return !bParameterized && Undeployed.IsEmpty() &&
@@ -21544,6 +21548,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
     if ((Earlier.bDeployment && !Next.bDeployment) ||
         (Earlier.bPlaced && !Next.bPlaced) ||
         Next.AfterDeployment < Earlier.AfterDeployment ||
+        (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
     for (const FString& Unit : Earlier.PlacedAlpha)
@@ -24428,7 +24433,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset();
+    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -24542,7 +24547,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
         AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
         VerifiedOpeningChoices.Reset();
-        PendingSetup.Reset(); SetupViews.Reset();
+        PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -24623,6 +24628,15 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         if ((Prior && Metadata.Revision < Prior->Revision) ||
             (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision)))
         { Fail(TEXT("Setup metadata regressed this player's verified revision.")); return; }
+        // Public turns are ordered across players. Their private revisions
+        // are independent, so never compare one viewer's counter to the other's.
+        for (const auto& Known : SetupViews)
+        {
+            if (Metadata.Setup496->AfterDeployment < Known.Value->AfterDeployment)
+            { Fail(TEXT("Setup metadata predates the verified redeployment turn.")); return; }
+        }
+        if (RetiredSetupCheckpoint(*Metadata.Setup496))
+        { Fail(TEXT("Setup metadata reused an earlier checkpoint.")); return; }
         // A failed first open or handoff must not pin unpaired metadata.
         PendingSetup = MoveTemp(Metadata.Setup496);
         State.Status = TEXT("Checking this player's current setup with Core…");
@@ -25044,7 +25058,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset();
+    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -26419,6 +26433,12 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
     }
     if (const auto* Offer = CurrentShootingAllocation()) { return Offer->Labels[Index]; }
     return Option.Label;
+}
+
+bool FLiveCoreSession::RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const
+{
+    return PreviousSetupCheckpoints.ContainsByPredicate([&View](const auto& Earlier)
+    { return Exact(Earlier.Key, View.Cursor) || Exact(Earlier.Value, View.Hash); });
 }
 
 bool FLiveCoreSession::AlreadyAcceptedSetup(const FString& RequestId) const
@@ -28255,7 +28275,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const bool bFinish = bReserve && Prior && (Prior->bDeep || Prior->bVehicle ||
             Exact(Retained.ReserveOption, LiveCoreProtocol::Setup496::Complete));
         // Even a refusal resolves the command. Check viewer scope before applying either outcome.
-        if (!Outcome.Setup496 || !Exact(Outcome.GameId, VerifiedGameId) ||
+        if (!Outcome.Setup496 || RetiredSetupCheckpoint(*Outcome.Setup496) || !Exact(Outcome.GameId, VerifiedGameId) ||
             !Exact(Outcome.Setup496->CreatedAt, SetupCreatedAt) ||
             !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
@@ -28669,6 +28689,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     {
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
         AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request);
+        PreviousSetupCheckpoints.Emplace(Prior->Cursor, Prior->Hash);
         auto Accepted = MakeShared<FLiveCoreSetup496>(*Outcome.Setup496);
         Accepted->Members = Prior->Members;
         if (!Retained.ReserveOption.IsEmpty() || Accepted->bDeployment)
@@ -28676,6 +28697,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             if (Prior->bDeployment)
             {
                 Accepted->DeploymentBoard = Prior->DeploymentBoard;
+                Accepted->FinalGeometryHash = Prior->FinalGeometryHash;
                 Accepted->BattlefieldId = Prior->BattlefieldId;
                 Accepted->PlacedAlpha = Prior->PlacedAlpha;
                 Accepted->PlacedPoses = Prior->PlacedPoses;
@@ -28800,7 +28822,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
         const auto& Fresh = Candidate.Setup496;
-        bVerified = Fresh && (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
+        bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh) &&
+            (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
         {
@@ -29072,6 +29095,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         // Retire superseded aliases only after the complete read has been verified.
         for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup})
         {
+            if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
+            { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
             if (Earlier && !Earlier->Request.IsEmpty() && !Exact(Earlier->Request, Candidate.Setup496->Request))
             { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
             if (Earlier && (Earlier->bPlaced != Candidate.Setup496->bPlaced ||
@@ -29319,6 +29344,6 @@ void FLiveCoreSession::Shutdown()
     bAttachedSession = false; PendingAttached.Reset(); AttachedViews.Reset(); AttachedReceipt.Reset();
     AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     VerifiedOpeningChoices.Reset();
-    PendingSetup.Reset(); SetupViews.Reset();
+    PendingSetup.Reset(); SetupViews.Reset(); PreviousSetupCheckpoints.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

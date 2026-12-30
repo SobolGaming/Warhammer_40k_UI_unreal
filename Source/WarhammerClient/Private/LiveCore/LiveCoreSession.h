@@ -1880,6 +1880,9 @@ private:
     FString VerifiedOpeningChoices; // Digest of both public choices, only after reveal.
     // Retain only viewer-specific checkpoints. Never retain a playable offer across a handoff.
     TMap<FString, TSharedPtr<const FLiveCoreSetup496>> SetupViews;
+    // Only the bounded setup sequence, never full projections or a battle history.
+    TArray<TPair<FString, FString>> PreviousSetupCheckpoints;
+    bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;

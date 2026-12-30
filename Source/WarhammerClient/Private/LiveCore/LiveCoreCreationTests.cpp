@@ -1500,6 +1500,11 @@ static FString Setup(const FControl& Control, FSetupSnapshot View, bool bFixedA 
     }();
     if (Board.IsEmpty()) { return {}; }
     Replace(TEXT(R"("objectives_by_id":{})"), *Board);
+    if (View.Redeploy())
+    {
+        Replace(TEXT(R"("battlefield_view":{)"),
+            TEXT(R"("battlefield_view":{"authoritative_geometry_hash":"7799113377991133779911337799113377991133779911337799113377991133",)"));
+    }
     if (View.Revealed())
     {
         // Keep the existing synthetic deployment interaction and both board zones.
@@ -2121,14 +2126,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         return Fields;
     };
-    const auto Opens = [&](FSetupSnapshot View, const FString& Projection, bool bValid)
+    const auto Opens = [&](FSetupSnapshot View, const FString& Projection, bool bValid,
+        const FSetupSnapshot* Header = nullptr)
     {
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Client.Get(), Attempts);
         Client->OpenExistingSession(Endpoint, Control.Id, View.Viewer());
         const auto& State = Client->GetState();
-        return Access::Respond(Client.Get(), 200, Delivery(Control, View)) &&
+        return Access::Respond(Client.Get(), 200, Delivery(Control, Header ? *Header : View)) &&
             Access::Respond(Client.Get(), 200, Projection) && Attempts.Num() == 2 &&
             (bValid ? State.Error.IsEmpty() && (View.Placed() ? AtPlaced(State, View) :
                 View.Placement() ? AtPlacement(State, View) : AtSelection(State, View)) :
@@ -2201,11 +2207,17 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Initial) &&
             State.ReserveOffer && State.HasAvailableOption(Route.First))) { return false; }
         const auto FirstButton = State.OpeningButtonOffer();
-        const auto Handoff = [&](FSetupSnapshot To, const FSetupSnapshot* MetadataView = nullptr)
+        const auto Handoff = [&](FSetupSnapshot To, const FSetupSnapshot* Stale = nullptr)
         {
             if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !NoActions(State)) { return false; }
             Client->ContinuePlayerHandoff();
-            return Access::Respond(Client.Get(), 200, Delivery(Control, MetadataView ? *MetadataView : To)) &&
+            if (Stale)
+            {
+                if (!Access::Respond(Client.Get(), 200, Delivery(Control, *Stale)) ||
+                    State.bBusy || State.Error.IsEmpty() || !DisplayClearedForHandoff(State) || !NoActions(State)) { return false; }
+                Client->ContinuePlayerHandoff();
+            }
+            return Access::Respond(Client.Get(), 200, Delivery(Control, To)) &&
                 Access::Respond(Client.Get(), 200, Setup(Control, To)) && State.Error.IsEmpty() &&
                 State.ViewerPlayerId == To.Viewer() && State.ProjectionRevision == To.Revision;
         };
@@ -3030,8 +3042,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (Route.Public == Step::NoReserve)
         {
             if (!ContinueDeployment(Unit::AlphaDeep, ADeepId)) { return false; }
-            // B last saw one A unit. The metadata now sees two, and the
-            // projection will arrive after A has placed the third elsewhere.
+            // On a new connection A can finish between reads. During handoff
+            // the same older metadata must fail once that placement is known.
             Intermediate = Watching;
             auto Premature = Choosing;
             Premature.Step = Step::Deployment;
@@ -3050,6 +3062,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         else if (!ContinueDeployment(Unit::AlphaScouts, AScoutId)) { return false; }
         if (!TestTrue(Label + TEXT(" both boards agree and only A may complete redeployment"),
             Choosing.Redeploy() && AtPlaced(State, Choosing) &&
+            (!Intermediate.IsSet() || Opens(Watching, Setup(Control, Watching), true, &Intermediate.GetValue())) &&
             Handoff(Watching, Intermediate.IsSet() ? &Intermediate.GetValue() : nullptr) && AtPlaced(State, Watching) &&
             !State.bLastCommandHasOutcome && Stop() && Opens(Choosing, Setup(Control, Choosing), true)))
         { return false; }
@@ -3057,16 +3070,29 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         // Keep both viewer histories. A and B receive the same completion ID
         // on different requests, but neither can use the other's button.
         auto Previous = ChooseA;
+        const auto WaitingForA = Watching;
+        const auto InitialPass = Choosing;
         for (bool bActorB : {false, true})
         {
             const auto Before = bActorB ? Watching : Choosing;
             const FString Who = Label + TEXT(" / ") + Before.Viewer();
             if (!TestTrue(Who + TEXT(" receives the issued pass without the other player's receipt"),
-                Handoff(Before) && AtPlaced(State, Before) && State.RedeployOffer &&
+                Handoff(Before, bActorB && Route.Public == Step::NoReserve ? &WaitingForA : nullptr) &&
+                AtPlaced(State, Before) && State.RedeployOffer &&
                 !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0)) { return false; }
             if (Route.Public == Step::NoReserve)
             {
                 const auto OldPass = State.OpeningButtonOffer();
+                const auto Header = Delivery(Control, Before);
+                const auto Board = Setup(Control, Before);
+                if (bActorB)
+                {
+                    const auto Other = Board.Replace(TEXT("77991133"), TEXT("77991134"));
+                    Client->Refresh();
+                    if (!TestTrue(TEXT("The public geometry cannot change during the two passes"),
+                        Other != Board && Access::Respond(Client.Get(), 200, Header) &&
+                        Access::Respond(Client.Get(), 200, Other) && !State.Error.IsEmpty() && NoActions(State))) { return false; }
+                }
                 Client->Refresh();
                 if (!TestTrue(Who + TEXT(" needs a fresh button even if the pass request did not change"),
                     NoActions(State) && State.Models.IsEmpty() &&
@@ -3133,6 +3159,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Attempts.Num() == ReadsAfterPasses && NoActions(State))) { return false; }
         if (Route.Public == Step::Deployment)
         {
+            // The final handoff has superseded both of A's redeployment views.
+            const auto Latest = Delivery(Control, Choosing);
+            for (const auto& Stale : {Latest.Replace(*Choosing.Cursor(), *InitialPass.Cursor()),
+                Latest.Replace(*Choosing.Digest(), *InitialPass.Digest())})
+            {
+                Client->Refresh();
+                if (!TestTrue(TEXT("A retired cursor or projection hash cannot authenticate a newer request"),
+                    Stale != Latest && Access::Respond(Client.Get(), 200, Stale) && !State.bBusy &&
+                    !State.Error.IsEmpty() && NoActions(State) && Client->CanRefresh())) { return false; }
+            }
             // A new alias and a higher revision cannot reopen an earlier setup step.
             auto Retired = Choosing;
             Retired.Next = Pass::PlayerA;
