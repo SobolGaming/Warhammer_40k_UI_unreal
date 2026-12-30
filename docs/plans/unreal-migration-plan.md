@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 985, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 986, 2026-12-30 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,7 +10,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P2-DEPLOY496 — Finish Player A’s deployment on Core 49.6.0
 
-[PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290) on `codex/p2-deploy-496` depends on [P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) at `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. The parent’s verification record at `603eb98b` is integrated. Merge the parent first, then check the integrated source again. Use the standard roster on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay. Leave redeployment unanswered.
+[PR #290](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/290) on `codex/p2-deploy-496` depends on [P2-ALPHA496 / PR #289](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/289) at `5400c0f7b1f238cc4ea9d7f7791c23660b6c3617`. The parent’s automated and Attach records are integrated. Merge the parent first, then check the integrated source again. Use the standard roster on Warhammer_40k_AI `275cd2ffc4c140373a54a3c5062a9801fdf471a0`. Keep the 49.4.0 default and 49.5.0 gameplay. Leave redeployment unanswered.
 
 ### Implementation
 
@@ -28,7 +28,7 @@ All four checks block this PR. Codex runs the [Windows x64 procedure](../develop
 - [x] **P2-DEPLOY496-A** Obtain fresh independent source and requirements reviews. Build the Editor. Run Unit, Camera, Slate, history and launcher suites, the selected live games, delayed viewer and both transport checks. Verify invalid placement recovery, old offer rejection and ordered members at later placements.
 - [x] **P2-DEPLOY496-B** Build the matching Development game. Verify the physical installation in [current](#windows-playtest-slot) before each packaged check. Run Resources, Managed and Attach 49.6.0, Managed 49.5.0 and both explicit and default 49.4.0.
 - [ ] **P2-DEPLOY496-V1** In the [Managed game](../development/p2-deploy-496.md#managed-game) take no reserves. Deploy B’s Scouts, then A’s vehicle, Deep Strike and Scouts. Check 6, 9 and 14 placed, all poses retained on both boards, redeployment read-only and owned shutdown.
-- [ ] **P2-DEPLOY496-V2** In the [attached game](../development/p2-deploy-496.md#attached-game) reserve the vehicle. Deploy B’s Scouts, then A’s Scouts and Deep Strike. Check 10 then 13 placed, one reserved, both boards, no redeployment action and separate host health and shutdown.
+- [x] **P2-DEPLOY496-V2** In the [attached game](../development/p2-deploy-496.md#attached-game) reserve the vehicle. Deploy B’s Scouts, then A’s Scouts and Deep Strike. Check 10 then 13 placed, one reserved, both boards, no redeployment action and separate host health and shutdown.
 
 ### Candidate history
 
@@ -46,7 +46,11 @@ Codex verified [3,229 automated checks](evidence/2026-12-30-p2deploy496-native.j
 - Each of the six packaged runs used the verified physical 50-file installation at `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe`, SHA-256 `7a503cc866627c050489e9e970d0dd7df8c90b961ede78c80f9b32ac02ef71e8`. See the [rebuild and launch guide](../development/p2-deploy-496.md#verified-windows-copy). Restage this exact build before testing if another PR occupies the slot.
 - One run on this workstation took 536.3 seconds for Unit and Camera including Editor startup. The slowest test was DraughtCommand at 176.18 seconds. ReserveRoutes496 took 2.65 seconds. The three existing 49.6.0 tests took 40.96, 49.58, 27.70 seconds respectively inside the Editor. All live games including host preparation and shutdown took 49.6 minutes. The package build took 104.9 seconds and packaged checks took 462.1 seconds. Offline controls and Python histories ran in a separate checkout of the same source during the parent’s headless run. The copied reports matched the originals by SHA-256. One full run each on the same machine took 3.32 seconds for ReserveRoutes496 on the parent and 2.65 seconds here. The parent ran histories at the same time as Unit and Camera. Different loads preclude a speed comparison. The expanded coverage uses the same three live games and existing Unit selector. The time between the offline and primary Editor runs is included in elapsed wall time.
 
-Both graphical checks remain pending during the owner’s display hold. They block merge. No owner input or retest is required for the listed gameplay checks. Linux remains unverified.
+### Graphical results
+
+**[Attach passed](evidence/2026-12-30-p2deploy496-attach.json)** on Windows x64 on 2026-12-30 UTC. Codex ran the verified build above from `current` for 348.5 seconds. Core returned HTTP 201 for creation and 200 for start and all 10 player commands. A chose Tactical and B chose Assassination and Bring It Down. A reserved only the vehicle. B deployed five Scouts. A saw Scouts and Deep Strike, then only Deep Strike. B saw a handoff message between placements. Five and three preview markers matched the drafts. Both views retained all prior positions through refresh and handoff at ten then thirteen placed. The vehicle remained in reserve. Both views ended at A’s read-only redeployment. The client and launcher exited normally. The separate Core host remained healthy after exit and stopped cleanly under its owner. The evidence links 20 private captures by hash.
+
+**Managed remains open.** The Managed game awaits the same test authorization as PR #289. Run it on this build after the parent passes. Use a fresh game with A choosing a Fixed pair and B choosing Tactical. Keep V1 unchecked until that run passes. Linux remains unverified.
 
 ### Next scope after P2-DEPLOY496
 
