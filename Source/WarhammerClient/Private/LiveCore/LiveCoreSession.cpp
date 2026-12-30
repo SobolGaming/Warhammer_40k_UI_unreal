@@ -28359,18 +28359,29 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         }
         else if (bPlace && Prior && Prior->bPlaced && Prior->PlacedAlpha.Num() + 1 == Prior->AlphaUnitCount())
         { ExpectedStep = EAfterDeployment496::RedeployA; }
-        bool bReused = false;
+        // A replay returns the original journal entry, which may predate
+        // the last GET. It must agree at equal revisions, and otherwise
+        // advance in the same order without reusing an observed checkpoint.
+        bool bConsistent = true;
         if (bVisibleNext && Outcome.Setup496)
         {
             for (const auto& Retired : AcceptedSetupRequests)
             {
-                if (Retired.Value.Contains(Outcome.Setup496->Request)) { bReused = true; break; }
+                if (Retired.Value.Contains(Outcome.Setup496->Request)) { bConsistent = false; break; }
+            }
+            for (const auto& Observed : Retained.ObservedPasses)
+            {
+                const auto& Journal = *Outcome.Setup496;
+                if (!Outcome.bAccepted || !(Journal.Revision >= Observed->Revision ?
+                    LiveCoreProtocol::Setup496::Follows(Journal, *Observed) :
+                    LiveCoreProtocol::Setup496::Follows(*Observed, Journal)))
+                { bConsistent = false; break; }
             }
         }
         const bool bFinish = bReserve && Prior && (Prior->bDeep || Prior->bVehicle ||
             Exact(Retained.ReserveOption, LiveCoreProtocol::Setup496::Complete));
         // Even a refusal resolves the command. Check viewer scope before applying either outcome.
-        if (!Outcome.Setup496 || RetiredSetupCheckpoint(*Outcome.Setup496) || !Exact(Outcome.GameId, VerifiedGameId) ||
+        if (!bConsistent || !Outcome.Setup496 || RetiredSetupCheckpoint(*Outcome.Setup496) || !Exact(Outcome.GameId, VerifiedGameId) ||
             !Exact(Outcome.Setup496->CreatedAt, SetupCreatedAt) ||
             !Exact(Outcome.SetupFromCursor, Retained.SetupCursor) ||
             (!bAdministrator && (!Prior || !Exact(Retained.ViewerPlayerId, ExpectedViewerPlayerId) ||
@@ -28393,7 +28404,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Outcome.Setup496->AfterDeployment != ExpectedStep ||
                     Outcome.Setup496->ConflictsWithMissions(Prior->ChoiceA) ||
                     (bPlace && Exact(Prior->Selection, Outcome.Setup496->Request)) ||
-                    (bVisibleNext && (bReused || Exact(Prior->Request, Outcome.Setup496->Request))))))))
+                    (bVisibleNext && Exact(Prior->Request, Outcome.Setup496->Request)))))))
         {
             MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
                 TEXT("Setup receipt differs from the original command or game.")), false);
@@ -28786,7 +28797,20 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
         AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request);
         PreviousSetupCheckpoints.Emplace(Prior->Cursor, Prior->Hash);
-        auto Accepted = MakeShared<FLiveCoreSetup496>(*Outcome.Setup496);
+        // Never lower the read floor after a valid but older journal reply.
+        // Keep this private until a matching or newer projection is verified.
+        auto Latest = Outcome.Setup496;
+        for (const auto& Observed : Retained.ObservedPasses)
+        {
+            if (Observed->Revision == Latest->Revision) { continue; }
+            if (Observed->Revision > Latest->Revision)
+            {
+                AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Latest->Request);
+                PreviousSetupCheckpoints.Emplace(Latest->Cursor, Latest->Hash);
+                Latest = Observed;
+            }
+        }
+        auto Accepted = MakeShared<FLiveCoreSetup496>(*Latest);
         Accepted->Members = Prior->Members;
         if (!Retained.ReserveOption.IsEmpty() || Accepted->bDeployment)
         {
@@ -29380,25 +29404,49 @@ void FLiveCoreSession::ReconcileUnknown()
                     !LiveCoreProtocol::Setup496::SessionIdentity(Metadata, Retained.ViewerPlayerId, bAdmin, Current) ||
                     !Exact(Current.Session, Self->State.SessionId) || !Exact(Current.Game, Self->VerifiedGameId) ||
                     !Exact(Current.CreatedAt, Self->SetupCreatedAt) || Current.Revision < Retained.ExpectedRevision ||
+                    (!Retained.bCompleteSetupPass && Current.AfterDeployment == EAfterDeployment496::Battle) ||
                     (!bAdmin && !Exact(Retained.ViewerPlayerId, Self->ExpectedViewerPlayerId)))
                 {
                     Self->MarkUnknown(ErrorText(Status, TEXT("session_verification_failed"),
                         TEXT("Could not confirm the original Core session. No command was sent.")), false);
                     return;
                 }
-                if (Current.AfterDeployment == EAfterDeployment496::Battle)
+                if (Retained.bCompleteSetupPass)
                 {
                     const auto Prior = Self->SetupViews.FindRef(Retained.ViewerPlayerId);
                     const auto Other = Self->SetupViews.FindRef(Exact(Retained.ViewerPlayerId, TEXT("player-a")) ?
                         TEXT("player-b") : TEXT("player-a"));
-                    if (!Prior || Current.Revision <= Prior->Revision || Current.ConflictsWithMissions(Prior->ChoiceA) ||
-                        Self->RetiredSetupCheckpoint(Current) || !LiveCoreProtocol::Setup496::DistinctCheckpoint(Current, *Prior) ||
-                        (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(Current, *Other)))
+                    TSharedPtr<const FLiveCoreSetup496> Observed;
+                    const auto Consistent = [&]()
+                    {
+                        if (!Prior || !LiveCoreProtocol::Setup496::Metadata(Metadata, Retained.ViewerPlayerId, false, Observed) ||
+                            Observed->AfterDeployment < Prior->AfterDeployment || Observed->ConflictsWithMissions(Prior->ChoiceA) ||
+                            Self->RetiredSetupCheckpoint(*Observed) ||
+                            (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Other))) { return false; }
+                        for (const auto& Retired : Self->AcceptedSetupRequests)
+                        {
+                            if (Retired.Value.Contains(Observed->Request)) { return false; }
+                        }
+                        for (const auto& Earlier : Retained.ObservedPasses)
+                        {
+                            if (!LiveCoreProtocol::Setup496::Follows(*Observed, *Earlier)) { return false; }
+                        }
+                        // Metadata omits poses, so compare an unchanged read
+                        // against the full prior projection in this direction.
+                        return Observed->Revision == Prior->Revision ?
+                            LiveCoreProtocol::Setup496::Follows(*Prior, *Observed) :
+                            Observed->AfterDeployment > Prior->AfterDeployment &&
+                                LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Prior);
+                    };
+                    if (!Consistent())
                     {
                         Self->MarkUnknown(ErrorText(Status, TEXT("session_verification_failed"),
-                            TEXT("The opening battle request conflicts with the original game. No command was sent.")), false);
+                            TEXT("The setup turn conflicts with the original game. No command was sent.")), false);
                         return;
                     }
+                    if (Observed->Revision > Prior->Revision &&
+                        (Retained.ObservedPasses.IsEmpty() || Retained.ObservedPasses.Last()->Revision != Observed->Revision))
+                    { Self->PendingCommand->ObservedPasses.Add(MoveTemp(Observed)); }
                 }
                 if (Retained.Deployment)
                 {

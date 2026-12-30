@@ -2323,7 +2323,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const bool bWrongSuccessor = bPass && !Before.Prebattle() && Route.Public == Step::NoReserve;
             const bool bReuse = Route.Public == Step::Deployment &&
                 (Next.Step == Step::AfterStrategic || Next.Placement() || (bPass && !Before.bB));
-            const auto RejectReceipt = [&](const TCHAR* Problem, const FString& Invalid)
+            const auto RejectReceipt = [&](const TCHAR* Problem, const FString& Invalid, bool bCheckReads = false)
             {
                 if (!TestTrue(Label + TEXT(" / ") + Before.Viewer() + TEXT(" / ") + Problem,
                     Invalid != Accepted && Access::Respond(Client.Get(), 200, Invalid) &&
@@ -2336,8 +2336,33 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         Attempts.Num() == 1 && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
                         Reconcile(Client.Get(), Attempts, false, WrongViewer, false))) { return false; }
                 }
+                const auto Confirmed = Delivery(Control, Next);
+                if (bCheckReads)
+                {
+                    // Give an earlier turn a higher revision and entirely fresh identifiers.
+                    // This must fail on the turn itself, independently of retired checkpoints.
+                    auto Earlier = Next;
+                    Earlier.Next = Pass::RedeployB;
+                    const auto Regression = Delivery(Control, Earlier).Replace(Earlier.Alias(), BattleRequest)
+                        .Replace(*Earlier.Digest(), *FString::ChrN(64, TEXT('b')));
+                    auto WrongMode = Next;
+                    WrongMode.Next = Pass::Battle;
+                    WrongMode.bFixedA = !Before.bFixedA;
+                    if (!Before.bB) { WrongMode.Revision += 17; }
+                    const auto Block = [&](const TCHAR* Reason, const FString& Read)
+                    {
+                        return TestTrue(Label + TEXT(" / ") + Before.Viewer() + TEXT(" / ") + Reason,
+                            Read != Confirmed && Reconcile(Client.Get(), Attempts, false, Read, false) &&
+                            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
+                    };
+                    if (!Block(TEXT("No replay after a later-revision return to redeployment"), Regression) ||
+                        !Block(TEXT("No replay after reusing this player's retired request"),
+                            Confirmed.Replace(Next.Alias(), Before.bB ? PlaceRequest : FormationsRequest)) ||
+                        !Block(TEXT("No replay when battle metadata contradicts A's mode"), Delivery(Control, WrongMode)))
+                    { return false; }
+                }
                 return TestTrue(Label + TEXT(" replay the same finite selection after verifying the original player"),
-                    Reconcile(Client.Get(), Attempts, false, Delivery(Control, Next), true) &&
+                    Reconcile(Client.Get(), Attempts, false, Confirmed, true) &&
                     Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
             };
             if (bReuse && !RejectReceipt(TEXT("A reused request cannot settle a command"),
@@ -2352,7 +2377,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (Route.Public == Step::NoReserve)
                 {
                     if (!RejectReceipt(TEXT("Pre-battle completion must change actor"),
-                        Accepted.Replace(Before.bB ? TEXT("player-a") : TEXT("player-b"), Before.Viewer()))) { return false; }
+                            Accepted.Replace(Before.bB ? TEXT("player-a") : TEXT("player-b"), Before.Viewer()), true) ||
+                        !RejectReceipt(TEXT("The replay must preserve the verified request at this revision"),
+                            Accepted.Replace(Next.Alias(), BattleRequest)) ||
+                        !RejectReceipt(TEXT("The replay must preserve the verified projection hash"),
+                            Accepted.Replace(*Next.Digest(), *FString::ChrN(64, TEXT('b')))) ||
+                        !RejectReceipt(TEXT("The replay must preserve the verified cursor"),
+                            Accepted.Replace(*Next.Cursor(), *FString::ChrN(64, TEXT('c'))))) { return false; }
                 }
                 else
                 {
@@ -3415,6 +3446,82 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     TEXT(R"("public_secondary_mission_card_states":[{"player_id":"player-a","mode":"tactical"},)")))
             { return false; }
         }
+    }
+
+    // Separate sessions start at the same deployed board. The first advances
+    // between handoff reads. The second loses A's reply while B finishes elsewhere.
+    const FPlacedAlpha496 Placed{{MoveDeep, MoveScouts}};
+    const FSetupSnapshot ReadyA{false, 2, 61, Step::Deployment, Unit::Placed, Placed, Pass::PrebattleA};
+    const FSetupSnapshot WaitB{true, 2, 43, Step::Deployment, Unit::Placed, Placed, Pass::PrebattleA};
+    const FSetupSnapshot ReadyB{true, 2, 47, Step::Deployment, Unit::Placed, Placed, Pass::PrebattleB};
+    const FSetupSnapshot WaitA{false, 2, 65, Step::Deployment, Unit::Placed, Placed, Pass::PrebattleB};
+    const FSetupSnapshot BattleA{false, 2, 82, Step::Deployment, Unit::Placed, Placed, Pass::Battle};
+    const auto Opening = Setup(Control, ReadyA);
+    const auto Middle = Delivery(Control, WaitA);
+    const auto Latest = Delivery(Control, BattleA);
+    const auto Boundary = Setup(Control, BattleA);
+    for (bool bLost : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Client.Get(), Attempts);
+        const auto& State = Client->GetState();
+        Client->OpenExistingSession(Endpoint, Control.Id, ReadyA.Viewer());
+        if (!TestTrue(bLost ? TEXT("A can reopen before losing the completion response") :
+                TEXT("A can reopen before another client completes pre-battle"),
+            Access::Respond(Client.Get(), 200, Delivery(Control, ReadyA)) &&
+            Access::Respond(Client.Get(), 200, Opening) && State.Error.IsEmpty() && AtPlaced(State, ReadyA))) { return false; }
+        Attempts.Reset();
+        if (!bLost)
+        {
+            const auto Advance = [&](const FString& First, const FString& Second, FSetupSnapshot Expected)
+            {
+                if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+                Client->ContinuePlayerHandoff();
+                return Access::Respond(Client.Get(), 200, First) && NoActions(State) && State.bBusy &&
+                    Access::Respond(Client.Get(), 200, Second) && State.Error.IsEmpty() &&
+                    AtPlaced(State, Expected) && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0;
+            };
+            if (!TestTrue(TEXT("A finishes elsewhere between B's first read and B's pre-battle offer"),
+                    Advance(Delivery(Control, WaitB), Setup(Control, ReadyB), ReadyB)) ||
+                !TestTrue(TEXT("B finishes between A's intermediate metadata and the first battle projection"),
+                    Advance(Middle, Boundary, BattleA) && Attempts.Num() == 4 &&
+                    !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; })))
+            { return false; }
+            continue;
+        }
+
+        Client->SubmitOption(PrebattleId, State.OpeningButtonOffer());
+        const auto Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        if (!TestTrue(TEXT("A verifies a later battle before replaying the lost completion"),
+            Attempts.Num() == 1 && Attempts[0].bMutation &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Client.Get(), 0, {}) && State.bUnknown &&
+            Reconcile(Client.Get(), Attempts, false, Latest, true) &&
+            Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+        const auto Journal = Delivery(Control, WaitA, EReply::Accepted, Command.CommandId, ReadyA.Cursor());
+        if (!TestTrue(TEXT("A's earlier journal entry resolves the command once, without reopening B's turn"),
+            Access::Respond(Client.Get(), 200, Journal) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.AcceptedActionCount == 1 && !State.bUnknown && NoActions(State) &&
+            Access::PendingBody(Client.Get()).IsEmpty() && Attempts.Num() == 2 &&
+            !Attempts.Last().bMutation && Attempts.Last().Path.EndsWith(TEXT("/projection")))) { return false; }
+        Attempts.Reset();
+        if (!TestTrue(TEXT("The journal cannot authorize a different request at the observed battle revision"),
+            Access::Respond(Client.Get(), 200, Boundary.Replace(BattleA.Alias(), BattleRequest)) &&
+            State.bLastCommandAccepted && !State.Error.IsEmpty() && NoActions(State) &&
+            State.Models.IsEmpty() && Client->CanRefresh() && !Client->CanBeginPlayerHandoff())) { return false; }
+        Client->Refresh();
+        if (!TestTrue(TEXT("Even a consistent earlier pair of reads cannot undo the later observation"),
+            Access::Respond(Client.Get(), 200, Middle) && (!State.bBusy || Access::Respond(Client.Get(), 200, Setup(Control, WaitA))) &&
+            !State.Error.IsEmpty() && NoActions(State) && State.bLastCommandAccepted && Client->CanRefresh())) { return false; }
+        Client->Refresh();
+        if (!TestTrue(TEXT("Only the observed battle checkpoint restores the board without another command"),
+            Access::Respond(Client.Get(), 200, Latest) && Access::Respond(Client.Get(), 200, Boundary) &&
+            State.Error.IsEmpty() && AtPlaced(State, BattleA) && State.bLastCommandAccepted && State.AcceptedActionCount == 1 &&
+            !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; })))
+        { return false; }
     }
     return true;
 }

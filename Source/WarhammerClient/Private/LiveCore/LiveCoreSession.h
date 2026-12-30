@@ -1831,6 +1831,8 @@ private:
         FString ReserveOption;
         FString SetupUnitId;
         bool bCompleteSetupPass = false;
+        // At most one observation per later public turn during explicit recovery.
+        TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
