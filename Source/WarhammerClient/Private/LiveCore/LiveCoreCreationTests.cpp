@@ -4324,6 +4324,38 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Advance(Middle, Boundary, BattleA) && Attempts.Num() == 4 &&
                     !Attempts.ContainsByPredicate([](const auto& Attempt) { return Attempt.bMutation || Attempt.bAdministrator; })))
             { return false; }
+            // Leave B's last verified board at pre-battle while A handles
+            // all three Command requests here. B catches up only at Movement.
+            auto Active = BattleA;
+            Active.Follow = EDrawStop::Orders;
+            const auto Resolve = [&](const TCHAR* Option, Pass Next, int32 AdvanceBy)
+            {
+                const auto Previous = Active;
+                Active.Next = Next;
+                Active.Revision += AdvanceBy;
+                Client->SubmitOption(Option, State.OpeningButtonOffer());
+                Wire::FCommandEnvelope Issued;
+                Wire::FReadError ReadError;
+                return Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Issued, ReadError,
+                        Wire::EWireProfile::Contract49) &&
+                    Access::Respond(Client.Get(), 200, Delivery(Control, Active, EReply::Accepted,
+                        Issued.CommandId, Previous.Cursor())) &&
+                    Access::Respond(Client.Get(), 200, DrawView(*this, Control, Active.Follow, false, EDrawOwner::A, true, &Active)) &&
+                    State.Error.IsEmpty() && State.bLastCommandAccepted && AtPlaced(State, Active);
+            };
+            if (!TestTrue(TEXT("B's earlier setup view cannot veto A's verified transition to Movement"),
+                Resolve(TEXT("draw"), Pass::Drawn, 9) && Resolve(OrdersDecline, Pass::DeclinedOrders, 5) &&
+                Resolve(ReplaceDecline, Pass::TacticalMovement, 3))) { return false; }
+            Client->Refresh();
+            auto Waiting = Active;
+            Waiting.bB = true;
+            Waiting.Revision = ReadyB.Revision + 21;
+            if (!TestTrue(TEXT("A refreshes the Movement board and B catches up from the earlier pre-battle view"),
+                Access::Respond(Client.Get(), 200, Delivery(Control, Active)) &&
+                Access::Respond(Client.Get(), 200, DrawView(*this, Control, Active.Follow, false, EDrawOwner::A, true, &Active)) &&
+                State.Error.IsEmpty() && AtPlaced(State, Active) &&
+                Advance(Delivery(Control, Waiting), DrawView(*this, Control, Waiting.Follow, true, EDrawOwner::A, true, &Waiting),
+                    Waiting))) { return false; }
             continue;
         }
 

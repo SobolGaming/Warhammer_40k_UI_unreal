@@ -21942,20 +21942,32 @@ static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSet
         DistinctRequest(Next, Earlier);
 }
 
-static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+// B may have completed setup in another client, leaving an old local
+// checkpoint. A's verified Movement receipt or view proves the intervening
+// progress. It never substitutes for B's own board, hand or request checks.
+static bool VerifiedMovementA(const TMap<FString, TSharedPtr<const FLiveCoreSetup496>>& Views)
+{
+    const auto* A = Views.Find(TEXT("player-a"));
+    return A && A->IsValid() && (*A)->AfterDeployment == EAfterDeployment496::Movement &&
+        (*A)->bTacticalDraw && (*A)->PublicHand.Num() == 2;
+}
+
+static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
+    bool bVerifiedMovementA = false)
 {
     // Before Tactical A's draw we cannot use a bare Movement status as
     // proof of progress. Only Fixed A enters Movement straight from setup.
     if (Earlier.AfterDeployment < EAfterDeployment496::Battle)
     {
-        return Next.AfterDeployment != EAfterDeployment496::Movement || !Exact(Earlier.ChoiceA, TEXT("tactical"));
+        return Next.AfterDeployment != EAfterDeployment496::Movement || !Exact(Earlier.ChoiceA, TEXT("tactical")) ||
+            (bVerifiedMovementA && Exact(Earlier.Viewer, TEXT("player-b")));
     }
     if (Earlier.AfterDeployment == EAfterDeployment496::Battle)
     {
         // An interrupted draw read cannot be confirmed by a bare Movement
         // header. Only a verified waiting B may miss the whole Command phase.
         return Next.AfterDeployment != EAfterDeployment496::Movement ||
-            (Exact(Earlier.Viewer, TEXT("player-b")) && Exact(Earlier.ChoiceA, TEXT("tactical")));
+            (Exact(Earlier.Viewer, TEXT("player-b")) && (bVerifiedMovementA || Exact(Earlier.ChoiceA, TEXT("tactical"))));
     }
     if (Next.AfterDeployment != Earlier.AfterDeployment)
     {
@@ -22001,7 +22013,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     return Unchanged == 2 || (Unchanged == 1 && !Next.bSharedSource && Exact(Next.Viewer, TEXT("player-b")));
 }
 
-static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
+    bool bVerifiedMovementA = false)
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
@@ -22029,7 +22042,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         Next.AfterDeployment < Earlier.AfterDeployment ||
         (Earlier.AfterDeployment >= EAfterDeployment496::Battle && Earlier.AfterDeployment < EAfterDeployment496::Movement &&
             Next.ConflictsWithMissions(TEXT("tactical"))) ||
-        !FollowsDrawDecision(Next, Earlier) || !SameHand(Next, Earlier) ||
+        !FollowsDrawDecision(Next, Earlier, bVerifiedMovementA) || !SameHand(Next, Earlier) ||
         (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
@@ -24758,7 +24771,8 @@ bool FLiveCoreSession::FollowsInterruptedSetup(const FLiveCoreSetup496& Next) co
     // battle mode across viewers, but compares revisions only within a viewer.
     for (const auto& Earlier : InterruptedSetup)
     {
-        if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value)) { return false; }
+        if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value,
+                LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews))) { return false; }
     }
     return true;
 }
@@ -25176,7 +25190,9 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             if (Metadata.Setup496->AfterDeployment < Known.Value->AfterDeployment ||
                 Metadata.Setup496->ConflictsWithMissions(Known.Value->ChoiceA) ||
-                !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value))
+                !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value,
+                    Metadata.Setup496->AfterDeployment == EAfterDeployment496::Movement &&
+                    LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)))
             { Fail(TEXT("Setup metadata conflicts with the verified turn or missions.")); return; }
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496))
@@ -29472,7 +29488,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
         {
-            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
+            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value,
+                Fresh->AfterDeployment == EAfterDeployment496::Movement && LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)) ||
                 (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
                     !LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }
