@@ -1482,7 +1482,11 @@ struct FLiveCoreState
     bool HasOpeningScoutMovement() const;
     TSharedPtr<const FLiveCoreOpeningOffer> OpeningButtonOffer() const
     {
-        if (Setup496) { return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer; }
+        if (Setup496)
+        {
+            if (RedeployOffer) { return RedeployOffer; }
+            return ScoutUnitOffer ? ScoutUnitOffer : ReserveOffer ? ReserveOffer : SecondaryOffer;
+        }
         if (ScoutCoherencyOffer) { return ScoutCoherencyOffer; }
         if (HasOpeningScoutMovement()) { return FixedMovementOffer; }
         return HasOpeningScoutDie() || HasOpeningScoutEnd() || HasOpeningScoutEndB() || HasOpeningScoutEndA() ||
@@ -1825,6 +1829,7 @@ private:
         FString SecondaryOption;
         FString ReserveOption;
         FString SetupUnitId;
+        bool bCompleteSetupRedeploy = false;
         FString SetupCursor;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
@@ -1875,6 +1880,9 @@ private:
     FString VerifiedOpeningChoices; // Digest of both public choices, only after reveal.
     // Retain only viewer-specific checkpoints. Never retain a playable offer across a handoff.
     TMap<FString, TSharedPtr<const FLiveCoreSetup496>> SetupViews;
+    // Only the bounded setup sequence, never full projections or a battle history.
+    TArray<TPair<FString, FString>> PreviousSetupCheckpoints;
+    bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
