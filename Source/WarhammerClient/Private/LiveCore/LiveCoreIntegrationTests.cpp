@@ -1508,26 +1508,39 @@ struct FReserveRoute
                         else if (Deployment == EDeploymentView::CardAction && !bB)
                         {
                             const bool bNewCard = Step == EStep::DrawnA || Step == EStep::TargetedA;
+                            const bool bShuffle = bKeep && bSharedDrawSource &&
+                                (Same(Mission, TEXT("behind-enemy-lines")) || Same(Mission, TEXT("forward-position"))) &&
+                                (Cards.Contains(TEXT("Assassination")) || Cards.Contains(TEXT("Centre Ground")) ||
+                                 Cards.Contains(TEXT("Display of Might")) || Cards.Contains(TEXT("Engage on All Fronts")) ||
+                                 Cards.Contains(TEXT("No Prisoners")) || Cards.Contains(TEXT("Outflank")) ||
+                                 Cards.Contains(TEXT("Overwhelming Force")) || Cards.Contains(TEXT("Secure No Man's Land")));
                             if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
                                 View.DecisionPresentation == Presentation::FiniteOptions &&
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
                                 View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
                                 (bNewCard ? !CardRequests.Contains(View.RequestId) :
                                     !CardRequests.IsEmpty() && Same(View.RequestId, CardRequests.Last())) &&
-                                (bBeacon || bGuard || (View.Options.Num() == 1 && View.HasAvailableOption(View.Options[0].Id) &&
+                                (bBeacon || bGuard || (View.Options.Num() == (bShuffle ? 2 : 1) && View.HasAvailableOption(View.Options[0].Id) &&
                                     !View.Options[0].ReserveFigures)))) { return Stop(); }
                             if (bNewCard) { CardRequests.Add(View.RequestId); }
                             if (bBeacon && !Test.TestTrue(TEXT("Beacon offers all and only A's deployed units, with the vehicle last"),
                                 BeaconRows496(View, Prompt.GetValue()))) { return Stop(); }
                             if (bGuard && !Test.TestTrue(TEXT("Burden offers the next marker, each unused deployed unit and an explicit Skip"),
                                 GuardRows496(View, Prompt.GetValue(), GuardAnswers.Num()))) { return Stop(); }
-                            const auto& Row = bGuard && GuardRoute496[GuardAnswers.Num()].Unit ? View.Options[0] : View.Options.Last();
+                            const auto& Row = bKeep || (bGuard && GuardRoute496[GuardAnswers.Num()].Unit) ?
+                                View.Options[0] : View.Options.Last();
                             if (bKeep)
                             {
-                                if (!Test.TestTrue(TEXT("When Drawn offers only Keep for the next optional mission"),
+                                if (!Test.TestTrue(TEXT("When Drawn offers Keep and only the supported original pairs also offer Shuffle"),
                                     Same(View.RequestType, TEXT("resolve_tactical_secondary_when_drawn")) &&
                                     Same(Prompt->Title, TEXT("When Drawn")) && Prompt->Detail &&
-                                    Same(Prompt->Detail, Cards.Contains(Stronghold) ?
+                                    (!bShuffle || (Same(View.Options[1].Id, TEXT("shuffle:") + Mission) &&
+                                        Same(View.Options[1].Label, TEXT("Shuffle ") + Mission) &&
+                                        View.HasAvailableOption(View.Options[1].Id) && !View.Options[1].ReserveFigures &&
+                                        Same(View.FiniteOptionLabel(1), TEXT("Shuffle ") + *When))) &&
+                                    Same(Prompt->Detail, bShuffle ?
+                                        TEXT("Keep this mission or shuffle it back and draw a replacement.") :
+                                        Cards.Contains(Stronghold) ?
                                         TEXT("Keep this mission. Core will replace Defend Stronghold automatically.") :
                                         TEXT("Keep this mission. The preview supports keeping both cards.")) &&
                                     Same(Row.Id, TEXT("keep:") + Mission) && Same(Row.Label, TEXT("Keep ") + Mission) &&
@@ -1627,9 +1640,9 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-REDRAW496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("P2-SHUFFLE496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
-                        Test.AddInfo(FString::Printf(TEXT("P2-REDRAW496 mandatory=%d"), int32(bMandatoryRedraw)));
+                        Test.AddInfo(FString::Printf(TEXT("P2-SHUFFLE496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }
