@@ -2191,7 +2191,27 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                             FString(Prompt->Title) == TEXT("Movement") &&
                             Message.Contains(TEXT("Player A can review the first Movement choice"));
                     }
-                    if (!bOrders && !bReplace) { return Message.Contains(TEXT("Tactical cards drawn")); }
+                    if (!bOrders && !bReplace)
+                    {
+                        // Discard also has a public Target in the hand. That second
+                        // card must not reveal or override the first private choice.
+                        auto OtherViewer = State;
+                        OtherViewer.ViewerPlayerId = View.bB ? TEXT("player-a") : TEXT("player-b");
+                        if (OtherViewer.SetupPrompt(true, true) || State.DecisionPresentation != Presentation::PrebattleComplete)
+                        { return false; }
+                        if (View.bB && View.Follow != EDrawStop::Target)
+                        {
+                            return Message == TEXT("Private choice Player A has a private decision. Read only.");
+                        }
+                        const TCHAR* Detail = View.Follow == EDrawStop::When ?
+                            TEXT("Player A can keep this card or shuffle it back. Read only.") :
+                            View.Follow == EDrawStop::Discard ? TEXT("Player A can keep or discard this card. Read only.") :
+                            View.Follow == EDrawStop::Beacon ? TEXT("Player A chooses a unit to carry the Beacon. Read only.") :
+                            View.Follow == EDrawStop::Guard ?
+                                TEXT("Player A chooses a unit to guard this objective or skips it. Read only.") :
+                            TEXT("Player B chooses an objective in No Man's Land. Read only.");
+                        return FString(Prompt->Title) == First && FString(Prompt->Detail) == Detail;
+                    }
                     if (FString(Prompt->Title) != (bReplace ? TEXT("Tactical replacement") : TEXT("New Orders"))) { return false; }
                     if (View.bB)
                     {
@@ -3720,6 +3740,43 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         if (Follow == EDrawStop::When)
         {
+            // Same two public cards. If Cleanse resolved before the mandatory
+            // redraw brought Plunder, the private choice is for the second card.
+            const auto CheckPair = [&](bool bRedrawn)
+            {
+                TSharedPtr<FJsonObject> PairView;
+                Wire::FReadError PairError;
+                const auto Pair = Hand.Replace(TEXT("behind-enemy-lines"), bRedrawn ? TEXT("plunder") : TEXT("cleanse"))
+                    .Replace(TEXT("no-prisoners"), TEXT("plunder"));
+                if (!Wire::ParseObject(Pair, PairView, PairError)) { return false; }
+                if (bRedrawn)
+                {
+                    const auto& Rows = PairView->GetObjectField(TEXT("projection"))->
+                        GetArrayField(TEXT("public_secondary_mission_card_states"));
+                    TSharedPtr<FJsonObject> Resolved;
+                    if (!Wire::ParseObject(TEXT(R"({"beacon_unit_instance_id":null,"guard_selection_battle_round":null,
+                        "guarded_objective_unit_ids":[],"resolved_guard_objective_ids":[],"tempting_objective_id":null,
+                        "resolved_objective_control_record_ids":[],"when_drawn_resolved":true})"), Resolved, PairError))
+                    { return false; }
+                    Rows[0]->AsObject()->SetStringField(TEXT("secondary_mission_id"), TEXT("cleanse"));
+                    Rows[0]->AsObject()->SetObjectField(TEXT("selection_payload"), Resolved);
+                    Rows[1]->AsObject()->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('d')));
+                }
+                TArray<FOpenRequestAttempt> PairAttempts;
+                auto PairClient = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(PairClient.Get(), PairAttempts);
+                PairClient->OpenExistingSession(Endpoint, Control.Id, After.Viewer());
+                if (!Access::Respond(PairClient.Get(), 200, Header) ||
+                    !Access::Respond(PairClient.Get(), 200, DrawJson(PairView))) { return false; }
+                const auto& PairState = PairClient->GetState();
+                const auto PairPrompt = PairState.SetupPrompt(true, true);
+                return PairAttempts.Num() == 2 && PairState.Error.IsEmpty() && NoActions(PairState) &&
+                    PairState.TacticalCards == TArray<FString>{TEXT("Cleanse"), TEXT("Plunder")} && PairPrompt &&
+                    FString(PairPrompt->Title) == (bRedrawn ? TEXT("Plunder") : TEXT("Cleanse")) &&
+                    FString(PairPrompt->Detail) == TEXT("Player A can keep this card or shuffle it back. Read only.");
+            };
+            if (!TestTrue(TEXT("Cleanse pending in the original pair"), CheckPair(false)) ||
+                !TestTrue(TEXT("Plunder pending after automatic redraw"), CheckPair(true))) { return false; }
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
                 !Reject(TEXT("both cards are public and neither has a private choice"), Peer, OtherHand,
                     TEXT("behind-enemy-lines"), TEXT("centre-ground")) ||
