@@ -524,6 +524,7 @@ constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
 constexpr TCHAR DeclineOrders[] = TEXT("decline_stratagem_window");
 constexpr TCHAR DeclineReplacement[] = TEXT("decline_tactical_secondary_replacement");
+constexpr TCHAR Stronghold[] = TEXT("Defend Stronghold");
 
 // Core orders the optional prompts by mission ID on this roster. Check
 // every expected button, including the second one after a private Keep.
@@ -547,10 +548,8 @@ static TArray<FString> WhenDrawn496(const FLiveCoreState& View)
     return Expected;
 }
 
-// Private When Drawn choices precede even a public Target. If Defend
-// Stronghold is still waiting for Core's mandatory redraw, stop here.
-static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, const TArray<FString>& Cards,
-    const FString* When, bool bB, bool bTarget)
+// A waits for B on Target. Only B gets the masked private prompt.
+static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, bool bB, bool bTarget)
 {
     using LiveCoreFormations495Integration::Same;
     if (!Prompt.Detail) { return false; }
@@ -560,18 +559,8 @@ static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, const TArray<FStr
         return !bB && Same(Prompt.Title, TEXT("A Tempting Target")) &&
             Same(Detail, TEXT("Player B chooses an objective in No Man's Land. Read only."));
     }
-    if (bB)
-    {
-        return Same(Prompt.Title, TEXT("Private choice")) && Same(Detail, TEXT("Player A has a private decision. Read only."));
-    }
-    if (When)
-    {
-        const bool bDiscard = Same(*When, TEXT("A Grievous Blow")) || Same(*When, TEXT("Bring It Down"));
-        return Cards.Contains(TEXT("Defend Stronghold")) && Same(Prompt.Title, *When) &&
-            Same(Detail, bDiscard ? TEXT("Player A can keep or discard this card. Read only.") :
-                TEXT("Player A can keep this card or shuffle it back. Read only."));
-    }
-    return false;
+    return bB && Same(Prompt.Title, TEXT("Private choice")) &&
+        Same(Detail, TEXT("Player A has a private decision. Read only."));
 }
 
 static bool TargetRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt)
@@ -890,6 +879,7 @@ struct FReserveRoute
     TArray<FString> DrawnTitles, ExpectedKeeps, CardRequests, GuardAnswers;
     FString TargetRequestB, TargetObjective;
     int32 Kept = 0;
+    bool bMandatoryRedraw = false;
     bool bSharedDrawSource = false, bBeaconSelected = false, bDeclinedOrders = false, bDeclinedReplacement = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
     FString InvalidId, InvalidBody, Diagnostic;
@@ -1211,12 +1201,30 @@ struct FReserveRoute
             DrawnTitles = View.TacticalCards;
             bSharedDrawSource = View.OpeningSharedDrawSource496();
             ExpectedKeeps = WhenDrawn496(View);
+            if (DrawnTitles.Contains(Stronghold) &&
+                !Test.TestTrue(TEXT("Only an earlier optional Keep can precede Defend Stronghold on the original draw"),
+                    bSharedDrawSource && DrawnTitles.Num() == 2 && ExpectedKeeps.Num() == 1 &&
+                    Same(DrawnTitles[0], ExpectedKeeps[0]) && Same(DrawnTitles[1], Stronghold) &&
+                    !Same(ExpectedKeeps[0], TEXT("Forward Position")))) { return Stop(); }
+        }
+        else if (Step == EStep::DrawnA && DrawnTitles.Contains(Stronghold))
+        {
+            if (!Test.TestTrue(TEXT("After A's Keep, Core replaces only Defend Stronghold with a card from a different source"),
+                Kept == 1 && ExpectedKeeps.Num() == 1 && View.TacticalCards.Num() == 2 &&
+                View.TacticalCards.Contains(ExpectedKeeps[0]) && !View.TacticalCards.Contains(Stronghold) &&
+                !View.OpeningSharedDrawSource496())) { return Stop(); }
+            bMandatoryRedraw = true;
+            DrawnTitles = View.TacticalCards;
+            bSharedDrawSource = false;
+            // Core sorts the new pair by mission ID. A new optional card can
+            // sort before the one already kept. Only the new card can ask again.
+            for (const auto& Optional : WhenDrawn496(View)) { ExpectedKeeps.AddUnique(Optional); }
         }
         const FString* When = ExpectedKeeps.IsValidIndex(Kept) ? &ExpectedKeeps[Kept] : nullptr;
-        const bool bKeep = When && !DrawnTitles.Contains(TEXT("Defend Stronghold"));
+        const bool bKeep = When != nullptr;
         const bool bTargeted = !TargetObjective.IsEmpty();
         const bool bTarget = !When && !bTargeted && DrawnTitles.Contains(TEXT("A Tempting Target"));
-        const bool bAfterTarget = bDrawn && !When && !bTarget && !DrawnTitles.Contains(TEXT("Defend Stronghold"));
+        const bool bAfterTarget = bDrawn && !When && !bTarget;
         const bool bBeacon = bAfterTarget && !bBeaconSelected && DrawnTitles.Contains(TEXT("Beacon"));
         const bool bBurden = DrawnTitles.Contains(TEXT("Burden of Trust"));
         const bool bGuard = bAfterTarget && !bBeacon && bBurden && GuardAnswers.Num() < GuardCount496;
@@ -1309,6 +1317,7 @@ struct FReserveRoute
                     Step == EStep::PassedB || Step == EStep::BattleA;
                 // A private Keep, Beacon or guard followed by another private choice
                 // leaves B at the same revision until a public prompt appears.
+                // A forced redraw can still change B's public pair at that revision.
                 const bool bStillPrivate = (Kept > 0 || bBeaconSelected || !GuardAnswers.IsEmpty()) && bPrivateCard;
                 // B sees its own Target receipt before handing back to A.
                 // Its revision changes again only after A advances the public prompt.
@@ -1518,7 +1527,9 @@ struct FReserveRoute
                                 if (!Test.TestTrue(TEXT("When Drawn offers only Keep for the next optional mission"),
                                     Same(View.RequestType, TEXT("resolve_tactical_secondary_when_drawn")) &&
                                     Same(Prompt->Title, TEXT("When Drawn")) && Prompt->Detail &&
-                                    Same(Prompt->Detail, TEXT("Keep this mission. The preview supports keeping both cards.")) &&
+                                    Same(Prompt->Detail, Cards.Contains(Stronghold) ?
+                                        TEXT("Keep this mission. Core will replace Defend Stronghold automatically.") :
+                                        TEXT("Keep this mission. The preview supports keeping both cards.")) &&
                                     Same(Row.Id, TEXT("keep:") + Mission) && Same(Row.Label, TEXT("Keep ") + Mission) &&
                                     Same(View.FiniteOptionLabel(0), TEXT("Keep ") + *When))) { return Stop(); }
                             }
@@ -1561,7 +1572,7 @@ struct FReserveRoute
                                 bDeclinedReplacement ? TEXT("Movement") : nullptr;
                             if (!Test.TestTrue(TEXT("Waiting, ambiguous, card-specific and Movement prompts have no controls or request aliases"),
                                 NoChoice(View) && !LiveButton && View.DecisionPresentation == Expected &&
-                                (Title ? Same(Prompt->Title, Title) : CardPrompt496(Prompt.GetValue(), Cards, When, bB, bTarget)) &&
+                                (Title ? Same(Prompt->Title, Title) : CardPrompt496(Prompt.GetValue(), bB, bTarget)) &&
                                 (!bLockedReopen || (Prompt->Detail &&
                                     FString(Prompt->Detail).Contains(TEXT("two draw sources"), ESearchCase::CaseSensitive))) &&
                                 (!bDeclinedReplacement || (Prompt->Detail &&
@@ -1611,12 +1622,14 @@ struct FReserveRoute
                     Client->Shutdown();
                     if (Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
+                        Kept == ExpectedKeeps.Num() && bDeclinedReplacement == bTacticalA &&
                         GuardAnswers.Num() == (bBurden ? GuardCount496 : 0) &&
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-GUARD496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("P2-REDRAW496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
+                        Test.AddInfo(FString::Printf(TEXT("P2-REDRAW496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }
