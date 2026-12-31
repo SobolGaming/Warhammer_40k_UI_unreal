@@ -1337,7 +1337,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreAttachedDeath> AttachedDeath;
     TSharedPtr<const FLiveCoreOpeningChoices> OpeningChoices;
     TArray<FString> TacticalCards;
-    FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
+    FString OpeningTacticalOwner; // Public card owner on a verified opening hand.
     FString OpeningTacticalSummary() const;
     FString TemptingObjective496() const;
     FString BeaconUnit496() const;
@@ -1472,6 +1472,7 @@ struct FLiveCoreState
     bool bEndTurnScoring = false;
 #if WITH_DEV_AUTOMATION_TESTS
     bool OpeningSharedDrawSource496() const;
+    TArray<FString> GuardChoices496() const;
 #endif
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString ReserveMovementSummary() const;
@@ -1845,6 +1846,7 @@ private:
         FString SetupCursor;
         FString SetupTargetObjective;
         FString SetupBeaconUnit;
+        FString SetupGuardChoice;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
