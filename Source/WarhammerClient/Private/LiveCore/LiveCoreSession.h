@@ -1340,6 +1340,7 @@ struct FLiveCoreState
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
     FString OpeningTacticalSummary() const;
     FString TemptingObjective496() const;
+    FString BeaconUnit496() const;
     TSharedPtr<const FLiveCoreBlessings> Blessings;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreNewOrders> NewOrders;
@@ -1843,6 +1844,7 @@ private:
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
         FString SetupTargetObjective;
+        FString SetupBeaconUnit;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
