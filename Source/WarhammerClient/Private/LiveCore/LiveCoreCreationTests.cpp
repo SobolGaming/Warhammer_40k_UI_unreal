@@ -1381,7 +1381,7 @@ struct FSetupSnapshot
                     for (int32 Index = 3; Index <= GuardCount + 1; ++Index)
                     {
                         for (const TCHAR Digit : {TEXT('3'), TEXT('4')})
-                        { Aliases.Add(TEXT("view-request-") + FString::ChrN(63, Digit) + FString::FromInt(Index)); }
+                        { Aliases.Add(TEXT("view-request-") + FString::ChrN(62, Digit) + FString::Printf(TEXT("%02d"), Index)); }
                     }
                     return Aliases;
                 }();
@@ -4845,20 +4845,20 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             {
                 return Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
             };
-            const auto Selection = FirstCard(Edited)->GetObjectField(TEXT("selection_payload"));
-            FirstCard(Masked)->SetObjectField(TEXT("selection_payload"), Selection);
+            const auto GuardPayload = FirstCard(Edited)->GetObjectField(TEXT("selection_payload"));
+            FirstCard(Masked)->SetObjectField(TEXT("selection_payload"), GuardPayload);
             if (!TestTrue(Label + TEXT(" / even accurate private history must be rejected for B"),
                 Opens(Waiting, DrawJson(Masked), false))) { return false; }
             const auto InvalidSelection = [&](const TCHAR* Reason, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
             {
-                const auto Original = Selection->TryGetField(Key);
-                Selection->SetField(Key, Value);
+                const auto Original = GuardPayload->TryGetField(Key);
+                GuardPayload->SetField(Key, Value);
                 const auto Body = DrawJson(Edited);
-                Selection->SetField(Key, Original);
+                GuardPayload->SetField(Key, Original);
                 return TestTrue(Label + TEXT(" / ") + Reason, Body != Exhausted && Opens(Partial, Body, false));
             };
-            const auto Done = Selection->GetArrayField(TEXT("resolved_guard_objective_ids"));
-            const auto Bindings = Selection->GetArrayField(TEXT("guarded_objective_unit_ids"));
+            const auto Done = GuardPayload->GetArrayField(TEXT("resolved_guard_objective_ids"));
+            const auto Bindings = GuardPayload->GetArrayField(TEXT("guarded_objective_unit_ids"));
             const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(Rows); };
             const auto InvalidBindings = [&](const TCHAR* Reason, const TSharedPtr<FJsonValue>& First,
                 const TSharedPtr<FJsonValue>& Second)
