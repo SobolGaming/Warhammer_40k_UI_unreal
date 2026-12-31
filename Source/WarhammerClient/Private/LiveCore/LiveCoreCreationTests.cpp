@@ -1254,6 +1254,23 @@ struct FHand496
     const FCard496& Pending() const { return bSecondPending ? Second : First; }
 };
 
+// Layout 3 mission order. A null unit inside the resolved prefix records an explicit Skip.
+constexpr const TCHAR* GuardMarkers[] = {
+    TEXT("attacker-home-01"), TEXT("central-01"), TEXT("central-02"),
+    TEXT("defender-home-01"), TEXT("expansion-01"), TEXT("expansion-02")
+};
+constexpr int32 GuardCount = UE_ARRAY_COUNT(GuardMarkers);
+
+static FString GuardMarker(int32 Index)
+{
+    return FString(TEXT("take-and-hold-vs-purge-the-foe-layout-3-")) + GuardMarkers[Index];
+}
+
+static FString GuardId(int32 Index, const TCHAR* Id)
+{
+    return Id ? TEXT("guard:") + GuardMarker(Index) + TEXT(":") + Id : TEXT("skip:") + GuardMarker(Index);
+}
+
 // Each player receives a separate checkpoint. Admin start has its own cursor and request alias.
 struct FSetupSnapshot
 {
@@ -1273,6 +1290,25 @@ struct FSetupSnapshot
     const TCHAR* TargetMarker = nullptr;
     // The carrier is private to A, including after the public declines.
     const TCHAR* Carrier = nullptr;
+    int32 GuardsDone = 0;
+    const TCHAR* Guards[GuardCount] = {};
+    bool AlreadyAssigned(const TCHAR* Id) const
+    {
+        for (int32 Index = 0; Index < GuardsDone; ++Index)
+        {
+            if (Guards[Index] && FCString::Strcmp(Guards[Index], Id) == 0) { return true; }
+        }
+        return false;
+    }
+    void AnswerGuard(const TCHAR* Id)
+    {
+        Pair = Hand();
+        (Pair.bSecondPending ? Pair.Second : Pair.First).bResolved = true;
+        Guards[GuardsDone++] = Id;
+        if (GuardsDone == GuardCount) { Follow = EDrawStop::Orders; }
+        ++CardActions;
+        ++Revision;
+    }
     FHand496 Hand() const
     {
         if (Pair.First.Id) { return Pair; }
@@ -1336,6 +1372,21 @@ struct FSetupSnapshot
         }
         if (Drawn())
         {
+            if (CardActions > 2)
+            {
+                // Up to one companion choice followed by six separate Guard requests.
+                static const TArray<FString> Requests = []()
+                {
+                    TArray<FString> Aliases;
+                    for (int32 Index = 3; Index <= GuardCount + 1; ++Index)
+                    {
+                        for (const TCHAR Digit : {TEXT('3'), TEXT('4')})
+                        { Aliases.Add(TEXT("view-request-") + FString::ChrN(62, Digit) + FString::Printf(TEXT("%02d"), Index)); }
+                    }
+                    return Aliases;
+                }();
+                return *Requests[2 * (CardActions - 3) + int32(bB)];
+            }
             if (CardActions == 1)
             {
                 return bB ? TEXT("view-request-2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e") :
@@ -1407,7 +1458,11 @@ struct FSetupSnapshot
         if (Choices == 2) { return Step == ESetupView::Initial ? FormationsRequest : NextUnit; }
         return bB ? BRequest : ARequest;
     }
-    FString Cursor() const { return FString::ChrN(62, bB ? TEXT('b') : TEXT('a')) + FString::Printf(TEXT("%02d"), Revision); }
+    FString Cursor() const
+    {
+        const auto Number = FString::Printf(TEXT("%02d"), Revision);
+        return FString::ChrN(64 - Number.Len(), bB ? TEXT('b') : TEXT('a')) + Number;
+    }
     FString Digest() const
     {
         if (Next == EAfterPlacement496::Drawn && CardActions)
@@ -2222,7 +2277,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 (View.Follow == EDrawStop::When || View.Follow == EDrawStop::Discard);
             const bool bTarget = View.Next == Pass::Drawn && View.bB && View.Follow == EDrawStop::Target;
             const bool bBeacon = View.Next == Pass::Drawn && !View.bB && View.Follow == EDrawStop::Beacon;
-            const bool bFinite = bCanDecline || bKeep || bTarget || bBeacon;
+            const bool bGuard = View.Next == Pass::Drawn && !View.bB && View.Follow == EDrawStop::Guard;
+            const bool bFinite = bCanDecline || bKeep || bTarget || bBeacon || bGuard;
             if (State.MissionSummary != View.RevealedMissions() || State.BattleTurn.IsValid() != (bDraw || bFinite) ||
                 !State.TemptingObjective496().Equals(View.TargetMarker ? View.TargetMarker : TEXT(""), ESearchCase::CaseSensitive) ||
                 !State.BeaconUnit496().Equals(!View.bB && View.Carrier ? View.Carrier : TEXT(""), ESearchCase::CaseSensitive) ||
@@ -2256,6 +2312,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     FString Summary = FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), First, Second);
                     if (View.TargetMarker) { Summary += FString(TEXT("\nTarget: ")) + View.TargetMarker; }
                     if (!View.bB && View.Carrier) { Summary += FString(TEXT("\nBeacon: ")) + CarrierName(View.Carrier); }
+                    const auto History = State.GuardChoices496();
+                    if (History.Num() != (View.bB ? 0 : View.GuardsDone)) { return false; }
+                    if (!History.IsEmpty()) { Summary += FString::Printf(TEXT("\nGuards: %d/6"), View.GuardsDone); }
+                    for (int32 Index = 0; Index < History.Num(); ++Index)
+                    {
+                        const TCHAR* Assigned = View.Guards[Index];
+                        if (!History[Index].Equals(GuardId(Index, Assigned), ESearchCase::CaseSensitive)) { return false; }
+                        if (Assigned) { Summary += FString::Printf(TEXT("\n%s: %s"), GuardMarkers[Index], CarrierName(Assigned)); }
+                    }
                     if (State.OpeningTacticalOwner != TEXT("player-a") || State.TacticalCards.Num() != 2 ||
                         State.TacticalCards[0] != First || State.TacticalCards[1] != Second ||
                         !State.OpeningTacticalSummary().Equals(Summary, ESearchCase::CaseSensitive))
@@ -2294,6 +2359,31 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                             FString(Prompt->Title) == TEXT("Beacon") &&
                             FString(Prompt->Detail) == TEXT("Choose the unit that will carry the Beacon.");
                     }
+                    if (bGuard)
+                    {
+                        int32 Index = 0;
+                        const auto Marker = GuardMarker(View.GuardsDone);
+                        const FString Short(GuardMarkers[View.GuardsDone]);
+                        for (const TCHAR* Id : {MoveDeep, MoveScouts, MoveVehicle})
+                        {
+                            if (!View.Board.Contains(Id) || View.AlreadyAssigned(Id)) { continue; }
+                            if (!State.Options.IsValidIndex(Index)) { return false; }
+                            const auto& Row = State.Options[Index];
+                            if (!Row.bAvailable || !Row.Id.Equals(GuardId(View.GuardsDone, Id), ESearchCase::CaseSensitive) ||
+                                !Row.Label.Equals(TEXT("Guard ") + Marker + TEXT(" with ") + Id, ESearchCase::CaseSensitive) ||
+                                !State.FiniteOptionLabel(Index).Equals(TEXT("Guard ") + Short + TEXT(" with ") + CarrierName(Id),
+                                    ESearchCase::CaseSensitive)) { return false; }
+                            ++Index;
+                        }
+                        return State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == Index + 1 &&
+                            State.Options.Last().bAvailable && State.Options.Last().Id.Equals(GuardId(View.GuardsDone, nullptr),
+                                ESearchCase::CaseSensitive) && State.Options.Last().Label.Equals(TEXT("Skip ") + Marker, ESearchCase::CaseSensitive) &&
+                            State.FiniteOptionLabel(Index).Equals(TEXT("Skip ") + Short, ESearchCase::CaseSensitive) &&
+                            State.OpeningButtonOffer() == State.OpeningKeepOffer && !State.OpeningDrawOffer && !State.TacticalDraw &&
+                            State.RequestId == View.Alias() && State.RequestType == TEXT("select_burden_of_trust_guard") &&
+                            FString(Prompt->Title) == TEXT("Burden of Trust") && FString(Prompt->Detail) == (Index == 0 ?
+                                TEXT("Choose Skip for this objective.") : TEXT("Choose a unit to guard this objective or skip it."));
+                    }
                     if (bKeep)
                     {
                         const auto& Pending = Cards.Pending();
@@ -2320,8 +2410,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         const TCHAR* Detail = View.Follow == EDrawStop::When ?
                             TEXT("Player A can keep this card or shuffle it back. Read only.") :
                             View.Follow == EDrawStop::Discard ? TEXT("Player A can keep or discard this card. Read only.") :
-                            View.Follow == EDrawStop::Guard ?
-                                TEXT("Player A chooses a unit to guard this objective or skips it. Read only.") :
                             TEXT("Player B chooses an objective in No Man's Land. Read only.");
                         return FString(Prompt->Title) == Cards.Pending().Title && FString(Prompt->Detail) == Detail;
                     }
@@ -3982,7 +4070,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const auto CardsCleared = [](const FLiveCoreState& View)
         {
             return NoActions(View) && !View.BattleTurn && !View.OpeningButtonOffer() && View.TacticalCards.IsEmpty() &&
-                View.OpeningTacticalSummary().IsEmpty() && View.TemptingObjective496().IsEmpty() && View.BeaconUnit496().IsEmpty();
+                View.OpeningTacticalSummary().IsEmpty() && View.TemptingObjective496().IsEmpty() &&
+                View.BeaconUnit496().IsEmpty() && View.GuardChoices496().IsEmpty();
         };
         // The same two free decisions must preserve all previous card resolutions.
         const auto DeclinePair = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
@@ -4025,6 +4114,172 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::Respond(Session, 200, Delivery(Control, B)) &&
                 Access::Respond(Session, 200, Remap(CardsView(B), TEXT('5'), TEXT('8'))) &&
                 View.Error.IsEmpty() && AtPlaced(View, B) && !View.bLastCommandHasOutcome);
+        };
+        // Play from the already verified companion card. Beacon's carrier guards first,
+        // then a Skip leaves Scouts available. Target leaves a unit for the last marker.
+        const auto ChooseGuards = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
+            FSetupSnapshot A, FSetupSnapshot B)
+        {
+            const auto& View = Session.GetState();
+            const FString Route = FString(A.Pair.First.Title) + TEXT(" / Burden of Trust / ");
+            const auto FirstButton = View.OpeningButtonOffer();
+            FString OwnerHeader, OwnerHand;
+            for (int32 Index = 0; Index < GuardCount; ++Index)
+            {
+                const TCHAR* Id = A.Carrier ? (Index == 0 ? A.Carrier : Index == 2 ? MoveScouts : nullptr) :
+                    (Index == GuardCount - 1 ? MoveDeep : nullptr);
+                const auto Choice = GuardId(Index, Id);
+                const auto Case = Route + Choice + TEXT(" / ");
+                const auto Current = View.OpeningButtonOffer();
+                if (!TestTrue(Case + TEXT("A alone has this marker and every unused unit"),
+                    AtPlaced(View, A) && Access::UsesPlayerACredential(Session) && View.HasAvailableOption(Choice)))
+                { return false; }
+                Reads.Reset();
+                Session.SubmitOption(Choice);
+                Session.SubmitOption(Choice.ToUpper(), Current);
+                Session.SubmitOption(OrdersDecline, Current);
+                Session.SubmitOption(GuardId(Index, BetaScouts), Current);
+                Session.SubmitOption(GuardId((Index + 1) % GuardCount, nullptr), Current);
+                if (Index) { Session.SubmitOption(Choice, FirstButton); }
+                for (const TCHAR* Candidate : {MoveDeep, MoveScouts, MoveVehicle})
+                {
+                    if (!A.Board.Contains(Candidate) || A.AlreadyAssigned(Candidate))
+                    { Session.SubmitOption(GuardId(Index, Candidate), Current); }
+                }
+                if (A.Carrier && Index == 1)
+                {
+                    auto& Edited = Access::MutableState(Session);
+                    const auto Saved = View;
+                    Edited.ViewerPlayerId = B.Viewer();
+                    if (!TestTrue(Case + TEXT("another viewer cannot read the history or controls"),
+                        !View.SetupPrompt(true, true) && View.FiniteOptionLabel(0).IsEmpty() && View.GuardChoices496().IsEmpty() &&
+                        !View.OpeningTacticalSummary().Contains(TEXT("Guards:")))) { return false; }
+                    Session.SubmitOption(Choice, Current);
+                    Edited = Saved;
+                    Edited.Options.Last().Label = TEXT("Skip");
+                    Session.SubmitOption(Choice, Current);
+                    Edited = Saved;
+                    Edited.Models[0].FacingDegrees += 1;
+                    Session.SubmitOption(Choice, Current);
+                    Edited = Saved;
+                }
+                if (!TestTrue(Case + TEXT("no stale, altered or unissued submission"),
+                    Reads.IsEmpty() && Access::PendingBody(Session).IsEmpty() && AtPlaced(View, A))) { return false; }
+                const auto Prior = A;
+                const int32 Count = View.AcceptedActionCount;
+                Session.SubmitOption(Choice, Current);
+                Session.SubmitOption(Choice, Current);
+                const auto Sent = Access::PendingBody(Session);
+                Wire::FCommandEnvelope Command;
+                Wire::FReadError Error;
+                if (!TestTrue(Case + TEXT("one exact command retires the marker and its alternatives"),
+                    Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && Reads[0].Verb == TEXT("POST") &&
+                    CardsCleared(View) && View.bBusy && !Session.CanBeginPlayerHandoff() &&
+                    Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
+                    Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Prior.Revision,
+                        Prior.Alias(), Choice), ESearchCase::CaseSensitive))) { return false; }
+                A.AnswerGuard(Id);
+                OwnerHeader = Delivery(Control, A);
+                OwnerHand = CardsView(A);
+                const auto Receipt = Delivery(Control, A, EReply::Accepted, Command.CommandId, Prior.Cursor());
+                if (A.Carrier && (Index <= 1 || Index == GuardCount - 1))
+                {
+                    auto Wrong = A;
+                    Wrong.Follow = Index == 1 ? EDrawStop::Orders : EDrawStop::Guard;
+                    if (!TestTrue(Case + TEXT("lost reply, early New Orders or extra Guard requires the identical command"),
+                        Access::Respond(Session, Index ? 200 : 0, Index ?
+                            Delivery(Control, Wrong, EReply::Accepted, Command.CommandId, Prior.Cursor()) : FString()) &&
+                        View.bUnknown && CardsCleared(View) && !Session.CanRefresh() && !Session.CanBeginPlayerHandoff() &&
+                        Reconcile(Session, Reads, false, OwnerHeader.Replace(A.Alias(), Prior.Alias()), false, 200, false, Count) &&
+                        Reconcile(Session, Reads, false, OwnerHeader, true, 200, false, Count) &&
+                        Access::PendingBody(Session).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
+                }
+                Reads.Reset();
+                if (!TestTrue(Case + TEXT("receipt cannot publish an unverified assignment"),
+                    Access::Respond(Session, 200, Receipt) && View.bLastCommandAccepted && View.bLastCommandCommitted &&
+                    View.AcceptedActionCount == Count + 1 && View.bBusy && CardsCleared(View) && Reads.Num() == 1 &&
+                    !Reads[0].bMutation && Reads[0].Path.EndsWith(TEXT("/projection")))) { return false; }
+                const auto RejectChange = [&](const TCHAR* Why, const FString& Body)
+                {
+                    if (!TestTrue(Case + Why, Body != OwnerHand && Access::Respond(Session, 200, Body) &&
+                        !View.Error.IsEmpty() && View.bLastCommandAccepted && CardsCleared(View) && Session.CanRefresh())) { return false; }
+                    Session.SubmitOption(Choice, Current);
+                    Session.Refresh();
+                    return Access::Respond(Session, 200, OwnerHeader) && View.bBusy && CardsCleared(View);
+                };
+                if (A.Carrier && Index == 0)
+                {
+                    auto Wrong = A;
+                    Wrong.Guards[0] = MoveScouts;
+                    if (!RejectChange(TEXT("another eligible unit cannot confirm the command"), CardsView(Wrong))) { return false; }
+                    Wrong = A;
+                    Wrong.Carrier = MoveScouts;
+                    if (!RejectChange(TEXT("cannot substitute the Beacon carrier"), CardsView(Wrong)) ||
+                        !RejectChange(TEXT("cannot change the draw source"), Remap(OwnerHand, TEXT('f'), TEXT('9')))) { return false; }
+                }
+                if (A.Carrier && Index == 1)
+                {
+                    auto Wrong = A;
+                    --Wrong.GuardsDone;
+                    if (!RejectChange(TEXT("cannot repeat the previous marker"), CardsView(Wrong))) { return false; }
+                    Wrong = A;
+                    Wrong.Guards[1] = MoveScouts;
+                    if (!RejectChange(TEXT("cannot replace Skip with an eligible unit"), CardsView(Wrong))) { return false; }
+                    Wrong = A;
+                    ++Wrong.GuardsDone;
+                    if (!RejectChange(TEXT("cannot confirm two Skips at once"), CardsView(Wrong))) { return false; }
+                }
+                if (!A.Carrier && Index == GuardCount - 1)
+                {
+                    auto Wrong = A;
+                    Wrong.TargetMarker = TemptingObjectives[0];
+                    if (!RejectChange(TEXT("cannot change the confirmed Target at New Orders"), CardsView(Wrong))) { return false; }
+                    Wrong = A;
+                    Wrong.Guards[Index] = nullptr;
+                    if (!RejectChange(TEXT("cannot replace the final guard with Skip"), CardsView(Wrong))) { return false; }
+                }
+                if (!TestTrue(Case + TEXT("the exact new prefix and remaining options survive verification"),
+                    Access::Respond(Session, 200, OwnerHand) && View.Error.IsEmpty() && View.bLastCommandAccepted &&
+                    View.AcceptedActionCount == Count + 1 && AtPlaced(View, A) && View.OpeningButtonOffer() != Current))
+                { return false; }
+                Session.SubmitOption(Choice, Current);
+                if (Index == 1 && !TestTrue(Case + TEXT("A can reopen the partial hand with its companion"),
+                    Opens(A, OwnerHand, true))) { return false; }
+                const bool bComplete = A.GuardsDone == GuardCount;
+                if (bComplete)
+                {
+                    B.CardActions = A.CardActions;
+                    B.Follow = EDrawStop::Orders;
+                    ++B.Revision;
+                }
+                if (A.Carrier && (Index == 1 || bComplete))
+                {
+                    const auto BeforeHandoff = View.OpeningButtonOffer();
+                    const auto NextChoice = bComplete ? FString(OrdersDecline) : GuardId(A.GuardsDone, MoveScouts);
+                    if (!Session.BeginPlayerHandoff() || !DisplayClearedForHandoff(View) || !CardsCleared(View)) { return false; }
+                    Session.ContinuePlayerHandoff();
+                    if (!TestTrue(Case + TEXT("B sees no private progress, carrier, receipt or controls"),
+                        Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, CardsView(B)) &&
+                        View.Error.IsEmpty() && AtPlaced(View, B) && !View.bLastCommandHasOutcome && Access::UsesPlayerBCredential(Session)))
+                    { return false; }
+                    Session.SubmitOption(NextChoice, BeforeHandoff);
+                    if (!Session.BeginPlayerHandoff() || !DisplayClearedForHandoff(View) || !CardsCleared(View)) { return false; }
+                    auto Wrong = A;
+                    Wrong.Guards[0] = nullptr;
+                    Session.ContinuePlayerHandoff();
+                    if (!TestTrue(Case + TEXT("a changed earlier assignment keeps the curtain closed"),
+                        Access::Respond(Session, 200, OwnerHeader) && Access::Respond(Session, 200, CardsView(Wrong)) &&
+                        !View.Error.IsEmpty() && DisplayClearedForHandoff(View) && CardsCleared(View))) { return false; }
+                    Session.ContinuePlayerHandoff();
+                    if (!TestTrue(Case + TEXT("return restores A's history with a new control"),
+                        Access::Respond(Session, 200, OwnerHeader) && Access::Respond(Session, 200, OwnerHand) &&
+                        View.Error.IsEmpty() && AtPlaced(View, A) && View.OpeningButtonOffer() != BeforeHandoff)) { return false; }
+                    Session.SubmitOption(NextChoice, BeforeHandoff);
+                }
+                if (!TestTrue(Case + TEXT("no repeat submission or administrator access"),
+                    !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+            }
+            return DeclinePair(Session, Reads, A, B, Route, OwnerHeader, OwnerHand);
         };
         const auto ChooseBeacon = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
             FSetupSnapshot A, const TCHAR* Carrier, EDrawStop Next)
@@ -4198,7 +4453,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::Respond(Session, 200, OwnerHeader) && Access::Respond(Session, 200, OwnerHand) &&
                 View.Error.IsEmpty() && AtPlaced(View, A) && Access::UsesPlayerACredential(Session) &&
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
-            return bGuard ? Opens(A, OwnerHand, true) : DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand);
+            return bGuard ? Opens(A, OwnerHand, true) && ChooseGuards(Session, Reads, A, B) :
+                DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand);
         };
         // Reuse B's public choice. Only A's next projection carries the selected
         // marker. A fresh B viewing that same next request has no such payload.
@@ -4400,7 +4656,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Case + TEXT("no stale or second marker command on either view"),
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
             if (Next == EDrawStop::Beacon) { return ChooseBeacon(Session, Reads, A, MoveScouts, EDrawStop::Orders); }
-            return !bOrders || DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand);
+            return bOrders ? DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand) :
+                ChooseGuards(Session, Reads, A, B);
         };
         if (Follow == EDrawStop::Orders)
         {
@@ -4555,9 +4812,90 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Fresh->GetState().Error.IsEmpty() && Reads.Num() == 2) ||
                 !ChooseBeacon(Fresh.Get(), Reads, GuardHand, MoveVehicle, EDrawStop::Guard)) { return false; }
         }
-        if (Follow == EDrawStop::Guard && !Reject(TEXT("reserved unit cannot replace deployed Scouts"), After, Hand,
-            TEXT("guard:take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01:army-alpha:scout-redeploy-unit"),
-            TEXT("guard:take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01:army-alpha:deep-strike-unit"))) { return false; }
+        if (Follow == EDrawStop::Guard)
+        {
+            if (!Reject(TEXT("reserved unit cannot replace deployed Scouts"), After, Hand,
+                    *GuardId(0, MoveScouts), *GuardId(0, MoveDeep)) ||
+                !Reject(TEXT("a masked request must not name Guard"), Peer, OtherHand,
+                    TEXT("hidden_decision"), TEXT("select_burden_of_trust_guard"))) { return false; }
+            // Isolate malformed history from malformed options. With both units assigned,
+            // only Skip is offered. Mutate just the owner payload on the same legal board.
+            auto Partial = After;
+            Partial.Step = Step::Deployment;
+            Partial.Board = Placed;
+            Partial.AnswerGuard(MoveDeep);
+            Partial.AnswerGuard(nullptr);
+            Partial.AnswerGuard(MoveScouts);
+            const auto Exhausted = CardsView(Partial);
+            if (!TestTrue(Label + TEXT(" / A reopens to only Skip after both assignments"), Opens(Partial, Exhausted, true)))
+            { return false; }
+            TSharedPtr<FJsonObject> Edited, Masked;
+            Wire::FReadError ReadError;
+            auto Waiting = Partial;
+            Waiting.bB = true;
+            Waiting.Revision = Peer.Revision;
+            if (!Wire::ParseObject(Exhausted, Edited, ReadError) || !Wire::ParseObject(CardsView(Waiting), Masked, ReadError))
+            { return false; }
+            const auto Skip = Edited->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))->
+                GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+            Skip->SetBoolField(TEXT("skip"), false);
+            if (!TestTrue(Label + TEXT(" / Skip must explicitly skip"), Opens(Partial, DrawJson(Edited), false))) { return false; }
+            Skip->SetBoolField(TEXT("skip"), true);
+            const auto FirstCard = [](const TSharedPtr<FJsonObject>& Root)
+            {
+                return Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+            };
+            const auto GuardPayload = FirstCard(Edited)->GetObjectField(TEXT("selection_payload"));
+            FirstCard(Masked)->SetObjectField(TEXT("selection_payload"), GuardPayload);
+            if (!TestTrue(Label + TEXT(" / even accurate private history must be rejected for B"),
+                Opens(Waiting, DrawJson(Masked), false))) { return false; }
+            const auto InvalidSelection = [&](const TCHAR* Reason, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+            {
+                const auto Original = GuardPayload->TryGetField(Key);
+                GuardPayload->SetField(Key, Value);
+                const auto Body = DrawJson(Edited);
+                GuardPayload->SetField(Key, Original);
+                return TestTrue(Label + TEXT(" / ") + Reason, Body != Exhausted && Opens(Partial, Body, false));
+            };
+            const auto Done = GuardPayload->GetArrayField(TEXT("resolved_guard_objective_ids"));
+            const auto Bindings = GuardPayload->GetArrayField(TEXT("guarded_objective_unit_ids"));
+            const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(Rows); };
+            const auto InvalidBindings = [&](const TCHAR* Reason, const TSharedPtr<FJsonValue>& First,
+                const TSharedPtr<FJsonValue>& Second)
+            { return InvalidSelection(Reason, TEXT("guarded_objective_unit_ids"), List({First, Second})); };
+            const auto MarkerId = [](int32 Index) { return MakeShared<FJsonValueString>(GuardMarker(Index)); };
+            if (!InvalidSelection(TEXT("different round"), TEXT("guard_selection_battle_round"), MakeShared<FJsonValueNumber>(2)) ||
+                !InvalidSelection(TEXT("unresolved selection"), TEXT("when_drawn_resolved"), MakeShared<FJsonValueBoolean>(false)) ||
+                !InvalidSelection(TEXT("reordered history"), TEXT("resolved_guard_objective_ids"), List({Done[1], Done[0], Done[2]})) ||
+                !InvalidSelection(TEXT("repeated marker"), TEXT("resolved_guard_objective_ids"), List({Done[0], Done[0], Done[2]})) ||
+                !InvalidSelection(TEXT("missing middle marker"), TEXT("resolved_guard_objective_ids"), List({Done[0], Done[2], MarkerId(4)})) ||
+                !InvalidBindings(TEXT("reordered assignments"), Bindings[1], Bindings[0]) ||
+                !InvalidBindings(TEXT("repeated objective"), Bindings[0], List({Done[0], MakeShared<FJsonValueString>(MoveScouts)})) ||
+                !InvalidBindings(TEXT("malformed binding"), Bindings[0], List({Done[2]})) ||
+                !InvalidBindings(TEXT("unresolved marker binding"), Bindings[0], List({MarkerId(4), MakeShared<FJsonValueString>(MoveScouts)})))
+            { return false; }
+            for (const TCHAR* BadUnit : {MoveDeep, MoveVehicle, BetaScouts})
+            {
+                if (!InvalidBindings(*(FString(TEXT("reused, reserved or opposing unit ")) + BadUnit), Bindings[0],
+                    List({Done[2], MakeShared<FJsonValueString>(BadUnit)}))) { return false; }
+            }
+            auto Early = Partial;
+            Early.Follow = EDrawStop::Orders;
+            if (!TestTrue(Label + TEXT(" / partial history cannot unlock New Orders"), Opens(Early, CardsView(Early), false)))
+            { return false; }
+            // Reissue a valid guard row for the last assigned unit. Everything except
+            // the current candidate set still matches the original exhausted hand.
+            Partial.Guards[2] = nullptr;
+            TSharedPtr<FJsonObject> Reused;
+            if (!Wire::ParseObject(CardsView(Partial), Reused, ReadError)) { return false; }
+            FirstCard(Reused)->SetObjectField(TEXT("selection_payload"), GuardPayload);
+            if (!TestTrue(Label + TEXT(" / assigned Scouts cannot be offered again"), Opens(Partial, DrawJson(Reused), false)))
+            { return false; }
+            auto Skipped = After;
+            for (int32 Index = 0; Index < GuardCount; ++Index) { Skipped.AnswerGuard(nullptr); }
+            if (!TestTrue(Label + TEXT(" / six Skips confirm all markers without inventing an assignment"),
+                Opens(Skipped, CardsView(Skipped), true))) { return false; }
+        }
         if (Follow == EDrawStop::Target &&
             (!Reject(TEXT("the target must be on Layout 3"), Peer, OtherHand,
                 TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-02"), TEXT("tempting:unknown")) ||
@@ -4798,6 +5136,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Other.Follow = Next;
                 A.Pair = {A.Hand().First, Other.Hand().First};
                 B.Pair = A.Pair;
+                if (Next == EDrawStop::Guard)
+                {
+                    A.Step = B.Step = Step::Deployment;
+                    A.Board = B.Board = Placed;
+                }
                 TArray<FOpenRequestAttempt> Reads;
                 auto Fresh = MakeShared<FLiveCoreSession>(Launch);
                 Access::HoldRequests(Fresh.Get(), Reads);
@@ -9149,6 +9492,23 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
             { Resolved->SetStringField(TEXT("tempting_objective_id"), Snapshot->TargetMarker); }
             if (Snapshot && Snapshot->Carrier && FCString::Strcmp(Row.Id, TEXT("beacon")) == 0)
             { Resolved->SetStringField(TEXT("beacon_unit_instance_id"), Snapshot->Carrier); }
+            if (Snapshot && FCString::Strcmp(Row.Id, TEXT("burden-of-trust")) == 0)
+            {
+                // This layout's mission order also puts the non-skip bindings in lexical order.
+                TArray<TSharedPtr<FJsonValue>> Done, Bindings;
+                for (int32 StepIndex = 0; StepIndex < Snapshot->GuardsDone; ++StepIndex)
+                {
+                    Done.Add(MakeShared<FJsonValueString>(Profile496Tests::GuardMarker(StepIndex)));
+                    if (const TCHAR* Id = Snapshot->Guards[StepIndex])
+                    {
+                        TArray<TSharedPtr<FJsonValue>> Binding{Done.Last(), MakeShared<FJsonValueString>(Id)};
+                        Bindings.Add(MakeShared<FJsonValueArray>(Binding));
+                    }
+                }
+                Resolved->SetNumberField(TEXT("guard_selection_battle_round"), 1);
+                Resolved->SetArrayField(TEXT("resolved_guard_objective_ids"), Done);
+                Resolved->SetArrayField(TEXT("guarded_objective_unit_ids"), Bindings);
+            }
             Card->SetObjectField(TEXT("selection_payload"), Resolved);
         }
         Cards.Insert(MakeShared<FJsonValueObject>(Card), bTacticalA ? Index : Cards.Num());
@@ -9225,10 +9585,11 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
     }
     else if (bBeacon || bGuard)
     {
-        const FString Marker = bWrongCandidates ? TemptingObjectives[0] :
-            Snapshot ? TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01") : TEXT("central");
+        FString Marker;
         if (bGuard)
         {
+            Marker = Snapshot ? Profile496Tests::GuardMarker(Snapshot->GuardsDone + int32(bWrongCandidates)) :
+                FString(TEXT("central"));
             Payload->SetStringField(TEXT("objective_id"), Marker);
             Add(TEXT("skip:") + Marker, TEXT("Skip ") + Marker)->SetBoolField(TEXT("skip"), true);
         }
@@ -9241,7 +9602,7 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
             for (const TCHAR* Id : {MoveDeep, MoveScouts, MoveVehicle})
             {
                 if (bBeacon && bWrongCandidates && FCString::Strcmp(Id, MoveVehicle) == 0) { continue; }
-                if (Snapshot->Board.Contains(Id)) { Units.Add(Id); }
+                if (Snapshot->Board.Contains(Id) && (!bGuard || !Snapshot->AlreadyAssigned(Id))) { Units.Add(Id); }
             }
         }
         for (const auto& Unit : Units)
