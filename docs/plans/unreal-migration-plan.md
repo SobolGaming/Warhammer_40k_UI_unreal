@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 1009, 2026-12-31 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1010, 2026-12-31 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-GUARD496 — Resolve Burden of Trust in the opening hand
+
+Start at [PR #300](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/300) merge `a09366a2` on `codex/p2-guard-496`. Use the standard Core 49.6.0 roster. Preserve the 49.4.0 default and 49.5.0 gameplay profile.
+
+- [ ] Give only Tactical A the current Burden of Trust request. Follow Core’s six markers in mission order. Offer Skip and every still eligible deployed A unit. A guard may serve once, including a Beacon carrier. Preserve the skip-only choice after all units are assigned.
+- [ ] Bind each answer to its own issued request. Check the next marker or New Orders, the exact ordered history and assignments against the refreshed card. Preserve previous choices, hands, sources, deployment and scores through both free declines to read-only Movement. Keep fresh mixed-source declines locked. B must see neither private progress nor choices.
+- [ ] Test partial and complete histories, skips between assignments, exhausted units, stale controls, malformed replies, lost replies and recovery, reopen and handoff. Check actual draws separately. Preserve the read-only boundary for Defend Stronghold. Defer later turns, scoring, redraws, discards and paid actions.
+- [ ] Obtain independent code and requirements reviews and record the Windows builds, Unit and Camera, Slate, histories, launcher, transport, delayed viewer, gameplay, packaging and timing results.
+
+### Verification
+
+**Full slot 29.** Run all seven because successive private requests change reconciliation and handoff. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/a09366a25b286cb74af07ce6038272e9dd922e70/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 30.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both graphical checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from the verified [current](#windows-playtest-slot) installation. Use the [build and test guide](../development/p2-guard-496.md) for the exact candidate, preparation, coordinates and launch commands. Retain private captures, verify HTTP responses, executable identity and clean shutdown. No owner verification is needed for these existing HUD controls. Linux remains untested.
+
+- [ ] **P2-GUARD496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus one per Keep, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers. Check owned shutdown.
+- [ ] **P2-GUARD496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus one per Keep, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers and separate server health after client exit.
+
+**Decision check for both games.** Check A’s two public cards and refresh. Hand off behind the opaque curtain and refresh B. For When Drawn only A should get a single Keep button naming the issued card. B sees the public pair and a private decision notice. Return to A and choose Keep once. Verify HTTP 200 and unchanged cards. Repeat only if a different card needs a second Keep. Check the changed prompt on both views and refresh after each Keep. If Defend Stronghold is present, stop without choosing.
+
+For A Tempting Target verify that A has no control. Hand off to B and refresh. Expect four choices, two central and two expansion markers. Select the first displayed objective once as B. Check HTTP 200 and record its label. Confirm the chosen marker after refresh as B and then as A. Confirm B has no more objective buttons. Check the next private instruction as A and generic notice as B, or continue to New Orders.
+
+For Beacon, verify B has no carrier controls and only the generic private notice. Return to A. Only Scouts should be eligible in Managed. In Attach check Deep Strike and Scouts. Pick Scouts in Managed or Deep Strike in Attach. Confirm one HTTP 200 and the carrier on A’s refreshed card. Hand off to B, refresh and check that the carrier remains private. Preserve any earlier Target marker. Check for Burden of Trust or New Orders.
+
+For Burden of Trust, confirm that B has only a private decision notice. Return to A. Check the current marker and eligible deployed units. Assign Scouts in Managed or Deep Strike in Attach to the first marker. Choose Skip on the second. In Attach assign Scouts to the third. Use Skip on all other markers. Wait for HTTP 200 and an updated card after each click. Check that assigned units leave the list, Skip remains available and A’s earlier assignments persist. After six requests refresh A, then hand off to B and refresh. Confirm that B sees New Orders without the assignments. Preserve any Beacon carrier and Target choice on the appropriate views.
+
+If New Orders appears, confirm B has no control. Return to A and decline New Orders for free once. Check HTTP 200, refresh, hand off and verify B sees Tactical replacement with no control. Return to A and decline replacement for free once. Check HTTP 200 and the first read-only Movement choice on both views. Never discard, shuffle, pay, replace a card or move. Check all positions, both titles, 16 terrain footprints, one CP and zero VP each. Leave all seeds to the standard launcher. These two fresh games must pass the checks for the actual hands. If neither reaches Burden of Trust, record that limit explicitly. Exercise every guard and skip path with the deterministic synthetic tests regardless of the random draws.
+
+### Next scope after P2-GUARD496
+
+Handle mandatory redraws separately. Preserve the prior request and authenticate any changes to the hand before enabling actions. Keep voluntary discards and paid replacements separate.
 
 ## P2-BEACON496 — Choose a private Beacon carrier
 
