@@ -191,6 +191,8 @@ struct FLiveCoreSetup496
     // A confirms the marker from the card. B can remember only a
     // command this session submitted and Core acknowledged.
     FString TargetObjective, AfterTarget;
+    // A fresh B can verify that Target is over without seeing the marker.
+    bool bTargetResolved = false;
     bool CanTarget() const
     {
         return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
@@ -18117,6 +18119,7 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     }
     const bool bChosen = bTarget && (bViewerB ? bOrders || (bHidden && !Exact(Companion, NewOrders)) :
         !Setup.TargetObjective.IsEmpty());
+    Setup.bTargetResolved = bChosen;
     if (bChosen && Exact(Kind, WhenDrawn)) { return false; }
     if (bTarget && Exact(Kind, Tempting))
     {
@@ -21974,7 +21977,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         Exact(Opponent->Game, Current->Game) && Exact(Opponent->Session, Current->Session) &&
         Exact(Opponent->DrawDecision, Opening495::NewOrders) &&
         IsString(Object(View, TEXT("pending_decision")), TEXT("decision_type"), Opening495::NewOrders);
-    Current->bDirectOfferReceipt |= bConfirmTarget;
+    Current->bDirectOfferReceipt = Current->bDirectOfferReceipt || bConfirmTarget;
     if (!Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, &Current.Get()) ||
         !Missions(View, Choices, *Current) ||
         (bConfirmTarget && !Exact(Current->TargetObjective, Opponent->TargetObjective))) { return false; }
@@ -22102,7 +22105,7 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
         return Exact(Next.DrawDecision, Earlier.AfterTarget) || (Exact(Earlier.AfterTarget, Opening495::HiddenType) &&
             (Exact(Next.DrawDecision, Opening495::Beacon) || Exact(Next.DrawDecision, Opening495::Guard)));
     }
-    if (bMasked && Earlier.TargetObjective.IsEmpty() && (Exact(Next.DrawDecision, Opening495::Tempting) ||
+    if (bMasked && !Earlier.bTargetResolved && (Exact(Next.DrawDecision, Opening495::Tempting) ||
         Exact(Next.DrawDecision, Opening495::NewOrders))) { return true; }
     if (Earlier.CanKeep() && Exact(Next.Viewer, Earlier.Viewer) && Next.Revision > Earlier.Revision)
     {
@@ -22126,7 +22129,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
 {
     // A's confirmed selection must match B's local command and remain
     // stable through both declines. Never fill B's view from A's payload.
-    if (Earlier.bInitialDrawReceipt && !Next.TargetObjective.IsEmpty()) { return false; }
+    if ((Earlier.bInitialDrawReceipt && Next.bTargetResolved) ||
+        (Earlier.bTargetResolved && !Next.bTargetResolved)) { return false; }
     if (!Earlier.TargetObjective.IsEmpty() && (Exact(Next.Viewer, TEXT("player-a")) ||
         Exact(Next.Viewer, Earlier.Viewer)) && !Exact(Next.TargetObjective, Earlier.TargetObjective)) { return false; }
     if (Earlier.bInitialDrawReceipt && !Next.KeptCards.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer))
@@ -22168,7 +22172,7 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
         ((Exact(Earlier.DrawDecision, Opening495::Tempting) && Exact(Next.DrawDecision, Earlier.AfterTarget) &&
             Next.Request.IsEmpty() == Exact(Earlier.AfterTarget, Opening495::HiddenType)) ||
          (!Next.Request.IsEmpty() && ((Earlier.CanKeep() && Exact(Next.DrawDecision, Earlier.AfterKeep)) ||
-          (Exact(Earlier.DrawDecision, Opening495::HiddenType) && Earlier.TargetObjective.IsEmpty() &&
+          (Exact(Earlier.DrawDecision, Opening495::HiddenType) && !Earlier.bTargetResolved &&
             (Exact(Next.DrawDecision, Opening495::Tempting) || Exact(Next.DrawDecision, Opening495::NewOrders))))));
 }
 
@@ -29535,6 +29539,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->PlacedPoses = Prior->PlacedPoses;
                 // The receipt omits card payloads. Keep the exact expected
                 // owner marks private until the next complete read.
+                Accepted->bTargetResolved = Prior->CanTarget() || Prior->bTargetResolved;
                 Accepted->TargetObjective = Prior->CanTarget() ? Retained.SetupTargetObjective : Prior->TargetObjective;
                 Accepted->KeptCards = Prior->KeptCards;
                 if (Prior->CanKeep()) { Accepted->KeptCards.Add(Prior->PendingKeep); }

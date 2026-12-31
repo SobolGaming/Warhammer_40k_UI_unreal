@@ -4060,7 +4060,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             TSharedPtr<FJsonObject> Changed;
             if (!Wire::ParseObject(OwnerHand, Changed, Error)) { return false; }
             const auto& Rows = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"));
-            const auto Selection = Rows[Prior.Hand().bSecondPending ? 1 : 0]->AsObject()->GetObjectField(TEXT("selection_payload"));
+            const auto TargetPayload = Rows[Prior.Hand().bSecondPending ? 1 : 0]->AsObject()->GetObjectField(TEXT("selection_payload"));
             if (bSplit)
             {
                 const auto Drift = Remap(Projection, TEXT('6'), TEXT('9'));
@@ -4075,17 +4075,17 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 TSharedPtr<FJsonObject> Leak;
                 if (!Wire::ParseObject(Projection, Leak, Error)) { return false; }
                 Leak->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->
-                    AsObject()->SetObjectField(TEXT("selection_payload"), Selection);
+                    AsObject()->SetObjectField(TEXT("selection_payload"), TargetPayload);
                 if (!TestTrue(Case + TEXT("B rejects even an accurate copy of A's private selection payload"),
                     Access::Respond(Session, 200, DrawJson(Leak)) && !View.Error.IsEmpty() && Cleared() &&
                     View.bLastCommandAccepted && Session.CanRefresh())) { return false; }
                 Submit();
                 Session.Refresh();
                 if (!Access::Respond(Session, 200, ChooserHeader) || !View.bBusy || !Cleared()) { return false; }
-                Selection->SetBoolField(TEXT("when_drawn_resolved"), false);
+                TargetPayload->SetBoolField(TEXT("when_drawn_resolved"), false);
                 if (!TestTrue(Case + TEXT("A requires a resolved selection"), Opens(A, DrawJson(Changed), false))) { return false; }
-                Selection->SetBoolField(TEXT("when_drawn_resolved"), true);
-                Selection->SetStringField(TEXT("tempting_objective_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01"));
+                TargetPayload->SetBoolField(TEXT("when_drawn_resolved"), true);
+                TargetPayload->SetStringField(TEXT("tempting_objective_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01"));
                 if (!TestTrue(Case + TEXT("A rejects a home marker on reopen"), Opens(A, DrawJson(Changed), false))) { return false; }
             }
             if (!TestTrue(Case + TEXT("B retains the chosen marker and both cards without another action"),
@@ -4097,9 +4097,28 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             FreshB.TargetMarker = nullptr;
             if (!TestTrue(Case + TEXT("only the original B remembers the marker after refresh"),
                 Cleared() && Access::Respond(Session, 200, ChooserHeader) && Access::Respond(Session, 200, Projection) &&
-                View.Error.IsEmpty() && AtPlaced(View, B) && Opens(FreshB, Projection, true) &&
+                View.Error.IsEmpty() && AtPlaced(View, B) && (Next == EDrawStop::Beacon || Opens(FreshB, Projection, true)) &&
                 Session.BeginPlayerHandoff() && DisplayClearedForHandoff(View) && Cleared())) { return false; }
-            Selection->SetStringField(TEXT("tempting_objective_id"), TemptingObjectives[(Index + 1) % 4]);
+            if (Next == EDrawStop::Beacon)
+            {
+                // A newly opened B has no marker. The masked companion still
+                // proves that Target has finished. Do not let it come back.
+                TArray<FOpenRequestAttempt> ReopenedReads;
+                auto Reopened = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Reopened.Get(), ReopenedReads);
+                Reopened->OpenExistingSession(Endpoint, Control.Id, FreshB.Viewer());
+                if (!TestTrue(Case + TEXT("B reopens after Target without inferring the marker"),
+                    Access::Respond(Reopened.Get(), 200, ChooserHeader) && Access::Respond(Reopened.Get(), 200, Projection) &&
+                    AtPlaced(Reopened->GetState(), FreshB))) { return false; }
+                auto Repeated = Prior;
+                Repeated.Revision = B.Revision + 1;
+                Repeated.CardActions = B.CardActions + 1;
+                Reopened->Refresh();
+                if (!TestTrue(Case + TEXT("masked Beacon cannot regress to another public Target"),
+                    Access::Respond(Reopened.Get(), 200, Delivery(Control, Repeated)) && !Reopened->GetState().bBusy &&
+                    !Reopened->GetState().Error.IsEmpty() && !Reopened->GetState().OpeningButtonOffer())) { return false; }
+            }
+            TargetPayload->SetStringField(TEXT("tempting_objective_id"), TemptingObjectives[(Index + 1) % 4]);
             Session.ContinuePlayerHandoff();
             if (!TestTrue(Case + TEXT("a different legal marker cannot confirm B's choice on handoff"),
                 Access::Respond(Session, 200, OwnerHeader) && Access::Respond(Session, 200, DrawJson(Changed)) &&
