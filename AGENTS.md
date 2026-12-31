@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P2-PROMPTS496**. Follow the [card prompt guide](docs/development/p2-prompts-496.md). Explain A’s card setup choices to their authorized viewer. Preserve the existing read-only stops and direct declines.
+Completed **[P2-PROMPTS496 / PR #297](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/297)**. Follow the [card prompt guide](docs/development/p2-prompts-496.md). Show the pending card and alternatives only to the authorized viewer. Explain B’s public Target choice to both players. Card setup stays read-only. [3,230 automated checks](docs/plans/evidence/2026-12-31-p2prompts496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-31-p2prompts496-visible.json) passed. No owner retest is required.
 
 Completed **[P2-REPLACE496 / PR #296](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/296)**. Follow the [replacement guide](docs/development/p2-replace-496.md). Only A can decline replacement for free after the direct New Orders decline. Keep both public cards, points and poses on the read-only Movement board. [3,230 automated checks](docs/plans/evidence/2026-12-31-p2replace496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2026-12-31-p2replace496-visible.json) passed. No owner retest is required.
 
