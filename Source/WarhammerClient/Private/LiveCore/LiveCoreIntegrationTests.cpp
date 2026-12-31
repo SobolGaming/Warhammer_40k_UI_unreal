@@ -536,6 +536,41 @@ static bool DirectOrders(const TArray<FString>& Cards)
     return Cards.Num() == 2 && !(Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder")));
 }
 
+// Independent checks for the opening pair. Private When Drawn choices
+// precede even a public Target. A mandatory redraw can leave Cleanse
+// resolved before Plunder arrives, so either card can be up in that pair.
+static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, const TArray<FString>& Cards, bool bB)
+{
+    const FString Detail(Prompt.Detail);
+    if (!Detail.EndsWith(TEXT("Read only."), ESearchCase::CaseSensitive)) { return false; }
+    const bool bPair = Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"));
+    const TCHAR* When = nullptr;
+    for (const TCHAR* Card : {TEXT("A Grievous Blow"), TEXT("Behind Enemy Lines"), TEXT("Bring It Down"), TEXT("Forward Position")})
+    {
+        if (Cards.Contains(Card)) { When = Card; break; }
+    }
+    if (!When && !bPair && Cards.Contains(TEXT("A Tempting Target")))
+    {
+        return Same(Prompt.Title, TEXT("A Tempting Target")) &&
+            Same(Detail, TEXT("Player B chooses an objective in No Man's Land. Read only."));
+    }
+    if (bB)
+    {
+        return Same(Prompt.Title, TEXT("Private choice")) && Same(Detail, TEXT("Player A has a private decision. Read only."));
+    }
+    if (When || bPair)
+    {
+        const bool bDiscard = When && (Same(When, TEXT("A Grievous Blow")) || Same(When, TEXT("Bring It Down")));
+        return (When ? Same(Prompt.Title, When) : Cards.Contains(Prompt.Title)) &&
+            Same(Detail, bDiscard ? TEXT("Player A can keep or discard this card. Read only.") :
+                TEXT("Player A can keep this card or shuffle it back. Read only."));
+    }
+    return Cards.Contains(TEXT("Beacon")) ? Same(Prompt.Title, TEXT("Beacon")) &&
+        Same(Detail, TEXT("Player A chooses a unit to carry the Beacon. Read only.")) :
+        Cards.Contains(TEXT("Burden of Trust")) && Same(Prompt.Title, TEXT("Burden of Trust")) &&
+        Same(Detail, TEXT("Player A chooses a unit to guard this objective or skips it. Read only."));
+}
+
 // Independent expectations for the standard Layout 3, including distinct
 // physical pieces that share a logical area. Check every accepted live read.
 static bool StandardTerrain(const FLiveCoreState& View)
@@ -1314,9 +1349,10 @@ struct FReserveRoute
                             const auto Expected = bOrders ? Presentation::OpeningNewOrders :
                                 bReplacement && bB ? Presentation::OpeningReplacement : Presentation::PrebattleComplete;
                             const TCHAR* Title = bOrders ? TEXT("New Orders") : bReplacement ? TEXT("Tactical replacement") :
-                                bDeclinedReplacement ? TEXT("Movement") : TEXT("Tactical cards drawn");
+                                bDeclinedReplacement ? TEXT("Movement") : nullptr;
                             if (!Test.TestTrue(TEXT("Waiting, ambiguous, card-specific and Movement prompts have no controls or request aliases"),
-                                NoChoice(View) && !LiveButton && View.DecisionPresentation == Expected && Same(Prompt->Title, Title) &&
+                                NoChoice(View) && !LiveButton && View.DecisionPresentation == Expected &&
+                                (Title ? Same(Prompt->Title, Title) : CardPrompt496(Prompt.GetValue(), Cards, bB)) &&
                                 (!bDeclinedReplacement || (Prompt->Detail &&
                                     FString(Prompt->Detail).Contains(TEXT("first Movement choice"), ESearchCase::CaseSensitive)))))
                             { return Stop(); }
@@ -1358,7 +1394,7 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-REPLACE496 declined=%d accepted=%d"), bDeclinedReplacement ? 1 : 0, ExpectedAccepted));
+                        Test.AddInfo(FString::Printf(TEXT("P2-PROMPTS496 declined=%d accepted=%d"), bDeclinedReplacement ? 1 : 0, ExpectedAccepted));
                     }
                     return true;
                 }

@@ -179,6 +179,8 @@ struct FLiveCoreSetup496
     bool bTacticalDraw = false;
     // Compare public cards across viewers without copying private choices or aliases.
     FString DrawDecision;
+    // Static display text from this viewer's validated projection, never an offer.
+    TOptional<FLiveCoreActionPrompt> CardPrompt;
     TArray<FString> PublicHand;
     bool bSharedSource = false;
     TMap<FString, FString> DrawSources;
@@ -12833,7 +12835,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 
 // Read only visible mission IDs and state for this viewer. Selection
 // payloads, including owner-only instructions, are never display strings.
-static FString TacticalTitle(const FString& Id)
+static const TCHAR* TacticalTitleText(const FString& Id)
 {
     static const TCHAR* Titles[] = {
         TEXT("A Grievous Blow"), TEXT("A Tempting Target"), TEXT("Assassination"), TEXT("Beacon"),
@@ -12847,7 +12849,12 @@ static FString TacticalTitle(const FString& Id)
         const auto Key = FString(Title).ToLower().Replace(TEXT("'"), TEXT("")).Replace(TEXT(" "), TEXT("-"));
         if (Exact(Id, Key)) { return Title; }
     }
-    return {};
+    return TEXT("");
+}
+
+static FString TacticalTitle(const FString& Id)
+{
+    return TacticalTitleText(Id);
 }
 
 // Core decides visibility at this delayed boundary. No decision, event,
@@ -18129,7 +18136,7 @@ static bool DrawObjectives496(const FObject& View, const FObject& Request, const
 
 // Check each option against the issued mission context and its own target.
 static bool DrawChoice(const FObject& Request, const FObject& Board, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, const FLiveCoreState& State, const FDrawHand& Hand, const FLiveCoreSetup496* Setup)
+    const FString& Game, const FLiveCoreState& State, const FDrawHand& Hand, FLiveCoreSetup496* Setup)
 {
     const auto Payload = Object(Request, TEXT("payload"));
     const auto UI = Object(Request, TEXT("interaction"));
@@ -18154,7 +18161,9 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
     FString Mission, Objective;
     bool Secret;
     TArray<FString> Legal;
-    if (!String(Payload, TEXT("secondary_mission_id"), Mission) || !State.TacticalCards.Contains(TacticalTitle(Mission)) ||
+    if (!String(Payload, TEXT("secondary_mission_id"), Mission)) { return false; }
+    const TCHAR* Title = TacticalTitleText(Mission);
+    if (!*Title || !State.TacticalCards.Contains(Title) ||
         !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), *Owner) ||
         !IsString(Payload, TEXT("phase"), TEXT("command")) || !MatchesInteger(Payload, TEXT("battle_round"), 1) ||
         !Boolean(Payload, TEXT("secret"), Secret) || Secret == bTempting || Payload->Values.Num() != (bBeacon ? 7 : 8) ||
@@ -18240,6 +18249,19 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
             Choice->RemoveField(TEXT("unit_instance_id"));
         }
         if (!Exact(OfferDigest(Choice), Context)) { return false; }
+    }
+    if (Setup)
+    {
+        // Legal keeps Core's original option order. The displayed rows may
+        // be sorted differently. Never infer this prompt from the two titles.
+        const TCHAR* Detail = bWhen ?
+            (Legal[1].StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive) ?
+                TEXT("Player A can keep or discard this card. Read only.") :
+                TEXT("Player A can keep this card or shuffle it back. Read only.")) :
+            bTempting ? TEXT("Player B chooses an objective in No Man's Land. Read only.") :
+            bBeacon ? TEXT("Player A chooses a unit to carry the Beacon. Read only.") :
+            TEXT("Player A chooses a unit to guard this objective or skips it. Read only.");
+        Setup->CardPrompt = FLiveCoreActionPrompt{Title, Detail};
     }
     return true;
 }
@@ -18336,7 +18358,7 @@ static bool MovementStop(const FObject& View, const FObject& Request, const FObj
 
 static bool DrawFollowup(const FObject& View, const FObject& Request, const FObject& Board,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, bool bParameterized,
-    FLiveCoreState& State, const FDrawHand& Hand, FString& Actor, const FLiveCoreSetup496* Setup)
+    FLiveCoreState& State, const FDrawHand& Hand, FString& Actor, FLiveCoreSetup496* Setup)
 {
     const auto& Owner = State.OpeningTacticalOwner;
     if (bParameterized || !Null(View, TEXT("pending_proposal")) ||
@@ -26239,8 +26261,12 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                     return FLiveCoreActionPrompt{TEXT("New Orders"),
                         TEXT("This hand has two draw sources. The original draw receipt is unavailable. Review only.")};
                 }
-                return FLiveCoreActionPrompt{TEXT("Tactical cards drawn"),
-                    TEXT("Player A's two cards are public. This preview stops before the next decision.")};
+                if (!Exact(Setup496->Viewer, ViewerPlayerId)) { return {}; }
+                if (Exact(Setup496->DrawDecision, LiveCoreProtocol::Opening495::HiddenType))
+                {
+                    return FLiveCoreActionPrompt{TEXT("Private choice"), TEXT("Player A has a private decision. Read only.")};
+                }
+                return Setup496->CardPrompt;
             }
             if (Setup496->bTacticalDraw)
             {

@@ -2191,7 +2191,27 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                             FString(Prompt->Title) == TEXT("Movement") &&
                             Message.Contains(TEXT("Player A can review the first Movement choice"));
                     }
-                    if (!bOrders && !bReplace) { return Message.Contains(TEXT("Tactical cards drawn")); }
+                    if (!bOrders && !bReplace)
+                    {
+                        // Discard also has a public Target in the hand. That second
+                        // card must not reveal or override the first private choice.
+                        auto OtherViewer = State;
+                        OtherViewer.ViewerPlayerId = View.bB ? TEXT("player-a") : TEXT("player-b");
+                        if (OtherViewer.SetupPrompt(true, true) || State.DecisionPresentation != Presentation::PrebattleComplete)
+                        { return false; }
+                        if (View.bB && View.Follow != EDrawStop::Target)
+                        {
+                            return Message == TEXT("Private choice Player A has a private decision. Read only.");
+                        }
+                        const TCHAR* Detail = View.Follow == EDrawStop::When ?
+                            TEXT("Player A can keep this card or shuffle it back. Read only.") :
+                            View.Follow == EDrawStop::Discard ? TEXT("Player A can keep or discard this card. Read only.") :
+                            View.Follow == EDrawStop::Beacon ? TEXT("Player A chooses a unit to carry the Beacon. Read only.") :
+                            View.Follow == EDrawStop::Guard ?
+                                TEXT("Player A chooses a unit to guard this objective or skips it. Read only.") :
+                            TEXT("Player B chooses an objective in No Man's Land. Read only.");
+                        return FString(Prompt->Title) == First && FString(Prompt->Detail) == Detail;
+                    }
                     if (FString(Prompt->Title) != (bReplace ? TEXT("Tactical replacement") : TEXT("New Orders"))) { return false; }
                     if (View.bB)
                     {
