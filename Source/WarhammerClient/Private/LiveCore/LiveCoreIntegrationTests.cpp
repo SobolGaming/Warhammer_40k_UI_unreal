@@ -541,6 +541,7 @@ static bool DirectOrders(const TArray<FString>& Cards)
 // resolved before Plunder arrives, so either card can be up in that pair.
 static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, const TArray<FString>& Cards, bool bB)
 {
+    using LiveCoreFormations495Integration::Same;
     const FString Detail(Prompt.Detail);
     if (!Detail.EndsWith(TEXT("Read only."), ESearchCase::CaseSensitive)) { return false; }
     const bool bPair = Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"));
