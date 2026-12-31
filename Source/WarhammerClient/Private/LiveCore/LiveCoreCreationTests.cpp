@@ -4452,6 +4452,70 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (Follow == EDrawStop::Target)
         {
             if (!ChooseTarget(Client.Get(), Attempts, After, Peer, 3, EDrawStop::Orders)) { return false; }
+            // An independent A can reopen a shared draw and decline while
+            // B's Target reply is lost. Recover the original journal entry,
+            // then require the latest projection on both viewers.
+            for (const auto LaterStep : {Pass::DeclinedOrders, Pass::TacticalMovement})
+            for (const bool bCachedA : {false, true})
+            {
+                const auto Scenario = Label + (bCachedA ? TEXT(" / cached A") : TEXT(" / fresh B")) +
+                    (LaterStep == Pass::DeclinedOrders ? TEXT(" at replacement") : TEXT(" at movement"));
+                TArray<FOpenRequestAttempt> LostReads;
+                auto Lost = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Lost.Get(), LostReads);
+                Lost->OpenExistingSession(Endpoint, Control.Id, bCachedA ? After.Viewer() : Peer.Viewer());
+                if (bCachedA)
+                {
+                    if (!Access::Respond(Lost.Get(), 200, Header) || !Access::Respond(Lost.Get(), 200, Hand) ||
+                        !Lost->BeginPlayerHandoff()) { return false; }
+                    Lost->ContinuePlayerHandoff();
+                }
+                const auto& Recovered = Lost->GetState();
+                if (!Access::Respond(Lost.Get(), 200, OtherHeader) || !Access::Respond(Lost.Get(), 200, OtherHand) ||
+                    !AtPlaced(Recovered, Peer)) { return false; }
+                const auto* Marker = TemptingObjectives[1];
+                Lost->SubmitOption(FString(TEXT("tempting:")) + Marker, Recovered.OpeningButtonOffer());
+                const auto SentTarget = Access::PendingBody(Lost.Get());
+                Wire::FCommandEnvelope SentEnvelope;
+                Wire::FReadError ParseError;
+                auto OrdersB = Peer;
+                OrdersB.Pair = Peer.Hand();
+                OrdersB.Pair.First.bResolved = true;
+                OrdersB.Pair.bSecondPending = true;
+                OrdersB.Follow = EDrawStop::Orders;
+                OrdersB.TargetMarker = Marker;
+                ++OrdersB.CardActions;
+                ++OrdersB.Revision;
+                auto LaterB = OrdersB;
+                LaterB.Next = LaterStep;
+                LaterB.Revision += LaterB.DeclinedOrders() ? 1 : 2;
+                const auto LatestHeader = Delivery(Control, LaterB);
+                if (!TestTrue(Scenario + TEXT(" permits B to replay only the retained command"),
+                    Wire::ReadCommandEnvelope(SentTarget, SentEnvelope, ParseError, Wire::EWireProfile::Contract49) &&
+                    Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && NoActions(Recovered) &&
+                    Reconcile(Lost.Get(), LostReads, false, LatestHeader, true) &&
+                    Access::PendingBody(Lost.Get()).Equals(SentTarget, ESearchCase::CaseSensitive))) { return false; }
+                const auto Journal = [&](const FSetupSnapshot& Row)
+                {
+                    return Delivery(Control, Row, EReply::Accepted, SentEnvelope.CommandId, Peer.Cursor());
+                };
+                if (!TestTrue(Scenario + TEXT(" later header cannot replace the New Orders receipt"),
+                    Access::Respond(Lost.Get(), 200, Journal(LaterB)) && Recovered.bUnknown && NoActions(Recovered) &&
+                    Reconcile(Lost.Get(), LostReads, false, LatestHeader, true) &&
+                    Access::Respond(Lost.Get(), 200, Journal(OrdersB)) && Recovered.bBusy && NoActions(Recovered) &&
+                    Access::Respond(Lost.Get(), 200, CardsView(LaterB)) && Recovered.Error.IsEmpty() &&
+                    Recovered.bLastCommandAccepted && Recovered.AcceptedActionCount == 1 && AtPlaced(Recovered, LaterB)))
+                { return false; }
+                auto LaterA = LaterB;
+                LaterA.bB = false;
+                LaterA.Revision = After.Revision + (LaterB.Revision - Peer.Revision);
+                if (!Lost->BeginPlayerHandoff()) { return false; }
+                Lost->ContinuePlayerHandoff();
+                if (!TestTrue(Scenario + TEXT(" A confirms the same marker at the later checkpoint"),
+                    Access::Respond(Lost.Get(), 200, Delivery(Control, LaterA)) &&
+                    Access::Respond(Lost.Get(), 200, CardsView(LaterA)) && Recovered.Error.IsEmpty() && AtPlaced(Recovered, LaterA)))
+                { return false; }
+            }
             // A private card after Target masks both the request and actor on B's receipt.
             for (const auto Next : {EDrawStop::Beacon, EDrawStop::Guard})
             {
