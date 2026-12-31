@@ -188,6 +188,13 @@ struct FLiveCoreSetup496
     // expected set until a projection confirms it, even after a lost read.
     TSet<FString> KeptCards;
     FString PendingKeep, AfterKeep;
+    // The only card Core may replace during Keep is Defend Stronghold.
+    // Retain its companion through the receipt until the new pair is verified.
+    FString RedrawCompanion;
+    // B can see a new public pair without a new visible event. Bind the
+    // unchanged part of the waiting view to this one handoff.
+    FString RedrawCards, RedrawView;
+    bool bConfirmedRedrawB = false;
     // Private to A. B can see the public Beacon card and a masked
     // decision, never a carrier or a private unit offer.
     FString BeaconUnit, AfterBeacon;
@@ -229,7 +236,7 @@ struct FLiveCoreSetup496
         return AfterDeployment == EAfterDeployment496::AfterDraw && bTacticalDraw &&
             Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
             DrawDecision.Equals(TEXT("resolve_tactical_secondary_when_drawn"), ESearchCase::CaseSensitive) &&
-            !PendingKeep.IsEmpty() && !AfterKeep.IsEmpty();
+            !PendingKeep.IsEmpty() && (!AfterKeep.IsEmpty() || !RedrawCompanion.IsEmpty());
     }
     bool HasCardAction() const { return CanKeep() || CanTarget() || CanChooseBeacon() || CanChooseGuard() || CanDeclineOffer(); }
     bool CanDeclineOffer() const
@@ -18136,16 +18143,27 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     if (Cards.Num() != 2) { return false; }
     Cards.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
     const bool bOriginalPair = SharedSource(Hand.Sources);
-    // On a direct draw the only possible second source is an automatic
-    // shuffle. A fresh projection alone cannot prove its cause. Reject
-    // pairs where both would have interrupted the mandatory redraw.
+    // Core visits mission IDs in order. Only these optional decisions
+    // can pause before the mandatory round-one replacement.
     const auto BeforeRedraw = [](const FString& Id)
     {
         return Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("behind-enemy-lines")) ||
             Exact(Id, TEXT("bring-it-down"));
     };
-    if (!bOriginalPair && (Hand.Sources.Contains(TEXT("defend-stronghold")) ||
-        (BeforeRedraw(Cards[0]) && BeforeRedraw(Cards[1])))) { return false; }
+    if (Hand.Sources.Contains(TEXT("defend-stronghold")))
+    {
+        if (!bOriginalPair || !BeforeRedraw(Cards[0]) || !Hand.Resolved.IsEmpty() ||
+            !Exact(Kind, bViewerB ? HiddenType : WhenDrawn)) { return false; }
+        Setup.RedrawCompanion = Cards[0];
+    }
+    // A split pair of early missions is possible only AFTER a Keep.
+    // The new card can sort first, before the retained resolution mark.
+    const bool bSplitEarly = !bOriginalPair && BeforeRedraw(Cards[0]) && BeforeRedraw(Cards[1]);
+    if (bSplitEarly && !bViewerB)
+    {
+        if (Hand.Resolved.IsEmpty()) { return false; }
+        for (const auto& Id : Hand.Resolved) { Setup.KeptCards.Add(Id); }
+    }
     const bool bPair = Hand.Sources.Contains(TEXT("cleanse")) && Hand.Sources.Contains(TEXT("plunder"));
     const auto Has = [&](const TCHAR* Id) { return Hand.Sources.Contains(Id); };
     const bool bTarget = Has(TEXT("a-tempting-target"));
@@ -18212,7 +18230,7 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
             Setup.KeptCards.Add(Id);
             continue;
         }
-        if (Exact(Id, Cards[0]))
+        if (!bSplitEarly && Exact(Id, Cards[0]))
         {
             const bool bPriorCleanse = !bOriginalPair && BeforeRedraw(Id) && Exact(Cards[1], TEXT("cleanse"));
             if (bPriorCleanse != !Hand.Resolved.IsEmpty()) { return false; }
@@ -18221,12 +18239,10 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
         if (!Exact(Kind, WhenDrawn) || !IsString(Payload, TEXT("secondary_mission_id"), *Id) ||
             !StringIds(Payload, TEXT("legal_option_ids"), Legal) || Legal.Num() != 2 ||
             !Exact(Legal[1], FString(bDiscard ? TEXT("discard:") : TEXT("shuffle:")) + Id)) { return false; }
-        // Defend Stronghold can force a replacement after this choice.
-        // Keep it read-only until the changed hand can be authenticated.
-        if (!Has(TEXT("defend-stronghold")))
+        Setup.PendingKeep = Id;
+        if (Setup.RedrawCompanion.IsEmpty())
         {
-            Setup.PendingKeep = Id;
-            const bool bSecond = Exact(Id, Cards[0]) &&
+            const bool bSecond = Exact(Id, Cards[0]) && !Hand.Resolved.Contains(Cards[1]) &&
                 (BeforeRedraw(Cards[1]) || Exact(Cards[1], TEXT("forward-position")) || bPair);
             Setup.AfterKeep = bSecond ? WhenDrawn : After;
         }
@@ -18391,16 +18407,9 @@ static bool DrawChoice(const FObject& Request, const FObject& Board, const TArra
         }
         if (!Exact(OfferDigest(Choice), Context)) { return false; }
     }
-    if (Setup && (bWhen || bTempting))
+    if (Setup && bTempting)
     {
-        // Only a blocked redraw or the non-acting Target owner needs a
-        // read-only explanation. B receives no private decision details.
-        const TCHAR* Detail = bWhen ?
-            (Legal[1].StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive) ?
-                TEXT("Player A can keep or discard this card. Read only.") :
-                TEXT("Player A can keep this card or shuffle it back. Read only.")) :
-            TEXT("Player B chooses an objective in No Man's Land. Read only.");
-        Setup->CardPrompt = FLiveCoreActionPrompt{Title, Detail};
+        Setup->CardPrompt = FLiveCoreActionPrompt{Title, TEXT("Player B chooses an objective in No Man's Land. Read only.")};
     }
     return true;
 }
@@ -19490,6 +19499,12 @@ static bool OpeningPair496(const FObject& View, const FObject& Request, FLiveCor
     Setup.PublicHand = State.TacticalCards;
     Setup.bSharedSource = SharedSource(Hand.Sources);
     Setup.DrawSources = Hand.Sources;
+    if (!Setup.RedrawCompanion.IsEmpty() && Exact(Setup.Viewer, TEXT("player-b")))
+    {
+        Setup.RedrawCards = HiddenRemainder(View, TEXT("Defend Stronghold"), true);
+        Setup.RedrawView = HiddenRemainder(View, TEXT("Defend Stronghold"), false);
+        if (Setup.RedrawCards.IsEmpty() || Setup.RedrawView.IsEmpty()) { return false; }
+    }
     return true;
 }
 
@@ -22059,6 +22074,24 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     {
         Current->TargetObjective = Prior->TargetObjective;
     }
+    // A private Keep can replace one public card without a visible event
+    // for B. A must already have verified this exact pair. Compare only
+    // public titles across viewers and use B's own aliases for everything else.
+    if (Prior && Exact(Current->Viewer, TEXT("player-b")) && Exact(Prior->Viewer, Current->Viewer) &&
+        !Prior->RedrawCompanion.IsEmpty() && Current->PublicHand != Prior->PublicHand)
+    {
+        const auto* NewTitle = Current->PublicHand.FindByPredicate([&](const FString& Title)
+        { return !Prior->PublicHand.Contains(Title); });
+        if (!Opponent || !Exact(Opponent->Viewer, TEXT("player-a")) ||
+            !Exact(Opponent->Session, Current->Session) || !Exact(Opponent->Game, Current->Game) ||
+            Opponent->PublicHand != Current->PublicHand || !Opponent->KeptCards.Contains(Prior->RedrawCompanion) ||
+            Opponent->bSharedSource || Current->bSharedSource || !NewTitle || Prior->RedrawCards.IsEmpty() ||
+            !Exact(Prior->RedrawCards, Opening495::HiddenRemainder(View, *NewTitle, true)) ||
+            (Current->Revision == Prior->Revision &&
+                (!Exact(Current->DrawDecision, Opening495::HiddenType) || Prior->RedrawView.IsEmpty() ||
+                    !Exact(Prior->RedrawView, Opening495::HiddenRemainder(View, *NewTitle, false))))) { return false; }
+        Current->bConfirmedRedrawB = true;
+    }
     // B's private shuffle alias can change. Carry only the card/source pairs
     // that have survived every verified read by B. Never narrow the stored
     // checkpoint until the entire new projection has passed.
@@ -22148,6 +22181,15 @@ static bool PublicAfterMasked(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         (!Earlier.bTargetResolved && Exact(Next.DrawDecision, Opening495::Tempting));
 }
 
+// Receipts contain the next decision, but omit the replacement. Check
+// its possible kinds here and the exact mission and marks on the full read.
+static bool AfterKeep496(const FLiveCoreSetup496& Earlier, const FString& Kind)
+{
+    if (Earlier.RedrawCompanion.IsEmpty()) { return Exact(Kind, Earlier.AfterKeep); }
+    return Exact(Kind, Opening495::WhenDrawn) || Exact(Kind, Opening495::Tempting) ||
+        Exact(Kind, Opening495::Beacon) || Exact(Kind, Opening495::Guard) || Exact(Kind, Opening495::NewOrders);
+}
+
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
     bool bVerifiedMovementA = false, bool bTargetReplay = false)
 {
@@ -22207,7 +22249,7 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
     if (bMasked && PublicAfterMasked(Next, Earlier)) { return true; }
     if (Exact(Next.Viewer, Earlier.Viewer) && Next.Revision > Earlier.Revision)
     {
-        if (Earlier.CanKeep()) { return Exact(Next.DrawDecision, Earlier.AfterKeep); }
+        if (Earlier.CanKeep()) { return AfterKeep496(Earlier, Next.DrawDecision); }
         if (Earlier.CanChooseBeacon()) { return Exact(Next.DrawDecision, Earlier.AfterBeacon); }
         if (Earlier.CanChooseGuard()) { return Exact(Next.DrawDecision, Earlier.AfterGuard); }
     }
@@ -22241,6 +22283,28 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
             !Exact(Next.PendingKeep, TEXT("plunder"))) { return false; }
     }
     if (Earlier.PublicHand.IsEmpty()) { return true; }
+    if (!Earlier.RedrawCompanion.IsEmpty())
+    {
+        const bool bSameViewer = Exact(Next.Viewer, Earlier.Viewer);
+        const bool bOwner = Exact(Earlier.Viewer, TEXT("player-a"));
+        // An accepted Keep receipt still has the old pair and no active
+        // option. A refresh can also observe that Keep from another client.
+        const bool bDue = bSameViewer && bOwner && (!Earlier.CanKeep() || Next.Revision > Earlier.Revision);
+        if (bDue || Next.PublicHand != Earlier.PublicHand)
+        {
+            if (Next.bSharedSource || !Next.RedrawCompanion.IsEmpty()) { return false; }
+            if (Exact(Next.Viewer, TEXT("player-b"))) { return bSameViewer && Next.bConfirmedRedrawB; }
+            if (!Next.KeptCards.Contains(Earlier.RedrawCompanion)) { return false; }
+            // B can still have the old public hand while A answers later
+            // private requests. Only A can prove the immediate successor.
+            if (!bSameViewer) { return true; }
+            const auto* Source = Next.DrawSources.Find(Earlier.RedrawCompanion);
+            const auto* Original = Earlier.DrawSources.Find(Earlier.RedrawCompanion);
+            return bDue && Next.AfterDeployment == EAfterDeployment496::AfterDraw && Source && Original &&
+                Exact(*Source, *Original) && Next.KeptCards.Num() == 1 && !Next.bTargetResolved &&
+                Next.BeaconUnit.IsEmpty() && Next.GuardChoices.IsEmpty();
+        }
+    }
     if (Next.PublicHand != Earlier.PublicHand || Next.bSharedSource != Earlier.bSharedSource) { return false; }
     if (!Exact(Next.Viewer, Earlier.Viewer)) { return true; }
     if (Exact(Next.Viewer, TEXT("player-a")))
@@ -22285,7 +22349,7 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
             Next.Request.IsEmpty() == Exact(Earlier.AfterTarget, Opening495::HiddenType);
     }
     return !Next.Request.IsEmpty() &&
-        ((Earlier.CanKeep() && Exact(Next.DrawDecision, Earlier.AfterKeep)) ||
+        ((Earlier.CanKeep() && AfterKeep496(Earlier, Next.DrawDecision)) ||
          (Earlier.CanChooseBeacon() && Exact(Next.DrawDecision, Earlier.AfterBeacon)) ||
          (Earlier.CanChooseGuard() && Exact(Next.DrawDecision, Earlier.AfterGuard)) ||
          (Exact(Earlier.DrawDecision, Opening495::HiddenType) && PublicAfterMasked(Next, Earlier)));
@@ -22394,13 +22458,18 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
             (Next.bKnowsReserves && ((Next.bDeep && !Earlier.bDeep) || (Next.bVehicle && !Earlier.bVehicle)));
         return Next.Revision > Earlier.Revision && bProgress && DistinctCheckpoint(Next, Earlier);
     }
+    // No extra hidden request is observable by B. The sole exception to
+    // identical checkpoints is an authenticated public replacement.
+    const bool bMaskedRedraw = Next.bConfirmedRedrawB && !Earlier.RedrawView.IsEmpty();
     return Next.bDeployment == Earlier.bDeployment && Next.bPlacement == Earlier.bPlacement &&
         Next.bPlaced == Earlier.bPlaced && Next.AfterDeployment == Earlier.AfterDeployment &&
         (Earlier.Members.IsEmpty() || !bAfterAlpha) &&
         (!Earlier.bKnowsReserves || (Next.bKnowsReserves && Earlier.bDeep == Next.bDeep && Earlier.bVehicle == Next.bVehicle)) &&
         (Earlier.Selections == INDEX_NONE || Next.Selections == Earlier.Selections) &&
-        Exact(Next.Request, Earlier.Request) && Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash) &&
-        (Earlier.Digest.IsEmpty() || Exact(Next.Digest, Earlier.Digest));
+        Exact(Next.Request, Earlier.Request) &&
+        (bMaskedRedraw ? DistinctCheckpoint(Next, Earlier) :
+            Exact(Next.Cursor, Earlier.Cursor) && Exact(Next.Hash, Earlier.Hash) &&
+                (Earlier.Digest.IsEmpty() || Exact(Next.Digest, Earlier.Digest)));
 }
 
 // A projection may advance between reads. Count the possible setup stages
@@ -22417,7 +22486,13 @@ static bool PairedRead(const FLiveCoreSetup496& Fresh, const FLiveCoreSetup496& 
     const TSharedPtr<const FLiveCoreSetup496>& Prior)
 {
     if (!Follows(Fresh, Metadata)) { return false; }
-    if (Prior && Metadata.Revision == Prior->Revision) { return Follows(*Prior, Metadata); }
+    if (Prior && Metadata.Revision == Prior->Revision)
+    {
+        // Follows above already matched the new B projection to its own
+        // metadata. The prior full view is checked separately by Follows.
+        if (Fresh.bConfirmedRedrawB && Fresh.Revision == Prior->Revision) { return true; }
+        return Follows(*Prior, Metadata);
+    }
     if (Metadata.Revision == Fresh.Revision) { return true; }
     if (Prior && (Metadata.Revision < Prior->Revision || !DistinctCheckpoint(Metadata, *Prior))) { return false; }
 
@@ -26649,7 +26724,11 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     {
         using namespace LiveCoreProtocol::Opening495;
         if (Exact(RequestType, WhenDrawn))
-        { return FLiveCoreActionPrompt{TEXT("When Drawn"), TEXT("Keep this mission. The preview supports keeping both cards.")}; }
+        {
+            return FLiveCoreActionPrompt{TEXT("When Drawn"), Setup496 && !Setup496->RedrawCompanion.IsEmpty() ?
+                TEXT("Keep this mission. Core will replace Defend Stronghold automatically.") :
+                TEXT("Keep this mission. The preview supports keeping both cards.")};
+        }
         if (Exact(RequestType, Beacon))
         { return FLiveCoreActionPrompt{TEXT("Beacon"), TEXT("Choose the unit that will carry the Beacon.")}; }
         if (Exact(RequestType, Guard))
@@ -29294,7 +29373,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     bUnit != Outcome.Setup496->bPlacement ||
                     (bPlace || bPass || (bUnit && Prior->bPlaced)) != Outcome.Setup496->bPlaced ||
                     Outcome.Setup496->AfterDeployment != ExpectedStep ||
-                    (Prior->CanKeep() && !Exact(Outcome.Setup496->DrawDecision, Prior->AfterKeep)) ||
+                    (Prior->CanKeep() && !LiveCoreProtocol::Setup496::AfterKeep496(*Prior, Outcome.Setup496->DrawDecision)) ||
                     (Prior->CanTarget() && !Exact(Outcome.Setup496->DrawDecision, Prior->AfterTarget)) ||
                     (Prior->CanChooseBeacon() && !Exact(Outcome.Setup496->DrawDecision, Prior->AfterBeacon)) ||
                     (Prior->CanChooseGuard() && !Exact(Outcome.Setup496->DrawDecision, Prior->AfterGuard)) ||
@@ -29724,6 +29803,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->BeaconUnit = Prior->CanChooseBeacon() ? Retained.SetupBeaconUnit : Prior->BeaconUnit;
                 Accepted->GuardChoices = Prior->GuardChoices;
                 if (Prior->CanChooseGuard()) { Accepted->GuardChoices.Add(Retained.SetupGuardChoice); }
+                Accepted->RedrawCompanion = Prior->RedrawCompanion;
                 Accepted->KeptCards = Prior->KeptCards;
                 if (Prior->CanKeep()) { Accepted->KeptCards.Add(Prior->PendingKeep); }
                 Accepted->bInitialDrawReceipt = Prior->CanDraw();
@@ -29855,8 +29935,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     bool bVerified = LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, ReadGame,
         History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile, ExpectedRapidPlacement.Get(), CheckedScout.Get(), PendingAttached.Get(),
         Profile == LiveCoreProtocol::ECoreProfile::Core496 ? SetupViews.FindRef(ExpectedViewerPlayerId).Get() : nullptr,
-        Profile == LiveCoreProtocol::ECoreProfile::Core496 && Exact(ExpectedViewerPlayerId, TEXT("player-a")) ?
-            SetupViews.FindRef(TEXT("player-b")).Get() : nullptr);
+        Profile == LiveCoreProtocol::ECoreProfile::Core496 ?
+            SetupViews.FindRef(Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a")).Get() : nullptr);
     if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
         const auto& Fresh = Candidate.Setup496;
@@ -30137,7 +30217,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup,
             InterruptedSetup.FindRef(ExpectedViewerPlayerId)})
         {
-            if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
+            if (Earlier && (Earlier->Revision != Candidate.Setup496->Revision ||
+                (Candidate.Setup496->bConfirmedRedrawB && !Earlier->RedrawView.IsEmpty())))
             { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
             if (Earlier && !Earlier->Request.IsEmpty() && !Exact(Earlier->Request, Candidate.Setup496->Request))
             { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
