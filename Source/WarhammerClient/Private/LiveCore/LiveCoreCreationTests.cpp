@@ -4888,7 +4888,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Partial.Guards[2] = nullptr;
             TSharedPtr<FJsonObject> Reused;
             if (!Wire::ParseObject(CardsView(Partial), Reused, ReadError)) { return false; }
-            FirstCard(Reused)->SetObjectField(TEXT("selection_payload"), Selection);
+            FirstCard(Reused)->SetObjectField(TEXT("selection_payload"), GuardPayload);
             if (!TestTrue(Label + TEXT(" / assigned Scouts cannot be offered again"), Opens(Partial, DrawJson(Reused), false)))
             { return false; }
             auto Skipped = After;
