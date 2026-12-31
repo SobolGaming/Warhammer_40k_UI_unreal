@@ -1339,6 +1339,7 @@ struct FLiveCoreState
     TArray<FString> TacticalCards;
     FString OpeningTacticalOwner; // Public card owner on the 49.5 opening only.
     FString OpeningTacticalSummary() const;
+    FString TemptingObjective496() const;
     TSharedPtr<const FLiveCoreBlessings> Blessings;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreNewOrders> NewOrders;
@@ -1610,7 +1611,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
     ECoreProfile Profile = DefaultCoreProfile, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
     FLiveCoreScoutCheckpoint* Scout = nullptr, LiveCoreAttached495::FCheckpoint* Attached = nullptr,
-    const FLiveCoreSetup496* PriorSetup = nullptr);
+    const FLiveCoreSetup496* PriorSetup = nullptr, const FLiveCoreSetup496* OpponentSetup = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1841,6 +1842,7 @@ private:
         // At most one observation per later public turn during explicit recovery.
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
+        FString SetupTargetObjective;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
