@@ -1468,6 +1468,9 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreMovementOrder> MovementOrder;
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
+#if WITH_DEV_AUTOMATION_TESTS
+    bool OpeningSharedDrawSource496() const;
+#endif
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString ReserveMovementSummary() const;
     const FLiveCoreBlessings* CurrentBlessings() const;
