@@ -1,12 +1,40 @@
 # Unreal client migration and development plan
 
-**Revision 1003, 2026-12-31 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1004, 2026-12-31 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-KEEP496 — Keep the issued Tactical card
+
+Start at [PR #297](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/297) merge `0d7099bd` on `codex/p2-keep-496`. Use the standard 49.6.0 player game. Preserve 49.4.0 as default and 49.5.0 for longer gameplay.
+
+- [ ] Only Tactical A can submit Core’s exact Keep option on When Drawn. Support a second issued Keep, including the Cleanse and Plunder pair. Check both original and split draws. A hand containing Defend Stronghold stays read-only pending support for mandatory redraws.
+- [ ] Confirm the issued card was kept. Require a fresh request and consistent receipt. Preserve the pair, sources, points, deployment and terrain. Continue to the next Keep, another read-only card prompt or New Orders and both free declines. Leave Movement read-only. Never discard, swap or shuffle.
+- [ ] Check private choices and unauthorized input, stale buttons, replay, lost response, conflicting metadata, refresh, handoff and reopen. B sees the public pair and a generic private decision notice while A has a private choice. Preserve the public Target prompt.
+- [ ] Obtain independent code and requirements reviews and record the Windows builds, Unit and Camera, Slate, histories, launchers, transports, delayed viewer, gameplay, package checks and timings.
+
+### Verification
+
+**Full slot 26.** Run all seven because Keep changes shared turn validation, privacy and recovery. Follow the [balanced regression policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/0d7099bd8d137c4cded2ef6446be720a663afba3/docs/plans/unreal-migration-plan.md#balanced-live-regression). The next scheduled full run is slot 30.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both graphical checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from the verified [current](#windows-playtest-slot) installation. Use the [build and test guide](../development/p2-keep-496.md) for the exact candidate, preparation, coordinates and launch commands. Retain private captures, verify HTTP responses, executable identity and clean shutdown. No owner verification is needed for these existing HUD controls. Linux remains untested.
+
+- [ ] **P2-KEEP496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus one per Keep and two if A declined both offers. Check owned shutdown.
+- [ ] **P2-KEEP496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus one per Keep and two if A declined both offers and separate server health after client exit.
+
+**Decision check for both games.** Check A’s two public cards and refresh. Hand off behind the opaque curtain and refresh B. For When Drawn only A should get a single Keep button naming the issued card. B sees the public pair and a private decision notice. Return to A and choose Keep once. Verify HTTP 200 and unchanged cards. Repeat only if a different card needs a second Keep. Check the changed prompt on both views and refresh after each Keep. If Defend Stronghold is present, stop without choosing. For Beacon or Burden of Trust, A sees the instruction and B sees only a private decision notice. For A Tempting Target both should see that B chooses an objective. These three choices stay read-only.
+
+If New Orders appears, confirm B has no control. Return to A and decline New Orders for free once. Check HTTP 200, refresh, hand off and verify B sees Tactical replacement with no control. Return to A and decline replacement for free once. Check HTTP 200 and the first read-only Movement choice on both views. Never discard, shuffle, pay, replace a card or move. Check all positions, both titles, 16 terrain footprints, one CP and zero VP each. Require at least one visible Keep across the two games. If neither draws one, repeat the Managed route in a fresh bounded game until observed. Record every result. Leave all seeds to the normal launcher.
+
+### Next scope after P2-KEEP496
+
+Continue with explicit choices for the drawn cards, including the public objective choice, private unit choices and redraws. Never skip an issued decision.
 
 ## P2-PROMPTS496 — Explain pending Tactical card choices
 
