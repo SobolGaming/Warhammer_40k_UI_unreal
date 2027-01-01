@@ -22099,31 +22099,41 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
         }
         Current.bConfirmedRedrawB = true;
     }
-    // B's private aliases may be renumbered on a later public event.
-    // In particular, two equal aliases on reopen can both be private (#923).
-    // A witnessed public source stays bound until A confirms replacement.
-    const auto Replaced = [&](const FString& Key)
+    // A fresh projection rebuilds private aliases in first-use order, even
+    // at one visible revision. Preserve the joins among retained records
+    // in both directions. A witnessed public draw keeps its actual alias.
+    FLiveCoreSetup496::FCardMap Forward, Reverse;
+    const auto Bind = [&](const FString& Before, const FString& After)
     {
-        return Owner && Owner->ReplacedSinceHandoff.ContainsByPredicate(
-            [&](const FString& Id) { return Exact(Id, Key); });
+        if (const auto* Existing = Forward.Find(Before)) { return Exact(*Existing, After); }
+        if (Reverse.Contains(After)) { return false; }
+        Forward.Add(Before, After);
+        Reverse.Add(After, Before);
+        return true;
+    };
+    const auto Retained = [&](const FString& Id, const FString& Before, const FString& After)
+    {
+        const bool bPublic = Owner && Owner->OriginalCardsA.ContainsByPredicate(
+            [&](const FString& Card) { return Exact(Card, Id); });
+        return (!bPublic || Exact(Before, After)) && Bind(Before, After);
     };
     bool bReturned = false;
     for (const auto& Row : Prior->DrawSources)
     {
         const auto* Source = CardSource(Current, Row.Key);
         if (!Source) { continue; }
-        if (Replaced(Row.Key)) { bReturned = true; continue; }
-        const bool bPublic = Owner && Owner->OriginalCardsA.ContainsByPredicate(
-            [&](const FString& Id) { return Exact(Id, Row.Key); });
-        if ((bPublic || bSameRevision) && !Exact(Row.Value, *Source)) { return false; }
+        if (Owner && Owner->ReplacedSinceHandoff.ContainsByPredicate(
+            [&](const FString& Id) { return Exact(Id, Row.Key); }))
+        { bReturned = true; continue; }
+        if (!Retained(Row.Key, Row.Value, *Source)) { return false; }
     }
     for (const auto& Row : Prior->DiscardedSources)
     {
         const auto* Source = Current.DiscardedSources.Find(Row.Key);
-        if (!Source || (bSameRevision && (!Exact(Row.Value, *Source) ||
-            !Exact(Current.DiscardResults.FindRef(Row.Key), Prior->DiscardResults.FindRef(Row.Key))))) { return false; }
+        if (!Source || !Retained(Row.Key, Row.Value, *Source) ||
+            !Bind(Prior->DiscardResults.FindChecked(Row.Key), Current.DiscardResults.FindChecked(Row.Key))) { return false; }
     }
-    if (bSameCards && !bReturned && SharedSource(*Prior) != SharedSource(Current)) { return false; }
+    if (bSameRevision && bSameCards && Current.bConfirmedRedrawB && !bReturned) { return false; }
     return true;
 }
 
@@ -22203,6 +22213,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     }
     Current->Members.Sort();
     if (Current->Digest.IsEmpty()) { Current->Digest = OfferDigest(View); }
+    if (Current->Digest.IsEmpty()) { return false; }
     State.Setup496 = Current;
     return true;
 }
@@ -25626,7 +25637,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                     LiveCoreProtocol::Setup496::VerifiedTargetB(SetupViews)))
             { Fail(TEXT("Setup metadata conflicts with the verified turn or missions.")); return; }
         }
-        if (RetiredSetupCheckpoint(*Metadata.Setup496))
+        if (RetiredSetupCheckpoint(*Metadata.Setup496, true))
         { Fail(TEXT("Setup metadata reused an earlier checkpoint.")); return; }
         if (!FollowsInterruptedSetup(*Metadata.Setup496))
         { Fail(TEXT("The retry conflicts with the last verified setup turn.")); return; }
@@ -27545,7 +27556,7 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
     return Option.Label;
 }
 
-bool FLiveCoreSession::RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const
+bool FLiveCoreSession::RetiredSetupCheckpoint(const FLiveCoreSetup496& View, bool bPlayerRead) const
 {
     // Receipts and reconciliation metadata also cannot borrow an identifier
     // from an interrupted read for the other local player.
@@ -27554,8 +27565,28 @@ bool FLiveCoreSession::RetiredSetupCheckpoint(const FLiveCoreSetup496& View) con
         if (!Exact(Earlier.Key, View.Viewer) &&
             !LiveCoreProtocol::Setup496::DistinctCheckpoint(View, *Earlier.Value)) { return true; }
     }
-    return PreviousSetupCheckpoints.ContainsByPredicate([&View](const auto& Earlier)
-    { return Exact(Earlier.Key, View.Cursor) || Exact(Earlier.Value, View.Hash); });
+    const auto* Old = PreviousSetupCheckpoints.FindByPredicate([&View](const auto& Earlier)
+    { return Exact(Earlier.Cursor, View.Cursor) || Exact(Earlier.Hash, View.Hash); });
+    if (!Old) { return false; }
+    // 49.6 reuses B's cursor when an identical masked projection returns
+    // at the same visible sequence. Never restore a receipt or an offer.
+    if (!bPlayerRead || Old->MaskedDigest.IsEmpty() || View.Revision != Old->Revision ||
+        !Exact(Old->Cursor, View.Cursor) || !Exact(Old->Hash, View.Hash) ||
+        !Exact(View.Viewer, TEXT("player-b")) || !View.Request.IsEmpty() ||
+        !Exact(View.DrawDecision, LiveCoreProtocol::Opening495::HiddenType)) { return true; }
+    const auto Prior = SetupViews.FindRef(View.Viewer);
+    const auto Owner = SetupViews.FindRef(TEXT("player-a"));
+    if (!Prior || Prior->WithoutCardsB.IsEmpty() || Prior->Revision != View.Revision ||
+        !Exact(Prior->Session, View.Session) || !Exact(Prior->Game, View.Game) ||
+        !Owner || Owner->Digest.IsEmpty() || Owner->ReplacedSinceHandoff.IsEmpty() ||
+        !Exact(Owner->Session, View.Session) || !Exact(Owner->Game, View.Game)) { return true; }
+    // Metadata permits only the GET. Publishing still requires the exact
+    // previous content, matching new metadata and owner-confirmed records.
+    if (View.Digest.IsEmpty()) { return false; }
+    return !PendingSetup || !Exact(PendingSetup->Cursor, View.Cursor) ||
+        !Exact(PendingSetup->Hash, View.Hash) || PendingSetup->Revision != View.Revision ||
+        !View.bConfirmedRedrawB || !Exact(Old->MaskedDigest, View.Digest) ||
+        !LiveCoreProtocol::Setup496::SamePublicCards(View, *Owner);
 }
 
 bool FLiveCoreSession::AlreadyAcceptedSetup(const FString& RequestId) const
@@ -30034,7 +30065,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
         const auto& Fresh = Candidate.Setup496;
-        bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh) &&
+        bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh, true) &&
             FollowsInterruptedSetup(*Fresh) &&
             (!PendingSetup || LiveCoreProtocol::Setup496::PairedRead(
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
@@ -30311,10 +30342,13 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup,
             InterruptedSetup.FindRef(ExpectedViewerPlayerId)})
         {
-            if (Earlier && (Earlier->Revision != Candidate.Setup496->Revision ||
-                (Candidate.Setup496->bConfirmedRedrawB && !Earlier->WithoutCardsB.IsEmpty() &&
-                 !Exact(Earlier->Hash, Candidate.Setup496->Hash))))
+            if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
             { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
+            else if (Earlier && Candidate.Setup496->bConfirmedRedrawB && !Earlier->WithoutCardsB.IsEmpty() &&
+                !Exact(Earlier->Hash, Candidate.Setup496->Hash))
+            {
+                PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash, Earlier->Revision, Earlier->Digest});
+            }
             if (Earlier && !Earlier->Request.IsEmpty() && !Exact(Earlier->Request, Candidate.Setup496->Request))
             { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
             if (Earlier && (Earlier->bPlaced != Candidate.Setup496->bPlaced ||
@@ -30328,6 +30362,16 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         }
         if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
         {
+            if (Candidate.Setup496->bConfirmedRedrawB)
+            {
+                // The exact returned pair is now current. Its next retirement
+                // will bind it to this same verified digest again.
+                PreviousSetupCheckpoints.RemoveAll([&Candidate](const auto& Old)
+                {
+                    return !Old.MaskedDigest.IsEmpty() && Exact(Old.Cursor, Candidate.Setup496->Cursor) &&
+                        Exact(Old.Hash, Candidate.Setup496->Hash);
+                });
+            }
             // Only a successful handoff retires A's continuity evidence.
             // The private owner view remains separate from B's projection.
             auto* Owner = SetupViews.Find(TEXT("player-a"));

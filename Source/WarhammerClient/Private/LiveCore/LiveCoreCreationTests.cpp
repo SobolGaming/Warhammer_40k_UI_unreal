@@ -1287,6 +1287,13 @@ struct FSetupSnapshot
     FHand496 Pair = {};
     int32 CardActions = 0;
     FCard496 Discarded = {};
+    // Optional synthetic aliases for this viewer's projection. A private
+    // result may be referenced by both an active card and a prior discard.
+    struct FCardReferences
+    {
+        TCHAR First, Second, DiscardResult;
+    };
+    FCardReferences References = {};
     // Only A's projection carries this value. B can remember a local selection.
     const TCHAR* TargetMarker = nullptr;
     // The carrier is private to A, including after the public declines.
@@ -3994,6 +4001,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Row->SetStringField(TEXT("discarded_result_id"), Active.Alias());
             if (!RejectChange(TEXT("a request alias cannot stand in for a result reference"), DrawJson(Invalid))) { return false; }
         }
+        if (Active.Discarded.Id)
+        {
+            auto Altered = After;
+            Altered.References.DiscardResult = TEXT('9');
+            if (!RejectChange(TEXT("A's earlier discard must retain its original result"), CardsView(Altered)))
+            { return false; }
+        }
         if (!TestTrue(Case + TEXT("render the confirmed records and successor with no automatic submission"),
             Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() && State.AcceptedActionCount == 1 &&
             State.bLastCommandAccepted && AtPlaced(State, After) &&
@@ -4006,7 +4020,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         { return false; }
         const auto WaitingHeader = Delivery(Control, Peer);
         const auto WaitingHand = CardsView(Peer);
-        if (After.Discarded.Id)
+        if (After.Discarded.Id && !Active.Discarded.Id)
         {
             TSharedPtr<FJsonObject> Owner, Waiting;
             if (!Wire::ParseObject(Hand, Owner, Error) || !Wire::ParseObject(WaitingHand, Waiting, Error)) { return false; }
@@ -4039,6 +4053,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !TestTrue(Case + TEXT("fresh B accepts a different point transaction ID"), Opens(Peer, ChangedGrant, true)) ||
                 !RejectWaiting(TEXT("an unrelated grant cannot change at B's same revision"), WaitingHeader, ChangedGrant))
             { return false; }
+            if (PriorB.Discarded.Id)
+            {
+                auto Broken = Peer;
+                Broken.References.DiscardResult = TEXT('9');
+                if (!RejectWaiting(TEXT("B's retained card and its discard result cannot remap independently"),
+                    WaitingHeader, CardsView(Broken))) { return false; }
+            }
         }
         Client.ContinuePlayerHandoff();
         if (!TestTrue(Case + TEXT("B sees public records and only B's authorized controls"),
@@ -4823,6 +4844,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 FCard496 Discarded = {};
                 EDrawStop Successor = EDrawStop::Orders;
                 int32 WaitingRevision = 64;
+                const TCHAR* ReturnOption = nullptr;
             };
             constexpr FCard496 Other{TEXT("no-prisoners"), TEXT("No Prisoners")};
             constexpr FCard496 Original{TEXT("a-grievous-blow"), TEXT("A Grievous Blow")};
@@ -4838,6 +4860,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("shuffle:behind-enemy-lines"),
                     {{TEXT("forward-position"), TEXT("Forward Position"), false, true},
                         {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true}, true}, {}, EDrawStop::When, 59},
+                // Projected private aliases move together on a changed hand.
+                // A second issued option returns B to the exact prior view.
+                {EDrawStop::When, {{TEXT("forward-position"), TEXT("Forward Position"), false, true},
+                    {TEXT("no-prisoners"), TEXT("No Prisoners"), false, true}}, TEXT("shuffle:forward-position"),
+                    {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true},
+                        {TEXT("no-prisoners"), TEXT("No Prisoners"), false, true}},
+                    {TEXT("bring-it-down"), TEXT("Bring It Down")}, EDrawStop::When, 59, TEXT("shuffle:behind-enemy-lines")},
                 {EDrawStop::When, {Other, {TEXT("test-mission"), TEXT("test-mission")}, true, true}, TEXT("keep:test-mission"),
                     {Other, {TEXT("test-mission"), TEXT("test-mission"), true}}}
             };
@@ -4858,6 +4887,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 auto EndB = End;
                 EndB.bB = true;
                 EndB.Revision = Item.WaitingRevision;
+                if (Item.ReturnOption)
+                {
+                    // These are viewer-local source, source and discard-result
+                    // aliases. No Prisoners and the prior discard stay joined.
+                    Start.Discarded = StartB.Discarded = Item.Discarded;
+                    Start.References = {TEXT('b'), TEXT('d'), TEXT('d')};
+                    End.References = {TEXT('c'), TEXT('d'), TEXT('d')};
+                    StartB.References = {TEXT('4'), TEXT('5'), TEXT('5')};
+                    EndB.References = {TEXT('5'), TEXT('4'), TEXT('4')};
+                }
                 TArray<FOpenRequestAttempt> Reads;
                 auto Fresh = MakeShared<FLiveCoreSession>(Launch);
                 Access::HoldRequests(Fresh.Get(), Reads);
@@ -4877,7 +4916,19 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Access::Respond(Fresh.Get(), 200, Delivery(Control, Start)) && Access::Respond(Fresh.Get(), 200, CardsView(Start)) &&
                     Reads.Num() == 2 && Fresh->GetState().Error.IsEmpty() && AtPlaced(Fresh->GetState(), Start)) ||
                     !AnswerWhenDrawn(Fresh.Get(), Reads, Start, Item.Option, End, StartB, EndB)) { return false; }
-                if (Item.Discarded.Id && !DeclinePair(Fresh.Get(), Reads, End, EndB, TEXT("After Discard / "), CardsView(End)))
+                if (Item.ReturnOption)
+                {
+                    auto Returned = Start;
+                    Returned.CardActions = 2;
+                    Returned.Revision = End.Revision + 3;
+                    Returned.References.First = TEXT('a');
+                    // Core 49.6 session_events.py reuses the cursor for the same
+                    // visible sequence and payload. Verify B's original hash and
+                    // cursor together, then refresh, under A's new request.
+                    if (!AnswerWhenDrawn(Fresh.Get(), Reads, End, Item.ReturnOption, Returned, EndB, StartB))
+                    { return false; }
+                }
+                else if (Item.Discarded.Id && !DeclinePair(Fresh.Get(), Reads, End, EndB, TEXT("After Discard / "), CardsView(End)))
                 { return false; }
             }
         }
@@ -9663,8 +9714,9 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         const bool bSeparateSource = Snapshot && Index == 1 && Pair.First.bReplacement && Row.bReplacement;
         const TCHAR SourceA = bSeparateSource ? TEXT('c') : bReplacement ? TEXT('d') : TEXT('f');
         const TCHAR SourceB = bSeparateSource ? TEXT('4') : bReplacement ? TEXT('5') : TEXT('6');
+        const TCHAR Explicit = Snapshot ? (Index == 0 ? Snapshot->References.First : Snapshot->References.Second) : 0;
         Card->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) +
-            FString::ChrN(64, Snapshot && bViewerB ? SourceB : SourceA));
+            FString::ChrN(64, Explicit ? Explicit : Snapshot && bViewerB ? SourceB : SourceA));
         if ((Snapshot ? Row.bResolved : bReplacement) && bViewerB == (Owner == EDrawOwner::B))
         {
             TSharedPtr<FJsonObject> Resolved;
@@ -9704,7 +9756,9 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Card->SetStringField(TEXT("secondary_mission_id"), Snapshot->Discarded.Id);
         Card->SetStringField(TEXT("status"), TEXT("discarded"));
         Card->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, bViewerB ? TEXT('6') : TEXT('f')));
-        Card->SetStringField(TEXT("discarded_result_id"), TEXT("view-result-") + FString::ChrN(64, bViewerB ? TEXT('5') : TEXT('d')));
+        const TCHAR Result = Snapshot->References.DiscardResult;
+        Card->SetStringField(TEXT("discarded_result_id"), TEXT("view-result-") +
+            FString::ChrN(64, Result ? Result : bViewerB ? TEXT('5') : TEXT('d')));
         Cards.Insert(MakeShared<FJsonValueObject>(Card), 0);
     }
     View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
