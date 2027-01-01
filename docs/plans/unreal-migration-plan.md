@@ -94,7 +94,7 @@ Prioritize a useful workflow and deletion of repeated work at each boundary. Giv
 
 ### Test cost baseline
 
-[PR #314](evidence/2027-01-01-p2issued496-native.json) took 62.8 minutes headless on Windows. Its live phase took 38.7 minutes, Unit and Camera 6.7 minutes, history 8.7 minutes overlapping other work, package build 2.4 minutes and package checks 7.6 minutes. The [two graphical runs](evidence/2027-01-01-p2issued496-visible.json) took about 16.7 minutes combined. CPU and agent time were not captured. Each avoided full permutation PR of similar size avoids roughly 80 minutes of testing plus review. Deleting one test has no such guaranteed saving. On eligible changes the existing rotation models about 15–24 minutes less live work than the full schedule, depending on affected attached routes. That is already part of the policy. Assume no additional savings for shared changes until measured.
+[PR #314](evidence/2027-01-01-p2issued496-native.json) took 62.8 minutes headless on Windows. Its live phase took 38.7 minutes, Unit and Camera 6.7 minutes, history 8.7 minutes overlapping other work, package build 2.4 minutes and package checks 7.6 minutes. The [two graphical runs](evidence/2027-01-01-p2issued496-visible.json) took about 16.7 minutes combined. CPU and agent time were not captured. Each avoided full permutation PR of similar size avoids roughly 80 minutes of testing plus review. Deleting one test has no such guaranteed saving. Using those same seven #314 gameplay durations, an eligible rotation would save 12.8–13.6 minutes with both free attached routes retained or 23.0–23.7 minutes with all three attached routes rotated out. The ranges reflect which ordinary routes run. That is already part of the policy. Assume no additional savings for shared changes until measured.
 
 ### Guidance verification
 
@@ -12715,7 +12715,7 @@ Every CAP ID remains traceable to its detailed variant/source/test checklist; gr
 | CAP23, CAP24, CAP25, CAP26, CAP27 | Composition/schema, layouts, accessibility, preference preservation and shared live/preview renderer: P6; interfaces start P2/P3. |
 | CAP28 | Actual HTTP/error/uncertainty diagnostics: P2; trace/config/crash product behavior: P6. |
 | CAP29, CAP30 | Viewer/actor/cache isolation and exact-Core recovery/coexistence: P2/P7/P8. Remote/spectator product support is required new work. |
-| CAP31 | 44.1→tested44.3.33→selected44.5/beyond adaptation, source/inventory/copy/nullable/membership/committed-target semantics: P1c/P2/P4/P5/P10, per-variant ledger. |
+| CAP31 | Historical 44.1 through 44.5 adaptation. Verify source, inventory, copy, nullable, membership and committed-target semantics on [supported profiles](#supported-core-contracts) with [shared interaction evidence](#acceptance-for-every-interaction) in P1c/P2/P4/P5/P10. |
 | CAP32, CAP33 | Executable bundles, native Windows/Linux and measured performance: P1/P8. |
 | CAP34 | Shared synthetic tabletop presentation reuse: P9, distinct from parity acceptance. |
 | CAP35, CAP36 | Detailed art, new rules/gravity and production recognition exclusions: all milestones; no completion claim by omission. |
