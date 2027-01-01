@@ -1,12 +1,22 @@
 # Unreal client migration and development plan
 
-**Revision 1042, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1043, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## Attached command profiling — Repeated handoff checks
+
+On `codex/draught-shared-inputs` from [#317](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/317), profile the 49.5.0 [DraughtCommand test](../../Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495Tests.cpp). On #315 this one test used 128.47 of 390.72 seconds in Unit and Camera test bodies. Restrict changes to synthetic automation. The [previous optimization](../development/attached-test-performance.md) already shares serialized inputs.
+
+- [ ] Identify identical early histories across the 48 independent sessions. Exercise all distinct malformed Charge, Fight and Command deliveries for representative histories. Delete repeated injections and the work to construct them on later variants only when their prior inputs and viewer histories are covered. Verify the retained combinations and count the removed work. Never cache client responses or share mutable sessions.
+- [ ] Preserve both viewers, orders, shown and missed offers, actual reads, stale buttons, handoff isolation, confirmation, rejection, retry and uncertain-command recovery. Keep every distinct later choice, altered result and refusal, including the path through round two. Retain independent failure labels.
+- [ ] On Windows x64 UE 5.8.3 use fresh unattended NullRHI Development Editor processes. Compare isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` on the starting tree and candidate. Run all Unit and Camera checks on the final source, verify the same 569 IDs and no errors, warnings, skips or duplicates. Record test body, wall and process CPU when available, concurrency, changed coverage and independent CODE and requirements reviews. Use the [test instructions](../development/attached-test-performance.md#verification).
+
+**Verification scope.** No client code, live Core, packaging, UI or graphical change. No manual test or owner decision is required. This maintenance PR leaves the next runtime slot at 42 with full coverage due at 45.
 
 ## History cleanup — Return-fire checkpoints
 
