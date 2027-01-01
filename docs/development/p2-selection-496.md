@@ -28,7 +28,7 @@ If the receipt or original package has been retired, rebuild from this source fi
 
 ## Live test selection
 
-**Full slot 41 on parent fc18174bbc127229ec4e2e3dec7931a9fd12d2ec.** Run all seven gameplay tests and all three affected 49.6.0 games because command reconciliation and viewer privacy change. Follow the [selection policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/fc18174bbc127229ec4e2e3dec7931a9fd12d2ec/docs/plans/unreal-migration-plan.md#select-the-cases-before-testing). The next scheduled full run remains slot 45.
+**Full slot 41 on parent aaaf958b295aec42764511f4413d45bdd6084c87.** Run all seven gameplay tests and all three affected 49.6.0 games because command reconciliation and viewer privacy change. Follow the [selection policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/aaaf958b295aec42764511f4413d45bdd6084c87/docs/plans/unreal-migration-plan.md#select-the-cases-before-testing). The next scheduled full run remains slot 45.
 
 Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
 

@@ -2,6 +2,10 @@
 
 **Windows x64, UE 5.8.3.** See the [five-merge decision](#five-merge-decision). The [migration plan](unreal-migration-plan.md#balanced-live-regression) owns acceptance. This supporting plan changes no current gate. The goal is to catch wrong commands, broken player views and real Core regressions on every gameplay PR, while running every expensive variant at least once per five migration merges.
 
+## Current maintenance policy
+
+Use the [canonical retirement checklist](unreal-migration-plan.md#retire-obsolete-tests) and [current live selectors](unreal-migration-plan.md#select-the-cases-before-testing). The schedules, counts, examples and experimental cost models below retain their original scope. Remove tests for discarded rule predictions with their implementation, shared fixtures that have no remaining callers, command flags, verifier branches, stale digests and active gates. Preserve distinct contract and user-visible assertions. Compare the actual inventories and timings on the affected suite. Report concurrent work and separate wall, CPU and agent time where available.
+
 ## Live timing follow-up
 
 This is a diagnostic for the [test improvement plan](#trace-the-rest-of-the-critical-path). It measures the Windows Editor and the installed Core 49.5.0 server on loopback. The client records when it sends each request, receives the callback and finishes processing the reply. A disposable test host records the API and HTTP handler times. Pair only a complete ordered sequence with matching operation types and status codes.
