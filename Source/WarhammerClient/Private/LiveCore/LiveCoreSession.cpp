@@ -18298,14 +18298,17 @@ static bool DrawChoice(const FObject& View, const FObject& Request, const FObjec
         }
         if (!Exact(OfferDigest(Choice), Context)) { return false; }
     }
-    if (Setup && Exact(Actor, State.ViewerPlayerId))
+    if (Setup)
     {
-        Setup->PendingMission = Mission;
+        // Both players witness the public subset. Only the actor can get
+        // a command binding. A needs the IDs if B answers on another client.
+        if (Exact(Actor, State.ViewerPlayerId)) { Setup->PendingMission = Mission; }
+        else if (bTempting)
+        {
+            Setup->CardPrompt = FLiveCoreActionPrompt{TacticalTitleText(Mission), TEXT("Player B chooses an objective. Read only.")};
+        }
+        else { return false; }
         for (const auto& Row : State.Options) { Setup->IssuedOptions.Add(Row.Id); }
-    }
-    else if (Setup && bTempting)
-    {
-        Setup->CardPrompt = FLiveCoreActionPrompt{TacticalTitleText(Mission), TEXT("Player B chooses an objective. Read only.")};
     }
     return true;
 }
@@ -22357,7 +22360,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     // actual selection must be present on A's next complete post-choice view.
     if (!Next.Digest.IsEmpty() && Exact(Next.Viewer, TEXT("player-a")) &&
         Exact(Earlier.DrawDecision, Opening495::Tempting) && !Exact(Next.DrawDecision, Opening495::Tempting) &&
-        Next.TargetObjective.IsEmpty()) { return false; }
+        (Next.TargetObjective.IsEmpty() || (!Earlier.IssuedOptions.IsEmpty() &&
+            !Earlier.Offers(TEXT("tempting:") + Next.TargetObjective)))) { return false; }
     if ((Earlier.bInitialDrawReceipt && Next.Revision == Earlier.Revision &&
         (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
         !Next.GuardChoices.IsEmpty() || !Next.DiscardedSources.IsEmpty())) ||
@@ -22383,7 +22387,9 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     }
     if (!bOwner) { return bSameCards || Next.bConfirmedRedrawB; }
 
-    const bool bReceipt = !Earlier.SubmittedOption.IsEmpty();
+    // When Drawn needs card source checks. Other issued answers are
+    // matched by their exact marker, carrier or assignment below.
+    const bool bReceipt = !Earlier.SubmittedMission.IsEmpty();
     const bool bLaterAnswer = bReceipt && (Earlier.bAdvancedPastAnswer || Next.Revision > Earlier.Revision);
     const bool bExternal = Earlier.CanWhenDrawn() && Next.Revision > Earlier.Revision;
     if (!bReceipt && !bExternal && !bSameCards) { return false; }
@@ -22420,7 +22426,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     // is listed in a different order. A single journal checkpoint cannot
     // account for additional answers that were never submitted.
     const bool bProgress = Next.Revision > Earlier.Revision || Earlier.bAdvancedPastAnswer;
-    if (!bProgress && Next.GuardChoices.Num() != Earlier.GuardChoices.Num()) { return false; }
+    if (!bProgress && (Next.GuardChoices.Num() != Earlier.GuardChoices.Num() ||
+        !Exact(Next.TargetObjective, Earlier.TargetObjective) || !Exact(Next.BeaconUnit, Earlier.BeaconUnit))) { return false; }
     for (const auto& Choice : Earlier.GuardChoices)
     {
         if (!Next.GuardChoices.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Choice); })) { return false; }
@@ -29949,11 +29956,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->PublicHand = Prior->PublicHand;
                 Accepted->DrawSources = Prior->DrawSources;
                 Accepted->bAdvancedPastAnswer = Prior->HasIssuedChoice() && Latest->Revision > Outcome.Setup496->Revision;
-                if (Prior->CanWhenDrawn())
-                {
-                    Accepted->SubmittedMission = Prior->PendingMission;
-                    Accepted->SubmittedOption = Retained.SetupCardOption;
-                }
+                if (Prior->HasIssuedChoice()) { Accepted->SubmittedOption = SelectedId; }
+                if (Prior->CanWhenDrawn()) { Accepted->SubmittedMission = Prior->PendingMission; }
                 if (Exact(Retained.Operation, TEXT("submit_parameterized_decision")))
                 {
                     // Preserve the reviewed positions even when the board read fails.

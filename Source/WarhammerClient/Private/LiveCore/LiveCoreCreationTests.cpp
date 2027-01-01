@@ -2027,11 +2027,6 @@ static bool CheckSelectionRows(FAutomationTestBase& Test, const FSetupSnapshot& 
     {
         Single.Targets[0] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01");
         Single.Targets[1] = Single.Targets[2] = nullptr;
-        auto Expanded = Actor;
-        Expanded.Targets[3] = TemptingObjectives[2];
-        Expanded.Targets[4] = Single.Targets[0];
-        if (!Test.TestTrue(Case + TEXT("display every issued objective including the fifth row"),
-            Opens(Expanded, CardsView(Expanded), true))) { return false; }
         // Update the full request, including labels, legal IDs and payloads.
         // Only an objective actually referenced by the board is displayable.
         auto Invalid = Single;
@@ -4812,7 +4807,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Session.SubmitOption(Choice);
             Session.SubmitOption(Choice.ToUpper(), Current);
             Session.SubmitOption(Marker, Current);
-            Session.SubmitOption(FString(TEXT("tempting:")) + TemptingObjectives[2], Current);
+            Session.SubmitOption(TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-defender-home-01"), Current);
             Session.SubmitOption(OrdersDecline, Current);
             if (bOrders && !bSplit)
             {
@@ -5232,7 +5227,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             // Another session can advance before A reconciles a lost Keep,
             // or between a valid receipt and the first full projection.
-            enum class EAdvance { BeforeReplay, AfterReplay, AfterDraw };
+            enum class EAdvance { BeforeReplay, AfterReplay, AfterDraw, AfterBeacon, AfterGuard };
             struct FReadCase
             {
                 const TCHAR* Name;
@@ -5246,21 +5241,47 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {TEXT("external New Orders decline"), EDrawStop::Orders, Pass::DeclinedOrders},
                 {TEXT("both external declines"), EDrawStop::Orders, Pass::TacticalMovement},
                 {TEXT("Target answered after Keep replay"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterReplay},
-                {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw}
+                {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw},
+                {TEXT("both declines after Beacon"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::AfterBeacon},
+                {TEXT("both declines after final Guard"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::AfterGuard}
             };
             for (const auto& Item : Cases)
             {
-                const auto Scenario = Label + TEXT(" / ") + Item.Name + TEXT(" / ");
+                const auto Scenario = FString(TEXT("Recovery / ")) + Item.Name + TEXT(" / ");
                 const bool bDraw = Item.Advance == EAdvance::AfterDraw;
                 const bool bTarget = Item.Reply == EDrawStop::Target;
                 auto Start = bDraw ? Before : After;
                 auto Journal = After;
                 Journal.Follow = Item.Reply;
                 Journal.Pair = Journal.Hand();
-                if (!bDraw)
+                const bool bGuard = Item.Advance == EAdvance::AfterGuard;
+                const bool bSelection = bGuard || Item.Advance == EAdvance::AfterBeacon;
+                FString Choice;
+                if (bDraw) { Choice = TEXT("draw"); }
+                else if (bSelection)
+                {
+                    Start.Follow = bGuard ? EDrawStop::Guard : EDrawStop::Beacon;
+                    Journal.Pair = Start.Hand();
+                    if (bGuard)
+                    {
+                        Choice = GuardId(Start.GuardOffer.Marker, MoveScouts);
+                        Journal.AnswerGuard(MoveScouts);
+                    }
+                    else
+                    {
+                        Start.Carriers[0] = MoveDeep;
+                        Choice = FString(TEXT("beacon:")) + MoveScouts;
+                        Journal.Pair.First.bResolved = true;
+                        Journal.Carrier = MoveScouts;
+                        ++Journal.CardActions;
+                        ++Journal.Revision;
+                    }
+                }
+                else
                 {
                     Start.Follow = EDrawStop::Discard;
                     Start.Pair = Start.Hand();
+                    Choice = FString(TEXT("keep:")) + Start.Pair.Pending().Id;
                     if (!bTarget) { Start.Pair.Second = Item.Reply == EDrawStop::When ? After.Hand().First : After.Hand().Second; }
                     Journal.Pair = Start.Pair;
                     Journal.Pair.First.bResolved = true;
@@ -5293,7 +5314,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Access::Respond(Lost.Get(), 200, bDraw ? Setup(Control, Start) : CardsView(Start)) &&
                     AtPlaced(Recovered, Start) && Access::UsesPlayerACredential(Lost.Get()))) { return false; }
                 Reads.Reset();
-                const FString Choice = bDraw ? FString(TEXT("draw")) : FString(TEXT("keep:")) + Start.Pair.Pending().Id;
                 const auto Issued = Recovered.OpeningButtonOffer();
                 Lost->SubmitOption(Choice, Issued);
                 const auto Sent = Access::PendingBody(Lost.Get());
@@ -5305,7 +5325,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Envelope.CommandId, Start.Revision,
                         Start.Alias(), Choice), ESearchCase::CaseSensitive))) { return false; }
                 const auto Receipt = Delivery(Control, Journal, EReply::Accepted, Envelope.CommandId, Start.Cursor());
-                if (!bDraw)
+                if (!bDraw && !bSelection)
                 {
                     const bool bAdvanced = Item.Advance == EAdvance::BeforeReplay;
                     const auto Observed = Delivery(Control, bAdvanced ? Current : Journal);
@@ -5329,15 +5349,28 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Access::Respond(Lost.Get(), 200, Receipt) && Recovered.bLastCommandAccepted && Recovered.bLastCommandCommitted &&
                     Recovered.AcceptedActionCount == 1 && Recovered.bBusy && CardsCleared(Recovered) &&
                     Reads.Num() == 1 && Reads[0].Path.EndsWith(TEXT("/projection")))) { return false; }
-                const auto Incomplete = [&](const TCHAR* Why, const FSetupSnapshot& Missing)
+                const auto RetryRead = [&](const TCHAR* Why, int32 Status, const FString& Body)
                 {
-                    if (!TestTrue(Scenario + Why, Access::Respond(Lost.Get(), 200, CardsView(Missing)) &&
+                    if (!TestTrue(Scenario + Why, Access::Respond(Lost.Get(), Status, Body) && Recovered.LastHttpStatus == Status &&
                         !Recovered.Error.IsEmpty() && Recovered.bLastCommandAccepted && CardsCleared(Recovered) &&
                         Lost->CanRefresh())) { return false; }
                     Lost->SubmitOption(Choice, Issued);
                     Lost->Refresh();
-                    return Access::Respond(Lost.Get(), 200, Delivery(Control, Current)) && Recovered.bBusy && CardsCleared(Recovered);
+                    return TestTrue(Scenario + TEXT("refresh verifies the advanced checkpoint without a second submission"),
+                        Access::Respond(Lost.Get(), 200, Delivery(Control, Current)) && Recovered.bBusy && CardsCleared(Recovered));
                 };
+                const auto Incomplete = [&](const TCHAR* Why, const FSetupSnapshot& Missing)
+                { return RetryRead(Why, 200, CardsView(Missing)); };
+                if (bSelection)
+                {
+                    // The journal stopped at New Orders. A different client declined
+                    // both offers before this owner could read the selection result.
+                    auto Wrong = Current;
+                    if (bGuard) { Wrong.Guards[0].Unit = nullptr; }
+                    else { Wrong.Carrier = MoveDeep; }
+                    if (!RetryRead(TEXT("failed result GET permits a read-only refresh to Movement"), 503, {}) ||
+                        !Incomplete(TEXT("another issued option cannot confirm the accepted selection"), Wrong)) { return false; }
+                }
                 if (!bDraw && bTarget)
                 {
                     auto MissingTarget = Current;
@@ -5345,7 +5378,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     MissingTarget.TargetMarker = nullptr;
                     if (!Incomplete(TEXT("A must receive the selected marker after Target"), MissingTarget)) { return false; }
                 }
-                if (!bDraw)
+                if (!bDraw && !bSelection)
                 {
                     if (Item.Reply == EDrawStop::When)
                     {
@@ -5396,6 +5429,63 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         if (Follow == EDrawStop::Guard &&
             !CheckGuardResults(*this, After, Peer, CardsView, Opens)) { return false; }
+
+        // The same board-referenced answer can be valid on a fresh open
+        // but conflict with the exact witnessed offer or journal checkpoint.
+        if (Follow == EDrawStop::Target || Follow == EDrawStop::Guard)
+        {
+            TArray<FOpenRequestAttempt> Reads;
+            auto Observed = MakeShared<FLiveCoreSession>(Launch);
+            Access::HoldRequests(Observed.Get(), Reads);
+            Observed->OpenExistingSession(Endpoint, Control.Id, After.Viewer());
+            const auto& Seen = Observed->GetState();
+            if (!TestTrue(Label + TEXT(" / A witnesses the current offer"),
+                Access::Respond(Observed.Get(), 200, Header) && Access::Respond(Observed.Get(), 200, Hand) &&
+                Seen.Error.IsEmpty() && AtPlaced(Seen, After))) { return false; }
+            auto Result = After;
+            const bool bLocal = Follow == EDrawStop::Guard;
+            if (bLocal)
+            {
+                Observed->SubmitOption(GuardId(After.GuardOffer.Marker, MoveScouts), Seen.OpeningButtonOffer());
+                Wire::FCommandEnvelope Envelope;
+                Wire::FReadError ParseError;
+                Result.AnswerGuard(MoveScouts);
+                Result.GuardOffer = {2, {}, true};
+                if (!TestTrue(Label + TEXT(" / exact receipt before a second guard"),
+                    Wire::ReadCommandEnvelope(Access::PendingBody(Observed.Get()), Envelope, ParseError, Wire::EWireProfile::Contract49) &&
+                    Access::Respond(Observed.Get(), 200, Delivery(Control, Result, EReply::Accepted, Envelope.CommandId, After.Cursor())) &&
+                    Seen.bLastCommandAccepted && Seen.bBusy)) { return false; }
+            }
+            else
+            {
+                Result.Pair = After.Hand();
+                Result.Pair.First.bResolved = true;
+                Result.Pair.bSecondPending = true;
+                Result.Follow = EDrawStop::Orders;
+                Result.TargetMarker = After.Targets[1];
+                ++Result.CardActions;
+                ++Result.Revision;
+                if (!TestTrue(Label + TEXT(" / no button for A"), !Seen.OpeningButtonOffer())) { return false; }
+                Observed->Refresh();
+                if (!TestTrue(Label + TEXT(" / B answered elsewhere"),
+                    Access::Respond(Observed.Get(), 200, Delivery(Control, Result)) && Seen.bBusy)) { return false; }
+            }
+            auto Unbound = Result;
+            if (bLocal) { Unbound.Pair.Second.bResolved = true; }
+            Unbound.TargetMarker = bLocal ? TemptingObjectives[1] : TemptingObjectives[2];
+            const auto UnboundProjection = CardsView(Unbound);
+            if (!TestTrue(Label + TEXT(" / a fresh open can display the marker but the witnessed checkpoint rejects it"),
+                Opens(Unbound, UnboundProjection, true) && Access::Respond(Observed.Get(), 200, UnboundProjection) &&
+                !Seen.Error.IsEmpty() && CardsCleared(Seen) && Observed->CanRefresh())) { return false; }
+            Reads.Reset();
+            Observed->Refresh();
+            if (!TestTrue(Label + TEXT(" / recover the authorized result without a write"),
+                Access::Respond(Observed.Get(), 200, Delivery(Control, Result)) &&
+                Access::Respond(Observed.Get(), 200, CardsView(Result)) && Seen.Error.IsEmpty() && AtPlaced(Seen, Result) &&
+                Seen.AcceptedActionCount == int32(bLocal) && Reads.Num() == 2 &&
+                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+            { return false; }
+        }
 
         TArray<FOpenRequestAttempt> Attempts;
         auto Client = MakeShared<FLiveCoreSession>(Launch);
@@ -5638,7 +5728,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Other.Follow = Next;
                 A.Pair = {A.Hand().First, Other.Hand().First};
                 B.Pair = A.Pair;
-                if (Next == EDrawStop::Guard)
+                if (Next == EDrawStop::Beacon)
+                {
+                    A.Targets[3] = B.Targets[3] = TemptingObjectives[2];
+                    A.Targets[4] = B.Targets[4] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01");
+                }
+                else
                 {
                     A.Step = B.Step = Step::Deployment;
                     A.Board = B.Board = Placed;
@@ -5650,7 +5745,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!TestTrue(Label + TEXT(" / B reopens before ") + A.Pair.Second.Title,
                     Access::Respond(Fresh.Get(), 200, OtherHeader) && Access::Respond(Fresh.Get(), 200, FreshTargetView(B)) &&
                     Fresh->GetState().Error.IsEmpty() && Reads.Num() == 2) ||
-                    !ChooseTarget(Fresh.Get(), Reads, A, B, Next == EDrawStop::Beacon ? 2 : 1, Next)) { return false; }
+                    !ChooseTarget(Fresh.Get(), Reads, A, B, Next == EDrawStop::Beacon ? 4 : 1, Next)) { return false; }
             }
             continue;
         }
@@ -5969,13 +6064,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     struct FRefusalCase
     {
         FSetupSnapshot Actor;
-        const TCHAR* Id;
+        FString Id;
     };
     const FRefusalCase Refusals[] = {
         {RedeployB, PassId}, {ReadyA, PrebattleId}, {BattleA, TEXT("draw")},
-        {TargetB, TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-01")},
+        {TargetB, FString(TEXT("tempting:")) + TargetB.Targets[0]},
         {DiscardA, TEXT("discard:a-grievous-blow")},
-        {BeaconA, TEXT("beacon:army-alpha:deep-strike-unit")}
+        {BeaconA, FString(TEXT("beacon:")) + BeaconA.Carriers[0]}
     };
     for (const auto& Scenario : Refusals)
     {
@@ -5984,8 +6079,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         Access::HoldRequests(Client.Get(), Attempts);
         const auto& State = Client->GetState();
         const auto& Actor = Scenario.Actor;
-        const auto* Id = Scenario.Id;
-        const FString Case = FString(Id) + TEXT(" / ");
+        const auto* Id = *Scenario.Id;
+        const FString Case = Scenario.Id + TEXT(" / ");
         const bool bPrebattlePass = Actor.Next == Pass::PrebattleA;
         const bool bDrawRefused = Actor.Next == Pass::Battle;
         Client->OpenExistingSession(Endpoint, Control.Id, Actor.Viewer());
@@ -5998,7 +6093,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const auto Original = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Command;
         Wire::FReadError Error;
-        if (!Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49)) { return false; }
+        if (!TestTrue(Case + TEXT("the refusal fixture must submit a currently issued option"),
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49))) { return false; }
         auto Denied = Actor;
         Denied.Revision += 7;
         const auto Kind = bPrebattlePass ? EReply::Unsupported : EReply::Recorded;
