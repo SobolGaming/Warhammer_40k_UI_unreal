@@ -1471,7 +1471,6 @@ struct FLiveCoreState
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
 #if WITH_DEV_AUTOMATION_TESTS
-    bool OpeningSharedDrawSource496() const;
     TArray<FString> GuardChoices496() const;
 #endif
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
@@ -1847,7 +1846,7 @@ private:
         FString SetupTargetObjective;
         FString SetupBeaconUnit;
         FString SetupGuardChoice;
-        bool bSetupShuffle = false;
+        FString SetupCardOption;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
@@ -1898,8 +1897,22 @@ private:
     // Retain only viewer-specific checkpoints. Never retain a playable offer across a handoff.
     TMap<FString, TSharedPtr<const FLiveCoreSetup496>> SetupViews;
     // Only the bounded setup sequence, never full projections or a battle history.
-    TArray<TPair<FString, FString>> PreviousSetupCheckpoints;
-    bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View) const;
+    struct FRetiredCheckpoint
+    {
+        FString Cursor, Hash;
+        int64 Revision;
+        FString MaskedDigest;
+        FRetiredCheckpoint(const FString& InCursor, const FString& InHash,
+            int64 InRevision = INDEX_NONE, const FString& InDigest = FString())
+            : Cursor(InCursor), Hash(InHash), Revision(InRevision), MaskedDigest(InDigest) {}
+        bool operator==(const FRetiredCheckpoint& Other) const
+        {
+            return Cursor.Equals(Other.Cursor, ESearchCase::CaseSensitive) &&
+                Hash.Equals(Other.Hash, ESearchCase::CaseSensitive);
+        }
+    };
+    TArray<FRetiredCheckpoint> PreviousSetupCheckpoints;
+    bool RetiredSetupCheckpoint(const FLiveCoreSetup496& View, bool bPlayerRead = false) const;
     TSharedPtr<const FLiveCoreSetup496> PendingSetup;
     // A retry may not restore a turn that Core has already reported as over.
     TMap<FString, TSharedPtr<const FLiveCoreSetup496>> InterruptedSetup;

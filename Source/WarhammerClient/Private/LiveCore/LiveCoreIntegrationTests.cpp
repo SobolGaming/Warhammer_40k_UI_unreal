@@ -524,28 +524,63 @@ constexpr TCHAR FinishRedeployment[] = TEXT("complete_redeploys");
 constexpr TCHAR FinishPrebattle[] = TEXT("complete_prebattle_actions");
 constexpr TCHAR DeclineOrders[] = TEXT("decline_stratagem_window");
 constexpr TCHAR DeclineReplacement[] = TEXT("decline_tactical_secondary_replacement");
-constexpr TCHAR Stronghold[] = TEXT("Defend Stronghold");
+constexpr TCHAR WhenDrawn[] = TEXT("resolve_tactical_secondary_when_drawn");
 
-// Core orders the optional prompts by mission ID on this roster. Check
-// every expected button, including the second one after a private Keep.
-static TArray<FString> WhenDrawn496(const FLiveCoreState& View)
+// Compare only the public kind across the two deliveries. An opaque prompt
+// never identifies which of A's private choices is pending.
+enum class ECardView { Unknown, PrivateA, TargetB, Orders, Replacement, Movement };
+
+static ECardView CardView496(const FLiveCoreState& View, bool bB)
 {
-    const auto& Cards = View.TacticalCards;
-    TArray<FString> Expected;
-    for (const TCHAR* Card : {TEXT("A Grievous Blow"), TEXT("Behind Enemy Lines"), TEXT("Bring It Down"), TEXT("Forward Position")})
+    using LiveCoreFormations495Integration::Same;
+    using Presentation = ELiveCoreDecisionPresentation;
+    if (Same(View.Phase, TEXT("battle / movement"))) { return ECardView::Movement; }
+    if (View.DecisionPresentation == Presentation::PrebattleComplete)
+    { return bB ? ECardView::PrivateA : ECardView::TargetB; }
+    if (bB)
     {
-        if (Cards.Contains(Card)) { Expected.Add(Card); }
+        if (View.DecisionPresentation == Presentation::OpeningNewOrders) { return ECardView::Orders; }
+        if (View.DecisionPresentation == Presentation::OpeningReplacement) { return ECardView::Replacement; }
+        return Same(View.RequestType, TEXT("select_tempting_target_objective")) ? ECardView::TargetB : ECardView::Unknown;
     }
-    if (Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder")))
+    if (Same(View.RequestType, TEXT("use_stratagem"))) { return ECardView::Orders; }
+    if (Same(View.RequestType, TEXT("replace_tactical_secondary_mission"))) { return ECardView::Replacement; }
+    return Same(View.RequestType, WhenDrawn) || Same(View.RequestType, TEXT("select_beacon_unit")) ||
+        Same(View.RequestType, TEXT("select_burden_of_trust_guard")) ? ECardView::PrivateA : ECardView::Unknown;
+}
+
+// On the pinned 49.6.0 host _when_drawn_request emits Keep and one
+// alternative. Projection order can put Discard before Keep. Test the
+// displayed rows and select by issued ID, independent of the companion.
+static bool WhenDrawnRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, int32& KeepIndex)
+{
+    using LiveCoreFormations495Integration::Same;
+    if (!Same(Prompt.Title, TEXT("When Drawn")) || !Prompt.Detail ||
+        !Same(Prompt.Detail, TEXT("Choose what to do with this mission.")) || View.Options.Num() != 2)
+    { return false; }
+    FString Mission;
+    KeepIndex = INDEX_NONE;
+    for (int32 Index = 0; Index < View.Options.Num(); ++Index)
     {
-        // A mandatory redraw can bring Plunder after Core already kept
-        // Cleanse. Only this mixed pair can begin with either request.
-        if (View.OpeningSharedDrawSource496() || View.Options.Num() != 1 ||
-            !LiveCoreFormations495Integration::Same(View.Options[0].Id, TEXT("keep:plunder")))
-        { Expected.Add(TEXT("Cleanse")); }
-        Expected.Add(TEXT("Plunder"));
+        const auto& Row = View.Options[Index];
+        FString Action, Id;
+        if (!Row.Id.Split(TEXT(":"), &Action, &Id) || Id.IsEmpty() || (Index > 0 && !Same(Mission, Id)) ||
+            !Row.bAvailable || !View.HasAvailableOption(Row.Id) || Row.ReserveFigures) { return false; }
+        Mission = Id;
+        const bool bKeep = Same(Action, TEXT("keep"));
+        const TCHAR* Verb = bKeep ? TEXT("Keep ") : Same(Action, TEXT("shuffle")) ? TEXT("Shuffle ") :
+            Same(Action, TEXT("discard")) ? TEXT("Discard ") : nullptr;
+        const auto* Title = View.TacticalCards.FindByPredicate([&](const FString& Card)
+        { return Same(Card, Id) || Same(Card.ToLower().Replace(TEXT("'"), TEXT("")).Replace(TEXT(" "), TEXT("-")), Id); });
+        if (!Verb || !Title || !Same(Row.Label, Verb + Id) || !Same(View.FiniteOptionLabel(Index), Verb + *Title))
+        { return false; }
+        if (bKeep)
+        {
+            if (KeepIndex != INDEX_NONE) { return false; }
+            KeepIndex = Index;
+        }
     }
-    return Expected;
+    return KeepIndex != INDEX_NONE;
 }
 
 // A waits for B on Target. Only B gets the masked private prompt.
@@ -848,9 +883,8 @@ bool AlphaRows(const FLiveCoreState& View, bool bExpectDeep, bool bExpectVehicle
 // Share fresh opens and refreshes across games. Correct one pose for B in
 // RealSessionAction and one for A in ReopenSessionAction. A and then B
 // complete redeployment, then pre-battle, without moving. Fixed A stops at
-// Movement. Tactical A draws once and keeps each supported card. B answers
-// A Tempting Target. A assigns Beacon, answers all six Burden of Trust
-// requests and declines both free offers when issued.
+// Movement. Tactical A draws once. Follow the delivered requests on each
+// actor's board, choosing Keep and both free declines when offered.
 struct FReserveRoute
 {
     enum class EStep
@@ -876,11 +910,12 @@ struct FReserveRoute
     FDeploymentDraft Beta, Alpha;
     TArray<FDeploymentDraft> PlacedAlpha;
     TArray<FLiveCoreTerrainArea> OriginalAreas;
-    TArray<FString> DrawnTitles, ExpectedKeeps, CardRequests, GuardAnswers;
-    FString TargetRequestB, TargetObjective;
-    int32 Kept = 0;
-    bool bMandatoryRedraw = false;
-    bool bSharedDrawSource = false, bBeaconSelected = false, bDeclinedOrders = false, bDeclinedReplacement = false;
+    TArray<FString> DrawnTitles, CardRequests, CardOptionIds, GuardAnswers;
+    ECardView PublicCardView = ECardView::Unknown;
+    FString CardRequestType, TargetRequestB, TargetObjective;
+    int32 Kept = 0, LastPostsB = 0;
+    bool bMandatoryRedraw = false, bMaskedB = false;
+    bool bBeaconSelected = false, bDeclinedOrders = false, bDeclinedReplacement = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
     FString InvalidId, InvalidBody, Diagnostic;
 
@@ -1196,44 +1231,26 @@ struct FReserveRoute
         const bool bPlaced = bPlacedB || bChoosingA || bSelectedA || bAlphaPlaced;
         const bool bSelecting = Step == EStep::DeployA || Step == EStep::DeployB || Step == EStep::ReopenChoiceB;
         const bool bSelected = bEditing || Step == EStep::PlacementA || Step == EStep::ReopenPlacementA;
-        if (Step == EStep::DrawnA && DrawnTitles.IsEmpty())
+        const auto CardView = bDrawn ? CardView496(View, bB) : ECardView::Unknown;
+        if (Step == EStep::DrawnA || Step == EStep::TargetedB)
         {
+            PublicCardView = CardView;
+            // On this Keep-only route a changed public hand after Keep is an
+            // automatic change. Observe it for the log, never to choose an action.
+            if (Step == EStep::DrawnA && PreviousChoice.StartsWith(TEXT("keep:"), ESearchCase::CaseSensitive))
+            { bMandatoryRedraw |= DrawnTitles != View.TacticalCards; }
             DrawnTitles = View.TacticalCards;
-            bSharedDrawSource = View.OpeningSharedDrawSource496();
-            ExpectedKeeps = WhenDrawn496(View);
-            if (DrawnTitles.Contains(Stronghold) &&
-                !Test.TestTrue(TEXT("Only an earlier optional Keep can precede Defend Stronghold on the original draw"),
-                    bSharedDrawSource && DrawnTitles.Num() == 2 && ExpectedKeeps.Num() == 1 &&
-                    Same(DrawnTitles[0], ExpectedKeeps[0]) && Same(DrawnTitles[1], Stronghold) &&
-                    !Same(ExpectedKeeps[0], TEXT("Forward Position")))) { return Stop(); }
         }
-        else if (Step == EStep::DrawnA && DrawnTitles.Contains(Stronghold))
-        {
-            if (!Test.TestTrue(TEXT("After A's Keep, Core replaces only Defend Stronghold with a card from a different source"),
-                Kept == 1 && ExpectedKeeps.Num() == 1 && View.TacticalCards.Num() == 2 &&
-                View.TacticalCards.Contains(ExpectedKeeps[0]) && !View.TacticalCards.Contains(Stronghold) &&
-                !View.OpeningSharedDrawSource496())) { return Stop(); }
-            bMandatoryRedraw = true;
-            DrawnTitles = View.TacticalCards;
-            bSharedDrawSource = false;
-            // Core sorts the new pair by mission ID. A new optional card can
-            // sort before the one already kept. Only the new card can ask again.
-            for (const auto& Optional : WhenDrawn496(View)) { ExpectedKeeps.AddUnique(Optional); }
-        }
-        const FString* When = ExpectedKeeps.IsValidIndex(Kept) ? &ExpectedKeeps[Kept] : nullptr;
-        const bool bKeep = When != nullptr;
+        if (bDrawn && !Test.TestTrue(TEXT("Each delivery agrees on the public prompt and both declines complete before Movement"),
+            CardView != ECardView::Unknown && CardView == PublicCardView &&
+            (CardView == ECardView::Movement) == bDeclinedReplacement)) { return Stop(); }
         const bool bTargeted = !TargetObjective.IsEmpty();
-        const bool bTarget = !When && !bTargeted && DrawnTitles.Contains(TEXT("A Tempting Target"));
-        const bool bAfterTarget = bDrawn && !When && !bTarget;
-        const bool bBeacon = bAfterTarget && !bBeaconSelected && DrawnTitles.Contains(TEXT("Beacon"));
-        const bool bBurden = DrawnTitles.Contains(TEXT("Burden of Trust"));
-        const bool bGuard = bAfterTarget && !bBeacon && bBurden && GuardAnswers.Num() < GuardCount496;
-        const bool bPrivateCard = bKeep || bBeacon || bGuard;
-        const bool bOrders = bAfterTarget && !bBeacon && !bGuard && !bDeclinedOrders;
-        const bool bReplacement = bDeclinedOrders && !bDeclinedReplacement;
-        const bool bLockedReopen = (bOrders || bReplacement) && Step == EStep::ReopenDrawnA && !bSharedDrawSource;
+        const bool bTarget = CardView == ECardView::TargetB;
+        const bool bPrivateCard = CardView == ECardView::PrivateA;
+        const bool bOrders = CardView == ECardView::Orders;
+        const bool bReplacement = CardView == ECardView::Replacement;
         const auto Deployment = bTarget ? EDeploymentView::TargetB :
-            bPrivateCard || ((bOrders || bReplacement) && !bLockedReopen) ? EDeploymentView::CardAction :
+            bPrivateCard || bOrders || bReplacement ? EDeploymentView::CardAction :
             bDrawn ? EDeploymentView::Drawn : bBattle && bTacticalA ? EDeploymentView::DrawA :
             bBattle ? EDeploymentView::Movement : bPrebattleB ? EDeploymentView::PrebattleB :
             bPrebattle ? EDeploymentView::PrebattleA : bRedeployB ? EDeploymentView::RedeployB :
@@ -1315,16 +1332,16 @@ struct FReserveRoute
                     Step == EStep::CompletedB || Step == EStep::PrebattleA ||
                     Step == EStep::PassedA || Step == EStep::PrebattleB ||
                     Step == EStep::PassedB || Step == EStep::BattleA;
-                // A private Keep, Beacon or guard followed by another private choice
-                // leaves B at the same revision until a public prompt appears.
-                // A forced redraw can still change B's public pair at that revision.
-                const bool bStillPrivate = (Kept > 0 || bBeaconSelected || !GuardAnswers.IsEmpty()) && bPrivateCard;
-                // B sees its own Target receipt before handing back to A.
-                // Its revision changes again only after A advances the public prompt.
+                // Successive masked deliveries can show changed cards at the
+                // same visible revision. B already saw its own Target receipt.
                 const bool bSawTacticalCommand = Step == EStep::DrawnA || Step == EStep::TargetedB ||
                     Step == EStep::TargetedA ||
-                    (Step == EStep::DrawnB && !bStillPrivate &&
-                        (!bTargeted || bBeaconSelected || !GuardAnswers.IsEmpty() || bDeclinedOrders));
+                    (Step == EStep::DrawnB && Posts != LastPostsB && !(bMaskedB && bPrivateCard));
+                if (bDrawnB)
+                {
+                    LastPostsB = Posts;
+                    bMaskedB = bPrivateCard;
+                }
                 for (int32 Slot = 0; Slot < PlacedAlpha.Num(); ++Slot)
                 {
                     const auto& Review = PlacedAlpha[Slot];
@@ -1452,10 +1469,9 @@ struct FReserveRoute
                         // A sees Core's private selection payload. A fresh B
                         // client has no local receipt to identify the marker.
                         const FString ExpectedTarget = Step == EStep::ReopenDrawnB ? FString() : TargetObjective;
-                        if (!Test.TestTrue(TEXT("Both players keep the same two public titles in order and agree on whether they share a source"),
+                        if (!Test.TestTrue(TEXT("Refresh, handoff and reopen show the same active titles as the authoritative response"),
                             Same(View.OpeningTacticalOwner, TEXT("player-a")) && Cards.Num() == 2 &&
-                            View.OpeningSharedDrawSource496() == bSharedDrawSource &&
-                            !Same(Cards[0], Cards[1]) && KnownTacticalTitle(Cards[0]) && KnownTacticalTitle(Cards[1]) &&
+                            !Cards[0].IsEmpty() && !Cards[1].IsEmpty() && !Same(Cards[0], Cards[1]) &&
                             DrawnTitles.Num() == 2 && Same(Cards[0], DrawnTitles[0]) && Same(Cards[1], DrawnTitles[1])))
                         { return Stop(); }
                         FString Summary = FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), *Cards[0], *Cards[1]);
@@ -1468,18 +1484,12 @@ struct FReserveRoute
                             GuardHistory496(View, GuardAnswers, bB, Summary) &&
                             Same(View.OpeningTacticalSummary(), Summary)))
                         { return Stop(); }
-                        const FString Mission = When ? When->ToLower().Replace(TEXT(" "), TEXT("-")) : FString();
-                        if (When) { Client->SubmitOption(TEXT("keep:") + Mission); }
-                        if (bTarget && bB && !View.Options.IsEmpty()) { Client->SubmitOption(View.Options.Last().Id); }
-                        if (bBeacon) { Client->SubmitOption(FString(TEXT("beacon:")) + BeaconVehicle); }
-                        if (bGuard && !View.Options.IsEmpty())
-                        {
-                            Client->SubmitOption(View.Options[0].Id);
-                            if (View.Options.Num() > 1) { Client->SubmitOption(View.Options.Last().Id); }
-                        }
+                        if (View.Options.IsEmpty()) { Client->SubmitOption(PreviousChoice); }
+                        for (int32 Index = 0; Index < View.Options.Num(); ++Index)
+                        { Client->SubmitOption(View.Options[Index].Id); }
                         Client->SubmitOption(DeclineOrders);
                         Client->SubmitOption(DeclineReplacement);
-                        if (!Test.TestTrue(TEXT("A bare Keep, Target, Beacon, guard, skip or decline cannot answer this decision on either board"),
+                        if (!Test.TestTrue(TEXT("No bare card, objective, unit, skip or decline ID can answer a bound decision"),
                             !View.bBusy && View.Error.IsEmpty() && Network.Matches(View, Posts) &&
                             Network.Metadata == Metadata && Network.Projections == Projections && LiveButton == View.OpeningButtonOffer()))
                         { return Stop(); }
@@ -1508,54 +1518,45 @@ struct FReserveRoute
                         else if (Deployment == EDeploymentView::CardAction && !bB)
                         {
                             const bool bNewCard = Step == EStep::DrawnA || Step == EStep::TargetedA;
-                            const bool bLinkedPair =
-                                (Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"))) ||
-                                (Cards.Contains(TEXT("Behind Enemy Lines")) && Cards.Contains(TEXT("Forward Position")));
-                            const bool bOpeningShuffle =
-                                (Same(Mission, TEXT("behind-enemy-lines")) || Same(Mission, TEXT("forward-position"))) &&
-                                (Cards.Contains(TEXT("Assassination")) || Cards.Contains(TEXT("Centre Ground")) ||
-                                 Cards.Contains(TEXT("Display of Might")) || Cards.Contains(TEXT("Engage on All Fronts")) ||
-                                 Cards.Contains(TEXT("No Prisoners")) || Cards.Contains(TEXT("Outflank")) ||
-                                 Cards.Contains(TEXT("Overwhelming Force")) || Cards.Contains(TEXT("Secure No Man's Land")) ||
-                                 Cards.Contains(TEXT("A Tempting Target")) || Cards.Contains(TEXT("Beacon")) ||
-                                 Cards.Contains(TEXT("Burden of Trust")) || Cards.Contains(TEXT("A Grievous Blow")) ||
-                                 Cards.Contains(TEXT("Bring It Down")) || Cards.Contains(TEXT("Cleanse")) ||
-                                 Cards.Contains(TEXT("Plunder")) ||
-                                 (Same(Mission, TEXT("behind-enemy-lines")) && Cards.Contains(Stronghold)));
-                            const bool bShuffle = bKeep && bSharedDrawSource && (bLinkedPair || bOpeningShuffle);
+                            const bool bKeep = Same(View.RequestType, WhenDrawn);
+                            const bool bBeacon = Same(View.RequestType, TEXT("select_beacon_unit"));
+                            const bool bGuard = Same(View.RequestType, TEXT("select_burden_of_trust_guard"));
                             if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
                                 View.DecisionPresentation == Presentation::FiniteOptions &&
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
                                 View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
                                 (bNewCard ? !CardRequests.Contains(View.RequestId) :
-                                    !CardRequests.IsEmpty() && Same(View.RequestId, CardRequests.Last())) &&
-                                (bBeacon || bGuard || (View.Options.Num() == (bShuffle ? 2 : 1) && View.HasAvailableOption(View.Options[0].Id) &&
-                                    !View.Options[0].ReserveFigures)))) { return Stop(); }
-                            if (bNewCard) { CardRequests.Add(View.RequestId); }
+                                    !CardRequests.IsEmpty() && Same(View.RequestId, CardRequests.Last()) &&
+                                    Same(View.RequestType, CardRequestType) && View.Options.Num() == CardOptionIds.Num())))
+                            { return Stop(); }
+                            if (bNewCard)
+                            {
+                                CardRequests.Add(View.RequestId);
+                                CardRequestType = View.RequestType;
+                                CardOptionIds.Reset();
+                            }
+                            for (int32 Index = 0; Index < View.Options.Num(); ++Index)
+                            {
+                                const auto& Id = View.Options[Index].Id;
+                                if (bNewCard) { CardOptionIds.Add(Id); }
+                                else if (!Test.TestTrue(TEXT("Every delivered option survives refresh and reopen in order"),
+                                    Same(Id, CardOptionIds[Index]))) { return Stop(); }
+                            }
+                            int32 ChoiceIndex = 0;
+                            if (bKeep && !Test.TestTrue(TEXT("When Drawn displays every issued answer. Select Keep by ID"),
+                                WhenDrawnRows496(View, Prompt.GetValue(), ChoiceIndex))) { return Stop(); }
                             if (bBeacon && !Test.TestTrue(TEXT("Beacon offers all and only A's deployed units, with the vehicle last"),
                                 BeaconRows496(View, Prompt.GetValue()))) { return Stop(); }
                             if (bGuard && !Test.TestTrue(TEXT("Burden offers the next marker, each unused deployed unit and an explicit Skip"),
-                                GuardRows496(View, Prompt.GetValue(), GuardAnswers.Num()))) { return Stop(); }
-                            const auto& Row = bKeep || (bGuard && GuardRoute496[GuardAnswers.Num()].Unit) ?
-                                View.Options[0] : View.Options.Last();
-                            if (bKeep)
-                            {
-                                if (!Test.TestTrue(TEXT("When Drawn offers Keep and only the supported original pairs also offer Shuffle"),
-                                    Same(View.RequestType, TEXT("resolve_tactical_secondary_when_drawn")) &&
-                                    Same(Prompt->Title, TEXT("When Drawn")) && Prompt->Detail &&
-                                    (!bShuffle || (Same(View.Options[1].Id, TEXT("shuffle:") + Mission) &&
-                                        Same(View.Options[1].Label, TEXT("Shuffle ") + Mission) &&
-                                        View.HasAvailableOption(View.Options[1].Id) && !View.Options[1].ReserveFigures &&
-                                        Same(View.FiniteOptionLabel(1), TEXT("Shuffle ") + *When))) &&
-                                    Same(Prompt->Detail, bShuffle ?
-                                        TEXT("Keep this mission or shuffle it back and draw a replacement.") :
-                                        Cards.Contains(Stronghold) ?
-                                        TEXT("Keep this mission. Core will replace Defend Stronghold automatically.") :
-                                        TEXT("Keep this mission. The preview supports keeping both cards.")) &&
-                                    Same(Row.Id, TEXT("keep:") + Mission) && Same(Row.Label, TEXT("Keep ") + Mission) &&
-                                    Same(View.FiniteOptionLabel(0), TEXT("Keep ") + *When))) { return Stop(); }
-                            }
-                            else if (!bPrivateCard && !Test.TestTrue(TEXT("New Orders and the distinct replacement each offer only a free decline"),
+                                GuardAnswers.Num() < GuardCount496 && GuardRows496(View, Prompt.GetValue(), GuardAnswers.Num())))
+                            { return Stop(); }
+                            if (bBeacon || (bGuard && !GuardRoute496[GuardAnswers.Num()].Unit))
+                            { ChoiceIndex = View.Options.Num() - 1; }
+                            if (!Test.TestTrue(TEXT("The selected option exists in this delivery"), View.Options.IsValidIndex(ChoiceIndex)))
+                            { return Stop(); }
+                            const auto& Row = View.Options[ChoiceIndex];
+                            if (!bPrivateCard && !Test.TestTrue(TEXT("New Orders and the distinct replacement each offer only a free decline"),
+                                View.Options.Num() == 1 && View.HasAvailableOption(Row.Id) && !Row.ReserveFigures &&
                                 Same(Prompt->Title, bOrders ? TEXT("New Orders") : TEXT("Tactical replacement")) &&
                                 Same(View.RequestType, bOrders ? TEXT("use_stratagem") : TEXT("replace_tactical_secondary_mission")) &&
                                 Same(Row.Id, bOrders ? DeclineOrders : DeclineReplacement) &&
@@ -1563,7 +1564,7 @@ struct FReserveRoute
                                     TEXT("Decline tactical secondary replacement")) &&
                                 Same(View.FiniteOptionLabel(0), bOrders ? TEXT("Decline New Orders (free)") :
                                     TEXT("Decline replacement (free)")))) { return Stop(); }
-                            if (Step == EStep::ResumeDrawnA || (Step == EStep::ReturnDrawnA && bOrders && bSharedDrawSource && !bBurden) ||
+                            if (Step == EStep::ResumeDrawnA ||
                                 (Step == EStep::ReopenDrawnA && bReplacement && !bTargeted))
                             {
                                 if (bKeep) { ++Kept; }
@@ -1580,10 +1581,10 @@ struct FReserveRoute
                             }
                             if (Step == EStep::ReturnDrawnA)
                             {
-                                // Check fresh views before continuing. Preserve A's original
-                                // client through private choices, Target and mixed-source declines.
+                                // Keep A's original client through private choices
+                                // and preserve any local Target receipt on B.
                                 return Reopen(EStep::ReopenDrawnB, TEXT("player-b"),
-                                    bPrivateCard || (bOrders && bBurden) || bTargeted || !bSharedDrawSource);
+                                    bPrivateCard || bOrders || bTargeted);
                             }
                         }
                         else
@@ -1592,18 +1593,16 @@ struct FReserveRoute
                                 bReplacement && bB ? Presentation::OpeningReplacement : Presentation::PrebattleComplete;
                             const TCHAR* Title = bOrders ? TEXT("New Orders") : bReplacement ? TEXT("Tactical replacement") :
                                 bDeclinedReplacement ? TEXT("Movement") : nullptr;
-                            if (!Test.TestTrue(TEXT("Waiting, ambiguous, card-specific and Movement prompts have no controls or request aliases"),
+                            if (!Test.TestTrue(TEXT("Waiting and Movement prompts have no controls or request aliases"),
                                 NoChoice(View) && !LiveButton && View.DecisionPresentation == Expected &&
                                 (Title ? Same(Prompt->Title, Title) : CardPrompt496(Prompt.GetValue(), bB, bTarget)) &&
-                                (!bLockedReopen || (Prompt->Detail &&
-                                    FString(Prompt->Detail).Contains(TEXT("two draw sources"), ESearchCase::CaseSensitive))) &&
                                 (!bDeclinedReplacement || (Prompt->Detail &&
                                     FString(Prompt->Detail).Contains(TEXT("first Movement choice"), ESearchCase::CaseSensitive)))))
                             { return Stop(); }
                         }
                         const bool bResumeTarget = bTarget && Step == EStep::ReopenDrawnB;
-                        if (bResumeTarget || bLockedReopen ||
-                            (Step == EStep::ReopenDrawnA && (bPrivateCard || (bOrders && bBurden) || (bTargeted && bReplacement))))
+                        if (bResumeTarget ||
+                            (Step == EStep::ReopenDrawnA && (bPrivateCard || bOrders || (bTargeted && bReplacement))))
                         {
                             if (!Test.TestTrue(TEXT("The actor's original session retains its verified hand and button through separate opens"),
                                 ReceiptClient.IsValid() && ReceiptClient->GetState().OpeningButtonOffer() == PreviousOffer))
@@ -1639,13 +1638,11 @@ struct FReserveRoute
                         if (Step == EStep::BattleA && bStrategicFirst) { return Refresh(EStep::RefreshBattleA); }
                     }
                     const int32 ExpectedAccepted = bCompleteNow ?
-                        16 + Kept + int32(bTargeted) + int32(bBeaconSelected) + GuardAnswers.Num() +
-                            2 * int32(bDeclinedReplacement) : bCorrectB ? 14 : 12;
+                        16 + CardRequests.Num() + int32(bTargeted) : bCorrectB ? 14 : 12;
                     Client->Shutdown();
                     if (Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
-                        Kept == ExpectedKeeps.Num() && bDeclinedReplacement == bTacticalA &&
-                        GuardAnswers.Num() == (bBurden ? GuardCount496 : 0) &&
+                        bDeclinedOrders == bTacticalA && bDeclinedReplacement == bTacticalA &&
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {

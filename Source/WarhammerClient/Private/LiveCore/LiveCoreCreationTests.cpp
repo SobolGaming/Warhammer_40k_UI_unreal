@@ -1250,9 +1250,8 @@ struct FHand496
     FCard496 First;
     FCard496 Second;
     bool bSecondPending = false;
-    bool bOffersShuffle = false;
+    bool bKeepOnly = false;
     const FCard496& Pending() const { return bSecondPending ? Second : First; }
-    const FCard496& Companion() const { return bSecondPending ? First : Second; }
 };
 
 // Layout 3 mission order. A null unit inside the resolved prefix records an explicit Skip.
@@ -1287,10 +1286,14 @@ struct FSetupSnapshot
     EDrawStop Follow = EDrawStop::When;
     FHand496 Pair = {};
     int32 CardActions = 0;
-    bool bSecondRedraw = false;
-    // After both originals leave play bReplacement identifies the latest
-    // draw. The other card came from the first replacement.
-    bool bBothRedrawn = false;
+    FCard496 Discarded = {};
+    // Optional synthetic aliases for this viewer's projection. A private
+    // result may be referenced by both an active card and a prior discard.
+    struct FCardReferences
+    {
+        TCHAR First, Second, DiscardResult;
+    };
+    FCardReferences References = {};
     // Only A's projection carries this value. B can remember a local selection.
     const TCHAR* TargetMarker = nullptr;
     // The carrier is private to A, including after the public declines.
@@ -1321,7 +1324,7 @@ struct FSetupSnapshot
         constexpr FCard496 Target{TEXT("a-tempting-target"), TEXT("A Tempting Target")};
         switch (Follow)
         {
-        case EDrawStop::When: return {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")}, Other, false, true};
+        case EDrawStop::When: return {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")}, Other};
         case EDrawStop::Discard: return {{TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), false, true}, Target};
         case EDrawStop::Beacon: return {{TEXT("beacon"), TEXT("Beacon")}, Other};
         case EDrawStop::Guard: return {{TEXT("burden-of-trust"), TEXT("Burden of Trust")}, Other};
@@ -1379,7 +1382,7 @@ struct FSetupSnapshot
         {
             if (CardActions > 2)
             {
-                // A shuffle can lead to a companion choice and six Guard requests.
+                // Distinct aliases for each additional private or public decision.
                 static const TArray<FString> Requests = []()
                 {
                     TArray<FString> Aliases;
@@ -1469,7 +1472,7 @@ struct FSetupSnapshot
         // A public card can change without adding a visible event for B.
         const bool bMaskedRedraw = bB && Next == EAfterPlacement496::Drawn && CardActions &&
             DrawMasked(Follow, bB, EDrawOwner::A) && (Pair.First.bReplacement || Pair.Second.bReplacement);
-        const TCHAR MaskedCursor = bSecondRedraw ? TEXT('d') : TEXT('c');
+        const TCHAR MaskedCursor = CardActions > 1 ? TEXT('d') : TEXT('c');
         return FString::ChrN(64 - Number.Len(), bMaskedRedraw ? MaskedCursor : bB ? TEXT('b') : TEXT('a')) + Number;
     }
     FString Digest() const
@@ -2239,7 +2242,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     constexpr const TCHAR* OrdersDecline = TEXT("decline_stratagem_window");
     constexpr const TCHAR* PaidOrders = TEXT("use-stratagem:new-orders:target:cleanse");
     constexpr const TCHAR* ReplaceDecline = TEXT("decline_tactical_secondary_replacement");
-    const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View, bool bUnproven = false)
+    const auto AtPlaced = [&](const FLiveCoreState& State, FSetupSnapshot View)
     {
         const auto Prompt = State.SetupPrompt(true, true);
         int32 Added = 0;
@@ -2280,14 +2283,14 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const bool bDraw = View.Battle() && !View.Drawn() && !View.bFixedA && !View.bB;
             const bool bOrders = View.Next == Pass::Drawn && View.Follow == EDrawStop::Orders;
             const bool bReplace = View.DeclinedOrders();
-            const bool bCanDecline = (bOrders || bReplace) && !View.bB && !bUnproven;
+            const bool bCanDecline = (bOrders || bReplace) && !View.bB;
             const auto Cards = View.Hand();
-            const bool bKeep = View.Next == Pass::Drawn && !View.bB &&
+            const bool bWhen = View.Next == Pass::Drawn && !View.bB &&
                 (View.Follow == EDrawStop::When || View.Follow == EDrawStop::Discard);
             const bool bTarget = View.Next == Pass::Drawn && View.bB && View.Follow == EDrawStop::Target;
             const bool bBeacon = View.Next == Pass::Drawn && !View.bB && View.Follow == EDrawStop::Beacon;
             const bool bGuard = View.Next == Pass::Drawn && !View.bB && View.Follow == EDrawStop::Guard;
-            const bool bFinite = bCanDecline || bKeep || bTarget || bBeacon || bGuard;
+            const bool bFinite = bCanDecline || bWhen || bTarget || bBeacon || bGuard;
             if (State.MissionSummary != View.RevealedMissions() || State.BattleTurn.IsValid() != (bDraw || bFinite) ||
                 !State.TemptingObjective496().Equals(View.TargetMarker ? View.TargetMarker : TEXT(""), ESearchCase::CaseSensitive) ||
                 !State.BeaconUnit496().Equals(!View.bB && View.Carrier ? View.Carrier : TEXT(""), ESearchCase::CaseSensitive) ||
@@ -2319,6 +2322,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     const TCHAR* First = Cards.First.Title;
                     const TCHAR* Second = Cards.Second.Title;
                     FString Summary = FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), First, Second);
+                    if (View.Discarded.Id) { Summary += FString(TEXT("\nDiscarded: ")) + View.Discarded.Title; }
                     if (View.TargetMarker) { Summary += FString(TEXT("\nTarget: ")) + View.TargetMarker; }
                     if (!View.bB && View.Carrier) { Summary += FString(TEXT("\nBeacon: ")) + CarrierName(View.Carrier); }
                     const auto History = State.GuardChoices496();
@@ -2393,7 +2397,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                             FString(Prompt->Title) == TEXT("Burden of Trust") && FString(Prompt->Detail) == (Index == 0 ?
                                 TEXT("Choose Skip for this objective.") : TEXT("Choose a unit to guard this objective or skip it."));
                     }
-                    if (bKeep)
+                    if (bWhen)
                     {
                         const auto& Pending = Cards.Pending();
                         const auto HasRow = [&](int32 Index, const TCHAR* Prefix, const TCHAR* Action)
@@ -2406,15 +2410,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         return State.DecisionPresentation == Presentation::FiniteOptions &&
                             State.OpeningButtonOffer() == State.OpeningKeepOffer && !State.OpeningDrawOffer && !State.TacticalDraw &&
                             State.RequestId == View.Alias() && State.RequestType == TEXT("resolve_tactical_secondary_when_drawn") &&
-                            State.Options.Num() == (Cards.bOffersShuffle ? 2 : 1) && HasRow(0, TEXT("keep:"), TEXT("Keep ")) &&
-                            (!Cards.bOffersShuffle || (State.OpeningSharedDrawSource496() == !Pending.bReplacement &&
-                                HasRow(1, TEXT("shuffle:"), TEXT("Shuffle ")))) &&
+                            State.Options.Num() == (Cards.bKeepOnly ? 1 : 2) &&
+                            (View.Follow == EDrawStop::Discard ?
+                                HasRow(0, TEXT("discard:"), TEXT("Discard ")) && HasRow(1, TEXT("keep:"), TEXT("Keep ")) :
+                                HasRow(0, TEXT("keep:"), TEXT("Keep ")) &&
+                                    (Cards.bKeepOnly || HasRow(1, TEXT("shuffle:"), TEXT("Shuffle ")))) &&
                             FString(Prompt->Title) == TEXT("When Drawn") &&
-                            FString(Prompt->Detail) == (Cards.bOffersShuffle ?
-                                TEXT("Keep this mission or shuffle it back and draw a replacement.") :
-                                FCString::Strcmp(Cards.Second.Id, TEXT("defend-stronghold")) == 0 ?
-                                TEXT("Keep this mission. Core will replace Defend Stronghold automatically.") :
-                                TEXT("Keep this mission. The preview supports keeping both cards."));
+                            FString(Prompt->Detail) == TEXT("Choose what to do with this mission.");
                     }
                     if (!bOrders && !bReplace)
                     {
@@ -2435,11 +2437,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (View.bB)
                     {
                         return State.DecisionPresentation == (bReplace ? Presentation::OpeningReplacement : Presentation::OpeningNewOrders);
-                    }
-                    if (bUnproven)
-                    {
-                        return State.DecisionPresentation == Presentation::PrebattleComplete &&
-                            Message.Contains(bReplace ? TEXT("original decline receipt is unavailable") : TEXT("original draw receipt is unavailable"));
                     }
                     return State.DecisionPresentation == Presentation::FiniteOptions &&
                         State.OpeningButtonOffer() == State.OpeningKeepOffer && !State.OpeningDrawOffer && !State.TacticalDraw &&
@@ -3864,40 +3861,18 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const auto Boundary = Setup(Control, BattleA);
     const auto CardsView = [&](const FSetupSnapshot& View)
     { return DrawView(*this, Control, View.Follow, View.bB, EDrawOwner::A, true, &View); };
-    const auto IsWhenDrawn = [](EDrawStop Stop) { return Stop == EDrawStop::When || Stop == EDrawStop::Discard; };
-    // The same session exercises the command, recovery, waiting view and
-    // return to A. Specify the first draw separately when a Shuffle can
-    // also cause Core to replace the other card in the same reply.
+    // The projection supplies both snapshots. No local card rule chooses a successor.
     const auto AnswerWhenDrawn = [&](FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts,
-        FSetupSnapshot& Active, EDrawStop Next, bool bRecover = false, FCard496 NewCard = {}, bool bCleanseBeforeRedraw = false,
-        FCard496 FirstDraw = {}, bool bSkipHandoff = false, int32 PriorActions = 0, bool bOfferOnReplacement = false)
+        const FSetupSnapshot& Active, const FString& Choice, const FSetupSnapshot& After,
+        const FSetupSnapshot& PriorB, const FSetupSnapshot& Peer, bool bRecover = false)
     {
         const auto& State = Client.GetState();
         const auto Pair = Active.Hand();
         const FString Mission(Pair.Pending().Id);
-        const bool bStronghold = FCString::Strcmp(Pair.Companion().Id, TEXT("defend-stronghold")) == 0;
-        const bool bWait = FirstDraw.Id && !NewCard.Id;
-        if (bWait) { NewCard = FirstDraw; }
-        const bool bRedraw = NewCard.Id != nullptr;
-        const bool bShuffle = Pair.bOffersShuffle && bRedraw && (!bStronghold || FirstDraw.Id);
-        const bool bSecondShuffle = bShuffle && Pair.Pending().bReplacement;
-        const auto Retains = [&](const TCHAR* Id) { return bShuffle && FCString::Strcmp(Pair.Companion().Id, Id) == 0; };
-        const bool bTarget = Retains(TEXT("a-tempting-target"));
-        const bool bBeacon = Retains(TEXT("beacon"));
-        const bool bGuard = Retains(TEXT("burden-of-trust"));
-        const bool bForward = Retains(TEXT("forward-position"));
-        const bool bKeptCompanion = bShuffle && Pair.Companion().bResolved;
-        const bool bPendingBring = Retains(TEXT("bring-it-down")) && !bKeptCompanion;
-        const bool bEarlierBlow = bPendingBring && FCString::Strcmp(NewCard.Id, TEXT("a-grievous-blow")) == 0;
-        const bool bDelayedCleanse = bPendingBring && FCString::Strcmp(NewCard.Id, TEXT("cleanse")) == 0;
-        const bool bDelayedStronghold = bPendingBring && FCString::Strcmp(NewCard.Id, TEXT("defend-stronghold")) == 0;
-        const bool bCleanse = Retains(TEXT("cleanse"));
-        const bool bPlunder = Retains(TEXT("plunder"));
-        const bool bNewPlunder = bCleanse && FCString::Strcmp(NewCard.Id, TEXT("plunder")) == 0;
-        const bool bEitherCleanseMark = bCleanse && !bKeptCompanion && Next == EDrawStop::Discard;
-        const bool bPairShuffle = bForward || bKeptCompanion || bPendingBring || bCleanse || bPlunder;
-        const FString Choice = (bShuffle ? TEXT("shuffle:") : TEXT("keep:")) + Mission;
-        const FString Case = Choice + (bRedraw ? FString::Printf(TEXT(" / redraw %s / "), NewCard.Id) : TEXT(" / "));
+        const FString Case = Choice + TEXT(" / ") + After.Pair.First.Id + TEXT(" + ") + After.Pair.Second.Id + TEXT(" / ");
+        if (!TestTrue(Case + TEXT("the current actor sees the exact issued rows"),
+            AtPlaced(State, Active) && State.HasAvailableOption(Choice) && Access::UsesPlayerACredential(Client)))
+        { return false; }
         const auto Current = State.OpeningButtonOffer();
         const auto Submit = [&]() { Client.SubmitOption(Choice, Current); };
         const auto Cleared = [&]()
@@ -3908,10 +3883,13 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         Attempts.Reset();
         Client.SubmitOption(Choice);
         Client.SubmitOption(Choice.ToUpper(), Current);
-        Client.SubmitOption(TEXT("discard:") + Mission, Current);
-        if (!Pair.bOffersShuffle) { Client.SubmitOption(TEXT("shuffle:") + Mission, Current); }
-        Client.SubmitOption(FString(TEXT("shuffle:")) + Pair.Companion().Id, Current);
-        Client.SubmitOption(FString(TEXT("keep:")) + Pair.Companion().Id, Current);
+        const auto OtherId = Pair.bSecondPending ? Pair.First.Id : Pair.Second.Id;
+        for (const TCHAR* Prefix : {TEXT("keep:"), TEXT("shuffle:"), TEXT("discard:")})
+        {
+            Client.SubmitOption(FString(Prefix) + OtherId, Current);
+            const FString Id = Prefix + Mission;
+            if (!State.HasAvailableOption(Id)) { Client.SubmitOption(Id, Current); }
+        }
         Client.SubmitOption(OrdersDecline, Current);
         if (bRecover)
         {
@@ -3923,31 +3901,34 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 State.FiniteOptionLabel(1).IsEmpty())) { return false; }
             Submit();
             Edited = Saved;
-            if (Pair.bOffersShuffle)
+            Edited.Options.Last().Label = TEXT("Different label");
+            Submit();
+            Edited = Saved;
+            if (Edited.Options.Num() > 1)
             {
-                Edited.Options.Last().Label = TEXT("Shuffle another mission");
-                Submit();
-                Edited = Saved;
                 Edited.Options.Swap(0, 1);
                 Submit();
                 Edited = Saved;
-                Edited.Options.Add(FLiveCoreOption{TEXT("discard:") + Mission, TEXT("Discard ") + Mission});
-                Client.SubmitOption(TEXT("discard:") + Mission, Current);
-                Edited = Saved;
             }
+            Edited.Options.Add(FLiveCoreOption{TEXT("keep:other-id"), TEXT("Keep other-id")});
+            Client.SubmitOption(TEXT("keep:other-id"), Current);
+            Edited = Saved;
             Edited.TacticalCards[1] = TEXT("Outflank");
             Submit();
             Edited = Saved;
             Edited.RequestId = BattleA.Alias();
             Submit();
             Edited = Saved;
+            ++Edited.ProjectionRevision;
+            Submit();
+            Edited = Saved;
         }
         if (!TestTrue(Case + TEXT("only the bound choices on the issued card are available"),
-            State.AcceptedActionCount == PriorActions && Attempts.IsEmpty() &&
+            State.AcceptedActionCount == 0 && Attempts.IsEmpty() &&
             Access::PendingBody(Client).IsEmpty() && AtPlaced(State, Active))) { return false; }
+        const auto Issued = State.Options;
         Submit();
-        Submit();
-        if (Pair.bOffersShuffle) { Client.SubmitOption((bShuffle ? TEXT("keep:") : TEXT("shuffle:")) + Mission, Current); }
+        for (const auto& Row : Issued) { Client.SubmitOption(Row.Id, Current); }
         const auto Sent = Access::PendingBody(Client);
         Wire::FCommandEnvelope Command;
         Wire::FReadError Error;
@@ -3957,71 +3938,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             !Client.CanBeginPlayerHandoff() && Wire::ReadCommandEnvelope(Sent, Command, Error, Wire::EWireProfile::Contract49) &&
             Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Command.CommandId, Active.Revision,
                 Active.Alias(), Choice), ESearchCase::CaseSensitive))) { return false; }
-
-        auto After = Active;
-        After.Revision += 3;
-        ++After.CardActions;
-        After.Follow = Next;
-        if (bRedraw)
-        {
-            // An intervening Stronghold can let Cleanse resolve before the
-            // visible replacement arrives. Otherwise follow mission order.
-            auto Retained = FirstDraw.Id && !bWait ? FirstDraw : bShuffle ? Pair.Companion() : Pair.Pending();
-            if (!bShuffle || bCleanseBeforeRedraw || ((bCleanse || bPlunder) && !IsWhenDrawn(Next)) ||
-                (bCleanse && FCString::Strcmp(NewCard.Id, TEXT("forward-position")) == 0))
-            { Retained.bResolved = true; }
-            After.bBothRedrawn = (FirstDraw.Id && !bWait) || (bStronghold && Pair.Pending().bReplacement);
-            After.bSecondRedraw = bSecondShuffle || Pair.Companion().bReplacement || After.bBothRedrawn;
-            Retained.bReplacement = false;
-            NewCard.bReplacement = true;
-            After.Pair = FCString::Strcmp(NewCard.Id, Retained.Id) < 0 ?
-                FHand496{NewCard, Retained} : FHand496{Retained, NewCard, true};
-            After.Pair.bOffersShuffle = bOfferOnReplacement;
-            // Only A Grievous Blow can precede the pending Bring It Down.
-            // Forward Position also waits for a returned Lines.
-            if ((bNewPlunder && !Retained.bResolved) || (bPendingBring && !bEarlierBlow) ||
-                (bForward && Next == EDrawStop::When && Mission != NewCard.Id) ||
-                (bTarget && Next == EDrawStop::Target) || (bBeacon && Next == EDrawStop::Beacon) ||
-                (bGuard && Next == EDrawStop::Guard))
-            { After.Pair.bSecondPending = !After.Pair.bSecondPending; }
-        }
-        else
-        {
-            After.Pair = Pair;
-            (Pair.bSecondPending ? After.Pair.Second : After.Pair.First).bResolved = true;
-            After.Pair.bSecondPending = !Pair.bSecondPending;
-            After.Pair.bOffersShuffle = Next == EDrawStop::When && !Pair.First.bReplacement && !Pair.Second.bReplacement;
-            if (Next == EDrawStop::Orders && !Pair.bSecondPending &&
-                (FCString::Strcmp(Pair.Second.Id, TEXT("plunder")) == 0 || FCString::Strcmp(Pair.Second.Id, TEXT("cleanse")) == 0))
-            { After.Pair.Second.bResolved = true; }
-        }
         const auto Header = Delivery(Control, After);
         const auto Receipt = Delivery(Control, After, EReply::Accepted, Command.CommandId, Active.Cursor());
         const auto Hand = CardsView(After);
         Attempts.Reset();
-        const auto RejectBypass = [&](EDrawStop Bypass)
-        {
-            auto Skipped = After;
-            Skipped.Follow = Bypass;
-            if (!TestTrue(Case + TEXT("a receipt cannot bypass the pending companion for ") + FollowType(Bypass, false, EDrawOwner::A),
-                Access::Respond(Client, 200, Delivery(Control, Skipped, EReply::Accepted, Command.CommandId, Active.Cursor())) &&
-                State.bUnknown && Cleared() && Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) &&
-                Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
-            Attempts.Reset();
-            return true;
-        };
-        // Exercise each skipped companion once, before the replacement is known.
-        if ((bForward && Mission == NewCard.Id) || bDelayedStronghold)
-        {
-            for (const auto Bypass : {EDrawStop::Target, EDrawStop::Beacon, EDrawStop::Guard, EDrawStop::Orders})
-            { if (!RejectBypass(Bypass)) { return false; } }
-        }
-        else if ((!bRedraw && IsWhenDrawn(Next)) || bTarget || bBeacon || bGuard)
-        {
-            if (!RejectBypass(bTarget && Next == EDrawStop::Target ? EDrawStop::Beacon :
-                bBeacon && Next == EDrawStop::Beacon ? EDrawStop::Guard : EDrawStop::Orders)) { return false; }
-        }
-        if (bRecover || (bRedraw && After.bSecondRedraw && !FirstDraw.Id && !bSecondShuffle))
+        if (bRecover)
         {
             if (!Access::Respond(Client, 0, {})) { return false; }
             Submit();
@@ -4029,398 +3950,165 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Case + TEXT("lost reply stays locked and a recycled request cannot authorize replay"),
                 Attempts.IsEmpty() && State.bUnknown && State.bCanReconcile && Cleared() && !Client.CanRefresh() &&
                 !Client.CanBeginPlayerHandoff() && Reconcile(Client, Attempts, false,
-                    Header.Replace(After.Alias(), Active.Alias()), false, 200, false, PriorActions) &&
-                Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
+                    Header.Replace(After.Alias(), Active.Alias()), false) &&
+                Reconcile(Client, Attempts, false, Header, true) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
             { return false; }
             const auto Wrong = Receipt.Replace(*After.Digest(), *FString::ChrN(64, TEXT('7')));
             if (!TestTrue(Case + TEXT("a conflicting receipt requires another explicit replay of the identical command"),
                 Wrong != Receipt && Access::Respond(Client, 200, Wrong) && State.bUnknown && Cleared() &&
-                Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
+                Reconcile(Client, Attempts, false, Header, true) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
             { return false; }
             Attempts.Reset();
         }
         if (!TestTrue(Case + TEXT("the receipt alone cannot publish cards or enable the next decision"),
             Access::Respond(Client, 200, Receipt) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
-            State.AcceptedActionCount == PriorActions + 1 && State.bBusy && Cleared() && Attempts.Num() == 1 &&
+            State.AcceptedActionCount == 1 && State.bBusy && Cleared() && Attempts.Num() == 1 &&
             !Attempts[0].bMutation && Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
         const auto RejectChange = [&](const TCHAR* Why, const FString& Changed)
         {
-            if (!TestTrue(Case + Why, Changed != Hand && Access::Respond(Client, 200, Changed) &&
+            if (!TestTrue(Case + Why, !Changed.Equals(Hand, ESearchCase::CaseSensitive) && Access::Respond(Client, 200, Changed) &&
                 !State.Error.IsEmpty() && State.bLastCommandAccepted && Cleared() && Client.CanRefresh())) { return false; }
             Submit();
             Client.Refresh();
             return Access::Respond(Client, 200, Header) && State.bBusy && Cleared();
         };
-        if (bPairShuffle)
+        if (bRecover && !RejectChange(TEXT("the accepted request cannot be replaced by its predecessor"),
+            Hand.Replace(After.Alias(), Active.Alias()))) { return false; }
+        if (Choice.StartsWith(TEXT("keep:"), ESearchCase::CaseSensitive))
         {
-            // The replacement can sort before or after the retained card.
-            auto Wrong = After;
-            auto& Companion = Wrong.Pair.First.bReplacement ? Wrong.Pair.Second : Wrong.Pair.First;
-            Companion.bResolved = !Companion.bResolved;
-            // With Lines and Cleanse, an earlier discard prompt can have
-            // either mark on the first read. The confirmed mark must stick.
-            if (!bEitherCleanseMark && !RejectChange(TEXT("the retained card must have its exact resolution mark"), CardsView(Wrong)))
+            auto Unconfirmed = After;
+            (Mission.Equals(Unconfirmed.Pair.First.Id, ESearchCase::CaseSensitive) ?
+                Unconfirmed.Pair.First : Unconfirmed.Pair.Second).bResolved = false;
+            if (!RejectChange(TEXT("the submitted Keep needs a matching resolved record"), CardsView(Unconfirmed)))
             { return false; }
-            if ((bNewPlunder && Mission == TEXT("forward-position")) ||
-                (bPlunder && Mission == TEXT("behind-enemy-lines") && FCString::Strcmp(NewCard.Id, TEXT("cleanse")) == 0))
-            {
-                Wrong = After;
-                Wrong.Pair.First.bResolved = !Wrong.Pair.First.bResolved;
-                Wrong.Pair.bSecondPending = !Wrong.Pair.bSecondPending;
-                const auto OtherOrder = CardsView(Wrong);
-                if (!TestTrue(Case + TEXT("fresh A can see the other split Cleanse choice"), Opens(Wrong, OtherOrder, true)) ||
-                    !RejectChange(TEXT("the shuffle fixes whether Cleanse still needs Keep"), OtherOrder)) { return false; }
-            }
-            if (bKeptCompanion && Retains(TEXT("bring-it-down")) && Next == EDrawStop::Discard)
-            {
-                // The other order is a possible split hand on a fresh open,
-                // but this session already verified the Keep on Bring It Down.
-                Wrong.Pair.First.bResolved = true;
-                Wrong.Pair.bSecondPending = true;
-                const auto Swapped = CardsView(Wrong);
-                if (!TestTrue(Case + TEXT("a fresh viewer can see A Grievous Blow kept instead"), Opens(Wrong, Swapped, true)) ||
-                    !RejectChange(TEXT("the replacement cannot take the companion's Keep"), Swapped)) { return false; }
-            }
-            if (bEarlierBlow)
-            {
-                Wrong = After;
-                Wrong.Pair.bSecondPending = true;
-                if (!RejectChange(TEXT("Bring It Down cannot precede A Grievous Blow"), CardsView(Wrong))) { return false; }
-                Wrong.Pair.First.bResolved = true;
-                if (!RejectChange(TEXT("the shuffle cannot silently keep A Grievous Blow"), CardsView(Wrong))) { return false; }
-            }
-            if (bDelayedCleanse)
-            {
-                Wrong = After;
-                Wrong.Pair.Second.bResolved = true;
-                const auto Marked = CardsView(Wrong);
-                if (!TestTrue(Case + TEXT("a fresh split can have an earlier Cleanse mark"), Opens(Wrong, Marked, true)) ||
-                    !RejectChange(TEXT("new Cleanse must wait for Bring It Down"), Marked)) { return false; }
-            }
-            if (bDelayedStronghold)
-            {
-                Wrong = After;
-                Wrong.Follow = EDrawStop::When;
-                Wrong.Pair = Pair;
-                Wrong.Pair.First.bReplacement = true;
-                Wrong.Pair.bOffersShuffle = false;
-                if (!RejectChange(TEXT("Lines cannot return before the mandatory redraw"), CardsView(Wrong))) { return false; }
-            }
-            if (bForward && Mission == NewCard.Id)
-            {
-                Wrong = After;
-                Wrong.Pair.First.bResolved = true;
-                Wrong.Pair.bSecondPending = true;
-                if (!RejectChange(TEXT("a returned Behind Enemy Lines cannot arrive already kept"), CardsView(Wrong))) { return false; }
-            }
         }
-        const auto Source = [](TCHAR Digit) { return TEXT("view-result-") + FString::ChrN(64, Digit); };
-        if (bWait && !bSkipHandoff)
+        if (After.Discarded.Id && !Active.Discarded.Id)
         {
-            auto Early = After;
-            Early.Pair.First = {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true};
-            Early.Follow = EDrawStop::When;
-            if (!RejectChange(TEXT("Stronghold cannot lose its source before the early Keep"),
-                    Hand.Replace(*Source(TEXT('f')), *Source(TEXT('9')))) ||
-                !RejectChange(TEXT("the first replacement must differ from Stronghold's original draw"),
-                    Hand.Replace(*Source(TEXT('d')), *Source(TEXT('f')))) ||
-                !RejectChange(TEXT("Lines cannot return while Stronghold still waits"), CardsView(Early))) { return false; }
-        }
-        if (bRedraw && After.bBothRedrawn && Mission == TEXT("bring-it-down"))
-        {
-            auto Other = After;
-            Other.Pair = {{TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), true}, After.Pair.First, true};
-            if (!RejectChange(TEXT("the mandatory redraw must retain the first replacement and its Keep"), CardsView(Other)) ||
-                !RejectChange(TEXT("the mandatory redraw must preserve the first replacement's source"),
-                    Hand.Replace(*Source(TEXT('d')), *Source(TEXT('9')))) ||
-                !RejectChange(TEXT("the third draw cannot reuse Stronghold's old result"),
-                    Hand.Replace(*Source(TEXT('c')), *Source(TEXT('f'))))) { return false; }
-        }
-        if (FirstDraw.Id && bRecover && !bWait)
-        {
-            auto Marked = After;
-            Marked.Pair.First.bResolved = true;
-            Marked.Pair.Second = {TEXT("forward-position"), TEXT("Forward Position")};
-            Marked.Pair.bSecondPending = true;
-            const auto InvalidKeep = CardsView(Marked);
-            if (!TestTrue(Case + TEXT("a fresh session can see Lines kept beside Forward Position"),
-                    Opens(Marked, InvalidKeep, true)) ||
-                !RejectChange(TEXT("the shuffle cannot silently keep returned Lines"), InvalidKeep) ||
-                !RejectChange(TEXT("the first draw cannot use the original source"),
-                    Hand.Replace(*Source(TEXT('d')), *Source(TEXT('f')))) ||
-                !RejectChange(TEXT("returned Lines cannot keep the original source"),
-                    Hand.Replace(*Source(TEXT('c')), *Source(TEXT('f')))) ||
-                !RejectChange(TEXT("the two new missions require separate results"),
-                    Hand.Replace(*Source(TEXT('c')), *Source(TEXT('d'))))) { return false; }
-        }
-        if (bSecondShuffle)
-        {
-            if (!RejectChange(TEXT("the second Shuffle cannot reuse the first replacement's source"),
-                Hand.Replace(*Source(TEXT('c')), *Source(TEXT('d'))))) { return false; }
-        }
-        else if (bRedraw && After.bSecondRedraw && !After.bBothRedrawn)
-        {
-            auto Swapped = After;
-            Swapped.Pair.First.bResolved = true;
-            Swapped.Pair.Second.bResolved = false;
-            Swapped.Pair.bSecondPending = true;
-            Swapped.Follow = EDrawStop::Discard;
-            if (!RejectChange(TEXT("the new card cannot reuse Stronghold's source"),
-                    Hand.Replace(*Source(TEXT('c')), *Source(TEXT('d')))) ||
-                !RejectChange(TEXT("the new card cannot reuse Bring It Down's source"),
-                    Hand.Replace(*Source(TEXT('c')), *Source(TEXT('f')))) ||
-                !RejectChange(TEXT("returned Lines cannot take the Keep on Bring It Down"), CardsView(Swapped))) { return false; }
-        }
-        if (bRecover && !FirstDraw.Id)
-        {
-            const auto DrawSource = Source(bSecondShuffle ? TEXT('c') : TEXT('d'));
-            // Change only the Tactical row. B may also have Fixed Bring It Down.
-            auto Substituted = After;
-            if (bPendingBring) { Substituted.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow")}; }
-            if (!RejectChange(TEXT("changed draw source"), Hand.Replace(*Source(TEXT('f')), *Source(TEXT('9')))) ||
-                !RejectChange(TEXT("substituted retained card"), bPendingBring ? CardsView(Substituted) :
-                    bRedraw && !bShuffle ? Hand.Replace(*Mission, TEXT("a-grievous-blow")) :
-                    Hand.Replace(Pair.Companion().Id, TEXT("outflank"))))
+            auto Missing = After;
+            Missing.Discarded = {};
+            if (!RejectChange(TEXT("a discard receipt requires the corresponding discarded card"), CardsView(Missing)))
             { return false; }
-            if (bRedraw && !RejectChange(TEXT("the replacement cannot reuse the original draw"),
-                Hand.Replace(*DrawSource, *Source(TEXT('f'))))) { return false; }
-            if (bRedraw && !bPendingBring && !RejectChange(TEXT("Stronghold cannot stay in the hand"),
-                Hand.Replace(bShuffle ? NewCard.Id : TEXT("no-prisoners"), TEXT("defend-stronghold")))) { return false; }
-            if (bShuffle)
-            {
-                auto Skipped = After;
-                auto& MarkedReplacement = Skipped.Pair.First.bReplacement ? Skipped.Pair.First : Skipped.Pair.Second;
-                MarkedReplacement = {TEXT("forward-position"), TEXT("Forward Position"), true, true};
-                if (!RejectChange(TEXT("a shuffle cannot silently Keep the replacement"), CardsView(Skipped)) ||
-                    !RejectChange(TEXT("the retained card cannot take the replacement source"),
-                        Hand.Replace(*DrawSource, *Source(TEXT('9'))).Replace(*Source(TEXT('f')), *DrawSource)
-                            .Replace(*Source(TEXT('9')), *Source(TEXT('f'))))) { return false; }
-            }
-            else
-            {
-                TSharedPtr<FJsonObject> Root;
-                if (!Wire::ParseObject(Hand, Root, Error)) { return false; }
-                const auto& Rows = Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"));
-                const auto Resolved = Rows[0]->AsObject()->GetObjectField(TEXT("selection_payload"));
-                Rows[0]->AsObject()->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
-                if (!RejectChange(TEXT("missing Keep resolution"), DrawJson(Root))) { return false; }
-                Rows[0]->AsObject()->SetObjectField(TEXT("selection_payload"), Resolved);
-                Rows[1]->AsObject()->SetObjectField(TEXT("selection_payload"), Resolved);
-                if (!RejectChange(TEXT("unrelated card cannot also be resolved"), DrawJson(Root)) ||
-                    (bRedraw && !RejectChange(TEXT("cannot silently Keep a second optional card"),
-                        DrawJson(Root).Replace(TEXT("no-prisoners"), TEXT("forward-position"))))) { return false; }
-            }
+            TSharedPtr<FJsonObject> Invalid;
+            if (!Wire::ParseObject(Hand, Invalid, Error)) { return false; }
+            const auto Row = Invalid->GetObjectField(TEXT("projection"))->
+                GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+            Row->SetStringField(TEXT("secondary_mission_id"), Mission.Left(1).ToUpper() + Mission.Mid(1));
+            if (!RejectChange(TEXT("the discarded mission ID must match the submitted spelling exactly"), DrawJson(Invalid)))
+            { return false; }
+            Row->SetStringField(TEXT("secondary_mission_id"), Mission);
+            Row->SetField(TEXT("discarded_result_id"), MakeShared<FJsonValueNull>());
+            if (!RejectChange(TEXT("a discarded record requires a result reference"), DrawJson(Invalid))) { return false; }
+            Row->SetStringField(TEXT("discarded_result_id"), Active.Alias());
+            if (!RejectChange(TEXT("a request alias cannot stand in for a result reference"), DrawJson(Invalid))) { return false; }
         }
-        if (!TestTrue(Case + TEXT("A sees both expected titles, board and points at the verified next choice"),
-            Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() && State.AcceptedActionCount == PriorActions + 1 &&
-            State.bLastCommandAccepted && AtPlaced(State, After) && (!bRedraw || !State.OpeningSharedDrawSource496()))) { return false; }
-        if (IsWhenDrawn(Next) && After.Pair.First.bReplacement != After.Pair.Second.bReplacement)
+        if (Active.Discarded.Id)
         {
-            const bool bNeedsProof = bEarlierBlow || bDelayedCleanse || bDelayedStronghold || bWait ||
-                (bEitherCleanseMark && !bCleanseBeforeRedraw);
-            auto Fresh = After;
-            Fresh.Pair.bOffersShuffle = false;
-            if (!TestTrue(Case + (bNeedsProof ? TEXT("fresh A cannot infer the shuffle") : TEXT("fresh A sees only Keep")),
-                Opens(Fresh, Hand, !bNeedsProof))) { return false; }
+            auto Altered = After;
+            Altered.References.DiscardResult = TEXT('9');
+            if (!RejectChange(TEXT("A's earlier discard must retain its original result"), CardsView(Altered)))
+            { return false; }
         }
-        Submit();
+        if (!TestTrue(Case + TEXT("render the confirmed records and successor with no automatic submission"),
+            Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() && State.AcceptedActionCount == 1 &&
+            State.bLastCommandAccepted && AtPlaced(State, After) &&
+            !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
         const auto NextButton = State.OpeningButtonOffer();
-        Client.SubmitOption(Choice, NextButton);
-        if (bSkipHandoff)
-        {
-            Active = After;
-            return TestTrue(Case + TEXT("A can continue while B still has the original pair"),
-                AtPlaced(State, After) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }));
-        }
-        auto Peer = After;
-        Peer.bB = true;
-        const bool bSameRevision = DrawMasked(Next, true, EDrawOwner::A) &&
-            (bRedraw || IsWhenDrawn(Next) || (Active.CardActions && Pair.First.bReplacement != Pair.Second.bReplacement));
-        Peer.Revision = bSameRevision ? 59 : 59 + 3 * After.CardActions;
-        // A private Keep leaves B's masked checkpoint unchanged.
-        if (bSameRevision && !bRedraw) { Peer.CardActions = Active.CardActions; }
+        Submit();
+        if (!TestTrue(Case + TEXT("A can independently reopen this successor"),
+            Opens(After, Hand, true) && Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared()))
+        { return false; }
         const auto WaitingHeader = Delivery(Control, Peer);
         const auto WaitingHand = CardsView(Peer);
-        if (!Client.BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !Cleared()) { return false; }
-        if (bTarget && Next == EDrawStop::Target && FCString::Strcmp(NewCard.Id, TEXT("beacon")) == 0)
+        if (After.Discarded.Id && !Active.Discarded.Id)
         {
-            auto Premature = Peer;
-            Premature.Follow = EDrawStop::Beacon;
-            Premature.Revision = 59;
-            Client.ContinuePlayerHandoff();
-            if (!TestTrue(Case + TEXT("B cannot see a masked Beacon in place of the public Target at the old revision"),
-                Access::Respond(Client, 200, Delivery(Control, Premature)) &&
-                (!State.bBusy || Access::Respond(Client, 200, CardsView(Premature))) && !State.Error.IsEmpty() &&
-                DisplayClearedForHandoff(State) && Cleared())) { return false; }
+            TSharedPtr<FJsonObject> Owner, Waiting;
+            if (!Wire::ParseObject(Hand, Owner, Error) || !Wire::ParseObject(WaitingHand, Waiting, Error)) { return false; }
+            const auto ResolvedCard = [](const TSharedPtr<FJsonObject>& Root)
+            { return Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[1]->AsObject(); };
+            ResolvedCard(Waiting)->SetObjectField(TEXT("selection_payload"), ResolvedCard(Owner)->GetObjectField(TEXT("selection_payload")));
+            if (!TestTrue(Case + TEXT("the waiting player must not receive the owner's automatic resolution"),
+                Opens(Peer, DrawJson(Waiting), false))) { return false; }
         }
-        // Check the waiting viewer's negative cases on both redraws of the
-        // Stronghold route once, without repeating them for every new card.
-        if (bSameRevision && bRedraw && (After.bBothRedrawn ? bRecover || Mission == TEXT("bring-it-down") :
-            (!bPendingBring && Next == EDrawStop::Discard) || (bShuffle && Mission == NewCard.Id) ||
-            bDelayedStronghold || After.bSecondRedraw))
+        if (Peer.Follow == EDrawStop::Target && Peer.Pair.First.bReplacement)
         {
-            // B still sees a masked request at the same visible event count.
-            // The changed public row must agree with A and B's retained source.
-            auto PriorB = Active;
-            PriorB.bB = true;
-            PriorB.Revision = Peer.Revision;
-            if (bKeptCompanion || PriorActions) { PriorB.CardActions = 0; }
+            auto StaleWait = Peer;
+            StaleWait.Follow = EDrawStop::Beacon;
+            StaleWait.Pair.bSecondPending = true;
+            StaleWait.Revision = PriorB.Revision;
+            Client.ContinuePlayerHandoff();
+            if (!TestTrue(Case + TEXT("a masked wait at B's old revision cannot hide the issued public choice"),
+                StaleWait.Cursor() != PriorB.Cursor() && StaleWait.Digest() != PriorB.Digest() &&
+                Access::Respond(Client, 200, Delivery(Control, StaleWait)) &&
+                (!State.bBusy || Access::Respond(Client, 200, CardsView(StaleWait))) &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
+        }
+        if (PriorB.Revision == Peer.Revision && PriorB.Cursor() != Peer.Cursor())
+        {
             const auto RejectWaiting = [&](const TCHAR* Why, const FString& Metadata, const FString& Changed)
             {
                 Client.ContinuePlayerHandoff();
-                return TestTrue(Case + Why, Changed != WaitingHand && Access::Respond(Client, 200, Metadata) &&
+                return TestTrue(Case + Why, !Changed.Equals(WaitingHand, ESearchCase::CaseSensitive) && Access::Respond(Client, 200, Metadata) &&
                     (!State.bBusy || Access::Respond(Client, 200, Changed)) && !State.Error.IsEmpty() &&
                     DisplayClearedForHandoff(State) && Cleared());
             };
-            const auto Reused = [&](const TCHAR* Why, const FString& From, const FString& To)
-            { return RejectWaiting(Why, WaitingHeader.Replace(*From, *To), WaitingHand.Replace(*From, *To)); };
-            FString DifferentHand;
-            if (After.bBothRedrawn || bWait)
+            const auto ChangedGrant = WaitingHand.Replace(TEXT("grant-1-player-a"), TEXT("other-grant-player-a"));
+            auto Substitute = Peer;
+            Substitute.Pair.Second = {TEXT("outflank"), TEXT("Outflank")};
+            const auto Source = [](TCHAR Digit) { return TEXT("view-result-") + FString::ChrN(64, Digit); };
+            if (!RejectWaiting(TEXT("B cannot reuse the old cursor"),
+                    WaitingHeader.Replace(*Peer.Cursor(), *PriorB.Cursor()), WaitingHand.Replace(*Peer.Cursor(), *PriorB.Cursor())) ||
+                !RejectWaiting(TEXT("B cannot reuse the old projection hash"),
+                    WaitingHeader.Replace(*Peer.Digest(), *PriorB.Digest()), WaitingHand.Replace(*Peer.Digest(), *PriorB.Digest())) ||
+                !RejectWaiting(TEXT("B's public hand must match A's verified view"), WaitingHeader, CardsView(Substitute)) ||
+                (!Peer.Pair.Second.bReplacement && !RejectWaiting(TEXT("B cannot reassign a retained public draw source"),
+                    WaitingHeader, WaitingHand.Replace(*Source(TEXT('6')), *Source(TEXT('9'))))) ||
+                !TestTrue(Case + TEXT("fresh B accepts a different point transaction ID"), Opens(Peer, ChangedGrant, true)) ||
+                !RejectWaiting(TEXT("an unrelated grant cannot change at B's same revision"), WaitingHeader, ChangedGrant))
+            { return false; }
+            if (PriorB.Discarded.Id)
             {
-                auto OtherDraw = Peer;
-                OtherDraw.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), false, true};
-                if (After.bBothRedrawn) { OtherDraw.Pair.Second = {TEXT("forward-position"), TEXT("Forward Position")}; }
-                OtherDraw.Follow = EDrawStop::Discard;
-                DifferentHand = CardsView(OtherDraw);
-                if (!TestTrue(Case + TEXT("fresh B sees a valid alternative without A's choices"),
-                    Opens(OtherDraw, DifferentHand, true, &Peer))) { return false; }
-            }
-            else if (bCleanse)
-            {
-                // A different valid masked choice can pass every standalone
-                // check. Only A's confirmed result rules it out for this B.
-                auto OtherDraw = Peer;
-                const auto Alternate = FCString::Strcmp(NewCard.Id, TEXT("a-grievous-blow")) == 0 ?
-                    FCard496{TEXT("bring-it-down"), TEXT("Bring It Down"), false, true} :
-                    FCard496{TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), false, true};
-                OtherDraw.Pair = {Alternate, Pair.Companion()};
-                OtherDraw.Follow = EDrawStop::Discard;
-                DifferentHand = CardsView(OtherDraw);
-                // One positive control per alternative. Use the same metadata
-                // and projection that the ongoing handoff must reject below.
-                if (bEitherCleanseMark &&
-                    !TestTrue(Case + TEXT("fresh B accepts the alternate public pair"),
-                        Opens(OtherDraw, DifferentHand, true, &Peer))) { return false; }
-            }
-            else
-            {
-                const auto* Substitute = bSecondShuffle ? Pair.Pending().Id :
-                    After.bSecondRedraw ? TEXT("a-grievous-blow") :
-                    bDelayedStronghold ? TEXT("centre-ground") :
-                    bShuffle && !Retains(TEXT("bring-it-down")) ? TEXT("bring-it-down") : TEXT("behind-enemy-lines");
-                DifferentHand = WaitingHand.Replace(NewCard.Id, Substitute);
-            }
-            if (!Reused(TEXT("B cannot reuse the old cursor"), Peer.Cursor(), PriorB.Cursor()) ||
-                !Reused(TEXT("B cannot reuse the old projection hash"), Peer.Digest(), PriorB.Digest()) ||
-                !RejectWaiting(TEXT("B cannot substitute another private draw"), WaitingHeader, DifferentHand)) { return false; }
-            if (After.bBothRedrawn || bSecondShuffle)
-            {
-                const auto ChangedGrant = WaitingHand.Replace(TEXT("grant-1-player-a"), TEXT("other-grant-player-a"));
-                if (!TestTrue(Case + TEXT("fresh B accepts a different point transaction ID"), Opens(Peer, ChangedGrant, true)) ||
-                    !RejectWaiting(TEXT("neither redraw can change a point grant at B's same revision"), WaitingHeader, ChangedGrant))
-                { return false; }
-            }
-            if (After.bBothRedrawn)
-            {
-                if (!RejectWaiting(TEXT("B cannot assign the original draw to the first card"), WaitingHeader,
-                        WaitingHand.Replace(*Source(TEXT('5')), *Source(TEXT('6')))) ||
-                    !RejectWaiting(TEXT("B cannot assign the original draw to the second card"), WaitingHeader,
-                        WaitingHand.Replace(*Source(TEXT('4')), *Source(TEXT('6'))))) { return false; }
-            }
-            else if (!RejectWaiting(TEXT("B cannot change the retained result"), WaitingHeader,
-                WaitingHand.Replace(*Source(TEXT('6')), *Source(TEXT('9'))))) { return false; }
-            if (bShuffle && !After.bBothRedrawn)
-            {
-                if (!RejectWaiting(TEXT("B still needs a distinct draw result for the replacement"), WaitingHeader,
-                    WaitingHand.Replace(*Source(TEXT('5')), *Source(TEXT('6'))))) { return false; }
-                if (bPairShuffle && Mission == NewCard.Id &&
-                    !RejectWaiting(TEXT("the other title cannot acquire the new draw alias"), WaitingHeader,
-                        WaitingHand.Replace(*Source(TEXT('5')), *Source(TEXT('9'))).Replace(*Source(TEXT('6')), *Source(TEXT('5')))
-                            .Replace(*Source(TEXT('9')), *Source(TEXT('6'))))) { return false; }
-            }
-            else if (!bShuffle)
-            {
-                TSharedPtr<FJsonObject> Owner, Waiting;
-                if (!Wire::ParseObject(Hand, Owner, Error) || !Wire::ParseObject(WaitingHand, Waiting, Error)) { return false; }
-                const auto Kept = [](const TSharedPtr<FJsonObject>& Body)
-                { return Body->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[1]->AsObject(); };
-                Kept(Waiting)->SetObjectField(TEXT("selection_payload"), Kept(Owner)->GetObjectField(TEXT("selection_payload")));
-                if (!RejectWaiting(TEXT("B cannot see A's Keep mark"), WaitingHeader, DrawJson(Waiting))) { return false; }
+                auto Broken = Peer;
+                Broken.References.DiscardResult = TEXT('9');
+                if (!RejectWaiting(TEXT("B's retained card and its discard result cannot remap independently"),
+                    WaitingHeader, CardsView(Broken))) { return false; }
             }
         }
         Client.ContinuePlayerHandoff();
-        if (!TestTrue(Case + TEXT("B sees only the authorized prompt and no When Drawn controls or receipt"),
+        if (!TestTrue(Case + TEXT("B sees public records and only B's authorized controls"),
             Access::Respond(Client, 200, WaitingHeader) && Access::Respond(Client, 200, WaitingHand) &&
             State.Error.IsEmpty() && AtPlaced(State, Peer) && !State.bLastCommandHasOutcome &&
-            State.AcceptedActionCount == 0 && Access::UsesPlayerBCredential(Client))) { return false; }
-        if (bDelayedStronghold || (bOfferOnReplacement && Retains(TEXT("no-prisoners"))))
-        {
-            if (!TestTrue(Case + TEXT("fresh B sees the masked split"), Opens(Peer, WaitingHand, true))) { return false; }
-            auto Premature = Peer;
-            ++Premature.CardActions;
-            Premature.bSecondRedraw = true;
-            Premature.Follow = EDrawStop::When;
-            Premature.Pair = Pair;
-            Premature.Pair.bOffersShuffle = false;
-            (Pair.bSecondPending ? Premature.Pair.Second : Premature.Pair.First).bReplacement = true;
-            Client.Refresh();
-            if (!TestTrue(Case + TEXT("B cannot accept the returned title until A confirms the redraw"),
-                Access::Respond(Client, 200, Delivery(Control, Premature)) &&
-                (!State.bBusy || Access::Respond(Client, 200, CardsView(Premature))) &&
-                !State.Error.IsEmpty() && Cleared() && Client.CanRefresh())) { return false; }
-        }
-        if (bSameRevision)
-        {
-            Client.Refresh();
-            if (!TestTrue(Case + TEXT("B can refresh the public hand at the same visible revision"),
-                Cleared() && Access::Respond(Client, 200, WaitingHeader) && Access::Respond(Client, 200, WaitingHand) &&
-                State.Error.IsEmpty() && AtPlaced(State, Peer) &&
-                State.OpeningSharedDrawSource496() == (Peer.Pair.First.bReplacement == Peer.Pair.Second.bReplacement))) { return false; }
-        }
+            State.AcceptedActionCount == 0 && Access::UsesPlayerBCredential(Client) && Opens(Peer, WaitingHand, true)))
+        { return false; }
         Submit();
-        Client.SubmitOption(Choice);
-        if (!Client.BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !Cleared()) { return false; }
+        Client.Refresh();
+        if (!TestTrue(Case + TEXT("B can refresh the masked or public checkpoint"),
+            Cleared() && Access::Respond(Client, 200, WaitingHeader) && Access::Respond(Client, 200, WaitingHand) &&
+            State.Error.IsEmpty() && AtPlaced(State, Peer) &&
+            Client.BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
         Client.ContinuePlayerHandoff();
-        if (!TestTrue(Case + TEXT("return to A preserves the resolution and issues a fresh control when applicable"),
+        if (!TestTrue(Case + TEXT("return to A binds the actual successor to a fresh control"),
             Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() &&
             AtPlaced(State, After) && (!NextButton || State.OpeningButtonOffer() != NextButton))) { return false; }
-        if (bEitherCleanseMark)
+        const auto Reissued = State.Options;
+        for (const auto& Row : Reissued)
         {
-            auto Altered = After;
-            Altered.Pair.Second.bResolved = !Altered.Pair.Second.bResolved;
-            Client.Refresh();
-            if (!TestTrue(Case + TEXT("refresh cannot change Cleanse's confirmed mark at the same revision"),
-                Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, CardsView(Altered)) &&
-                !State.Error.IsEmpty() && Cleared() && Client.CanRefresh())) { return false; }
+            Client.SubmitOption(Row.Id, Current);
+            Client.SubmitOption(Row.Id, NextButton);
         }
-        if (bSecondShuffle && bRecover)
+        if (bRecover)
         {
-            const auto Changed = Hand.Replace(*Source(TEXT('c')), *Source(TEXT('9')));
+            auto Changed = After;
+            Changed.Pair.Second.bResolved = !Changed.Pair.Second.bResolved;
             Client.Refresh();
-            if (!TestTrue(Case + TEXT("a repeated read cannot change A's confirmed replacement source"),
-                Changed != Hand && Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, Changed) &&
+            if (!TestTrue(Case + TEXT("A's confirmed resolution marks are stable at one checkpoint"),
+                Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, CardsView(Changed)) &&
                 !State.Error.IsEmpty() && Cleared() && Client.CanRefresh())) { return false; }
-        }
-        if (bEitherCleanseMark || bDelayedStronghold || bWait || bOfferOnReplacement || (bRedraw && After.bSecondRedraw))
-        {
             Client.Refresh();
-            if (!TestTrue(Case + TEXT("A can refresh at the same revision after each replacement"),
+            if (!TestTrue(Case + TEXT("refresh restores the confirmed hand and the reissued control"),
                 Cleared() && Access::Respond(Client, 200, Header) && Access::Respond(Client, 200, Hand) &&
                 State.Error.IsEmpty() && AtPlaced(State, After))) { return false; }
         }
-        if (IsWhenDrawn(Next))
-        {
-            const FString Second = FString(TEXT("keep:")) + After.Pair.Pending().Id;
-            Client.SubmitOption(Second, Current);
-            Client.SubmitOption(Second, NextButton);
-            if (After.Pair.bOffersShuffle)
-            {
-                const FString Shuffle = FString(TEXT("shuffle:")) + After.Pair.Pending().Id;
-                Client.SubmitOption(Shuffle, Current);
-                Client.SubmitOption(Shuffle, NextButton);
-            }
-        }
-        Active = After;
         return TestTrue(Case + TEXT("no stale control or handoff triggered a second submission"),
             AtPlaced(State, After) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
     };
@@ -4460,33 +4148,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const FString Label = FString(TEXT("Draw / ")) + FollowType(Follow, false, EDrawOwner::A) +
             (Follow == EDrawStop::Discard ? TEXT(" / discard") : TEXT(""));
         if (!TestTrue(Label + TEXT(" / both players can independently reopen the same public hand"),
-            (Follow == EDrawStop::Orders || Opens(After, Hand, true)) && Opens(Peer, OtherHand, true))) { return false; }
+            Opens(After, Hand, true) && Opens(Peer, OtherHand, true))) { return false; }
         const auto Reject = [&](const TCHAR* Reason, const FSetupSnapshot& Viewer, const FString& Valid,
             const TCHAR* From, const TCHAR* To)
         {
             const auto Invalid = Valid.Replace(From, To, ESearchCase::CaseSensitive);
             return TestTrue(Label + TEXT(" / ") + Reason, Invalid != Valid && Opens(Viewer, Invalid, false));
-        };
-        // A split hand could reflect an automatic redraw or an earlier
-        // voluntary shuffle. A fresh client cannot gain a receipt by refreshing.
-        const auto CheckUnproven = [&](const FSetupSnapshot& View, const FString& Metadata, const FString& Body,
-            const TCHAR* DeclineId)
-        {
-            TArray<FOpenRequestAttempt> FreshAttempts;
-            auto Fresh = MakeShared<FLiveCoreSession>(Launch);
-            Access::HoldRequests(Fresh.Get(), FreshAttempts);
-            Fresh->OpenExistingSession(Endpoint, Control.Id, View.Viewer());
-            for (int32 Read = 0; Read < 2; ++Read)
-            {
-                if (Read) { Fresh->Refresh(); }
-                if (!TestTrue(FString(DeclineId) + TEXT(" / a split hand without a receipt is review only"),
-                    Access::Respond(Fresh.Get(), 200, Metadata) && Access::Respond(Fresh.Get(), 200, Body) &&
-                    Fresh->GetState().Error.IsEmpty() && AtPlaced(Fresh->GetState(), View, true))) { return false; }
-                Fresh->SubmitOption(DeclineId, Fresh->GetState().OpeningButtonOffer());
-                if (!TestEqual(FString(DeclineId) + TEXT(" / no ambiguous submission"), FreshAttempts.Num(), 2 * (Read + 1)))
-                { return false; }
-            }
-            return true;
         };
         const auto Remap = [](const FString& Body, TCHAR From, TCHAR To)
         {
@@ -4501,18 +4168,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         };
         // The same two free decisions must preserve all previous card resolutions.
         const auto DeclinePair = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
-            FSetupSnapshot A, FSetupSnapshot B, const FString& Case, const FString& OwnerHeader, const FString& OwnerHand)
+            FSetupSnapshot A, FSetupSnapshot B, const FString& Case, const FString& OwnerHand)
         {
             const auto& View = Session.GetState();
-            const bool bSplit = A.Hand().First.bReplacement != A.Hand().Second.bReplacement;
             Wire::FCommandEnvelope Command;
             Wire::FReadError Error;
-            if (bSplit)
-            {
-                if (!CheckUnproven(A, OwnerHeader, OwnerHand, OrdersDecline)) { return false; }
-            }
-            else if (!TestTrue(Case + TEXT("A can reopen the original hand at New Orders"), Opens(A, OwnerHand, true)))
-            { return false; }
+            if (!TestTrue(Case + TEXT("A can reopen at New Orders"), Opens(A, OwnerHand, true))) { return false; }
             for (const auto StepAfter : {Pass::DeclinedOrders, Pass::TacticalMovement})
             {
                 const auto From = A;
@@ -4530,7 +4191,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Access::Respond(Session, 200, Delivery(Control, A, EReply::Accepted, Command.CommandId, From.Cursor())) &&
                     Access::Respond(Session, 200, Body) && View.Error.IsEmpty() && View.bLastCommandAccepted && AtPlaced(View, A)))
                 { return false; }
-                if (bSplit && A.DeclinedOrders() && !CheckUnproven(A, Delivery(Control, A), Body, ReplaceDecline)) { return false; }
+                if (A.DeclinedOrders() && !TestTrue(Case + TEXT("A can reopen at replacement"), Opens(A, Body, true)))
+                { return false; }
             }
             B.Next = Pass::TacticalMovement;
             B.Revision += 2;
@@ -4538,9 +4200,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Session.ContinuePlayerHandoff();
             return TestTrue(Case + TEXT("B sees only the public choices at read-only Movement"),
                 Access::Respond(Session, 200, Delivery(Control, B)) &&
-                Access::Respond(Session, 200, B.bBothRedrawn ?
-                    Remap(Remap(CardsView(B), TEXT('5'), TEXT('8')), TEXT('4'), TEXT('7')) :
-                    Remap(CardsView(B), TEXT('5'), TEXT('8'))) &&
+                Access::Respond(Session, 200, Remap(CardsView(B), TEXT('5'), TEXT('8'))) &&
                 View.Error.IsEmpty() && AtPlaced(View, B) && !View.bLastCommandHasOutcome);
         };
         // Play from the already verified companion card. Beacon's carrier guards first,
@@ -4708,7 +4368,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!TestTrue(Case + TEXT("no repeat submission or administrator access"),
                     !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
             }
-            return DeclinePair(Session, Reads, A, B, Route, OwnerHeader, OwnerHand);
+            return DeclinePair(Session, Reads, A, B, Route, OwnerHand);
         };
         const auto ChooseBeacon = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
             FSetupSnapshot A, const TCHAR* Carrier, EDrawStop Next)
@@ -4889,8 +4549,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 View.Error.IsEmpty() && AtPlaced(View, A) && Access::UsesPlayerACredential(Session) &&
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
             return bGuard ? Opens(A, OwnerHand, true) && ChooseGuards(Session, Reads, A, B) :
-                DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand);
+                DeclinePair(Session, Reads, A, B, Case, OwnerHand);
         };
+        // A fresh B can first observe two private replacements with the same
+        // reference (Core #923). No earlier draw was verified on this client.
+        const auto FreshTargetView = [&](const FSetupSnapshot& View)
+        { return Remap(CardsView(View), TEXT('6'), TEXT('8')); };
         // Reuse B's public choice. Only A's next projection carries the selected
         // marker. A fresh B viewing that same next request has no such payload.
         const auto ChooseTarget = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
@@ -4907,12 +4571,22 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 return CardsCleared(View);
             };
             if (!TestTrue(Case + TEXT("only B receives all four current options"),
-                AtPlaced(View, B) && Access::UsesPlayerBCredential(Session) && View.OpeningSharedDrawSource496() != bSplit))
+                AtPlaced(View, B) && Access::UsesPlayerBCredential(Session)))
             { return false; }
             const auto Stale = View.OpeningButtonOffer();
+            const auto PriorProjection = bOrders ? CardsView(B) : FreshTargetView(B);
+            if (!bOrders)
+            {
+                const auto Drift = CardsView(B);
+                Session.Refresh();
+                if (!TestTrue(Case + TEXT("a shared result cannot be remapped at the same public checkpoint"),
+                    !Drift.Equals(PriorProjection, ESearchCase::CaseSensitive) &&
+                    Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, Drift) &&
+                    !View.Error.IsEmpty() && Cleared() && Session.CanRefresh())) { return false; }
+            }
             Session.Refresh();
             if (!TestTrue(Case + TEXT("refresh retires every button for the same request"),
-                Cleared() && Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, CardsView(B)) &&
+                Cleared() && Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, PriorProjection) &&
                 View.Error.IsEmpty() && AtPlaced(View, B) && View.OpeningButtonOffer() != Stale)) { return false; }
             Reads.Reset();
             const auto Current = View.OpeningButtonOffer();
@@ -4970,7 +4644,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
             const auto ChooserHeader = Delivery(Control, B);
             const auto Receipt = Delivery(Control, B, EReply::Accepted, Command.CommandId, Prior.Cursor());
-            // Only B's projection-only redraw alias can change during the public action.
+            // At the new visible revision, the fresh B fixture remaps both
+            // references from 8 to 6 together. A verified public source stays 6.
             const auto Projection = Remap(CardsView(B), TEXT('5'), TEXT('8'));
             if (bOrders)
             {
@@ -5008,16 +4683,25 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!Wire::ParseObject(OwnerHand, Changed, Error)) { return false; }
             const auto& Rows = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"));
             const auto TargetPayload = Rows[Prior.Hand().bSecondPending ? 1 : 0]->AsObject()->GetObjectField(TEXT("selection_payload"));
-            if (bSplit)
             {
-                const auto Drift = Remap(Projection, TEXT('6'), TEXT('9'));
-                if (!TestTrue(Case + TEXT("B cannot lose both draw sources on acceptance"),
-                    Drift != Projection && Access::Respond(Session, 200, Drift) && !View.Error.IsEmpty() &&
-                    Cleared() && View.bLastCommandAccepted && Session.CanRefresh())) { return false; }
+                FString Drift = Remap(Projection, TEXT('6'), bSplit ? TEXT('8') : TEXT('9'));
+                if (!bOrders)
+                {
+                    TSharedPtr<FJsonObject> Split;
+                    if (!Wire::ParseObject(Projection, Split, Error)) { return false; }
+                    Split->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->
+                        AsObject()->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('8')));
+                    Drift = DrawJson(Split);
+                }
+                if (!TestTrue(Case + (bSplit ? TEXT("distinct sources cannot merge on an unchanged hand") :
+                        bOrders ? TEXT("B cannot lose the verified public draw source on acceptance") :
+                        TEXT("one shared source cannot split across the same two cards")),
+                    !Drift.Equals(Projection, ESearchCase::CaseSensitive) && Access::Respond(Session, 200, Drift) &&
+                    !View.Error.IsEmpty() && Cleared() && View.bLastCommandAccepted && Session.CanRefresh())) { return false; }
                 Session.Refresh();
                 if (!Access::Respond(Session, 200, ChooserHeader) || !View.bBusy || !Cleared()) { return false; }
             }
-            else if (bOrders)
+            if (bOrders && !bSplit)
             {
                 TSharedPtr<FJsonObject> Leak;
                 if (!Wire::ParseObject(Projection, Leak, Error)) { return false; }
@@ -5035,7 +4719,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 TargetPayload->SetStringField(TEXT("tempting_objective_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01"));
                 if (!TestTrue(Case + TEXT("A rejects a home marker on reopen"), Opens(A, DrawJson(Changed), false))) { return false; }
             }
-            if (!TestTrue(Case + TEXT("B retains the chosen marker and both cards without another action"),
+            if (!TestTrue(Case + (bOrders ? TEXT("B retains the chosen marker and both cards without another action") :
+                    TEXT("B retains the marker when a shared private source remaps at a later public revision")),
                 Access::Respond(Session, 200, Projection) && View.Error.IsEmpty() && AtPlaced(View, B) &&
                 View.bLastCommandAccepted && View.AcceptedActionCount == 1)) { return false; }
             Submit();
@@ -5044,27 +4729,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             FreshB.TargetMarker = nullptr;
             if (!TestTrue(Case + TEXT("only the original B remembers the marker after refresh"),
                 Cleared() && Access::Respond(Session, 200, ChooserHeader) && Access::Respond(Session, 200, Projection) &&
-                View.Error.IsEmpty() && AtPlaced(View, B) && (Next == EDrawStop::Beacon || Opens(FreshB, Projection, true)) &&
+                View.Error.IsEmpty() && AtPlaced(View, B) && Opens(FreshB, Projection, true) &&
                 Session.BeginPlayerHandoff() && DisplayClearedForHandoff(View) && Cleared())) { return false; }
-            if (Next == EDrawStop::Beacon)
-            {
-                // A newly opened B has no marker. The masked companion still
-                // proves that Target has finished. Do not let it come back.
-                TArray<FOpenRequestAttempt> ReopenedReads;
-                auto Reopened = MakeShared<FLiveCoreSession>(Launch);
-                Access::HoldRequests(Reopened.Get(), ReopenedReads);
-                Reopened->OpenExistingSession(Endpoint, Control.Id, FreshB.Viewer());
-                if (!TestTrue(Case + TEXT("B reopens after Target without inferring the marker"),
-                    Access::Respond(Reopened.Get(), 200, ChooserHeader) && Access::Respond(Reopened.Get(), 200, Projection) &&
-                    AtPlaced(Reopened->GetState(), FreshB))) { return false; }
-                auto Repeated = Prior;
-                Repeated.Revision = B.Revision + 1;
-                Repeated.CardActions = B.CardActions + 1;
-                Reopened->Refresh();
-                if (!TestTrue(Case + TEXT("masked Beacon cannot regress to another public Target"),
-                    Access::Respond(Reopened.Get(), 200, Delivery(Control, Repeated)) && !Reopened->GetState().bBusy &&
-                    !Reopened->GetState().Error.IsEmpty() && !Reopened->GetState().OpeningButtonOffer())) { return false; }
-            }
             TargetPayload->SetStringField(TEXT("tempting_objective_id"), TemptingObjectives[(Index + 1) % 4]);
             Session.ContinuePlayerHandoff();
             if (!TestTrue(Case + TEXT("a different legal marker cannot confirm B's choice on handoff"),
@@ -5091,12 +4757,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Case + TEXT("no stale or second marker command on either view"),
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
             if (Next == EDrawStop::Beacon) { return ChooseBeacon(Session, Reads, A, MoveScouts, EDrawStop::Orders); }
-            return bOrders ? DeclinePair(Session, Reads, A, B, Case, OwnerHeader, OwnerHand) :
+            return bOrders ? DeclinePair(Session, Reads, A, B, Case, OwnerHand) :
                 ChooseGuards(Session, Reads, A, B);
         };
         if (Follow == EDrawStop::Orders)
         {
-            if (!CheckUnproven(After, Header, Hand, OrdersDecline)) { return false; }
             const auto SingleSource = Hand.Replace(*(TEXT("view-result-") + FString::ChrN(64, TEXT('d'))),
                 *(TEXT("view-result-") + FString::ChrN(64, TEXT('f'))));
             if (!TestTrue(TEXT("A single draw source can reopen directly"), SingleSource != Hand && Opens(After, SingleSource, true)) ||
@@ -5130,396 +4795,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 { return false; }
             }
         }
-        // Keep this group out of the large deployment test body so
-        // MSVC can optimize both parts independently.
-        const auto CheckWhenDrawnHands = [&]()
+        const auto CheckIssuedAnswers = [&]()
         {
-            // Reuse immutable opening projections. Every action sequence
-            // has its own session, attempts, receipts and viewer checkpoints.
-            struct FPairViews
-            {
-                FSetupSnapshot Actor;
-                FSetupSnapshot Start;
-                FString ActorHand;
-                FString WaitingHand;
-            };
-            const auto PairViews = [&](FHand496 Pair, EDrawStop Offer, bool bStartB, bool bDeepOnly = false)
-            {
-                auto Active = After;
-                Active.Pair = Pair;
-                Active.Follow = Offer;
-                if (bDeepOnly)
-                {
-                    Active.Step = Step::DeepOnly;
-                    Active.Board = FPlacedAlpha496{{MoveVehicle, MoveScouts}};
-                }
-                auto Start = Active;
-                if (bStartB)
-                {
-                    // Establish B's own waiting checkpoint before A's private choice.
-                    Start.bB = true;
-                    Start.Revision = 59;
-                }
-                return FPairViews{Active, Start, CardsView(Active), bStartB ? CardsView(Start) : FString()};
-            };
-            const auto PlayPair = [&](const FPairViews& Views, EDrawStop Next, FCard496 NewCard = {},
-                bool bRecover = false, EDrawStop Then = EDrawStop::Orders, bool bKeepFirst = false,
-                FCard496 NextDraw = {}, bool bCleanseBeforeRedraw = false,
-                FCard496 FirstDraw = {}, bool bSkipHandoff = false, bool bOfferOnReplacement = false)
-            {
-                auto Active = Views.Actor;
-                const auto Pair = Active.Pair;
-                const auto& Start = Views.Start;
-                const bool bCanShuffle = Pair.bOffersShuffle || bKeepFirst;
-                TArray<FOpenRequestAttempt> PairAttempts;
-                auto PairClient = MakeShared<FLiveCoreSession>(Launch);
-                Access::HoldRequests(PairClient.Get(), PairAttempts);
-                PairClient->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
-                const auto& PairState = PairClient->GetState();
-                if (!Access::Respond(PairClient.Get(), 200, Delivery(Control, Start)) ||
-                    !Access::Respond(PairClient.Get(), 200, Start.bB ? Views.WaitingHand : Views.ActorHand) || PairAttempts.Num() != 2 ||
-                    !PairState.Error.IsEmpty() || !AtPlaced(PairState, Start)) { return false; }
-                if (Start.bB)
-                {
-                    const bool bShuffleSecond = Pair.bSecondPending != bKeepFirst;
-                    const auto& Shuffled = bShuffleSecond ? Pair.Second : Pair.First;
-                    if (NewCard.Id && bCanShuffle && FCString::Strcmp(Shuffled.Id, NewCard.Id) == 0)
-                    {
-                        // A fresh projection hash and cursor alone cannot prove
-                        // why an unchanged title acquired a new draw source.
-                        auto Unproven = Start;
-                        ++Unproven.CardActions;
-                        if (FirstDraw.Id)
-                        {
-                            Unproven.bBothRedrawn = Unproven.bSecondRedraw = true;
-                            Unproven.Pair = {NewCard, FirstDraw};
-                            Unproven.Pair.First.bReplacement = true;
-                        }
-                        else { (bShuffleSecond ? Unproven.Pair.Second : Unproven.Pair.First).bReplacement = true; }
-                        PairClient->Refresh();
-                        if (!TestTrue(TEXT("B cannot verify the split at the same revision before A confirms it"),
-                            Access::Respond(PairClient.Get(), 200, Delivery(Control, Unproven)) &&
-                            (!PairState.bBusy || Access::Respond(PairClient.Get(), 200, CardsView(Unproven))) &&
-                            !PairState.Error.IsEmpty() && CardsCleared(PairState) && PairClient->CanRefresh())) { return false; }
-                        PairClient->Refresh();
-                        if (!TestTrue(TEXT("the rejected split cannot retire B's original checkpoint"),
-                            Access::Respond(PairClient.Get(), 200, Delivery(Control, Start)) &&
-                            Access::Respond(PairClient.Get(), 200, Views.WaitingHand) &&
-                            PairState.Error.IsEmpty() && AtPlaced(PairState, Start))) { return false; }
-                    }
-                    if (!PairClient->BeginPlayerHandoff() || !DisplayClearedForHandoff(PairState)) { return false; }
-                    PairClient->ContinuePlayerHandoff();
-                    if (!Access::Respond(PairClient.Get(), 200, Delivery(Control, Active)) ||
-                        !Access::Respond(PairClient.Get(), 200, Views.ActorHand) ||
-                        !PairState.Error.IsEmpty() || !AtPlaced(PairState, Active)) { return false; }
-                }
-                if (bKeepFirst && !AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, EDrawStop::When)) { return false; }
-                const auto OriginalOffer = PairState.OpeningButtonOffer();
-                if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Next, bRecover && !bOfferOnReplacement,
-                    NewCard, bCleanseBeforeRedraw, FirstDraw, bSkipHandoff, 0, bOfferOnReplacement))
-                { return false; }
-                // The next draw can be automatic after Keep or a second voluntary Shuffle.
-                while (IsWhenDrawn(Next))
-                {
-                    if (Active.bSecondRedraw && FCString::Strcmp(Active.Pair.Pending().Id, Pair.Pending().Id) == 0)
-                    {
-                        const auto ReadsBefore = PairAttempts.Num();
-                        PairClient->SubmitOption(FString(TEXT("keep:")) + Active.Pair.Pending().Id, OriginalOffer);
-                        if (!TestTrue(TEXT("the initial button cannot keep the returned card"),
-                            PairAttempts.Num() == ReadsBefore && AtPlaced(PairState, Active))) { return false; }
-                    }
-                    // Without the first handoff, A's first Shuffle is still counted during recovery.
-                    const bool bRecoverSecond = bRecover && bOfferOnReplacement && NextDraw.Id;
-                    if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Then, bRecoverSecond, NextDraw,
-                        false, {}, false, bSkipHandoff ? 1 : 0)) { return false; }
-                    bSkipHandoff = false;
-                    NextDraw = {};
-                    Next = Then;
-                    Then = EDrawStop::Orders;
-                }
-                if (Next == EDrawStop::Beacon)
-                { return ChooseBeacon(PairClient.Get(), PairAttempts, Active, Then == EDrawStop::Guard ? MoveVehicle : MoveDeep, Then); }
-                auto B = Active;
-                B.bB = true;
-                B.Revision = 59 + 3 * Active.CardActions;
-                if (Next == EDrawStop::Target)
-                {
-                    if (!PairClient->BeginPlayerHandoff() || !DisplayClearedForHandoff(PairState)) { return false; }
-                    PairClient->ContinuePlayerHandoff();
-                    return Access::Respond(PairClient.Get(), 200, Delivery(Control, B)) &&
-                        Access::Respond(PairClient.Get(), 200, CardsView(B)) &&
-                        ChooseTarget(PairClient.Get(), PairAttempts, Active, B, Then == EDrawStop::Guard ? 1 : 0, Then);
-                }
-                if (Next == EDrawStop::Guard && Pair.bOffersShuffle &&
-                    FCString::Strcmp(Pair.Companion().Id, TEXT("burden-of-trust")) == 0)
-                {
-                    B.Revision = 59;
-                    return ChooseGuards(PairClient.Get(), PairAttempts, Active, B);
-                }
-                return !bRecover || DeclinePair(PairClient.Get(), PairAttempts, Active, B,
-                    bCanShuffle ? TEXT("After voluntary shuffle / ") : TEXT("After mandatory redraw / "),
-                    Delivery(Control, Active), CardsView(Active));
-            };
-            const auto CheckPair = [&](FHand496 Pair, EDrawStop Offer, EDrawStop Next, FCard496 NewCard = {},
-                bool bRecover = false, EDrawStop Then = EDrawStop::Orders, bool bKeepFirst = false)
-            {
-                const bool bStartB = NewCard.Id || bKeepFirst || (Pair.bOffersShuffle && IsWhenDrawn(Next));
-                return PlayPair(PairViews(Pair, Offer, bStartB, Next == EDrawStop::Beacon && Then == EDrawStop::Guard),
-                    Next, NewCard, bRecover, Then, bKeepFirst);
-            };
-            constexpr FCard496 Cleanse{TEXT("cleanse"), TEXT("Cleanse")};
-            constexpr FCard496 Plunder{TEXT("plunder"), TEXT("Plunder")};
-            FHand496 Redraw{Cleanse, Plunder, true};
-            Redraw.First.bResolved = true;
-            Redraw.Second.bReplacement = true;
-            constexpr FCard496 Stronghold{TEXT("defend-stronghold"), TEXT("Defend Stronghold")};
-            constexpr FCard496 Grievous{TEXT("a-grievous-blow"), TEXT("A Grievous Blow")};
-            constexpr FCard496 Lines{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")};
-            constexpr FCard496 Forward{TEXT("forward-position"), TEXT("Forward Position")};
-            constexpr FCard496 BringDown{TEXT("bring-it-down"), TEXT("Bring It Down")};
-            constexpr FCard496 Target{TEXT("a-tempting-target"), TEXT("A Tempting Target")};
-            constexpr FCard496 Beacon{TEXT("beacon"), TEXT("Beacon")};
-            constexpr FCard496 Burden{TEXT("burden-of-trust"), TEXT("Burden of Trust")};
-            auto InvalidPair = After;
-            InvalidPair.Pair = {Lines, Stronghold, true};
-            if (!TestTrue(TEXT("A cannot be offered a choice on Stronghold"), Opens(InvalidPair, CardsView(InvalidPair), false)))
-            { return false; }
-            InvalidPair.Pair.bSecondPending = false;
-            InvalidPair.Pair.Second.bReplacement = true;
-            if (!TestTrue(TEXT("a fresh split cannot leave Stronghold waiting behind Lines"), Opens(InvalidPair, CardsView(InvalidPair), false)))
-            { return false; }
-            const auto Strong = PairViews({Lines, Stronghold, false, true}, EDrawStop::When, true);
-            const auto Both = PairViews({Cleanse, Plunder, false, true}, EDrawStop::When, true);
-            if (!TestTrue(TEXT("Cleanse then Plunder offer separate Keeps and Shuffles"),
-                    PlayPair(Both, EDrawStop::When)) ||
-                !TestTrue(TEXT("Lost Cleanse Shuffle reply still resolves lone Plunder before both declines"),
-                    PlayPair(Both, EDrawStop::Orders, After.Hand().Second, true)) ||
-                !TestTrue(TEXT("Lone Plunder waits until A keeps the newly drawn Behind Enemy Lines"),
-                    PlayPair(Both, EDrawStop::When, Lines)) ||
-                !TestTrue(TEXT("A returned Cleanse starts two new Keep-only requests"),
-                    PlayPair(Both, EDrawStop::When, Cleanse, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("Shuffle Plunder after Keep preserves Cleanse before the newly drawn A Grievous Blow"),
-                    PlayPair(Both, EDrawStop::Discard, Grievous, false, EDrawStop::Orders, true)) ||
-                !TestTrue(TEXT("A returned Plunder leaves Cleanse kept and requires just one new Keep"),
-                    PlayPair(Both, EDrawStop::When, Plunder, false, EDrawStop::Orders, true)) ||
-                !TestTrue(TEXT("Plunder alone after automatic redraw"), CheckPair(Redraw, EDrawStop::When, EDrawStop::Orders)) ||
-                !TestTrue(TEXT("Forward Position can be kept before the private Beacon choice"),
-                    CheckPair({Beacon, Forward, true, true}, EDrawStop::When, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Bring It Down can be kept before the private guard choice"),
-                    CheckPair({BringDown, {TEXT("burden-of-trust"), TEXT("Burden of Trust")}}, EDrawStop::Discard, EDrawStop::Guard)) ||
-                !TestTrue(TEXT("Mandatory redraw can open New Orders after a lost Keep reply"),
-                    PlayPair(Strong, EDrawStop::Orders, After.Hand().Second, true)) ||
-                !TestTrue(TEXT("A second issued Keep can sort before the retained card"),
-                    CheckPair({BringDown, Stronghold}, EDrawStop::Discard, EDrawStop::Discard, Grievous)) ||
-                !TestTrue(TEXT("A second issued Keep can sort after the retained card"),
-                    CheckPair({Grievous, Stronghold}, EDrawStop::Discard, EDrawStop::When, Lines)) ||
-                !TestTrue(TEXT("Forward Position can replace Stronghold and needs its own Keep"),
-                    PlayPair(Strong, EDrawStop::When, Forward)) ||
-                !TestTrue(TEXT("A mandatory redraw can give B the public objective choice"),
-                    CheckPair({BringDown, Stronghold}, EDrawStop::Discard, EDrawStop::Target,
-                        {TEXT("a-tempting-target"), TEXT("A Tempting Target")})) ||
-                !TestTrue(TEXT("The replacement Beacon carrier remains private"),
-                    CheckPair({Grievous, Stronghold}, EDrawStop::Discard, EDrawStop::Beacon, {TEXT("beacon"), TEXT("Beacon")})) ||
-                !TestTrue(TEXT("The first Guard offer after a redraw remains private"),
-                    PlayPair(Strong, EDrawStop::Guard, Burden))) { return false; }
-            for (auto Automatic : {Cleanse, Plunder})
-            {
-                Automatic.bResolved = true;
-                if (!TestTrue(FString(Automatic.Title) + TEXT(" alone auto-resolves on replacement"),
-                    CheckPair({Grievous, Stronghold}, EDrawStop::Discard, EDrawStop::Orders, Automatic))) { return false; }
-            }
-            constexpr FCard496 Centre{TEXT("centre-ground"), TEXT("Centre Ground")};
-            const auto DrawBoth = [&](FCard496 First, FCard496 Second, EDrawStop Next,
-                EDrawStop Then = EDrawStop::Orders, bool bRecover = false)
-            { return PlayPair(Strong, Next, Second, bRecover, Then, false, {}, false, First); };
-            if (!TestTrue(TEXT("Recover Lines Shuffle, replace Stronghold, keep returned Lines and decline both offers"),
-                    DrawBoth(Centre, Lines, EDrawStop::When, EDrawStop::Orders, true)) ||
-                !TestTrue(TEXT("Two passive replacements advance directly to New Orders for A and B"),
-                    DrawBoth(Centre, After.Hand().Second, EDrawStop::Orders)) ||
-                !TestTrue(TEXT("Plunder then Cleanse after shuffling Lines needs two fresh Keeps in mission order"),
-                    DrawBoth(Plunder, Cleanse, EDrawStop::When, EDrawStop::When)) ||
-                !TestTrue(TEXT("Cleanse resolved before Stronghold drew Plunder needs only the Plunder Keep"),
-                    DrawBoth({Cleanse.Id, Cleanse.Title, true}, Plunder, EDrawStop::When)) ||
-                !TestTrue(TEXT("After shuffling Lines, keep Bring It Down before Core returns Lines for its own Keep"),
-                    PlayPair(Strong, EDrawStop::Discard, {}, false, EDrawStop::When, false, Lines, false, BringDown)) ||
-                !TestTrue(TEXT("B misses the intermediate hand while A keeps A Grievous Blow and Stronghold draws Lines"),
-                    PlayPair(Strong, EDrawStop::Discard, {}, false, EDrawStop::When, false, Lines, false, Grievous, true)))
-            { return false; }
-            const auto LinesForward = PairViews({Lines, Forward, false, true}, EDrawStop::When, true);
-            if (!TestTrue(TEXT("Shuffling Lines into Centre Ground leaves Forward Position waiting for Keep"),
-                    PlayPair(LinesForward, EDrawStop::When, Centre)) ||
-                !TestTrue(TEXT("Keeping Lines enables both choices on Forward Position before the second Keep"),
-                    PlayPair(LinesForward, EDrawStop::When)) ||
-                !TestTrue(TEXT("A Grievous Blow needs a Keep before the retained Forward Position"),
-                    PlayPair(LinesForward, EDrawStop::Discard, Grievous, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("A returned Behind Enemy Lines requires two fresh Keep-only choices"),
-                    PlayPair(LinesForward, EDrawStop::When, Lines, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("Forward Position precedes B's new Target choice"),
-                    PlayPair(LinesForward, EDrawStop::When, Target, false, EDrawStop::Target)) ||
-                !TestTrue(TEXT("Forward Position precedes A's new Beacon choice"),
-                    PlayPair(LinesForward, EDrawStop::When, Beacon, false, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Forward Position precedes the first new Guard choice"),
-                    PlayPair(LinesForward, EDrawStop::When, Burden, false, EDrawStop::Guard)) ||
-                !TestTrue(TEXT("Shuffling Forward Position preserves kept Lines after the new A Grievous Blow"),
-                    PlayPair(LinesForward, EDrawStop::Discard, Grievous, false, EDrawStop::Orders, true)) ||
-                !TestTrue(TEXT("Recover a lost Forward Position Shuffle reply with kept Lines and No Prisoners"),
-                    PlayPair(LinesForward, EDrawStop::Orders, After.Hand().Second, true, EDrawStop::Orders, true)) ||
-                !TestTrue(TEXT("A returned Forward Position leaves Lines kept and requires only one Keep"),
-                    PlayPair(LinesForward, EDrawStop::When, Forward, false, EDrawStop::Orders, true)))
-            { return false; }
-            InvalidPair.Pair = {Lines, Forward, true, true};
-            if (!TestTrue(TEXT("Forward Position cannot be offered before Lines is kept"),
-                Opens(InvalidPair, CardsView(InvalidPair), false))) { return false; }
-            // A discard-type request offers only Keep. Follow the original
-            // hand from B's masked checkpoint through A's second decision.
-            const auto CheckHeld = [&](FCard496 Held, FCard496 Offered, EDrawStop Next,
-                FCard496 NewCard = {}, bool bRecover = false)
-            {
-                return CheckPair({Held, Offered}, EDrawStop::Discard, Next, NewCard, bRecover, EDrawStop::Orders, true);
-            };
-            if (!TestTrue(TEXT("After keeping A Grievous Blow, a returned Behind Enemy Lines requires a fresh Keep"),
-                    CheckHeld(Grievous, Lines, EDrawStop::When, Lines)) ||
-                !TestTrue(TEXT("A Grievous Blow stays kept through a lost Forward Position Shuffle reply and both declines"),
-                    CheckHeld(Grievous, Forward, EDrawStop::Orders, Centre, true)) ||
-                !TestTrue(TEXT("Shuffling Forward Position puts A Grievous Blow before the kept Bring It Down"),
-                    CheckHeld(BringDown, Forward, EDrawStop::Discard, Grievous)) ||
-                !TestTrue(TEXT("Keeping Bring It Down and then Forward Position preserves the original hand"),
-                    CheckHeld(BringDown, Forward, EDrawStop::Orders))) { return false; }
-            InvalidPair.Pair = {Grievous, Lines, true, true};
-            if (!TestTrue(TEXT("Behind Enemy Lines cannot bypass an unresolved A Grievous Blow"),
-                Opens(InvalidPair, CardsView(InvalidPair), false))) { return false; }
-            // Bring It Down remains pending whichever action A takes on Lines.
-            const auto Pending = PairViews({Lines, BringDown, false, true}, EDrawStop::When, true);
-            if (!TestTrue(TEXT("Keep Lines and then Bring It Down on the original draw"),
-                    PlayPair(Pending, EDrawStop::Discard)) ||
-                !TestTrue(TEXT("Recover a lost Lines shuffle, keep Bring It Down beside Centre Ground and decline both offers"),
-                    PlayPair(Pending, EDrawStop::Discard, Centre, true)) ||
-                !TestTrue(TEXT("Bring It Down precedes the automatic resolution of Cleanse"),
-                    PlayPair(Pending, EDrawStop::Discard, Cleanse)) ||
-                !TestTrue(TEXT("A Grievous Blow requires a separate Keep before Bring It Down"),
-                    PlayPair(Pending, EDrawStop::Discard, Grievous, false, EDrawStop::Discard)) ||
-                !TestTrue(TEXT("Keep Bring It Down before Core redraws Stronghold and returns Lines for a new Keep"),
-                    PlayPair(Pending, EDrawStop::Discard, Stronghold, false, EDrawStop::When, false, Lines))) { return false; }
-            InvalidPair.Pair = {Lines, BringDown, true};
-            InvalidPair.Follow = EDrawStop::Discard;
-            if (!TestTrue(TEXT("Bring It Down cannot bypass the original Lines request"),
-                Opens(InvalidPair, CardsView(InvalidPair), false))) { return false; }
-            // Only Cleanse sorts before Forward Position. On the other
-            // three shared draws the singleton has no mark yet.
-            constexpr FCard496 ResolvedCleanse{Cleanse.Id, Cleanse.Title, true};
-            const auto LinesCleanse = PairViews({Lines, Cleanse, false, true}, EDrawStop::When, true);
-            const auto ForwardCleanse = PairViews({ResolvedCleanse, Forward, true, true}, EDrawStop::When, true);
-            const auto LinesPlunder = PairViews({Lines, Plunder, false, true}, EDrawStop::When, true);
-            const auto ForwardPlunder = PairViews({Forward, Plunder, false, true}, EDrawStop::When, true);
-            for (const auto* Views : {&LinesCleanse, &ForwardCleanse, &LinesPlunder, &ForwardPlunder})
-            {
-                const auto& Pair = Views->Actor.Pair;
-                const auto PairLabel = FString(Pair.Pending().Title) + TEXT(" with ") + Pair.Companion().Title;
-                auto Wrong = Views->Actor;
-                auto& Companion = Pair.bSecondPending ? Wrong.Pair.First : Wrong.Pair.Second;
-                Companion.bResolved = !Companion.bResolved;
-                if (!TestTrue(PairLabel + TEXT(" requires the correct initial mark"), Opens(Wrong, CardsView(Wrong), false)) ||
-                    !TestTrue(PairLabel + TEXT(" allows Keep through New Orders"), PlayPair(*Views, EDrawStop::Orders))) { return false; }
-            }
-            InvalidPair = LinesPlunder.Actor;
-            InvalidPair.Pair.bSecondPending = true;
-            if (!TestTrue(TEXT("A singleton Plunder cannot take the Lines request"),
-                Opens(InvalidPair, CardsView(InvalidPair), false))) { return false; }
-            // Stronghold is replaced during the same command. It can move
-            // Cleanse ahead of the new mission without another button.
-            const auto AfterStronghold = [&](EDrawStop Next, FCard496 Card)
-            { return PlayPair(LinesCleanse, Next, Card, false, EDrawStop::Orders, false, {}, true); };
-            if (!TestTrue(TEXT("A new A Grievous Blow delays Cleanse until Keep"),
-                    PlayPair(LinesCleanse, EDrawStop::Discard, Grievous)) ||
-                !TestTrue(TEXT("Bring It Down can follow an automatic Cleanse after Stronghold"),
-                    AfterStronghold(EDrawStop::Discard, BringDown)) ||
-                !TestTrue(TEXT("A returned Lines needs a new Keep after automatic Cleanse"),
-                    AfterStronghold(EDrawStop::When, Lines)) ||
-                !TestTrue(TEXT("Cleanse resolves before a new Forward Position"),
-                    PlayPair(LinesCleanse, EDrawStop::When, Forward)) ||
-                !TestTrue(TEXT("A new Plunder requires Cleanse then Plunder"),
-                    PlayPair(LinesCleanse, EDrawStop::When, Plunder, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("A new Plunder after Stronghold requires only Plunder"),
-                    AfterStronghold(EDrawStop::When, Plunder)) ||
-                !TestTrue(TEXT("Shuffling Forward Position preserves Cleanse ahead of a new A Grievous Blow"),
-                    PlayPair(ForwardCleanse, EDrawStop::Discard, Grievous)) ||
-                !TestTrue(TEXT("A new Plunder after Forward Position preserves the earlier Cleanse mark"),
-                    PlayPair(ForwardCleanse, EDrawStop::When, Plunder)) ||
-                !TestTrue(TEXT("Shuffling Lines beside Plunder into Cleanse requires both Keeps"),
-                    PlayPair(LinesPlunder, EDrawStop::When, Cleanse, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("Shuffling Forward Position beside Plunder into Cleanse requires both Keeps"),
-                    PlayPair(ForwardPlunder, EDrawStop::When, Cleanse, false, EDrawStop::When)) ||
-                !TestTrue(TEXT("Plunder waits for a fresh Keep on a returned Forward Position"),
-                    PlayPair(ForwardPlunder, EDrawStop::When, Forward)) ||
-                !TestTrue(TEXT("Recover the Lines Shuffle, verify automatic Plunder and decline both free offers"),
-                    PlayPair(LinesPlunder, EDrawStop::Orders, Centre, true))) { return false; }
-            // Exercise both issued shuffle cards with each pending companion.
-            // Follow fresh Keep requests before resolving the remaining choices.
-            if (!TestTrue(TEXT("Behind Enemy Lines leaves Target pending before the new Beacon"),
-                    CheckPair({Target, Lines, true, true}, EDrawStop::When, EDrawStop::Target, Beacon, false, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Forward Position leaves Target pending until the new Behind Enemy Lines is kept"),
-                    CheckPair({Target, Forward, true, true}, EDrawStop::When, EDrawStop::When, Lines, false, EDrawStop::Target)) ||
-                !TestTrue(TEXT("Behind Enemy Lines leaves Beacon pending before all six new Guard requests"),
-                    CheckPair({Beacon, Lines, true, true}, EDrawStop::When, EDrawStop::Beacon, Burden, false, EDrawStop::Guard)) ||
-                !TestTrue(TEXT("Forward Position leaves Beacon pending after a private Keep on A Grievous Blow"),
-                    CheckPair({Beacon, Forward, true, true}, EDrawStop::When, EDrawStop::Discard, Grievous, false, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Behind Enemy Lines leaves all six Guards pending until B chooses the new Target"),
-                    CheckPair({Lines, Burden, false, true}, EDrawStop::When, EDrawStop::Target, Target, false, EDrawStop::Guard)) ||
-                !TestTrue(TEXT("Forward Position leaves all six Guards pending beside Centre Ground"),
-                    CheckPair({Burden, Forward, true, true}, EDrawStop::When, EDrawStop::Guard, Centre))) { return false; }
-            // Share each passive opening across independent action sequences.
-            const auto Passive = [&](FHand496 Pair) { return PairViews(Pair, EDrawStop::When, true); };
-            const auto LinesPrisoners = Passive(After.Hand());
-            const auto ForwardOutflank = Passive({Forward, {TEXT("outflank"), TEXT("Outflank")}, false, true});
-            const auto CentreForward = Passive({Centre, Forward, true, true});
-            const auto LinesMight = Passive({Lines, {TEXT("display-of-might"), TEXT("Display of Might")}, false, true});
-            const auto AssassinationLines = Passive({{TEXT("assassination"), TEXT("Assassination")}, Lines, true, true});
-            const auto LinesEngage = Passive({Lines, {TEXT("engage-on-all-fronts"), TEXT("Engage on All Fronts")}, false, true});
-            const auto ForwardForce = Passive({Forward, {TEXT("overwhelming-force"), TEXT("Overwhelming Force")}, false, true});
-            const auto ForwardSecure = Passive({Forward, {TEXT("secure-no-mans-land"), TEXT("Secure No Man's Land")}, false, true});
-            if (!TestTrue(TEXT("Recover a lost Shuffle reply for Behind Enemy Lines and verify both free declines"),
-                    PlayPair(LinesPrisoners, EDrawStop::Orders, Centre, true)) ||
-                !TestTrue(TEXT("Forward Position can return after an intervening automatic Stronghold redraw"),
-                    PlayPair(ForwardOutflank, EDrawStop::When, Forward)) ||
-                !TestTrue(TEXT("Shuffle can open a Keep-only discard prompt"),
-                    PlayPair(LinesMight, EDrawStop::Discard, Grievous)) ||
-                !TestTrue(TEXT("Shuffle can give B the objective choice"),
-                    PlayPair(AssassinationLines, EDrawStop::Target, Target)) ||
-                !TestTrue(TEXT("The replacement Beacon and its carrier stay bound through both declines"),
-                    PlayPair(LinesEngage, EDrawStop::Beacon, Beacon)) ||
-                !TestTrue(TEXT("Shuffle can open the first private guard choice"),
-                    PlayPair(ForwardForce, EDrawStop::Guard, Burden)) ||
-                !TestTrue(TEXT("A lone Plunder automatically resolves after Shuffle"),
-                    PlayPair(ForwardSecure, EDrawStop::Orders, {Plunder.Id, Plunder.Title, true}))) { return false; }
-            const auto SecondOffer = [&](const FPairViews& Views, FCard496 SwappedMission, FCard496 Last = {},
-                EDrawStop Then = EDrawStop::Orders, bool bRecover = false, bool bMissFirst = false)
-            {
-                return PlayPair(Views, EDrawStop::When, SwappedMission, bRecover, Then, false, Last, false, {}, bMissFirst, true);
-            };
-            if (!TestTrue(TEXT("Beside No Prisoners, recover the second Shuffle, keep returned Lines and decline both offers"),
-                    SecondOffer(LinesPrisoners, Forward, Lines, EDrawStop::When, true)) ||
-                !TestTrue(TEXT("Beside Outflank, B misses Lines before Forward Position returns for Keep only"),
-                    SecondOffer(ForwardOutflank, Lines, Forward, EDrawStop::When, false, true)) ||
-                !TestTrue(TEXT("Keep new Lines beside Centre Ground with both options available"),
-                    SecondOffer(CentreForward, Lines)) ||
-                !TestTrue(TEXT("Keep new Forward Position beside Assassination with both options available"),
-                    SecondOffer(AssassinationLines, Forward)) ||
-                !TestTrue(TEXT("Two Shuffles beside Display of Might can lead directly to New Orders"),
-                    SecondOffer(LinesMight, Forward, Centre)) ||
-                !TestTrue(TEXT("A Grievous Blow needs Keep after two Shuffles beside Engage on All Fronts"),
-                    SecondOffer(LinesEngage, Forward, Grievous, EDrawStop::Discard)) ||
-                !TestTrue(TEXT("Keep new Lines beside Overwhelming Force"),
-                    SecondOffer(ForwardForce, Lines)) ||
-                !TestTrue(TEXT("A lone Cleanse resolves after two Shuffles beside Secure No Man's Land"),
-                    SecondOffer(ForwardSecure, Lines, ResolvedCleanse))) { return false; }
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
-                !Reject(TEXT("both cards are public and neither has a private choice"), Peer, OtherHand,
-                    TEXT("behind-enemy-lines"), TEXT("centre-ground")) ||
-                !Reject(TEXT("a public target cannot be hidden"), Peer, OtherHand,
-                    TEXT("behind-enemy-lines"), TEXT("a-tempting-target")) ||
-                !Reject(TEXT("Beacon has no Keep or Shuffle action"), After, Hand, TEXT("behind-enemy-lines"), TEXT("beacon")) ||
-                !Reject(TEXT("Cleanse alone cannot offer Shuffle"), After, Hand, TEXT("behind-enemy-lines"), TEXT("cleanse")) ||
-                !Reject(TEXT("unknown public card"), Peer, OtherHand, TEXT("no-prisoners"), TEXT("unknown-mission")) ||
                 !Reject(TEXT("wrong source alias"), After, Hand, TEXT("view-result-"), TEXT("view-request-")) ||
                 !Reject(TEXT("changed Fixed cards"), Peer, OtherHand, TEXT("bring-it-down"), TEXT("cleanse")) ||
                 !Reject(TEXT("wrong choice payload"), After, Hand, TEXT("shuffle:behind-enemy-lines"), TEXT("shuffle:no-prisoners")) ||
@@ -5531,21 +4809,348 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     TEXT("resolve_tactical_secondary_when_drawn")) ||
                 !Reject(TEXT("B must not receive a private request alias"), Peer, OtherHand, TEXT("hidden-request"), After.Alias()))
             { return false; }
+            // Isolate each disagreement between the option rows, the legal
+            // membership list, the descriptor and the authenticated actor.
+            const auto Malformed = [&](const TCHAR* Why, auto Change)
+            {
+                TSharedPtr<FJsonObject> Root;
+                Wire::FReadError Error;
+                if (!Wire::ParseObject(Hand, Root, Error)) { return false; }
+                const auto Request = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+                const auto& Options = Request->GetArrayField(TEXT("options"));
+                Change(Request, Options);
+                const auto Body = DrawJson(Root);
+                return TestTrue(Label + TEXT(" / ") + Why, Body != Hand && Opens(After, Body, false));
+            };
+            if (!Malformed(TEXT("wrong actor"), [](const auto& Request, const auto&)
+                { Request->SetStringField(TEXT("actor_id"), TEXT("player-b")); }) ||
+                !Malformed(TEXT("missing issued option"), [](const auto& Request, const auto& Options)
+                { Request->SetArrayField(TEXT("options"), {Options[0]}); }) ||
+                !Malformed(TEXT("duplicate option ID"), [](const auto& Request, const auto& Options)
+                { Request->SetArrayField(TEXT("options"), {Options[0], Options[0]}); }) ||
+                !Malformed(TEXT("duplicate legal ID"), [](const auto& Request, const auto& Options)
+                {
+                    const auto Id = Options[0]->AsObject()->TryGetField(TEXT("option_id"));
+                    Request->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("legal_option_ids"), {Id, Id});
+                }) ||
+                !Malformed(TEXT("foreign mission in the option payload"), [](const auto&, const auto& Options)
+                {
+                    Options[1]->AsObject()->GetObjectField(TEXT("payload"))->
+                        SetStringField(TEXT("secondary_mission_id"), TEXT("no-prisoners"));
+                }) ||
+                !Malformed(TEXT("foreign candidate in the descriptor"), [](const auto& Request, const auto& Options)
+                {
+                    auto Ids = Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+                    Ids->SetArrayField(TEXT("candidate_option_ids"), {Options[0]->AsObject()->TryGetField(TEXT("option_id")),
+                        MakeShared<FJsonValueString>(TEXT("keep:no-prisoners"))});
+                })) { return false; }
+
+            // A remote B can see a new public request without ever reading A.
+            // A private change at the same visible revision still needs proof.
+            {
+                TArray<FOpenRequestAttempt> RemoteReads;
+                auto Remote = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Remote.Get(), RemoteReads);
+                Remote->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                const auto& Seen = Remote->GetState();
+                if (!TestTrue(TEXT("B opens the private wait with no owner credential in use"),
+                    Access::Respond(Remote.Get(), 200, OtherHeader) && Access::Respond(Remote.Get(), 200, OtherHand) &&
+                    AtPlaced(Seen, Peer) && !Seen.OpeningButtonOffer())) { return false; }
+                auto PublicChoice = Peer;
+                PublicChoice.Follow = EDrawStop::Target;
+                PublicChoice.Pair = PublicChoice.Hand();
+                PublicChoice.Pair.First.bReplacement = true;
+                ++PublicChoice.CardActions;
+                PublicChoice.Revision += 3;
+                const auto PublicMetadata = Delivery(Control, PublicChoice);
+                const auto PublicProjection = CardsView(PublicChoice);
+                Remote->Refresh();
+                if (!TestTrue(TEXT("B cannot pair the new request with an old hand"),
+                    Access::Respond(Remote.Get(), 200, PublicMetadata) && Access::Respond(Remote.Get(), 200, OtherHand) &&
+                    !Seen.Error.IsEmpty() && CardsCleared(Seen) && Remote->CanRefresh())) { return false; }
+                Remote->Refresh();
+                if (!TestTrue(TEXT("B verifies the new hand and objective offer on B's authenticated read alone"),
+                    Access::Respond(Remote.Get(), 200, PublicMetadata) && Access::Respond(Remote.Get(), 200, PublicProjection) &&
+                    Seen.Error.IsEmpty() && AtPlaced(Seen, PublicChoice) && Seen.OpeningButtonOffer() &&
+                    Access::UsesPlayerBCredential(Remote.Get()) &&
+                    !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+
+                // Reuse the two verified deliveries in a B-only reopen that
+                // loses each projection once. The masked header has no ID.
+                auto Retry = MakeShared<FLiveCoreSession>(Launch);
+                RemoteReads.Reset();
+                Access::HoldRequests(Retry.Get(), RemoteReads);
+                const auto& Waiting = Retry->GetState();
+                const auto Interrupt = [&](const FString& Metadata)
+                {
+                    Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                    return Access::Respond(Retry.Get(), 200, Metadata) && Waiting.bBusy &&
+                        Access::Respond(Retry.Get(), 0, {}) && !Waiting.bBusy && !Waiting.Error.IsEmpty() &&
+                        CardsCleared(Waiting);
+                };
+                if (!TestTrue(TEXT("losing masked and then public projections cannot release controls"),
+                    Interrupt(OtherHeader) && Interrupt(PublicMetadata))) { return false; }
+                Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                if (!TestTrue(TEXT("a superseded masked checkpoint stays retired"),
+                    Access::Respond(Retry.Get(), 200, OtherHeader) && !Waiting.bBusy &&
+                    !Waiting.Error.IsEmpty() && CardsCleared(Waiting))) { return false; }
+                Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                if (!TestTrue(TEXT("B can retry the issued public request after both interruptions"),
+                    Access::Respond(Retry.Get(), 200, PublicMetadata) && Access::Respond(Retry.Get(), 200, PublicProjection) &&
+                    Waiting.Error.IsEmpty() && AtPlaced(Waiting, PublicChoice) && Waiting.OpeningButtonOffer() &&
+                    Access::UsesPlayerBCredential(Retry.Get()) && RemoteReads.Num() == 7 &&
+                    !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+            }
+
+            // Each row describes an independent synthetic projection, including
+            // the successor and results. Neither card titles nor a resolution
+            // mark can establish which option was selected.
+            struct FIssuedCase
+            {
+                EDrawStop Offer;
+                FHand496 Start;
+                const TCHAR* Option;
+                FHand496 Result;
+                FCard496 Discarded = {};
+                EDrawStop Successor = EDrawStop::Orders;
+                int32 WaitingRevision = 64;
+                const TCHAR* ReturnOption = nullptr;
+            };
+            constexpr FCard496 Other{TEXT("no-prisoners"), TEXT("No Prisoners")};
+            constexpr FCard496 Original{TEXT("a-grievous-blow"), TEXT("A Grievous Blow")};
+            constexpr FCard496 Automatic{TEXT("cleanse"), TEXT("Cleanse"), true, true};
+            constexpr FIssuedCase Cases[] = {
+                {EDrawStop::Discard, {Original, Other}, TEXT("discard:a-grievous-blow"), {Automatic, Other}, Original},
+                {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
+                    {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("keep:behind-enemy-lines"),
+                    {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), true}, Automatic}},
+                // A private answer hands control to B on a public request.
+                {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
+                    {TEXT("beacon"), TEXT("Beacon")}}, TEXT("shuffle:behind-enemy-lines"),
+                    {{TEXT("a-tempting-target"), TEXT("A Tempting Target"), false, true},
+                        {TEXT("beacon"), TEXT("Beacon")}}, {}, EDrawStop::Target},
+                // One command and an automatic change. Both sources change,
+                // one title returns, and the next private offer names it.
+                {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
+                    {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("shuffle:behind-enemy-lines"),
+                    {{TEXT("forward-position"), TEXT("Forward Position"), false, true},
+                        {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true}, true}, {}, EDrawStop::When, 59},
+                // Projected private aliases move together on a changed hand.
+                // A second issued option returns B to the exact prior view.
+                {EDrawStop::When, {{TEXT("forward-position"), TEXT("Forward Position"), false, true},
+                    {TEXT("no-prisoners"), TEXT("No Prisoners"), false, true}}, TEXT("shuffle:forward-position"),
+                    {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true},
+                        {TEXT("no-prisoners"), TEXT("No Prisoners"), false, true}},
+                    {TEXT("bring-it-down"), TEXT("Bring It Down")}, EDrawStop::When, 59, TEXT("shuffle:behind-enemy-lines")},
+                {EDrawStop::When, {Other, {TEXT("test-mission"), TEXT("test-mission")}, true, true}, TEXT("keep:test-mission"),
+                    {Other, {TEXT("test-mission"), TEXT("test-mission"), true}}}
+            };
+            for (const auto& Item : Cases)
+            {
+                auto Start = After;
+                Start.Follow = Item.Offer;
+                Start.Pair = Item.Start;
+                auto StartB = Start;
+                StartB.bB = true;
+                StartB.Revision = Peer.Revision;
+                auto End = Start;
+                End.Revision += 4;
+                End.CardActions = 1;
+                End.Pair = Item.Result;
+                End.Discarded = Item.Discarded;
+                End.Follow = Item.Successor;
+                auto EndB = End;
+                EndB.bB = true;
+                EndB.Revision = Item.WaitingRevision;
+                if (Item.ReturnOption)
+                {
+                    // These are viewer-local source, source and discard-result
+                    // aliases. No Prisoners and the prior discard stay joined.
+                    Start.Discarded = StartB.Discarded = Item.Discarded;
+                    Start.References = {TEXT('b'), TEXT('d'), TEXT('d')};
+                    End.References = {TEXT('c'), TEXT('d'), TEXT('d')};
+                    StartB.References = {TEXT('4'), TEXT('5'), TEXT('5')};
+                    EndB.References = {TEXT('5'), TEXT('4'), TEXT('4')};
+                }
+                TArray<FOpenRequestAttempt> Reads;
+                auto Fresh = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Fresh.Get(), Reads);
+                if (StartB.Revision == EndB.Revision || Item.Successor == EDrawStop::Target)
+                {
+                    Fresh->OpenExistingSession(Endpoint, Control.Id, StartB.Viewer());
+                    if (!TestTrue(FString(Item.Option) + TEXT(" / establish B's pre-command masked checkpoint"),
+                        Access::Respond(Fresh.Get(), 200, Delivery(Control, StartB)) &&
+                        Access::Respond(Fresh.Get(), 200, CardsView(StartB)) && AtPlaced(Fresh->GetState(), StartB) &&
+                        Reads.Num() == 2 && Fresh->BeginPlayerHandoff() && DisplayClearedForHandoff(Fresh->GetState())))
+                    { return false; }
+                    Reads.Reset();
+                    Fresh->ContinuePlayerHandoff();
+                }
+                else { Fresh->OpenExistingSession(Endpoint, Control.Id, Start.Viewer()); }
+                if (!TestTrue(FString(Item.Option) + TEXT(" / open the exact offer without prior receipts"),
+                    Access::Respond(Fresh.Get(), 200, Delivery(Control, Start)) && Access::Respond(Fresh.Get(), 200, CardsView(Start)) &&
+                    Reads.Num() == 2 && Fresh->GetState().Error.IsEmpty() && AtPlaced(Fresh->GetState(), Start)) ||
+                    !AnswerWhenDrawn(Fresh.Get(), Reads, Start, Item.Option, End, StartB, EndB)) { return false; }
+                if (Item.ReturnOption)
+                {
+                    auto Returned = Start;
+                    Returned.CardActions = 2;
+                    Returned.Revision = End.Revision + 3;
+                    Returned.References.First = TEXT('a');
+                    // Core 49.6 session_events.py reuses the cursor for the same
+                    // visible sequence and payload. Verify B's original hash and
+                    // cursor together, then refresh, under A's new request.
+                    if (!AnswerWhenDrawn(Fresh.Get(), Reads, End, Item.ReturnOption, Returned, EndB, StartB))
+                    { return false; }
+                }
+                else if (Item.Discarded.Id && !DeclinePair(Fresh.Get(), Reads, End, EndB, TEXT("After Discard / "), CardsView(End)))
+                { return false; }
+            }
+
             return true;
         };
-        if (Follow == EDrawStop::When && !CheckWhenDrawnHands()) { return false; }
-        // A split pair of early When Drawn cards requires a Keep before Core
-        // could replace Stronghold. B never receives that private resolution.
-        if (Follow == EDrawStop::Discard)
+        const auto CheckLostAnswer = [&]()
         {
-            auto Masked = Peer;
-            Masked.Pair = Peer.Hand();
-            Masked.Pair.Second = {TEXT("bring-it-down"), TEXT("Bring It Down"), true};
-            if (!Reject(TEXT("A cannot reopen two unresolved early missions from distinct draws"), After, Hand,
-                TEXT("a-tempting-target"), TEXT("bring-it-down")) ||
-                !TestTrue(TEXT("B can reopen the split pair without seeing the resolved card"), Opens(Masked, CardsView(Masked), true)))
-            { return false; }
-        }
+            // Another session can advance before A reconciles a lost Keep,
+            // or between a valid receipt and the first full projection.
+            enum class EAdvance { BeforeReplay, AfterReplay, AfterDraw };
+            struct FReadCase
+            {
+                const TCHAR* Name;
+                EDrawStop Reply;
+                Pass CurrentStep;
+                EAdvance Advance = EAdvance::BeforeReplay;
+            };
+            constexpr FReadCase Cases[] = {
+                {TEXT("external Target"), EDrawStop::Target, Pass::Drawn},
+                {TEXT("external When Drawn"), EDrawStop::When, Pass::Drawn},
+                {TEXT("external New Orders decline"), EDrawStop::Orders, Pass::DeclinedOrders},
+                {TEXT("both external declines"), EDrawStop::Orders, Pass::TacticalMovement},
+                {TEXT("Target answered after Keep replay"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterReplay},
+                {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw}
+            };
+            for (const auto& Item : Cases)
+            {
+                const auto Scenario = Label + TEXT(" / ") + Item.Name + TEXT(" / ");
+                const bool bDraw = Item.Advance == EAdvance::AfterDraw;
+                const bool bTarget = Item.Reply == EDrawStop::Target;
+                auto Start = bDraw ? Before : After;
+                auto Journal = After;
+                Journal.Follow = Item.Reply;
+                Journal.Pair = Journal.Hand();
+                if (!bDraw)
+                {
+                    Start.Follow = EDrawStop::Discard;
+                    Start.Pair = Start.Hand();
+                    if (!bTarget) { Start.Pair.Second = Item.Reply == EDrawStop::When ? After.Hand().First : After.Hand().Second; }
+                    Journal.Pair = Start.Pair;
+                    Journal.Pair.First.bResolved = true;
+                    Journal.Pair.bSecondPending = true;
+                    ++Journal.CardActions;
+                    Journal.Revision += 3;
+                }
+                auto Current = Journal;
+                Current.Next = Item.CurrentStep;
+                Current.Follow = EDrawStop::Orders;
+                if (Item.Reply == EDrawStop::Orders) { Current.Revision += Current.DeclinedOrders() ? 1 : 2; }
+                else
+                {
+                    (Current.Pair.bSecondPending ? Current.Pair.Second : Current.Pair.First).bResolved = true;
+                    // A later answer can return the same unresolved mission
+                    // on a new record. The submitted Keep must stay bound.
+                    if (Item.Reply == EDrawStop::When) { Current.Pair.Second.bReplacement = true; }
+                    Current.TargetMarker = bTarget ? TemptingObjectives[1] : nullptr;
+                    ++Current.CardActions;
+                    Current.Revision += 4;
+                }
+
+                TArray<FOpenRequestAttempt> Reads;
+                auto Lost = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Lost.Get(), Reads);
+                Lost->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+                const auto& Recovered = Lost->GetState();
+                if (!TestTrue(Scenario + TEXT("A opens the original offer"),
+                    Access::Respond(Lost.Get(), 200, Delivery(Control, Start)) &&
+                    Access::Respond(Lost.Get(), 200, bDraw ? Setup(Control, Start) : CardsView(Start)) &&
+                    AtPlaced(Recovered, Start) && Access::UsesPlayerACredential(Lost.Get()))) { return false; }
+                Reads.Reset();
+                const FString Choice = bDraw ? FString(TEXT("draw")) : FString(TEXT("keep:")) + Start.Pair.Pending().Id;
+                const auto Issued = Recovered.OpeningButtonOffer();
+                Lost->SubmitOption(Choice, Issued);
+                const auto Sent = Access::PendingBody(Lost.Get());
+                Wire::FCommandEnvelope Envelope;
+                Wire::FReadError ParseError;
+                if (!TestTrue(Scenario + TEXT("only the original command was submitted"),
+                    Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && CardsCleared(Recovered) &&
+                    Wire::ReadCommandEnvelope(Sent, Envelope, ParseError, Wire::EWireProfile::Contract49) &&
+                    Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Envelope.CommandId, Start.Revision,
+                        Start.Alias(), Choice), ESearchCase::CaseSensitive))) { return false; }
+                const auto Receipt = Delivery(Control, Journal, EReply::Accepted, Envelope.CommandId, Start.Cursor());
+                if (!bDraw)
+                {
+                    const bool bAdvanced = Item.Advance == EAdvance::BeforeReplay;
+                    const auto Observed = Delivery(Control, bAdvanced ? Current : Journal);
+                    const auto Replay = [&]()
+                    {
+                        return Reconcile(Lost.Get(), Reads, false, Observed, true) && CardsCleared(Recovered) &&
+                            Access::UsesPlayerACredential(Lost.Get()) &&
+                            Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive);
+                    };
+                    if (!TestTrue(Scenario + TEXT("metadata permits only an identical replay"),
+                        Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && CardsCleared(Recovered) && Replay()))
+                    { return false; }
+                    const auto Reused = Receipt.Replace(Journal.Alias(), bAdvanced ? Current.Alias() : Start.Alias(),
+                        ESearchCase::CaseSensitive);
+                    if (!TestTrue(Scenario + TEXT("the journal cannot reuse another request"),
+                        Reused != Receipt && Access::Respond(Lost.Get(), 200, Reused) && Recovered.bUnknown &&
+                        CardsCleared(Recovered) && Replay())) { return false; }
+                }
+                Reads.Reset();
+                if (!TestTrue(Scenario + TEXT("the original receipt still requires the latest owner projection"),
+                    Access::Respond(Lost.Get(), 200, Receipt) && Recovered.bLastCommandAccepted && Recovered.bLastCommandCommitted &&
+                    Recovered.AcceptedActionCount == 1 && Recovered.bBusy && CardsCleared(Recovered) &&
+                    Reads.Num() == 1 && Reads[0].Path.EndsWith(TEXT("/projection")))) { return false; }
+                const auto Incomplete = [&](const TCHAR* Why, const FSetupSnapshot& Missing)
+                {
+                    if (!TestTrue(Scenario + Why, Access::Respond(Lost.Get(), 200, CardsView(Missing)) &&
+                        !Recovered.Error.IsEmpty() && Recovered.bLastCommandAccepted && CardsCleared(Recovered) &&
+                        Lost->CanRefresh())) { return false; }
+                    Lost->SubmitOption(Choice, Issued);
+                    Lost->Refresh();
+                    return Access::Respond(Lost.Get(), 200, Delivery(Control, Current)) && Recovered.bBusy && CardsCleared(Recovered);
+                };
+                if (!bDraw && bTarget)
+                {
+                    auto MissingTarget = Current;
+                    MissingTarget.Pair.Second.bResolved = false;
+                    MissingTarget.TargetMarker = nullptr;
+                    if (!Incomplete(TEXT("A must receive the selected marker after Target"), MissingTarget)) { return false; }
+                }
+                if (!bDraw)
+                {
+                    if (Item.Reply == EDrawStop::When)
+                    {
+                        auto ChangedKeep = Current;
+                        ChangedKeep.References.First = TEXT('b');
+                        if (!TestTrue(Scenario + TEXT("only the kept source is altered"),
+                            !CardsView(ChangedKeep).Equals(CardsView(Current), ESearchCase::CaseSensitive)) ||
+                            !Incomplete(TEXT("an intervening answer cannot change the kept source"), ChangedKeep)) { return false; }
+                    }
+                    auto MissingKeep = Current;
+                    MissingKeep.Pair.First.bResolved = false;
+                    if (!Incomplete(TEXT("a later decision cannot replace proof of Keep"), MissingKeep)) { return false; }
+                }
+                if (!TestTrue(Scenario + TEXT("the owner sees the verified later view with one accepted command"),
+                    Access::Respond(Lost.Get(), 200, CardsView(Current)) && Recovered.Error.IsEmpty() &&
+                    Recovered.AcceptedActionCount == 1 && AtPlaced(Recovered, Current) &&
+                    !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+            }
+            return true;
+        };
+        if (Follow == EDrawStop::When && (!CheckIssuedAnswers() || !CheckLostAnswer())) { return false; }
         if ((Follow == EDrawStop::Target || Follow == EDrawStop::Guard || Follow == EDrawStop::Beacon) &&
             !TestTrue(Label + TEXT(" / incomplete candidate list or skipped Guard marker despite consistent options"),
                 Opens(After, DrawView(*this, Control, Follow, false, EDrawOwner::A, true, &After, true), false))) { return false; }
@@ -5556,9 +5161,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !Reject(TEXT("the issued Beacon label must match its unit"), After, Hand,
                     TEXT("Beacon army-alpha:strategic-reserve-unit"), TEXT("Beacon army-alpha:deep-strike-unit")) ||
                 !Reject(TEXT("the private request cannot leak to B"), Peer, OtherHand,
-                    TEXT("hidden_decision"), TEXT("select_beacon_unit")) ||
-                !Reject(TEXT("Defend Stronghold cannot skip a redraw"), After, Hand,
-                    TEXT("no-prisoners"), TEXT("defend-stronghold"))) { return false; }
+                    TEXT("hidden_decision"), TEXT("select_beacon_unit"))) { return false; }
             // This time Deep Strike is in reserve and Guard follows Beacon.
             // Preserve both the public board and the other card while changing only the candidates.
             auto GuardHand = After;
@@ -5663,10 +5266,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!InvalidBindings(*(FString(TEXT("reused, reserved or opposing unit ")) + BadUnit), Bindings[0],
                     List({Done[2], MakeShared<FJsonValueString>(BadUnit)}))) { return false; }
             }
-            auto Early = Partial;
-            Early.Follow = EDrawStop::Orders;
-            if (!TestTrue(Label + TEXT(" / partial history cannot unlock New Orders"), Opens(Early, CardsView(Early), false)))
-            { return false; }
             // Reissue a valid guard row for the last assigned unit. Everything except
             // the current candidate set still matches the original exhausted hand.
             Partial.Guards[2] = nullptr;
@@ -5681,12 +5280,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Opens(Skipped, CardsView(Skipped), true))) { return false; }
         }
         if (Follow == EDrawStop::Target &&
-            (!Reject(TEXT("the target must be on Layout 3"), Peer, OtherHand,
-                TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-02"), TEXT("tempting:unknown")) ||
-             !Reject(TEXT("A must see When Drawn before the public target"), After, Hand,
-                TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
-             !Reject(TEXT("B cannot receive a target before A's mandatory redraw"), Peer, OtherHand,
-                TEXT("no-prisoners"), TEXT("defend-stronghold")))) { return false; }
+            !Reject(TEXT("the target must be on Layout 3"), Peer, OtherHand,
+                TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-02"), TEXT("tempting:unknown")))
+        { return false; }
         if (Follow == EDrawStop::Target)
         {
             TSharedPtr<FJsonObject> Altered, Substituted;
@@ -5792,19 +5388,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Client->Refresh();
             if (!TestTrue(Label + TEXT(" / read the accepted checkpoint again"),
                 Access::Respond(Client.Get(), 200, Header) && Cleared())) { return false; }
-            // The same pair and request can legitimately follow a Keep, but
-            // an initial draw receipt cannot account for a prior Keep.
-            auto AfterRedraw = After;
-            AfterRedraw.Pair = After.Hand();
-            AfterRedraw.Pair.bOffersShuffle = false;
-            AfterRedraw.Pair.First.bReplacement = true;
-            AfterRedraw.Pair.Second = {TEXT("bring-it-down"), TEXT("Bring It Down"), true};
-            const auto LaterHand = CardsView(AfterRedraw);
-            if (!TestTrue(Label + TEXT(" / a split pair of early missions cannot confirm the initial draw"),
-                Opens(AfterRedraw, LaterHand, true) && Access::Respond(Client.Get(), 200, LaterHand) &&
-                !State.Error.IsEmpty() && State.bLastCommandAccepted && Cleared() && Client->CanRefresh())) { return false; }
-            Client->Refresh();
-            if (!Access::Respond(Client.Get(), 200, Header) || !State.bBusy || !Cleared()) { return false; }
         }
         if (!TestTrue(Label + TEXT(" / A receives only the authorized follow-up controls"),
             Access::Respond(Client.Get(), 200, Hand) && State.Error.IsEmpty() && AtPlaced(State, After) &&
@@ -5859,6 +5442,33 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         if (!TestTrue(Label + TEXT(" / neither player sent a second decision"),
             AtPlaced(State, Peer) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
         { return false; }
+        if (Follow == EDrawStop::When)
+        {
+            const auto RejectUnconfirmed = [&](const TCHAR* Why, FHand496 Pair)
+            {
+                auto Unconfirmed = Peer;
+                Unconfirmed.Pair = Pair;
+                Unconfirmed.CardActions = 1;
+                const auto Changed = CardsView(Unconfirmed);
+                Client->Refresh();
+                if (!TestTrue(Label + TEXT(" / ") + Why,
+                    !Unconfirmed.Cursor().Equals(Peer.Cursor(), ESearchCase::CaseSensitive) &&
+                    !Unconfirmed.Digest().Equals(Peer.Digest(), ESearchCase::CaseSensitive) &&
+                    Opens(Unconfirmed, Changed, true) && Access::Respond(Client.Get(), 200, Delivery(Control, Unconfirmed)) &&
+                    (!State.bBusy || Access::Respond(Client.Get(), 200, Changed)) &&
+                    !State.Error.IsEmpty() && Cleared() && Client->CanRefresh())) { return false; }
+                Client->Refresh();
+                return TestTrue(Label + TEXT(" / the refused read cannot retire B's prior checkpoint"),
+                    Access::Respond(Client.Get(), 200, OtherHeader) && Access::Respond(Client.Get(), 200, OtherHand) &&
+                    State.Error.IsEmpty() && AtPlaced(State, Peer));
+            };
+            auto Drift = Peer.Hand();
+            Drift.Second.bReplacement = true;
+            if (!RejectUnconfirmed(TEXT("a new masked hand requires the verified local owner view at B's same revision"),
+                    {{TEXT("forward-position"), TEXT("Forward Position"), false, true}, Peer.Hand().Second}) ||
+                !RejectUnconfirmed(TEXT("a fresh B checkpoint cannot change a retained source while A's hand is unchanged"), Drift))
+            { return false; }
+        }
         if (Follow == EDrawStop::Target)
         {
             if (!ChooseTarget(Client.Get(), Attempts, After, Peer, 3, EDrawStop::Orders)) { return false; }
@@ -5945,7 +5555,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::HoldRequests(Fresh.Get(), Reads);
                 Fresh->OpenExistingSession(Endpoint, Control.Id, B.Viewer());
                 if (!TestTrue(Label + TEXT(" / B reopens before ") + A.Pair.Second.Title,
-                    Access::Respond(Fresh.Get(), 200, OtherHeader) && Access::Respond(Fresh.Get(), 200, CardsView(B)) &&
+                    Access::Respond(Fresh.Get(), 200, OtherHeader) && Access::Respond(Fresh.Get(), 200, FreshTargetView(B)) &&
                     Fresh->GetState().Error.IsEmpty() && Reads.Num() == 2) ||
                     !ChooseTarget(Fresh.Get(), Reads, A, B, Next == EDrawStop::Beacon ? 0 : 1, Next)) { return false; }
             }
@@ -5976,23 +5586,69 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         if (Follow != EDrawStop::Orders)
         {
+            const auto Old = State.OpeningButtonOffer();
             Client->SubmitOption(KeepId, BeforeRefresh);
-            Client->SubmitOption(TEXT("shuffle:behind-enemy-lines"), BeforeRefresh);
+            const auto OtherId = Follow == EDrawStop::Discard ? TEXT("discard:a-grievous-blow") : TEXT("shuffle:behind-enemy-lines");
+            Client->SubmitOption(OtherId, BeforeRefresh);
             if (!TestTrue(Label + TEXT(" / retired When Drawn buttons cannot submit after refresh and handoff"),
-                AtPlaced(State, After) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation; })) ||
-                !AnswerWhenDrawn(Client.Get(), Attempts, After, Follow == EDrawStop::Discard ? EDrawStop::Target : EDrawStop::Orders,
-                    Follow == EDrawStop::When)) { return false; }
+                AtPlaced(State, After) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation; })))
+            { return false; }
             if (Follow == EDrawStop::Discard)
             {
-                auto B = After;
+                auto A = After;
+                A.Pair = A.Hand();
+                A.Pair.First.bResolved = true;
+                A.Pair.bSecondPending = true;
+                A.Follow = EDrawStop::Target;
+                A.CardActions = 1;
+                A.Revision += 3;
+                auto B = A;
                 B.bB = true;
                 B.Revision = Peer.Revision + 3;
-                const auto BHand = CardsView(B);
-                if (!TestTrue(Label + TEXT(" / B can choose Target after A keeps the redrawn card"),
-                    Opens(B, BHand, true) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) &&
-                    ReceiveHand(B, Delivery(Control, B), BHand)) ||
-                    !ChooseTarget(Client.Get(), Attempts, After, B, 2, EDrawStop::Orders)) { return false; }
+                if (!AnswerWhenDrawn(Client.Get(), Attempts, After, KeepId, A, Peer, B) ||
+                    !TestTrue(Label + TEXT(" / only B can answer the new public objective request"),
+                        Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) &&
+                        ReceiveHand(B, Delivery(Control, B), CardsView(B))) ||
+                    !ChooseTarget(Client.Get(), Attempts, A, B, 2, EDrawStop::Orders)) { return false; }
+                continue;
             }
+
+            // The two replacements deliberately share a result reference
+            // (49.6.0, Core #923). The request and checkpoint identify each
+            // fresh offer, including the returned title. Neither private
+            // decision advanced the waiting viewer's event count.
+            auto Next = After;
+            Next.Pair = {{TEXT("forward-position"), TEXT("Forward Position"), false, true}, After.Hand().Second};
+            Next.CardActions = 1;
+            Next.Revision += 4;
+            auto Waiting = Next;
+            Waiting.bB = true;
+            Waiting.Revision = Peer.Revision;
+            auto Returned = Next;
+            Returned.Pair.First = {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true};
+            Returned.CardActions = 2;
+            Returned.Revision += 5;
+            auto WaitingAgain = Returned;
+            WaitingAgain.bB = true;
+            WaitingAgain.Revision = Peer.Revision;
+            if (!AnswerWhenDrawn(Client.Get(), Attempts, After, OtherId, Next, Peer, Waiting, true) ||
+                !AnswerWhenDrawn(Client.Get(), Attempts, Next, TEXT("shuffle:forward-position"), Returned, Waiting, WaitingAgain))
+            { return false; }
+            Client->SubmitOption(KeepId, Old);
+            Client->SubmitOption(OtherId, Old);
+            if (!TestTrue(Label + TEXT(" / a returned title cannot revive its first offer"),
+                AtPlaced(State, Returned) && !Attempts.ContainsByPredicate([](const auto& Read) { return Read.bMutation; })))
+            { return false; }
+            auto Orders = Returned;
+            Orders.Pair.First.bResolved = true;
+            Orders.Follow = EDrawStop::Orders;
+            Orders.CardActions = 3;
+            Orders.Revision += 3;
+            auto OrdersB = Orders;
+            OrdersB.bB = true;
+            OrdersB.Revision = Peer.Revision + 2;
+            if (!AnswerWhenDrawn(Client.Get(), Attempts, Returned, KeepId, Orders, WaitingAgain, OrdersB) ||
+                !DeclinePair(Client.Get(), Attempts, Orders, OrdersB, Label, CardsView(Orders))) { return false; }
             continue;
         }
         // The same opening hand carries across two separate free declines.
@@ -6080,7 +5736,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (!TestTrue(FString(Start.Viewer()) + TEXT(" / begin on the split New Orders hand"),
                         Access::Respond(Observer.Get(), 200, bViewerB ? OtherHeader : Header) &&
                         Access::Respond(Observer.Get(), 200, bViewerB ? OtherHand : Hand) &&
-                        Seen.Error.IsEmpty() && AtPlaced(Seen, Start, true))) { return false; }
+                        Seen.Error.IsEmpty() && AtPlaced(Seen, Start))) { return false; }
                     Observer->Refresh();
                     if (!TestTrue(FString(Start.Viewer()) + TEXT(" / only B can catch up directly to Movement"),
                         Access::Respond(Observer.Get(), 200, bViewerB ? WaitingHeader : FinalHeader) &&
@@ -6091,8 +5747,26 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
             else
             {
+                const auto RejectSameTitle = [&](const FSetupSnapshot& Snapshot, const FString& Body)
+                {
+                    TSharedPtr<FJsonObject> Root;
+                    if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+                    const auto& Rows = Root->GetObjectField(TEXT("projection"))->
+                        GetArrayField(TEXT("public_secondary_mission_card_states"));
+                    for (const auto& Item : Rows)
+                    {
+                        const auto Row = Item->AsObject();
+                        if (!Row->GetStringField(TEXT("secondary_mission_id")).Equals(TEXT("cleanse"), ESearchCase::CaseSensitive))
+                        { continue; }
+                        Row->SetStringField(TEXT("secondary_mission_id"), TEXT("Cleanse"));
+                        return TestTrue(Case + TEXT("a matching title cannot substitute for the target ID in ") + Snapshot.Alias(),
+                            Opens(Snapshot, DrawJson(Root), false));
+                    }
+                    return false;
+                };
+                if (!RejectSameTitle(After, Hand) || !RejectSameTitle(EndA, FinalHand)) { return false; }
                 const auto OneSource = Remap(FinalHand, TEXT('d'), TEXT('f'));
-                if (!CheckUnproven(EndA, FinalHeader, FinalHand, ReplaceDecline) ||
+                if (!TestTrue(TEXT("A can reopen the issued replacement after distinct draws"), Opens(EndA, FinalHand, true)) ||
                     !TestTrue(TEXT("A can reopen a direct replacement with one draw source"),
                         OneSource != FinalHand && Opens(EndA, OneSource, true)) ||
                     !Reject(TEXT("replacement has no unknown targets"), EndA, OneSource, TEXT("replace:cleanse"), TEXT("replace:outflank")) ||
@@ -6158,26 +5832,19 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 State.Error.IsEmpty() && AtPlaced(State, EndA) && (!Prior || State.OpeningButtonOffer() != Prior))) { return false; }
             Stale = State.OpeningButtonOffer();
             if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !Cleared()) { return false; }
-            Client->ContinuePlayerHandoff();
-            if (!TestTrue(Case + TEXT("B cannot receive two new card sources after A's free decline"),
-                Access::Respond(Client.Get(), 200, WaitingHeader) &&
-                Access::Respond(Client.Get(), 200, Remap(WaitingHand, TEXT('6'), TEXT('9'))) &&
-                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
-            if (bReplace)
-            {
-                // (5,6) -> (8,6) -> (8,9) keeps one alias per hop but neither from the draw.
-                const auto Drift = Remap(Remap(WaitingHand, TEXT('7'), TEXT('8')), TEXT('6'), TEXT('9'));
-                Client->ContinuePlayerHandoff();
-                if (!TestTrue(Case + TEXT("successive remaps cannot retire both of B's original draw aliases"),
-                    Drift != WaitingHand && Access::Respond(Client.Get(), 200, WaitingHeader) &&
-                    Access::Respond(Client.Get(), 200, Drift) && !State.Error.IsEmpty() &&
-                    DisplayClearedForHandoff(State) && Cleared())) { return false; }
-            }
             if (!TestTrue(Case + TEXT("B sees neither a control nor A's receipt"),
                 ReceiveHand(EndB, WaitingHeader, WaitingHand))) { return false; }
             Client->SubmitOption(ReplaceDecline, Current);
             Client->SubmitOption(ReplaceDecline, Stale);
             Client->SubmitOption(MoveScouts);
+            // B first observed distinct aliases here. Both can be projection-local.
+            // A later public checkpoint may remap them, a repeat read cannot.
+            const auto Drift = Remap(WaitingHand, TEXT('6'), TEXT('9'));
+            Client->Refresh();
+            if (!TestTrue(Case + TEXT("B's result aliases cannot drift at one confirmed checkpoint"),
+                Drift != WaitingHand && Access::Respond(Client.Get(), 200, WaitingHeader) &&
+                Access::Respond(Client.Get(), 200, Drift) && !State.Error.IsEmpty() && Cleared() && Client->CanRefresh()))
+            { return false; }
             Client->Refresh();
             if (!TestTrue(Case + TEXT("refreshing B and handing back to A perform reads only"),
                 Cleared() && Access::Respond(Client.Get(), 200, WaitingHeader) && Access::Respond(Client.Get(), 200, WaitingHand) &&
@@ -6200,6 +5867,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     auto BeaconA = BattleA;
     BeaconA.Next = Pass::Drawn;
     BeaconA.Follow = EDrawStop::Beacon;
+    auto DiscardA = BeaconA;
+    DiscardA.Follow = EDrawStop::Discard;
     struct FRefusalCase
     {
         FSetupSnapshot Actor;
@@ -6208,6 +5877,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     const FRefusalCase Refusals[] = {
         {RedeployB, PassId}, {ReadyA, PrebattleId}, {BattleA, TEXT("draw")},
         {TargetB, TEXT("tempting:take-and-hold-vs-purge-the-foe-layout-3-central-01")},
+        {DiscardA, TEXT("discard:a-grievous-blow")},
         {BeaconA, TEXT("beacon:army-alpha:deep-strike-unit")}
     };
     for (const auto& Scenario : Refusals)
@@ -10277,15 +9947,13 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Card->SetStringField(TEXT("mode"), TEXT("tactical"));
         const auto& Row = Index == 0 ? Pair.First : Pair.Second;
         Card->SetStringField(TEXT("secondary_mission_id"), Snapshot ? Row.Id : Index == 0 ? Mission : TEXT("no-prisoners"));
-        // When both originals are gone, A keeps the first replacement's
-        // source. B's two projection-only aliases follow public card order.
         const bool bReplacement = Snapshot ? Row.bReplacement : Index == 0 && Stop == EDrawStop::Orders;
-        const TCHAR ReplacementSource = Snapshot && Snapshot->bSecondRedraw ? TEXT('c') : TEXT('d');
-        const bool bBoth = Snapshot && Snapshot->bBothRedrawn;
-        const TCHAR SourceA = bReplacement ? ReplacementSource : bBoth ? TEXT('d') : TEXT('f');
-        const TCHAR SourceB = bBoth ? (Index == 0 ? TEXT('5') : TEXT('4')) : bReplacement ? TEXT('5') : TEXT('6');
+        const bool bSeparateSource = Snapshot && Index == 1 && Pair.First.bReplacement && Row.bReplacement;
+        const TCHAR SourceA = bSeparateSource ? TEXT('c') : bReplacement ? TEXT('d') : TEXT('f');
+        const TCHAR SourceB = bSeparateSource ? TEXT('4') : bReplacement ? TEXT('5') : TEXT('6');
+        const TCHAR Explicit = Snapshot ? (Index == 0 ? Snapshot->References.First : Snapshot->References.Second) : 0;
         Card->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) +
-            FString::ChrN(64, Snapshot && bViewerB ? SourceB : SourceA));
+            FString::ChrN(64, Explicit ? Explicit : Snapshot && bViewerB ? SourceB : SourceA));
         if ((Snapshot ? Row.bResolved : bReplacement) && bViewerB == (Owner == EDrawOwner::B))
         {
             TSharedPtr<FJsonObject> Resolved;
@@ -10316,6 +9984,19 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
             Card->SetObjectField(TEXT("selection_payload"), Resolved);
         }
         Cards.Insert(MakeShared<FJsonValueObject>(Card), bTacticalA ? Index : Cards.Num());
+    }
+    if (Snapshot && Snapshot->Discarded.Id)
+    {
+        const auto Card = MakeShared<FJsonObject>(*Active);
+        Card->SetStringField(TEXT("player_id"), Player);
+        Card->SetStringField(TEXT("mode"), TEXT("tactical"));
+        Card->SetStringField(TEXT("secondary_mission_id"), Snapshot->Discarded.Id);
+        Card->SetStringField(TEXT("status"), TEXT("discarded"));
+        Card->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, bViewerB ? TEXT('6') : TEXT('f')));
+        const TCHAR Result = Snapshot->References.DiscardResult;
+        Card->SetStringField(TEXT("discarded_result_id"), TEXT("view-result-") +
+            FString::ChrN(64, Result ? Result : bViewerB ? TEXT('5') : TEXT('d')));
+        Cards.Insert(MakeShared<FJsonValueObject>(Card), 0);
     }
     View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
     Board->SetStringField(TEXT("request_id"), Alias);
@@ -10435,7 +10116,8 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         Add(TEXT("keep:") + Id, TEXT("Keep ") + Id)->SetStringField(TEXT("action"), TEXT("keep"));
         if (Stop == EDrawStop::Discard)
         { Add(TEXT("discard:") + Id, TEXT("Discard ") + Id)->SetStringField(TEXT("action"), TEXT("discard")); }
-        else { Add(TEXT("shuffle:") + Id, TEXT("Shuffle ") + Id)->SetStringField(TEXT("action"), TEXT("shuffle")); }
+        else if (!Snapshot || !Pair.bKeepOnly)
+        { Add(TEXT("shuffle:") + Id, TEXT("Shuffle ") + Id)->SetStringField(TEXT("action"), TEXT("shuffle")); }
     }
     Payload->SetArrayField(TEXT("legal_option_ids"), Ids);
     for (const auto& Option : Options)
