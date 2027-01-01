@@ -1990,7 +1990,7 @@ static bool CheckSelectionRows(FAutomationTestBase& Test, const FSetupSnapshot& 
     const auto Request = Projection->GetObjectField(TEXT("pending_decision"));
     const auto Options = Request->GetArrayField(TEXT("options"));
     const auto Payload = Request->GetObjectField(TEXT("payload"));
-    const auto Descriptor = Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto OfferConstraints = Request->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
     const auto First = Options[0]->AsObject();
     const auto Second = Options[1]->AsObject();
     const auto FirstId = First->TryGetField(TEXT("option_id"));
@@ -2007,14 +2007,14 @@ static bool CheckSelectionRows(FAutomationTestBase& Test, const FSetupSnapshot& 
     const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(Rows); };
     auto Duplicated = Payload->GetArrayField(TEXT("legal_option_ids"));
     Duplicated[0] = Duplicated[1];
-    auto Candidates = Descriptor->GetArrayField(TEXT("candidate_option_ids"));
+    auto Candidates = OfferConstraints->GetArrayField(TEXT("candidate_option_ids"));
     Candidates.Swap(0, 1);
     if (!Malformed(TEXT("wrong actor"), Request, TEXT("actor_id"),
             MakeShared<FJsonValueString>(bTarget ? TEXT("player-a") : TEXT("player-b"))) ||
         !Malformed(TEXT("missing issued option"), Request, TEXT("options"), List({Options[0]})) ||
         !Malformed(TEXT("duplicate legal ID"), Payload, TEXT("legal_option_ids"), List(Duplicated)) ||
         !Malformed(TEXT("duplicate row ID"), Second, TEXT("option_id"), FirstId) ||
-        !Malformed(TEXT("descriptor order differs from displayed options"), Descriptor, TEXT("candidate_option_ids"), List(Candidates)) ||
+        !Malformed(TEXT("descriptor order differs from displayed options"), OfferConstraints, TEXT("candidate_option_ids"), List(Candidates)) ||
         !Malformed(TEXT("label names the wrong entity"), Second, TEXT("label"), First->TryGetField(TEXT("label"))) ||
         !Malformed(TEXT("typed reference differs from the row"), Second->GetObjectField(TEXT("payload")),
             bTarget ? TEXT("objective_id") : TEXT("unit_instance_id"),
@@ -2085,20 +2085,20 @@ static bool CheckGuardResults(FAutomationTestBase& Test, FSetupSnapshot Owner, c
     if (!Wire::ParseObject(Hand, Edited, Error) || !Wire::ParseObject(CardsView(Waiting), Masked, Error)) { return false; }
     const auto FirstCard = [](const TSharedPtr<FJsonObject>& Root)
     { return Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject(); };
-    const auto Selection = FirstCard(Edited)->GetObjectField(TEXT("selection_payload"));
-    FirstCard(Masked)->SetObjectField(TEXT("selection_payload"), Selection);
+    const auto GuardPayload = FirstCard(Edited)->GetObjectField(TEXT("selection_payload"));
+    FirstCard(Masked)->SetObjectField(TEXT("selection_payload"), GuardPayload);
     if (!Test.TestTrue(TEXT("Guard / even accurate private history must be rejected for B"),
         Opens(Waiting, DrawJson(Masked), false))) { return false; }
     const auto Invalid = [&](const TCHAR* Reason, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
     {
-        const auto Original = Selection->TryGetField(Key);
-        Selection->SetField(Key, Value);
+        const auto Original = GuardPayload->TryGetField(Key);
+        GuardPayload->SetField(Key, Value);
         const auto Body = DrawJson(Edited);
-        Selection->SetField(Key, Original);
+        GuardPayload->SetField(Key, Original);
         return Test.TestTrue(FString(TEXT("Guard / ")) + Reason, Body != Hand && Opens(Owner, Body, false));
     };
-    const auto Done = Selection->GetArrayField(TEXT("resolved_guard_objective_ids"));
-    const auto Bindings = Selection->GetArrayField(TEXT("guarded_objective_unit_ids"));
+    const auto Done = GuardPayload->GetArrayField(TEXT("resolved_guard_objective_ids"));
+    const auto Bindings = GuardPayload->GetArrayField(TEXT("guarded_objective_unit_ids"));
     const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(Rows); };
     const auto InvalidBinding = [&](const TCHAR* Reason, const TSharedPtr<FJsonValue>& Row)
     { return Invalid(Reason, TEXT("guarded_objective_unit_ids"), List({Bindings[1], Row})); };
