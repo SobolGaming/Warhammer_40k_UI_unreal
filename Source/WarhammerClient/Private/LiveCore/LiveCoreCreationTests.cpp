@@ -2120,6 +2120,51 @@ static bool CheckGuardResults(FAutomationTestBase& Test, FSetupSnapshot Owner, c
     return true;
 }
 
+static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control, const FSetupSnapshot& Choosing,
+    const FString& Label, const FString& FirstBattle, const FString& BattleHeader, FOpenHand496 Opens)
+{
+    TSharedPtr<FJsonObject> DrawBody;
+    Wire::FReadError DrawError;
+    if (!Wire::ParseObject(FirstBattle, DrawBody, DrawError)) { return false; }
+    const auto DrawRequest = DrawBody->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto DrawPayload = DrawRequest->GetObjectField(TEXT("payload"));
+    const auto DrawChoice = DrawRequest->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+    DrawPayload->SetNumberField(TEXT("draw_count"), 1);
+    if (!Test.TestTrue(Label + TEXT(" / the draw option cannot quote a different count"),
+        Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+    // The draw remains actionable with a non-fixture score.
+    const auto Score = DrawBody->GetObjectField(TEXT("projection"))->
+        GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
+    TSharedPtr<FJsonObject> Award;
+    if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,"battle_round":1,
+        "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
+        "scoring_timing":"command_phase","metadata":null})"), Award, DrawError)) { return false; }
+    Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
+    Score->SetNumberField(TEXT("victory_points"), 3);
+    Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+    for (const int32 Count : {1, 3})
+    {
+        DrawPayload->SetNumberField(TEXT("draw_count"), Count);
+        DrawChoice->SetNumberField(TEXT("draw_count"), Count);
+        TArray<FOpenRequestAttempt> DrawReads;
+        auto Reader = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Reader.Get(), DrawReads);
+        Reader->OpenExistingSession(Endpoint, Control.Id, Choosing.Viewer());
+        const auto& Result = Reader->GetState();
+        const auto Expected = Count == 1 ? TEXT("Draw 1 Tactical mission") : TEXT("Draw 3 Tactical missions");
+        if (!Test.TestTrue(Label + TEXT(" / ") + Expected,
+            Access::Respond(Reader.Get(), 200, BattleHeader) && Access::Respond(Reader.Get(), 200, DrawJson(DrawBody)) &&
+            Result.Error.IsEmpty() && Result.TacticalDraw && Result.TacticalDraw->Count == Count &&
+            Result.PublicPoints && Result.PublicPoints->VictoryA + Result.PublicPoints->VictoryB == 3 &&
+            Result.HasAvailableOption(TEXT("draw")) && Result.FiniteOptionLabel(0) == Expected))
+        { return false; }
+        Reader->SubmitOption(TEXT("draw"), Result.OpeningButtonOffer());
+        if (!Test.TestTrue(Label + TEXT(" / current count and score permit one draw"),
+            Result.bBusy && DrawReads.Num() == 3 && DrawReads.Last().bMutation)) { return false; }
+    }
+    return true;
+}
+
 // Start with an authenticated two-card offer. A third target and a non-default
 // quote exercise a wider list independently of how this game's cards were dealt.
 static bool CheckIssuedPrices(FAutomationTestBase& Test, const FControl& Control,
@@ -4428,45 +4473,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         }
         else
         {
-            TSharedPtr<FJsonObject> DrawBody;
-            Wire::FReadError DrawError;
-            if (!Wire::ParseObject(FirstBattle, DrawBody, DrawError)) { return false; }
-            const auto DrawRequest = DrawBody->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-            const auto DrawPayload = DrawRequest->GetObjectField(TEXT("payload"));
-            const auto DrawChoice = DrawRequest->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
-            DrawPayload->SetNumberField(TEXT("draw_count"), 1);
-            if (!TestTrue(Label + TEXT(" / the draw option cannot quote a different count"),
-                Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
-            // The draw remains actionable with a non-fixture score.
-            const auto Score = DrawBody->GetObjectField(TEXT("projection"))->
-                GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
-            TSharedPtr<FJsonObject> Award;
-            if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,"battle_round":1,
-                "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
-                "scoring_timing":"command_phase","metadata":null})"), Award, DrawError)) { return false; }
-            Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
-            Score->SetNumberField(TEXT("victory_points"), 3);
-            Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
-            for (const int32 Count : {1, 3})
-            {
-                DrawPayload->SetNumberField(TEXT("draw_count"), Count);
-                DrawChoice->SetNumberField(TEXT("draw_count"), Count);
-                TArray<FOpenRequestAttempt> DrawReads;
-                auto Reader = MakeShared<FLiveCoreSession>(Launch);
-                Access::HoldRequests(Reader.Get(), DrawReads);
-                Reader->OpenExistingSession(Endpoint, Control.Id, Choosing.Viewer());
-                const auto& Result = Reader->GetState();
-                const auto Expected = Count == 1 ? TEXT("Draw 1 Tactical mission") : TEXT("Draw 3 Tactical missions");
-                if (!TestTrue(Label + TEXT(" / ") + Expected,
-                    Access::Respond(Reader.Get(), 200, BattleHeader) && Access::Respond(Reader.Get(), 200, DrawJson(DrawBody)) &&
-                    Result.Error.IsEmpty() && Result.TacticalDraw && Result.TacticalDraw->Count == Count &&
-                    Result.PublicPoints && Result.PublicPoints->VictoryA + Result.PublicPoints->VictoryB == 3 &&
-                    Result.HasAvailableOption(TEXT("draw")) && Result.FiniteOptionLabel(0) == Expected))
-                { return false; }
-                Reader->SubmitOption(TEXT("draw"), Result.OpeningButtonOffer());
-                if (!TestTrue(Label + TEXT(" / current count and score permit one draw"),
-                    Result.bBusy && DrawReads.Num() == 3 && DrawReads.Last().bMutation)) { return false; }
-            }
+            if (!CheckDrawAmounts(*this, Control, Choosing, Label, FirstBattle, BattleHeader, Opens)) { return false; }
             if (!RejectBattle(TEXT("the issued draw must specify a count"), TEXT("draw_count"), TEXT("missing_count")) ||
                 !RejectBattle(TEXT("Each CP needs the first command phase grant"), TEXT("command_phase_start"), TEXT("other_grant")) ||
                 !RejectBattle(TEXT("No Tactical card may have been drawn"), TEXT(R"("public_secondary_mission_card_states":[)"),
