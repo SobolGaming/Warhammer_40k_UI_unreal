@@ -1,12 +1,39 @@
 # Unreal client migration and development plan
 
-**Revision 1036, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1037, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-SELECTION — Choose issued objectives and units
+
+Build on [PR #314](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/314) at `fc18174b` on `codex/p2-selection-496`. Limit the change to the 49.6.0 objective, carrier and guard interactions and their reconciliation. The 49.4.0 default, delayed spectator restrictions and 49.5.0 gameplay paths remain supported. Paid actions and Movement controls stay separate.
+
+- [ ] Use the authenticated request for objective, unit and repeated guard choices. Bind the exact option ID, legal subset, actor, viewer, typed payload and referenced entities. Show Skip only when supplied. Remove board-derived eligibility, prescribed counts and ordering. Preserve label and identity integrity.
+- [ ] Render the returned selections and current decision. Follow actual requests, including repeated choices and an actor switch. Reject mismatched results, stale commands and unrelated mutations. Protect pending recovery and the private checkpoint at refresh, reopen and handoff. Preserve [Core #923](https://github.com/SobolGaming/Warhammer_40k_AI/issues/923) coverage.
+- [ ] Parameterize offer, selection, repeated Skip, result, viewer and recovery tests. Retain unrelated controls. Record both independent reviews, Windows builds, real version checks, observed coverage, timings and limitations. Linux remains untested.
+
+### Verification
+
+**Full slot 41 on parent fc18174bbc127229ec4e2e3dec7931a9fd12d2ec.** Run all seven gameplay tests and all three affected 49.6.0 games because command reconciliation and viewer privacy change. Follow the [selection policy](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/fc18174bbc127229ec4e2e3dec7931a9fd12d2ec/docs/plans/unreal-migration-plan.md#select-the-cases-before-testing). The next scheduled full run remains slot 45.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+Both graphical checks block merge. Codex runs them on Windows x64 with UE 5.8.3 from [current](#windows-playtest-slot). Use the [build, setup and launch guide](../development/p2-selection-496.md) for the source revision, coordinates and both commands. Save the verified path, hash, HTTP results and private captures. No human choice is required.
+
+- [ ] **P2-SELECTION496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus one per Keep, Shuffle or Discard, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers. Check owned shutdown.
+- [ ] **P2-SELECTION496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus one per Keep, Shuffle or Discard, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers and separate server health after client exit.
+
+**Decision check for both games.** Refresh A after the draw and confirm the actual public titles, board, one CP and zero VP per player. Hand off through the opaque curtain and refresh B. Record the request presented to each player. Never select a card by predicting the order. Use only the current actor’s buttons.
+
+- For When Drawn, B may see the revealed cards and a private notice. Only A can submit. Return to A. Check the named mission and displayed answers. In Managed prefer an offered Shuffle. In Attach prefer an offered Discard. If the preferred action is unavailable use another issued alternative or Keep. For further requests use Keep when available. This is a test input choice, never a client restriction. Check one HTTP 200 per answer. Refresh both views after each submission and verify the actual resulting cards, any discarded record and the new prompt. No automatic result should trigger another write. If the same title returns, check a new binding before submitting. Do not reroll for a named combination.
+- For an objective, confirm A has no controls and switch to B. Choose the first issued marker and verify its ID on both refreshed views. For a private carrier or guard, confirm B has no controls or private selections. On A choose the first offered unit when available. Prefer an issued Skip on later guard prompts. Check the actual marker, accepted result, retained choices and fresh request on each repetition. Refresh both viewers after the sequence. Never assume a marker count, order, available Skip or next actor. Check one HTTP 200 per answer.
+- On New Orders decline for free as A. Refresh both views and check B has no control over A’s replacement. Decline the replacement for free as A. Do not move. Refresh both views at Movement. Check the board, titles, score, CP, all 16 terrain outlines and the actual command count. Record any unexpected response, stop safely on an unsupported request and preserve the evidence. Close the game and verify the expected process ownership.
+
+Use deterministic coverage when the available hand does not exercise all three finite actions. A full rendered test of each card pairing is outside this checklist.
 
 ## P2-ISSUED — Render the issued When Drawn answers
 
