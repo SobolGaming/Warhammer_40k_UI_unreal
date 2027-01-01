@@ -12,7 +12,7 @@ Preserve contract, game, session, principal, actor, viewer, revision, cursor, re
 
 Group work and regressions by interaction, result, viewer and failure mode. Replace obsolete rule predictions with parameterized contract checks and representative live and graphical games. Do not add a PR or acceptance gate per card combination. Historical instructions below describe their tested builds and cannot override this policy. Preserve the original records.
 
-Active **P2-ISSUED**. Use the [finite choice guide](docs/development/p2-issued-496.md). Cover the three issued When Drawn actions, the resulting projection and handoff. No per-title gates. Continue to the next bounded milestone after verification and merge.
+Completed **[P2-ISSUED / PR #314](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/314)**. Follow the [issued answers guide](docs/development/p2-issued-496.md). Use issued finite choices and verify the result and both viewers. P2-SELECTION covers objective and unit selection and repeated Skip. [3,230 automated checks](docs/plans/evidence/2027-01-01-p2issued496-native.json), five Slate cases and [both graphical games](docs/plans/evidence/2027-01-01-p2issued496-visible.json) passed. No owner retest is required. After merge, continue to the next bounded milestone without a routine check-in unless the owner stops work or human verification is needed.
 
 ### Prior milestones and evidence
 
