@@ -873,11 +873,17 @@ bool CredentialValid(const FString& Token)
     return true;
 }
 
+struct FExactIdKey : DefaultKeyFuncs<FString>
+{
+    static bool Matches(const FString& A, const FString& B) { return Exact(A, B); }
+};
+
+template <typename TKeys = DefaultKeyFuncs<FString>>
 bool StringIds(const TSharedPtr<FJsonObject>& O, const TCHAR* Name, TArray<FString>& Out)
 {
     const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
     if (!Array(O, Name, Values)) { return false; }
-    TSet<FString> Ids;
+    TSet<FString, TKeys> Ids;
     for (const auto& Value : *Values)
     {
         FString Id;
@@ -12963,7 +12969,8 @@ static FString TacticalTitle496(const FString& Id)
 {
     if (!SafeId(Id)) { return {}; }
     const auto Title = TacticalTitle(Id);
-    return Title.IsEmpty() ? Id : Title;
+    // A raw ID can be identical to another card's translated title.
+    return Title.IsEmpty() ? TEXT("[") + Id + TEXT("]") : Title;
 }
 
 // Core decides visibility at this delayed boundary. No decision, event,
@@ -14741,7 +14748,9 @@ TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
         if (Setup) { Setup->OfferedCost = Cost; }
         Offer.Titles.Add(Setup ? TacticalTitle496(Card) : TacticalTitle(Card));
     }
-    if (!MatchesHand(State, Offer, Setup)) { return {}; }
+    // The generic decline alone identifies no stratagem. At least one
+    // validated catalog record must identify this as New Orders.
+    if (RecordDigest.IsEmpty() || !MatchesHand(State, Offer, Setup)) { return {}; }
     if (Setup) { Setup->WindowId = Offer.WindowId; }
     return Offer;
 }
@@ -19562,9 +19571,10 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !ExactStrings(Use, TEXT("targeted_unit_instance_ids"), {}) || !ExactStrings(Use, TEXT("affected_unit_instance_ids"), {}) ||
             !Boolean(Use, TEXT("effects_resolved"), bResolved) || !bResolved || !Null(Use, TEXT("unresolved_reason")) ||
             !Null(Use, TEXT("effect_payload")) || !Null(Use, TEXT("effect_selection")) ||
-            !StringIds(Use, TEXT("command_point_modifier_ids"), Modifiers) ||
-            !StringIds(Use, TEXT("command_point_modifier_source_ids"), SourcesOfModifiers) ||
-            Modifiers.Num() != SourcesOfModifiers.Num() ||
+            // Core emits distinct sets. Several modifiers can share a source.
+            !StringIds<FExactIdKey>(Use, TEXT("command_point_modifier_ids"), Modifiers) ||
+            !StringIds<FExactIdKey>(Use, TEXT("command_point_modifier_source_ids"), SourcesOfModifiers) ||
+            Modifiers.IsEmpty() != SourcesOfModifiers.IsEmpty() || SourcesOfModifiers.Num() > Modifiers.Num() ||
             !Revision(Use, TEXT("command_point_cost"), Cost) || Cost > MAX_int32) { return false; }
         if (Cost == 0 ? !Null(Use, TEXT("command_point_transaction_id")) :
             (!String(Use, TEXT("command_point_transaction_id"), Debit) || !Exact(Sources.FindRef(Debit), Id) ||
@@ -22565,6 +22575,30 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     return Exact(Receipt.SubmittedOption, TEXT("shuffle:") + Id) && (bLater || !Next.DiscardedSources.Contains(Id));
 }
 
+// The full projection already binds each use to a distinct discard.
+// Across checkpoints a new charge cannot reuse historical evidence or
+// claim a discard committed by another action. Core #926 prevents a
+// closer join for replacements. Never pick a card from an opaque debit.
+static bool NewPaymentEvidence(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    int32 Available = Next.DiscardedSources.Num() - Earlier.DiscardedSources.Num();
+    const bool bDiscard = Earlier.SubmittedOption.StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive);
+    const bool bReplace = Earlier.SubmittedOption.StartsWith(MissionReplacement::Prefix, ESearchCase::CaseSensitive);
+    if (bDiscard || (bReplace && Earlier.OfferedCost == 0)) { --Available; }
+    for (const auto& Use : Next.OrdersByRequest)
+    {
+        if (Earlier.PublicUses.Contains(Use.Value.UseId)) { continue; }
+        if (Earlier.DiscardedSources.Contains(Use.Value.Mission) ||
+            ((bDiscard || bReplace) && Exact(Earlier.SubmittedMission, Use.Value.Mission))) { return false; }
+        --Available;
+    }
+    for (const auto& Spend : Earlier.ReplacementSpends)
+    {
+        if (Next.ReplacementSpends.FindRef(Spend.Key) != Spend.Value) { return false; }
+    }
+    return Next.ReplacementSpends.Num() - Earlier.ReplacementSpends.Num() <= Available;
+}
+
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     // A public objective request can advance between any two reads. Its
@@ -22586,6 +22620,7 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         Exact(Next.Viewer, Earlier.Viewer)) && !Exact(Next.TargetObjective, Earlier.TargetObjective)) { return false; }
     if (!Next.Digest.IsEmpty())
     {
+        if (!NewPaymentEvidence(Next, Earlier)) { return false; }
         // Public ledger identities survive a handoff. Command request, result
         // and window aliases are scoped to their own viewer.
         for (const auto& Tx : Earlier.Transactions)

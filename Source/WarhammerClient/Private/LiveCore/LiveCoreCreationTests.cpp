@@ -2211,7 +2211,7 @@ static bool CheckIssuedPrices(FAutomationTestBase& Test, const FControl& Control
     Cards.Insert(MakeShared<FJsonValueObject>(Card), 2);
     // A case-distinct record exists but is not issued as a target.
     const auto Distinct = MakeShared<FJsonObject>(*Card);
-    Distinct->SetStringField(TEXT("secondary_mission_id"), TEXT("OUTFLANK"));
+    Distinct->SetStringField(TEXT("secondary_mission_id"), TEXT("Outflank"));
     Cards.Insert(MakeShared<FJsonValueObject>(Distinct), 3);
     Projection->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
     const auto& Original = Request->GetArrayField(TEXT("options"));
@@ -2250,7 +2250,8 @@ static bool CheckIssuedPrices(FAutomationTestBase& Test, const FControl& Control
     if (!Test.TestTrue(Prefix + TEXT("all issued rows with a changed quote"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Start)) && Access::Respond(Client.Get(), 200, DrawJson(Root)) &&
         State.Error.IsEmpty() && State.TacticalCards.Num() == 4 && State.Options.Num() == Rows.Num() &&
-        !State.HasAvailableOption(Prefix + TEXT("OUTFLANK")) &&
+        !State.HasAvailableOption(Prefix + TEXT("Outflank")) &&
+        State.TacticalCards.Contains(TEXT("Outflank")) && State.TacticalCards.Contains(TEXT("[Outflank]")) &&
         State.OpeningTacticalSummary().Contains(TEXT("Outflank")) && State.OpeningButtonOffer())) { return false; }
     const TCHAR* Titles[] = {TEXT("No Prisoners"), nullptr, TEXT("Outflank"), TEXT("Beacon")};
     for (int32 Index = 0; Index < Rows.Num(); ++Index)
@@ -2363,16 +2364,21 @@ static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession& Clien
 // for a viewer who witnessed its window and the selected option.
 static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Start, const FSetupSnapshot& End, const FString& Initial, const FString& Confirmed,
-    FHandView496 CardsView)
+    FHandView496 CardsView, FOpenHand496 Opens)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Restricted, Changed;
     if (!Wire::ParseObject(Initial, Restricted, Error) || !Wire::ParseObject(Confirmed, Changed, Error)) { return false; }
     const auto Offer = Restricted->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     auto Rows = Offer->GetArrayField(TEXT("options"));
+    const auto Constraints = Offer->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    Offer->SetArrayField(TEXT("options"), {Rows[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Rows[0]->AsObject()->TryGetField(TEXT("option_id"))});
+    if (!Test.TestTrue(TEXT("A generic decline cannot identify New Orders even when both lists agree"),
+        Opens(Start, DrawJson(Restricted), false))) { return false; }
     Rows.RemoveAt(1); // No Beacon in this otherwise valid subset.
     Offer->SetArrayField(TEXT("options"), Rows);
-    Offer->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->SetArrayField(
+    Constraints->SetArrayField(
         TEXT("candidate_option_ids"), {Rows[0]->AsObject()->TryGetField(TEXT("option_id")), Rows[1]->AsObject()->TryGetField(TEXT("option_id"))});
     const auto Use = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
     Use->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('8')));
@@ -2419,6 +2425,8 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
     Discount->SetArrayField(TEXT("command_point_modifier_ids"), {MakeShared<FJsonValueString>(TEXT("synthetic:discount"))});
     if (!Observe(TEXT("External New Orders / missing modifier source"), Start, Initial, DrawJson(Adjusted), true, false))
     { return false; }
+    Discount->SetArrayField(TEXT("command_point_modifier_ids"), {MakeShared<FJsonValueString>(TEXT("synthetic:discount")),
+        MakeShared<FJsonValueString>(TEXT("synthetic:DISCOUNT"))});
     Discount->SetArrayField(TEXT("command_point_modifier_source_ids"), {MakeShared<FJsonValueString>(TEXT("synthetic:source"))});
     auto Draw = Start;
     Draw.Next = EAfterPlacement496::Battle;
@@ -2647,6 +2655,31 @@ static bool CheckPublicOfferHandoff(FAutomationTestBase& Test, const FControl& C
         State.PublicPoints->CommandA == 1 && State.BeaconUnit496() == MoveScouts && NoActions(State));
 }
 
+static bool CheckNewCharge(FAutomationTestBase& Test, const FControl& Control, const FSetupSnapshot& Movement,
+    const FString& Visible, FHandView496 CardsView)
+{
+    // B sees an existing discard before the spend. The same final view
+    // is valid without that history, as verified by the normal handoff.
+    auto Earlier = Movement;
+    Earlier.Next = EAfterPlacement496::DeclinedOrders;
+    Earlier.Revision -= 2;
+    TArray<FOpenRequestAttempt> Reads;
+    auto Reader = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Reader.Get(), Reads);
+    Reader->OpenExistingSession(Endpoint, Control.Id, Earlier.Viewer());
+    const auto& State = Reader->GetState();
+    if (!Test.TestTrue(TEXT("B already saw this discard without a payment"),
+        Access::Respond(Reader.Get(), 200, Delivery(Control, Earlier)) &&
+        Access::Respond(Reader.Get(), 200, CardsView(Earlier)) && State.Error.IsEmpty() && State.PublicPoints &&
+        State.PublicPoints->CommandA == 1 && State.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon"))))
+    { return false; }
+    Reader->Refresh();
+    return Test.TestTrue(TEXT("An earlier discard cannot account for a new use or replacement debit"),
+        Access::Respond(Reader.Get(), 200, Delivery(Control, Movement)) && Access::Respond(Reader.Get(), 200, Visible) &&
+        !State.Error.IsEmpty() && NoActions(State) && State.OpeningTacticalSummary().IsEmpty() &&
+        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+}
+
 static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     FSetupSnapshot Start, FSetupSnapshot Waiting, FHandView496 CardsView, FOpenHand496 Opens)
 {
@@ -2715,6 +2748,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     if (!Owner || !Public) { return false; }
     const auto Confirmed = DrawJson(Owner);
     const auto Visible = DrawJson(Public);
+    if (!CheckNewCharge(Test, Control, Other, Visible, CardsView)) { return false; }
     const auto HasPayment = [bReplace](const FString& Summary)
     {
         return Summary.Contains(bReplace ? TEXT("Player A spent 1 CP") : TEXT("New Orders: Beacon, 1 CP spent")) &&
@@ -2824,7 +2858,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     if (!bReplace)
     {
         if (!CheckPublicOfferHandoff(Test, Control, Start, Waiting, Initial, Peer, CardsView) ||
-            !CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView) ||
+            !CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView, Opens) ||
             !CheckPaymentHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
@@ -6085,8 +6119,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true},
                         {TEXT("no-prisoners"), TEXT("No Prisoners"), false, true}},
                     {TEXT("bring-it-down"), TEXT("Bring It Down")}, EDrawStop::When, 59, TEXT("shuffle:behind-enemy-lines")},
-                {EDrawStop::When, {Other, {TEXT("test-mission"), TEXT("test-mission")}, true, true}, TEXT("keep:test-mission"),
-                    {Other, {TEXT("test-mission"), TEXT("test-mission"), true}}}
+                {EDrawStop::When, {Other, {TEXT("test-mission"), TEXT("[test-mission]")}, true, true}, TEXT("keep:test-mission"),
+                    {Other, {TEXT("test-mission"), TEXT("[test-mission]"), true}}}
             };
             for (const auto& Item : Cases)
             {
