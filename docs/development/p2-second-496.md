@@ -8,14 +8,16 @@ For each player, **Complete Pre-battle Actions** finishes that player’s turn w
 
 Check one CP and zero VP per player, both public card titles and all deployed models before and after the decline. Core uses fresh randomness. In round one, Core automatically replaces Defend Stronghold. If another card requires Keep first, confirm only that card. If Core replaces Defend Stronghold during the draw, only the resulting pair may be visible. Never change the seed or infer an offer from card names.
 
+Codex verified [the Windows package and automation](../plans/evidence/2027-01-01-p2second496-native.json) and [both graphical games](../plans/evidence/2027-01-01-p2second496-visible.json). The checked steps below reproduce these paths. Before each pass both players have zero CP and VP. Confirm one CP and zero VP each on entering battle.
+
 ## Verified Windows copy
 
-Use `git switch --detach CANDIDATE_SHA` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
+Use `git switch --detach 739c1eec326527d12b2e83db19888302fceb6e37` from a clean checkout. On the original workstation while the matching copy is retained, use these values in the Managed or Attach shell. When rebuilding, use the new full receipt path printed by the build.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
-$build = 'CANDIDATE_SHA'
+$build = '739c1eec326527d12b2e83db19888302fceb6e37'
 $copyReceipt = (Resolve-Path -LiteralPath '.local\development\p2second496-outside-copy.json').Path
 $resolveClient = 'C:\SWDev\warhammer\.local\manual-client\tools\Resolve-PlaytestClient.ps1'
 ```
@@ -56,7 +58,7 @@ Compile the Windows Development Editor before packaging. Rebuild both targets af
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '739c1eec326527d12b2e83db19888302fceb6e37'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -81,7 +83,7 @@ Build/cook without a visible window, copy the **entire** archived Windows folder
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '739c1eec326527d12b2e83db19888302fceb6e37'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -144,7 +146,7 @@ Run the required non-visible Unit and Camera suites against the just-built Edito
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '739c1eec326527d12b2e83db19888302fceb6e37'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -175,7 +177,7 @@ For packaged Attach start the [separate 49.6.0 server](#separate-server), then r
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '739c1eec326527d12b2e83db19888302fceb6e37'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -197,7 +199,7 @@ In terminal 1 start the 49.6.0 server for Attach only. Leave the terminal open u
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $candidate = git rev-parse --verify HEAD
 if ($LASTEXITCODE) { throw 'Check the client revision.' }
-$expectedSource = 'CANDIDATE_SHA'
+$expectedSource = '739c1eec326527d12b2e83db19888302fceb6e37'
 if ($LASTEXITCODE -or $candidate -cne $expectedSource) { throw 'Use the exact tested source revision.' }
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath './Content/RuntimeData/Core/275cd2ffc4c140373a54a3c5062a9801fdf471a0/session-create.json' -PathType Leaf)) { throw 'Stage the 49.6.0 player preview first.' }
 $changes = git status --porcelain
@@ -255,7 +257,7 @@ if ($exe -ine 'C:\SWDev\warhammer\.local\manual-client\current\Windows\Warhammer
 
 Use one window for up to ten minutes per game. Wait for each state change. Use Hand off, check that the curtain hides the preceding view, then use Ready for each switch. Check the creation response (201) and each accepted command (200). Keep uncertain placements locked for explicit reconciliation. Neither visible game requires a rejection.
 
-- [ ] **P2-SECOND496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus one per Keep or Shuffle, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers. Check owned shutdown.
+- [x] **P2-SECOND496-V1** In Managed, create a game. Both players choose Tactical. Put the vehicle and Deep Strike in reserve. Deploy B’s Scouts then A’s Scouts using the position tables. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify ten placed and four unplaced. B must wait. Hand back to A, refresh and draw once. Follow the decision check below. Verify thirteen accepted commands plus one per Keep or Shuffle, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers. Check owned shutdown.
 
 ## Attached game
 
@@ -266,7 +268,7 @@ $exe = & $resolveClient -CopyReceipt $copyReceipt -SourceHead $build
 ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.6.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
-- [ ] **P2-SECOND496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus one per Keep or Shuffle, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers and separate server health after client exit.
+- [x] **P2-SECOND496-V2** In Attach, create a game. A chooses Tactical. B chooses Fixed Assassination and Bring It Down. Put only the vehicle in reserve. Deploy B’s Scouts, A’s Deep Strike and A’s Scouts. A then B choose Complete Redeploys. A then B choose Complete Pre-battle Actions. Verify thirteen placed and one unplaced. Hand back to A, refresh and draw once. Follow the decision check below. Verify B’s Fixed missions, fifteen accepted commands plus one per Keep or Shuffle, one if B chose an objective, one if A selected a Beacon carrier, one per guard or skip and two if A declined both offers and separate server health after client exit.
 
 **Decision check for both games.** Check A’s two public cards and refresh. Hand off behind the opaque curtain and refresh B. For When Drawn check A’s Keep button. Check for Shuffle when the opening draw pairs Behind Enemy Lines or Forward Position with Assassination, Centre Ground, Display of Might, Engage on All Fronts, No Prisoners, Outflank, Overwhelming Force, Secure No Man’s Land, A Tempting Target, Beacon, Burden of Trust, Cleanse or Plunder.
 
