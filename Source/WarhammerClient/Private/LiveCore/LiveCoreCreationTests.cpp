@@ -2132,9 +2132,17 @@ static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control,
     DrawPayload->SetNumberField(TEXT("draw_count"), 1);
     if (!Test.TestTrue(Label + TEXT(" / the draw option cannot quote a different count"),
         Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+    DrawChoice->SetNumberField(TEXT("draw_count"), 1);
+    const auto Projection = DrawBody->GetObjectField(TEXT("projection"));
+    const auto Grant = Projection->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject()->
+        GetArrayField(TEXT("transactions"))[0]->AsObject();
+    Grant->SetBoolField(TEXT("cap_exempt"), false);
+    if (!Test.TestTrue(Label + TEXT(" / a command-phase start grant must be exempt"),
+        Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+    Grant->SetBoolField(TEXT("cap_exempt"), true);
+
     // The draw remains actionable with a non-fixture score.
-    const auto Score = DrawBody->GetObjectField(TEXT("projection"))->
-        GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
+    const auto Score = Projection->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
     TSharedPtr<FJsonObject> Award;
     if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,"battle_round":1,
         "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
@@ -2142,6 +2150,10 @@ static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control,
     Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
     Score->SetNumberField(TEXT("victory_points"), 3);
     Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+    Award->RemoveField(TEXT("phase"));
+    if (!Test.TestTrue(Label + TEXT(" / a VP transaction must include the phase"),
+        Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+    Award->SetStringField(TEXT("phase"), TEXT("command"));
     for (const int32 Count : {1, 3})
     {
         DrawPayload->SetNumberField(TEXT("draw_count"), Count);
@@ -2290,6 +2302,101 @@ static TSharedPtr<FJsonObject> PaymentOutcome(const FSetupSnapshot& Start, const
     Ledger->SetNumberField(TEXT("command_points"), 0);
     Ledger->SetArrayField(TEXT("transactions"), Transactions);
     return Root;
+}
+
+// Keep the offered request constant. The same external use is valid only
+// for a viewer who witnessed its window and the selected option.
+static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Start, const FSetupSnapshot& End, const FString& Initial, const FString& Confirmed)
+{
+    Wire::FReadError Error;
+    TSharedPtr<FJsonObject> Restricted, Changed;
+    if (!Wire::ParseObject(Initial, Restricted, Error) || !Wire::ParseObject(Confirmed, Changed, Error)) { return false; }
+    const auto Offer = Restricted->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    auto Rows = Offer->GetArrayField(TEXT("options"));
+    Rows.RemoveAt(1); // No Beacon in this otherwise valid subset.
+    Offer->SetArrayField(TEXT("options"), Rows);
+    Offer->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->SetArrayField(
+        TEXT("candidate_option_ids"), {Rows[0]->AsObject()->TryGetField(TEXT("option_id")), Rows[1]->AsObject()->TryGetField(TEXT("option_id"))});
+    const auto Use = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    Use->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('8')));
+    const auto Observe = [&](const TCHAR* Why, const FString& Before, const FString& After, bool bOffered, bool bValid)
+    {
+        TArray<FOpenRequestAttempt> Reads;
+        auto Reader = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Reader.Get(), Reads);
+        Reader->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+        const auto& State = Reader->GetState();
+        if (!Test.TestTrue(FString(Why) + TEXT(" / initial offer"),
+            Access::Respond(Reader.Get(), 200, Delivery(Control, Start)) && Access::Respond(Reader.Get(), 200, Before) &&
+            State.Error.IsEmpty() && State.OpeningButtonOffer() &&
+            State.HasAvailableOption(TEXT("use-stratagem:new-orders:target:beacon")) == bOffered)) { return false; }
+        Reader->Refresh();
+        return Test.TestTrue(Why, Access::Respond(Reader.Get(), 200, Delivery(Control, End)) &&
+            Access::Respond(Reader.Get(), 200, After) && NoActions(State) && !State.bLastCommandHasOutcome &&
+            (bValid ? State.Error.IsEmpty() && State.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon")) :
+                !State.Error.IsEmpty() && State.OpeningTacticalSummary().IsEmpty()) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }));
+    };
+    return Observe(TEXT("External New Orders / matching use"), Initial, Confirmed, true, true) &&
+        Observe(TEXT("External New Orders / different window"), Initial, DrawJson(Changed), true, false) &&
+        Observe(TEXT("External New Orders / unissued target"), DrawJson(Restricted), Confirmed, false, false);
+}
+
+// Unlike a carrier or objective, a resolved Keep may have only a boolean
+// selection. Keep it bound on the payment read and on later owner reads.
+static bool CheckResolvedDiscard(FAutomationTestBase& Test, const FControl& Control,
+    FSetupSnapshot Start, FSetupSnapshot End, FHandView496 CardsView)
+{
+    Start.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), true};
+    Start.Carrier = End.Carrier = nullptr;
+    End.Discarded = Start.Pair.First;
+    auto Paid = End;
+    Paid.Next = EAfterPlacement496::DeclinedOrders;
+    --Paid.Revision;
+    const auto Initial = CardsView(Start);
+    TArray<FOpenRequestAttempt> Reads;
+    auto Client = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Client.Get(), Reads);
+    Client->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+    const auto& State = Client->GetState();
+    if (!Test.TestTrue(TEXT("Resolved Keep / open the paid offer"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Start)) && Access::Respond(Client.Get(), 200, Initial) &&
+        State.Error.IsEmpty() && State.OpeningButtonOffer())) { return false; }
+    Client->SubmitOption(TEXT("use-stratagem:new-orders:target:a-grievous-blow"), State.OpeningButtonOffer());
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Answer;
+    if (!Test.TestTrue(TEXT("Resolved Keep / accepted payment"),
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Answer, Error, Wire::EWireProfile::Contract49) &&
+        Access::Respond(Client.Get(), 200, Delivery(Control, Paid, EReply::Accepted, Answer.CommandId, Start.Cursor())) &&
+        State.bLastCommandAccepted && State.bBusy)) { return false; }
+    Reads.Reset();
+    for (const auto* View : {&Paid, &End})
+    {
+        const FString Label = View == &Paid ? TEXT("Resolved Keep / paid discard") : TEXT("Resolved Keep / later owner read");
+        const auto Header = Delivery(Control, *View);
+        const auto Result = PaymentOutcome(Start, *View, Initial, CardsView);
+        if (!Result) { return false; }
+        const auto Valid = DrawJson(Result);
+        const auto Discarded = Result->GetObjectField(TEXT("projection"))->
+            GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+        Discarded->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+        if (View == &End)
+        {
+            Client->Refresh();
+            if (!Test.TestTrue(Label + TEXT(" / read the next checkpoint"),
+                Access::Respond(Client.Get(), 200, Header) && State.bBusy)) { return false; }
+        }
+        if (!Test.TestTrue(Label + TEXT(" / missing resolved mark"),
+            Access::Respond(Client.Get(), 200, DrawJson(Result)) && !State.Error.IsEmpty() &&
+            NoActions(State) && Client->CanRefresh())) { return false; }
+        Client->Refresh();
+        if (!Test.TestTrue(Label + TEXT(" / matching history"),
+            Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, Valid) &&
+            State.Error.IsEmpty() && State.OpeningTacticalSummary().Contains(TEXT("Discarded: A Grievous Blow")) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
+    }
+    return true;
 }
 
 static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
@@ -2444,6 +2551,8 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     { return false; }
     if (!bReplace)
     {
+        if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed) ||
+            !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
         // offer. A spent CP in a separate client before B refreshed.
         auto Target = Waiting;
@@ -2528,6 +2637,10 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
             Access::Respond(Free.Get(), 200, Header) && Access::Respond(Free.Get(), 200, Confirmed) &&
             !FreeState.Error.IsEmpty() && FreeState.bLastCommandAccepted && NoActions(FreeState))) { return false; }
         const auto Use = Projection->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+        Use->SetStringField(TEXT("request_id"), End.Alias());
+        if (!Test.TestTrue(Case + TEXT("a completed use cannot claim the pending Movement request"),
+            Opens(End, DrawJson(Owner), false))) { return false; }
+        Use->SetStringField(TEXT("request_id"), Start.Alias());
         Use->SetStringField(TEXT("command_point_transaction_id"), TEXT("command-point:player-a:round-01:000099"));
         if (!Test.TestTrue(Case + TEXT("use must reference the real spend"), Opens(End, DrawJson(Owner), false)))
         { return false; }

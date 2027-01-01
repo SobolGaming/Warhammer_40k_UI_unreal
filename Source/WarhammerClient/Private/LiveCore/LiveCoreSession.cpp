@@ -19447,6 +19447,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
     Setup.CommandA = Points->CommandA;
     Setup.CommandB = Points->CommandB;
     Setup.VictoryA = Points->VictoryA;
+    Setup.VictoryB = Points->VictoryB;
     const TArray<TSharedPtr<FJsonValue>>* Scores = nullptr;
     if (!Array(View, TEXT("public_victory_point_ledgers"), Scores)) { return false; }
     for (const auto& Score : *Scores)
@@ -19466,13 +19467,21 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
                 !String(Row, TEXT("transaction_id"), Id) || !SafeId(Id) || Setup.Transactions.Contains(Id) ||
                 !Boolean(Row, TEXT("hidden"), bHidden) || !Revision(Row, TEXT("amount"), Amount) ||
                 Amount > Remaining) { return false; }
-            // Only the amount and owner of a hidden award are public.
-            Setup.Transactions.Add(Id, Player + TEXT(":vp:") + LexToString(Amount));
+            FString Phase, Detail;
+            if (!String(Row, TEXT("phase"), Phase)) { return false; }
+            if (bHidden && !Exact(Player, State.ViewerPlayerId))
+            {
+                if (Row->Values.Num() != 6) { return false; }
+            }
+            else if (Row->Values.Num() != 10 || !String(Row, TEXT("source_kind"), Detail) ||
+                !String(Row, TEXT("source_id"), Detail) || !String(Row, TEXT("scoring_timing"), Detail) ||
+                !Null(Row, TEXT("metadata"))) { return false; }
+            // Use only shared fields when the other viewer sees a redacted award.
+            Setup.Transactions.Add(Id, Player + TEXT(":vp:") + Phase + TEXT(":") + LexToString(Amount));
             Remaining -= Amount;
         }
         if (Remaining != 0) { return false; }
     }
-    Setup.VictoryB = Points->VictoryB;
     FLiveCoreSetup496::FCardMap Sources;
     TMap<FString, int32> Spends;
     for (const auto& Item : *Ledgers)
@@ -19505,7 +19514,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
                 Spends.Add(Id, -static_cast<int32>(Amount));
                 Sources.Add(Id, Source);
             }
-            else if (Amount < 0 || (!Exact(Kind, TEXT("command_phase_start")) &&
+            else if (Amount < 0 || (Exact(Kind, TEXT("command_phase_start")) ? !bExempt :
                 !Exact(Kind, TEXT("stratagem_refund")) && !Exact(Kind, TEXT("other")))) { return false; }
         }
         if (!MatchesInteger(Ledger, TEXT("command_points"), Balance)) { return false; }
@@ -22363,6 +22372,10 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Hidden &&
         !Exact(Current->DrawDecision, Opening495::HiddenType) &&
         !String(Object(View, TEXT("pending_decision")), TEXT("request_id"), Current->Request)) { return false; }
+    // A fresh session has no local journal yet. An already answered
+    // request cannot also be outstanding in this same projection.
+    if (Current->OrdersByRequest.Contains(Current->Request) ||
+        Current->DeclinedOrders.Contains(Current->Request)) { return false; }
     // The common reader checks uniqueness and validates every ID, label and
     // payload against the interaction. Require the complete 49.6 inventory.
     const bool bChoosing = Choices.Num() < 2 &&
@@ -22555,6 +22568,14 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     }
     if (Exact(Next.Viewer, Earlier.Viewer) && !Next.Digest.IsEmpty())
     {
+        // An external answer has no local receipt. Where the use names
+        // a witnessed offer, its window and selected row must still match.
+        if (const auto* Target = Next.OrdersByRequest.Find(Earlier.Request))
+        {
+            if (!Exact(Earlier.DrawDecision, Opening495::NewOrders) ||
+                (!Earlier.Digest.IsEmpty() && (!Earlier.Offers(FString(Orders::Prefix) + *Target) ||
+                    !Exact(Next.WindowsByRequest.FindRef(Earlier.Request), Earlier.WindowId)))) { return false; }
+        }
         for (const auto& Declined : Earlier.DeclinedOrders)
         {
             if (Next.OrdersByRequest.Contains(Declined.Key) ||
@@ -22595,6 +22616,12 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         return Next.DiscardedSources.Num() > Earlier.DiscardedSources.Num();
     }
     if (!bOwner) { return bSameCards || Next.bConfirmedRedrawB; }
+    // A paid discard retains the owner's resolved selection, even when
+    // there is no carrier, marker or guard assignment to corroborate it.
+    for (const auto& Id : Earlier.ResolvedCards)
+    {
+        if (!Next.Resolved(Id)) { return false; }
+    }
 
     const bool bReceipt = !Earlier.SubmittedMission.IsEmpty();
     const bool bLaterAnswer = Earlier.bAdvancedPastAnswer || Next.Revision > Earlier.Revision;
@@ -22631,8 +22658,7 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         // the original answer and previously resolved records stay bound.
         // On the command's own checkpoint every retained source must match.
         const bool bResolved = Earlier.Resolved(Row.Key);
-        if ((!Exact(*Source, Row.Value) && (bResolved || (!bLaterAnswer && !bExternal))) ||
-            (bResolved && !Next.Resolved(Row.Key))) { return false; }
+        if (!Exact(*Source, Row.Value) && (bResolved || !bLaterAnswer)) { return false; }
     }
     if (!Earlier.BeaconUnit.IsEmpty() && !Exact(Next.BeaconUnit, Earlier.BeaconUnit)) { return false; }
     // Core can issue any supported follow-up. A later authenticated
