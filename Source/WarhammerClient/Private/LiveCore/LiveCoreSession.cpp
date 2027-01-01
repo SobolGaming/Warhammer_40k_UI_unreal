@@ -206,6 +206,7 @@ struct FLiveCoreSetup496
     // A command receipt lacks the card payload. Retain the exact answer
     // privately until its checkpoint is matched by a complete view.
     FString SubmittedMission, SubmittedOption;
+    bool bAdvancedPastAnswer = false;
     // A hidden action can change public cards at the same visible revision.
     FString WithoutCardsB;
     bool bConfirmedRedrawB = false;
@@ -22263,9 +22264,26 @@ static bool PublicAfterMasked(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         (!Earlier.bTargetResolved && Exact(Next.DrawDecision, Opening495::Tempting));
 }
 
+// The journal and session GET contain a validated status and checkpoint,
+// never the projected controls. An independent command may have advanced
+// the game between them. This proves progress only, never the answer.
+static bool AdvancesOwnerStatus(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+{
+    return Earlier.Digest.IsEmpty() && !Earlier.Request.IsEmpty() && !Next.Request.IsEmpty() &&
+        Earlier.AfterDeployment == EAfterDeployment496::AfterDraw && Next.AfterDeployment == Earlier.AfterDeployment &&
+        Exact(Earlier.Viewer, TEXT("player-a")) && Exact(Next.Viewer, Earlier.Viewer) &&
+        Exact(Next.Session, Earlier.Session) && Exact(Next.Game, Earlier.Game) &&
+        // Only session metadata and the journal carry the creation stamp.
+        (!Next.Digest.IsEmpty() || Exact(Next.CreatedAt, Earlier.CreatedAt)) &&
+        Next.Revision > Earlier.Revision && DistinctCheckpoint(Next, Earlier) &&
+        (Exact(Earlier.DrawDecision, Opening495::WhenDrawn) || Exact(Earlier.DrawDecision, Opening495::Tempting) ||
+         Exact(Earlier.DrawDecision, Opening495::Beacon) || Exact(Earlier.DrawDecision, Opening495::Guard));
+}
+
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
     bool bVerifiedMovementA = false, bool bTargetReplay = false)
 {
+    if (AdvancesOwnerStatus(Next, Earlier)) { return true; }
     // Before Tactical A's draw we cannot use a bare Movement status as
     // proof of progress. Only Fixed A enters Movement straight from setup.
     if (Earlier.AfterDeployment < EAfterDeployment496::Battle)
@@ -22390,13 +22408,17 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     if (!bOwner) { return bSameCards || Next.bConfirmedRedrawB; }
 
     const bool bReceipt = !Earlier.SubmittedOption.IsEmpty();
+    const bool bLaterAnswer = bReceipt && (Earlier.bAdvancedPastAnswer || Next.Revision > Earlier.Revision);
     const bool bExternal = Earlier.CanWhenDrawn() && Next.Revision > Earlier.Revision;
     if (!bReceipt && !bExternal && !bSameCards) { return false; }
     if (bReceipt)
     {
         if (!ConfirmCardAnswer(Next, Earlier)) { return false; }
         const bool bDiscard = Earlier.SubmittedOption.StartsWith(TEXT("discard:"), ESearchCase::CaseSensitive);
-        if (Next.DiscardedSources.Num() != Earlier.DiscardedSources.Num() + int32(bDiscard)) { return false; }
+        // Same checkpoint: only the submitted discard can have been added.
+        // At a later checkpoint verify the original record and all earlier
+        // discards above, without treating other answers as our command.
+        if (!bLaterAnswer && Next.DiscardedSources.Num() != Earlier.DiscardedSources.Num() + int32(bDiscard)) { return false; }
     }
     for (const auto& Row : Earlier.DrawSources)
     {
@@ -22414,7 +22436,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     }
     if (!Earlier.BeaconUnit.IsEmpty() && !Exact(Next.BeaconUnit, Earlier.BeaconUnit)) { return false; }
     const bool bAdvanced = Earlier.CanChooseGuard() && Next.Revision > Earlier.Revision;
-    if (Next.GuardChoices.Num() != Earlier.GuardChoices.Num() + int32(bAdvanced)) { return false; }
+    if (Next.GuardChoices.Num() < Earlier.GuardChoices.Num() ||
+        (!bLaterAnswer && Next.GuardChoices.Num() != Earlier.GuardChoices.Num() + int32(bAdvanced))) { return false; }
     for (int32 Index = 0; Index < Earlier.GuardChoices.Num(); ++Index)
     {
         if (!Exact(Next.GuardChoices[Index], Earlier.GuardChoices[Index])) { return false; }
@@ -22429,6 +22452,7 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     if (Earlier.AfterDeployment != EAfterDeployment496::AfterDraw ||
         Next.AfterDeployment != Earlier.AfterDeployment || Next.Revision <= Earlier.Revision ||
         !Exact(Next.Viewer, Earlier.Viewer)) { return false; }
+    if (AdvancesOwnerStatus(Next, Earlier)) { return true; }
     if (Exact(Earlier.DrawDecision, Opening495::Tempting))
     {
         return !Earlier.AfterTarget.IsEmpty() && Exact(Next.DrawDecision, Earlier.AfterTarget) &&
@@ -29931,6 +29955,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 {
                     Accepted->SubmittedMission = Prior->PendingMission;
                     Accepted->SubmittedOption = Retained.SetupCardOption;
+                    Accepted->bAdvancedPastAnswer = Latest->Revision > Outcome.Setup496->Revision;
+                    // An intervening public target was answered elsewhere.
+                    // Only the fresh owner payload can establish the marker.
+                    if (Accepted->bAdvancedPastAnswer &&
+                        Exact(Outcome.Setup496->DrawDecision, LiveCoreProtocol::Opening495::Tempting) &&
+                        !Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::Tempting))
+                    { Accepted->bTargetResolved = true; }
                 }
                 if (Exact(Retained.Operation, TEXT("submit_parameterized_decision")))
                 {
