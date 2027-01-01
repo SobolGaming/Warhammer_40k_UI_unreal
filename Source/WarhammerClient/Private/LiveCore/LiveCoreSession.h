@@ -1847,6 +1847,7 @@ private:
         FString SetupTargetObjective;
         FString SetupBeaconUnit;
         FString SetupGuardChoice;
+        bool bSetupShuffle = false;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
