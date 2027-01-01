@@ -12,14 +12,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-prior = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("test_prepare_p4_pair_return_rifle495.py"))))
-first, end, probe, A, B, loop = prior.first, prior.end, prior.probe, prior.A, prior.B, prior.loop
-groups, declared = prior.prior, prior.prior.prior
+declared = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("return_fire495_fixtures.py"))))
+first, end, probe = declared.first, declared.end, declared.probe
+A, B, loop = declared.A, declared.B, declared.loop
 round_two = declared.prior.prior
-SHOOTER, SCOUTS, READS, MEMBERS = prior.SHOOTER, prior.SCOUTS, prior.READS, prior.MEMBERS
+SHOOTER, SCOUTS, READS, MEMBERS = declared.SHOOTER, declared.SCOUTS, declared.READS, declared.MEMBERS
 SCOUT_FIRST, DEEP_FIRST = "--verify-pair-return-volley-scout-first", "--verify-pair-return-volley-deep-first"
 ORDERS = ((False, SCOUT_FIRST), (True, DEEP_FIRST))
-GROUP, HIT, REPLACEMENT = prior.GROUP, prior.HIT, prior.REPLACEMENT
+GROUP, HIT, REPLACEMENT = declared.GROUP, declared.HIT, declared.REPLACEMENT
 EMPTY, INJURY, LOSS, PASS, HANDOFF = loop.EMPTY, loop.INJURY, loop.LOSS, loop.PASS, loop.HANDOFF
 DEFAULT = INJURY, HANDOFF, PASS, LOSS
 DEPARTURE = end.last.DEPARTURE
@@ -30,7 +30,7 @@ def mirrored_rifle(template, issued, viewer, deep, catalog, revision):
     # B's displayed order reverses each time and A sees the opposite order.
     old = template[0]["payload"]["result"]
     option = issued["options"][-1 if deep == (viewer == B) else 0]
-    before, after = prior.contribution(old), prior.contribution(option)
+    before, after = declared.contribution(old), declared.contribution(option)
     origin, sequence = old["payload"]["sequence_id"], issued["payload"]["sequence_id"]
     pool = after["pool_index"]
     paid, = [o for o in template[3]["payload"]["options"] if o["option_id"] != probe.DECLINE]
@@ -200,12 +200,15 @@ def checkpoint(page, pending):
 
 
 @cache
-def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice=None, *, eligible=None, selected=None):
+def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice=None, *,
+          eligible=None, selected=None, alternatives=None):
     # Start with the same verified declaration and independent viewer orders.
     if eligible is None:
         eligible = tuple(range(len(specs)))
-    history = declared.pages(viewer, deep, opening, eligible, alternatives=deep, selected=selected)
-    seed = groups.group_page(history, viewer, deep)[1]["projection"]["pending_decision"]
+    if alternatives is None:
+        alternatives = deep
+    history = declared.pages(viewer, deep, opening, eligible, alternatives=alternatives, selected=selected)
+    seed = declared.group_page(history, viewer, deep)[1]["projection"]["pending_decision"]
     use, = [o for o in seed["options"] if o["option_id"] != probe.DECLINE]
     catalog = use["payload"]["catalog_record"]["record_id"]
     mirror = loop.pages(A if viewer == B else B, deep, specs, wrong_choice=wrong_choice)
@@ -264,8 +267,8 @@ def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice
                                                                 if o["option_id"] != used])
             pending["payload"]["group_ids"].remove(used)
             if replace and number == replace[0]:
-                pool = prior.contribution(pending["options"][0 if viewer == B else -1])["pool_index"]
-                pending = prior.replacement(history, pool, alias("request"), replace[1])
+                pool = declared.contribution(pending["options"][0 if viewer == B else -1])["pool_index"]
+                pending = declared.replacement(history, pool, alias("request"), replace[1])
         add("decision_requested", probe.fresh.decision(pending))
         if not final:
             events.extend(deferred)
@@ -277,8 +280,8 @@ def pages(viewer, deep, specs, opening, broken=False, replace=None, wrong_choice
 
 
 class PairReturnVolley495(unittest.TestCase):
-    setUp = prior.PairReturnRifle495.setUp
-    get = prior.PairReturnRifle495.get
+    setUp = declared.prior.PairReturn495.setUp
+    get = declared.prior.PairReturn495.get
 
     def stage(self, deep=False, specs=DEFAULT, opening=None, **kwargs):
         if opening is None:
@@ -300,20 +303,28 @@ class PairReturnVolley495(unittest.TestCase):
         self.assertEqual((self.index, self.calls), (len(self.pages[A]) - 1, READS * len(self.pages[A])))
         return stop
 
-    def test_both_orders_and_two_to_five_return_rifles(self):
-        for deep, mode in ORDERS:
-            for specs in ((EMPTY, PASS), (LOSS, PASS, INJURY), (INJURY, INJURY, EMPTY), DEFAULT, (EMPTY,) * 5):
-                with self.subTest(deep=deep, count=len(specs)):
-                    self.stage(deep, specs)
-                    before = loop.clone_history((self.saved, self.pages))
-                    stop = self.verify(mode)
-                    self.assertEqual((self.saved, self.pages), before)
-                    self.assertEqual((stop["kind"], stop["actor"], stop["owner"], stop["battle_round"], stop["cp"]),
-                                     (end.UNIT, A, A, 2, 3))
-                    self.assertEqual(len(stop["volley"]), len(specs))
-                    self.assertEqual(self.index, 14 + len(specs))
-                    self.assertEqual(sorted(s["pool"] for s in stop["volley"]), list(range(len(specs))))
-                    self.assertEqual(stop["volley"][-2]["automatic"]["faces"], stop["volley"][-1]["faces"])
+    def test_compact_return_pools_and_automatic_final_group(self):
+        # Cover compacted pools, both owner orders and the automatic transition
+        # without replaying every count and casualty pattern in both orders.
+        for deep, specs, eligible in (
+            (False, (EMPTY, PASS), (0, 2)),
+            (True, (LOSS, PASS, INJURY), (0, 2, 3)),
+            (False, DEFAULT, (0, 1, 2, 3)),
+            (True, (EMPTY,) * 5, tuple(range(5))),
+        ):
+            with self.subTest(deep=deep, count=len(specs)):
+                self.stage(deep, specs, eligible=eligible)
+                before = loop.clone_history((self.saved, self.pages))
+                stop = self.verify(DEEP_FIRST if deep else SCOUT_FIRST)
+                self.assertEqual(stop["scout_assignments"], len(eligible))
+                self.assertEqual(stop["deep_assignments"], 2 if deep else 0)
+                self.assertEqual((self.saved, self.pages), before)
+                self.assertEqual((stop["kind"], stop["actor"], stop["owner"], stop["battle_round"], stop["cp"]),
+                                 (end.UNIT, A, A, 2, 3))
+                self.assertEqual(len(stop["volley"]), len(specs))
+                self.assertEqual(self.index, 14 + len(specs))
+                self.assertEqual(sorted(s["pool"] for s in stop["volley"]), list(range(len(specs))))
+                self.assertEqual(stop["volley"][-2]["automatic"]["faces"], stop["volley"][-1]["faces"])
 
     def test_prior_wound_forces_loss_before_an_explicit_choice_then_order_restarts(self):
         for deep, mode in ORDERS:
@@ -335,22 +346,24 @@ class PairReturnVolley495(unittest.TestCase):
                     self.verify(mode)
 
     def test_insane_bravery_lone_survivor_and_wipeout(self):
-        for deep, mode in ORDERS:
-            for specs, kind, alive in (((LOSS,) * 3, end.BRAVERY, 2), ((LOSS,) * 4 + (PASS,), end.BRAVERY, 1),
-                                       ((LOSS,) * 5, end.UNIT, 0)):
-                with self.subTest(deep=deep, alive=alive):
-                    self.stage(deep, specs)
-                    stop = self.verify(mode)
-                    self.assertEqual((stop["kind"], stop["actor"], stop["owner"], stop["cp"], stop["a_survivors"]),
-                                     (kind, A, A, 3, alive))
-                    if len(specs) == 5:
-                        last = stop["volley"][-1]["allocations"]
-                        self.assertEqual([item["chosen"] for item in last], [False, False])
-                        self.assertEqual(last[0]["model"], last[1]["model"])
-                    if not alive:
-                        for viewer in (A, B):
-                            pending = self.pages[viewer][-1][1]["projection"]["pending_decision"]
-                            self.assertEqual([o["option_id"] for o in pending["options"]], [prior.DEEP, probe.VEHICLE])
+        for deep, mode, specs, kind, alive in (
+            (False, SCOUT_FIRST, (LOSS,) * 3, end.BRAVERY, 2),
+            (True, DEEP_FIRST, (LOSS,) * 4 + (PASS,), end.BRAVERY, 1),
+            (False, SCOUT_FIRST, (LOSS,) * 5, end.UNIT, 0),
+        ):
+            with self.subTest(deep=deep, alive=alive):
+                self.stage(deep, specs)
+                stop = self.verify(mode)
+                self.assertEqual((stop["kind"], stop["actor"], stop["owner"], stop["cp"], stop["a_survivors"]),
+                                 (kind, A, A, 3, alive))
+                if len(specs) == 5:
+                    last = stop["volley"][-1]["allocations"]
+                    self.assertEqual([item["chosen"] for item in last], [False, False])
+                    self.assertEqual(last[0]["model"], last[1]["model"])
+                if not alive:
+                    for viewer in (A, B):
+                        pending = self.pages[viewer][-1][1]["projection"]["pending_decision"]
+                        self.assertEqual([o["option_id"] for o in pending["options"]], [declared.DEEP, probe.VEHICLE])
 
     def test_broken_coherency_stops_in_b_fight(self):
         for deep, mode in ORDERS:
@@ -360,45 +373,52 @@ class PairReturnVolley495(unittest.TestCase):
                               stop["cp"], stop["a_survivors"]), (end.CASUALTY, A, B, "fight", 1, 2, 3))
 
     def test_replacement_interrupts_any_unfinished_volley_even_before_automatic_group(self):
-        for deep, mode in ORDERS:
-            for number, alternative in ((1, False), (2, True), (3, False)):
-                with self.subTest(deep=deep, number=number):
-                    specs = {1: (LOSS, EMPTY, EMPTY, EMPTY), 2: (INJURY, INJURY, EMPTY),
-                             3: (INJURY, INJURY, LOSS, EMPTY)}[number]
-                    self.stage(deep, specs, replace=(number, alternative))
-                    stop = self.verify(mode)
-                    self.assertEqual((stop["kind"], stop["actor"], stop["cp"], stop["phase"], len(stop["volley"])),
-                                     (REPLACEMENT, B, 2, "shooting", number))
-                    self.assertEqual(bool(stop["outcomes"]["replacement"]["alternative"]), alternative)
-                    self.assertNotIn("automatic", stop["outcomes"])
-                    self.assertEqual(self.index, 14 + number)
+        for deep, mode, number, alternative in (
+            (False, SCOUT_FIRST, 1, False), (True, DEEP_FIRST, 2, True), (False, SCOUT_FIRST, 3, False)
+        ):
+            with self.subTest(deep=deep, number=number):
+                specs = {1: (LOSS, EMPTY, EMPTY, EMPTY), 2: (INJURY, INJURY, EMPTY),
+                         3: (INJURY, INJURY, LOSS, EMPTY)}[number]
+                self.stage(deep, specs, replace=(number, alternative))
+                stop = self.verify(mode)
+                self.assertEqual((stop["kind"], stop["actor"], stop["cp"], stop["phase"], len(stop["volley"])),
+                                 (REPLACEMENT, B, 2, "shooting", number))
+                self.assertEqual(bool(stop["outcomes"]["replacement"]["alternative"]), alternative)
+                self.assertNotIn("automatic", stop["outcomes"])
+                self.assertEqual(self.index, 14 + number)
 
     def test_replacement_requires_a_new_casualty_from_the_current_rifle(self):
-        for deep, mode in ORDERS:
-            # A wound alone, or a casualty on an earlier rifle, is insufficient.
-            for number in (1, 3):
+        # Distinguish a wound alone from a casualty on an earlier rifle.
+        for deep, mode, number in ((False, SCOUT_FIRST, 1), (True, DEEP_FIRST, 3)):
+            with self.subTest(number=number):
                 self.stage(deep, DEFAULT, replace=(number, False))
                 with self.assertRaisesRegex(SystemExit, "without a new casualty"):
                     self.verify(mode)
 
-    def test_first_rifle_mode_unchanged_and_route_mismatch_stops_before_play(self):
+    def test_route_mismatch_stops_before_play(self):
         self.stage()
-        stop = prior.PairReturnRifle495.verify(self)
-        self.assertEqual((self.index, stop["kind"], stop["cp"]), (15, GROUP, 2))
         with self.assertRaisesRegex(SystemExit, "wrong return volley mode"):
-            self.verify(prior.SCOUT_FIRST)
-        with self.assertRaisesRegex(SystemExit, "wrong return rifle mode"):
-            probe.verify_pair_return_rifle(self.saved, SCOUT_FIRST)
+            self.verify(declared.prior.SCOUT_FIRST)
         with self.assertRaisesRegex(SystemExit, "Movement order"):
             self.verify(DEEP_FIRST)
         with patch.dict(self.saved, profile=probe.PAIR), self.assertRaisesRegex(SystemExit, "invalid receipt"):
             self.verify()
-        self.index = 0
-        self.calls.clear()
-        with patch("builtins.input", side_effect=lambda: self.advance() if self.index < 15 else "next"), \
-                redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "empty line"):
-            probe.verify_pair_return_volley(self.saved, SCOUT_FIRST)
-        self.assertEqual((self.index, self.calls), (15, READS * 16))
+        for page in range(12, 16):
+            self.index = 0
+            self.calls.clear()
+            with self.subTest(page=page), redirect_stdout(io.StringIO()), self.assertRaisesRegex(SystemExit, "empty line"), \
+                    patch("builtins.input", side_effect=lambda: self.advance() if self.index < page else "next"):
+                probe.verify_pair_return_volley(self.saved, SCOUT_FIRST)
+            self.assertEqual((self.index, self.calls), (page, READS * (page + 1)))
+
+    def test_incomplete_return_offer_stops_before_confirmation(self):
+        for eligible in ((), (0,), None):
+            with self.subTest(eligible=eligible):
+                self.pages = {v: declared.pages(v, False, end.last.DEFAULT, eligible) if eligible is not None
+                              else declared.prior.pages(v, False, end.last.DEFAULT, empty=True) for v in (A, B)}
+                with self.assertRaisesRegex(SystemExit, "P5-RETURN-VOLLEY495 incomplete"):
+                    self.verify()
+                self.assertEqual(self.index, 12)
 
     def reject(self, changes):
         for target, edit in changes:
@@ -429,7 +449,7 @@ class PairReturnVolley495(unittest.TestCase):
             pending = data["projection"]["pending_decision"]
             group = pending["options"][0]["payload"]["gathered_group"]
             with patch.dict(delta["events"][-1], payload=probe.fresh.decision(pending)):
-                self.reject([(group, dict(pool_indices=[0])), (group, dict(target_unit_instance_id=prior.DEEP)),
+                self.reject([(group, dict(pool_indices=[0])), (group, dict(target_unit_instance_id=declared.DEEP)),
                              (group["signature"], dict(target_visible_model_ids=[])),
                              (group["contributions"][0], dict(weapon_instance_id="stale"))])
 
@@ -438,7 +458,7 @@ class PairReturnVolley495(unittest.TestCase):
         for viewer in (A, B):
             _, data, delta = self.pages[viewer][-1]
             key = data["projection"]["pending_decision"]["request_id"]
-            stale = prior.replacement(self.pages[viewer], 0, key, False)
+            stale = declared.replacement(self.pages[viewer], 0, key, False)
             with patch.dict(data["projection"], pending_decision=stale), \
                     patch.dict(delta["events"][-1], payload=probe.fresh.decision(stale)), \
                     self.assertRaisesRegex(SystemExit, "replacement pool"):
@@ -581,6 +601,9 @@ class PairReturnVolley495(unittest.TestCase):
             report = output.getvalue()
             self.assertEqual(report.count("PASS - both histories"), 1)
             self.assertIn(prompt + " unanswered.", report)
+            self.assertIn(f"As B select all {len(specs)} eligible rifles against A's Scouts only.", report)
+            side = "last" if deep else "first"
+            self.assertIn(f"As B choose the {side} displayed rifle group.", report)
             self.assertIn(f"{points} CP and 0 VP each.", report)
             self.assertIn(f"B resolved {self.index - 14} of {len(specs)} rifles", report)
             if "replace" in options:

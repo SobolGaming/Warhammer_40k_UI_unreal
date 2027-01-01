@@ -68,7 +68,7 @@ class PairHoldFire495(unittest.TestCase):
 
     def test_modes_receipts_and_automatic_completion_are_distinct(self):
         self.calls.clear()
-        for mode in (declare.SCOUT_FIRST, declare.prior.DEEP_FIRST, "--verify-pair-return-declare-scout-first"):
+        for mode in (declare.SCOUT_FIRST, declare.prior.DEEP_FIRST, "--verify-pair-return-volley-scout-first"):
             with self.assertRaisesRegex(SystemExit, "wrong Scout Hold fire mode"):
                 self.verify(mode)
         for profile in (probe.PAIR, probe.PAIR_COHERENCY):

@@ -50,6 +50,8 @@ Expect `INSTALLED_RUNTIME_PASS`. Verify the receipt in `.local/core-49.6.0/.deve
 
 From the repository root run each of the following. Inspect every PASS result. The Python launcher checks use the system Python on Windows. Linux remains untested.
 
+The history command below reproduces the original revision only. With later source use the [current history count, digest and command](history-discovery.md#commands) in its place.
+
 ```powershell
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

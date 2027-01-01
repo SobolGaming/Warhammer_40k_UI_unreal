@@ -182,6 +182,8 @@ try {
 
 Run the history tests from the repository root before using the server.
 
+The history command below reproduces the original revision only. With later source use the [current history count, digest and command](history-discovery.md#commands) in its place.
+
 ```powershell
 $historyReport = Join-Path (Get-Location).Path ('.local/history-' + [guid]::NewGuid().ToString('N') + '.json')
 python -I -B tests/migration/run_history_tests.py --expected 2024 --expected-sha256 aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6 --report $historyReport

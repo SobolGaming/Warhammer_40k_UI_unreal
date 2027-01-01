@@ -8,6 +8,7 @@ import runpy
 import sys
 import time
 import unittest
+import warnings
 from functools import lru_cache
 from pathlib import Path
 from unittest.mock import patch
@@ -21,7 +22,8 @@ def discover():
     cached = lru_cache(maxsize=512)(compile)
     loader = unittest.TestLoader()
     try:
-        with patch.object(runpy, "compile", cached, create=True):
+        # The runner's warnings policy only covers execution. Apply it to imports too.
+        with warnings.catch_warnings(action="error"), patch.object(runpy, "compile", cached, create=True):
             suite = loader.discover(str(Path(__file__).resolve().parent), pattern="test_prepare_*.py")
         print(f"Discovery compilation cache {cached.cache_info()}", file=sys.stderr)
         return suite
@@ -106,7 +108,7 @@ def run(expected, *, expected_sha256=None, report=None):
         result.origin = started
         return result
 
-    result = unittest.TextTestRunner(resultclass=collect).run(suite)
+    result = unittest.TextTestRunner(resultclass=collect, warnings="error").run(suite)
     wall = time.perf_counter() - started
     ids_ok = (expected > 0 and len(names) == len(set(names)) == result.testsRun == expected
               and [row["id"] for row in result.rows] == names
