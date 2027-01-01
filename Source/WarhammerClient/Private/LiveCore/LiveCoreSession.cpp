@@ -14444,7 +14444,7 @@ static bool NeedsImpactPairCheck(const TSharedPtr<FJsonObject>& Pending, const T
 }
 
 static bool MatchesHand(const FLiveCoreState& State, const FLiveCoreMissionChoice& Offer,
-    const TCHAR* Prefix, const TCHAR* Decline, bool bSetup496 = false)
+    const TCHAR* Prefix, const TCHAR* Decline, const FLiveCoreSetup496* Setup = nullptr)
 {
     const int32 Count = State.Options.Num();
     if (State.TacticalCards.IsEmpty() || Count != State.TacticalCards.Num() + 1 ||
@@ -14465,7 +14465,10 @@ static bool MatchesHand(const FLiveCoreState& State, const FLiveCoreMissionChoic
         const int32 Card = Remaining.IndexOfByPredicate([&](const FString& Name) { return Exact(Name, Title); });
         if (Card == INDEX_NONE || !Id.StartsWith(Prefix, ESearchCase::CaseSensitive)) { return false; }
         const auto Mission = Id.RightChop(FCString::Strlen(Prefix));
-        if (!Exact(Title, bSetup496 ? TacticalTitle496(Mission) : TacticalTitle(Mission))) { return false; }
+        // A safe unmapped ID may render like a known title. Match the
+        // issued target to the actual active record before enabling decline.
+        if ((Setup && !Setup->DrawSources.Contains(Mission)) ||
+            !Exact(Title, Setup ? TacticalTitle496(Mission) : TacticalTitle(Mission))) { return false; }
         Remaining.RemoveAt(Card);
     }
     return bKeep && Remaining.IsEmpty();
@@ -14494,7 +14497,7 @@ bool Common(const TSharedPtr<FJsonObject>& Row, const FString& Game, const FStri
 
 TOptional<FLiveCoreMissionChoice> Read(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, const FLiveCoreState& State, const FString& Viewer, bool bSetup496 = false)
+    const FString& Game, const FLiveCoreState& State, const FString& Viewer, const FLiveCoreSetup496* Setup = nullptr)
 {
     const auto Mission = Object(Projection, TEXT("mission_setup"));
     FString Source;
@@ -14541,9 +14544,9 @@ TOptional<FLiveCoreMissionChoice> Read(const TSharedPtr<FJsonObject>& Projection
         if (!String(Row, TEXT("secondary_mission_id"), Card) || Row->Values.Num() != 11 ||
             !Exact(Id, FString(Prefix) + Card)) { return {}; }
         Targets.Add(Card);
-        Offer.Titles.Add(bSetup496 ? TacticalTitle496(Card) : TacticalTitle(Card));
+        Offer.Titles.Add(Setup ? TacticalTitle496(Card) : TacticalTitle(Card));
     }
-    if (!MatchesHand(State, Offer, Prefix, Decline, bSetup496) || Targets.Num() != Legal->Num()) { return {}; }
+    if (!MatchesHand(State, Offer, Prefix, Decline, Setup) || Targets.Num() != Legal->Num()) { return {}; }
     // The legal list is sorted by mission ID, independently of button order.
     Targets.Sort();
     for (int32 Index = 0; Index < Targets.Num(); ++Index)
@@ -14623,15 +14626,15 @@ static bool CompleteCatalog496(const TSharedPtr<FJsonObject>& Record)
         IsString(Def, TEXT("restrictions_descriptor"), TEXT("chapter approved tactical mission support"));
 }
 
-bool MatchesHand(const FLiveCoreState& State, const FLiveCoreNewOrders& Offer, bool bSetup496 = false)
+bool MatchesHand(const FLiveCoreState& State, const FLiveCoreNewOrders& Offer, const FLiveCoreSetup496* Setup = nullptr)
 {
     return ScoringAlias(Offer.WindowId, TEXT("view-window-")) &&
-        LiveCoreProtocol::MatchesHand(State, Offer, Prefix, Decline, bSetup496);
+        LiveCoreProtocol::MatchesHand(State, Offer, Prefix, Decline, Setup);
 }
 
 TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, const FLiveCoreState& State, const FString& Owner, bool bSetup496 = false)
+    const FString& Game, const FLiveCoreState& State, const FString& Owner, const FLiveCoreSetup496* Setup = nullptr)
 {
     const auto Payload = Object(Request, TEXT("payload"));
     const auto Context = Object(Payload, TEXT("stratagem_context"));
@@ -14672,7 +14675,7 @@ TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
         FString Card;
         if (!IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) || Choice->Values.Num() != 5 ||
             !Null(Choice, TEXT("effect_selection")) || !Exact(OfferDigest(Object(Choice, TEXT("context"))), ContextDigest) ||
-            !Catalog(Record) || (bSetup496 && !CompleteCatalog496(Record)) ||
+            !Catalog(Record) || (Setup && !CompleteCatalog496(Record)) ||
             !IsString(Binding, TEXT("target_kind"), TEXT("tactical_secondary_card")) ||
             !IsString(Binding, TEXT("target_player_id"), *Owner) || !Null(Binding, TEXT("target_unit_instance_id")) ||
             !String(Binding, TEXT("target_secondary_mission_id"), Card) || Binding->Values.Num() != 4 ||
@@ -14680,9 +14683,9 @@ TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
         const FString Digest = OfferDigest(Record);
         if (!RecordDigest.IsEmpty() && !Exact(RecordDigest, Digest)) { return {}; }
         RecordDigest = Digest;
-        Offer.Titles.Add(bSetup496 ? TacticalTitle496(Card) : TacticalTitle(Card));
+        Offer.Titles.Add(Setup ? TacticalTitle496(Card) : TacticalTitle(Card));
     }
-    if (!MatchesHand(State, Offer, bSetup496)) { return {}; }
+    if (!MatchesHand(State, Offer, Setup)) { return {}; }
     return Offer;
 }
 }
@@ -18465,13 +18468,13 @@ static bool DrawFollowup(const FObject& View, const FObject& Request, const FObj
         if ((!Setup && !CompletedHand(Hand, State)) || !CommandInteraction(Request, State, bOrders, bReplace)) { return false; }
         if (bOrders)
         {
-            if (!Orders::Read(View, Request, Options, Game, State, Actor, Setup != nullptr) || !Exact(State.Options[0].Id, Orders::Decline) ||
+            if (!Orders::Read(View, Request, Options, Game, State, Actor, Setup) || !Exact(State.Options[0].Id, Orders::Decline) ||
                 State.Options.ContainsByPredicate([](const auto& Row)
                 {
                     return !Exact(Row.Label, Exact(Row.Id, Orders::Decline) ? TEXT("Decline Stratagem Window") : TEXT("New Orders"));
                 })) { return false; }
         }
-        else if (!MissionReplacement::Read(View, Request, Options, Game, State, Actor, Setup != nullptr) ||
+        else if (!MissionReplacement::Read(View, Request, Options, Game, State, Actor, Setup) ||
             !Exact(State.Options[0].Id, MissionReplacement::Decline) ||
             State.Options.ContainsByPredicate([](const auto& Row)
             {
@@ -26726,18 +26729,8 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
                 return FLiveCoreActionPrompt{TEXT("Movement"),
                     TEXT("Player A can review the first Movement choice. Both Tactical cards are unchanged.")};
             }
-            if (Setup496->AfterDeployment == EAfterDeployment496::AfterOrders)
-            {
-                return FLiveCoreActionPrompt{TEXT("Tactical replacement"),
-                    TEXT("This hand has two draw sources. The original decline receipt is unavailable. Review only.")};
-            }
             if (Setup496->AfterDeployment == EAfterDeployment496::AfterDraw)
             {
-                if (Exact(Setup496->DrawDecision, LiveCoreProtocol::Opening495::NewOrders))
-                {
-                    return FLiveCoreActionPrompt{TEXT("New Orders"),
-                        TEXT("This hand has two draw sources. The original draw receipt is unavailable. Review only.")};
-                }
                 if (Exact(Setup496->DrawDecision, LiveCoreProtocol::Opening495::HiddenType))
                 {
                     return FLiveCoreActionPrompt{TEXT("Private choice"), TEXT("Player A has a private decision. Read only.")};

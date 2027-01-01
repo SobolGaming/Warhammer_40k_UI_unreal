@@ -5528,6 +5528,24 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
             else
             {
+                const auto RejectSameTitle = [&](const FSetupSnapshot& Snapshot, const FString& Body)
+                {
+                    TSharedPtr<FJsonObject> Root;
+                    if (!Wire::ParseObject(Body, Root, Error)) { return false; }
+                    const auto& Rows = Root->GetObjectField(TEXT("projection"))->
+                        GetArrayField(TEXT("public_secondary_mission_card_states"));
+                    for (const auto& Item : Rows)
+                    {
+                        const auto Row = Item->AsObject();
+                        if (!Row->GetStringField(TEXT("secondary_mission_id")).Equals(TEXT("cleanse"), ESearchCase::CaseSensitive))
+                        { continue; }
+                        Row->SetStringField(TEXT("secondary_mission_id"), TEXT("Cleanse"));
+                        return TestTrue(Case + TEXT("a matching title cannot substitute for the target ID in ") + Snapshot.Alias(),
+                            Opens(Snapshot, DrawJson(Root), false));
+                    }
+                    return false;
+                };
+                if (!RejectSameTitle(After, Hand) || !RejectSameTitle(EndA, FinalHand)) { return false; }
                 const auto OneSource = Remap(FinalHand, TEXT('d'), TEXT('f'));
                 if (!TestTrue(TEXT("A can reopen the issued replacement after distinct draws"), Opens(EndA, FinalHand, true)) ||
                     !TestTrue(TEXT("A can reopen a direct replacement with one draw source"),
