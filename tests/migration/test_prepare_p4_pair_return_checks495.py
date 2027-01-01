@@ -322,9 +322,9 @@ class ReturnFireCheckpoints495(unittest.TestCase):
             for kind in ("decision_recorded", "stratagem_window_declined", "command_reroll_resolved",
                          "attack_sequence_step", "dice_rolled"):
                 changed.append([*events, dict(event_id="view-event-" + "d" * 64, event_type=kind, payload={})])
-            for variant in changed:
+            for index, variant in enumerate(changed):
                 final = end.finish(*deepcopy((meta, data, dict(delta, events=variant))))
-                with self.subTest(viewer=viewer, kinds=[e["event_type"] for e in variant]), \
+                with self.subTest(viewer=viewer, event_change=index), \
                         patch.dict(self.pages, {viewer: [*prefix, final]}), self.assertRaises(SystemExit):
                     self.verify()
 
@@ -404,10 +404,12 @@ class ReturnFireCheckpoints495(unittest.TestCase):
                 (events[1]["payload"], dict(timing_window_id=foreign["payload"]["opportunity_window_id"])),
                 (declines[0], dict(record_id=original[0]["payload"]["record_id"])),
             ])
-            for record in declines:
+            for ordinal, record in enumerate(declines, 1):
                 paid, = [o for o in record["request"]["options"] if o["option_id"] != probe.DECLINE]
-                self.reject_edits(viewer, [(record["result"], dict(selected_option_id=paid["option_id"],
-                                                          payload=paid["payload"]))])
+                with self.subTest(decline=ordinal, actor=record["result"]["actor_id"]):
+                    self.reject_edits(viewer, [
+                        (record["result"], dict(selected_option_id=paid["option_id"], payload=paid["payload"])),
+                    ])
             windows = [e["payload"] for e in events if e["event_type"] == "decision_requested"
                        and e["payload"]["decision_type"] == HIT]
             for i in (0, 1, 3):
@@ -416,15 +418,16 @@ class ReturnFireCheckpoints495(unittest.TestCase):
                 window = body["opportunity_window"]
                 trigger = body["stratagem_context"]["trigger_payload"]
                 paid, = [o for o in request["options"] if o["option_id"] != probe.DECLINE]
-                self.reject_edits(viewer, [
-                    (request, dict(actor_id=A if i < 3 else B)),
-                    (window, dict(anchor_event_ids=[original[1]["event_id"]])),
-                    (window, dict(sequence_number=window["sequence_number"] - 1)),
-                    (window, dict(state_hash=original[3]["payload"]["payload"]["opportunity_window"]["state_hash"])),
-                    (window["timing_window"], dict(active_player_id=A)),
-                    (trigger, dict(affected_unit_instance_id=SCOUTS if i < 3 else SHOOTER)),
-                    (paid["payload"]["catalog_record"], dict(record_id="view-record-" + "f" * 64)),
-                ])
+                with self.subTest(window=i):
+                    self.reject_edits(viewer, [
+                        (request, dict(actor_id=A if i < 3 else B)),
+                        (window, dict(anchor_event_ids=[original[1]["event_id"]])),
+                        (window, dict(sequence_number=window["sequence_number"] - 1)),
+                        (window, dict(state_hash=original[3]["payload"]["payload"]["opportunity_window"]["state_hash"])),
+                        (window["timing_window"], dict(active_player_id=A)),
+                        (trigger, dict(affected_unit_instance_id=SCOUTS if i < 3 else SHOOTER)),
+                        (paid["payload"]["catalog_record"], dict(record_id="view-record-" + "f" * 64)),
+                    ])
 
     def test_no_skipped_reordered_repeated_or_extra_events(self):
         self.stage(probe.return_rifle_checkpoint)

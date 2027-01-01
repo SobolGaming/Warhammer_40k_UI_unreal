@@ -601,9 +601,12 @@ class PairReturnVolley495(unittest.TestCase):
             report = output.getvalue()
             self.assertEqual(report.count("PASS - both histories"), 1)
             self.assertIn(prompt + " unanswered.", report)
-            self.assertIn(f"As B select all {len(specs)} eligible rifles against A's Scouts only.", report)
+            self.assertIn(f"As B select all {len(specs)} eligible rifles against A's Scouts only. "
+                          "Review and confirm once. Press Enter with B's weapon group choice unanswered.", report)
             side = "last" if deep else "first"
-            self.assertIn(f"As B choose the {side} displayed rifle group.", report)
+            self.assertIn(f"As B choose the {side} displayed rifle group. "
+                          "Press Enter with B's first hit Command Re-roll unanswered.", report)
+            self.assertIn(f"B chose the {side} displayed group. Core rolled two hit dice.", report)
             self.assertIn(f"{points} CP and 0 VP each.", report)
             self.assertIn(f"B resolved {self.index - 14} of {len(specs)} rifles", report)
             if "replace" in options:
@@ -612,5 +615,6 @@ class PairReturnVolley495(unittest.TestCase):
             else:
                 self.assertIn("Core selected the final rifle and completed Shooting automatically", report)
             self.assertEqual(receipt.read_bytes(), original)
-            for private in ("view-", first.SESSION, SCOUTS, SHOOTER, str(root), "weapon-instance:", "los:"):
+            for private in ("view-", first.SESSION, SCOUTS, SHOOTER, str(root), "weapon-instance:", "los:",
+                            f"{A}-return", f"{B}-return"):
                 self.assertNotIn(private, report)
