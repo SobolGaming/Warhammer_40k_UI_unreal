@@ -1843,9 +1843,6 @@ private:
         // At most one observation per later public turn during explicit recovery.
         TArray<TSharedPtr<const FLiveCoreSetup496>> ObservedPasses;
         FString SetupCursor;
-        FString SetupTargetObjective;
-        FString SetupBeaconUnit;
-        FString SetupGuardChoice;
         FString SetupCardOption;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
