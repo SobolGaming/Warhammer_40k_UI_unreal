@@ -4212,17 +4212,34 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             };
             const auto Reused = [&](const TCHAR* Why, const FString& From, const FString& To)
             { return RejectWaiting(Why, WaitingHeader.Replace(*From, *To), WaitingHand.Replace(*From, *To)); };
-            const auto* Substitute = After.bSecondRedraw ? TEXT("a-grievous-blow") :
-                (bDelayedStronghold || bCleanse) ? TEXT("centre-ground") :
-                bShuffle && !Retains(TEXT("bring-it-down")) ? TEXT("bring-it-down") : TEXT("behind-enemy-lines");
-            // Bring It Down can also be B's Fixed card. Change only A's replacement.
-            auto OtherDraw = Peer;
-            (OtherDraw.Pair.First.bReplacement ? OtherDraw.Pair.First : OtherDraw.Pair.Second).Id = Substitute;
+            FString DifferentHand;
+            if (bCleanse)
+            {
+                // A different valid masked choice can pass every standalone
+                // check. Only A's confirmed result rules it out for this B.
+                auto OtherDraw = Peer;
+                const auto Alternate = FCString::Strcmp(NewCard.Id, TEXT("a-grievous-blow")) == 0 ?
+                    FCard496{TEXT("bring-it-down"), TEXT("Bring It Down"), false, true} :
+                    FCard496{TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), false, true};
+                OtherDraw.Pair = {Alternate, Pair.Companion()};
+                OtherDraw.Follow = EDrawStop::Discard;
+                DifferentHand = CardsView(OtherDraw);
+                // One positive control per alternative. Use the same metadata
+                // and projection that the ongoing handoff must reject below.
+                if (bEitherCleanseMark &&
+                    !TestTrue(Case + TEXT("fresh B accepts the alternate public pair"),
+                        Opens(OtherDraw, DifferentHand, true, &Peer))) { return false; }
+            }
+            else
+            {
+                const auto* Substitute = After.bSecondRedraw ? TEXT("a-grievous-blow") :
+                    bDelayedStronghold ? TEXT("centre-ground") :
+                    bShuffle && !Retains(TEXT("bring-it-down")) ? TEXT("bring-it-down") : TEXT("behind-enemy-lines");
+                DifferentHand = WaitingHand.Replace(NewCard.Id, Substitute);
+            }
             if (!Reused(TEXT("B cannot reuse the old cursor"), Peer.Cursor(), PriorB.Cursor()) ||
                 !Reused(TEXT("B cannot reuse the old projection hash"), Peer.Digest(), PriorB.Digest()) ||
-                !RejectWaiting(TEXT("B cannot substitute another private draw"), WaitingHeader,
-                    FCString::Strcmp(NewCard.Id, TEXT("bring-it-down")) == 0 ? CardsView(OtherDraw) :
-                        WaitingHand.Replace(NewCard.Id, Substitute)) ||
+                !RejectWaiting(TEXT("B cannot substitute another private draw"), WaitingHeader, DifferentHand) ||
                 !RejectWaiting(TEXT("B cannot change the retained result"), WaitingHeader,
                     WaitingHand.Replace(*Source(TEXT('6')), *Source(TEXT('9'))))) { return false; }
             if (bShuffle)
