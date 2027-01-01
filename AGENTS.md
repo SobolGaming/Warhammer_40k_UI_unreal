@@ -2,6 +2,8 @@
 
 ## Active work
 
+**[Frontier first](docs/plans/unreal-migration-plan.md#frontier-first)** supersedes all earlier profile and test instructions. Develop only on the newest Core contract. Carry the shared code forward by default and run existing workflows on the new Core to find regressions. Never disable a working control simply because a minor revision changed. Never claim validation before the check. Preserve exact-build session binding, privacy and safe recovery. See [version policy](#supported-core-contracts).
+
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
@@ -626,7 +628,10 @@ PR #4/P1a is merged and closed; preserve its [exact evidence](docs/plans/evidenc
 
 ## Supported Core contracts
 
-The [three-contract limit](docs/plans/unreal-migration-plan.md#supported-core-contracts) supersedes older launch instructions throughout this file. Prioritize the newest integrated player version and keep at most two earlier supported versions. The active set is 49.6.0, 49.5.0 and 49.4.0. Default to 49.4.0. Only that version allows delayed observation during setup via Windows Attach. Preserve the current default and capability restrictions until their replacements are verified. Retire the oldest in the same change that introduces the next one. Check the Windows and Python launchers, preparation, host, package runner, game, spectators, tests and documentation together. Fail closed on retired versions. Never relabel a session or evidence. Historical fixtures and exact-version rejection cases are still useful.
+Follow the [upgrade procedure](docs/plans/unreal-migration-plan.md#adopt-a-core-release) and [three-contract ceiling](docs/plans/unreal-migration-plan.md#supported-core-contracts). Use 49.6.0 explicitly for development and gameplay checks. 49.5.0 and 49.4.0 are legacy. During transition only, the no-argument default remains 49.4.0 and delayed setup requires Windows Attach on that version. Promote the frontier across all launch paths when essential workflows pass.
+
+- Compare exact pins with [compare_core_contracts.py](scripts/compare_core_contracts.py). Review behavior, intentional changes and new APIs. Validate shared gameplay on the real successor first. Fix a proven incompatibility once at the shared boundary. Never fork a whole phase for a new version, preemptively rebuild identical controls or infer an outcome from an expected sequence.
+- Keep at most two older versions for lightweight checks and diagnosis. Do not backport new features or demand legacy parity. Retire excess versions in the same PR and [delete dead code and tests](docs/plans/unreal-migration-plan.md#retire-obsolete-tests), including scripts, registrations, packaging, pins and active instructions. Keep shared assets only for real consumers. Preserve dated evidence, saves and exact-session refusals.
 
 ## Repository boundaries
 
@@ -691,10 +696,10 @@ Every test in a required suite adds cost to every future PR. Design for fast exe
 
 ### Balance live regression
 
-Follow [Balanced live regression](docs/plans/unreal-migration-plan.md#balanced-live-regression) for every migration PR. Before testing, record the merge-order slot, affected paths, required selectors, deferred variants and next full run in the plan, guide and PR. Recheck the selection after integration.
+Follow [current selection](docs/plans/unreal-migration-plan.md#select-the-cases-before-testing) for every migration PR. Record the exact parent, slot, affected interfaces, selectors, outstanding coverage and next expansion before testing. Recheck on integration.
 
-- Exercise real Core and the framework on every runtime PR. Follow the [selection policy](docs/plans/unreal-migration-plan.md#select-the-cases-before-testing). Run one long game and the complementary Tactical game plus representative affected interactions. Retain offline, build, package, profile, rendered, shutdown and human checks. Use fresh games and the verified `current` installation for every packaged launch.
-- Run the full active set (currently seven) every fifth runtime milestone and immediately for shared framework, version, contract, privacy or recovery changes, related failures, uncertain impact and release. Update the active set and its evidence when deleting obsolete tests. Never rotate an unresolved failure. Record actual cases, evidence and costs. Parameterize uncommon choices instead of waiting for particular draws.
+- Run real frontier games on every runtime PR. Reuse one game for multiple interactions and repeat the changed boundary, recovery, privacy and framework controls. Keep builds, focused automation, histories, the verified fixed package installation, Managed, Attach, applicable graphical tests and human criteria. Respect screen holds.
+- Expand frontier coverage every fifth runtime merge and for relevant contract, release and risk triggers. Keep prior-version checks to startup, exact identity, a representative command, projection and shutdown. Run a particular older game only for a concrete regression or comparison. Never default to the seven-game legacy matrix. Record missing frontier coverage and actual test times. Do not erase failures.
 
 ## Limit work in progress
 

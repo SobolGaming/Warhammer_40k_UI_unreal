@@ -2,6 +2,14 @@
 
 This repository is a C++ Unreal Engine 5.8 presentation client for the separately maintained Python rules Core. It displays authenticated projections and collects player intent; **Core alone validates rules and changes authoritative game state**.
 
+## Contract evolution
+
+Apply [frontier first](docs/plans/unreal-migration-plan.md#frontier-first) before consulting historical workflow sections. Select a trusted exact build at launch. Keep identity, session and build checks separate from what an issued decision means. The supported interaction kind, variant, request and viewer determine which shared reader, draft, control and command builder to use. Shared behavior carries forward automatically to an adopted successor. The client never binds an old session to it.
+
+Compare the [old and new bundles](docs/development/core-startup.md#compare-core-contracts), then validate the same client paths against the real successor. A behavioral change can occur with an unchanged schema. Use a small version-specific translation only when a demonstrated difference requires it. Document the failing example, affected versions, preserving test and removal condition. Remove the translation with its final consumer. New sequences consume fresh issued decisions. A new ability using a known interaction should need no special case.
+
+Existing profile branches are migration debt. For example, 49.6 currently stops at the first Movement offer. Its version check in shooting describes an unported client path. It says nothing about whether Core supports shooting. Follow the [playability sequence](docs/plans/unreal-migration-plan.md#first-playable-windows-game) to replace such stops with shared, validated controls.
+
 ## Decision authority
 
 This is the design rule for all versions and phases. Existing version-specific paths still contain predictions. The [migration backlog](docs/plans/unreal-migration-plan.md#next-bounded-changes) retires them by interaction. The route descriptions below document particular builds and known limits. Never turn the combinations in those descriptions into new eligibility checks.

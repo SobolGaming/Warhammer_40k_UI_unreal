@@ -1,6 +1,6 @@
 # Faster feedback on Unreal client PRs
 
-**Windows x64, UE 5.8.3.** See the [five-merge decision](#five-merge-decision). The [migration plan](unreal-migration-plan.md#balanced-live-regression) owns acceptance. This supporting plan changes no current gate. The goal is to catch wrong commands, broken player views and real Core regressions on every gameplay PR, while running every expensive variant at least once per five migration merges.
+**Windows x64, UE 5.8.3.** The [frontier-first policy](unreal-migration-plan.md#frontier-first) and [current selection](unreal-migration-plan.md#select-the-cases-before-testing) govern acceptance from slot 42. Run real games on the newest contract, expand frontier coverage every fifth runtime merge and on material risks, and reserve legacy gameplay for specific diagnostics. The previous [five-merge decision](#five-merge-decision) and costs below record historical experiments.
 
 ## Current maintenance policy
 
