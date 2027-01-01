@@ -592,122 +592,136 @@ static bool CardPrompt496(const FLiveCoreActionPrompt& Prompt, bool bB, bool bTa
     if (bTarget)
     {
         return !bB && Same(Prompt.Title, TEXT("A Tempting Target")) &&
-            Same(Detail, TEXT("Player B chooses an objective in No Man's Land. Read only."));
+            Same(Detail, TEXT("Player B chooses an objective. Read only."));
     }
     return bB && Same(Prompt.Title, TEXT("Private choice")) &&
         Same(Detail, TEXT("Player A has a private decision. Read only."));
 }
 
-static bool TargetRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt)
+// Retain each actor's own request identities. A refresh or a fresh client
+// must receive the same options in the same order, with a new button binding.
+struct FCardRequests496
+{
+    TArray<FString> Requests, Options;
+    FString Type;
+
+    bool Matches(const FLiveCoreState& View, bool bNew)
+    {
+        using LiveCoreFormations495Integration::Same;
+        if (View.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || View.Options.IsEmpty() ||
+            !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive)) { return false; }
+        if (bNew)
+        {
+            if (Requests.Contains(View.RequestId)) { return false; }
+            Requests.Add(View.RequestId);
+            Type = View.RequestType;
+            Options.Reset();
+        }
+        else if (Requests.IsEmpty() || !Same(Requests.Last(), View.RequestId) || !Same(Type, View.RequestType) ||
+            Options.Num() != View.Options.Num()) { return false; }
+        for (int32 Index = 0; Index < View.Options.Num(); ++Index)
+        {
+            const auto& Row = View.Options[Index];
+            if (!Row.bAvailable || !View.HasAvailableOption(Row.Id) || Row.ReserveFigures ||
+                (bNew ? Options.Contains(Row.Id) : !Same(Options[Index], Row.Id))) { return false; }
+            if (bNew) { Options.Add(Row.Id); }
+        }
+        return true;
+    }
+};
+
+// These are display abbreviations on the standard board. They do not
+// determine which units or markers Core should offer.
+static FString SelectionName496(const FString& Unit)
 {
     using LiveCoreFormations495Integration::Same;
-    if (View.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
-        !Same(View.RequestType, TEXT("select_tempting_target_objective")) ||
-        !View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) ||
-        !Same(Prompt.Title, TEXT("A Tempting Target")) || !Prompt.Detail ||
-        !Same(Prompt.Detail, TEXT("Select the objective for your opponent.")) || View.Options.Num() != 4)
-    { return false; }
-    // The public Layout 3 has two central and two expansion markers. The
-    // finite rows are sorted by issued ID, independently of marker order.
+    if (Same(Unit, TEXT("army-alpha:deep-strike-unit"))) { return TEXT("Deep Strike"); }
+    if (Same(Unit, TEXT("army-alpha:scout-redeploy-unit"))) { return TEXT("Scouts"); }
+    if (Same(Unit, TEXT("army-alpha:strategic-reserve-unit"))) { return TEXT("Vehicle"); }
+    return Unit;
+}
+
+static FString MarkerName496(FString Id)
+{
+    Id.RemoveFromStart(TEXT("take-and-hold-vs-purge-the-foe-layout-3-"), ESearchCase::CaseSensitive);
+    return Id;
+}
+
+struct FSelection496
+{
+    FString Id, Objective, Unit;
+    int32 Index = INDEX_NONE;
+};
+
+static bool SelectionRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt,
+    bool bPreferSkip, FSelection496& Selected)
+{
+    using LiveCoreFormations495Integration::Same;
+    const bool bTarget = Same(View.RequestType, TEXT("select_tempting_target_objective"));
+    const bool bBeacon = Same(View.RequestType, TEXT("select_beacon_unit"));
+    const bool bGuard = Same(View.RequestType, TEXT("select_burden_of_trust_guard"));
+    if ((!bTarget && !bBeacon && !bGuard) || !Prompt.Detail ||
+        !Same(Prompt.Title, bTarget ? TEXT("A Tempting Target") : bBeacon ? TEXT("Beacon") : TEXT("Burden of Trust")) ||
+        !Same(View.PlayerHeader(), bTarget ? TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B") :
+            TEXT("PLAYER A   /   R1   /   TURN A   /   ACT A"))) { return false; }
+
+    bool bHasSkip = false, bHasUnit = false;
     for (int32 Index = 0; Index < View.Options.Num(); ++Index)
     {
         const auto& Row = View.Options[Index];
-        if (!Row.Id.StartsWith(TEXT("tempting:"), ESearchCase::CaseSensitive) ||
-            (Index > 0 && View.Options[Index - 1].Id.Compare(Row.Id, ESearchCase::CaseSensitive) >= 0)) { return false; }
-        const FString Target = Row.Id.RightChop(FCString::Strlen(TEXT("tempting:")));
-        if (!Row.bAvailable || !View.HasAvailableOption(Row.Id) || Row.ReserveFigures ||
-            !Same(Row.Label, TEXT("Select ") + Target) || !Same(View.FiniteOptionLabel(Index), Row.Label) ||
-            !View.Objectives.ContainsByPredicate([&](const auto& Marker)
-            { return Same(Marker.Id, Target) && (Same(Marker.Role, TEXT("central")) || Same(Marker.Role, TEXT("expansion"))); }))
-        { return false; }
+        FString Value = Row.Id;
+        const bool bSkip = bGuard && Value.RemoveFromStart(TEXT("skip:"), ESearchCase::CaseSensitive);
+        if (!bSkip && !Value.RemoveFromStart(bTarget ? TEXT("tempting:") : bBeacon ? TEXT("beacon:") : TEXT("guard:"),
+            ESearchCase::CaseSensitive)) { return false; }
+        FSelection496 Item;
+        Item.Id = Row.Id;
+        Item.Index = Index;
+        if (bTarget || bSkip) { Item.Objective = Value; }
+        else if (bBeacon) { Item.Unit = Value; }
+        // Layout 3 marker IDs have no colons. Keep the entire unit ID after the first separator.
+        else if (!Value.Split(TEXT(":"), &Item.Objective, &Item.Unit)) { return false; }
+        if (!bBeacon && !View.Objectives.ContainsByPredicate([&](const auto& Marker)
+            { return Same(Marker.Id, Item.Objective); })) { return false; }
+        // All models are deployed in this live game. Check the reference on
+        // the authenticated board without constructing a list of legal units.
+        if (!bTarget && !bSkip && !View.Models.ContainsByPredicate([&](const auto& Model)
+            { return Same(Model.OwnerPlayerId, View.ViewerPlayerId) && Same(Model.PlacedUnitId, Item.Unit); })) { return false; }
+        if (bGuard && Index > 0 && !Same(Item.Objective, Selected.Objective)) { return false; }
+        const FString Marker = MarkerName496(Item.Objective);
+        const FString Unit = SelectionName496(Item.Unit);
+        const FString Label = bTarget ? TEXT("Select ") + Item.Objective : bBeacon ? TEXT("Beacon ") + Item.Unit :
+            bSkip ? TEXT("Skip ") + Item.Objective : TEXT("Guard ") + Item.Objective + TEXT(" with ") + Item.Unit;
+        const FString Button = bTarget ? Label : bBeacon ? TEXT("Beacon ") + Unit :
+            bSkip ? TEXT("Skip ") + Marker : TEXT("Guard ") + Marker + TEXT(" with ") + Unit;
+        if (!Same(Row.Label, Label) || !Same(View.FiniteOptionLabel(Index), Button)) { return false; }
+        if (Index == 0 || (bGuard && (bPreferSkip ? bSkip : !bSkip && !bHasUnit))) { Selected = MoveTemp(Item); }
+        bHasSkip |= bSkip;
+        bHasUnit |= !bTarget && !bSkip;
     }
-    return true;
+    const TCHAR* Detail = bTarget ? TEXT("Select the objective for your opponent.") :
+        bBeacon ? TEXT("Choose the unit that will carry the Beacon.") :
+        !bHasUnit ? TEXT("Choose Skip for this objective.") :
+        bHasSkip ? TEXT("Choose a unit to guard this objective or skip it.") : TEXT("Choose a unit to guard this objective.");
+    return Selected.Index != INDEX_NONE && Same(Prompt.Detail, Detail);
 }
 
-// ReopenSessionAction deploys all three Alpha units. Core sorts by option
-// ID, so the vehicle follows Deep Strike and the Scouts on every delivery.
-constexpr TCHAR BeaconVehicle[] = TEXT("army-alpha:strategic-reserve-unit");
-static bool BeaconRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt)
-{
-    using LiveCoreFormations495Integration::Same;
-    if (!Same(View.RequestType, TEXT("select_beacon_unit")) || !Same(Prompt.Title, TEXT("Beacon")) ||
-        !Prompt.Detail || !Same(Prompt.Detail, TEXT("Choose the unit that will carry the Beacon.")) ||
-        View.Options.Num() != 3) { return false; }
-    const auto Issued = [&](int32 Index, const FString& Unit, const TCHAR* Label)
-    {
-        const auto& Row = View.Options[Index];
-        return Row.bAvailable && View.HasAvailableOption(Row.Id) && !Row.ReserveFigures &&
-            Same(Row.Id, TEXT("beacon:") + Unit) && Same(Row.Label, TEXT("Beacon ") + Unit) &&
-            Same(View.FiniteOptionLabel(Index), Label) && View.Models.ContainsByPredicate([&](const auto& Model)
-            { return Same(Model.OwnerPlayerId, TEXT("player-a")) && Same(Model.PlacedUnitId, Unit); });
-    };
-    return Issued(0, TEXT("army-alpha:deep-strike-unit"), TEXT("Beacon Deep Strike")) &&
-        Issued(1, TEXT("army-alpha:scout-redeploy-unit"), TEXT("Beacon Scouts")) &&
-        Issued(2, BeaconVehicle, TEXT("Beacon Vehicle"));
-}
-
-// ReopenSessionAction takes the first available guard on markers 1, 3 and 4.
-// The three assignments also give the expected unit order on this roster.
-struct FGuardStep496
-{
-    const TCHAR* Marker;
-    const TCHAR* Unit;
-    const TCHAR* Name;
-};
-constexpr FGuardStep496 GuardRoute496[] = {
-    {TEXT("attacker-home-01"), TEXT("army-alpha:deep-strike-unit"), TEXT("Deep Strike")},
-    {TEXT("central-01"), nullptr, nullptr},
-    {TEXT("central-02"), TEXT("army-alpha:scout-redeploy-unit"), TEXT("Scouts")},
-    {TEXT("defender-home-01"), BeaconVehicle, TEXT("Vehicle")},
-    {TEXT("expansion-01"), nullptr, nullptr},
-    {TEXT("expansion-02"), nullptr, nullptr}
-};
-constexpr int32 GuardCount496 = UE_ARRAY_COUNT(GuardRoute496);
-
-static bool GuardRows496(const FLiveCoreState& View, const FLiveCoreActionPrompt& Prompt, int32 Resolved)
-{
-    using LiveCoreFormations495Integration::Same;
-    const FString Suffix = GuardRoute496[Resolved].Marker;
-    const FString Objective = TEXT("take-and-hold-vs-purge-the-foe-layout-3-") + Suffix;
-    if (!Same(View.RequestType, TEXT("select_burden_of_trust_guard")) || !Same(Prompt.Title, TEXT("Burden of Trust")) ||
-        !Prompt.Detail || !View.Objectives.ContainsByPredicate([&](const auto& Marker) { return Same(Marker.Id, Objective); }))
-    { return false; }
-    int32 Index = 0;
-    const auto Issued = [&](const FString& Id, const FString& Label, const FString& Button)
-    {
-        if (!View.Options.IsValidIndex(Index)) { return false; }
-        const auto& Row = View.Options[Index];
-        return Same(Row.Id, Id) && Same(Row.Label, Label) && Row.bAvailable && View.HasAvailableOption(Id) &&
-            !Row.ReserveFigures && Same(View.FiniteOptionLabel(Index++), Button);
-    };
-    // The displayed rows are sorted by ID even though Skip comes first in the legal list.
-    for (int32 Slot = Resolved; Slot < GuardCount496; ++Slot)
-    {
-        const auto& Pending = GuardRoute496[Slot];
-        if (!Pending.Unit) { continue; }
-        if (!Issued(TEXT("guard:") + Objective + TEXT(":") + Pending.Unit,
-                TEXT("Guard ") + Objective + TEXT(" with ") + Pending.Unit,
-                TEXT("Guard ") + Suffix + TEXT(" with ") + Pending.Name) ||
-            !View.Models.ContainsByPredicate([&](const auto& Model)
-            { return Same(Model.OwnerPlayerId, TEXT("player-a")) && Same(Model.PlacedUnitId, Pending.Unit); }))
-        { return false; }
-    }
-    return Same(Prompt.Detail, Index == 0 ? TEXT("Choose Skip for this objective.") :
-            TEXT("Choose a unit to guard this objective or skip it.")) &&
-        Issued(TEXT("skip:") + Objective, TEXT("Skip ") + Objective, TEXT("Skip ") + Suffix) && Index == View.Options.Num();
-}
-
-static bool GuardHistory496(const FLiveCoreState& View, const TArray<FString>& Submitted, bool bPlayerB, FString& Summary)
+static bool GuardHistory496(const FLiveCoreState& View, const TArray<FSelection496>& Submitted, bool bPlayerB, FString& Summary)
 {
     const auto Choices = View.GuardChoices496();
     if (bPlayerB || Submitted.IsEmpty()) { return Choices.IsEmpty(); }
-    if (Choices.Num() != Submitted.Num() || Choices.Num() > GuardCount496) { return false; }
-    Summary += FString::Printf(TEXT("\nGuards: %d/6"), Choices.Num());
-    for (int32 Index = 0; Index < Choices.Num(); ++Index)
+    if (Choices.Num() != Submitted.Num()) { return false; }
+    Summary += FString::Printf(TEXT("\nGuards: %d"), Choices.Num());
+    // Check membership independently of result ordering. Render the exact
+    // sequence Core returned, including each explicitly skipped marker.
+    TSet<FString> Seen;
+    for (const auto& Choice : Choices)
     {
-        if (!LiveCoreFormations495Integration::Same(Choices[Index], Submitted[Index])) { return false; }
-        const auto& Answer = GuardRoute496[Index];
-        if (Answer.Unit) { Summary += FString::Printf(TEXT("\n%s: %s"), Answer.Marker, Answer.Name); }
+        const auto* Answer = Submitted.FindByPredicate([&](const auto& Row)
+        { return LiveCoreFormations495Integration::Same(Choice, Row.Id); });
+        if (!Answer || Seen.Contains(Answer->Objective)) { return false; }
+        Seen.Add(Answer->Objective);
+        Summary += TEXT("\n") + MarkerName496(Answer->Objective) + TEXT(": ") +
+            (Answer->Unit.IsEmpty() ? FString(TEXT("Skip")) : SelectionName496(Answer->Unit));
     }
     return true;
 }
@@ -910,12 +924,14 @@ struct FReserveRoute
     FDeploymentDraft Beta, Alpha;
     TArray<FDeploymentDraft> PlacedAlpha;
     TArray<FLiveCoreTerrainArea> OriginalAreas;
-    TArray<FString> DrawnTitles, CardRequests, CardOptionIds, GuardAnswers;
+    TArray<FString> DrawnTitles;
+    FCardRequests496 CardRequestsA, CardRequestsB;
+    TArray<FSelection496> GuardAnswers;
     ECardView PublicCardView = ECardView::Unknown;
-    FString CardRequestType, TargetRequestB, TargetObjective;
+    FString TargetObjective, BeaconUnit;
     int32 Kept = 0, LastPostsB = 0;
     bool bMandatoryRedraw = false, bMaskedB = false;
-    bool bBeaconSelected = false, bDeclinedOrders = false, bDeclinedReplacement = false;
+    bool bDeclinedOrders = false, bDeclinedReplacement = false;
     TSharedPtr<FLiveCoreSession> ReceiptClient;
     FString InvalidId, InvalidBody, Diagnostic;
 
@@ -1245,6 +1261,7 @@ struct FReserveRoute
             CardView != ECardView::Unknown && CardView == PublicCardView &&
             (CardView == ECardView::Movement) == bDeclinedReplacement)) { return Stop(); }
         const bool bTargeted = !TargetObjective.IsEmpty();
+        const bool bBeaconSelected = !BeaconUnit.IsEmpty();
         const bool bTarget = CardView == ECardView::TargetB;
         const bool bPrivateCard = CardView == ECardView::PrivateA;
         const bool bOrders = CardView == ECardView::Orders;
@@ -1477,10 +1494,10 @@ struct FReserveRoute
                         FString Summary = FString::Printf(TEXT("Player A's active Tactical missions\n%s\n%s"), *Cards[0], *Cards[1]);
                         if (!ExpectedTarget.IsEmpty()) { Summary += TEXT("\nTarget: ") + ExpectedTarget; }
                         const bool bShowBeacon = bBeaconSelected && !bB;
-                        if (bShowBeacon) { Summary += TEXT("\nBeacon: Vehicle"); }
+                        if (bShowBeacon) { Summary += TEXT("\nBeacon: ") + SelectionName496(BeaconUnit); }
                         if (!Test.TestTrue(TEXT("Only A sees the carrier and exact guard history. A fresh B has no local Target receipt"),
                             Same(View.TemptingObjective496(), ExpectedTarget) &&
-                            Same(View.BeaconUnit496(), bShowBeacon ? BeaconVehicle : TEXT("")) &&
+                            Same(View.BeaconUnit496(), bShowBeacon ? BeaconUnit : FString()) &&
                             GuardHistory496(View, GuardAnswers, bB, Summary) &&
                             Same(View.OpeningTacticalSummary(), Summary)))
                         { return Stop(); }
@@ -1495,23 +1512,22 @@ struct FReserveRoute
                         { return Stop(); }
                         if (bTarget && bB)
                         {
-                            if (!Test.TestTrue(TEXT("Only B can answer the current Target request with any of the four issued objectives"),
+                            FSelection496 Target;
+                            if (!Test.TestTrue(TEXT("Only B receives fresh buttons for the same issued objectives in order"),
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
-                                TargetRows496(View, Prompt.GetValue()) &&
-                                (Step == EStep::DrawnB ? TargetRequestB.IsEmpty() :
-                                    Same(View.RequestId, TargetRequestB) && Same(View.Options.Last().Id, PreviousChoice))))
+                                CardRequestsB.Matches(View, Step == EStep::DrawnB) &&
+                                SelectionRows496(View, Prompt.GetValue(), false, Target) &&
+                                (Step == EStep::DrawnB || Same(Target.Id, PreviousChoice))))
                             { return Stop(); }
-                            const auto& Choice = View.Options.Last().Id;
                             if (Step == EStep::ResumeTargetB)
                             {
-                                TargetObjective = Choice.RightChop(FCString::Strlen(TEXT("tempting:")));
-                                return Submit(EStep::TargetedB, *Choice);
+                                TargetObjective = Target.Objective;
+                                return Submit(EStep::TargetedB, *Target.Id);
                             }
                             if (Step != EStep::ReopenDrawnB)
                             {
-                                TargetRequestB = View.RequestId;
                                 PreviousOffer = LiveButton;
-                                PreviousChoice = Choice;
+                                PreviousChoice = Target.Id;
                             }
                             if (Step == EStep::RefreshDrawnB) { return Reopen(EStep::ReopenDrawnA, TEXT("player-a"), true); }
                         }
@@ -1521,37 +1537,21 @@ struct FReserveRoute
                             const bool bKeep = Same(View.RequestType, WhenDrawn);
                             const bool bBeacon = Same(View.RequestType, TEXT("select_beacon_unit"));
                             const bool bGuard = Same(View.RequestType, TEXT("select_burden_of_trust_guard"));
-                            if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
-                                View.DecisionPresentation == Presentation::FiniteOptions &&
+                            if (!Test.TestTrue(TEXT("Only A receives fresh buttons for the same issued card options in order"),
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
-                                View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
-                                (bNewCard ? !CardRequests.Contains(View.RequestId) :
-                                    !CardRequests.IsEmpty() && Same(View.RequestId, CardRequests.Last()) &&
-                                    Same(View.RequestType, CardRequestType) && View.Options.Num() == CardOptionIds.Num())))
+                                CardRequestsA.Matches(View, bNewCard)))
                             { return Stop(); }
-                            if (bNewCard)
-                            {
-                                CardRequests.Add(View.RequestId);
-                                CardRequestType = View.RequestType;
-                                CardOptionIds.Reset();
-                            }
-                            for (int32 Index = 0; Index < View.Options.Num(); ++Index)
-                            {
-                                const auto& Id = View.Options[Index].Id;
-                                if (bNewCard) { CardOptionIds.Add(Id); }
-                                else if (!Test.TestTrue(TEXT("Every delivered option survives refresh and reopen in order"),
-                                    Same(Id, CardOptionIds[Index]))) { return Stop(); }
-                            }
                             int32 ChoiceIndex = 0;
                             if (bKeep && !Test.TestTrue(TEXT("When Drawn displays every issued answer. Select Keep by ID"),
                                 WhenDrawnRows496(View, Prompt.GetValue(), ChoiceIndex))) { return Stop(); }
-                            if (bBeacon && !Test.TestTrue(TEXT("Beacon offers all and only A's deployed units, with the vehicle last"),
-                                BeaconRows496(View, Prompt.GetValue()))) { return Stop(); }
-                            if (bGuard && !Test.TestTrue(TEXT("Burden offers the next marker, each unused deployed unit and an explicit Skip"),
-                                GuardAnswers.Num() < GuardCount496 && GuardRows496(View, Prompt.GetValue(), GuardAnswers.Num())))
-                            { return Stop(); }
-                            if (bBeacon || (bGuard && !GuardRoute496[GuardAnswers.Num()].Unit))
-                            { ChoiceIndex = View.Options.Num() - 1; }
+                            FSelection496 Selection;
+                            if (bBeacon || bGuard)
+                            {
+                                if (!Test.TestTrue(TEXT("Each issued unit or Skip matches its button, marker and viewer"),
+                                    SelectionRows496(View, Prompt.GetValue(), !GuardAnswers.IsEmpty(), Selection)))
+                                { return Stop(); }
+                                ChoiceIndex = Selection.Index;
+                            }
                             if (!Test.TestTrue(TEXT("The selected option exists in this delivery"), View.Options.IsValidIndex(ChoiceIndex)))
                             { return Stop(); }
                             const auto& Row = View.Options[ChoiceIndex];
@@ -1568,8 +1568,8 @@ struct FReserveRoute
                                 (Step == EStep::ReopenDrawnA && bReplacement && !bTargeted))
                             {
                                 if (bKeep) { ++Kept; }
-                                else if (bBeacon) { bBeaconSelected = true; }
-                                else if (bGuard) { GuardAnswers.Add(Row.Id); }
+                                else if (bBeacon) { BeaconUnit = Selection.Unit; }
+                                else if (bGuard) { GuardAnswers.Add(MoveTemp(Selection)); }
                                 else if (bOrders) { bDeclinedOrders = true; }
                                 else { bDeclinedReplacement = true; }
                                 return Submit(EStep::DrawnA, *Row.Id);
@@ -1638,7 +1638,7 @@ struct FReserveRoute
                         if (Step == EStep::BattleA && bStrategicFirst) { return Refresh(EStep::RefreshBattleA); }
                     }
                     const int32 ExpectedAccepted = bCompleteNow ?
-                        16 + CardRequests.Num() + int32(bTargeted) : bCorrectB ? 14 : 12;
+                        16 + CardRequestsA.Requests.Num() + CardRequestsB.Requests.Num() : bCorrectB ? 14 : 12;
                     Client->Shutdown();
                     if (Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
                         Cleared() && !Network.bUnexpected && Network.PlayerPosts == Posts && Posts == ExpectedAccepted + Rejected &&
