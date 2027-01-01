@@ -2329,7 +2329,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         State.bBusy && State.bLastCommandCommitted && State.bLastCommandAccepted && NoActions(State))) { return false; }
     Reads.Reset();
     const auto Projection = Owner->GetObjectField(TEXT("projection"));
-    const auto& Cards = Projection->GetArrayField(TEXT("public_secondary_mission_card_states"));
+    const auto Cards = Projection->GetArrayField(TEXT("public_secondary_mission_card_states"));
     const auto Retry = [&](const TCHAR* Reason)
     {
         if (!Test.TestTrue(Case + Reason, Access::Respond(Client.Get(), 200, DrawJson(Owner)) &&
@@ -2339,10 +2339,21 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         Client->Refresh();
         return Access::Respond(Client.Get(), 200, Header) && State.bBusy;
     };
+    auto Incomplete = Cards;
+    Incomplete.RemoveAt(2);
+    Projection->SetArrayField(TEXT("public_secondary_mission_card_states"), Incomplete);
+    if (!Retry(TEXT("the payment cannot erase an unrelated active mission"))) { return false; }
+    Projection->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
     const auto Discard = Cards[0]->AsObject();
     const auto OldChoice = Discard->GetObjectField(TEXT("selection_payload"));
     if (bReplace)
     {
+        const auto Debit = Projection->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject()->
+            GetArrayField(TEXT("transactions")).Last()->AsObject();
+        const auto SourceId = Debit->GetStringField(TEXT("source_id"));
+        Debit->SetStringField(TEXT("source_id"), TEXT("stratagem-use:player-a:round-01:000099"));
+        if (!Retry(TEXT("an unrelated spend cannot confirm the replacement"))) { return false; }
+        Debit->SetStringField(TEXT("source_id"), SourceId);
         // This is a well-formed hand with the wrong target discarded.
         const auto OtherCard = Cards[2]->AsObject();
         Discard->SetStringField(TEXT("secondary_mission_id"), TEXT("no-prisoners"));
@@ -2368,6 +2379,11 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         State.OpeningTacticalSummary().Contains(TEXT("Previous Beacon: Scouts")) && State.BeaconUnit496().IsEmpty() &&
         NoActions(State) && Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
     Client->ContinuePlayerHandoff();
+    if (!Test.TestTrue(Case + TEXT("the same public cards cannot hide A's verified spend during handoff"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, Other)) && Access::Respond(Client.Get(), 200, CardsView(Other)) &&
+        !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && State.OpeningTacticalSummary().IsEmpty()))
+    { return false; }
+    Client->ContinuePlayerHandoff();
     if (!Test.TestTrue(Case + TEXT("B sees the public advance without the private choice, receipt or active control"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Other)) && Access::Respond(Client.Get(), 200, Visible) &&
         State.Error.IsEmpty() && State.PublicPoints && !State.PublicPoints->CommandA &&
@@ -2383,6 +2399,44 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     { return false; }
     if (!bReplace)
     {
+        // B's own answer was acknowledged, but B missed the following public
+        // offer. A spent CP in a separate client before B refreshed.
+        auto Target = Waiting;
+        Target.Follow = EDrawStop::Target;
+        Target.Pair.First = {TEXT("a-tempting-target"), TEXT("A Tempting Target")};
+        Target.CardActions = 0;
+        --Target.Revision;
+        auto Orders = Waiting;
+        Orders.Pair = Target.Pair;
+        Orders.Pair.First.bResolved = true;
+        const auto Movement = After(Orders);
+        const auto Paid = PaymentOutcome(Orders, Movement, CardsView(Orders), CardsView);
+        TArray<FOpenRequestAttempt> ObserverReads;
+        auto Observer = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Observer.Get(), ObserverReads);
+        Observer->OpenExistingSession(Endpoint, Control.Id, Target.Viewer());
+        const auto& Seen = Observer->GetState();
+        if (!Test.TestTrue(Case + TEXT("B starts at the public objective"),
+            Paid && Access::Respond(Observer.Get(), 200, Delivery(Control, Target)) &&
+            Access::Respond(Observer.Get(), 200, CardsView(Target)) && Seen.OpeningButtonOffer())) { return false; }
+        Observer->SubmitOption(FString(TEXT("tempting:")) + Target.Targets[0], Seen.OpeningButtonOffer());
+        Wire::FCommandEnvelope Answer;
+        if (!Test.TestTrue(Case + TEXT("B misses the projection after the accepted choice"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Observer.Get()), Answer, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Observer.Get(), 200, Delivery(Control, Orders, EReply::Accepted, Answer.CommandId, Target.Cursor())) &&
+            Access::Respond(Observer.Get(), 503, {}) && Seen.bLastCommandAccepted && NoActions(Seen) && Observer->CanRefresh()))
+        { return false; }
+        ObserverReads.Reset();
+        Observer->Refresh();
+        if (!Test.TestTrue(Case + TEXT("B sees A's later payment without an intervening A read"),
+            Access::Respond(Observer.Get(), 200, Delivery(Control, Movement)) &&
+            Access::Respond(Observer.Get(), 200, DrawJson(Paid)) && Seen.Error.IsEmpty() && NoActions(Seen) &&
+            Seen.AcceptedActionCount == 1 && Seen.PublicPoints && !Seen.PublicPoints->CommandA &&
+            Seen.OpeningTacticalSummary().Contains(TEXT("Discarded: A Tempting Target")) &&
+            Seen.OpeningTacticalSummary().Contains(TEXT("New Orders: A Tempting Target, 1 CP spent")) &&
+            Seen.TemptingObjective496().IsEmpty() &&
+            !ObserverReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
         // The earlier reader saw a private Beacon prompt. Another client
         // assigned the carrier and then spent CP before this one refreshed.
         auto Private = Start;
@@ -2406,6 +2460,28 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
             NoActions(Later) && !Later.bLastCommandHasOutcome && !Later.AcceptedActionCount &&
             !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
         { return false; }
+        // Even a later projection cannot attribute a payment to a request
+        // this client has already declined and reconciled.
+        auto Declined = Start;
+        Declined.Next = EAfterPlacement496::DeclinedOrders;
+        ++Declined.Revision;
+        TArray<FOpenRequestAttempt> FreeReads;
+        auto Free = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Free.Get(), FreeReads);
+        Free->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+        const auto& FreeState = Free->GetState();
+        if (!Access::Respond(Free.Get(), 200, Delivery(Control, Start)) || !Access::Respond(Free.Get(), 200, Initial))
+        { return false; }
+        Free->SubmitOption(TEXT("decline_stratagem_window"), FreeState.OpeningButtonOffer());
+        Wire::FCommandEnvelope FreeAnswer;
+        if (!Test.TestTrue(Case + TEXT("decline committed before an interrupted read"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Free.Get()), FreeAnswer, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Free.Get(), 200, Delivery(Control, Declined, EReply::Accepted, FreeAnswer.CommandId, Start.Cursor())) &&
+            Access::Respond(Free.Get(), 503, {}) && FreeState.bLastCommandAccepted && Free->CanRefresh())) { return false; }
+        Free->Refresh();
+        if (!Test.TestTrue(Case + TEXT("a later use cannot reference the declined request"),
+            Access::Respond(Free.Get(), 200, Header) && Access::Respond(Free.Get(), 200, Confirmed) &&
+            !FreeState.Error.IsEmpty() && FreeState.bLastCommandAccepted && NoActions(FreeState))) { return false; }
         const auto Use = Projection->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
         Use->SetStringField(TEXT("command_point_transaction_id"), TEXT("command-point:player-a:round-01:000099"));
         if (!Test.TestTrue(Case + TEXT("use must reference the real spend"), Opens(End, DrawJson(Owner), false)))
@@ -2883,7 +2959,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         State.HasAvailableOption(TEXT("draw")) && State.FiniteOptionLabel(0) == TEXT("Draw 2 Tactical missions") &&
                         Draw && Draw->Count == 2 && Draw->GameId == Control.Game && Draw->Viewer == View.Viewer() &&
                         Draw->RequestId == State.RequestId && Draw->Revision == View.Revision &&
-                        Draw->ProjectionVersion == State.ProjectionVersion && FString(Prompt->Title) == TEXT("Tactical missions");
+                        Draw->ProjectionVersion == State.ProjectionVersion && FString(Prompt->Title) == TEXT("Tactical missions") &&
+                        FString(Prompt->Detail) == TEXT("Draw the requested Tactical missions for Player A.");
                 }
                 if (!bFinite && (!NoActions(State) || State.OpeningButtonOffer())) { return false; }
                 const FString Message = FString(Prompt->Title) + TEXT(" ") + Prompt->Detail;
@@ -4346,11 +4423,36 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !RejectBattle(TEXT("The issued Movement members must stay ordered"),
                     TEXT(R"("army-alpha:deep-strike-unit:1","army-alpha:deep-strike-unit:2")"),
                     TEXT(R"("army-alpha:deep-strike-unit:2","army-alpha:deep-strike-unit:1")")) ||
-                !RejectBattle(TEXT("No points have been scored"), TEXT(R"("victory_points":0)"), TEXT(R"("victory_points":1)")))
+                !RejectBattle(TEXT("VP balance must agree with the transaction list"), TEXT(R"("victory_points":0)"), TEXT(R"("victory_points":1)")))
             { return false; }
         }
         else
         {
+            TSharedPtr<FJsonObject> DrawBody;
+            Wire::FReadError DrawError;
+            if (!Wire::ParseObject(FirstBattle, DrawBody, DrawError)) { return false; }
+            const auto DrawRequest = DrawBody->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+            const auto DrawPayload = DrawRequest->GetObjectField(TEXT("payload"));
+            const auto DrawChoice = DrawRequest->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+            DrawPayload->SetNumberField(TEXT("draw_count"), 1);
+            if (!TestTrue(Label + TEXT(" / the draw option cannot quote a different count"),
+                Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+            for (const int32 Count : {1, 3})
+            {
+                DrawPayload->SetNumberField(TEXT("draw_count"), Count);
+                DrawChoice->SetNumberField(TEXT("draw_count"), Count);
+                TArray<FOpenRequestAttempt> DrawReads;
+                auto Reader = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Reader.Get(), DrawReads);
+                Reader->OpenExistingSession(Endpoint, Control.Id, Choosing.Viewer());
+                const auto& Result = Reader->GetState();
+                const auto Expected = Count == 1 ? TEXT("Draw 1 Tactical mission") : TEXT("Draw 3 Tactical missions");
+                if (!TestTrue(Label + TEXT(" / ") + Expected,
+                    Access::Respond(Reader.Get(), 200, BattleHeader) && Access::Respond(Reader.Get(), 200, DrawJson(DrawBody)) &&
+                    Result.Error.IsEmpty() && Result.TacticalDraw && Result.TacticalDraw->Count == Count &&
+                    Result.HasAvailableOption(TEXT("draw")) && Result.FiniteOptionLabel(0) == Expected))
+                { return false; }
+            }
             if (!RejectBattle(TEXT("the issued draw must specify a count"), TEXT("draw_count"), TEXT("missing_count")) ||
                 !RejectBattle(TEXT("Each CP needs the first command phase grant"), TEXT("command_phase_start"), TEXT("other_grant")) ||
                 !RejectBattle(TEXT("No Tactical card may have been drawn"), TEXT(R"("public_secondary_mission_card_states":[)"),
@@ -5581,7 +5683,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             // Another session can advance before A reconciles a lost Keep,
             // or between a valid receipt and the first full projection.
-            enum class EAdvance { BeforeReplay, AfterReplay, AfterDraw, AfterBeacon, AfterGuard };
+            enum class EAdvance { BeforeReplay, PaidAfterKeep, AfterReplay, AfterDraw, AfterBeacon, AfterGuard };
             struct FReadCase
             {
                 const TCHAR* Name;
@@ -5594,6 +5696,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {TEXT("external When Drawn"), EDrawStop::When, Pass::Drawn},
                 {TEXT("external New Orders decline"), EDrawStop::Orders, Pass::DeclinedOrders},
                 {TEXT("both external declines"), EDrawStop::Orders, Pass::TacticalMovement},
+                {TEXT("external payment after Keep"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::PaidAfterKeep},
                 {TEXT("Target answered after Keep replay"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterReplay},
                 {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw},
                 {TEXT("both declines after Beacon"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::AfterBeacon},
@@ -5603,6 +5706,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             {
                 const auto Scenario = FString(TEXT("Recovery / ")) + Item.Name + TEXT(" / ");
                 const bool bDraw = Item.Advance == EAdvance::AfterDraw;
+                const bool bPaid = Item.Advance == EAdvance::PaidAfterKeep;
                 const bool bTarget = Item.Reply == EDrawStop::Target;
                 auto Start = bDraw ? Before : After;
                 auto Journal = After;
@@ -5635,6 +5739,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {
                     Start.Follow = EDrawStop::Discard;
                     Start.Pair = Start.Hand();
+                    if (bPaid) { Start.Pair.First.bReplacement = false; }
                     Choice = FString(TEXT("keep:")) + Start.Pair.Pending().Id;
                     if (!bTarget) { Start.Pair.Second = Item.Reply == EDrawStop::When ? After.Hand().First : After.Hand().Second; }
                     Journal.Pair = Start.Pair;
@@ -5646,7 +5751,14 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 auto Current = Journal;
                 Current.Next = Item.CurrentStep;
                 Current.Follow = EDrawStop::Orders;
-                if (Item.Reply == EDrawStop::Orders) { Current.Revision += Current.DeclinedOrders() ? 1 : 2; }
+                if (bPaid)
+                {
+                    Current.Discarded = Journal.Pair.First;
+                    Current.Pair.First = {TEXT("cleanse"), TEXT("Cleanse"), false, true};
+                    Current.References.DiscardResult = TEXT('9');
+                    Current.Revision += 19;
+                }
+                else if (Item.Reply == EDrawStop::Orders) { Current.Revision += Current.DeclinedOrders() ? 1 : 2; }
                 else
                 {
                     (Current.Pair.bSecondPending ? Current.Pair.Second : Current.Pair.First).bResolved = true;
@@ -5681,7 +5793,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 const auto Receipt = Delivery(Control, Journal, EReply::Accepted, Envelope.CommandId, Start.Cursor());
                 if (!bDraw && !bSelection)
                 {
-                    const bool bAdvanced = Item.Advance == EAdvance::BeforeReplay;
+                    const bool bAdvanced = bPaid || Item.Advance == EAdvance::BeforeReplay;
                     const auto Observed = Delivery(Control, bAdvanced ? Current : Journal);
                     const auto Replay = [&]()
                     {
@@ -5713,6 +5825,31 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     return TestTrue(Scenario + TEXT("refresh verifies the advanced checkpoint without a second submission"),
                         Access::Respond(Lost.Get(), 200, Delivery(Control, Current)) && Recovered.bBusy && CardsCleared(Recovered));
                 };
+                if (bPaid)
+                {
+                    // Only a later projection may prove the kept card was subsequently discarded.
+                    const auto Paid = PaymentOutcome(Journal, Current, CardsView(Journal), CardsView);
+                    if (!Paid) { return false; }
+                    const auto Confirmed = DrawJson(Paid);
+                    const auto Discard = Paid->GetObjectField(TEXT("projection"))->
+                        GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+                    const auto Source = Discard->GetStringField(TEXT("source_result_id"));
+                    Discard->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('b')));
+                    if (!RetryRead(TEXT("a discard with a different draw source cannot confirm Keep"), 200, DrawJson(Paid)))
+                    { return false; }
+                    Discard->SetStringField(TEXT("source_result_id"), Source);
+                    Discard->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+                    if (!RetryRead(TEXT("a discard without the resolved selection cannot confirm Keep"), 200, DrawJson(Paid)) ||
+                        !TestTrue(Scenario + TEXT("only Keep is attributed locally after the other client spends"),
+                            Access::Respond(Lost.Get(), 200, Confirmed) && Recovered.Error.IsEmpty() &&
+                            Recovered.bLastCommandAccepted && Recovered.AcceptedActionCount == 1 && NoActions(Recovered) &&
+                            Recovered.PublicPoints && !Recovered.PublicPoints->CommandA &&
+                            Recovered.OpeningTacticalSummary().Contains(TEXT("Discarded: A Grievous Blow")) &&
+                            Recovered.OpeningTacticalSummary().Contains(TEXT("New Orders: A Grievous Blow, 1 CP spent")) &&
+                            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                    { return false; }
+                    continue;
+                }
                 const auto Incomplete = [&](const TCHAR* Why, const FSetupSnapshot& Missing)
                 { return RetryRead(Why, 200, CardsView(Missing)); };
                 if (bSelection)
