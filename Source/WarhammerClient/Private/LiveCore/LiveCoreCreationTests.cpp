@@ -2423,11 +2423,11 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
             Reader->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
         Reader->ContinuePlayerHandoff();
         const bool bChanged = Scenario == ERead::ChangedMode;
-        auto Fixed = Movement.FixedA();
-        Fixed.Next = EAfterPlacement496::Battle;
+        auto FixedProjection = Movement.FixedA();
+        FixedProjection.Next = EAfterPlacement496::Battle;
         if (!Test.TestTrue(Case + TEXT(" / B reads Movement without a local command"),
-            Access::Respond(Reader.Get(), 200, bChanged ? Delivery(Control, Fixed) : Header) && State.bBusy &&
-            Access::Respond(Reader.Get(), 200, bChanged ? Setup(Control, Fixed) : Visible) &&
+            Access::Respond(Reader.Get(), 200, bChanged ? Delivery(Control, FixedProjection) : Header) && State.bBusy &&
+            Access::Respond(Reader.Get(), 200, bChanged ? Setup(Control, FixedProjection) : Visible) &&
             !State.bLastCommandHasOutcome && NoActions(State) &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
         const auto Summary = State.OpeningTacticalSummary();
