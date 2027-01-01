@@ -1,12 +1,36 @@
 # Unreal client migration and development plan
 
-**Revision 1044, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1045, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-OUTCOME — Paid and free Tactical choices
+
+On `codex/p2-outcome-496` from [#318](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/318) extend the 49.6.0 player preview through the first Movement prompt. Keep the supported opening setup. Movement input, other stratagems and additional profiles are outside this change.
+
+- [ ] Offer the actor all issued New Orders and Tactical replacement answers, including the actual targets and declines. Identify each target and display Core’s price. Keep command, viewer, request, window, entity and option integrity through confirmation. Do not constrain the offer to a pair of titles, fixture price, order, predicted balance or successor.
+- [ ] Render the authenticated view’s active and discarded records, selections, resources and actual next prompt. Preserve private details for their owner, keep historical selections separate from active ones and leave hidden data hidden. Check retained state, including an empty active list. Never determine the result from an assumed draw or alias. Retain [Core #923](https://github.com/SobolGaming/Warhammer_40k_AI/issues/923) protection.
+- [ ] Reconcile paid and free answers, later reads and external progress. Bind committed results to the issued choice. Reject conflicting records and stale buttons. Keep uncertain commands locked for exact replay. Do not treat a newer view as a receipt. Check refresh, reopen, handoff and a skipped intermediate prompt.
+- [ ] Delete superseded decline-only, fixed-card, price and successor requirements and tests. Share contract fixtures and vary order, quantity above two, actor visibility, result and recovery. Preserve legitimate refusal, identity and privacy controls. Record both independent reviews, before/after inventories, Windows builds, timings and actual coverage. Linux is untested.
+
+### Verification
+
+**Full slot 42 on parent 2fae0b82bacf55549e4aebccb4229bb2a37aeda1.** Recovery and privacy change. Run the full [live regression selection](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/2fae0b82bacf55549e4aebccb4229bb2a37aeda1/docs/plans/unreal-migration-plan.md#select-the-cases-before-testing) now. Next scheduled full run remains 45.
+
+Required on this candidate under `Warhammer.LiveCore.Setup.` for Core 49.5.0 (7) — `PairReturnHoldDeepFirst495`, `FixedMovementScoutFirst495`, `PairReturnHoldScoutFirst495`, `TacticalDrawADeepFirst495`, `AttachedCommanderWreathedSecondCommand495`, `AttachedShadowLordSecondCommand495`, `AttachedShadowLordUseShooter495`. Also run `Warhammer.LiveCore.Integration.` on 49.6.0 — `RealSessionAction`, `ReopenSessionAction`, `LocalPlayerHandoffAction`. No scheduled cases deferred. For all seven gameplay controls use the [49.5.0 Editor commands](../development/p5-attached-second-command-495.md#dedicated-setup-tests) on this PR’s integrated source and Editor. Use only that guide’s dedicated tests section. Keep this milestone’s own package, host and visible instructions.
+
+The two Windows x64 UE 5.8.3 graphical checks below block merge. Codex runs them. No human choice is required. Follow the [preparation, compilation, placement and launch instructions](../development/p2-outcome-496.md) using the reviewed source, Core 49.6.0 `275cd2ff`, one window per game up to ten minutes, loopback and a fresh verified [current](#windows-playtest-slot) path and hash before each launch. Record private captures, responses and shutdown.
+
+- [ ] **P2-OUTCOME496-V1** Managed. Create with both players Tactical. Reserve the vehicle and Deep Strike. Place B’s Scouts then A’s Scouts. Complete redeploy then pre-battle for A and B. Confirm ten placed, four unplaced and B waiting. Return to A, refresh and draw. Follow the checks below. Prefer a paid New Orders target. Verify owned shutdown.
+- [ ] **P2-OUTCOME496-V2** Attach. Use a separate server. Choose Tactical A and Fixed B (Assassination and Bring It Down). Use the same reserves, placements and passes. Check the Fixed missions. Return to A, refresh and draw. Follow the checks below. Prefer a free New Orders decline then a paid replacement. Verify server health after client exit, then stop the test server.
+
+**Both games.** Check the opening board and 16 footprint outlines. Hand off through the opaque curtain and Ready. Refresh both players. On issued When Drawn choose Keep if offered. For an objective choose an offered marker as B. For carrier or guard choose an offered unit as A and prefer Skip on further assignments if issued. Check B cannot see private selections. Do not seek named draws.
+
+Use only offered options. Check the actor, exact target and displayed cost before submitting once. Verify one creation (201), one start (200), 13 accepted commands through draw and one HTTP 200 per subsequent action. Check both refreshed views for actual balances, scores, active and discarded titles, authorized selections and next prompt. Stop at Movement without moving. Preserve and investigate unexpected responses. Do not synthesize missing decisions.
 
 ## Attached command profiling — Repeated handoff checks
 
