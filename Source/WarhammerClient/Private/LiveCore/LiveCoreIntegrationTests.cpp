@@ -1649,9 +1649,9 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-SINGLE496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("TacticalReopen496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
-                        Test.AddInfo(FString::Printf(TEXT("P2-SINGLE496 mandatory=%d"), int32(bMandatoryRedraw)));
+                        Test.AddInfo(FString::Printf(TEXT("TacticalReopen496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }
