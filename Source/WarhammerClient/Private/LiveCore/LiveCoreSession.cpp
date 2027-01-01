@@ -22446,8 +22446,12 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
             if ((!bReceipt && !bExternal) || Earlier.Resolved(Row.Key)) { return false; }
             continue;
         }
-        if (!Exact(*Source, Row.Value) ||
-            (Earlier.Resolved(Row.Key) && !Next.Resolved(Row.Key))) { return false; }
+        // After further play an unresolved title can be a new draw. Only
+        // the original answer and previously resolved records stay bound.
+        // On the command's own checkpoint every retained source must match.
+        const bool bResolved = Earlier.Resolved(Row.Key);
+        if ((!Exact(*Source, Row.Value) && (bResolved || (!bLaterAnswer && !bExternal))) ||
+            (bResolved && !Next.Resolved(Row.Key))) { return false; }
     }
     if (!Earlier.BeaconUnit.IsEmpty() && !Exact(Next.BeaconUnit, Earlier.BeaconUnit)) { return false; }
     const bool bAdvanced = Earlier.CanChooseGuard() && Next.Revision > Earlier.Revision;

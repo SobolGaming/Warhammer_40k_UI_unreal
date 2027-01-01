@@ -4981,6 +4981,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 else
                 {
                     (Current.Pair.bSecondPending ? Current.Pair.Second : Current.Pair.First).bResolved = true;
+                    // A later answer can return the same unresolved mission
+                    // on a new record. The submitted Keep must stay bound.
+                    if (Item.Reply == EDrawStop::When) { Current.Pair.Second.bReplacement = true; }
                     Current.TargetMarker = bTarget ? TemptingObjectives[1] : nullptr;
                     ++Current.CardActions;
                     Current.Revision += 4;
@@ -5050,6 +5053,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 }
                 if (!bDraw)
                 {
+                    if (Item.Reply == EDrawStop::When)
+                    {
+                        auto ChangedKeep = Current;
+                        ChangedKeep.Pair.First.bReplacement = true;
+                        if (!Incomplete(TEXT("an intervening answer cannot change the kept source"), ChangedKeep)) { return false; }
+                    }
                     auto MissingKeep = Current;
                     MissingKeep.Pair.First.bResolved = false;
                     if (!Incomplete(TEXT("a later decision cannot replace proof of Keep"), MissingKeep)) { return false; }
