@@ -3870,7 +3870,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
     // also cause Core to replace the other card in the same reply.
     const auto AnswerWhenDrawn = [&](FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts,
         FSetupSnapshot& Active, EDrawStop Next, bool bRecover = false, FCard496 NewCard = {}, bool bCleanseBeforeRedraw = false,
-        FCard496 FirstDraw = {}, bool bSkipHandoff = false)
+        FCard496 FirstDraw = {}, bool bSkipHandoff = false, int32 PriorActions = 0)
     {
         const auto& State = Client.GetState();
         const auto Pair = Active.Hand();
@@ -3946,7 +3946,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Edited = Saved;
         }
         if (!TestTrue(Case + TEXT("only the bound choices on the issued card are available"),
-            Attempts.IsEmpty() && Access::PendingBody(Client).IsEmpty() && AtPlaced(State, Active))) { return false; }
+            State.AcceptedActionCount == PriorActions && Attempts.IsEmpty() &&
+            Access::PendingBody(Client).IsEmpty() && AtPlaced(State, Active))) { return false; }
         Submit();
         Submit();
         if (Pair.bOffersShuffle) { Client.SubmitOption((bShuffle ? TEXT("keep:") : TEXT("shuffle:")) + Mission, Current); }
@@ -4006,7 +4007,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Skipped.Follow = Bypass;
             if (!TestTrue(Case + TEXT("a receipt cannot bypass the pending companion for ") + FollowType(Bypass, false, EDrawOwner::A),
                 Access::Respond(Client, 200, Delivery(Control, Skipped, EReply::Accepted, Command.CommandId, Active.Cursor())) &&
-                State.bUnknown && Cleared() && Reconcile(Client, Attempts, false, Header, true) &&
+                State.bUnknown && Cleared() && Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) &&
                 Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
             Attempts.Reset();
             return true;
@@ -4030,19 +4031,19 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Case + TEXT("lost reply stays locked and a recycled request cannot authorize replay"),
                 Attempts.IsEmpty() && State.bUnknown && State.bCanReconcile && Cleared() && !Client.CanRefresh() &&
                 !Client.CanBeginPlayerHandoff() && Reconcile(Client, Attempts, false,
-                    Header.Replace(After.Alias(), Active.Alias()), false) &&
-                Reconcile(Client, Attempts, false, Header, true) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
+                    Header.Replace(After.Alias(), Active.Alias()), false, 200, false, PriorActions) &&
+                Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
             { return false; }
             const auto Wrong = Receipt.Replace(*After.Digest(), *FString::ChrN(64, TEXT('7')));
             if (!TestTrue(Case + TEXT("a conflicting receipt requires another explicit replay of the identical command"),
                 Wrong != Receipt && Access::Respond(Client, 200, Wrong) && State.bUnknown && Cleared() &&
-                Reconcile(Client, Attempts, false, Header, true) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
+                Reconcile(Client, Attempts, false, Header, true, 200, false, PriorActions) && Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive)))
             { return false; }
             Attempts.Reset();
         }
         if (!TestTrue(Case + TEXT("the receipt alone cannot publish cards or enable the next decision"),
             Access::Respond(Client, 200, Receipt) && State.bLastCommandAccepted && State.bLastCommandCommitted &&
-            State.AcceptedActionCount == 1 && State.bBusy && Cleared() && Attempts.Num() == 1 &&
+            State.AcceptedActionCount == PriorActions + 1 && State.bBusy && Cleared() && Attempts.Num() == 1 &&
             !Attempts[0].bMutation && Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
         const auto RejectChange = [&](const TCHAR* Why, const FString& Changed)
         {
@@ -4207,7 +4208,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
         }
         if (!TestTrue(Case + TEXT("A sees both expected titles, board and points at the verified next choice"),
-            Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() && State.AcceptedActionCount == 1 &&
+            Access::Respond(Client, 200, Hand) && State.Error.IsEmpty() && State.AcceptedActionCount == PriorActions + 1 &&
             State.bLastCommandAccepted && AtPlaced(State, After) && (!bRedraw || !State.OpeningSharedDrawSource496()))) { return false; }
         if (IsWhenDrawn(Next) && After.Pair.First.bReplacement != After.Pair.Second.bReplacement)
         {
@@ -5207,7 +5208,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         if (!TestTrue(TEXT("the original Lines button cannot keep the returned card"),
                             PairAttempts.Num() == ReadsBefore && AtPlaced(PairState, Active))) { return false; }
                     }
-                    if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Then, false, Mandatory)) { return false; }
+                    // Without the first handoff the Shuffle is still counted
+                    // when A answers the intervening Keep or replays it.
+                    if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Then, false, Mandatory,
+                        false, {}, false, bSkipHandoff ? 1 : 0)) { return false; }
+                    bSkipHandoff = false;
                     Mandatory = {};
                     Next = Then;
                     Then = EDrawStop::Orders;
