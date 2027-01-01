@@ -1508,7 +1508,8 @@ struct FReserveRoute
                         else if (Deployment == EDeploymentView::CardAction && !bB)
                         {
                             const bool bNewCard = Step == EStep::DrawnA || Step == EStep::TargetedA;
-                            const bool bShuffle = bKeep && bSharedDrawSource &&
+                            const bool bLinkedPair = Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"));
+                            const bool bOpeningShuffle =
                                 (Same(Mission, TEXT("behind-enemy-lines")) || Same(Mission, TEXT("forward-position"))) &&
                                 (Cards.Contains(TEXT("Assassination")) || Cards.Contains(TEXT("Centre Ground")) ||
                                  Cards.Contains(TEXT("Display of Might")) || Cards.Contains(TEXT("Engage on All Fronts")) ||
@@ -1516,6 +1517,7 @@ struct FReserveRoute
                                  Cards.Contains(TEXT("Overwhelming Force")) || Cards.Contains(TEXT("Secure No Man's Land")) ||
                                  Cards.Contains(TEXT("A Tempting Target")) || Cards.Contains(TEXT("Beacon")) ||
                                  Cards.Contains(TEXT("Burden of Trust")));
+                            const bool bShuffle = bKeep && bSharedDrawSource && (bLinkedPair || bOpeningShuffle);
                             if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
                                 View.DecisionPresentation == Presentation::FiniteOptions &&
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
@@ -1642,9 +1644,9 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-COMPANION496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("P2-CLEANSE496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
-                        Test.AddInfo(FString::Printf(TEXT("P2-COMPANION496 mandatory=%d"), int32(bMandatoryRedraw)));
+                        Test.AddInfo(FString::Printf(TEXT("P2-CLEANSE496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }
