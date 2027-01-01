@@ -1471,7 +1471,6 @@ struct FLiveCoreState
     const FLiveCoreMovementOrder* CurrentMovementOrder() const;
     bool bEndTurnScoring = false;
 #if WITH_DEV_AUTOMATION_TESTS
-    bool OpeningSharedDrawSource496() const;
     TArray<FString> GuardChoices496() const;
 #endif
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
@@ -1847,7 +1846,7 @@ private:
         FString SetupTargetObjective;
         FString SetupBeaconUnit;
         FString SetupGuardChoice;
-        bool bSetupShuffle = false;
+        FString SetupCardOption;
         TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         TArray<FLiveCoreDeploymentPose> ScoutPoses;
         bool bCoteriePledge = false;
