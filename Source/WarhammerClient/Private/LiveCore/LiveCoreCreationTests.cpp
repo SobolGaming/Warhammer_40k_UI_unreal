@@ -5474,6 +5474,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 ++Result.CardActions;
                 ++Result.Revision;
                 if (!TestTrue(Label + TEXT(" / no button for A"), !Seen.OpeningButtonOffer())) { return false; }
+                // Keep both public offers in the local cache before B replies remotely.
+                for (const auto& Witness : {Peer, After})
+                {
+                    if (!Observed->BeginPlayerHandoff()) { return false; }
+                    Observed->ContinuePlayerHandoff();
+                    if (!TestTrue(Label + TEXT(" / both viewers witness the offer"),
+                        Access::Respond(Observed.Get(), 200, Delivery(Control, Witness)) &&
+                        Access::Respond(Observed.Get(), 200, CardsView(Witness)) &&
+                        Seen.Error.IsEmpty() && AtPlaced(Seen, Witness))) { return false; }
+                }
                 Observed->Refresh();
                 if (!TestTrue(Label + TEXT(" / B answered elsewhere"),
                     Access::Respond(Observed.Get(), 200, Delivery(Control, Result)) && Seen.bBusy)) { return false; }
@@ -5493,6 +5503,52 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Seen.AcceptedActionCount == int32(bLocal) && Reads.Num() == 2 &&
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
             { return false; }
+            if (!bLocal)
+            {
+                auto Waiting = Peer;
+                Waiting.Pair = Result.Pair;
+                Waiting.Follow = Result.Follow;
+                ++Waiting.Revision;
+                ++Waiting.CardActions;
+                if (!DeclinePair(Observed.Get(), Reads, Result, Waiting, Label, CardsView(Result))) { return false; }
+                // Start with only B's checkpoint. A header alone can limit
+                // the next read but cannot establish the public option set.
+                for (const bool bInterrupted : {false, true})
+                {
+                    TArray<FOpenRequestAttempt> RemoteReads;
+                    auto Remote = MakeShared<FLiveCoreSession>(Launch);
+                    Access::HoldRequests(Remote.Get(), RemoteReads);
+                    const auto& PublicView = Remote->GetState();
+                    Remote->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                    if (!TestTrue(Label + TEXT(" / begin with B's public request"),
+                        Access::Respond(Remote.Get(), 200, OtherHeader) &&
+                        Access::Respond(Remote.Get(), bInterrupted ? 503 : 200, bInterrupted ? FString() : OtherHand) &&
+                        (bInterrupted ? !PublicView.bHasSession && NoActions(PublicView) : AtPlaced(PublicView, Peer))))
+                    { return false; }
+                    if (bInterrupted) { Remote->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer()); }
+                    else { Remote->Refresh(); }
+                    if (!TestTrue(Label + TEXT(" / B can advance without seeing the external selection"),
+                        Access::Respond(Remote.Get(), 200, Delivery(Control, Waiting)) &&
+                        Access::Respond(Remote.Get(), 200, Remap(CardsView(Waiting), TEXT('5'), TEXT('8'))) &&
+                        PublicView.Error.IsEmpty() && AtPlaced(PublicView, Waiting) &&
+                        PublicView.TemptingObjective496().IsEmpty() && Remote->BeginPlayerHandoff()))
+                    { return false; }
+                    if (!bInterrupted)
+                    {
+                        Remote->ContinuePlayerHandoff();
+                        if (!TestTrue(Label + TEXT(" / the public subset survives B's refresh"),
+                            Access::Respond(Remote.Get(), 200, Delivery(Control, Result)) &&
+                            Access::Respond(Remote.Get(), 200, UnboundProjection) && !PublicView.Error.IsEmpty() &&
+                            DisplayClearedForHandoff(PublicView) && CardsCleared(PublicView))) { return false; }
+                    }
+                    Remote->ContinuePlayerHandoff();
+                    if (!TestTrue(Label + TEXT(" / only A receives the authoritative result without a local command"),
+                        Access::Respond(Remote.Get(), 200, Delivery(Control, Result)) &&
+                        Access::Respond(Remote.Get(), 200, CardsView(Result)) && PublicView.Error.IsEmpty() &&
+                        AtPlaced(PublicView, Result) && !RemoteReads.ContainsByPredicate(
+                            [](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+                }
+            }
         }
 
         TArray<FOpenRequestAttempt> Attempts;

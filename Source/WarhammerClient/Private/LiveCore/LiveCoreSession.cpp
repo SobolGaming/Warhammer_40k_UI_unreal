@@ -235,7 +235,9 @@ struct FLiveCoreSetup496
     // A confirms the marker from the card. B can remember only a
     // command this session submitted and Core acknowledged.
     FString TargetObjective;
-    // A fresh B can verify that Target is over without seeing the marker.
+    // B can observe progress without seeing the selection. Preserve only the
+    // witnessed public IDs for A's next result, never an actionable offer.
+    TArray<FString> UnconfirmedTargetIds;
     bool bTargetResolved = false;
     bool CanTarget() const
     {
@@ -22152,10 +22154,13 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         Exact(Prior->Session, Current->Session) && Exact(Prior->Game, Current->Game))
     {
         Current->TargetObjective = Prior->TargetObjective;
-        if (!Current->TargetObjective.IsEmpty())
+        const bool bPending = Exact(Current->DrawDecision, Opening495::Tempting);
+        if (Prior->bTargetResolved && bPending) { return false; }
+        Current->bTargetResolved = Prior->bTargetResolved || (Prior->CanTarget() && !bPending);
+        if (Current->bTargetResolved && Current->TargetObjective.IsEmpty() &&
+            (!Opponent || Opponent->TargetObjective.IsEmpty()))
         {
-            if (Exact(Current->DrawDecision, Opening495::Tempting)) { return false; }
-            Current->bTargetResolved = true;
+            Current->UnconfirmedTargetIds = Prior->CanTarget() ? Prior->IssuedOptions : Prior->UnconfirmedTargetIds;
         }
     }
     if (!VerifyMaskedCards(*Current, Prior, Opponent)) { return false; }
@@ -22218,15 +22223,6 @@ static bool VerifiedMovementA(const TMap<FString, TSharedPtr<const FLiveCoreSetu
         (*A)->bTacticalDraw && (*A)->PublicHand.Num() == 2;
 }
 
-// If A has already declined from another client, B can have the only
-// local receipt for the intervening public decision. A still has to
-// confirm the exact marker on returning to this client.
-static bool VerifiedTargetB(const TMap<FString, TSharedPtr<const FLiveCoreSetup496>>& Views)
-{
-    const auto* B = Views.Find(TEXT("player-b"));
-    return B && B->IsValid() && (*B)->bTargetResolved && !(*B)->TargetObjective.IsEmpty();
-}
-
 // B can see the public window after a private Keep or Beacon. A
 // completed Target must never reappear. The full hand is checked separately.
 static bool PublicAfterMasked(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -22261,7 +22257,7 @@ static bool AdvancesOwnerStatus(const FLiveCoreSetup496& Next, const FLiveCoreSe
 }
 
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
-    bool bVerifiedMovementA = false, bool bTargetReplay = false, bool bReconcilingAnswer = false)
+    bool bVerifiedMovementA = false, bool bReconcilingAnswer = false)
 {
     if (AdvancesOwnerStatus(Next, Earlier, bReconcilingAnswer)) { return true; }
     // Before Tactical A's draw we cannot use a bare Movement status as
@@ -22280,15 +22276,16 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
     }
     const bool bMasked = Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
         Exact(Earlier.Viewer, TEXT("player-b")) && Exact(Earlier.DrawDecision, Opening495::HiddenType);
+    // Another client can answer the public request, including after a
+    // header-only read. A newer authenticated read is a lower bound, never
+    // a command receipt. SameHand binds the result on the full owner view.
+    if (Exact(Earlier.DrawDecision, Opening495::Tempting) && !Exact(Next.DrawDecision, Opening495::Tempting))
+    {
+        return Next.AfterDeployment >= Earlier.AfterDeployment && DistinctCheckpoint(Next, Earlier) &&
+            (!Exact(Next.Viewer, Earlier.Viewer) || Next.Revision > Earlier.Revision);
+    }
     if (Next.AfterDeployment != Earlier.AfterDeployment)
     {
-        // A later observation during recovery can be past the original
-        // Target reply. The exact command must still reconcile in the journal.
-        if (bTargetReplay && Exact(Earlier.DrawDecision, Opening495::Tempting))
-        {
-            return (Next.AfterDeployment == EAfterDeployment496::AfterOrders && Exact(Next.DrawDecision, Opening495::Replacement)) ||
-                (Next.AfterDeployment == EAfterDeployment496::Movement && Exact(Next.DrawDecision, Opening495::Movement));
-        }
         const bool bOrders = bMasked || (Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
             Exact(Earlier.DrawDecision, Opening495::NewOrders));
         // B may have been away for both declines. The acting player must
@@ -22302,15 +22299,6 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
         }
         return bOrders && Next.AfterDeployment == EAfterDeployment496::AfterOrders &&
             Exact(Next.DrawDecision, Opening495::Replacement);
-    }
-    // B may return after successive private choices. A's own checkpoint
-    // still has to agree with any subsequent public choice.
-    if (Exact(Earlier.DrawDecision, Opening495::Tempting) && !Exact(Next.DrawDecision, Opening495::Tempting))
-    {
-        // A previous full offer or an acknowledged choice binds this
-        // handoff. Never compare viewer-local counters across credentials.
-        return (!Earlier.PublicHand.IsEmpty() || bTargetReplay) &&
-            (!Exact(Next.Viewer, Earlier.Viewer) || Next.Revision > Earlier.Revision);
     }
     if (bMasked && PublicAfterMasked(Next, Earlier)) { return true; }
     if (Exact(Next.Viewer, Earlier.Viewer) && Next.Revision > Earlier.Revision && Earlier.HasIssuedChoice())
@@ -22362,6 +22350,9 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         Exact(Earlier.DrawDecision, Opening495::Tempting) && !Exact(Next.DrawDecision, Opening495::Tempting) &&
         (Next.TargetObjective.IsEmpty() || (!Earlier.IssuedOptions.IsEmpty() &&
             !Earlier.Offers(TEXT("tempting:") + Next.TargetObjective)))) { return false; }
+    if (Exact(Next.Viewer, TEXT("player-a")) && !Earlier.UnconfirmedTargetIds.IsEmpty() &&
+        !Earlier.UnconfirmedTargetIds.ContainsByPredicate([&](const FString& Id)
+        { return Exact(Id, TEXT("tempting:") + Next.TargetObjective); })) { return false; }
     if ((Earlier.bInitialDrawReceipt && Next.Revision == Earlier.Revision &&
         (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
         !Next.GuardChoices.IsEmpty() || !Next.DiscardedSources.IsEmpty())) ||
@@ -22455,7 +22446,7 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
     if (AdvancesOwnerStatus(Next, Earlier)) { return true; }
     if (Exact(Earlier.DrawDecision, Opening495::Tempting))
     {
-        return !Earlier.PublicHand.IsEmpty() && !Exact(Next.DrawDecision, Opening495::Tempting) &&
+        return !Exact(Next.DrawDecision, Opening495::Tempting) && DistinctCheckpoint(Next, Earlier) &&
             Next.Request.IsEmpty() == Exact(Next.DrawDecision, Opening495::HiddenType);
     }
     return !Next.Request.IsEmpty() && (Earlier.HasIssuedChoice() ||
@@ -22463,7 +22454,7 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
 }
 
 static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
-    bool bVerifiedMovementA = false, bool bTargetReplay = false)
+    bool bVerifiedMovementA = false)
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
@@ -22491,7 +22482,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         Next.AfterDeployment < Earlier.AfterDeployment ||
         (Earlier.AfterDeployment >= EAfterDeployment496::Battle && Earlier.AfterDeployment < EAfterDeployment496::Movement &&
             Next.ConflictsWithMissions(TEXT("tactical"))) ||
-        !FollowsDrawDecision(Next, Earlier, bVerifiedMovementA, bTargetReplay) || !SameHand(Next, Earlier) ||
+        !FollowsDrawDecision(Next, Earlier, bVerifiedMovementA) || !SameHand(Next, Earlier) ||
         (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
@@ -25235,8 +25226,7 @@ bool FLiveCoreSession::FollowsInterruptedSetup(const FLiveCoreSetup496& Next) co
     for (const auto& Earlier : InterruptedSetup)
     {
         if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value,
-                LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews),
-                LiveCoreProtocol::Setup496::VerifiedTargetB(SetupViews))) { return false; }
+                LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews))) { return false; }
     }
     return true;
 }
@@ -25660,8 +25650,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
                 Metadata.Setup496->ConflictsWithMissions(Known.Value->ChoiceA) ||
                 !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value,
                     Metadata.Setup496->AfterDeployment == EAfterDeployment496::Movement &&
-                    LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews),
-                    LiveCoreProtocol::Setup496::VerifiedTargetB(SetupViews)))
+                    LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)))
             { Fail(TEXT("Setup metadata conflicts with the verified turn or missions.")); return; }
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496, true))
@@ -30098,8 +30087,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         for (const auto& Prior : SetupViews)
         {
             if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value,
-                Fresh->AfterDeployment == EAfterDeployment496::Movement && LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews),
-                LiveCoreProtocol::Setup496::VerifiedTargetB(SetupViews)) ||
+                Fresh->AfterDeployment == EAfterDeployment496::Movement && LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)) ||
                 (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
                     !LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }
@@ -30630,7 +30618,6 @@ void FLiveCoreSession::ReconcileUnknown()
                             (Observed->AfterDeployment > Prior->AfterDeployment ||
                                 LiveCoreProtocol::Setup496::AdvancesCard(*Observed, *Prior)) &&
                                 LiveCoreProtocol::Setup496::FollowsDrawDecision(*Observed, *Prior, false,
-                                    Prior->CanTarget() && Prior->Offers(Retained.SetupCardOption),
                                     Prior->HasIssuedChoice() && Prior->Offers(Retained.SetupCardOption)) &&
                                 LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Prior);
                     };
