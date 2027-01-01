@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-declared = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("test_prepare_p4_pair_return_declare495.py"))))
+declared = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("return_fire495_fixtures.py"))))
 prior, end, first, probe = declared.prior, declared.end, declared.first, declared.probe
 A, B, SHOOTER = declared.A, declared.B, declared.SHOOTER
 SCOUT_FIRST = "--verify-pair-return-hold-scout-first"
@@ -41,9 +41,14 @@ def pages(viewer, deep, specs, eligible):
 
 
 class ReturnHold495(unittest.TestCase):
-    setUp = declared.PairReturnDeclare495.setUp
-    get = declared.PairReturnDeclare495.get
-    advance = declared.PairReturnDeclare495.advance
+    setUp = prior.PairReturn495.setUp
+    get = prior.PairReturn495.get
+
+    def advance(self):
+        self.index += 1
+        self.assertLessEqual(self.index, 13)
+        self.assertEqual(self.calls, declared.READS * self.index)
+        return ""
 
     def stage(self, deep=False, specs=end.last.DEFAULT, eligible=(0, 2, 3)):
         self.pages = {v: pages(v, deep, specs, eligible) for v in (A, B)}
@@ -92,7 +97,7 @@ class ReturnHold495(unittest.TestCase):
     def test_requires_full_opening_all_five_groups_and_deep_strike_normal_shooting(self):
         self.stage()
         with self.assertRaisesRegex(SystemExit, "wrong return Hold fire mode"):
-            self.verify(declared.SCOUT_FIRST)
+            self.verify("--verify-pair-return-volley-scout-first")
         with self.assertRaisesRegex(SystemExit, "Movement order"):
             self.verify(DEEP_FIRST)
         with patch.dict(self.saved, profile=probe.PAIR), self.assertRaisesRegex(SystemExit, "invalid receipt"):
@@ -115,7 +120,7 @@ class ReturnHold495(unittest.TestCase):
     def test_no_firing_or_skip_route_can_replace_holding_fire(self):
         self.stage()
         with self.assertRaises(SystemExit):
-            self.verify(declared.SCOUT_FIRST, probe.verify_pair_return_declare)
+            self.verify("--verify-pair-return-volley-scout-first", probe.verify_pair_return_volley)
         self.assertEqual(self.index, 13)
         self.pages = {v: declared.pages(v, False, end.last.DEFAULT, (0, 2, 3)) for v in (A, B)}
         with self.assertRaises(SystemExit):

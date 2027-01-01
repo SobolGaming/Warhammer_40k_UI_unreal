@@ -207,6 +207,8 @@ Write-Output ("POST count {0}, HTTP statuses {1}" -f $posts.Count, ($statuses -j
 
 Run the history tests from the repository root before using the server.
 
+The history command below reproduces the original revision only. With later source use the [current history count, digest and command](history-discovery.md#commands) in its place.
+
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'

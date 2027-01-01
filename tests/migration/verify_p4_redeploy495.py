@@ -306,33 +306,18 @@ Shooting. Only at the twelfth prompt choose Normal Shooting as B. Press
 Enter with B's declaration or A's round-two Movement request unanswered.
 Leave any other intervening request unanswered. Never declare a return shot.
 
-For P5-RETURN-DECLARE495 use --verify-pair-return-declare-scout-first or
---verify-pair-return-declare-deep-first instead. Follow the same twelve
-prompts. Wait for the thirteenth prompt before selecting every eligible
-rifle against A's Scouts as B. Review and confirm once. Press Enter with
-B's weapon group choice unanswered. Leave any other request unanswered.
-
-For P5-RETURN-GROUP495 start --verify-pair-return-group-scout-first or
---verify-pair-return-group-deep-first with the original --prepare-pair-range
-receipt before choosing A's first rifle. Follow the same thirteen prompts.
-At the fourteenth prompt choose B's first displayed group for Scouts first
-or last for Deep Strike first. Press Enter with B's first hit Command Re-roll
-unanswered. Do not keep or re-roll either die.
-
-For P5-RETURN-RIFLE495 use --verify-pair-return-rifle-scout-first or
---verify-pair-return-rifle-deep-first instead. Follow the same fourteen
-prompts. Only at the fifteenth prompt keep B's two hits and every issued
-wound. Keep each armour die as A. When asked, choose A's first displayed
-Scout for Scouts first or last for Deep Strike first, then the opposite
-if asked again. Press Enter with B's remaining group choice, automatic
-last rifle's first hit re-roll or target replacement unanswered.
-
 For P5-RETURN-VOLLEY495 use --verify-pair-return-volley-scout-first or
 --verify-pair-return-volley-deep-first with the same --prepare-pair-range
-receipt. Follow the same fifteen prompts, then resolve one rifle per prompt.
-As B select the first displayed group for Scouts first or the last for
-Deep Strike first. Core selects the final rifle. Keep all hit and wound
-dice as B and armour dice as A. Restart A's choice order for each rifle.
+receipt. Follow the twelve P5-RETURN495 prompts above. At prompt thirteen
+select all eligible rifles against A's Scouts as B. Review and confirm
+once. Press Enter with B's weapon group choice unanswered. At fourteen
+choose B's first displayed group for Scouts first or last for Deep Strike
+first. Press Enter with B's first hit Command Re-roll unanswered.
+At fifteen resolve the first rifle, then resolve one rifle per prompt.
+Keep all hit and wound dice as B and armour dice as A. If asked, choose
+A's first displayed Scout for Scouts first or last for Deep Strike first,
+then the opposite if asked again. Restart A's order for each rifle.
+Keep B's group selection order. Core selects the final rifle.
 Press Enter after each rifle. Leave target replacement, coherency, Insane
 Bravery or round-two Movement unanswered. Never submit End Shooting.
 
@@ -599,18 +584,6 @@ PAIR_A_OVERWATCH_STOPS = {
 PAIR_RETURN_STOPS = {
     "--verify-pair-return-scout-first": PAIR_A_OVERWATCH_STOPS["--verify-pair-a-overwatch-scout-first"],
     "--verify-pair-return-deep-first": PAIR_A_OVERWATCH_STOPS["--verify-pair-a-overwatch-deep-first"],
-}
-PAIR_RETURN_DECLARE_STOPS = {
-    "--verify-pair-return-declare-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
-    "--verify-pair-return-declare-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
-}
-PAIR_RETURN_GROUP_STOPS = {
-    "--verify-pair-return-group-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
-    "--verify-pair-return-group-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
-}
-PAIR_RETURN_RIFLE_STOPS = {
-    "--verify-pair-return-rifle-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
-    "--verify-pair-return-rifle-deep-first": PAIR_RETURN_STOPS["--verify-pair-return-deep-first"],
 }
 PAIR_RETURN_VOLLEY_STOPS = {
     "--verify-pair-return-volley-scout-first": PAIR_RETURN_STOPS["--verify-pair-return-scout-first"],
@@ -2608,17 +2581,15 @@ def pair_end_snapshot(session, old, turn, kind, first, *, scouts_complete=False,
     if return_fire:
         pending = view["pending_decision"]
         allowed = AFTER_SCOUT_END if volley_end else AFTER_RETURN_RIFLE
-        milestone = "P5-RETURN-VOLLEY495" if volley_end else "P5-RETURN-RIFLE495"
         require(isinstance(pending, dict) and pending.get("decision_type") in allowed
                 and pending.get("actor_id") == (A if volley_end else B)
                 and turn["active_player_id"] == B and turn["battle_round"] == 1,
-                f"{milestone} incomplete. Leave the unexpected request unanswered.")
+                "P5-RETURN-VOLLEY495 incomplete. Leave the unexpected request unanswered.")
         kind = pending["decision_type"]
     elif returning:
         pending = view["pending_decision"]
-        milestone = "P5-RETURN-DECLARE495" if kind == GROUP else "P5-RETURN-GROUP495"
         require(isinstance(pending, dict) and pending.get("decision_type") == kind and pending.get("actor_id") == B,
-                f"{milestone} incomplete. Leave the unexpected request unanswered.")
+                "P5-RETURN-VOLLEY495 incomplete. Leave the unexpected request unanswered.")
     if allocating and not terminal and not return_fire:
         check_scout_target(view["pending_decision"])
     after_saves = kind == AFTER_SCOUT_SAVES
@@ -3938,24 +3909,6 @@ def verify_pair_return(saved, mode):
     return verify_scout_rifles(saved, *PAIR_RETURN_STOPS[mode], automatic=True, complete=True, finish="return")
 
 
-def verify_pair_return_declare(saved, mode):
-    require(mode in PAIR_RETURN_DECLARE_STOPS, "wrong return declaration mode")
-    return verify_scout_rifles(saved, *PAIR_RETURN_DECLARE_STOPS[mode], automatic=True, complete=True,
-                               finish="return_declare")
-
-
-def verify_pair_return_group(saved, mode):
-    require(mode in PAIR_RETURN_GROUP_STOPS, "wrong return group mode")
-    return verify_scout_rifles(saved, *PAIR_RETURN_GROUP_STOPS[mode], automatic=True, complete=True,
-                               finish="return_group")
-
-
-def verify_pair_return_rifle(saved, mode):
-    require(mode in PAIR_RETURN_RIFLE_STOPS, "wrong return rifle mode")
-    return verify_scout_rifles(saved, *PAIR_RETURN_RIFLE_STOPS[mode], automatic=True, complete=True,
-                               finish="return_rifle")
-
-
 def verify_pair_return_volley(saved, mode):
     require(mode in PAIR_RETURN_VOLLEY_STOPS, "wrong return volley mode")
     return verify_scout_rifles(saved, *PAIR_RETURN_VOLLEY_STOPS[mode], automatic=True, complete=True,
@@ -4587,9 +4540,9 @@ def return_hold_checkpoint(session, checkpoints, anchors, first, stop, players):
     return dict(stop, **observed[A]["stop"], declared_rifles=0)
 
 
-def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *, continuing, subset_position):
+def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *, subset_position):
     subset = subset_position is not None
-    milestone = "P5-RETURN-SUBSET495" if subset else "P5-RETURN-DECLARE495"
+    milestone = "P5-RETURN-SUBSET495" if subset else "P5-RETURN-VOLLEY495"
     require(stop["kind"] == DECLARE and stop["scout_assignments"] >= (3 if subset else 2),
             f"{milestone} incomplete. Leave the current request unanswered.")
     eligible = list(checkpoints[B][0]["return_rifles"])
@@ -4620,20 +4573,17 @@ def return_declaration_checkpoint(session, checkpoints, anchors, first, stop, *,
         issued, groups = return_declaration(take, unique, old, eligible, order)
         require(digest(issued) == digest(row["request"]) and next(stream, None) is None,
                 "wrong or answered B weapon group choice")
-        if continuing:
-            # finite_answer consumes this viewer's group request on the next page.
-            require(issued["request_id"] not in seen, "repeated viewer alias")
-            row["scope"] = old["scope"]
-            row["return_pools"] = [old["return_rifles"][model][1] for model in order]
-            checkpoints[viewer] = row, seen
-        else:
-            unique(issued["request_id"], "request")
+        # finite_answer consumes this viewer's group request on the next page.
+        require(issued["request_id"] not in seen, "repeated viewer alias")
+        row["scope"] = old["scope"]
+        row["return_pools"] = [old["return_rifles"][model][1] for model in order]
+        checkpoints[viewer] = row, seen
         observed[viewer] = dict(groups=groups, wounds=row["wounds"], poses=row["poses"], cp=row["cp"])
     require(matches(observed[A], observed[B]), "players disagree on B's return rifle groups")
     return dict(stop, kind=GROUP)
 
 
-def return_group_checkpoint(session, checkpoints, anchors, first, stop, players, position, *, continuing):
+def return_group_checkpoint(session, checkpoints, anchors, first, stop, players, position):
     side = "first" if position == 0 else "last"
     print(f"Both views checked. As B choose the {side} displayed rifle group. "
           "Press Enter with B's first hit Command Re-roll unanswered. Do not keep or re-roll either die.", flush=True)
@@ -4653,14 +4603,11 @@ def return_group_checkpoint(session, checkpoints, anchors, first, stop, players,
         turn = dict(old["scope"], phase="shooting")
         asked, _, scope, state = scout_die_offer(take, unique, turn, dice[0], player["catalog_id"],
                                                  player["authorities"], actor=B)
-        if continuing:
-            # The next page must begin with a decline of this exact window.
-            require(asked["request_id"] not in seen, "repeated viewer alias")
-            row.update(scope=old["scope"], rifle=(issued, result, dice, scope, state), hit_facts=facts,
-                       return_pools=old["return_pools"])
-            checkpoints[viewer] = row, seen
-        else:
-            unique(asked["request_id"], "request")
+        # The next page must begin with a decline of this exact window.
+        require(asked["request_id"] not in seen, "repeated viewer alias")
+        row.update(scope=old["scope"], rifle=(issued, result, dice, scope, state), hit_facts=facts,
+                   return_pools=old["return_pools"])
+        checkpoints[viewer] = row, seen
         hit_checks().armour.check_interaction(row["hit_view"]["pending_decision"], actor=B)
         require(asked["payload"]["opportunity_window"]["sequence_number"] == dice[1]["sequence_number"]
                 and digest(asked) == digest(row["request"]) and next(stream, None) is None,
@@ -4796,7 +4743,7 @@ def return_rifle_history(session, old, row, seen, groups, player, number, remain
                 positions=row["turn"][-1]["rules_unit_memberships"])
 
 
-def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players, position, *, volley=False):
+def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players, position):
     # Keep the viewer's catalog and used authorities. A's allocation and
     # casualty history starts here and persists through every B rifle.
     defenders = {}
@@ -4824,7 +4771,7 @@ def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players,
         require(matches(observed[A], observed[B]), "players disagree on B's rifle resolution or next offer")
         facts = observed[A]
         shots.append(facts["outcomes"])
-        if not volley or facts["kind"] == REPLACE_TARGET:
+        if facts["kind"] == REPLACE_TARGET:
             break
     scope = facts["scope"]
     return dict(stop, kind=facts["kind"], actor=facts["actor"], owner=scope["active_player_id"],
@@ -4834,7 +4781,7 @@ def return_rifle_checkpoint(session, checkpoints, anchors, first, stop, players,
 
 
 def return_checkpoints(session, checkpoints, anchors, first, *, finish, subset_position, players):
-    declare = finish in ("return_declare", "return_group", "return_rifle", "return_volley", "return_one", "return_hold")
+    declare = finish in ("return_volley", "return_one", "return_hold")
     for selecting, choice in (
         (True, "As B select the surviving Scouts to shoot. Press Enter with Normal Shooting unanswered."),
         (False, "As B choose Normal Shooting. Press Enter with Core's next decision unanswered."),
@@ -4893,8 +4840,7 @@ def return_checkpoints(session, checkpoints, anchors, first, *, finish, subset_p
         return return_hold_checkpoint(session, checkpoints, anchors, first, observed[A]["stop"], players)
     if declare:
         return return_declaration_checkpoint(session, checkpoints, anchors, first, observed[A]["stop"],
-                                             subset_position=subset_position,
-                                             continuing=finish in ("return_group", "return_rifle", "return_volley"))
+                                             subset_position=subset_position)
     return observed[A]["stop"]
 
 
@@ -5115,9 +5061,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
         shots.append(observed[A])
     continuing = finish in ("v1", "finish")
     continuation = {"b_hold": "P4-B-HOLD495", "a_overwatch": "P5-A-OW495", "b_end": "P5-B-END495",
-                    "return": "P5-RETURN495", "return_declare": "P5-RETURN-DECLARE495",
-                    "return_group": "P5-RETURN-GROUP495", "return_rifle": "P5-RETURN-RIFLE495",
-                    "return_one": "P5-RETURN-ONE495",
+                    "return": "P5-RETURN495", "return_one": "P5-RETURN-ONE495",
                     "return_hold": "P5-RETURN-HOLD495",
                     "return_volley": "P5-RETURN-SUBSET495" if return_subset else "P5-RETURN-VOLLEY495",
                     "round_two": "P4-SCOUT-ROUND-TWO495", "arrival": "P4-SCOUT-ARRIVAL495",
@@ -5155,8 +5099,7 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
             else:
                 stop["casualty_chosen"] = bool(count)
         if continuation:
-            returning = finish in ("return", "return_declare", "return_group", "return_rifle", "return_volley",
-                                   "return_one", "return_hold")
+            returning = finish in ("return", "return_volley", "return_one", "return_hold")
             stage = "turn" if continuing else "a_overwatch" if returning else finish
             stop = b_turn_checkpoints(session, checkpoints, anchors, route[0], finish=stage,
                                       continuing=continuing or returning,
@@ -5164,12 +5107,10 @@ def verify_scout_rifles(saved, route, position, *, automatic, complete=False, fi
             if returning:
                 stop = return_checkpoints(session, checkpoints, anchors, route[0], finish=finish,
                                           subset_position=position if return_subset else None, players=players)
-                if finish in ("return_group", "return_rifle", "return_volley"):
-                    stop = return_group_checkpoint(session, checkpoints, anchors, route[0], stop, players, position,
-                                                   continuing=finish != "return_group")
-                if finish in ("return_rifle", "return_volley", "return_one"):
-                    stop = return_rifle_checkpoint(session, checkpoints, anchors, route[0], stop, players, position,
-                                                   volley=finish in ("return_volley", "return_one"))
+                if finish == "return_volley":
+                    stop = return_group_checkpoint(session, checkpoints, anchors, route[0], stop, players, position)
+                if finish in ("return_volley", "return_one"):
+                    stop = return_rifle_checkpoint(session, checkpoints, anchors, route[0], stop, players, position)
                 if two_squads:
                     stop = two_squad_checkpoints(session, checkpoints, anchors, route, stop, short=two_squads == "turn")
             elif continuing:
@@ -5900,9 +5841,7 @@ def run(argv):
             (PAIR_SCOUT_BRAVERY_STOPS, verify_pair_scout_bravery),
             (PAIR_SCOUT_RECOVERY_STOPS, verify_pair_scout_recovery),
             (PAIR_B_HOLD_STOPS, verify_pair_b_hold), (PAIR_A_OVERWATCH_STOPS, verify_pair_a_overwatch),
-            (PAIR_RETURN_STOPS, verify_pair_return), (PAIR_RETURN_DECLARE_STOPS, verify_pair_return_declare),
-            (PAIR_RETURN_GROUP_STOPS, verify_pair_return_group),
-            (PAIR_RETURN_RIFLE_STOPS, verify_pair_return_rifle),
+            (PAIR_RETURN_STOPS, verify_pair_return),
             (PAIR_RETURN_VOLLEY_STOPS, verify_pair_return_volley),
             (PAIR_RETURN_SUBSET_STOPS, verify_pair_return_subset),
             (PAIR_RETURN_ONE_STOPS, verify_pair_return_one),
@@ -6032,8 +5971,7 @@ def run(argv):
                     one = stops is PAIR_RETURN_ONE_STOPS
                     held_fire = stops is PAIR_RETURN_HOLD_STOPS
                     volley = stops in (PAIR_RETURN_VOLLEY_STOPS, PAIR_RETURN_SUBSET_STOPS)
-                    chose_group = volley or stops in (PAIR_RETURN_GROUP_STOPS, PAIR_RETURN_RIFLE_STOPS)
-                    returning = held_fire or one or chose_group or stops in (PAIR_RETURN_STOPS, PAIR_RETURN_DECLARE_STOPS)
+                    returning = held_fire or one or volley or stops is PAIR_RETURN_STOPS
                     holds = stops in (PAIR_SCOUT_RECOVERY_STOPS, PAIR_B_HOLD_STOPS, PAIR_A_OVERWATCH_STOPS)
                     if holds or returning or b_ended:
                         scouts = "Scout" if endpoint["survivors"] == 1 else "Scouts"
@@ -6050,37 +5988,19 @@ def run(argv):
                                             "A's Scouts. Both histories confirm one empty declaration, no weapons "
                                             "used, no attacks, no new dice and no skipped shooter.")
                                 prompt = "A's round-two Movement choice"
-                            elif one or chose_group or stops is PAIR_RETURN_DECLARE_STOPS:
+                            elif one or volley:
                                 partial = one or stops is PAIR_RETURN_SUBSET_STOPS
                                 quantity = f"{endpoint['declared_rifles']} of" if partial else "all"
                                 pools = "one pool" if one else "the pools"
                                 outcome += (f" B declared {quantity} {endpoint['scout_assignments']} eligible rifles against "
                                             f"A's Scouts. Core accepted {pools} and selected A's Scouts automatically.")
-                                prompt = "B's weapon group choice"
                                 if one:
                                     outcome += " Core selected the only group automatically. B made no group choice."
-                                elif chose_group:
+                                else:
                                     side = "first" if stops[argv[0]][1] == 0 else "last"
                                     outcome += f" B chose the {side} displayed group. Core rolled two hit dice."
-                                    prompt = "B's first hit Command Re-roll"
-                                if one or volley:
-                                    summary, prompt = return_volley_summary(endpoint)
-                                    outcome += summary
-                                elif stops is PAIR_RETURN_RIFLE_STOPS:
-                                    resolved = endpoint["outcomes"]
-                                    choices = sum(item["chosen"] for item in resolved["allocations"])
-                                    wounds, saves = len(resolved["wounds"]), len(resolved["saves"])
-                                    outcome += (f" B kept both hits and {wounds} wound roll{'s' if wounds != 1 else ''}. "
-                                                f"A kept {saves} armour {'dice' if saves != 1 else 'die'} and made "
-                                                f"{choices} allocation choice{'s' if choices != 1 else ''}. "
-                                                f"A has {endpoint['a_survivors']} Scouts left. "
-                                                "B's Scouts and the reserve stayed unchanged.")
-                                    if endpoint["kind"] == REPLACE_TARGET:
-                                        prompt = "B's read-only target replacement"
-                                    elif endpoint["kind"] == HIT_OFFER:
-                                        prompt = "B's first hit Command Re-roll for the automatic last rifle"
-                                    else:
-                                        prompt = f"B's {endpoint['scout_assignments'] - 1} remaining rifle groups"
+                                summary, prompt = return_volley_summary(endpoint)
+                                outcome += summary
                             elif endpoint["kind"] == DECLARE:
                                 outcome += (f" Both histories confirm {endpoint['scout_assignments']} "
                                             f"legal rifle assignments against A's Scouts and "
@@ -6111,7 +6031,7 @@ def run(argv):
                                 prompt = scout_end_prompt(endpoint)
                     else:
                         prompt = scout_end_prompt(endpoint)
-                    kept = "A kept all ten hit dice." if one or chose_group else "All ten hit dice kept."
+                    kept = "A kept all ten hit dice." if one or volley else "All ten hit dice kept."
                     stop = f"{kept} {outcome} {prompt} unanswered."
                 elif argv[0] in PAIR_SCOUT_LAST_STOPS:
                     shots, stops = verify_pair_scout_last(saved, argv[0]), PAIR_SCOUT_LAST_STOPS

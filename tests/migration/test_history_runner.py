@@ -4,8 +4,10 @@ import hashlib
 import io
 import json
 import runpy
+import sys
 import tempfile
 import unittest
+import warnings
 from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
@@ -14,6 +16,39 @@ runner = runpy.run_path(str(Path(__file__).with_name("run_history_tests.py")))
 
 
 class HistoryRunnerTests(unittest.TestCase):
+    def test_discovery_and_execution_warnings_fail_and_restore_filters(self):
+        discover = unittest.TestLoader.discover
+        for phase in ("discovery", "execution"):
+            with self.subTest(phase=phase), tempfile.TemporaryDirectory() as root:
+                # Use real discovery so an import problem follows unittest's failed-test path.
+                def load(loader, directory, *, pattern):
+                    return discover(loader, root, pattern=pattern)
+
+                module = "test_prepare_warning_" + Path(root).name
+                self.addCleanup(sys.modules.pop, module, None)
+                warn = "warnings.warn('sensitive text', DeprecationWarning)"
+                Path(root, module + ".py").write_text(
+                    "import unittest, warnings\n"
+                    f"{warn if phase == 'discovery' else ''}\n"
+                    "class Example(unittest.TestCase):\n"
+                    "    def test_example(self):\n"
+                    f"        {warn if phase == 'execution' else 'pass'}\n", encoding="utf-8")
+                report = Path(root, "result.json")
+                with (patch.object(sys, "path", sys.path.copy()),
+                      patch.object(unittest.TestLoader, "discover", load),
+                      redirect_stderr(io.StringIO()) as output, warnings.catch_warnings(action="ignore")):
+                    saved = warnings.filters.copy()
+                    self.assertFalse(runner["run"](1, report=report))
+                    self.assertEqual(warnings.filters, saved)
+                self.assertIn("DeprecationWarning", output.getvalue())
+                raw = report.read_text(encoding="utf-8")
+                self.assertNotIn("sensitive text", raw)
+                data = json.loads(raw)
+                self.assertTrue(data["inventoryMatched"])
+                self.assertFalse(data["passed"])
+                self.assertEqual(data["firstProblem"]["outcome"], "error")
+                self.assertEqual(data["cases"][0]["outcome"], "error")
+
     def test_report_order_and_negative_controls(self):
         class Example(unittest.TestCase):
             def test_a(self):
@@ -26,18 +61,19 @@ class HistoryRunnerTests(unittest.TestCase):
             def test_b(self):
                 pass
 
-        class Reversed(unittest.TestSuite):
+        class ChangedExecution(unittest.TestSuite):
             def run(self, result, debug=False):
-                self._tests.reverse()
-                return super().run(result, debug)
+                first, second = self
+                cases = [second, first] if fault == "reversed" else [first]
+                return unittest.TestSuite(cases).run(result, debug)
 
         a, b = Example("test_a"), Example("test_b")
         expected = hashlib.sha256((a.id() + "\n" + b.id()).encode()).hexdigest()
         with tempfile.TemporaryDirectory() as root, redirect_stderr(io.StringIO()):
-            for fault in ("none", "subtest", "skip", "reordered", "substituted", "execution"):
+            for fault in ("none", "subtest", "skip", "reordered", "substituted", "reversed", "omitted"):
                 with self.subTest(fault=fault):
                     report = Path(root, fault)
-                    suite = Reversed if fault == "execution" else unittest.TestSuite
+                    suite = ChangedExecution if fault in ("reversed", "omitted") else unittest.TestSuite
                     cases = {"reordered": [b, a], "substituted": [a, unittest.FunctionTestCase(lambda: None)]}
                     with patch.object(unittest.TestLoader, "discover", return_value=suite(cases.get(fault, [a, b]))):
                         ok = runner["run"](2, expected_sha256=expected, report=report)
@@ -46,9 +82,9 @@ class HistoryRunnerTests(unittest.TestCase):
                     self.assertNotIn("sensitive text", raw)
                     data = json.loads(raw)
                     self.assertEqual(data["passed"], ok)
-                    self.assertEqual(len(data["cases"]), 2)
+                    self.assertEqual(len(data["cases"]), 1 if fault == "omitted" else 2)
                     self.assertGreaterEqual(data["cases"][0]["startSeconds"], data["discoverySeconds"])
-                    self.assertGreaterEqual(data["cases"][1]["seconds"], 0)
+                    self.assertGreaterEqual(data["cases"][-1]["seconds"], 0)
                     self.assertEqual(data["inventoryMatched"], fault in ("none", "skip", "subtest"))
                     if fault in ("skip", "subtest"):
                         self.assertEqual(data["firstProblem"]["outcome"], fault)

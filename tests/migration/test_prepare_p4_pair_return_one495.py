@@ -85,7 +85,6 @@ class PairReturnOne495(unittest.TestCase):
         for mode, verifier in (
             (volley.SCOUT_FIRST, probe.verify_pair_return_volley),
             (subset.SCOUT_FIRST, probe.verify_pair_return_subset),
-            (volley.prior.SCOUT_FIRST, probe.verify_pair_return_rifle),
             ("--verify-pair-two-squads-scout-first", probe.verify_pair_two_squads),
         ):
             with self.assertRaises(SystemExit):

@@ -2,6 +2,8 @@
 
 This test tooling change follows [the unit test optimization](unit-test-performance.md). The [migration plan](../plans/unreal-migration-plan.md) owns client acceptance. The baseline is `afde8f4db5b937b790cfb188715774eec5423d95`. Only synthetic Python histories are in scope. There is no manual, graphical, Core or package test for this change.
 
+For current branches use [the reviewed command](#commands). The original measurements below describe their own revisions.
+
 ## Acceptance
 
 - [x] Reduce repeated work during discovery. Use the standard unittest loader and the existing `test_prepare_*.py` pattern. Include the same 1,944 test identities in the same order and execute each once. Keep all assertions and integration checks.
@@ -37,16 +39,20 @@ if ($LASTEXITCODE) { throw 'History runner controls failed' }
 
 ## Commands
 
-From the Unreal repository root on Windows with Python 3.12, run one of these in PowerShell. Use a fresh process per run. Replace 1944 with the expected count on later revisions. Check the exit code and compare the reported number of tests to the expected count for the candidate.
+For current branches from [#317](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/317) use this inventory from the Unreal repository root in PowerShell 7 with CPython 3.12. The current [migration plan](../plans/unreal-migration-plan.md#history-cleanup--return-fire-checkpoints) owns acceptance. Older instructions with a pinned revision describe that revision only. When reusing them with newer source, substitute this history command once. Keep their other controls.
 
 ```powershell
-python -I -B tests/migration/run_history_tests.py --expected 1944
+$history = Join-Path ([IO.Path]::GetTempPath()) ('history-' + [guid]::NewGuid().ToString('N') + '.json')
+python -I -B tests/migration/run_history_tests.py --expected 2013 --expected-sha256 c9687da23896c420e7f1e17624e2ea827ec5d9a0443bf3b27411856b0a40a45d --report $history
 if ($LASTEXITCODE) { throw 'History suite failed' }
+Get-Content -LiteralPath $history -Raw | ConvertFrom-Json | Select-Object passed,inventoryMatched,expected,orderedSha256,discoverySeconds,wallSeconds
 ```
 
-For an independent comparison, use the original command.
+Review the test identities before changing either argument. Compare the old report's ordered `cases.id` values against the intended deletions and additions. Check the order of surviving identities and inspect the coverage of each changed case. Hash the approved ordered IDs as UTF-8 joined with one LF between IDs and no trailing LF. Never copy a new digest from a failed run to make it pass. Retain the report privately. Discovery and execution warnings, skips, duplicate or missing IDs, order changes, errors and failures must fail the run. The [runner controls](../../tests/migration/test_history_runner.py) are separate from the history count.
+
+Ordinary discovery remains available for independent comparison. It has no expected inventory check.
 
 ```powershell
-python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+python -I -B -W error -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE) { throw 'Standard discovery failed' }
 ```

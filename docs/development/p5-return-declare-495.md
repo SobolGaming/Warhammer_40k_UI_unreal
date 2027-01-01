@@ -1,5 +1,7 @@
 # Declare B’s return volley on Core 49.5.0
 
+**Historical evidence for [#233](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/233).** The declaration-only verifier has been retired. Use the [complete return volley](p5-return-volley-495.md) for either deployment order. For original reproduction use the [archived instructions and matching source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/6b96f5b3b2ffa7ff53e8f7f5ceba0156d0252874/docs/development/p5-return-declare-495.md).
+
 Use Windows x64, UE 5.8.3 and PowerShell 7. Keep [49.5.0](../development/p10-core495-runtime.md), [49.4.0 and 49.3.0](../development/p10-core494-runtime.md) in separate installations. Use dedicated disposable games and free loopback ports 19158 and 19159. Keep launch logs, receipts and screenshots private. Never resubmit an uncertain command. A successful Attach health check cannot prove the server version before game creation.
 
 ## Verified Windows copy
@@ -290,26 +292,4 @@ if ($LASTEXITCODE) { throw 'Check deployment before passing.' }
 
 3. Repeat steps 8–15. Use the same direct paths as in V1.
 4. Repeat steps 16–43 with Deep Strike held before the vehicle. Use the V2 handoff while reviewing the five rifles.
-5. Use only the matching command below at step 22 while the client is open. For V1 use the first command below. For V2 use the second. Keep the same terminal and receipt open. Wait for the verifier before starting each group. Core retains a limited history.
-
-**V1 only**
-
-```powershell
-python -I -B tests/migration/verify_p4_redeploy495.py --verify-pair-return-declare-scout-first $receipt
-if ($LASTEXITCODE) { throw 'Check both histories for the Scouts-first deployment.' }
-```
-
-**V2 only**
-
-```powershell
-python -I -B tests/migration/verify_p4_redeploy495.py --verify-pair-return-declare-deep-first $receipt
-if ($LASTEXITCODE) { throw 'Check both histories for the Deep Strike first deployment.' }
-```
-
-**After either check**
-
-```powershell
-& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
-```
-
-Codex runs both checks in sequence, one game window for up to thirty minutes at a time. Keep the actual dice results. Identify any outcome covered only by synthetic tests. If a response is uncertain, stop and preserve the evidence. No owner retest is required.
+5. The original declaration stop is preserved in the linked archive. Current verification follows the complete volley through resolution or a replacement request.
