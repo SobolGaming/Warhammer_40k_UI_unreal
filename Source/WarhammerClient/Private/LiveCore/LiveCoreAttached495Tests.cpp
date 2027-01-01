@@ -4802,6 +4802,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         None, WarpSurge, BindingShadow, DeathDenied, DefenderUnit, DefenderHold, DefenderDecline, DefenderEnd,
         RoundTwoOrder, RoundTwoForm
     };
+    int32 Sessions = 0, ChargeRejections = 0, FightRejections = 0, CommandRejections = 0;
     const auto RunCase = [&](EDraught Choice, bool bRecover, bool bSkipShooter, bool bShowTypeToB, bool bShowWarpToB = true,
         ERefusal Refuse = ERefusal::None, EStage Stop = EStage::DefenderMovement, int32 OtherForm = INDEX_NONE,
         EStage AlteredStage = EStage::Deployment, EEffect Again = EEffect::None, int32 NextForm = INDEX_NONE,
@@ -4812,6 +4813,17 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         const int32 FormIndex = OtherForm == INDEX_NONE ? (bRecover ? 2 : 0) : OtherForm;
         const bool bUse = Choice == EDraught::Use;
         const auto Alternative = bUse ? EDraught::Pass : EDraught::Use;
+        ++Sessions;
+        // Later refusals, altered replies and second-round choices start from one of
+        // three already exercised Pass histories. Never share sessions or their results.
+        // Retain every mutation on novel histories and through representative round-two
+        // completions. On repeats still reject a bad view before each valid handoff.
+        const bool bSharedOpening = !bUse && !bSkipShooter && bShowWarpToB && OtherForm == INDEX_NONE &&
+            (bShowTypeToB || bRecover);
+        const bool bReferenceRoute = Refuse == ERefusal::None && AlteredStage == EStage::Deployment &&
+            (Stop == EStage::DefenderMovement || (Stop == EStage::RoundTwoOrder &&
+                (Again == EEffect::None || (Again == EEffect::Commander && NextForm == 0))));
+        const bool bExerciseAllAliases = !bSharedOpening || bReferenceRoute;
         auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.5.0"));
         Client->State.Endpoint = TEXT("http://127.0.0.1:19159");
         const auto& State = Client->GetState();
@@ -4847,8 +4859,9 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         {
             if (!State.bHandoffPending || !Hidden() || State.SetupPrompt(true, false) ||
                 !State.ViewerPlayerId.IsEmpty() || State.bLastCommandHasOutcome || !State.LastOutcomeCode.IsEmpty()) { return false; }
-            for (const auto& Invalid : RejectedViews)
+            for (int32 RejectionIndex = 0; RejectionIndex < RejectedViews.Num(); ++RejectionIndex)
             {
+                const auto& Invalid = RejectedViews[RejectionIndex];
                 const auto PreviousA = Client->AttachedViews.FindRef(TEXT("player-a"));
                 const auto PreviousB = Client->AttachedViews.FindRef(TEXT("player-b"));
                 Client->HandleExistingReply(200, Invalid.Meta, TEXT("session-test"));
@@ -4856,7 +4869,12 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                     (bExpectAliasError && State.Error != TEXT("The attached projection reuses another player's private alias.")) ||
                     !State.ViewerPlayerId.IsEmpty() || Client->PendingCommand ||
                     Client->PendingAttached || Client->AttachedViews.FindRef(TEXT("player-a")) != PreviousA ||
-                    Client->AttachedViews.FindRef(TEXT("player-b")) != PreviousB) { return false; }
+                    Client->AttachedViews.FindRef(TEXT("player-b")) != PreviousB)
+                {
+                    AddError(FString::Printf(TEXT("Draught session %d failed rejection %d of %d on handoff."),
+                        Sessions, RejectionIndex + 1, RejectedViews.Num()));
+                    return false;
+                }
             }
             Client->HandleExistingReply(200, Next.Meta, TEXT("session-test"));
             return Reply(Next.View) && State.Error.IsEmpty() && !State.bHandoffPending &&
@@ -5508,31 +5526,6 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 After->TimingAliases.FindRef(After->ShootingRecordId) == EStage::ShootingWindow &&
                 After->DraughtEffectDigest == Previous->DraughtEffectDigest;
         };
-        // Both players saw sequencing, Overwatch and Draught. Even a previously
-        // valid scoped record from one of those steps cannot identify Warp Surge.
-        TArray<FDelivery> InvalidWindows;
-        for (const TCHAR Digit : { 'a', 'b', '7', '8', 'c', 'd' })
-        {
-            if (!TestTrue(TEXT("Reseal a retired window in all Charge contexts"),
-                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true),
-                    TEXT("view-window-") + FString::ChrN(64, Digit), 3)))
-            { return false; }
-        }
-        for (const TCHAR Digit : { 'c', 'd', 'e', 'f' })
-        {
-            if (!TestTrue(TEXT("Reseal a retired record in both Charge targets"),
-                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), BRecord,
-                    TEXT("view-record-") + FString::ChrN(64, Digit), 2)))
-            { return false; }
-        }
-        // Both target options must repeat the same record, even when each ID alone would be fresh.
-        auto& SplitCatalog = InvalidWindows.Add_GetRef(BWarp);
-        const int32 FirstRecord = SplitCatalog.View.Find(*BRecord, ESearchCase::CaseSensitive);
-        if (!TestTrue(TEXT("Find the Bodyguards' Warp Surge record"), FirstRecord != INDEX_NONE)) { return false; }
-        SplitCatalog.View = SplitCatalog.View.Left(FirstRecord) + TEXT("view-record-") + FString::ChrN(64, '2') +
-            SplitCatalog.View.Mid(FirstRecord + BRecord.Len());
-        if (!TestTrue(TEXT("Bind two different records to the same Warp Surge offer"),
-            BindProjectionHash(SplitCatalog.Meta, SplitCatalog.View))) { return false; }
         const auto FirstWarp = State.AttachedWarp;
         if (!TestTrue(TEXT("A sees both targets and a fresh free decline after refresh"),
             WarpView(false) && Refresh(AWarp) && WarpView(false) && State.AttachedWarp != FirstWarp &&
@@ -5540,13 +5533,44 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (bShowWarpToB)
         {
             const auto BeforeHandoff = State.AttachedWarp;
+            TArray<FDelivery> InvalidWindows;
+            if (bExerciseAllAliases)
+            {
+                // Both players saw sequencing, Overwatch and Draught. Even a previously
+                // valid scoped record from one of those steps cannot identify Warp Surge.
+                for (const TCHAR Digit : { 'a', 'b', '7', '8', 'c', 'd' })
+                {
+                    if (!TestTrue(TEXT("Reseal a retired window in all Charge contexts"),
+                        Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true),
+                            TEXT("view-window-") + FString::ChrN(64, Digit), 3)))
+                    { return false; }
+                }
+                for (const TCHAR Digit : { 'c', 'd', 'e', 'f' })
+                {
+                    if (!TestTrue(TEXT("Reseal a retired record in both Charge targets"),
+                        Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), BRecord,
+                            TEXT("view-record-") + FString::ChrN(64, Digit), 2)))
+                    { return false; }
+                }
+                // Both target options must repeat the same record, even when each ID alone would be fresh.
+                auto& SplitCatalog = InvalidWindows.Add_GetRef(BWarp);
+                const int32 FirstRecord = SplitCatalog.View.Find(*BRecord, ESearchCase::CaseSensitive);
+                if (!TestTrue(TEXT("Find the Bodyguards' Warp Surge record"), FirstRecord != INDEX_NONE)) { return false; }
+                SplitCatalog.View = SplitCatalog.View.Left(FirstRecord) + TEXT("view-record-") + FString::ChrN(64, '2') +
+                    SplitCatalog.View.Mid(FirstRecord + BRecord.Len());
+                if (!TestTrue(TEXT("Bind two different records to the same Warp Surge offer"),
+                    BindProjectionHash(SplitCatalog.Meta, SplitCatalog.View))) { return false; }
+                if (!TestTrue(TEXT("Reject A's window in B's Charge view"),
+                    Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true), WarpWindow(false), 3)))
+                { return false; }
+            }
             if (!TestTrue(TEXT("Handoff rejects shared and retired Charge windows and leaves B waiting"),
-                Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), WarpWindow(true), WarpWindow(false), 3) &&
                 Inputs.ReplaceResult(InvalidWindows.Add_GetRef(BWarp), BRecord, ARecord, 2) &&
                 Handoff(BWarp, InvalidWindows) && WarpView(true) && Refresh(BWarp) && WarpView(true) &&
                 !Client->SubmitAttachedNormal(Normal) && !Client->SubmitAttachedWarp(BeforeHandoff)) ||
                 !TestTrue(TEXT("Handback replaces A's decline"), Handoff(AWarp) && WarpView(false) &&
                     State.AttachedWarp != BeforeHandoff && !Client->SubmitAttachedWarp(BeforeHandoff))) { return false; }
+            ChargeRejections += InvalidWindows.Num();
         }
         Client->SubmitOption(TEXT("normal"));
         Client->SubmitOption(TEXT("decline_stratagem_window"));
@@ -5708,21 +5732,25 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
         if (!TestTrue(TEXT("B cannot inherit another game's opening snapshot"),
             Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), TEXT("game-test:primary-rules-unit-turn-start:round-01:player-a"),
                 TEXT("other-game:primary-rules-unit-turn-start:round-01:player-a"), 1))) { return false; }
-        for (const bool bFromB : {false, true})
+        if (bExerciseAllAliases)
         {
-            const auto Previous = bFromB ? PeerBeforeFight : Charge;
-            const auto Reused = [&](const FString& Window, const FString& Record)
+            for (const bool bFromB : {false, true})
             {
-                return Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingWindow(true), Window, 2) &&
-                    Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingRecord(true), Record, 1);
-            };
-            if (!TestTrue(TEXT("Do not recycle either player's observed windows or catalog records"),
-                Reused(Previous->ShootingWindowId, TEXT("view-record-") + FString::ChrN(64, bFromB ? 'e' : 'f')) &&
-                (Previous->WarpWindow.IsEmpty() || Reused(Previous->WarpWindow, WarpRecord(bFromB))) &&
-                (bFromB || Reused(BindingWindow(false), BindingRecord(false))))) { return false; }
+                const auto Previous = bFromB ? PeerBeforeFight : Charge;
+                const auto Reused = [&](const FString& Window, const FString& Record)
+                {
+                    return Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingWindow(true), Window, 2) &&
+                        Inputs.ReplaceResult(InvalidFight.Add_GetRef(BBinding), BindingRecord(true), Record, 1);
+                };
+                if (!TestTrue(TEXT("Do not recycle either player's observed windows or catalog records"),
+                    Reused(Previous->ShootingWindowId, TEXT("view-record-") + FString::ChrN(64, bFromB ? 'e' : 'f')) &&
+                    (Previous->WarpWindow.IsEmpty() || Reused(Previous->WarpWindow, WarpRecord(bFromB))) &&
+                    (bFromB || Reused(BindingWindow(false), BindingRecord(false))))) { return false; }
+            }
         }
         if (!TestTrue(TEXT("Only B's own Fight window permits a free decline"),
             Handoff(BBinding, InvalidFight) && FightView(true) && NoOtherAnswer())) { return false; }
+        FightRejections += InvalidFight.Num();
         const auto FirstBinding = State.AttachedBinding;
         if (!TestTrue(TEXT("A same-revision refresh retires B's decline"),
             Refresh(BBinding) && FightView(true) && State.AttachedBinding != FirstBinding &&
@@ -5947,7 +5975,7 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                 if (!TestTrue(TEXT("Begin the handoff to A during B's Command phase"), Client->BeginPlayerHandoff()))
                 { return false; }
                 TArray<FDelivery> InvalidCommand;
-                if (Stage == EStage::DefenderCommand &&
+                if (bExerciseAllAliases && Stage == EStage::DefenderCommand &&
                     !TestTrue(TEXT("Rehash both Command snapshots with a different terrain area for A"),
                         Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), GuardAreas, OtherAreas, 2)))
                 { return false; }
@@ -5968,33 +5996,38 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
                         Client->AttachedViews.FindRef(TEXT("player-a")) == SavedA &&
                         Client->AttachedViews.FindRef(TEXT("player-b")) == SavedB && Posts == ExpectedPosts)) { return false; }
                 }
-                const auto InvalidWindow = [&](const FString& Alias)
+                if (bExerciseAllAliases)
                 {
-                    return Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandWindow(false, Stage), Alias, 2);
-                };
-                for (const bool bFromB : {false, true})
-                {
-                    if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
-                        InvalidWindow(BindingWindow(bFromB)) &&
-                        Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
-                            BindingRecord(bFromB), 1)))
-                    { return false; }
+                    const auto InvalidWindow = [&](const FString& Alias)
+                    {
+                        return Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandWindow(false, Stage), Alias, 2);
+                    };
+                    for (const bool bFromB : {false, true})
+                    {
+                        if (!TestTrue(TEXT("Neither player's Fight aliases may identify Death Denied"),
+                            InvalidWindow(BindingWindow(bFromB)) &&
+                            Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
+                                BindingRecord(bFromB), 1)))
+                        { return false; }
+                        if (Stage != EStage::DefenderCommand &&
+                            !TestTrue(TEXT("The opening window cannot identify another offer"), InvalidWindow(CommandWindow(bFromB))))
+                        { return false; }
+                    }
                     if (Stage != EStage::DefenderCommand &&
-                        !TestTrue(TEXT("The opening window cannot identify another offer"), InvalidWindow(CommandWindow(bFromB))))
+                        !TestTrue(TEXT("A new timing window must keep the original catalog entry"),
+                            Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
+                                TEXT("view-record-") + FString::ChrN(64, '1'), 1))) { return false; }
+                    if (!TestTrue(TEXT("A cannot borrow B's Command window"), InvalidWindow(CommandWindow(true, Stage))))
                     { return false; }
                 }
-                if (Stage != EStage::DefenderCommand &&
-                    !TestTrue(TEXT("A new timing window must keep the original catalog entry"),
-                        Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false),
-                            TEXT("view-record-") + FString::ChrN(64, '1'), 1))) { return false; }
-                if (!TestTrue(TEXT("A cannot borrow B's window or catalog record or answer B's offer"),
-                    InvalidWindow(CommandWindow(true, Stage)) &&
+                if (!TestTrue(TEXT("A cannot borrow B's catalog record or answer B's offer"),
                     Inputs.ReplaceResult(InvalidCommand.Add_GetRef(ACommand), CommandRecord(false), CommandRecord(true), 1) &&
                     FinishHandoff(ACommand, InvalidCommand) && CommandView(false, Stage) && !Client->SubmitAttachedDeath(BeforeHandoff) &&
                     Refresh(ACommand) && CommandView(false, Stage)) ||
                     !TestTrue(TEXT("Handback invalidates B's previous button without submitting"),
                         Handoff(BCommand) && CommandView(true, Stage) && State.AttachedDeath != BeforeHandoff &&
                         !Client->SubmitAttachedDeath(BeforeHandoff) && Posts == ExpectedPosts)) { return false; }
+                CommandRejections += InvalidCommand.Num();
             }
             const auto Death = State.AttachedDeath;
             const auto Own = Client->AttachedViews.FindRef(TEXT("player-b"));
@@ -7201,7 +7234,11 @@ bool FLiveCoreAttached495DraughtCommandTest::RunTest(const FString&)
             EStage::RoundTwoOrder, INDEX_NONE, AlteredResult, EEffect::Commander, 2)) { return false; }
     }
     // B can miss all of A's offers after Draught, or only the type and Charge.
-    return RunCase(EDraught::Pass, false, true, false, false) && RunCase(EDraught::Pass, false, false, false, false);
+    if (!RunCase(EDraught::Pass, false, true, false, false) || !RunCase(EDraught::Pass, false, false, false, false))
+    { return false; }
+    AddInfo(FString::Printf(TEXT("Draught sessions %d. Rejected views in Charge %d, Fight %d, Command %d."),
+        Sessions, ChargeRejections, FightRejections, CommandRejections));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAttached495PromptTest,

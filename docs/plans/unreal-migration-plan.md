@@ -1,12 +1,41 @@
 # Unreal client migration and development plan
 
-**Revision 1042, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1044, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## Attached command profiling — Repeated handoff checks
+
+[PR #318](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/318) on `codex/draught-shared-inputs` from [#317](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/317) profiles the 49.5.0 [DraughtCommand test](../../Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495Tests.cpp). On #315 this one test used 128.47 of 390.72 seconds in Unit and Camera test bodies. Restrict changes to synthetic automation. The [previous optimization](../development/attached-test-performance.md) already shares serialized inputs.
+
+- [x] Identify identical early histories across the 48 independent sessions. Exercise all distinct malformed Charge, Fight and Command deliveries for representative histories. Delete repeated injections and the work to construct them on later variants only when their prior inputs and viewer histories are covered. Verify the retained combinations and count the removed work. Never cache client responses or share mutable sessions.
+- [x] Preserve both viewers, orders, shown and missed offers, actual reads, stale buttons, handoff isolation, confirmation, rejection, retry and uncertain-command recovery. Keep every distinct later choice, altered result and refusal, including the path through round two. Retain independent failure labels.
+- [x] On Windows x64 UE 5.8.3 use fresh unattended NullRHI Development Editor processes. Compare isolated `Warhammer.LiveCore.Unit.Attached495.DraughtCommand` on the starting tree and candidate. Run all Unit and Camera checks on the final source, verify the same 569 IDs and no errors, warnings, skips or duplicates. Record test body, wall and process CPU when available, concurrency, changed coverage and independent CODE and requirements reviews. Use the [test instructions](../development/attached-test-performance.md#verification).
+
+**Verification scope.** No client code, live Core, packaging, UI or graphical change. No manual test or owner decision is required. This maintenance PR leaves the next runtime slot at 42 with full coverage due at 45.
+
+### Results and coverage
+
+Codex ran the [reviewed source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/9eba2f37cdb7093d63be54242428a6cc848a7b25) on 2027-01-01 UTC against the [original checklist](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/blob/4293d4d4afda4fd5d492382ac4faae2d8d5c8de3/docs/plans/unreal-migration-plan.md#attached-command-profiling--repeated-handoff-checks). See [inventory, counts, timings and receipt hashes](evidence/2027-01-01-attached-rejections.json).
+
+The 48 sessions remain independent. Three Pass histories repeat the same early orders and viewer inputs before later decisions diverge. A representative of each history retains the full malformed set, as do the distinct early routes. On repeated prefixes, Charge still rejects the peer’s catalog, Fight rejects another game’s snapshot and Command rejects a borrowed catalog before the valid handoff. Distinct late results, missed offers, stale controls, both viewers, refusal, retry and uncertain recovery remain. The only shared cache contains serialized inputs.
+
+Two independent source reviews (CODE and requirements) passed. Both calculated 559 → 199 Charge, 480 → 190 Fight and 871 → 279 Command malformed deliveries, excluding separate stale metadata checks. The candidate logged those three final counts in both runs. This deletes 1,242 redundant deliveries and avoids constructing 22 unused Charge variants. No test ID was removed. The reviewers used fresh read-only Codex contexts in the workspace sandbox, without memory, network or approvals. Runtime validation was separate. Private logs and reviews are under `.local/development/318-4293d4d` and `.local/development/318-9eba2f3`.
+
+| Run | Passed | DraughtCommand | All test bodies | Editor elapsed | Editor CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Isolated `4293d4d` | 1 | 127.35 s | 127.35 s | 170.52 s | 148.64 s |
+| Isolated `9eba2f3` | 1 | 94.39 s | 94.39 s | 113.45 s | 112.83 s |
+| Unit and Camera `e8251bc` | 569 | 128.47 s | 390.72 s | 414.42 s | 417.12 s |
+| Unit and Camera `9eba2f3` | 569 | 96.62 s | 351.94 s | 375.85 s | 376.72 s |
+
+The isolated body took 32.96 seconds less (25.9%). Across the same 569 ordered test IDs, bodies took 38.78 seconds less (9.9%) and Editor elapsed fell by 38.56 seconds. All four processes exited normally with zero test warnings, failures, duplicates or skips. One sample per row. Source, config, project and content were unchanged between #315 and this baseline. The #315 full run overlapped history checks. The other three ran serially with review, documentation and source inspection on the workstation. Editor startup and shutdown varied. Agent time was unavailable. The differences do not establish whole-PR savings.
+
+Builds passed separately in 142.40 and 15.51 seconds. The first reported the earlier MSVC C4701 warnings for `Origin` and `Pixel` in E02. The incremental build did not recompile those files. No Linux, packaged, graphical or live result is claimed here.
 
 ## History cleanup — Return-fire checkpoints
 
@@ -153,7 +182,7 @@ Prioritize a useful workflow and deletion of repeated work at each boundary. Giv
 
 - [x] **P2-SELECTION** Finish [#315](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/315) first. Delete the six-marker sequence, four-target assumption, unit eligibility and predicted successor tests. Use issued subsets, reordered rows and results, optional Skip, a short sequence, a repeat and an actor change. Keep the private carrier, selected marker, assignment and Skip history. Preserve the tested finite actions and recovery.
 - [x] **Return-fire histories** [#317](#history-cleanup--return-fire-checkpoints) removes repeated intermediate stops and consolidates rifle count, ordering and casualty combinations in [the 49.5 verifier](../../tests/migration/verify_p4_redeploy495.py) and the matching `test_prepare_p4_pair_*495.py` modules.
-- [ ] **Attached command profiling** Profile the remaining costly [attached command cases](../../Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495Tests.cpp) and combine repeated setup where independent failures stay diagnosable. Measure the revised inventory before further expansion.
+- [x] **Attached command profiling** [#318](#attached-command-profiling--repeated-handoff-checks). Profile the remaining costly [attached command cases](../../Source/WarhammerClient/Private/LiveCore/LiveCoreAttached495Tests.cpp) and combine repeated setup where independent failures stay diagnosable. Measure the revised inventory before further expansion.
 - [ ] **P2-OUTCOME** Follow issued paid, free and replacement actions through the actual next offer. Use the actual card list, costs, resources, result and active or discarded records. Remove title, hand size and phase assumptions outside the exact supported request. Preserve uncertain recovery and rejection.
 - [ ] **P2-PLAY and P4** Deliver a usable Movement path on the frontier. Replace fixed `MaxMembers`, `AttachedMembers`, `MemberLimit` and waypoint ceilings in [the request types](../../Source/WarhammerClient/Private/LiveCore/LiveCoreSession.h), reader, draft, aim, HUD, review and submission. Exercise 6 ordinary and 12 attached models, more than 8 intermediate points, stationary paths, mixed bases, retained casualties and stale review. Check the last row and an actual movement preview. Remove tests whose only purpose was rejecting a sixth model or ninth waypoint.
 - [ ] **Roster entry** Deliver the [native import and correction flow](#roster-imports) early. Stage file formats separately from the service dependency. Do not wait for the service to remove unrelated fixture restrictions.

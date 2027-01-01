@@ -1,0 +1,97 @@
+{
+  "pr": 318,
+  "utc": "2027-01-01",
+  "platform": "Windows x64, UE 5.8.3 Development Editor, NullRHI",
+  "profile": "One fresh process per row. Elapsed includes startup and shutdown. CPU is the Editor process only. No agent CPU or time attribution. Digests join case-sensitive full paths with LF without a final newline. Directories are relative to private .local/development.",
+  "buildSeconds": {
+    "baseline": 142.3987,
+    "candidateIncremental": 15.513
+  },
+  "inputDeliveries": {
+    "sessions": 48,
+    "beforeStatic": {
+      "charge": 559,
+      "fight": 480,
+      "command": 871
+    },
+    "afterObserved": {
+      "charge": 199,
+      "fight": 190,
+      "command": 279
+    },
+    "removed": 1242,
+    "unusedChargeVariantsRemoved": 22
+  },
+  "isolated": {
+    "before": {
+      "source": "4293d4d4afda4fd5d492382ac4faae2d8d5c8de3",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "testWarnings": 0,
+      "duplicateIds": 0,
+      "orderedFullTestPathsSha256LF": "827431a1a797561e048b402c80e3a4dde178cbf5e45df103735e1e8d73e96381",
+      "reportSha256": "15b6f6cc33e87233ef713e3726121178f6a4962355f06d5fb7badae5513d64a0",
+      "resultSha256": "15f3ca0f628ab6f005c4c366f735ce4f44237d884191cd8af02efe821697bdc8",
+      "privateDirectory": "318-4293d4d/focus",
+      "bodySeconds": 127.351,
+      "draughtCommandSeconds": 127.351,
+      "editorElapsedSeconds": 170.5222,
+      "editorCpuSeconds": 148.6406
+    },
+    "after": {
+      "source": "9eba2f37cdb7093d63be54242428a6cc848a7b25",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "testWarnings": 0,
+      "duplicateIds": 0,
+      "orderedFullTestPathsSha256LF": "827431a1a797561e048b402c80e3a4dde178cbf5e45df103735e1e8d73e96381",
+      "reportSha256": "d9599ac799f5a68e32a5f23aae4ba4d540db19e9c97b678f82c34d5079141c9d",
+      "resultSha256": "1d0771dcd5572b17c8551a8165bac2552b0c76f7c8b9e22d9d705a3098d25882",
+      "privateDirectory": "318-9eba2f3/focus",
+      "bodySeconds": 94.3905,
+      "draughtCommandSeconds": 94.3905,
+      "editorElapsedSeconds": 113.4487,
+      "editorCpuSeconds": 112.8281
+    }
+  },
+  "unitAndCamera": {
+    "before": {
+      "source": "e8251bc24f22f2cd6201e0b50d889e314ba6b4b7",
+      "passed": 569,
+      "failed": 0,
+      "skipped": 0,
+      "testWarnings": 0,
+      "duplicateIds": 0,
+      "orderedFullTestPathsSha256LF": "01a8d07955bcc62f9adacfec9bebd1b471c6c566b64d56b70afe3679892c2cf1",
+      "reportSha256": "859bc72e2ba3f6cf063ace72a2d0d6140cac2225bf9407cb32cdbadfbc1daaeb",
+      "resultSha256": "e364fd8acde87154a914cad86d25e42491a0600ab4259de1770116ccd889db46",
+      "privateDirectory": "p2selection496-unit-20270101T180059Z",
+      "bodySeconds": 390.7227,
+      "draughtCommandSeconds": 128.4726,
+      "editorElapsedSeconds": 414.4152,
+      "editorCpuSeconds": 417.125
+    },
+    "after": {
+      "source": "9eba2f37cdb7093d63be54242428a6cc848a7b25",
+      "passed": 569,
+      "failed": 0,
+      "skipped": 0,
+      "testWarnings": 0,
+      "duplicateIds": 0,
+      "orderedFullTestPathsSha256LF": "01a8d07955bcc62f9adacfec9bebd1b471c6c566b64d56b70afe3679892c2cf1",
+      "reportSha256": "c18f70ccaa90324a72f52d238b7ba7b535cc27115d4561674fcea55ee022c0b0",
+      "resultSha256": "371a0cf8f2ae365c7449a50de7757bd0509a84a4d860fd60cc6113774c7e27d3",
+      "privateDirectory": "318-9eba2f3/unit",
+      "bodySeconds": 351.9378,
+      "draughtCommandSeconds": 96.6162,
+      "editorElapsedSeconds": 375.8522,
+      "editorCpuSeconds": 376.7188
+    }
+  },
+  "sourceReviews": {
+    "code": "e88e598c838c6eaebf15d7fc5f92d70b49b5dbb8cfe16684ea3b4e289e493570",
+    "requirements": "3b1857295556136d82a7408749996462629cad20c8b0c92acbf149ff7bb8414d"
+  }
+}
