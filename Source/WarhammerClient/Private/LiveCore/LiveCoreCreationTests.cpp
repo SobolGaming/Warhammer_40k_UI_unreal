@@ -4437,6 +4437,16 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             DrawPayload->SetNumberField(TEXT("draw_count"), 1);
             if (!TestTrue(Label + TEXT(" / the draw option cannot quote a different count"),
                 Opens(Choosing, DrawJson(DrawBody), false))) { return false; }
+            // The draw remains actionable with a non-fixture score.
+            const auto Score = DrawBody->GetObjectField(TEXT("projection"))->
+                GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
+            TSharedPtr<FJsonObject> Award;
+            if (!Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","hidden":false,"battle_round":1,
+                "phase":"command","source_kind":"primary","source_id":"primary:example","amount":3,
+                "scoring_timing":"command_phase","metadata":null})"), Award, DrawError)) { return false; }
+            Award->SetField(TEXT("player_id"), Score->TryGetField(TEXT("player_id")));
+            Score->SetNumberField(TEXT("victory_points"), 3);
+            Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
             for (const int32 Count : {1, 3})
             {
                 DrawPayload->SetNumberField(TEXT("draw_count"), Count);
@@ -4450,8 +4460,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!TestTrue(Label + TEXT(" / ") + Expected,
                     Access::Respond(Reader.Get(), 200, BattleHeader) && Access::Respond(Reader.Get(), 200, DrawJson(DrawBody)) &&
                     Result.Error.IsEmpty() && Result.TacticalDraw && Result.TacticalDraw->Count == Count &&
+                    Result.PublicPoints && Result.PublicPoints->VictoryA + Result.PublicPoints->VictoryB == 3 &&
                     Result.HasAvailableOption(TEXT("draw")) && Result.FiniteOptionLabel(0) == Expected))
                 { return false; }
+                Reader->SubmitOption(TEXT("draw"), Result.OpeningButtonOffer());
+                if (!TestTrue(Label + TEXT(" / current count and score permit one draw"),
+                    Result.bBusy && DrawReads.Num() == 3 && DrawReads.Last().bMutation)) { return false; }
             }
             if (!RejectBattle(TEXT("the issued draw must specify a count"), TEXT("draw_count"), TEXT("missing_count")) ||
                 !RejectBattle(TEXT("Each CP needs the first command phase grant"), TEXT("command_phase_start"), TEXT("other_grant")) ||
@@ -6177,8 +6191,14 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             auto Conflict = Peer;
             Conflict.Follow = EDrawStop::When;
             Client->ContinuePlayerHandoff();
-            if (!TestTrue(Label + TEXT(" / a masked header cannot supersede the public New Orders checkpoint"),
-                Access::Respond(Client.Get(), 200, Delivery(Control, Conflict)) && !State.bBusy &&
+            // Core can progress to a new private prompt. A masked header
+            // must still withhold the request ID from the waiting player.
+            const auto Masked = Delivery(Control, Conflict);
+            const auto Exposed = Masked.Replace(TEXT(R"("pending_request_id":null)"),
+                *(FString(TEXT("\"pending_request_id\":\"")) + Peer.Alias() + TEXT("\"")));
+            if (!TestTrue(Label + TEXT(" / a masked header must withhold the public request ID"),
+                !Masked.Equals(Exposed, ESearchCase::CaseSensitive) &&
+                Access::Respond(Client.Get(), 200, Exposed) && !State.bBusy &&
                 !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
         }
         if (Follow == EDrawStop::When)
