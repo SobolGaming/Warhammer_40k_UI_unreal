@@ -6193,12 +6193,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             Client->ContinuePlayerHandoff();
             // Core can progress to a new private prompt. A masked header
             // must still withhold the request ID from the waiting player.
-            const auto Masked = Delivery(Control, Conflict);
-            const auto Exposed = Masked.Replace(TEXT(R"("pending_request_id":null)"),
-                *(FString(TEXT("\"pending_request_id\":\"")) + Peer.Alias() + TEXT("\"")));
+            TSharedPtr<FJsonObject> Masked;
+            Wire::FReadError ReadError;
+            if (!Wire::ParseObject(Delivery(Control, Conflict), Masked, ReadError)) { return false; }
+            const auto WaitingStatus = Masked->GetObjectField(TEXT("lifecycle_status"));
+            if (!TestTrue(Label + TEXT(" / synthetic masked header withholds its ID"),
+                WaitingStatus->TryGetField(TEXT("pending_request_id"))->IsNull())) { return false; }
+            WaitingStatus->SetStringField(TEXT("pending_request_id"), Peer.Alias());
             if (!TestTrue(Label + TEXT(" / a masked header must withhold the public request ID"),
-                !Masked.Equals(Exposed, ESearchCase::CaseSensitive) &&
-                Access::Respond(Client.Get(), 200, Exposed) && !State.bBusy &&
+                Access::Respond(Client.Get(), 200, DrawJson(Masked)) && !State.bBusy &&
                 !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
         }
         if (Follow == EDrawStop::When)
