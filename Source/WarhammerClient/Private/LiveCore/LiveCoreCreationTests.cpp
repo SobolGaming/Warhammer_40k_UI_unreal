@@ -3862,7 +3862,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const auto& State = Client.GetState();
         const auto Pair = Active.Hand();
         const FString Mission(Pair.Pending().Id);
-        const FString Case = Choice + TEXT(" / ");
+        const FString Case = Choice + TEXT(" / ") + After.Pair.First.Id + TEXT(" + ") + After.Pair.Second.Id + TEXT(" / ");
         if (!TestTrue(Case + TEXT("the current actor sees the exact issued rows"),
             AtPlaced(State, Active) && State.HasAvailableOption(Choice) && Access::UsesPlayerACredential(Client)))
         { return false; }
@@ -3959,7 +3959,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             !Attempts[0].bMutation && Attempts[0].Path.EndsWith(TEXT("/projection")))) { return false; }
         const auto RejectChange = [&](const TCHAR* Why, const FString& Changed)
         {
-            if (!TestTrue(Case + Why, Changed != Hand && Access::Respond(Client, 200, Changed) &&
+            if (!TestTrue(Case + Why, !Changed.Equals(Hand, ESearchCase::CaseSensitive) && Access::Respond(Client, 200, Changed) &&
                 !State.Error.IsEmpty() && State.bLastCommandAccepted && Cleared() && Client.CanRefresh())) { return false; }
             Submit();
             Client.Refresh();
@@ -3985,6 +3985,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!Wire::ParseObject(Hand, Invalid, Error)) { return false; }
             const auto Row = Invalid->GetObjectField(TEXT("projection"))->
                 GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+            Row->SetStringField(TEXT("secondary_mission_id"), Mission.Left(1).ToUpper() + Mission.Mid(1));
+            if (!RejectChange(TEXT("the discarded mission ID must match the submitted spelling exactly"), DrawJson(Invalid)))
+            { return false; }
+            Row->SetStringField(TEXT("secondary_mission_id"), Mission);
             Row->SetField(TEXT("discarded_result_id"), MakeShared<FJsonValueNull>());
             if (!RejectChange(TEXT("a discarded record requires a result reference"), DrawJson(Invalid))) { return false; }
             Row->SetStringField(TEXT("discarded_result_id"), Active.Alias());
@@ -4017,7 +4021,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const auto RejectWaiting = [&](const TCHAR* Why, const FString& Metadata, const FString& Changed)
             {
                 Client.ContinuePlayerHandoff();
-                return TestTrue(Case + Why, Changed != WaitingHand && Access::Respond(Client, 200, Metadata) &&
+                return TestTrue(Case + Why, !Changed.Equals(WaitingHand, ESearchCase::CaseSensitive) && Access::Respond(Client, 200, Metadata) &&
                     (!State.bBusy || Access::Respond(Client, 200, Changed)) && !State.Error.IsEmpty() &&
                     DisplayClearedForHandoff(State) && Cleared());
             };
@@ -4030,8 +4034,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 !RejectWaiting(TEXT("B cannot reuse the old projection hash"),
                     WaitingHeader.Replace(*Peer.Digest(), *PriorB.Digest()), WaitingHand.Replace(*Peer.Digest(), *PriorB.Digest())) ||
                 !RejectWaiting(TEXT("B's public hand must match A's verified view"), WaitingHeader, CardsView(Substitute)) ||
-                !RejectWaiting(TEXT("B cannot reassign a retained public draw source"), WaitingHeader,
-                    WaitingHand.Replace(*Source(TEXT('6')), *Source(TEXT('9')))) ||
+                (!Peer.Pair.Second.bReplacement && !RejectWaiting(TEXT("B cannot reassign a retained public draw source"),
+                    WaitingHeader, WaitingHand.Replace(*Source(TEXT('6')), *Source(TEXT('9'))))) ||
                 !TestTrue(Case + TEXT("fresh B accepts a different point transaction ID"), Opens(Peer, ChangedGrant, true)) ||
                 !RejectWaiting(TEXT("an unrelated grant cannot change at B's same revision"), WaitingHeader, ChangedGrant))
             { return false; }
@@ -4513,6 +4517,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             return bGuard ? Opens(A, OwnerHand, true) && ChooseGuards(Session, Reads, A, B) :
                 DeclinePair(Session, Reads, A, B, Case, OwnerHand);
         };
+        // A fresh B can first observe two private replacements with the same
+        // reference (Core #923). No earlier draw was verified on this client.
+        const auto FreshTargetView = [&](const FSetupSnapshot& View)
+        { return Remap(CardsView(View), TEXT('6'), TEXT('8')); };
         // Reuse B's public choice. Only A's next projection carries the selected
         // marker. A fresh B viewing that same next request has no such payload.
         const auto ChooseTarget = [&](FLiveCoreSession& Session, TArray<FOpenRequestAttempt>& Reads,
@@ -4532,9 +4540,19 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 AtPlaced(View, B) && Access::UsesPlayerBCredential(Session)))
             { return false; }
             const auto Stale = View.OpeningButtonOffer();
+            const auto PriorProjection = bOrders ? CardsView(B) : FreshTargetView(B);
+            if (!bOrders)
+            {
+                const auto Drift = CardsView(B);
+                Session.Refresh();
+                if (!TestTrue(Case + TEXT("a shared result cannot be remapped at the same public checkpoint"),
+                    !Drift.Equals(PriorProjection, ESearchCase::CaseSensitive) &&
+                    Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, Drift) &&
+                    !View.Error.IsEmpty() && Cleared() && Session.CanRefresh())) { return false; }
+            }
             Session.Refresh();
             if (!TestTrue(Case + TEXT("refresh retires every button for the same request"),
-                Cleared() && Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, CardsView(B)) &&
+                Cleared() && Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, PriorProjection) &&
                 View.Error.IsEmpty() && AtPlaced(View, B) && View.OpeningButtonOffer() != Stale)) { return false; }
             Reads.Reset();
             const auto Current = View.OpeningButtonOffer();
@@ -4592,7 +4610,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             }
             const auto ChooserHeader = Delivery(Control, B);
             const auto Receipt = Delivery(Control, B, EReply::Accepted, Command.CommandId, Prior.Cursor());
-            // Only B's projection-only redraw alias can change during the public action.
+            // At the new visible revision, the fresh B fixture remaps both
+            // references from 8 to 6 together. A verified public source stays 6.
             const auto Projection = Remap(CardsView(B), TEXT('5'), TEXT('8'));
             if (bOrders)
             {
@@ -4630,12 +4649,21 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!Wire::ParseObject(OwnerHand, Changed, Error)) { return false; }
             const auto& Rows = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"));
             const auto TargetPayload = Rows[Prior.Hand().bSecondPending ? 1 : 0]->AsObject()->GetObjectField(TEXT("selection_payload"));
-            if (!bSplit)
             {
-                const auto Drift = Remap(Projection, TEXT('6'), TEXT('9'));
-                if (!TestTrue(Case + TEXT("B cannot lose the verified public draw source on acceptance"),
-                    Drift != Projection && Access::Respond(Session, 200, Drift) && !View.Error.IsEmpty() &&
-                    Cleared() && View.bLastCommandAccepted && Session.CanRefresh())) { return false; }
+                FString Drift = Remap(Projection, TEXT('6'), bSplit ? TEXT('8') : TEXT('9'));
+                if (!bOrders)
+                {
+                    TSharedPtr<FJsonObject> Split;
+                    if (!Wire::ParseObject(Projection, Split, Error)) { return false; }
+                    Split->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->
+                        AsObject()->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('8')));
+                    Drift = DrawJson(Split);
+                }
+                if (!TestTrue(Case + (bSplit ? TEXT("distinct sources cannot merge on an unchanged hand") :
+                        bOrders ? TEXT("B cannot lose the verified public draw source on acceptance") :
+                        TEXT("one shared source cannot split across the same two cards")),
+                    !Drift.Equals(Projection, ESearchCase::CaseSensitive) && Access::Respond(Session, 200, Drift) &&
+                    !View.Error.IsEmpty() && Cleared() && View.bLastCommandAccepted && Session.CanRefresh())) { return false; }
                 Session.Refresh();
                 if (!Access::Respond(Session, 200, ChooserHeader) || !View.bBusy || !Cleared()) { return false; }
             }
@@ -4657,7 +4685,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 TargetPayload->SetStringField(TEXT("tempting_objective_id"), TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01"));
                 if (!TestTrue(Case + TEXT("A rejects a home marker on reopen"), Opens(A, DrawJson(Changed), false))) { return false; }
             }
-            if (!TestTrue(Case + TEXT("B retains the chosen marker and both cards without another action"),
+            if (!TestTrue(Case + (bOrders ? TEXT("B retains the chosen marker and both cards without another action") :
+                    TEXT("B retains the marker when a shared private source remaps at a later public revision")),
                 Access::Respond(Session, 200, Projection) && View.Error.IsEmpty() && AtPlaced(View, B) &&
                 View.bLastCommandAccepted && View.AcceptedActionCount == 1)) { return false; }
             Submit();
@@ -4792,6 +4821,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 const TCHAR* Option;
                 FHand496 Result;
                 FCard496 Discarded = {};
+                EDrawStop Successor = EDrawStop::Orders;
+                int32 WaitingRevision = 64;
             };
             constexpr FCard496 Other{TEXT("no-prisoners"), TEXT("No Prisoners")};
             constexpr FCard496 Original{TEXT("a-grievous-blow"), TEXT("A Grievous Blow")};
@@ -4801,6 +4832,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
                     {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("keep:behind-enemy-lines"),
                     {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), true}, Automatic}},
+                // One command and an automatic change. Both sources change,
+                // one title returns, and the next private offer names it.
+                {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
+                    {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("shuffle:behind-enemy-lines"),
+                    {{TEXT("forward-position"), TEXT("Forward Position"), false, true},
+                        {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), false, true}, true}, {}, EDrawStop::When, 59},
                 {EDrawStop::When, {Other, {TEXT("test-mission"), TEXT("test-mission")}, true, true}, TEXT("keep:test-mission"),
                     {Other, {TEXT("test-mission"), TEXT("test-mission"), true}}}
             };
@@ -4809,23 +4846,37 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 auto Start = After;
                 Start.Follow = Item.Offer;
                 Start.Pair = Item.Start;
+                auto StartB = Start;
+                StartB.bB = true;
+                StartB.Revision = Peer.Revision;
                 auto End = Start;
                 End.Revision += 4;
                 End.CardActions = 1;
                 End.Pair = Item.Result;
                 End.Discarded = Item.Discarded;
-                End.Follow = EDrawStop::Orders;
+                End.Follow = Item.Successor;
                 auto EndB = End;
                 EndB.bB = true;
-                EndB.Revision = 64;
+                EndB.Revision = Item.WaitingRevision;
                 TArray<FOpenRequestAttempt> Reads;
                 auto Fresh = MakeShared<FLiveCoreSession>(Launch);
                 Access::HoldRequests(Fresh.Get(), Reads);
-                Fresh->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+                if (StartB.Revision == EndB.Revision)
+                {
+                    Fresh->OpenExistingSession(Endpoint, Control.Id, StartB.Viewer());
+                    if (!TestTrue(FString(Item.Option) + TEXT(" / establish B's pre-command masked checkpoint"),
+                        Access::Respond(Fresh.Get(), 200, Delivery(Control, StartB)) &&
+                        Access::Respond(Fresh.Get(), 200, CardsView(StartB)) && AtPlaced(Fresh->GetState(), StartB) &&
+                        Reads.Num() == 2 && Fresh->BeginPlayerHandoff() && DisplayClearedForHandoff(Fresh->GetState())))
+                    { return false; }
+                    Reads.Reset();
+                    Fresh->ContinuePlayerHandoff();
+                }
+                else { Fresh->OpenExistingSession(Endpoint, Control.Id, Start.Viewer()); }
                 if (!TestTrue(FString(Item.Option) + TEXT(" / open the exact offer without prior receipts"),
                     Access::Respond(Fresh.Get(), 200, Delivery(Control, Start)) && Access::Respond(Fresh.Get(), 200, CardsView(Start)) &&
                     Reads.Num() == 2 && Fresh->GetState().Error.IsEmpty() && AtPlaced(Fresh->GetState(), Start)) ||
-                    !AnswerWhenDrawn(Fresh.Get(), Reads, Start, Item.Option, End, Peer, EndB)) { return false; }
+                    !AnswerWhenDrawn(Fresh.Get(), Reads, Start, Item.Option, End, StartB, EndB)) { return false; }
                 if (Item.Discarded.Id && !DeclinePair(Fresh.Get(), Reads, End, EndB, TEXT("After Discard / "), CardsView(End)))
                 { return false; }
             }
@@ -5123,18 +5174,30 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         { return false; }
         if (Follow == EDrawStop::When)
         {
-            auto Unconfirmed = Peer;
-            Unconfirmed.Pair = {{TEXT("forward-position"), TEXT("Forward Position"), false, true}, Peer.Hand().Second};
-            Unconfirmed.CardActions = 1;
-            Client->Refresh();
-            if (!TestTrue(Label + TEXT(" / a new masked hand requires the verified local owner view at B's same revision"),
-                Access::Respond(Client.Get(), 200, Delivery(Control, Unconfirmed)) &&
-                (!State.bBusy || Access::Respond(Client.Get(), 200, CardsView(Unconfirmed))) &&
-                !State.Error.IsEmpty() && Cleared() && Client->CanRefresh())) { return false; }
-            Client->Refresh();
-            if (!TestTrue(Label + TEXT(" / the refused read cannot retire B's prior checkpoint"),
-                Access::Respond(Client.Get(), 200, OtherHeader) && Access::Respond(Client.Get(), 200, OtherHand) &&
-                State.Error.IsEmpty() && AtPlaced(State, Peer))) { return false; }
+            const auto RejectUnconfirmed = [&](const TCHAR* Why, FHand496 Pair)
+            {
+                auto Unconfirmed = Peer;
+                Unconfirmed.Pair = Pair;
+                Unconfirmed.CardActions = 1;
+                const auto Changed = CardsView(Unconfirmed);
+                Client->Refresh();
+                if (!TestTrue(Label + TEXT(" / ") + Why,
+                    !Unconfirmed.Cursor().Equals(Peer.Cursor(), ESearchCase::CaseSensitive) &&
+                    !Unconfirmed.Digest().Equals(Peer.Digest(), ESearchCase::CaseSensitive) &&
+                    Opens(Unconfirmed, Changed, true) && Access::Respond(Client.Get(), 200, Delivery(Control, Unconfirmed)) &&
+                    (!State.bBusy || Access::Respond(Client.Get(), 200, Changed)) &&
+                    !State.Error.IsEmpty() && Cleared() && Client->CanRefresh())) { return false; }
+                Client->Refresh();
+                return TestTrue(Label + TEXT(" / the refused read cannot retire B's prior checkpoint"),
+                    Access::Respond(Client.Get(), 200, OtherHeader) && Access::Respond(Client.Get(), 200, OtherHand) &&
+                    State.Error.IsEmpty() && AtPlaced(State, Peer));
+            };
+            auto Drift = Peer.Hand();
+            Drift.Second.bReplacement = true;
+            if (!RejectUnconfirmed(TEXT("a new masked hand requires the verified local owner view at B's same revision"),
+                    {{TEXT("forward-position"), TEXT("Forward Position"), false, true}, Peer.Hand().Second}) ||
+                !RejectUnconfirmed(TEXT("a fresh B checkpoint cannot change a retained source while A's hand is unchanged"), Drift))
+            { return false; }
         }
         if (Follow == EDrawStop::Target)
         {
@@ -5222,7 +5285,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Access::HoldRequests(Fresh.Get(), Reads);
                 Fresh->OpenExistingSession(Endpoint, Control.Id, B.Viewer());
                 if (!TestTrue(Label + TEXT(" / B reopens before ") + A.Pair.Second.Title,
-                    Access::Respond(Fresh.Get(), 200, OtherHeader) && Access::Respond(Fresh.Get(), 200, CardsView(B)) &&
+                    Access::Respond(Fresh.Get(), 200, OtherHeader) && Access::Respond(Fresh.Get(), 200, FreshTargetView(B)) &&
                     Fresh->GetState().Error.IsEmpty() && Reads.Num() == 2) ||
                     !ChooseTarget(Fresh.Get(), Reads, A, B, Next == EDrawStop::Beacon ? 0 : 1, Next)) { return false; }
             }
@@ -9597,8 +9660,9 @@ static FString DrawView(FAutomationTestBase& Test, const FControl& Control, EDra
         const auto& Row = Index == 0 ? Pair.First : Pair.Second;
         Card->SetStringField(TEXT("secondary_mission_id"), Snapshot ? Row.Id : Index == 0 ? Mission : TEXT("no-prisoners"));
         const bool bReplacement = Snapshot ? Row.bReplacement : Index == 0 && Stop == EDrawStop::Orders;
-        const TCHAR SourceA = bReplacement ? TEXT('d') : TEXT('f');
-        const TCHAR SourceB = bReplacement ? TEXT('5') : TEXT('6');
+        const bool bSeparateSource = Snapshot && Index == 1 && Pair.First.bReplacement && Row.bReplacement;
+        const TCHAR SourceA = bSeparateSource ? TEXT('c') : bReplacement ? TEXT('d') : TEXT('f');
+        const TCHAR SourceB = bSeparateSource ? TEXT('4') : bReplacement ? TEXT('5') : TEXT('6');
         Card->SetStringField(TEXT("source_result_id"), FString(TEXT("view-result-")) +
             FString::ChrN(64, Snapshot && bViewerB ? SourceB : SourceA));
         if ((Snapshot ? Row.bResolved : bReplacement) && bViewerB == (Owner == EDrawOwner::B))

@@ -182,11 +182,25 @@ struct FLiveCoreSetup496
     // Static display text from this viewer's validated projection, never an offer.
     TOptional<FLiveCoreActionPrompt> CardPrompt;
     TArray<FString> PublicHand;
-    TMap<FString, FString> DrawSources;
+    // Core IDs are case-sensitive, including when a new mission has no
+    // local title. Keep exact equality on every receipt and viewer join.
+    struct FMissionKey : TDefaultMapHashableKeyFuncs<FString, FString, false>
+    {
+        static bool Matches(const FString& A, const FString& B)
+        {
+            return A.Equals(B, ESearchCase::CaseSensitive);
+        }
+    };
+    using FCardMap = TMap<FString, FString, FDefaultSetAllocator, FMissionKey>;
+    FCardMap DrawSources;
     TArray<FString> DiscardedHand;
-    TMap<FString, FString> DiscardedSources, DiscardResults;
+    FCardMap DiscardedSources, DiscardResults;
     // The owner can see resolved marks. Automatic choices also set them.
-    TSet<FString> ResolvedCards;
+    TArray<FString> ResolvedCards;
+    bool Resolved(const FString& Id) const
+    {
+        return ResolvedCards.ContainsByPredicate([&](const FString& Key) { return FMissionKey::Matches(Key, Id); });
+    }
     FString PendingMission;
     TArray<FString> IssuedOptions;
     // A command receipt lacks the card payload. Retain the exact answer
@@ -195,9 +209,9 @@ struct FLiveCoreSetup496
     // A hidden action can change public cards at the same visible revision.
     FString WithoutCardsB;
     bool bConfirmedRedrawB = false;
-    // Preserve only aliases known to originate in B's visible draw. Private
-    // result aliases can be reassigned after the next public event.
-    TMap<FString, FString> PublicSourcesB;
+    // A-local continuity evidence. Track the original draw only when we
+    // witnessed its receipt. Forget changes once B verified the public hand.
+    TArray<FString> OriginalCardsA, ReplacedSinceHandoff;
     // Private to A. B can see the public Beacon card and a masked
     // decision, never a carrier or a private unit offer.
     FString BeaconUnit, AfterBeacon;
@@ -19440,7 +19454,7 @@ static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCo
     // records. A source can occur on multiple cards, including Core #923.
     if (Hand.Sources.Num() != 2 || !DrawObjectives496(View, Request, Hand, Setup)) { return false; }
     Setup.PublicHand = State.TacticalCards;
-    Setup.DrawSources = Hand.Sources;
+    for (const auto& Card : Hand.Sources) { Setup.DrawSources.Add(Card.Key, Card.Value); }
     for (const auto& Id : Hand.Resolved) { Setup.ResolvedCards.Add(Id); }
     if (bMasked)
     {
@@ -22001,7 +22015,7 @@ static bool StandardMission(const FObject& View, const FBox2D& Bounds, TArray<FL
 // to decide which buttons a player should receive.
 static bool SamePublicCards(const FLiveCoreSetup496& A, const FLiveCoreSetup496& B)
 {
-    const auto SameIds = [](const TMap<FString, FString>& Left, const TMap<FString, FString>& Right)
+    const auto SameIds = [](const FLiveCoreSetup496::FCardMap& Left, const FLiveCoreSetup496::FCardMap& Right)
     {
         if (Left.Num() != Right.Num()) { return false; }
         for (const auto& Card : Left) { if (!Right.Contains(Card.Key)) { return false; } }
@@ -22010,23 +22024,61 @@ static bool SamePublicCards(const FLiveCoreSetup496& A, const FLiveCoreSetup496&
     return SameIds(A.DrawSources, B.DrawSources) && SameIds(A.DiscardedSources, B.DiscardedSources);
 }
 
+static bool SharedSource(const FLiveCoreSetup496& View)
+{
+    if (View.DrawSources.Num() != 2) { return false; }
+    auto It = View.DrawSources.CreateConstIterator();
+    const FString& First = It.Value();
+    ++It;
+    return Exact(First, It.Value());
+}
+
+static const FString* CardSource(const FLiveCoreSetup496& View, const FString& Id)
+{
+    const auto* Active = View.DrawSources.Find(Id);
+    return Active ? Active : View.DiscardedSources.Find(Id);
+}
+
+static void RecordOwnerDraw(FLiveCoreSetup496& Current, const FLiveCoreSetup496& Prior)
+{
+    if (Prior.bInitialDrawReceipt && SharedSource(Current))
+    {
+        for (const auto& Row : Current.DrawSources) { Current.OriginalCardsA.Add(Row.Key); }
+        return;
+    }
+    Current.ReplacedSinceHandoff = Prior.ReplacedSinceHandoff;
+    for (const auto& Row : Prior.DrawSources)
+    {
+        const auto* Source = CardSource(Current, Row.Key);
+        if (!Source || !Exact(*Source, Row.Value))
+        {
+            if (!Current.ReplacedSinceHandoff.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Row.Key); }))
+            { Current.ReplacedSinceHandoff.Add(Row.Key); }
+        }
+    }
+    for (const auto& Id : Prior.OriginalCardsA)
+    {
+        const auto* Before = CardSource(Prior, Id);
+        const auto* After = CardSource(Current, Id);
+        if (Before && After && Exact(*Before, *After)) { Current.OriginalCardsA.Add(Id); }
+    }
+}
+
 static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup496* Prior,
     const FLiveCoreSetup496* Owner)
 {
-    if (!Exact(Current.Viewer, TEXT("player-b")) || Current.DrawSources.IsEmpty()) { return true; }
-    if (!Prior || Prior->DrawSources.IsEmpty())
+    if (Current.DrawSources.IsEmpty() || !Prior) { return true; }
+    if (Exact(Current.Viewer, TEXT("player-a")))
     {
-        // On this profile a single public draw can issue both rows. On
-        // reopen after private draws, do not guess which alias is public.
-        const FString& Source = Current.DrawSources.CreateConstIterator().Value();
-        bool bCommon = true;
-        for (const auto& Row : Current.DrawSources) { bCommon &= Exact(Row.Value, Source); }
-        if (bCommon) { Current.PublicSourcesB = Current.DrawSources; }
+        RecordOwnerDraw(Current, *Prior);
         return true;
     }
+    if (Prior->DrawSources.IsEmpty()) { return true; }
     if (!Exact(Prior->Viewer, Current.Viewer) || !Exact(Prior->Session, Current.Session) ||
         !Exact(Prior->Game, Current.Game)) { return false; }
-    const bool bSameRevision = Current.Revision == Prior->Revision;
+    // Receipt metadata has the new revision but carries the *old* cards
+    // until its projection arrives. Only full reads can be repeats.
+    const bool bSameRevision = !Prior->Digest.IsEmpty() && Current.Revision == Prior->Revision;
     const bool bSameCards = SamePublicCards(Current, *Prior);
     if (!bSameCards || (bSameRevision && !Exact(Prior->Hash, Current.Hash)))
     {
@@ -22047,20 +22099,31 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
         }
         Current.bConfirmedRedrawB = true;
     }
-    for (const auto& Entry : Prior->PublicSourcesB)
+    // B's private aliases may be renumbered on a later public event.
+    // In particular, two equal aliases on reopen can both be private (#923).
+    // A witnessed public source stays bound until A confirms replacement.
+    const auto Replaced = [&](const FString& Key)
     {
-        const auto* Active = Current.DrawSources.Find(Entry.Key);
-        const auto* Source = Active ? Active : Current.DiscardedSources.Find(Entry.Key);
+        return Owner && Owner->ReplacedSinceHandoff.ContainsByPredicate(
+            [&](const FString& Id) { return Exact(Id, Key); });
+    };
+    bool bReturned = false;
+    for (const auto& Row : Prior->DrawSources)
+    {
+        const auto* Source = CardSource(Current, Row.Key);
         if (!Source) { continue; }
-        if (!Exact(Entry.Value, *Source))
-        {
-            // A redrawn title can have a different source. Do not let a
-            // different card silently lose its established public binding.
-            if (!Current.bConfirmedRedrawB || !bSameCards) { return false; }
-            continue;
-        }
-        Current.PublicSourcesB.Add(Entry.Key, *Source);
+        if (Replaced(Row.Key)) { bReturned = true; continue; }
+        const bool bPublic = Owner && Owner->OriginalCardsA.ContainsByPredicate(
+            [&](const FString& Id) { return Exact(Id, Row.Key); });
+        if ((bPublic || bSameRevision) && !Exact(Row.Value, *Source)) { return false; }
     }
+    for (const auto& Row : Prior->DiscardedSources)
+    {
+        const auto* Source = Current.DiscardedSources.Find(Row.Key);
+        if (!Source || (bSameRevision && (!Exact(Row.Value, *Source) ||
+            !Exact(Current.DiscardResults.FindRef(Row.Key), Prior->DiscardResults.FindRef(Row.Key))))) { return false; }
+    }
+    if (bSameCards && !bReturned && SharedSource(*Prior) != SharedSource(Current)) { return false; }
     return true;
 }
 
@@ -22273,7 +22336,7 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     const auto* Active = Next.DrawSources.Find(Id);
     if (Exact(Receipt.SubmittedOption, TEXT("keep:") + Id))
     {
-        return Active && Exact(*Original, *Active) && Next.ResolvedCards.Contains(Id);
+        return Active && Exact(*Original, *Active) && Next.Resolved(Id);
     }
     if (Exact(Receipt.SubmittedOption, TEXT("discard:") + Id))
     {
@@ -22329,11 +22392,11 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         if (!Source)
         {
             // An automatic change can also remove an unresolved companion.
-            if ((!bReceipt && !bExternal) || Earlier.ResolvedCards.Contains(Row.Key)) { return false; }
+            if ((!bReceipt && !bExternal) || Earlier.Resolved(Row.Key)) { return false; }
             continue;
         }
         if (!Exact(*Source, Row.Value) ||
-            (Earlier.ResolvedCards.Contains(Row.Key) && !Next.ResolvedCards.Contains(Row.Key))) { return false; }
+            (Earlier.Resolved(Row.Key) && !Next.Resolved(Row.Key))) { return false; }
     }
     if (!Earlier.BeaconUnit.IsEmpty() && !Exact(Next.BeaconUnit, Earlier.BeaconUnit)) { return false; }
     const bool bAdvanced = Earlier.CanChooseGuard() && Next.Revision > Earlier.Revision;
@@ -29831,7 +29894,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->BeaconUnit = Prior->CanChooseBeacon() ? Retained.SetupBeaconUnit : Prior->BeaconUnit;
                 Accepted->GuardChoices = Prior->GuardChoices;
                 if (Prior->CanChooseGuard()) { Accepted->GuardChoices.Add(Retained.SetupGuardChoice); }
-                Accepted->PublicSourcesB = Prior->PublicSourcesB;
+                Accepted->OriginalCardsA = Prior->OriginalCardsA;
+                Accepted->ReplacedSinceHandoff = Prior->ReplacedSinceHandoff;
                 Accepted->ResolvedCards = Prior->ResolvedCards;
                 Accepted->DiscardedHand = Prior->DiscardedHand;
                 Accepted->DiscardedSources = Prior->DiscardedSources;
@@ -30260,6 +30324,18 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
                 if (!Earlier->Selection.IsEmpty()) { Retired.Add(Earlier->Selection); }
                 if (!Earlier->SelectionResult.IsEmpty()) { Retired.Add(Earlier->SelectionResult); }
+            }
+        }
+        if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
+        {
+            // Only a successful handoff retires A's continuity evidence.
+            // The private owner view remains separate from B's projection.
+            auto* Owner = SetupViews.Find(TEXT("player-a"));
+            if (Owner && !(*Owner)->ReplacedSinceHandoff.IsEmpty())
+            {
+                auto Updated = MakeShared<FLiveCoreSetup496>(**Owner);
+                Updated->ReplacedSinceHandoff.Reset();
+                *Owner = Updated;
             }
         }
         SetupViews.Add(ExpectedViewerPlayerId, Candidate.Setup496);
