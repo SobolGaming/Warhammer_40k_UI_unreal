@@ -22358,8 +22358,11 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
         // Across unseen play a title alone cannot identify an active
         // record. Core can reissue it with a different draw source. Keep
         // every prior discard, every repeat read and owner-confirmed joins.
+        // A cached checkpoint from before this card appeared says
+        // nothing about its source, just like a B-only session.
         if (Current.Revision > Prior->Revision &&
-            (!Owner || (Owner->CanWhenDrawn() && !Owner->Resolved(Row.Key)))) { continue; }
+            (!Owner || !CardSource(*Owner, Row.Key) ||
+             (Owner->CanWhenDrawn() && !Owner->Resolved(Row.Key)))) { continue; }
         if (!Retained(Row.Key, Row.Value, *Source)) { return false; }
     }
     for (const auto& Row : Prior->DiscardedSources)

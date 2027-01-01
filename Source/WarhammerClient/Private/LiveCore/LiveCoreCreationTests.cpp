@@ -2446,7 +2446,9 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
 {
     const auto Header = Delivery(Control, Movement);
     // B alone saw two titles sharing a draw. One title returns on a
-    // distinct source before the next read. B has no private A history.
+    // distinct source before the next read. Vary the local viewer
+    // history without changing either of B's deliveries.
+    for (const bool bBeforeDraw : {false, true})
     {
         auto Earlier = Movement;
         Earlier.Next = EAfterPlacement496::Drawn;
@@ -2457,14 +2459,28 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
         TArray<FOpenRequestAttempt> Reads;
         auto Remote = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Remote.Get(), Reads);
-        Remote->OpenExistingSession(Endpoint, Control.Id, Earlier.Viewer());
         const auto& State = Remote->GetState();
-        if (!Test.TestTrue(TEXT("B alone sees the shared opening source"),
+        if (bBeforeDraw)
+        {
+            auto Before = Start;
+            Before.Next = EAfterPlacement496::Battle;
+            Before.Carrier = nullptr;
+            Remote->OpenExistingSession(Endpoint, Control.Id, Before.Viewer());
+            if (!Test.TestTrue(TEXT("The retained A checkpoint predates both public cards"),
+                Access::Respond(Remote.Get(), 200, Delivery(Control, Before)) &&
+                Access::Respond(Remote.Get(), 200, Setup(Control, Before)) &&
+                State.Error.IsEmpty() && State.TacticalDraw.IsSet() &&
+                Remote->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+            Remote->ContinuePlayerHandoff();
+        }
+        else { Remote->OpenExistingSession(Endpoint, Control.Id, Earlier.Viewer()); }
+        const FString Label = bBeforeDraw ? TEXT("Pre-draw A / ") : TEXT("B only / ");
+        if (!Test.TestTrue(Label + TEXT("B alone sees the shared opening source"),
             Access::Respond(Remote.Get(), 200, Delivery(Control, Earlier)) &&
             Access::Respond(Remote.Get(), 200, CardsView(Earlier)) && State.Error.IsEmpty() &&
             State.TacticalCards.Contains(TEXT("Cleanse")) && State.TacticalCards.Contains(TEXT("Beacon")))) { return false; }
         Remote->Refresh();
-        if (!Test.TestTrue(TEXT("B sees a redrawn title and the paid discard without A's private evidence"),
+        if (!Test.TestTrue(Label + TEXT("B sees a redrawn title and the paid discard without A's private evidence"),
             Access::Respond(Remote.Get(), 200, Header) && Access::Respond(Remote.Get(), 200, Visible) &&
             State.Error.IsEmpty() && State.TacticalCards.Contains(TEXT("Cleanse")) &&
             State.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon")) && State.BeaconUnit496().IsEmpty() &&
@@ -2492,7 +2508,10 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
                 Offer.Carrier = nullptr;
             }
         }
-        const FString Case = bDraw ? TEXT("External draw") : TEXT("External shuffle");
+        const FString Case = Scenario == ERead::Unpaid ? TEXT("Unpaid external shuffle") :
+            Scenario == ERead::MissingResolved ? TEXT("Missing resolved companion") :
+            Scenario == ERead::ChangedMode ? TEXT("Changed mission mode") :
+            bDraw ? TEXT("External draw") : TEXT("External shuffle");
         TArray<FOpenRequestAttempt> Reads;
         auto Reader = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Reader.Get(), Reads);
