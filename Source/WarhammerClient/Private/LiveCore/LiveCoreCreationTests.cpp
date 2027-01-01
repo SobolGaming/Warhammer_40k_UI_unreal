@@ -2342,7 +2342,8 @@ static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession& Clien
 // Keep the offered request constant. The same external use is valid only
 // for a viewer who witnessed its window and the selected option.
 static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Control,
-    const FSetupSnapshot& Start, const FSetupSnapshot& End, const FString& Initial, const FString& Confirmed)
+    const FSetupSnapshot& Start, const FSetupSnapshot& End, const FString& Initial, const FString& Confirmed,
+    FHandView496 CardsView)
 {
     Wire::FReadError Error;
     TSharedPtr<FJsonObject> Restricted, Changed;
@@ -2356,7 +2357,7 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
     const auto Use = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
     Use->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('8')));
     const auto Observe = [&](const TCHAR* Why, const FSetupSnapshot& Seen, const FString& Before,
-        const FString& After, bool bOffered, bool bValid)
+        const FString& After, bool bOffered, bool bValid, bool bIntermediate = false)
     {
         TArray<FOpenRequestAttempt> Reads;
         auto Reader = MakeShared<FLiveCoreSession>(Launch);
@@ -2367,6 +2368,17 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
             Access::Respond(Reader.Get(), 200, Delivery(Control, Seen)) && Access::Respond(Reader.Get(), 200, Before) &&
             State.Error.IsEmpty() && (Seen.Drawn() ? !!State.OpeningButtonOffer() : State.TacticalDraw.IsSet()) &&
             State.HasAvailableOption(TEXT("use-stratagem:new-orders:target:beacon")) == bOffered)) { return false; }
+        if (bIntermediate)
+        {
+            auto Later = Start;
+            Later.Next = EAfterPlacement496::DeclinedOrders;
+            ++Later.Revision;
+            Reader->Refresh();
+            if (!Test.TestTrue(TEXT("Completed refresh supersedes the earlier offer without a payment"),
+                Access::Respond(Reader.Get(), 200, Delivery(Control, Later)) &&
+                Access::Respond(Reader.Get(), 200, CardsView(Later)) && State.Error.IsEmpty() &&
+                State.HasAvailableOption(TEXT("replace:beacon")))) { return false; }
+        }
         Reader->Refresh();
         return Test.TestTrue(Why, Access::Respond(Reader.Get(), 200, Delivery(Control, End)) &&
             Access::Respond(Reader.Get(), 200, After) && NoActions(State) && !State.bLastCommandHasOutcome &&
@@ -2380,7 +2392,8 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
     return Observe(TEXT("External draw and payment / A refreshes at Movement"), Draw, Setup(Control, Draw), Confirmed, false, true) &&
         Observe(TEXT("External New Orders / matching use"), Start, Initial, Confirmed, true, true) &&
         Observe(TEXT("External New Orders / different window"), Start, Initial, DrawJson(Changed), true, false) &&
-        Observe(TEXT("External New Orders / unissued target"), Start, DrawJson(Restricted), Confirmed, false, false);
+        Observe(TEXT("External New Orders / unissued target"), Start, DrawJson(Restricted), Confirmed, false, false) &&
+        Observe(TEXT("External New Orders / later use contradicts settled history"), Start, DrawJson(Restricted), Confirmed, false, false, true);
 }
 
 // B can miss private steps before the first local read. The header does
@@ -2388,8 +2401,34 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
 static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Start, const FSetupSnapshot& Movement, const FString& Visible, FHandView496 CardsView)
 {
-    enum class ERead { BeforeDraw, ChangedMode, BeforeShuffle, MissingResolved };
     const auto Header = Delivery(Control, Movement);
+    // B alone saw two titles sharing a draw. One title returns on a
+    // distinct source before the next read. B has no private A history.
+    {
+        auto Earlier = Movement;
+        Earlier.Next = EAfterPlacement496::Drawn;
+        Earlier.Follow = EDrawStop::When;
+        Earlier.Revision -= 19;
+        Earlier.Discarded = {};
+        Earlier.Pair = {{TEXT("beacon"), TEXT("Beacon")}, {TEXT("cleanse"), TEXT("Cleanse")}, true};
+        TArray<FOpenRequestAttempt> Reads;
+        auto Remote = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Remote.Get(), Reads);
+        Remote->OpenExistingSession(Endpoint, Control.Id, Earlier.Viewer());
+        const auto& State = Remote->GetState();
+        if (!Test.TestTrue(TEXT("B alone sees the shared opening source"),
+            Access::Respond(Remote.Get(), 200, Delivery(Control, Earlier)) &&
+            Access::Respond(Remote.Get(), 200, CardsView(Earlier)) && State.Error.IsEmpty() &&
+            State.TacticalCards.Contains(TEXT("Cleanse")) && State.TacticalCards.Contains(TEXT("Beacon")))) { return false; }
+        Remote->Refresh();
+        if (!Test.TestTrue(TEXT("B sees a redrawn title and the paid discard without A's private evidence"),
+            Access::Respond(Remote.Get(), 200, Header) && Access::Respond(Remote.Get(), 200, Visible) &&
+            State.Error.IsEmpty() && State.TacticalCards.Contains(TEXT("Cleanse")) &&
+            State.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon")) && State.BeaconUnit496().IsEmpty() &&
+            Access::UsesPlayerBCredential(Remote.Get()) && NoActions(State) && !State.bLastCommandHasOutcome &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+    }
+    enum class ERead { BeforeDraw, ChangedMode, BeforeShuffle, MissingResolved };
     for (const auto Scenario : {ERead::BeforeDraw, ERead::ChangedMode, ERead::BeforeShuffle, ERead::MissingResolved})
     {
         const bool bDraw = Scenario == ERead::BeforeDraw || Scenario == ERead::ChangedMode;
@@ -2610,12 +2649,32 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     const auto OldChoice = Discard->GetObjectField(TEXT("selection_payload"));
     if (bReplace)
     {
-        const auto Debit = Projection->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject()->
-            GetArrayField(TEXT("transactions")).Last()->AsObject();
+        const auto Ledger = Projection->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject();
+        const auto Transactions = Ledger->GetArrayField(TEXT("transactions"));
+        const auto Debit = Transactions.Last()->AsObject();
         const auto SourceId = Debit->GetStringField(TEXT("source_id"));
         Debit->SetStringField(TEXT("source_id"), TEXT("stratagem-use:player-a:round-01:000099"));
         if (!Retry(TEXT("an unrelated spend cannot confirm the replacement"))) { return false; }
         Debit->SetStringField(TEXT("source_id"), SourceId);
+
+        // Keep the original grant and balance intact. Both contradictory ledgers
+        // have valid transaction IDs, the same source and sufficient funds.
+        const auto Grant = MakeShared<FJsonObject>(*Debit);
+        Grant->SetStringField(TEXT("transaction_id"), TEXT("grant-extra-player-a"));
+        Grant->SetStringField(TEXT("source_kind"), TEXT("other"));
+        Grant->SetStringField(TEXT("source_id"), TEXT("synthetic:extra-grant"));
+        Grant->SetNumberField(TEXT("amount"), 1);
+        const auto Extra = MakeShared<FJsonObject>(*Debit);
+        Extra->SetStringField(TEXT("transaction_id"), TEXT("command-point:player-a:round-01:000004"));
+        Ledger->SetArrayField(TEXT("transactions"), {Transactions[0], MakeShared<FJsonValueObject>(Grant),
+            Transactions.Last(), MakeShared<FJsonValueObject>(Extra)});
+        if (!Retry(TEXT("two matching debits cannot confirm one quoted replacement"))) { return false; }
+        Extra->SetNumberField(TEXT("amount"), -2);
+        Ledger->SetArrayField(TEXT("transactions"), {Transactions[0], MakeShared<FJsonValueObject>(Grant),
+            MakeShared<FJsonValueObject>(Extra)});
+        if (!Retry(TEXT("one debit above the issued replacement price cannot confirm the answer"))) { return false; }
+        Ledger->SetArrayField(TEXT("transactions"), Transactions);
+
         // This is a well-formed hand with the wrong target discarded.
         const auto OtherCard = Cards[2]->AsObject();
         Discard->SetStringField(TEXT("secondary_mission_id"), TEXT("no-prisoners"));
@@ -2661,7 +2720,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     { return false; }
     if (!bReplace)
     {
-        if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed) ||
+        if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView) ||
             !CheckPaymentHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
@@ -2792,6 +2851,40 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
             Result.OpeningTacticalSummary().Contains(TEXT("None")) &&
             Result.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon")) && NoActions(Result)))
         { return false; }
+
+        // A synthetic zero quote still needs its own accepted command. Reuse
+        // the known paid result, then recover with the original ledger.
+        TSharedPtr<FJsonObject> FreeOffer;
+        if (!Wire::ParseObject(Initial, FreeOffer, Error)) { return false; }
+        const auto Before = FreeOffer->GetObjectField(TEXT("projection"));
+        const auto Request = Before->GetObjectField(TEXT("pending_decision"));
+        Request->GetObjectField(TEXT("payload"))->SetNumberField(TEXT("replacement_cost_cp"), 0);
+        for (const auto& Row : Request->GetArrayField(TEXT("options")))
+        { Row->AsObject()->GetObjectField(TEXT("payload"))->SetNumberField(TEXT("replacement_cost_cp"), 0); }
+        auto Free = MakeShared<FLiveCoreSession>(Launch);
+        Reads.Reset();
+        Access::HoldRequests(Free.Get(), Reads);
+        Free->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+        const auto& FreeState = Free->GetState();
+        if (!Test.TestTrue(Case + TEXT("open a zero-price replacement"),
+            Access::Respond(Free.Get(), 200, Delivery(Control, Start)) && Access::Respond(Free.Get(), 200, DrawJson(FreeOffer)) &&
+            FreeState.OpeningButtonOffer() && FreeState.HasAvailableOption(Id))) { return false; }
+        Free->SubmitOption(Id, FreeState.OpeningButtonOffer());
+        Reads.Reset();
+        Wire::FCommandEnvelope Answer;
+        if (!Test.TestTrue(Case + TEXT("a zero quote cannot confirm a debit at the accepted checkpoint"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Free.Get()), Answer, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Free.Get(), 200, Delivery(Control, End, EReply::Accepted, Answer.CommandId, Start.Cursor())) &&
+            Access::Respond(Free.Get(), 200, Confirmed) && FreeState.bLastCommandAccepted && !FreeState.Error.IsEmpty() &&
+            NoActions(FreeState) && FreeState.OpeningTacticalSummary().IsEmpty() && Free->CanRefresh())) { return false; }
+        Projection->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+        Projection->SetField(TEXT("public_command_point_ledgers"), Before->TryGetField(TEXT("public_command_point_ledgers")));
+        Free->Refresh();
+        if (!Test.TestTrue(Case + TEXT("the zero-price result recovers without a second write"),
+            Access::Respond(Free.Get(), 200, Header) && Access::Respond(Free.Get(), 200, DrawJson(Owner)) &&
+            FreeState.Error.IsEmpty() && FreeState.PublicPoints && FreeState.PublicPoints->CommandA == 1 &&
+            FreeState.AcceptedActionCount == 1 && FreeState.OpeningTacticalSummary().Contains(TEXT("Discarded: Beacon")) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
     }
     return true;
 }

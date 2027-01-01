@@ -22310,6 +22310,11 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
         if (Owner && Owner->ReplacedSinceHandoff.ContainsByPredicate(
             [&](const FString& Id) { return Exact(Id, Row.Key); }))
         { bReturned = true; continue; }
+        // Across unseen play a title alone cannot identify an active
+        // record. Core can reissue it with a different draw source. Keep
+        // every prior discard, every repeat read and owner-confirmed joins.
+        if (Current.Revision > Prior->Revision &&
+            (!Owner || (Owner->CanWhenDrawn() && !Owner->Resolved(Row.Key)))) { continue; }
         if (!Retained(Row.Key, Row.Value, *Source)) { return false; }
     }
     for (const auto& Row : Prior->DiscardedSources)
@@ -22506,14 +22511,21 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         const auto* Use = Next.OrdersByRequest.Find(Receipt.SubmittedRequest);
         if (!Use || !Exact(Use->Mission, Id) || !Exact(Use->Window, Receipt.WindowId)) { return false; }
     }
-    if (bReplace && Receipt.OfferedCost > 0)
+    if (bOrders || bReplace)
     {
-        bool bFound = false;
+        // The exact response has only this answer. A later projection
+        // can include other actions. Do not decode Core #926's source ID.
+        const bool bDebit = bReplace && Receipt.OfferedCost > 0;
+        bool bMatched = false;
         for (const auto& Row : Next.ReplacementSpends)
         {
-            if (!Receipt.Transactions.Contains(Row.Key) && Row.Value == Receipt.OfferedCost) { bFound = true; break; }
+            if (Receipt.Transactions.Contains(Row.Key)) { continue; }
+            const bool bQuoted = bDebit && Row.Value == Receipt.OfferedCost;
+            if (!bLater && (!bQuoted || bMatched)) { return false; }
+            bMatched |= bQuoted;
         }
-        if (!bFound) { return false; }
+        if (bDebit && !bMatched) { return false; }
+        if (!bLater && Next.PublicUses.Num() != Receipt.PublicUses.Num() + int32(bOrders)) { return false; }
     }
     if (bOrders || bReplace || Exact(Receipt.SubmittedOption, TEXT("discard:") + Id))
     {
@@ -30672,6 +30684,18 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
                 if (!Earlier->Selection.IsEmpty()) { Retired.Add(Earlier->Selection); }
                 if (!Earlier->SelectionResult.IsEmpty()) { Retired.Add(Earlier->SelectionResult); }
+            }
+        }
+        // Only a full, verified projection settles a skipped request.
+        // A journal or interrupted header may still be awaiting its use.
+        // Once published without one, the request can never acquire a
+        // payment retrospectively. Do not retain stale option lists.
+        if (auto* History = AcceptedSetupRequests.Find(ExpectedViewerPlayerId))
+        {
+            for (auto& Entry : *History)
+            {
+                if (Entry.Value == ERetiredRequest::NewOrders && !Candidate.Setup496->OrdersByRequest.Contains(Entry.Key))
+                { Entry.Value = ERetiredRequest::Other; }
             }
         }
         if (Exact(ExpectedViewerPlayerId, TEXT("player-b")))
