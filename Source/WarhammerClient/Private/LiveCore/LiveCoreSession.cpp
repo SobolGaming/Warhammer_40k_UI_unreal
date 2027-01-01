@@ -191,7 +191,7 @@ struct FLiveCoreSetup496
     // The only card Core may replace during Keep is Defend Stronghold.
     // Retain its companion through the receipt until the new pair is verified.
     FString RedrawCompanion;
-    // A shared draw with one eligible card and one passive companion.
+    // A shared draw with one eligible card. Its companion can require a later choice.
     // B can compute the same public pair, never the owner's answer.
     FString ShuffleCard, ShuffleCompanion;
     // Only A's accepted Shuffle can authorize a split on the next full
@@ -18151,8 +18151,8 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     if (Cards.Num() != 2) { return false; }
     Cards.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
     const bool bOriginalPair = SharedSource(Hand.Sources);
-    // These companions have no selection or When Drawn processing. In
-    // particular a replacement cannot activate a Cleanse/Plunder pair.
+    // The companion can require Target, Beacon or Guard after When Drawn.
+    // It cannot itself need When Drawn, even with a new partner (Cleanse/Plunder).
     if (bOriginalPair && (bHidden || Exact(Kind, WhenDrawn)))
     {
         const int32 Index = Cards.IndexOfByPredicate([](const FString& Id)
@@ -18163,7 +18163,8 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
             if (Exact(Other, TEXT("assassination")) || Exact(Other, TEXT("centre-ground")) ||
                 Exact(Other, TEXT("display-of-might")) || Exact(Other, TEXT("engage-on-all-fronts")) ||
                 Exact(Other, TEXT("no-prisoners")) || Exact(Other, TEXT("outflank")) ||
-                Exact(Other, TEXT("overwhelming-force")) || Exact(Other, TEXT("secure-no-mans-land")))
+                Exact(Other, TEXT("overwhelming-force")) || Exact(Other, TEXT("secure-no-mans-land")) ||
+                Exact(Other, TEXT("a-tempting-target")) || Exact(Other, TEXT("beacon")) || Exact(Other, TEXT("burden-of-trust")))
             {
                 Setup.ShuffleCard = Cards[Index];
                 Setup.ShuffleCompanion = Other;
@@ -22129,8 +22130,11 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
                 !Opponent->KeptCards.Contains(Prior->RedrawCompanion)) ||
             Opponent->bSharedSource || Current->bSharedSource || !NewTitle || Prior->RedrawCards.IsEmpty() ||
             !Exact(Prior->RedrawCards, Opening495::HiddenRemainder(View, *NewTitle, true)) ||
+            // Only private choices can leave B at the same revision. A
+            // mask after B answered Target requires a new public event.
             (Current->Revision == Prior->Revision &&
-                (!Exact(Current->DrawDecision, Opening495::HiddenType) || Prior->RedrawView.IsEmpty() ||
+                (Current->bTargetResolved || !Exact(Current->DrawDecision, Opening495::HiddenType) ||
+                    Prior->RedrawView.IsEmpty() ||
                     !Exact(Prior->RedrawView, Opening495::HiddenRemainder(View, *NewTitle, false))))) { return false; }
         Current->bConfirmedRedrawB = true;
     }
@@ -22229,8 +22233,15 @@ static bool AfterKeep496(const FLiveCoreSetup496& Earlier, const FString& Kind, 
 {
     if (bShuffle && !Earlier.CanShuffle()) { return false; }
     if (!bShuffle && Earlier.RedrawCompanion.IsEmpty()) { return Exact(Kind, Earlier.AfterKeep); }
-    return Exact(Kind, Opening495::WhenDrawn) || Exact(Kind, Opening495::Tempting) ||
-        Exact(Kind, Opening495::Beacon) || Exact(Kind, Opening495::Guard) || Exact(Kind, Opening495::NewOrders);
+
+    // A replacement can introduce an earlier request, but cannot skip a
+    // pending companion. Enforce this on the receipt before the full read.
+    if (Exact(Kind, Opening495::WhenDrawn) || Exact(Kind, Opening495::Tempting)) { return true; }
+    if (bShuffle && Exact(Earlier.AfterKeep, Opening495::Tempting)) { return false; }
+    if (Exact(Kind, Opening495::Beacon)) { return true; }
+    if (bShuffle && Exact(Earlier.AfterKeep, Opening495::Beacon)) { return false; }
+    return Exact(Kind, Opening495::Guard) ||
+        (Exact(Kind, Opening495::NewOrders) && (!bShuffle || Exact(Earlier.AfterKeep, Opening495::NewOrders)));
 }
 
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
@@ -22328,8 +22339,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     if (Earlier.PublicHand.IsEmpty()) { return true; }
     if (Earlier.bAwaitShuffle)
     {
-        // A shuffled into a draw with no pending companion action. Only the
-        // new mission may have an automatic mark (singleton Cleanse/Plunder).
+        // The companion must still be unresolved. Only the new mission
+        // may have an automatic mark (singleton Cleanse/Plunder).
         // A mandatory intermediate shuffle can even return the old title.
         const auto* Original = Earlier.DrawSources.Find(Earlier.ShuffleCompanion);
         const auto* Source = Next.DrawSources.Find(Earlier.ShuffleCompanion);

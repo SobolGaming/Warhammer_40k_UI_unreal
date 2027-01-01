@@ -1375,11 +1375,11 @@ struct FSetupSnapshot
         {
             if (CardActions > 2)
             {
-                // Up to one companion choice followed by six separate Guard requests.
+                // A shuffle can lead to a companion choice and six Guard requests.
                 static const TArray<FString> Requests = []()
                 {
                     TArray<FString> Aliases;
-                    for (int32 Index = 3; Index <= GuardCount + 1; ++Index)
+                    for (int32 Index = 3; Index <= GuardCount + 2; ++Index)
                     {
                         for (const TCHAR Digit : {TEXT('3'), TEXT('4')})
                         { Aliases.Add(TEXT("view-request-") + FString::ChrN(62, Digit) + FString::Printf(TEXT("%02d"), Index)); }
@@ -3869,6 +3869,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const FString Mission(Pair.Pending().Id);
         const bool bRedraw = NewCard.Id != nullptr;
         const bool bShuffle = Pair.bOffersShuffle && bRedraw;
+        const auto Retains = [&](const TCHAR* Id) { return bShuffle && FCString::Strcmp(Pair.Companion().Id, Id) == 0; };
+        const bool bTarget = Retains(TEXT("a-tempting-target"));
+        const bool bBeacon = Retains(TEXT("beacon"));
+        const bool bGuard = Retains(TEXT("burden-of-trust"));
         const FString Choice = (bShuffle ? TEXT("shuffle:") : TEXT("keep:")) + Mission;
         const FString Case = Choice + (bRedraw ? FString::Printf(TEXT(" / redraw %s / "), NewCard.Id) : TEXT(" / "));
         const auto Current = State.OpeningButtonOffer();
@@ -3943,6 +3947,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             NewCard.bReplacement = true;
             After.Pair = FCString::Strcmp(NewCard.Id, Retained.Id) < 0 ?
                 FHand496{NewCard, Retained} : FHand496{Retained, NewCard, true};
+            if ((bTarget && Next == EDrawStop::Target) || (bBeacon && Next == EDrawStop::Beacon) ||
+                (bGuard && Next == EDrawStop::Guard))
+            { After.Pair.bSecondPending = !After.Pair.bSecondPending; }
         }
         else
         {
@@ -3955,11 +3962,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         const auto Receipt = Delivery(Control, After, EReply::Accepted, Command.CommandId, Active.Cursor());
         const auto Hand = CardsView(After);
         Attempts.Reset();
-        if (!bRedraw && Next == EDrawStop::When)
+        if ((!bRedraw && Next == EDrawStop::When) || bTarget || bBeacon || bGuard)
         {
             auto Skipped = After;
-            Skipped.Follow = EDrawStop::Orders;
-            if (!TestTrue(Case + TEXT("a receipt cannot bypass the second When Drawn"),
+            Skipped.Follow = bTarget && Next == EDrawStop::Target ? EDrawStop::Beacon :
+                bBeacon && Next == EDrawStop::Beacon ? EDrawStop::Guard : EDrawStop::Orders;
+            if (!TestTrue(Case + TEXT("a receipt cannot bypass the pending companion decision"),
                 Access::Respond(Client, 200, Delivery(Control, Skipped, EReply::Accepted, Command.CommandId, Active.Cursor())) &&
                 State.bUnknown && Cleared() && Reconcile(Client, Attempts, false, Header, true) &&
                 Access::PendingBody(Client).Equals(Sent, ESearchCase::CaseSensitive))) { return false; }
@@ -4039,11 +4047,25 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         Client.SubmitOption(Choice, NextButton);
         auto Peer = After;
         Peer.bB = true;
-        const bool bSameRevision = bRedraw && DrawMasked(Next, true, EDrawOwner::A);
+        const bool bSameRevision = DrawMasked(Next, true, EDrawOwner::A) &&
+            (bRedraw || (Active.CardActions && Pair.First.bReplacement != Pair.Second.bReplacement));
         Peer.Revision = bSameRevision ? 59 : 59 + 3 * After.CardActions;
+        // A Keep after a private replacement leaves B's masked checkpoint unchanged.
+        if (bSameRevision && !bRedraw) { Peer.CardActions = Active.CardActions; }
         const auto WaitingHeader = Delivery(Control, Peer);
         const auto WaitingHand = CardsView(Peer);
         if (!Client.BeginPlayerHandoff() || !DisplayClearedForHandoff(State) || !Cleared()) { return false; }
+        if (bTarget && Next == EDrawStop::Target && FCString::Strcmp(NewCard.Id, TEXT("beacon")) == 0)
+        {
+            auto Premature = Peer;
+            Premature.Follow = EDrawStop::Beacon;
+            Premature.Revision = 59;
+            Client.ContinuePlayerHandoff();
+            if (!TestTrue(Case + TEXT("B cannot see a masked Beacon in place of the public Target at the old revision"),
+                Access::Respond(Client, 200, Delivery(Control, Premature)) &&
+                (!State.bBusy || Access::Respond(Client, 200, CardsView(Premature))) && !State.Error.IsEmpty() &&
+                DisplayClearedForHandoff(State) && Cleared())) { return false; }
+        }
         if (bSameRevision && (Next == EDrawStop::Discard || (bShuffle && Mission == NewCard.Id)))
         {
             // B still sees a masked request at the same visible event count.
@@ -4347,7 +4369,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {
                     auto Wrong = A;
                     Wrong.TargetMarker = TemptingObjectives[0];
-                    if (!RejectChange(TEXT("cannot change the confirmed Target at New Orders"), CardsView(Wrong))) { return false; }
+                    if (A.TargetMarker && !RejectChange(TEXT("cannot change the confirmed Target at New Orders"), CardsView(Wrong)))
+                    { return false; }
                     Wrong = A;
                     Wrong.Guards[Index] = nullptr;
                     if (!RejectChange(TEXT("cannot replace the final guard with Skip"), CardsView(Wrong))) { return false; }
@@ -4530,6 +4553,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             auto B = A;
             B.bB = true;
             B.Revision = 59 + 3 * A.CardActions;
+            if (bGuard && Prior.CardActions)
+            {
+                // The private Beacon-to-Guard transition after Shuffle has no visible event for B.
+                B.Revision = 59;
+                B.CardActions = Prior.CardActions;
+            }
             const auto WaitingHeader = Delivery(Control, B);
             const auto WaitingHand = CardsView(B);
             if (bRecover)
@@ -4813,11 +4842,17 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             // A direct pair asks for Cleanse, then Plunder. The identical
             // public pair after the mandatory redraw can start on Plunder.
-            const auto CheckPair = [&](FHand496 Pair, EDrawStop Offer, EDrawStop Next, FCard496 NewCard = {}, bool bRecover = false)
+            const auto CheckPair = [&](FHand496 Pair, EDrawStop Offer, EDrawStop Next, FCard496 NewCard = {},
+                bool bRecover = false, EDrawStop Then = EDrawStop::Orders)
             {
                 auto Active = After;
                 Active.Pair = Pair;
                 Active.Follow = Offer;
+                if (Next == EDrawStop::Beacon && Then == EDrawStop::Guard)
+                {
+                    Active.Step = Step::DeepOnly;
+                    Active.Board = FPlacedAlpha496{{MoveVehicle, MoveScouts}};
+                }
                 auto Start = Active;
                 if (NewCard.Id)
                 {
@@ -4860,23 +4895,31 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         !PairState.Error.IsEmpty() || !AtPlaced(PairState, Active)) { return false; }
                 }
                 if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Next, bRecover, NewCard)) { return false; }
-                if (Next == EDrawStop::Beacon)
-                { return ChooseBeacon(PairClient.Get(), PairAttempts, Active, MoveDeep, EDrawStop::Orders); }
                 if (Next == EDrawStop::When || Next == EDrawStop::Discard)
                 {
-                    return (!NewCard.Id || Opens(Active, CardsView(Active), true)) &&
-                        AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, EDrawStop::Orders);
+                    if ((NewCard.Id && !Opens(Active, CardsView(Active), true)) ||
+                        !AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Then)) { return false; }
+                    Next = Then;
+                    Then = EDrawStop::Orders;
                 }
+                if (Next == EDrawStop::Beacon)
+                { return ChooseBeacon(PairClient.Get(), PairAttempts, Active, Then == EDrawStop::Guard ? MoveVehicle : MoveDeep, Then); }
                 auto B = Active;
                 B.bB = true;
-                B.Revision = 62;
+                B.Revision = 59 + 3 * Active.CardActions;
                 if (Next == EDrawStop::Target)
                 {
                     if (!PairClient->BeginPlayerHandoff() || !DisplayClearedForHandoff(PairState)) { return false; }
                     PairClient->ContinuePlayerHandoff();
                     return Access::Respond(PairClient.Get(), 200, Delivery(Control, B)) &&
                         Access::Respond(PairClient.Get(), 200, CardsView(B)) &&
-                        ChooseTarget(PairClient.Get(), PairAttempts, Active, B, 0, EDrawStop::Orders);
+                        ChooseTarget(PairClient.Get(), PairAttempts, Active, B, Then == EDrawStop::Guard ? 1 : 0, Then);
+                }
+                if (Next == EDrawStop::Guard && Pair.bOffersShuffle &&
+                    FCString::Strcmp(Pair.Companion().Id, TEXT("burden-of-trust")) == 0)
+                {
+                    B.Revision = 59;
+                    return ChooseGuards(PairClient.Get(), PairAttempts, Active, B);
                 }
                 return !bRecover || DeclinePair(PairClient.Get(), PairAttempts, Active, B,
                     Pair.bOffersShuffle ? TEXT("After voluntary shuffle / ") : TEXT("After mandatory redraw / "),
@@ -4892,6 +4935,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             constexpr FCard496 Lines{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")};
             constexpr FCard496 Forward{TEXT("forward-position"), TEXT("Forward Position")};
             constexpr FCard496 BringDown{TEXT("bring-it-down"), TEXT("Bring It Down")};
+            constexpr FCard496 Target{TEXT("a-tempting-target"), TEXT("A Tempting Target")};
+            constexpr FCard496 Beacon{TEXT("beacon"), TEXT("Beacon")};
+            constexpr FCard496 Burden{TEXT("burden-of-trust"), TEXT("Burden of Trust")};
             auto InvalidPair = After;
             InvalidPair.Pair = {Lines, Stronghold, true};
             if (!TestTrue(TEXT("A cannot be offered a choice on Stronghold"), Opens(InvalidPair, CardsView(InvalidPair), false)))
@@ -4904,8 +4950,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     EDrawStop::When, EDrawStop::When)) ||
                 !TestTrue(TEXT("Plunder alone after automatic redraw"), CheckPair(Redraw, EDrawStop::When, EDrawStop::Orders)) ||
                 !TestTrue(TEXT("Forward Position can be kept before the private Beacon choice"),
-                    CheckPair({{TEXT("beacon"), TEXT("Beacon")}, Forward, true},
-                        EDrawStop::When, EDrawStop::Beacon)) ||
+                    CheckPair({Beacon, Forward, true, true}, EDrawStop::When, EDrawStop::Beacon)) ||
                 !TestTrue(TEXT("Bring It Down can be kept before the private guard choice"),
                     CheckPair({BringDown, {TEXT("burden-of-trust"), TEXT("Burden of Trust")}}, EDrawStop::Discard, EDrawStop::Guard)) ||
                 !TestTrue(TEXT("Mandatory redraw can open New Orders after a lost Keep reply"),
@@ -4930,9 +4975,23 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 if (!TestTrue(FString(Automatic.Title) + TEXT(" alone auto-resolves on replacement"),
                     CheckPair({Grievous, Stronghold}, EDrawStop::Discard, EDrawStop::Orders, Automatic))) { return false; }
             }
+            constexpr FCard496 Centre{TEXT("centre-ground"), TEXT("Centre Ground")};
+            // Exercise both issued shuffle cards with each pending companion.
+            // Follow fresh Keep requests before resolving the remaining choices.
+            if (!TestTrue(TEXT("Behind Enemy Lines leaves Target pending before the new Beacon"),
+                    CheckPair({Target, Lines, true, true}, EDrawStop::When, EDrawStop::Target, Beacon, false, EDrawStop::Beacon)) ||
+                !TestTrue(TEXT("Forward Position leaves Target pending until the new Behind Enemy Lines is kept"),
+                    CheckPair({Target, Forward, true, true}, EDrawStop::When, EDrawStop::When, Lines, false, EDrawStop::Target)) ||
+                !TestTrue(TEXT("Behind Enemy Lines leaves Beacon pending before all six new Guard requests"),
+                    CheckPair({Beacon, Lines, true, true}, EDrawStop::When, EDrawStop::Beacon, Burden, false, EDrawStop::Guard)) ||
+                !TestTrue(TEXT("Forward Position leaves Beacon pending after a private Keep on A Grievous Blow"),
+                    CheckPair({Beacon, Forward, true, true}, EDrawStop::When, EDrawStop::Discard, Grievous, false, EDrawStop::Beacon)) ||
+                !TestTrue(TEXT("Behind Enemy Lines leaves all six Guards pending until B chooses the new Target"),
+                    CheckPair({Lines, Burden, false, true}, EDrawStop::When, EDrawStop::Target, Target, false, EDrawStop::Guard)) ||
+                !TestTrue(TEXT("Forward Position leaves all six Guards pending beside Centre Ground"),
+                    CheckPair({Burden, Forward, true, true}, EDrawStop::When, EDrawStop::Guard, Centre))) { return false; }
             // Each inert companion appears once. Vary the issued slot, the
             // replacement's sort order and what Core asks for next.
-            constexpr FCard496 Centre{TEXT("centre-ground"), TEXT("Centre Ground")};
             if (!TestTrue(TEXT("Recover a lost Shuffle reply for Behind Enemy Lines and verify both free declines"),
                     CheckPair(After.Hand(), EDrawStop::When, EDrawStop::Orders, Centre, true)) ||
                 !TestTrue(TEXT("Forward Position can return after an intervening automatic Stronghold redraw"),
