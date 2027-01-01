@@ -25293,7 +25293,10 @@ void FLiveCoreSession::RememberInterruptedSetup()
         if (Earlier->Revision == PendingSetup->Revision) { return; }
         // Each retry has already been checked against both interrupted reads.
         PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash});
-        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request);
+        // A masked status has no request ID. Retiring an empty value
+        // would also reject every later view with no selection result.
+        if (!Earlier->Request.IsEmpty())
+        { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
     }
     InterruptedSetup.Add(ExpectedViewerPlayerId, PendingSetup);
 }
@@ -29944,7 +29947,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             if (Observed->Revision == Latest->Revision) { continue; }
             if (Observed->Revision > Latest->Revision)
             {
-                AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Latest->Request);
+                if (!Latest->Request.IsEmpty())
+                { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Latest->Request); }
                 PreviousSetupCheckpoints.Emplace(Latest->Cursor, Latest->Hash);
                 Latest = Observed;
             }

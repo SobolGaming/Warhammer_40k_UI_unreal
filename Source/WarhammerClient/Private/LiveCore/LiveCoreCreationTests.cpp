@@ -4862,6 +4862,33 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     Access::UsesPlayerBCredential(Remote.Get()) &&
                     !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
                 { return false; }
+
+                // Reuse the two verified deliveries in a B-only reopen that
+                // loses each projection once. The masked header has no ID.
+                auto Retry = MakeShared<FLiveCoreSession>(Launch);
+                RemoteReads.Reset();
+                Access::HoldRequests(Retry.Get(), RemoteReads);
+                const auto& Waiting = Retry->GetState();
+                const auto Interrupt = [&](const FString& Metadata)
+                {
+                    Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                    return Access::Respond(Retry.Get(), 200, Metadata) && Waiting.bBusy &&
+                        Access::Respond(Retry.Get(), 0, {}) && !Waiting.bBusy && !Waiting.Error.IsEmpty() &&
+                        CardsCleared(Waiting);
+                };
+                if (!TestTrue(TEXT("losing masked and then public projections cannot release controls"),
+                    Interrupt(OtherHeader) && Interrupt(PublicMetadata))) { return false; }
+                Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                if (!TestTrue(TEXT("a superseded masked checkpoint stays retired"),
+                    Access::Respond(Retry.Get(), 200, OtherHeader) && !Waiting.bBusy &&
+                    !Waiting.Error.IsEmpty() && CardsCleared(Waiting))) { return false; }
+                Retry->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                if (!TestTrue(TEXT("B can retry the issued public request after both interruptions"),
+                    Access::Respond(Retry.Get(), 200, PublicMetadata) && Access::Respond(Retry.Get(), 200, PublicProjection) &&
+                    Waiting.Error.IsEmpty() && AtPlaced(Waiting, PublicChoice) && Waiting.OpeningButtonOffer() &&
+                    Access::UsesPlayerBCredential(Retry.Get()) && RemoteReads.Num() == 7 &&
+                    !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
             }
 
             // Each row describes an independent synthetic projection, including
