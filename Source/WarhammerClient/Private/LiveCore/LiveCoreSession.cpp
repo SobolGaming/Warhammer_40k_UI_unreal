@@ -22045,7 +22045,7 @@ static const FString* CardSource(const FLiveCoreSetup496& View, const FString& I
 
 static void RecordOwnerDraw(FLiveCoreSetup496& Current, const FLiveCoreSetup496& Prior)
 {
-    if (Prior.bInitialDrawReceipt && SharedSource(Current))
+    if (Prior.bInitialDrawReceipt && Current.Revision == Prior.Revision && SharedSource(Current))
     {
         for (const auto& Row : Current.DrawSources) { Current.OriginalCardsA.Add(Row.Key); }
         return;
@@ -22264,26 +22264,35 @@ static bool PublicAfterMasked(const FLiveCoreSetup496& Next, const FLiveCoreSetu
         (!Earlier.bTargetResolved && Exact(Next.DrawDecision, Opening495::Tempting));
 }
 
-// The journal and session GET contain a validated status and checkpoint,
-// never the projected controls. An independent command may have advanced
-// the game between them. This proves progress only, never the answer.
-static bool AdvancesOwnerStatus(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
+// The journal and session GET carry the validated status, not projected
+// controls. An authenticated later observation may span multiple commands.
+// It never establishes what an individual command did.
+static bool AdvancesOwnerStatus(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
+    bool bReconcilingAnswer = false)
 {
-    return Earlier.Digest.IsEmpty() && !Earlier.Request.IsEmpty() && !Next.Request.IsEmpty() &&
-        Earlier.AfterDeployment == EAfterDeployment496::AfterDraw && Next.AfterDeployment == Earlier.AfterDeployment &&
-        Exact(Earlier.Viewer, TEXT("player-a")) && Exact(Next.Viewer, Earlier.Viewer) &&
-        Exact(Next.Session, Earlier.Session) && Exact(Next.Game, Earlier.Game) &&
-        // Only session metadata and the journal carry the creation stamp.
-        (!Next.Digest.IsEmpty() || Exact(Next.CreatedAt, Earlier.CreatedAt)) &&
-        Next.Revision > Earlier.Revision && DistinctCheckpoint(Next, Earlier) &&
-        (Exact(Earlier.DrawDecision, Opening495::WhenDrawn) || Exact(Earlier.DrawDecision, Opening495::Tempting) ||
-         Exact(Earlier.DrawDecision, Opening495::Beacon) || Exact(Earlier.DrawDecision, Opening495::Guard));
+    if (Earlier.AfterDeployment != EAfterDeployment496::AfterDraw || Next.AfterDeployment < Earlier.AfterDeployment ||
+        !Exact(Earlier.Viewer, TEXT("player-a")) || !Exact(Next.Viewer, Earlier.Viewer) ||
+        !Exact(Next.Session, Earlier.Session) || !Exact(Next.Game, Earlier.Game) ||
+        Earlier.Request.IsEmpty() || Next.Request.IsEmpty() ||
+        Next.Revision <= Earlier.Revision || !DistinctCheckpoint(Next, Earlier)) { return false; }
+    // A full offer cannot be bypassed using bare later metadata. Only the
+    // outstanding issued answer may use it to retry the identical command.
+    if (!Earlier.Digest.IsEmpty()) { return bReconcilingAnswer && Earlier.CanWhenDrawn(); }
+    if (Next.Digest.IsEmpty() && !Exact(Next.CreatedAt, Earlier.CreatedAt)) { return false; }
+    const bool bCard = Exact(Earlier.DrawDecision, Opening495::WhenDrawn) ||
+        Exact(Earlier.DrawDecision, Opening495::Tempting) || Exact(Earlier.DrawDecision, Opening495::Beacon) ||
+        Exact(Earlier.DrawDecision, Opening495::Guard);
+    // Only the journal or a card answer awaiting its owner read can
+    // establish intervening progress past both declines on this path.
+    return bCard || (Exact(Earlier.DrawDecision, Opening495::NewOrders) &&
+        Next.AfterDeployment > Earlier.AfterDeployment &&
+        (Earlier.PublicHand.IsEmpty() || !Earlier.SubmittedOption.IsEmpty()));
 }
 
 static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
-    bool bVerifiedMovementA = false, bool bTargetReplay = false)
+    bool bVerifiedMovementA = false, bool bTargetReplay = false, bool bReconcilingAnswer = false)
 {
-    if (AdvancesOwnerStatus(Next, Earlier)) { return true; }
+    if (AdvancesOwnerStatus(Next, Earlier, bReconcilingAnswer)) { return true; }
     // Before Tactical A's draw we cannot use a bare Movement status as
     // proof of progress. Only Fixed A enters Movement straight from setup.
     if (Earlier.AfterDeployment < EAfterDeployment496::Battle)
@@ -22383,7 +22392,13 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
 
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    if ((Earlier.bInitialDrawReceipt && (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
+    // A public objective request can advance between any two reads. Its
+    // actual selection must be present on A's next complete post-choice view.
+    if (!Next.Digest.IsEmpty() && Exact(Next.Viewer, TEXT("player-a")) &&
+        Exact(Earlier.DrawDecision, Opening495::Tempting) && !Exact(Next.DrawDecision, Opening495::Tempting) &&
+        Next.TargetObjective.IsEmpty()) { return false; }
+    if ((Earlier.bInitialDrawReceipt && Next.Revision == Earlier.Revision &&
+        (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
         !Next.GuardChoices.IsEmpty() || !Next.DiscardedSources.IsEmpty())) ||
         (Earlier.bTargetResolved && !Next.bTargetResolved &&
             (Exact(Next.Viewer, TEXT("player-a")) || Exact(Next.Viewer, Earlier.Viewer)))) { return false; }
@@ -29948,7 +29963,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->DiscardedHand = Prior->DiscardedHand;
                 Accepted->DiscardedSources = Prior->DiscardedSources;
                 Accepted->DiscardResults = Prior->DiscardResults;
-                Accepted->bInitialDrawReceipt = Prior->CanDraw();
+                Accepted->bInitialDrawReceipt = Prior->CanDraw() && Latest->Revision == Outcome.Setup496->Revision;
+                const auto IsTarget = [](const auto& Status)
+                { return Exact(Status->DrawDecision, LiveCoreProtocol::Opening495::Tempting); };
+                if (Exact(ExpectedViewerPlayerId, TEXT("player-a")) && !IsTarget(Latest) &&
+                    (IsTarget(Outcome.Setup496) || Retained.ObservedPasses.ContainsByPredicate(IsTarget)))
+                { Accepted->bTargetResolved = true; }
                 Accepted->PublicHand = Prior->PublicHand;
                 Accepted->DrawSources = Prior->DrawSources;
                 if (Prior->CanWhenDrawn())
@@ -29956,12 +29976,6 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                     Accepted->SubmittedMission = Prior->PendingMission;
                     Accepted->SubmittedOption = Retained.SetupCardOption;
                     Accepted->bAdvancedPastAnswer = Latest->Revision > Outcome.Setup496->Revision;
-                    // An intervening public target was answered elsewhere.
-                    // Only the fresh owner payload can establish the marker.
-                    if (Accepted->bAdvancedPastAnswer &&
-                        Exact(Outcome.Setup496->DrawDecision, LiveCoreProtocol::Opening495::Tempting) &&
-                        !Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::Tempting))
-                    { Accepted->bTargetResolved = true; }
                 }
                 if (Exact(Retained.Operation, TEXT("submit_parameterized_decision")))
                 {
@@ -30628,7 +30642,8 @@ void FLiveCoreSession::ReconcileUnknown()
                             (Observed->AfterDeployment > Prior->AfterDeployment ||
                                 LiveCoreProtocol::Setup496::AdvancesCard(*Observed, *Prior)) &&
                                 LiveCoreProtocol::Setup496::FollowsDrawDecision(*Observed, *Prior, false,
-                                    Prior->CanTarget() && !Retained.SetupTargetObjective.IsEmpty()) &&
+                                    Prior->CanTarget() && !Retained.SetupTargetObjective.IsEmpty(),
+                                    Prior->CanWhenDrawn() && !Retained.SetupCardOption.IsEmpty()) &&
                                 LiveCoreProtocol::Setup496::DistinctCheckpoint(*Observed, *Prior);
                     };
                     if (!Consistent())

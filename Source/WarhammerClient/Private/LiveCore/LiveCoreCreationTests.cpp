@@ -4936,28 +4936,55 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         };
         const auto CheckLostAnswer = [&]()
         {
-            // A loses the Keep response. Another session answers the next
-            // decision before A reconciles, so the journal predates the GET.
-            for (const auto Next : {EDrawStop::Target, EDrawStop::When})
+            // Another session can advance before A reconciles a lost Keep,
+            // or between a valid receipt and the first full projection.
+            enum class EAdvance { BeforeReplay, AfterReplay, AfterDraw };
+            struct FReadCase
             {
-                const bool bTarget = Next == EDrawStop::Target;
-                const auto Scenario = Label + (bTarget ? TEXT(" / external Target / ") : TEXT(" / external When Drawn / "));
-                auto Start = After;
-                Start.Follow = EDrawStop::Discard;
-                Start.Pair = Start.Hand();
-                if (!bTarget) { Start.Pair.Second = After.Hand().First; }
-                auto Journal = Start;
-                Journal.Follow = Next;
-                Journal.Pair.First.bResolved = true;
-                Journal.Pair.bSecondPending = true;
-                ++Journal.CardActions;
-                Journal.Revision += 3;
-                auto CurrentOrders = Journal;
-                CurrentOrders.Follow = EDrawStop::Orders;
-                CurrentOrders.Pair.Second.bResolved = true;
-                CurrentOrders.TargetMarker = bTarget ? TemptingObjectives[1] : nullptr;
-                ++CurrentOrders.CardActions;
-                CurrentOrders.Revision += 4;
+                const TCHAR* Name;
+                EDrawStop Reply;
+                Pass CurrentStep;
+                EAdvance Advance = EAdvance::BeforeReplay;
+            };
+            constexpr FReadCase Cases[] = {
+                {TEXT("external Target"), EDrawStop::Target, Pass::Drawn},
+                {TEXT("external When Drawn"), EDrawStop::When, Pass::Drawn},
+                {TEXT("external New Orders decline"), EDrawStop::Orders, Pass::DeclinedOrders},
+                {TEXT("both external declines"), EDrawStop::Orders, Pass::TacticalMovement},
+                {TEXT("Target answered after Keep replay"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterReplay},
+                {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw}
+            };
+            for (const auto& Item : Cases)
+            {
+                const auto Scenario = Label + TEXT(" / ") + Item.Name + TEXT(" / ");
+                const bool bDraw = Item.Advance == EAdvance::AfterDraw;
+                const bool bTarget = Item.Reply == EDrawStop::Target;
+                auto Start = bDraw ? Before : After;
+                auto Journal = After;
+                Journal.Follow = Item.Reply;
+                Journal.Pair = Journal.Hand();
+                if (!bDraw)
+                {
+                    Start.Follow = EDrawStop::Discard;
+                    Start.Pair = Start.Hand();
+                    if (!bTarget) { Start.Pair.Second = Item.Reply == EDrawStop::When ? After.Hand().First : After.Hand().Second; }
+                    Journal.Pair = Start.Pair;
+                    Journal.Pair.First.bResolved = true;
+                    Journal.Pair.bSecondPending = true;
+                    ++Journal.CardActions;
+                    Journal.Revision += 3;
+                }
+                auto Current = Journal;
+                Current.Next = Item.CurrentStep;
+                Current.Follow = EDrawStop::Orders;
+                if (Item.Reply == EDrawStop::Orders) { Current.Revision += Current.DeclinedOrders() ? 1 : 2; }
+                else
+                {
+                    (Current.Pair.bSecondPending ? Current.Pair.Second : Current.Pair.First).bResolved = true;
+                    Current.TargetMarker = bTarget ? TemptingObjectives[1] : nullptr;
+                    ++Current.CardActions;
+                    Current.Revision += 4;
+                }
 
                 TArray<FOpenRequestAttempt> Reads;
                 auto Lost = MakeShared<FLiveCoreSession>(Launch);
@@ -4966,32 +4993,40 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 const auto& Recovered = Lost->GetState();
                 if (!TestTrue(Scenario + TEXT("A opens the original offer"),
                     Access::Respond(Lost.Get(), 200, Delivery(Control, Start)) &&
-                    Access::Respond(Lost.Get(), 200, CardsView(Start)) && AtPlaced(Recovered, Start))) { return false; }
+                    Access::Respond(Lost.Get(), 200, bDraw ? Setup(Control, Start) : CardsView(Start)) &&
+                    AtPlaced(Recovered, Start) && Access::UsesPlayerACredential(Lost.Get()))) { return false; }
                 Reads.Reset();
-                const FString Keep = FString(TEXT("keep:")) + Start.Pair.Pending().Id;
+                const FString Choice = bDraw ? FString(TEXT("draw")) : FString(TEXT("keep:")) + Start.Pair.Pending().Id;
                 const auto Issued = Recovered.OpeningButtonOffer();
-                Lost->SubmitOption(Keep, Issued);
+                Lost->SubmitOption(Choice, Issued);
                 const auto Sent = Access::PendingBody(Lost.Get());
                 Wire::FCommandEnvelope Envelope;
                 Wire::FReadError ParseError;
-                const auto LaterHeader = Delivery(Control, CurrentOrders);
-                const auto Replay = [&]()
-                {
-                    return Reconcile(Lost.Get(), Reads, false, LaterHeader, true) && CardsCleared(Recovered) &&
-                        Access::UsesPlayerACredential(Lost.Get()) &&
-                        Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive);
-                };
-                if (!TestTrue(Scenario + TEXT("newer metadata permits only an identical replay"),
-                    Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator &&
+                if (!TestTrue(Scenario + TEXT("only the original command was submitted"),
+                    Reads.Num() == 1 && Reads[0].bMutation && !Reads[0].bAdministrator && CardsCleared(Recovered) &&
                     Wire::ReadCommandEnvelope(Sent, Envelope, ParseError, Wire::EWireProfile::Contract49) &&
                     Sent.Equals(LiveCoreProtocol::MakeFiniteCommand(Control.Id, Envelope.CommandId, Start.Revision,
-                        Start.Alias(), Keep), ESearchCase::CaseSensitive) && Access::Respond(Lost.Get(), 0, {}) &&
-                    Recovered.bUnknown && CardsCleared(Recovered) && Replay())) { return false; }
+                        Start.Alias(), Choice), ESearchCase::CaseSensitive))) { return false; }
                 const auto Receipt = Delivery(Control, Journal, EReply::Accepted, Envelope.CommandId, Start.Cursor());
-                const auto Reused = Receipt.Replace(Journal.Alias(), CurrentOrders.Alias(), ESearchCase::CaseSensitive);
-                if (!TestTrue(Scenario + TEXT("the older journal cannot reuse the later request"),
-                    Reused != Receipt && Access::Respond(Lost.Get(), 200, Reused) && Recovered.bUnknown &&
-                    CardsCleared(Recovered) && Replay())) { return false; }
+                if (!bDraw)
+                {
+                    const bool bAdvanced = Item.Advance == EAdvance::BeforeReplay;
+                    const auto Observed = Delivery(Control, bAdvanced ? Current : Journal);
+                    const auto Replay = [&]()
+                    {
+                        return Reconcile(Lost.Get(), Reads, false, Observed, true) && CardsCleared(Recovered) &&
+                            Access::UsesPlayerACredential(Lost.Get()) &&
+                            Access::PendingBody(Lost.Get()).Equals(Sent, ESearchCase::CaseSensitive);
+                    };
+                    if (!TestTrue(Scenario + TEXT("metadata permits only an identical replay"),
+                        Access::Respond(Lost.Get(), 0, {}) && Recovered.bUnknown && CardsCleared(Recovered) && Replay()))
+                    { return false; }
+                    const auto Reused = Receipt.Replace(Journal.Alias(), bAdvanced ? Current.Alias() : Start.Alias(),
+                        ESearchCase::CaseSensitive);
+                    if (!TestTrue(Scenario + TEXT("the journal cannot reuse another request"),
+                        Reused != Receipt && Access::Respond(Lost.Get(), 200, Reused) && Recovered.bUnknown &&
+                        CardsCleared(Recovered) && Replay())) { return false; }
+                }
                 Reads.Reset();
                 if (!TestTrue(Scenario + TEXT("the original receipt still requires the latest owner projection"),
                     Access::Respond(Lost.Get(), 200, Receipt) && Recovered.bLastCommandAccepted && Recovered.bLastCommandCommitted &&
@@ -5002,23 +5037,26 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (!TestTrue(Scenario + Why, Access::Respond(Lost.Get(), 200, CardsView(Missing)) &&
                         !Recovered.Error.IsEmpty() && Recovered.bLastCommandAccepted && CardsCleared(Recovered) &&
                         Lost->CanRefresh())) { return false; }
-                    Lost->SubmitOption(Keep, Issued);
+                    Lost->SubmitOption(Choice, Issued);
                     Lost->Refresh();
-                    return Access::Respond(Lost.Get(), 200, LaterHeader) && Recovered.bBusy && CardsCleared(Recovered);
+                    return Access::Respond(Lost.Get(), 200, Delivery(Control, Current)) && Recovered.bBusy && CardsCleared(Recovered);
                 };
-                auto MissingKeep = CurrentOrders;
-                MissingKeep.Pair.First.bResolved = false;
-                if (!Incomplete(TEXT("New Orders cannot replace proof of Keep"), MissingKeep)) { return false; }
-                if (bTarget)
+                if (!bDraw && bTarget)
                 {
-                    auto MissingTarget = CurrentOrders;
+                    auto MissingTarget = Current;
                     MissingTarget.Pair.Second.bResolved = false;
                     MissingTarget.TargetMarker = nullptr;
                     if (!Incomplete(TEXT("A must receive the selected marker after Target"), MissingTarget)) { return false; }
                 }
-                if (!TestTrue(Scenario + TEXT("the confirmed later view unlocks New Orders exactly once"),
-                    Access::Respond(Lost.Get(), 200, CardsView(CurrentOrders)) && Recovered.Error.IsEmpty() &&
-                    Recovered.AcceptedActionCount == 1 && AtPlaced(Recovered, CurrentOrders) &&
+                if (!bDraw)
+                {
+                    auto MissingKeep = Current;
+                    MissingKeep.Pair.First.bResolved = false;
+                    if (!Incomplete(TEXT("a later decision cannot replace proof of Keep"), MissingKeep)) { return false; }
+                }
+                if (!TestTrue(Scenario + TEXT("the owner sees the verified later view with one accepted command"),
+                    Access::Respond(Lost.Get(), 200, CardsView(Current)) && Recovered.Error.IsEmpty() &&
+                    Recovered.AcceptedActionCount == 1 && AtPlaced(Recovered, Current) &&
                     !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
                 { return false; }
             }
