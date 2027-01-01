@@ -186,6 +186,26 @@ Windows accessibility exposed the title bar and system controls but no in-game c
 
 A second check on [PR #284’s packaged client](evidence/2026-12-29-jsoncost-visible.json) also used no added sleeps. Median input dispatch was 132 ms across 27 actions, median capture was 226 ms across 39 observations and the median from observation to the next action was 2.525 seconds. These are separate samples on the same workstation.
 
+#### Independent timing review during PR #298
+
+Two distinct costs explain the long wait for results and the shorter pauses visible on the desktop. The [paired Core timing](#integrated-check-after-the-json-change) attributed about 97% of one long gameplay test to the Core API. On the desktop, editing the five placement forms in a pair of games involves 56 local field edits. The 15 draft reviews examined on PRs #295–297 sent no requests. Sampling the server access logs cannot isolate the client’s frame time.
+
+On PRs #298–305 the input timer observed 112 field actions per pair of games. The table gives the range of the eight per-PR medians. Use all actions for dispatch, capture and image preparation. For the two intervals between actions, use only adjacent field actions in the same form (106 or 107 per pair). The medians are independent.
+
+| Deployment field measurement | Median range |
+| --- | ---: |
+| Start of input to start of next input | 2.224–2.618 s |
+| Input dispatch | 94–119 ms |
+| Window and focus capture | 222.5–277 ms |
+| Prepare and return image | 181.5–238 ms |
+| Image returned to start of next input | 1.630–2.028 s |
+
+There was no intentional sleep in these field checks. The last interval includes tool scheduling and interpreting the returned state. The best desktop experiment is to enter B’s 15 fields using real Slate input in a Development test. Verify the viewer, model, field and keyboard focus after each widget rebuild, stop before Review and require zero writes to Core while editing. Keep rendered checkpoints, confirmation, privacy and footprint checks. Halving the observed 309 seconds after the last server responses during the five drafts would save about 155 seconds per pair. This is an estimate. The installed Automation Driver and Slate Inspector experiments established Editor access only. No MCP service was enabled.
+
+A separate diagnostic on PR #298 ran the same seven focused tests in four isolated warm Editor processes in normal, immediate, immediate, normal order. Using `Automation Now;RunTests` with the original selectors shortened mean process time from 24.10 to 18.94 seconds. All four runs discovered and passed the same seven tests. The 21.4% saving applies to this small sample. Check cold starts, full discovery and failure handling before changing the routine launcher. The estimate of 94 seconds per PR assumes 19 nonoverlapping launches each save 4.94 seconds of worker discovery.
+
+The full local report lives in the workspace at `.local/unreal-test-optimization-298.md`. The client’s private `.local/development` folder holds `298-15b3163/worker*` and the per-game `p2*496-visible-captures/*-timings-*.json` records. The test schedule is unchanged.
+
 ### Trace the rest of the critical path
 
 | Question | Isolated diagnostic | Evidence needed before changing code |
