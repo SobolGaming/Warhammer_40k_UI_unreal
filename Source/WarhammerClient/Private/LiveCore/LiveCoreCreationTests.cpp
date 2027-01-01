@@ -4832,6 +4832,38 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         MakeShared<FJsonValueString>(TEXT("keep:no-prisoners"))});
                 })) { return false; }
 
+            // A remote B can see a new public request without ever reading A.
+            // A private change at the same visible revision still needs proof.
+            {
+                TArray<FOpenRequestAttempt> RemoteReads;
+                auto Remote = MakeShared<FLiveCoreSession>(Launch);
+                Access::HoldRequests(Remote.Get(), RemoteReads);
+                Remote->OpenExistingSession(Endpoint, Control.Id, Peer.Viewer());
+                const auto& Seen = Remote->GetState();
+                if (!TestTrue(TEXT("B opens the private wait with no owner credential in use"),
+                    Access::Respond(Remote.Get(), 200, OtherHeader) && Access::Respond(Remote.Get(), 200, OtherHand) &&
+                    AtPlaced(Seen, Peer) && !Seen.OpeningButtonOffer())) { return false; }
+                auto PublicChoice = Peer;
+                PublicChoice.Follow = EDrawStop::Target;
+                PublicChoice.Pair = PublicChoice.Hand();
+                PublicChoice.Pair.First.bReplacement = true;
+                ++PublicChoice.CardActions;
+                PublicChoice.Revision += 3;
+                const auto PublicMetadata = Delivery(Control, PublicChoice);
+                const auto PublicProjection = CardsView(PublicChoice);
+                Remote->Refresh();
+                if (!TestTrue(TEXT("B cannot pair the new request with an old hand"),
+                    Access::Respond(Remote.Get(), 200, PublicMetadata) && Access::Respond(Remote.Get(), 200, OtherHand) &&
+                    !Seen.Error.IsEmpty() && CardsCleared(Seen) && Remote->CanRefresh())) { return false; }
+                Remote->Refresh();
+                if (!TestTrue(TEXT("B verifies the new hand and objective offer on B's authenticated read alone"),
+                    Access::Respond(Remote.Get(), 200, PublicMetadata) && Access::Respond(Remote.Get(), 200, PublicProjection) &&
+                    Seen.Error.IsEmpty() && AtPlaced(Seen, PublicChoice) && Seen.OpeningButtonOffer() &&
+                    Access::UsesPlayerBCredential(Remote.Get()) &&
+                    !RemoteReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+            }
+
             // Each row describes an independent synthetic projection, including
             // the successor and results. Neither card titles nor a resolution
             // mark can establish which option was selected.
@@ -5056,8 +5088,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (Item.Reply == EDrawStop::When)
                     {
                         auto ChangedKeep = Current;
-                        ChangedKeep.Pair.First.bReplacement = true;
-                        if (!Incomplete(TEXT("an intervening answer cannot change the kept source"), ChangedKeep)) { return false; }
+                        ChangedKeep.References.First = TEXT('b');
+                        if (!TestTrue(Scenario + TEXT("only the kept source is altered"),
+                            !CardsView(ChangedKeep).Equals(CardsView(Current), ESearchCase::CaseSensitive)) ||
+                            !Incomplete(TEXT("an intervening answer cannot change the kept source"), ChangedKeep)) { return false; }
                     }
                     auto MissingKeep = Current;
                     MissingKeep.Pair.First.bResolved = false;

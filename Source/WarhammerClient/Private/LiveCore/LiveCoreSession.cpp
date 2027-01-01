@@ -22089,10 +22089,16 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
         // A public card can change while the private request stays masked.
         // Bind that exception to the new local read, never the other viewer's
         // cursor, result aliases, unit choices or unconfirmed command receipt.
-        if (!Exact(Prior->DrawDecision, Opening495::HiddenType) ||
-            !Owner || !Exact(Owner->Viewer, TEXT("player-a")) || Owner->Digest.IsEmpty() ||
+        if (!Exact(Prior->DrawDecision, Opening495::HiddenType)) { return false; }
+        // A remote participant has no local owner view. B's own public
+        // request can advance at a newer visible revision. PairedRead and
+        // Follows still bind the metadata, actor, board and distinct cursor.
+        const bool bIndependent = (!Owner || Owner->DrawSources.IsEmpty()) &&
+            !Prior->Digest.IsEmpty() && Current.Revision > Prior->Revision &&
+            !Exact(Current.DrawDecision, Opening495::HiddenType);
+        if (!bIndependent && (!Owner || !Exact(Owner->Viewer, TEXT("player-a")) || Owner->Digest.IsEmpty() ||
             !Exact(Owner->Session, Current.Session) || !Exact(Owner->Game, Current.Game) ||
-            !SamePublicCards(Current, *Owner)) { return false; }
+            !SamePublicCards(Current, *Owner))) { return false; }
         if (bSameRevision)
         {
             if (!Exact(Current.DrawDecision, Opening495::HiddenType) || Prior->WithoutCardsB.IsEmpty() ||
