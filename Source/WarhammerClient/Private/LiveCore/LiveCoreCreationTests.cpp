@@ -2153,8 +2153,16 @@ static bool CheckGuardToTarget(FAutomationTestBase& Test, const FControl& Contro
         Access::Respond(Session, 200, CardsView(A)) && State.Error.IsEmpty() && State.bLastCommandAccepted &&
         State.AcceptedActionCount == 1 && AtPlaced(State, A) && !State.OpeningButtonOffer() &&
         Session.BeginPlayerHandoff() && DisplayClearedForHandoff(State) && State.GuardChoices496().IsEmpty())) { return false; }
+    auto Changed = B;
+    Changed.Targets[0] = TemptingObjectives[2];
     Session.ContinuePlayerHandoff();
-    if (!Test.TestTrue(TEXT("Target / B receives the new objective offer without A's guard or receipt"),
+    if (!Test.TestTrue(TEXT("Target / a conflicting public subset cannot authorize B"),
+        Access::Respond(Session, 200, Delivery(Control, Changed)) && Access::Respond(Session, 200, CardsView(Changed)) &&
+        !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && !State.OpeningButtonOffer())) { return false; }
+    Session.SubmitOption(FString(TEXT("tempting:")) + Changed.Targets[0], State.OpeningButtonOffer());
+    Swap(B.Targets[0], B.Targets[1]);
+    Session.ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Target / B retries with reordered public options without A's guard or receipt"),
         Access::Respond(Session, 200, Delivery(Control, B)) && Access::Respond(Session, 200, CardsView(B)) &&
         State.Error.IsEmpty() && AtPlaced(State, B) && Access::UsesPlayerBCredential(Session) &&
         State.OpeningButtonOffer() && !State.bLastCommandHasOutcome)) { return false; }

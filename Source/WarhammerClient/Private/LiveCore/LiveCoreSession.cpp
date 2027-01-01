@@ -22381,6 +22381,13 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     }
     if (!bSameViewer)
     {
+        // Both full views expose the same public Target rows. Request
+        // aliases and row order are viewer-local. A receipt has no rows.
+        if (Exact(Earlier.DrawDecision, Opening495::Tempting) && Exact(Next.DrawDecision, Opening495::Tempting) &&
+            !Earlier.IssuedOptions.IsEmpty() && !Next.IssuedOptions.IsEmpty() &&
+            (Next.IssuedOptions.Num() != Earlier.IssuedOptions.Num() ||
+                Next.IssuedOptions.ContainsByPredicate([&](const FString& Id) { return !Earlier.Offers(Id); })))
+        { return false; }
         // B can miss one or more private decisions. The full owner view
         // can establish the new public state. B must subsequently match it.
         return bSameCards || (bOwner && Exact(Earlier.DrawDecision, Opening495::HiddenType));
