@@ -1,12 +1,41 @@
 # Unreal client migration and development plan
 
-**Revision 1019, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1021, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## Package test timing for Core 49.6
+
+[PR #306](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/306) builds on [PR #305](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/305) merge `4fcf6a5b` on `codex/packaged-core-budget`. This is Windows test maintenance. It leaves gameplay slot 34 next and slot 35 scheduled for a full run under the [balanced policy](#balanced-live-regression).
+
+The [#303](evidence/2027-01-01-p2shuffle496-native.json) and [#305](evidence/2027-01-01-p2cleanse496-native.json) Managed attempts ran out of time during ReopenSessionAction. About 128 seconds of that test’s 170-second allowance had elapsed. The shared clock also includes startup, LocalPlayerHandoffAction, RealSessionAction and exit. On #305 the first two games took about 107 seconds. A 330-second ceiling leaves about 53 seconds for startup, variation and exit on top of those two games and the third game’s deadline. Keep recording overruns of the old limit. Avoid rerunning shorter hands to get a pass.
+
+- [x] Limit the change to the nonvisible [package runner](../../scripts/Test-ClientPackage.ps1). Give Core 49.6.0 Managed and Attach a single absolute 330-second process limit. Record crossing 240 seconds as a diagnostic. Resources stays at 120 seconds for every profile. Keep explicit 49.5.0, 49.4.0 and the default at 240 seconds. No retry, per-request or gameplay timeout changes, extra waiting after exit or deadline resets.
+- [x] Exercise all profiles, exact limits, a still-running third game past 240 and mandatory failure past the ceiling with offline controls. Keep automation report, process, stream, environment, configuration, ownership and cleanup checks. Run the existing launcher and package controls and obtain separate code and requirements reviews.
+- [x] Run all six package groups (19 cases) against the unchanged Windows Development game from [the tested client source](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/00191917c49443114709e5eae66e84e5a5b62512). Check for identical runtime inputs and verify the physical [current slot](#windows-playtest-slot) before every launch. Record runner and package commits separately, elapsed time, old-limit crossings and verdicts. Run Resources, the three `Warhammer.LiveCore.Integration` cases above in both 49.6.0 modes, and the same three under Managed 49.5.0, 49.4.0 and default. Check attached server survival and separate shutdown. See the [package commands](../development/p2-cleanse-496.md#prepare-and-compile).
+
+No owner or graphical steps apply to this nonvisible runner change. The game, rendering, input, visible supervision and Editor tests are unchanged. The earlier graphical checks remain evidence for #305 alone. Linux stays untested. Next continue the [card interactions](#next-scope-after-p2-cleanse496).
+
+### Package timing results
+
+The [Windows results](evidence/2027-01-01-package-timing.json) cover [runner fa7f43b5](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/fa7f43b5530ae8707a69b496e5cad43d93d3af9a) on the same game as #305, SHA-256 `9f534ae31741af434026eba8229c8f39fb12ec86841daa003563d3b92f6c44a7`. Codex verified the 50-file copy before each launch from `C:\SWDev\warhammer\.local\manual-client\current\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe`. Separate code and requirements reviews passed. All 605 offline controls passed, including the six extended mode and version cases. A separate check used the actual wait loop with an inert process and simulated clock. It recorded an overrun and allowed exit at 240.09, 300 and 330 seconds. It rejected 330.01 seconds even when exit was also reported.
+
+All 19 package tests passed. The five Core groups used separate servers. The attached server remained healthy after client exit and its separate owner stopped it. Each group ran once. Times below are seconds for one run per group per PR with fresh games, no concurrent build or desktop run. Elapsed includes finalization up to the runner’s last elapsed reading. The wait sample excludes report processing and cleanup. Compare only successful runs. The interrupted #305 attempt remains a recorded failure.
+
+| Group | Process limit | #305 elapsed | #306 elapsed | #306 wait | Over 240 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Resources | 120 | 6.16 | 6.22 | 6.20 | No |
+| Managed 49.6.0 | 330 | 225.51 | 228.71 | 228.69 | No |
+| Attach 49.6.0 | 330 | 226.76 | 233.95 | 233.92 | No |
+| Managed 49.5.0 | 240 | 23.77 | 23.81 | 23.78 | No |
+| Managed 49.4.0 | 240 | 23.20 | 23.10 | 23.07 | No |
+| Managed default | 240 | 22.96 | 22.88 | 22.85 | No |
+
+No live game group exceeded 240 seconds in this sample. The slow path was tested with the simulated clock. The change prevents a premature stop on longer hands within the individual limits. Individual games still do the same work. The [independent timing review](test-update.md#independent-timing-review-during-pr-298) records the separate desktop and Editor measurements and proposed experiments.
 
 ## P2-CLEANSE496 — Choose Keep or Shuffle on the Cleanse and Plunder pair
 

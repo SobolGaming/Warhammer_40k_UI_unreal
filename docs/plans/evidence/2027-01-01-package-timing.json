@@ -1,0 +1,355 @@
+{
+  "dateUtc": "2027-01-01",
+  "platform": "Windows x64 Development UE 5.8.3",
+  "base": "4fcf6a5b7251eea6796c9586802aa978b6a5e1c1",
+  "criteria": "913c688e9c43daf54154f220c75bb7f11ad093cf",
+  "runnerSource": "fa7f43b5530ae8707a69b496e5cad43d93d3af9a",
+  "runnerSha256": "caaf7c55e35291beffcf86447fc56107f778c8fe6f0d6f221cfad92484e5b337",
+  "gameSource": "00191917c49443114709e5eae66e84e5a5b62512",
+  "copy": {
+    "privatePath": ".local/development/p2cleanse496-outside-copy.json",
+    "sha256": "5c27b566642677435275ad3ed7dd14cc8665e7a697950fda5a0793ee6aa65d91"
+  },
+  "executableSha256": "9f534ae31741af434026eba8229c8f39fb12ec86841daa003563d3b92f6c44a7",
+  "verifiedFiles": 50,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Two fresh Codex agents with no inherited conversation, separate code and requirements assessments. Read-only task instructions with no memory, tests, network or private sessions. Local text inspection under normal workspace permissions. No separate OS isolation claimed.",
+    "code": {
+      "privatePath": ".local/development/budget306-code.md",
+      "sha256": "eb9b8d38190bdf383da9e0be3647f95ba2b151c50ec6b1bbdca829be8827b9f6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/budget306-req.md",
+      "sha256": "b7927092e648f7a18083aeb8f2e725c9e29ef31f784320ee47ba2eb8ea1b456e"
+    }
+  },
+  "offline": {
+    "passed": 605,
+    "cases": {
+      "Test-CoreRuntimeProfiles": 250,
+      "Test-StartClient": 69,
+      "Test-CoreStartupControls": 46,
+      "Test-CoreDevelopmentCredentials": 12,
+      "Test-CoreStopControls": 13,
+      "Test-ClientPackageGuards": 32,
+      "Test-DelayedSpectator": 36,
+      "test_start_client.py": 31,
+      "test_linux_client_package.py": 19,
+      "test_e01_boundary.py": 87,
+      "test_build_warlord_preset494.py": 10
+    },
+    "launcherReport": {
+      "privatePath": ".local/development/budget306-offline.json",
+      "sha256": "203d62e181947001f257619905de973a43f330ad342d57d0182c7dc92be63a1a"
+    },
+    "extraReport": {
+      "privatePath": ".local/development/306-fa7f43b/extra.json",
+      "sha256": "53c71d0606280f337cdaf6befd763403c4b0d00a317d2b809c5b20e8883761a8"
+    },
+    "launcherSeconds": 3.3906416,
+    "extraSeconds": 34.0346327
+  },
+  "coreCommits": {
+    "49.6.0": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "49.5.0": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+    "49.4.0": "743670faed17002c2dfbb846c682e4aa34f8c23e"
+  },
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20270101T042446Z-3bc5a9b7ea4f4de98f93579c5e117e3d/stderr.log",
+        "sha256": "49221b6bbf1fc7ef6337bcffde8c9bea064cde2359adc51ea2c1c497d3afa226"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20270101T042852Z-fda3076fc9cc4a0ab9417e03f78ec83c/stderr.log",
+        "sha256": "020a9cfbfe6d9ec4f471458987ca6eff0d665f32c436761c5bcae27a575af060"
+      }
+    },
+    "Prior": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20270101T043308Z-4910edb7f9b04f24905973bd403db9f1/stderr.log",
+        "sha256": "ebc007aa466a5cdf7bf8bc6280b58e6a9f84f6cfc2b3b15f0eca0795d23d6ece"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20270101T043348Z-9e72e5c679bd446693fb94407a29217f/stderr.log",
+        "sha256": "6dffa67257c789847559bd79be3548a7c7509f27f5479b5a0c87140962b8b491"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [],
+      "log": {
+        "privatePath": ".local/development/core-host/20270101T043427Z-3a6e43fb08a745cabd1ebaf812f8e248/stderr.log",
+        "sha256": "38ae5fbfa1ded315ab3d2511da98a344fe825624885d538e1f41b96e55b13b4f"
+      }
+    }
+  },
+  "packaged": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T042435Z-44e3c64cec4e43fba9b5207b85c8fcca/result.json",
+        "sha256": "fdf5e79892cddae9972d6804faf59fce8e737beee8f9539142c6026e194fd391"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "coreProfile": "49.6.0",
+      "timeoutSeconds": 120,
+      "nativeWaitSeconds": 6.2022239,
+      "over240Seconds": false,
+      "elapsedSeconds": 6.2230511,
+      "previousElapsedSeconds": 6.1612558,
+      "actual": [
+        "Warhammer.RuntimeData.CanonicalSession",
+        "Warhammer.RuntimeData.MissingSessionFails",
+        "Warhammer.RuntimeData.CorruptSessionFails",
+        "Warhammer.RuntimeData.StartupResources"
+      ]
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T042446Z-c362f88e76894858917676efb642299e/result.json",
+        "sha256": "4a9ed9dd7e85ce870f2c7a8830ebffb956a26fcc4620fc03b5755041c35fd7b7"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "hostStop": {
+        "forcedTermination": false,
+        "owned": true,
+        "status": "STOPPED"
+      },
+      "reopenReport": {
+        "privatePath": ".local/testpackage/20270101T042446Z-c362f88e76894858917676efb642299e/report/index.json",
+        "sha256": "35e957e95b73a6c7c963446ed17513ea7fed8fdeefe09ac8d1e11ab2935bd233"
+      },
+      "mandatoryAfterKeep": false,
+      "kept": 1,
+      "targeted": false,
+      "beacon": false,
+      "guards": 0,
+      "declinedBoth": true,
+      "owner": {
+        "privatePath": ".local/development/core-host/20270101T042446Z-3bc5a9b7ea4f4de98f93579c5e117e3d/receipt.json",
+        "sha256": "889b73689882a4ea036b6dfbdcc21c6b984a39a0dff68917db07b9027070c7f9"
+      },
+      "coreProfile": "49.6.0",
+      "timeoutSeconds": 330,
+      "nativeWaitSeconds": 228.6878244,
+      "over240Seconds": false,
+      "elapsedSeconds": 228.7060158,
+      "previousElapsedSeconds": 225.5063509,
+      "actual": [
+        "Warhammer.LiveCore.Integration.RealSessionAction",
+        "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction"
+      ]
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T042907Z-8a7c3336125b48f68653a299fb1caad6/result.json",
+        "sha256": "81f88008e07c87a2bdf887ae705372582fda58934d9abd168e2180783355b4e9"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "survivalAndStop": {
+        "privatePath": ".local/development/budget306-attach-result.json",
+        "sha256": "e574cf964d721d0ad679c7e8ec4152e552b80615b715d3e59182d9aeab25700b"
+      },
+      "reopenReport": {
+        "privatePath": ".local/testpackage/20270101T042907Z-8a7c3336125b48f68653a299fb1caad6/report/index.json",
+        "sha256": "b026af45bbbea11c397c1d537f75180c03cf7dda210223b36b1eecfdbaa45dfa"
+      },
+      "mandatoryAfterKeep": false,
+      "kept": 1,
+      "targeted": true,
+      "beacon": false,
+      "guards": 0,
+      "declinedBoth": true,
+      "owner": {
+        "privatePath": ".local/development/core-host/20270101T042852Z-fda3076fc9cc4a0ab9417e03f78ec83c/receipt.json",
+        "sha256": "43638f9e9ce292bf5055a434c3b5e27f49775d3bea6d00e78913d7e7cdc1762b"
+      },
+      "coreProfile": "49.6.0",
+      "timeoutSeconds": 330,
+      "nativeWaitSeconds": 233.921646,
+      "over240Seconds": false,
+      "elapsedSeconds": 233.9543295,
+      "previousElapsedSeconds": 226.7625858,
+      "actual": [
+        "Warhammer.LiveCore.Integration.RealSessionAction",
+        "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction"
+      ]
+    },
+    "Prior": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T043307Z-25deab29474a4f8fb7b3e1d0e1498785/result.json",
+        "sha256": "ab58d49cd92e954384a78383bce62e7ad38ac4315ab844e49a82933d0932670b"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "hostStop": {
+        "forcedTermination": false,
+        "owned": true,
+        "status": "STOPPED"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20270101T043308Z-4910edb7f9b04f24905973bd403db9f1/receipt.json",
+        "sha256": "2948fd49a447cd4726c12f0e0e51a544a66413988a389cdbf90bac283d17bd9d"
+      },
+      "coreProfile": "49.5.0",
+      "timeoutSeconds": 240,
+      "nativeWaitSeconds": 23.7782245,
+      "over240Seconds": false,
+      "elapsedSeconds": 23.8106303,
+      "previousElapsedSeconds": 23.773875,
+      "actual": [
+        "Warhammer.LiveCore.Integration.RealSessionAction",
+        "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction"
+      ]
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T043347Z-b6a880833afc4d3e9a74e6d2df1b39bd/result.json",
+        "sha256": "c75476eea2f3d6524b95e1d5713ba0ee08992a7f56e90590f2106d2556f9d131"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "hostStop": {
+        "forcedTermination": false,
+        "owned": true,
+        "status": "STOPPED"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20270101T043348Z-9e72e5c679bd446693fb94407a29217f/receipt.json",
+        "sha256": "60f3a2ce4e0f00026ee3f7ba540689240597b771c7bd4aa3397757dac698387f"
+      },
+      "coreProfile": "49.4.0",
+      "timeoutSeconds": 240,
+      "nativeWaitSeconds": 23.0700974,
+      "over240Seconds": false,
+      "elapsedSeconds": 23.0987237,
+      "previousElapsedSeconds": 23.2037317,
+      "actual": [
+        "Warhammer.LiveCore.Integration.RealSessionAction",
+        "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction"
+      ]
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20270101T043426Z-bb077089a1b74f158a334898fa39dec8/result.json",
+        "sha256": "66fec3da7067b75447f7591046ac73865921bc2935d72fe896c76a94c8b82165"
+      },
+      "selectedExecutable": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+      "hostStop": {
+        "forcedTermination": false,
+        "owned": true,
+        "status": "STOPPED"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20270101T043427Z-3a6e43fb08a745cabd1ebaf812f8e248/receipt.json",
+        "sha256": "4158e07306b1dee35d3acf47acd79d8e708b3d63c608b7ce0a1f3a80b926eddf"
+      },
+      "coreProfile": "49.4.0",
+      "timeoutSeconds": 240,
+      "nativeWaitSeconds": 22.8500565,
+      "over240Seconds": false,
+      "elapsedSeconds": 22.8822308,
+      "previousElapsedSeconds": 22.961319,
+      "actual": [
+        "Warhammer.LiveCore.Integration.RealSessionAction",
+        "Warhammer.LiveCore.Integration.ReopenSessionAction",
+        "Warhammer.LiveCore.Integration.LocalPlayerHandoffAction"
+      ]
+    }
+  },
+  "limits": "Nonvisible test supervision only. Unchanged game verified again before each launch. Test duration varies with the hand. No new visible or Linux verification.",
+  "packagedPassed": 19,
+  "spans": [
+    {
+      "phase": "package",
+      "name": "Resources",
+      "startUtc": "2027-01-01T04:24:35.999202Z",
+      "endUtc": "2027-01-01T04:24:43.111445Z",
+      "seconds": 7.112243
+    },
+    {
+      "phase": "package",
+      "name": "Managed",
+      "startUtc": "2027-01-01T04:24:46.127349Z",
+      "endUtc": "2027-01-01T04:28:52.413926Z",
+      "seconds": 246.286577
+    },
+    {
+      "phase": "package",
+      "name": "Attach",
+      "startUtc": "2027-01-01T04:28:52.556038Z",
+      "endUtc": "2027-01-01T04:33:05.144003Z",
+      "seconds": 252.587965
+    },
+    {
+      "phase": "package",
+      "name": "Prior",
+      "startUtc": "2027-01-01T04:33:07.728980Z",
+      "endUtc": "2027-01-01T04:33:45.021881Z",
+      "seconds": 37.292901
+    },
+    {
+      "phase": "package",
+      "name": "Earlier",
+      "startUtc": "2027-01-01T04:33:47.589652Z",
+      "endUtc": "2027-01-01T04:34:23.926419Z",
+      "seconds": 36.336767
+    },
+    {
+      "phase": "package",
+      "name": "Default",
+      "startUtc": "2027-01-01T04:34:26.488076Z",
+      "endUtc": "2027-01-01T04:35:02.664665Z",
+      "seconds": 36.176589
+    }
+  ],
+  "simulatedWaitLoop": {
+    "record": {
+      "privatePath": ".local/development/306-fa7f43b/simulated-loop.json",
+      "sha256": "374c832db751d9348ec86ba3ed6b8f0ad714fb305603f4b7b426fddbf6329dc0"
+    },
+    "cases": [
+      {
+        "nativeWaitSeconds": 240.09,
+        "over240Seconds": true,
+        "deadlineRejected": false,
+        "polls": 5
+      },
+      {
+        "nativeWaitSeconds": 300,
+        "over240Seconds": true,
+        "deadlineRejected": false,
+        "polls": 5
+      },
+      {
+        "nativeWaitSeconds": 330,
+        "over240Seconds": true,
+        "deadlineRejected": false,
+        "polls": 5
+      },
+      {
+        "nativeWaitSeconds": 330.01,
+        "over240Seconds": true,
+        "deadlineRejected": true,
+        "polls": 5
+      }
+    ],
+    "limits": "Production loop and deadline functions isolated by PowerShell AST with inert streams, process and clock. No extra live credit."
+  }
+}

@@ -73,6 +73,19 @@ function Unreal-Arguments([string[]]$Values) {
         } elseif ($value.StartsWith('-')) { $value } else { '"' + $value + '"' }
     })) -join ' '
 }
+function Get-PackageTimeoutSeconds([string]$TestMode, [string]$Version) {
+    if ($TestMode -eq 'Resources') { return 120 }
+    # Core 49.6 runs three games in one process. The last can use up to 170 s
+    # after the first two have already spent about 110 s on ordinary hands.
+    if ($Version -ceq '49.6.0') { return 330 }
+    return 240
+}
+function Assert-PackageDeadline([Collections.IDictionary]$Record, [double]$ElapsedSeconds) {
+    # elapsedSeconds also includes finalization. Use the same sample for both limits.
+    $Record.nativeWaitSeconds = $ElapsedSeconds
+    if ($ElapsedSeconds -gt 240) { $Record.over240Seconds = $true }
+    if ($ElapsedSeconds -gt $Record.timeoutSeconds) { throw 'Native automation exceeded its time budget.' }
+}
 function New-Reader($InputStream, $OutputStream) {
     $buffer = [byte[]]::new(65536)
     return @{ input = $InputStream; output = $OutputStream; buffer = $buffer; pending = $InputStream.ReadAsync($buffer, 0, $buffer.Length); done = $false; bytes = 0L; capped = $false }
@@ -129,7 +142,8 @@ $record = [ordered]@{
     kind = 'WINDOWS_NONVISIBLE_PACKAGE_TEST'; status = 'FAILED'; mode = $Mode; coreMode = if ($Mode -eq 'Core') { $CoreMode } else { $null }
     startedUtc = [DateTime]::UtcNow.ToString('o'); finishedUtc = $null; sourceHead = $null; runner = (File-Descriptor $PSCommandPath)
     selectedExecutable = $null; binaryBefore = $null; binaryAfter = $null; arguments = @(); rawArguments = $null; nonVisibleFlagsRequired = $true; renderingVerified = $false
-    timeoutSeconds = if ($Mode -eq 'Resources') { 120 } else { 240 }; streamLimitBytes = 64MB
+    timeoutSeconds = Get-PackageTimeoutSeconds $Mode $CoreVersion
+    nativeWaitSeconds = $null; over240Seconds = $false; streamLimitBytes = 64MB
     processStarted = $false; nativeExitCode = $null; elapsedSeconds = $null; forcedTermination = $false
     stdoutComplete = $false; stderrComplete = $false; streamsCapped = $false
     host = $null; hostStop = $null; parentEnvironmentRestored = $false; configUnchanged = $null
@@ -197,7 +211,7 @@ try {
     $stage = 'NATIVE_WAIT'
     do {
         Poll-Reader $outReader; Poll-Reader $errReader
-        if ($timer.Elapsed.TotalSeconds -gt $record.timeoutSeconds) { throw 'Native automation exceeded its time budget.' }
+        Assert-PackageDeadline $record $timer.Elapsed.TotalSeconds
         if ($native.HasExited) { break }
         Start-Sleep -Milliseconds 20
     } while ($true)
