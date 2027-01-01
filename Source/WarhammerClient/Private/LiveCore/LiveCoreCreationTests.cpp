@@ -5015,7 +5015,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 { return false; }
             }
         }
-        if (Follow == EDrawStop::When)
+        // Keep this group out of the large deployment test body so
+        // MSVC can optimize both parts independently.
+        const auto CheckWhenDrawnHands = [&]()
         {
             // Reuse immutable opening projections. Every action sequence
             // has its own session, attempts, receipts and viewer checkpoints.
@@ -5364,7 +5366,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     TEXT("resolve_tactical_secondary_when_drawn")) ||
                 !Reject(TEXT("B must not receive a private request alias"), Peer, OtherHand, TEXT("hidden-request"), After.Alias()))
             { return false; }
-        }
+            return true;
+        };
+        if (Follow == EDrawStop::When && !CheckWhenDrawnHands()) { return false; }
         // A split pair of early When Drawn cards requires a Keep before Core
         // could replace Stronghold. B never receives that private resolution.
         if (Follow == EDrawStop::Discard)
