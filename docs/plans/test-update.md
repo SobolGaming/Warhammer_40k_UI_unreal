@@ -195,7 +195,7 @@ On PRs #298–305 the input timer observed 112 field actions per pair of games. 
 | Deployment field measurement | Median range |
 | --- | ---: |
 | Start of input to start of next input | 2.224–2.618 s |
-| Input dispatch | 94–119 ms |
+| Input dispatch | 94–124 ms |
 | Window and focus capture | 222.5–277 ms |
 | Prepare and return image | 181.5–238 ms |
 | Image returned to start of next input | 1.630–2.028 s |

@@ -1,0 +1,1892 @@
+{
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b82cd4f7fdee564a19b1c3ac9fe817a86493a3da",
+  "criteria": "2a5f8fbf8d4de802a763d9fba32dbcc63650721b",
+  "runtimeSource": "2008672e1ef3bfed7b8f6cccced43fc7bfea8cac",
+  "coreCommit": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+  "contract": "49.6.0",
+  "priorContract": "49.5.0",
+  "priorCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultContract": "49.4.0",
+  "limits": "49.6.0 covers the standard game through Keep by A, A Tempting Target by B, Beacon, six Burden of Trust choices and both free declines by A. The automated games choose Keep and check for an eligible Shuffle option including all four original pairs with a lone Cleanse or Plunder. Graphical games choose Shuffle when available except Attach keeps the first card on Behind Enemy Lines with Forward Position or Cleanse with Plunder. Movement remains read-only. 49.4.0 is the default. Linux is untested.",
+  "P2-SINGLE496-V1": "A drew Beacon and Burden of Trust. A chose Scouts as the Beacon carrier and as guard for attacker-home-01, then skipped the other five objectives. Both assignments stayed private to A through refresh and handoff. A declined New Orders and replacement for free. Both views reached Movement with the same missions and ten placed models.",
+  "P2-SINGLE496-V2": "A drew Beacon and Outflank. A chose Deep Strike from Deep Strike and Scouts. Only A saw the carrier after refresh and handoff. A declined New Orders and replacement for free. Both views reached Movement with thirteen placed models. B kept Fixed Assassination and Bring It Down.",
+  "visibleInstallation": {
+    "files": 50,
+    "sha256": "2D5C6151095225B4CA78DBD1D4C28F5FC8831FB2E58790DEACAE2A14593B0F6B",
+    "installation": {
+      "privatePath": "../.local/manual-client/current/manifest.json",
+      "sha256": "792787a8f9130afcd299369b790ffdf6ca13637e72e1f0560756de47235ac19e"
+    },
+    "path": "C:\\SWDev\\warhammer\\.local\\manual-client\\current\\Windows\\WarhammerClient\\Binaries\\Win64\\WarhammerClient.exe",
+    "publisherSHA256": "7d970bedc2b3fe7eb45b9ca42d548f1bdb5b7fdabeab9c7c513b1bdf033ab55c"
+  },
+  "package": {
+    "files": 50,
+    "bytes": 1030355667,
+    "executableSha256": "2d5c6151095225b4ca78dbd1d4c28f5fc8831fb2e58790deacae2a14593b0f6b",
+    "inventory": {
+      "privatePath": ".local/development/p2single496-outside-copy.json",
+      "sha256": "d6dc64e3aa07bb9080eaf83bef561dd197b49f8c49aebe8a8ea1524fbf7b11fb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2single496-package-result.json",
+      "sha256": "849b9088fd46c5c9de1d71181f1de7508ba5cd18906ae279f6a98b44a3f8286d"
+    }
+  },
+  "one": {
+    "mode": "Managed",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 22,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20270101T101859Z-c3b3699f6d8940028008056b0e95a131/stderr.log",
+      "sha256": "6f8011da3f6e14052b85e8d94ae8d7bb10c0b612a6ca29e0de2508b1d63d69f9"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2single496-visible-20270101T101858Z-c712735ad21c4d0db4da9234e8307ae0/result.json",
+      "sha256": "ccfa2c81270add185862dff9f9f6f24ce719445c3259343d46f0334b11eced10"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20270101T101859Z-c3b3699f6d8940028008056b0e95a131/receipt.json",
+      "sha256": "4a11f81682f08dad117aeb0e8636e1e6f47efcd13591ccf5651ebb8b8994b014"
+    },
+    "log": {
+      "privatePath": ".local/development/p2single496-visible-20270101T101858Z-c712735ad21c4d0db4da9234e8307ae0/native.log",
+      "sha256": "c5ec46e9a9d618ae68cc57d77e296c875d5553d323809b1c09f1e8a6dff031d6"
+    },
+    "observation": {
+      "startedUtc": "2027-01-01T10:18:58.0916489Z",
+      "finishedUtc": "2027-01-01T10:26:32.4350980Z",
+      "gameLifetimeSeconds": 439.5390143,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "contract": "49.6.0",
+    "core": "275cd2ffc4c140373a54a3c5062a9801fdf471a0",
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:4cf06a0aa748abb56c7b4465422ade4446a21736b3888fa1bb18c7494bacbccd",
+    "create": 201,
+    "start": 200,
+    "playerCommands": 18,
+    "rejectedAttempts": 0,
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20270101T102647Z-f3520dd950bb499d9820e10958f8ee7b/stderr.log",
+      "sha256": "a8e71ba8b28b3812d725e66aa0d2824f81b45e92a4ce5efeffa592055cd159c4"
+    },
+    "launch": {
+      "privatePath": ".local/development/p2single496-visible-20270101T102646Z-ff5c0e0c3e834bb287c1c1da44ccf3e4/result.json",
+      "sha256": "c0c3e141d5a700372478d88686eaf5e3d79b21040d597107848c19254f00aa9b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20270101T102647Z-f3520dd950bb499d9820e10958f8ee7b/receipt.json",
+      "sha256": "9bf356de130e0ed3f3cd85434bab503aba07d00ab513262d9d61b9de4cf488bb"
+    },
+    "log": {
+      "privatePath": ".local/development/p2single496-visible-20270101T102646Z-ff5c0e0c3e834bb287c1c1da44ccf3e4/native.log",
+      "sha256": "0d09bfe1b1a4f55d4a1b6de490e79f7e409de928361ab8d1b91a3fa6d05401e8"
+    },
+    "observation": {
+      "startedUtc": "2027-01-01T10:26:46.9821744Z",
+      "finishedUtc": "2027-01-01T10:34:44.3685672Z",
+      "gameLifetimeSeconds": 462.4197762,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "dateUtc": "2027-01-01",
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "2008672e1ef3bfed7b8f6cccced43fc7bfea8cac",
+  "captures": {
+    "count": 114,
+    "managed": [
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-start-1798798755528.jpg",
+        "sha256": "a5e79fa82196c28ac384a43d82cb8e1514a48f5dada2134f329db7d76c7938ba"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-before-1798798763181.jpg",
+        "sha256": "45b4acff3717195cf26d583ffc05cff295c405e5a6e3912bb876e345454e61fa"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-tactical-1798798767508.jpg",
+        "sha256": "84598a84b07ac6727f851984f0b7f666c4826d5b269498756daf31f4a3921994"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-curtain-b-1798798769857.jpg",
+        "sha256": "6ac87708338dfb4131b78d7d34c1899037de2467a3ab0b35fed301e2a535f3ce"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-before-1798798772254.jpg",
+        "sha256": "44ff21238be48e8ada109b95ed3b645331a0063261165d5a8b16f01231041752"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-tactical-1798798776462.jpg",
+        "sha256": "64577b66e9c63cd76ec9c18a2eb38d7d792e191891f0c625dfd7cbc34ff8bcf9"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-vehicle-1798798780527.jpg",
+        "sha256": "deed64d7936e4289b9eb06a737135e6d992df6e8bc4beb0f3a78c89a3d4f61f3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-deep-1798798786880.jpg",
+        "sha256": "7ef04662d10cff9055a82300ffe754b6ae88dfe1edc3c1e392cd2dc5b8d369ae"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-reserved-1798798793730.jpg",
+        "sha256": "bca247b646e7ae4eaed2004de49c67c3da9e1e23f97feeeedd81cf79f7415bba"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-scouts-1798798798854.jpg",
+        "sha256": "c89e3c16add7d42f3bc8f89933f58fd3a1933dc7f2006de05b79f4efa31772a8"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-draft-1798798871948.jpg",
+        "sha256": "e209d016eed936dd939b64ef62c7c413c41651b4ff411fff127fccf86bc91d83"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-review-1798798874306.jpg",
+        "sha256": "39f30f97447ac17904170c5da93bf62bceab9e462c651725d27e422aa27fd4a2"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-placed-1798798879719.jpg",
+        "sha256": "bbee1caac531d65b6bee80141d23afcb41d7b7405804fa2dd552ca1fe9747ea6"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-refreshed-1798798883830.jpg",
+        "sha256": "efa9ab34117d21a3a0de0855900ef64e90d79afb92fbabc040b8d542958dbcbe"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-scouts-1798798890729.jpg",
+        "sha256": "366e8ff8ab3b0cb848dd57eb03d0fd21d09bf9c5ff59976e6a0ec04b5066e009"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-draft-1798798943480.jpg",
+        "sha256": "145841a6d9f391b47d38995c4100e4ffc4b64397cf7c61abc028976ea24743f3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-review-1798798945905.jpg",
+        "sha256": "10c78ad42db6af5d60814977078fee621fe50a81cd0e20a8a8ae0c4ea15e76f3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-redeploy-1798798953447.jpg",
+        "sha256": "15c93d202f1c1b7a86ec847fa5d7b311a6f4eaa9c048d074f9ee3b5dcf4f7086"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-passed-1798798958716.jpg",
+        "sha256": "79a8b5e40c0eff76f9ce3f56c52cc9aa156b0d80bdad0485efad14753fc196dc"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-redeploy-1798798964983.jpg",
+        "sha256": "b2464a6f4781db5401f77530b23d273ed947956f6d84cf67135d66b30b07b2f5"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-passed-1798798970631.jpg",
+        "sha256": "60de7b386d8d77d156f69cbfd7c8dc7d661f0707abe5e9cba86239de0912fe97"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-prebattle-1798798977335.jpg",
+        "sha256": "12cf939861b5a037de0be7d7ffb66b02ca38cd75014281cce5274609091eca2e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-waiting-1798798983653.jpg",
+        "sha256": "f3b39d348006f369aff0ff9151fa91476d7855c083472b6b0f854365aa7e323e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-prebattle-1798798990322.jpg",
+        "sha256": "97bc77f453682a04de68ff33161f180dbea44c4a105927e00126bcd083859d10"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-waiting-1798798997118.jpg",
+        "sha256": "8de2643a4ff54adc80197b9e1657f48a7b01add9d2da20ce38029b7e7bd87fe5"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-pending-1798799004155.jpg",
+        "sha256": "7262a07af1dfa60382810a9fc8cf1e13ca5503bab97d8530d2a572c3666ab7e0"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-draw-1798799008862.jpg",
+        "sha256": "fa017649acddbd20dc4cafee530d17872dff8cc7415f1844afc73114a6de149e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-drawn-1798799016991.jpg",
+        "sha256": "22e8a65d02cbad61ca7e5e1f9e3ea677fc5f035036c9b6c8ba1019d2dd185fde"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-checked-1798799021016.jpg",
+        "sha256": "252bae5064e69319310a26b25de941895e8dcd1ad172e12491d8c1c2060b5743"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-draw-curtain-1798799023884.jpg",
+        "sha256": "474b277e8525b5c50f48bb8004c541302fcadc3da2bccd1bee80d40a80362cf6"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-drawn-1798799028254.jpg",
+        "sha256": "0f0e58d55e5a36d3321f1dd632beba8cf1b74db5c7fea1785e3565eaca354cf4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-private1-1798799032650.jpg",
+        "sha256": "93da26e75fc3b1d4dc06d7e296312064240841d8db9f95f4c8bb46767d58c64e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-beacon-curtain-1798799035190.jpg",
+        "sha256": "bb852db108a3a506f94d9e52eab8c65b7ed0e784e482525975290086e009f1ab"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-beacon-1798799040642.jpg",
+        "sha256": "e1ae7324592cd639b2529d74819ae315a31dd48390d2c371c34a80699b540bc3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-carried-1798799046964.jpg",
+        "sha256": "53a355de1168dd754d4659f9ac117e0d20fa06c00844727c93b33776fa1837b4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-carried-check-1798799051520.jpg",
+        "sha256": "404d605c6acf21532157951d13830e6402f037706e43b81fb75bff6bfaee52ef"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-carried-1798799057699.jpg",
+        "sha256": "285737e2109bdd90c7a12ef1b6924932e50bd8ab8a147eb06c478624db50aa21"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-private2-1798799062253.jpg",
+        "sha256": "6c2fd8e4b2997da584045ce2cc04202b833b9092a8fbac2ec2f482ba7dd32a16"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-guard-curtain-1798799064632.jpg",
+        "sha256": "c6d07bb145a4d0228bbbab37ab074f9b06b2a9ea7f4a6b89a324d9422d61a8f4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard1-1798799069156.jpg",
+        "sha256": "ede5edead754a3fba3062c79cd74c198322519bc9f4b10217e589ee584e42aff"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard2-1798799075973.jpg",
+        "sha256": "d51ba7ade6a08f100ea4691007408cd65a9fa93c42055ac8ca6d6c7fb42fe7fb"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard3-1798799082542.jpg",
+        "sha256": "aa0f4407888bf1a1b939990be4ca964f903004c51c35a4eaa3be398ddc02ee81"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard4-1798799087945.jpg",
+        "sha256": "ea69db48ec82eca24e160345e5e1f7128781b815ac7c44136467b0ee4f893208"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard5-1798799094602.jpg",
+        "sha256": "abb10dc690bade76907ce6de3198939efd8b029a11dbb2af6944d7a3b07c6c31"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guard6-1798799101087.jpg",
+        "sha256": "c7c714118596db8ff7b3c9dfed504a4072118ad04e41f6f7fbdf16a83b332ef4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guarded-1798799108199.jpg",
+        "sha256": "ff757474e36f284ec9d76c1c9ef4ded6d74371a3d1bfff76afe0cc684e757799"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-guards-checked-1798799112595.jpg",
+        "sha256": "f1f876be5160802971cdc32aee1fe3e03840067e8048fabb5198018e3d3e60f8"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-guarded-1798799121279.jpg",
+        "sha256": "f52acb0b55440c55129ef95646964d7880a7b7b91c6c914a723176e52631d962"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-orders-1798799126347.jpg",
+        "sha256": "b4ba6ab3ade7cd2c9ea91b4d59c80262e1acd2a665a1784edd8b32e50b6da6f9"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-orders-curtain-1798799128786.jpg",
+        "sha256": "6ee21d6c42dd07b8099e38284329016b1a31ee665b9fcd454d16a3506c9d21fd"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-orders-1798799133027.jpg",
+        "sha256": "0ec68407a5246922e2c7e68fc9969f68f921755d25b020345e5e779829189fe3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-declined-1798799140395.jpg",
+        "sha256": "d253c25361eacb21e2d412ddb7e96a872c4fe2ef84616d84818720c3f0f7c5eb"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-refreshed-replacement-1798799145341.jpg",
+        "sha256": "7ad9c8b0f424b607a0ca1bde20c83ff677b51bcc12d90d7aa0db6965c16c666b"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-declined-1798799153853.jpg",
+        "sha256": "5938e9d70e6ede462f40b3d443368d7b2de425a639216f871792ac8eb313285e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-refreshed-replacement-1798799158561.jpg",
+        "sha256": "166750f6183b39d4ea7d443074c0bd36a630a72165371631237eecfb5ec9f4ce"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-replace-1798799165343.jpg",
+        "sha256": "58a0b16b825fa314743fac0b86d5a5f407d5677a647316aa76b9e364ddf3f56d"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-retained-1798799173079.jpg",
+        "sha256": "f8400a4dd0a4e150cc1257d977ed614c6a547d97981c0fc71554be2054a2e7e0"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-a-final-1798799177680.jpg",
+        "sha256": "1ebda602f246ca8695588d21a712cd43dda9cb63c03fbbdf8aa326f777e74b0e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-movement-curtain-1798799179944.jpg",
+        "sha256": "4419ee9c2831f6c33ced40d4c4aded8b92f5e03e0268f01a7541d27e6d066d0b"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-retained-1798799184248.jpg",
+        "sha256": "2db2f38f3c254978d3afa2a7f1f9aecf9e03437a28ff385950a772e85d3af6b3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/managed-b-final-1798799189256.jpg",
+        "sha256": "1936e81ea8765920257d2c79746bb560ac548bebe5d376131f4538a6880faf0f"
+      }
+    ],
+    "attach": [
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-start-1798799224216.jpg",
+        "sha256": "c685e45b444cc34a074aa7c24df90ca9d636efb7c8e427c3233307851cc16db9"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-before-1798799230783.jpg",
+        "sha256": "ae376b5d20290e1bb6426e20fa1e8ed3ac545e7972e334768919a2595b9394e8"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-tactical-1798799235671.jpg",
+        "sha256": "0f99c711373cdc08c70901cb48e0de357b5bd5c74a83e4afaf50c46f24fb9eda"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-curtain-b-1798799238250.jpg",
+        "sha256": "80412890a371811661b9bfdcfca846a4d9a9685d890efab145b02084155f65ea"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-before-1798799242755.jpg",
+        "sha256": "c0734e5acbfd3bef0e7be194c99fc85bc9090c4d1862e9eff6c6d34a63dd071c"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-fixed-1798799247229.jpg",
+        "sha256": "81139817e49eb1783be7f2403d28c6ddb8417db92a4b2fc5ce90d66f3f7ecd42"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-vehicle-1798799252500.jpg",
+        "sha256": "d2e2776d13a44ab98ed080c488ee9371fde4e7e7bfb13dc5f5035772fc3485aa"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-complete-1798799257540.jpg",
+        "sha256": "4db1d28b79fa26dd0cf1fc8c381ca2dc2d72d77257afe7689b847bc2e8772c66"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-reserved-1798799263779.jpg",
+        "sha256": "7997228b369a477a51df3a2f5d1909ab29fe494958f951ad0b95a78fc6563dbe"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-scouts-1798799268589.jpg",
+        "sha256": "2e93aafe66c04c5d7363100911ab87a31cb6041c94ec9db1e660499bde866ae3"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-draft-1798799345913.jpg",
+        "sha256": "273736db5503c8d32e8927497060fdc420197f19dcf4d89c8dfa69ad9c0d96db"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-review-1798799348372.jpg",
+        "sha256": "ac17e1e484e687c2143b72c0bba592141d90adf384ecd3aefbbd710a84ce3166"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-placed-1798799354767.jpg",
+        "sha256": "a137970c9d05b7817bc422f4094bbed67653c0ffcc7cb5dd1209b683bed1f863"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-refreshed-1798799361229.jpg",
+        "sha256": "1d685d09b096b1216fcfb92f3c143a74e35ae62b7983286d480becb0dab81843"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-deep-1798799369504.jpg",
+        "sha256": "0f502638bb3c6be232b454546ad68c3e75dd9f57b3c83551be4a73247c82c57f"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-deep-draft-1798799404078.jpg",
+        "sha256": "d6aedb3d87555f4df39a988df585db90877cd67681aee6ce63c00ee1b064677d"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-deep-review-1798799406527.jpg",
+        "sha256": "079ba4e84f30623c12d6a84a3b460df581fb81a3931dac5b7f94fecc548edb24"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-scouts-1798799414315.jpg",
+        "sha256": "8ad96e951f1d53385e706a98aa78f4f3e74dbcac48c6c2c7b48531c5043690a4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-draft-1798799473435.jpg",
+        "sha256": "3940c9429277ecd2f435f9a94743c7f493cf2f3af76e5d25d6b5893d516011e1"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-review-1798799476158.jpg",
+        "sha256": "e15c2a9878e838c9fe94788a9426b551c5a1003d881178867364b6b95bb06507"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-redeploy-1798799485311.jpg",
+        "sha256": "cbf502c3f5d97a2c3406413b38a0f4031f8a4f37cef2d52de826aa9de70a46dc"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-passed-1798799494526.jpg",
+        "sha256": "36e838ffa53f95616467e864a20d4ca23a62c3ca84dd2499eaaf7ce1ee986d36"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-redeploy-1798799502782.jpg",
+        "sha256": "34c91f40031a0e2570a7f00b400a25e87fac43a07b1ac296134e04f3ae01e2bb"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-passed-1798799510535.jpg",
+        "sha256": "97b52fd543ba2f506a299733d3b74fca337f826e56e4f424085cc05c7287882b"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-prebattle-1798799517678.jpg",
+        "sha256": "1780f9650640fb075f94e630d280c62cbbc7e2ae7cee76e0127473aad0f789d0"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-waiting-1798799524449.jpg",
+        "sha256": "0395b5b611e19f57a29cf16435e11a85fe1c23ff05931ac974d757789b787d63"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-prebattle-1798799532037.jpg",
+        "sha256": "84748ea8360340549e2a0f19f14b5cd6fe2f9f76c9939c34c37251feee7557c7"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-waiting-1798799540725.jpg",
+        "sha256": "13c61b924319d0d82c6e563490fdac3a72a46c932e72ded72775627a34c96610"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-pending-1798799550275.jpg",
+        "sha256": "59c6fa8678b126f2e3679157c583993340596275645eebc1df53f0d9a997e5a2"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-draw-1798799555613.jpg",
+        "sha256": "5886f6362131e8c0bcfcde6394b764588e4f707d6ab4b0657ed083d8770c50ce"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-drawn-1798799565107.jpg",
+        "sha256": "a5a4de04a41de4b760fc4992cc078c2f444c5fd834e834716cc6f74121035579"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-checked-1798799569626.jpg",
+        "sha256": "e836ca022ee0123badcbf3407eda799908b31d11a99ae954a46f3fb5381bacb9"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-draw-curtain-1798799572332.jpg",
+        "sha256": "4419ee9c2831f6c33ced40d4c4aded8b92f5e03e0268f01a7541d27e6d066d0b"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-drawn-1798799576979.jpg",
+        "sha256": "4a10296a658cfd046108f5a3577bcecebf8ab646a55d953d724e927c4f6c3d8a"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-private1-1798799581900.jpg",
+        "sha256": "6ff5d23d81d82ccf15d3b22191abf7b8e2d990ae987f3f92b7599491d7d2f25e"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-beacon-curtain-1798799584392.jpg",
+        "sha256": "431f4436e707a8b60da85aabcc2c2175e9c74b577ff65441e6f76de024a438e6"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-beacon-1798799589301.jpg",
+        "sha256": "62585c91380715c4acb70e2eaed3c8a2db497a242075198c78f67d633bdb57c6"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-carried-1798799596913.jpg",
+        "sha256": "c82844ae6e22f7acdb8a72ab2b634c832126846139ce17b544594d33b33d9db9"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-carried-check-1798799601685.jpg",
+        "sha256": "00c0e72ad8d503a7c02f75e9ab640516a0c9bddaf4f21f90c1007b28b89cd150"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-carried-1798799609711.jpg",
+        "sha256": "076f536d21d12a53604147b5f9f68ad46bdf61ba93832f81307102af852ee669"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-orders-1798799614865.jpg",
+        "sha256": "6971851b00a1c6b330e867be75d774d35b1f155b10b37461273c4a0e8bafed98"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-orders-curtain-1798799617445.jpg",
+        "sha256": "431f4436e707a8b60da85aabcc2c2175e9c74b577ff65441e6f76de024a438e6"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-orders-1798799621941.jpg",
+        "sha256": "6a21f9e5edea3d2785664303ad76a20b513054eea7c3fdea0bf90dcbbfcdf7a4"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-declined-1798799629602.jpg",
+        "sha256": "93e75fcc88d6c26b104526965636e107df5c4fcbb4c09e8b73b562fdfa444d17"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-refreshed-replacement-1798799635873.jpg",
+        "sha256": "c03a0e94cbd9bb273e4091e44d558ce1155382103588b99d3e40c00ba990ab48"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-declined-1798799642624.jpg",
+        "sha256": "262d3380a4fd85c978b899e37520cef922227cf5c0937008d3ef35b55e5529d2"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-refreshed-replacement-1798799647518.jpg",
+        "sha256": "b7f0fe13e4f887a886f84ea61c6f854808f595a9b1377691e6906846eb32d200"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-replace-1798799656121.jpg",
+        "sha256": "dd7c21d37dc7ba9ff8d26056261eb082dc2faf47c016ac17ab98a766f1742189"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-retained-1798799664058.jpg",
+        "sha256": "093ec8b78dc938ddef853f154a3606a0f0587b85af1ec959a0487102fd6ab047"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-a-final-1798799669028.jpg",
+        "sha256": "4c49040f7b7dca252dc34747d53a2094d9f62b1cb36dbe8f9ca71c6a9d265f9f"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-movement-curtain-1798799671597.jpg",
+        "sha256": "d9a48f0784a95ae5281107f333d903ee4265d73075c8167a7782e7a7b6ee7e91"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-retained-1798799676334.jpg",
+        "sha256": "6f57069c9040bda51afdf1423e10385625f6e19699d9a260d3a05ee08aa2440b"
+      },
+      {
+        "privatePath": ".local/development/p2single496-visible-captures/attach-b-final-1798799681131.jpg",
+        "sha256": "7d55057405f463b16ae854e042097abc030cd126c9419d4ecc6e2ceab3eabe54"
+      }
+    ]
+  },
+  "perimeterChecks": {
+    "source": "2008672e1ef3bfed7b8f6cccced43fc7bfea8cac",
+    "checker": {
+      "path": "tests/migration/check_terrain_footprints.py",
+      "gitBlob": "53266fe6f36c7e3d58b4fc0c74b198eaa26ad731"
+    },
+    "cases": {
+      "managed-a-before": {
+        "sha256": "45b4acff3717195cf26d583ffc05cff295c405e5a6e3912bb876e345454e61fa",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            86,
+            86,
+            84
+          ]
+        }
+      },
+      "managed-a-redeploy": {
+        "sha256": "15c93d202f1c1b7a86ec847fa5d7b311a6f4eaa9c048d074f9ee3b5dcf4f7086",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            92,
+            91,
+            88,
+            86,
+            84
+          ]
+        }
+      },
+      "managed-b-redeploy": {
+        "sha256": "b2464a6f4781db5401f77530b23d273ed947956f6d84cf67135d66b30b07b2f5",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            72,
+            83,
+            86,
+            84
+          ]
+        }
+      },
+      "managed-a-final": {
+        "sha256": "1ebda602f246ca8695588d21a712cd43dda9cb63c03fbbdf8aa326f777e74b0e",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            92,
+            86,
+            88,
+            85
+          ]
+        }
+      },
+      "managed-b-final": {
+        "sha256": "1936e81ea8765920257d2c79746bb560ac548bebe5d376131f4538a6880faf0f",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            86,
+            85
+          ]
+        }
+      },
+      "attach-a-before": {
+        "sha256": "ae376b5d20290e1bb6426e20fa1e8ed3ac545e7972e334768919a2595b9394e8",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            92,
+            92,
+            87,
+            88,
+            87
+          ]
+        }
+      },
+      "attach-a-redeploy": {
+        "sha256": "cbf502c3f5d97a2c3406413b38a0f4031f8a4f37cef2d52de826aa9de70a46dc",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            94,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            93,
+            94,
+            90,
+            86,
+            87,
+            84
+          ]
+        }
+      },
+      "attach-b-redeploy": {
+        "sha256": "34c91f40031a0e2570a7f00b400a25e87fac43a07b1ac296134e04f3ae01e2bb",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            92,
+            93,
+            73,
+            81,
+            87,
+            86
+          ]
+        }
+      },
+      "attach-a-final": {
+        "sha256": "4c49040f7b7dca252dc34747d53a2094d9f62b1cb36dbe8f9ca71c6a9d265f9f",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            94,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            92,
+            93,
+            92,
+            88,
+            86,
+            86
+          ]
+        }
+      },
+      "attach-b-final": {
+        "sha256": "7d55057405f463b16ae854e042097abc030cd126c9419d4ecc6e2ceab3eabe54",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            92,
+            93,
+            91,
+            87,
+            86,
+            84
+          ]
+        }
+      },
+      "managed-a-prebattle": {
+        "sha256": "12cf939861b5a037de0be7d7ffb66b02ca38cd75014281cce5274609091eca2e",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            94,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            74,
+            81,
+            86,
+            85
+          ]
+        }
+      },
+      "managed-b-prebattle": {
+        "sha256": "97bc77f453682a04de68ff33161f180dbea44c4a105927e00126bcd083859d10",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            97,
+            95,
+            93,
+            88,
+            89,
+            94,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            74,
+            81,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-a-prebattle": {
+        "sha256": "1780f9650640fb075f94e630d280c62cbbc7e2ae7cee76e0127473aad0f789d0",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            94,
+            72,
+            81,
+            88,
+            87
+          ]
+        }
+      },
+      "attach-b-prebattle": {
+        "sha256": "84748ea8360340549e2a0f19f14b5cd6fe2f9f76c9939c34c37251feee7557c7",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            93,
+            92,
+            74,
+            80,
+            87,
+            83
+          ]
+        }
+      },
+      "managed-b-waiting": {
+        "sha256": "8de2643a4ff54adc80197b9e1657f48a7b01add9d2da20ce38029b7e7bd87fe5",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            92,
+            86,
+            88,
+            85
+          ]
+        }
+      },
+      "managed-a-draw": {
+        "sha256": "fa017649acddbd20dc4cafee530d17872dff8cc7415f1844afc73114a6de149e",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            91,
+            88,
+            88,
+            88
+          ]
+        }
+      },
+      "managed-a-drawn": {
+        "sha256": "22e8a65d02cbad61ca7e5e1f9e3ea677fc5f035036c9b6c8ba1019d2dd185fde",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            91,
+            86,
+            88,
+            85
+          ]
+        }
+      },
+      "managed-b-drawn": {
+        "sha256": "0f0e58d55e5a36d3321f1dd632beba8cf1b74db5c7fea1785e3565eaca354cf4",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            94,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            75,
+            81,
+            85,
+            87
+          ]
+        }
+      },
+      "attach-b-waiting": {
+        "sha256": "13c61b924319d0d82c6e563490fdac3a72a46c932e72ded72775627a34c96610",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            92,
+            93,
+            91,
+            88,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-a-draw": {
+        "sha256": "5886f6362131e8c0bcfcde6394b764588e4f707d6ab4b0657ed083d8770c50ce",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            92,
+            93,
+            92,
+            87,
+            88,
+            86
+          ]
+        }
+      },
+      "attach-a-drawn": {
+        "sha256": "a5a4de04a41de4b760fc4992cc078c2f444c5fd834e834716cc6f74121035579",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            93,
+            92,
+            88,
+            88,
+            85
+          ]
+        }
+      },
+      "attach-b-drawn": {
+        "sha256": "4a10296a658cfd046108f5a3577bcecebf8ab646a55d953d724e927c4f6c3d8a",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            94,
+            73,
+            81,
+            87,
+            85
+          ]
+        }
+      },
+      "managed-a-guard1": {
+        "sha256": "ede5edead754a3fba3062c79cd74c198322519bc9f4b10217e589ee584e42aff",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            72,
+            81,
+            86,
+            85
+          ]
+        }
+      },
+      "managed-a-guard2": {
+        "sha256": "d51ba7ade6a08f100ea4691007408cd65a9fa93c42055ac8ca6d6c7fb42fe7fb",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            92,
+            87,
+            87,
+            85
+          ]
+        }
+      },
+      "managed-a-guard3": {
+        "sha256": "aa0f4407888bf1a1b939990be4ca964f903004c51c35a4eaa3be398ddc02ee81",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            92,
+            88,
+            87,
+            83
+          ]
+        }
+      },
+      "managed-a-guard4": {
+        "sha256": "ea69db48ec82eca24e160345e5e1f7128781b815ac7c44136467b0ee4f893208",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            96,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            91,
+            87,
+            87,
+            85
+          ]
+        }
+      },
+      "managed-a-guard5": {
+        "sha256": "abb10dc690bade76907ce6de3198939efd8b029a11dbb2af6944d7a3b07c6c31",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            90,
+            86,
+            87,
+            84
+          ]
+        }
+      },
+      "managed-a-guard6": {
+        "sha256": "c7c714118596db8ff7b3c9dfed504a4072118ad04e41f6f7fbdf16a83b332ef4",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            88,
+            86
+          ]
+        }
+      },
+      "managed-a-beacon": {
+        "sha256": "e1ae7324592cd639b2529d74819ae315a31dd48390d2c371c34a80699b540bc3",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            75,
+            80,
+            86,
+            86
+          ]
+        }
+      },
+      "managed-a-carried": {
+        "sha256": "53a355de1168dd754d4659f9ac117e0d20fa06c00844727c93b33776fa1837b4",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            91,
+            92,
+            87,
+            87,
+            85
+          ]
+        }
+      },
+      "managed-b-carried": {
+        "sha256": "285737e2109bdd90c7a12ef1b6924932e50bd8ab8a147eb06c478624db50aa21",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            72,
+            80,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-a-beacon": {
+        "sha256": "62585c91380715c4acb70e2eaed3c8a2db497a242075198c78f67d633bdb57c6",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            94,
+            88,
+            90,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            92,
+            93,
+            74,
+            81,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-a-carried": {
+        "sha256": "c82844ae6e22f7acdb8a72ab2b634c832126846139ce17b544594d33b33d9db9",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            93,
+            91,
+            92,
+            88,
+            86,
+            85
+          ]
+        }
+      },
+      "attach-b-carried": {
+        "sha256": "076f536d21d12a53604147b5f9f68ad46bdf61ba93832f81307102af852ee669",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            93,
+            93,
+            72,
+            81,
+            88,
+            84
+          ]
+        }
+      },
+      "managed-b-orders": {
+        "sha256": "b4ba6ab3ade7cd2c9ea91b4d59c80262e1acd2a665a1784edd8b32e50b6da6f9",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            87,
+            84
+          ]
+        }
+      },
+      "managed-a-orders": {
+        "sha256": "0ec68407a5246922e2c7e68fc9969f68f921755d25b020345e5e779829189fe3",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            94,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            93,
+            73,
+            78,
+            85,
+            84
+          ]
+        }
+      },
+      "managed-a-declined": {
+        "sha256": "d253c25361eacb21e2d412ddb7e96a872c4fe2ef84616d84818720c3f0f7c5eb",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            87,
+            86,
+            87
+          ]
+        }
+      },
+      "managed-b-declined": {
+        "sha256": "5938e9d70e6ede462f40b3d443368d7b2de425a639216f871792ac8eb313285e",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            73,
+            80,
+            87,
+            83
+          ]
+        }
+      },
+      "managed-a-replace": {
+        "sha256": "58a0b16b825fa314743fac0b86d5a5f407d5677a647316aa76b9e364ddf3f56d",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            96,
+            93,
+            88,
+            90,
+            92,
+            95,
+            93,
+            92
+          ],
+          "gold": [
+            97,
+            91,
+            73,
+            81,
+            87,
+            86
+          ]
+        }
+      },
+      "managed-a-retained": {
+        "sha256": "f8400a4dd0a4e150cc1257d977ed614c6a547d97981c0fc71554be2054a2e7e0",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            97,
+            93,
+            92,
+            86,
+            88,
+            86
+          ]
+        }
+      },
+      "managed-b-retained": {
+        "sha256": "2db2f38f3c254978d3afa2a7f1f9aecf9e03437a28ff385950a772e85d3af6b3",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            97,
+            94,
+            72,
+            82,
+            87,
+            87
+          ]
+        }
+      },
+      "attach-b-orders": {
+        "sha256": "6971851b00a1c6b330e867be75d774d35b1f155b10b37461273c4a0e8bafed98",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            93,
+            94,
+            91,
+            88,
+            88,
+            86
+          ]
+        }
+      },
+      "attach-a-orders": {
+        "sha256": "6a21f9e5edea3d2785664303ad76a20b513054eea7c3fdea0bf90dcbbfcdf7a4",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            93,
+            85
+          ],
+          "gold": [
+            93,
+            93,
+            72,
+            83,
+            87,
+            87
+          ]
+        }
+      },
+      "attach-a-declined": {
+        "sha256": "93e75fcc88d6c26b104526965636e107df5c4fcbb4c09e8b73b562fdfa444d17",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            92,
+            94,
+            92,
+            87,
+            87,
+            87
+          ]
+        }
+      },
+      "attach-b-declined": {
+        "sha256": "262d3380a4fd85c978b899e37520cef922227cf5c0937008d3ef35b55e5529d2",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            94,
+            73,
+            82,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-a-replace": {
+        "sha256": "dd7c21d37dc7ba9ff8d26056261eb082dc2faf47c016ac17ab98a766f1742189",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            92,
+            93,
+            73,
+            81,
+            88,
+            85
+          ]
+        }
+      },
+      "attach-a-retained": {
+        "sha256": "093ec8b78dc938ddef853f154a3606a0f0587b85af1ec959a0487102fd6ab047",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            93,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            94,
+            94,
+            85
+          ],
+          "gold": [
+            93,
+            95,
+            93,
+            88,
+            87,
+            85
+          ]
+        }
+      },
+      "attach-b-retained": {
+        "sha256": "6f57069c9040bda51afdf1423e10385625f6e19699d9a260d3a05ee08aa2440b",
+        "exit": 0,
+        "passed": true,
+        "exposedPerimeterPercent": {
+          "green": [
+            94,
+            96,
+            95,
+            93,
+            88,
+            91,
+            93,
+            95,
+            93,
+            85
+          ],
+          "gold": [
+            92,
+            94,
+            73,
+            80,
+            87,
+            84
+          ]
+        }
+      }
+    },
+    "sceneSeconds": 0.009306497871875763
+  }
+}
