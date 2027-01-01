@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 1037, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1038, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -100,8 +100,8 @@ Prioritize a useful workflow and deletion of repeated work at each boundary. Giv
 
 [PR #316](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/316) is a documentation-only change on [#314](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/314). PR #315 remains separate. No runtime slot, owner decision, graphical or manual check is needed for the guidance. Slot 41 and its full runtime checks stay with #315.
 
-- [ ] Check links, scope, active instructions and the cited contract, source and timing evidence. Confirm the roster schema reproduction and the linked Core dependency.
-- [ ] Obtain independent technical and requirements reviews. Record any unresolved limitations. This PR implements no capacity changes or imports and claims no test deletions or measured speedup.
+- [x] Verified the documentation-only scope, whitespace, link targets and headings, cited client and 49.6.0 source, local roster schema reproduction, Core dependency and the seven #314 live timings. The projection uses the same sample for both rotation choices.
+- [x] Fresh independent read-only technical and requirements reviews passed on [45bdefe5](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/45bdefe58777844be9187d86e2540cefc0cfba3b). Corrected stale runtime versions, CAP31 and mixed timing samples. Marked the old queue instruction historical after review. Private reports remain under `.local/development/316-*`. No builds, client runs, third-party imports, capacity changes, test deletions or measured speedup in this guidance PR.
 
 ### Change of direction on PR 313
 
@@ -12224,7 +12224,7 @@ Verification:
 
 The owner limits development to **10 active lines** across all agents, chats and worktrees. Count each open PR, including drafts, maintenance and blocked PRs, plus any separate development outside them. Prioritize finishing the active queue. At capacity, leave parked work untouched and start no new lines. Follow the [agent guidance](../../AGENTS.md#limit-work-in-progress) before starting or reopening work. When all active PRs are blocked and no useful work remains on them, notify the owner and state what will unblock progress.
 
-On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [#271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) to reduce the queue from 12 to 10. Both remote branches were preserved. Neither closure counts as acceptance. With capacity available, reopen the original Core 49.6 host PR after #270, followed by the player preview after the host. Recheck each base, resolve remaining review findings and verify the integrated candidate before merging.
+On 2026-12-28 UTC, Codex temporarily closed [#272](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/272) and [#271](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/271) to reduce the queue from 12 to 10. Both remote branches were preserved. Neither closure counts as acceptance. The reopening sequence was historical. Use the current open PR list and active queue.
 
 ## Supported Core contracts
 
