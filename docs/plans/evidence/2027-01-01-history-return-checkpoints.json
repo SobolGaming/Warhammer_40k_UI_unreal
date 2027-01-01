@@ -1,0 +1,182 @@
+{
+  "criteria": "b08921eea2148e4c924c39a8b98e100aacbfe0c0",
+  "base": "6b96f5b3b2ffa7ff53e8f7f5ceba0156d0252874",
+  "environment": "CPython 3.12.6 on Windows x64. Fresh process per suite. Times in seconds.",
+  "baseline": {
+    "source": "e8251bc24f22f2cd6201e0b50d889e314ba6b4b7",
+    "startedUtc": "2027-01-01T17:54:16.145787+00:00",
+    "count": 2024,
+    "orderedIds": "aee905c375d44a320e1f6ac0631a6ea8e81652c9e52822cb719983ce296fdfc6",
+    "discovery": 27.552648499957286,
+    "execution": 496.29476029996295,
+    "runner": 523.8474087999202,
+    "process": 538.8163696,
+    "processCpu": 528.453125,
+    "returnFireCount": 47,
+    "returnFireSeconds": 75.44129070010968,
+    "affectedModules": {
+      "test_prepare_p4_pair_hold_fire495": {
+        "count": 7,
+        "seconds": 0.7650301001267508
+      },
+      "test_prepare_p4_pair_return_declare495": {
+        "count": 8,
+        "seconds": 13.987235499895178
+      },
+      "test_prepare_p4_pair_return_group495": {
+        "count": 11,
+        "seconds": 14.114157899981365
+      },
+      "test_prepare_p4_pair_return_one495": {
+        "count": 9,
+        "seconds": 9.125393299851567
+      },
+      "test_prepare_p4_pair_return_rifle495": {
+        "count": 13,
+        "seconds": 23.432283600443043
+      },
+      "test_prepare_p4_pair_return_volley495": {
+        "count": 15,
+        "seconds": 23.90761369979009
+      },
+      "test_prepare_p5_return_hold495": {
+        "count": 11,
+        "seconds": 11.016836900031194
+      }
+    },
+    "report": {
+      "privatePath": ".local/development/315-e8251bc/history.json",
+      "sha256": "77742f5af3eb3b37cbbe9e3a3ee7a1d38ae5c8994a0cc90527093a088f4e9bec"
+    },
+    "timing": {
+      "privatePath": ".local/development/315-e8251bc/history-time.json",
+      "sha256": "e23cc9d275ce992b0857dc63b4fe1b7082e92d850420dc2128818cf161cc945a"
+    }
+  },
+  "current": {
+    "source": "7442ea665b28d7d2ffbf4a5f4ef2f6bb2fabb391",
+    "startedUtc": "2027-01-01T19:32:42.372712+00:00",
+    "count": 2013,
+    "orderedIds": "c9687da23896c420e7f1e17624e2ea827ec5d9a0443bf3b27411856b0a40a45d",
+    "discovery": 28.299002600018866,
+    "execution": 456.1039342000149,
+    "runner": 484.4029368000338,
+    "process": 499.382377,
+    "processCpu": 489.390625,
+    "returnFireCount": 36,
+    "returnFireSeconds": 30.366080000181682,
+    "affectedModules": {
+      "test_prepare_p4_pair_hold_fire495": {
+        "count": 7,
+        "seconds": 0.8084113999502733
+      },
+      "test_prepare_p4_pair_return_checks495": {
+        "count": 20,
+        "seconds": 8.243004599935375
+      },
+      "test_prepare_p4_pair_return_one495": {
+        "count": 9,
+        "seconds": 9.389542500022799
+      },
+      "test_prepare_p4_pair_return_volley495": {
+        "count": 16,
+        "seconds": 22.123075400246307
+      },
+      "test_prepare_p5_return_hold495": {
+        "count": 11,
+        "seconds": 11.166118600056507
+      }
+    },
+    "report": {
+      "privatePath": ".local/development/317-7442ea6/history.json",
+      "sha256": "a71dd4c0be8c6ce8e4b87d77c84fcfd4a70855e321c255b3a9c36899ef355996"
+    },
+    "timing": {
+      "privatePath": ".local/development/317-7442ea6/history-time.json",
+      "sha256": "39ba46d101fc2dbd63de8cbcc9cdfbbff9344480bf9be34e2cd713cc7f491b97"
+    }
+  },
+  "removedIds": [
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_automatic_target_binds_issued_sequence_and_exactly_one_unanswered_group_request",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_both_orders_all_survivor_counts_and_compact_eligible_pool_indices",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_cli_reports_counts_without_identifiers_or_receipt_changes",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_every_eligible_rifle_in_b_order_with_exact_source_and_accepted_pools",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_exclusions_and_public_sight_checked_before_confirmation",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_final_state_preserves_missions_points_wounds_reserve_and_viewer_checkpoint",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_group_signatures_and_contributions_must_bind_one_distinct_pool_each",
+    "test_prepare_p4_pair_return_declare495.PairReturnDeclare495.test_no_confirmation_prompt_without_two_supported_scout_assignments",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_both_orders_with_two_to_five_eligible_rifles_and_no_answer",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_both_viewers_must_agree_on_the_bearer_pool_and_each_ordered_face",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_cli_checks_both_orders_without_printing_identities_or_altering_the_receipt",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_current_window_and_both_actions_bind_b_and_the_original_reroll_catalog",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_exactly_two_distinct_ordered_b_hit_dice_from_the_selected_rifle",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_first_die_anchor_and_second_die_boundary_even_for_equal_faces",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_group_prompt_requires_original_range_receipt_and_two_verified_groups",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_group_record_must_answer_the_exact_local_offer_once",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_no_missing_reordered_or_extra_event_and_no_die_answer",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_only_b_display_order_controls_the_choice_independently_of_pool_order",
+    "test_prepare_p4_pair_return_group495.PairReturnGroup495.test_projection_keeps_b_actor_missions_points_wounds_positions_and_reserve",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_armour_uses_issued_cover_and_success_even_for_the_same_face",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_cli_reports_both_orders_and_all_stops_without_ids_or_writes",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_core_damage_removal_and_primary_departure_must_match_a_and_the_original_bearer",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_free_declines_only_for_each_exact_local_die_anchor_catalog_and_window_boundary",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_group_automatic_or_replacement_after_one_rifle",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_issued_results_attack_ordinals_and_allocations",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_no_skipped_reordered_repeated_or_extra_events",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_only_a_display_order_and_forced_second_after_injury",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_prior_mode_still_stops_at_fourteen_and_new_prompt_requires_both_first_offers",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_projection_preserves_b_damage_other_units_reserve_fixed_cards_points_and_viewer",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_remaining_groups_are_original_and_only_a_sole_rifle_is_automatic",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_replacement_requires_unresolved_weapon_and_redacted_matching_deep_strike_plan",
+    "test_prepare_p4_pair_return_rifle495.PairReturnRifle495.test_two_individually_coherent_histories_still_need_the_same_public_outcomes",
+    "test_prepare_p4_pair_return_volley495.PairReturnVolley495.test_both_orders_and_two_to_five_return_rifles",
+    "test_prepare_p4_pair_return_volley495.PairReturnVolley495.test_first_rifle_mode_unchanged_and_route_mismatch_stops_before_play"
+  ],
+  "addedIds": [
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_allocation_and_issued_die_order",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_armour_uses_issued_cover_and_success_even_for_the_same_face",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_automatic_target_evidence_and_group_request",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_bearer_pool_ordered_faces_and_equal_die_boundaries",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_consistent_individual_views_must_agree_on_outcome_and_replacement",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_core_damage_removal_and_primary_departure_must_match_a_and_the_original_bearer",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_current_window_and_both_actions_bind_b_and_the_original_reroll_catalog",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_defender_and_save_binding",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_die_identity_origin_and_attack_ordinal",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_exclusions_and_public_sight_checked_before_confirmation",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_free_declines_only_for_each_exact_local_die_anchor_catalog_and_window_boundary",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_group_binds_owner_display_order_even_when_pool_indices_differ",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_group_record_must_answer_the_exact_local_offer_once",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_group_signatures_and_contributions_must_bind_one_distinct_pool_each",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_no_missing_reordered_or_extra_event_and_no_die_answer",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_no_skipped_reordered_repeated_or_extra_events",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_physical_identity_source_and_accepted_pools",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_remaining_groups_are_original_and_only_a_sole_rifle_is_automatic",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_replacement_requires_unresolved_weapon_and_redacted_matching_deep_strike_plan",
+    "test_prepare_p4_pair_return_checks495.ReturnFireCheckpoints495.test_viewer_progress_and_state_preservation",
+    "test_prepare_p4_pair_return_volley495.PairReturnVolley495.test_compact_return_pools_and_automatic_final_group",
+    "test_prepare_p4_pair_return_volley495.PairReturnVolley495.test_incomplete_return_offer_stops_before_confirmation",
+    "test_prepare_p4_pair_return_volley495.PairReturnVolley495.test_route_mismatch_stops_before_play"
+  ],
+  "unchangedOrder": 1990,
+  "reviews": {
+    "result": "PASS, source only",
+    "reports": {
+      "code": {
+        "privatePath": ".local/development/317-7442ea6/code.md",
+        "sha256": "958e91c8ce82a2afa249b47c42383d73afbf0f55f8cc3078ad6fb97bb88ba0e5"
+      },
+      "requirements": {
+        "privatePath": ".local/development/317-7442ea6/requirements.md",
+        "sha256": "42c5a3307d28f0504903c9a780fbde6b5436a6b29d20e49b9438e435d69832e5"
+      }
+    }
+  },
+  "runnerControlsPassed": 4,
+  "syntheticAliasInjectionsDetected": 2,
+  "selectorChecks": {
+    "rejectedBeforeReceipt": 6,
+    "retainedRejectedInvalidReceipt": 10
+  },
+  "agentCpu": null,
+  "notes": "One run per source. The baseline overlapped live and Editor work. The revised process overlapped an earlier history invocation and review. Separate work includes desktop checks on the baseline and focused checks. Process CPU excludes descendants."
+}
