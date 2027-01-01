@@ -1379,11 +1379,11 @@ struct FSetupSnapshot
         {
             if (CardActions > 2)
             {
-                // Two Shuffles can lead to a Keep or carrier choice and six Guard requests.
+                // A shuffle can lead to a companion choice and six Guard requests.
                 static const TArray<FString> Requests = []()
                 {
                     TArray<FString> Aliases;
-                    for (int32 Index = 3; Index <= GuardCount + 3; ++Index)
+                    for (int32 Index = 3; Index <= GuardCount + 2; ++Index)
                     {
                         for (const TCHAR Digit : {TEXT('3'), TEXT('4')})
                         { Aliases.Add(TEXT("view-request-") + FString::ChrN(62, Digit) + FString::Printf(TEXT("%02d"), Index)); }
@@ -5165,7 +5165,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             const auto PlayPair = [&](const FPairViews& Views, EDrawStop Next, FCard496 NewCard = {},
                 bool bRecover = false, EDrawStop Then = EDrawStop::Orders, bool bKeepFirst = false,
                 FCard496 NextDraw = {}, bool bCleanseBeforeRedraw = false,
-                FCard496 FirstDraw = {}, bool bSkipHandoff = false, TOptional<EDrawStop> SecondOfferFollowUp = {})
+                FCard496 FirstDraw = {}, bool bSkipHandoff = false, bool bOfferOnReplacement = false)
             {
                 auto Active = Views.Actor;
                 const auto Pair = Active.Pair;
@@ -5215,7 +5215,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 }
                 if (bKeepFirst && !AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, EDrawStop::When)) { return false; }
                 const auto OriginalOffer = PairState.OpeningButtonOffer();
-                const bool bOfferOnReplacement = SecondOfferFollowUp.IsSet();
                 if (!AnswerWhenDrawn(PairClient.Get(), PairAttempts, Active, Next, bRecover && !bOfferOnReplacement,
                     NewCard, bCleanseBeforeRedraw, FirstDraw, bSkipHandoff, 0, bOfferOnReplacement))
                 { return false; }
@@ -5236,8 +5235,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     bSkipHandoff = false;
                     NextDraw = {};
                     Next = Then;
-                    Then = SecondOfferFollowUp.Get(EDrawStop::Orders);
-                    SecondOfferFollowUp.Reset();
+                    Then = EDrawStop::Orders;
                 }
                 if (Next == EDrawStop::Beacon)
                 { return ChooseBeacon(PairClient.Get(), PairAttempts, Active, Then == EDrawStop::Guard ? MoveVehicle : MoveDeep, Then); }
@@ -5455,35 +5453,20 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     PlayPair(ForwardPlunder, EDrawStop::When, Forward)) ||
                 !TestTrue(TEXT("Recover the Lines Shuffle, verify automatic Plunder and decline both free offers"),
                     PlayPair(LinesPlunder, EDrawStop::Orders, Centre, true))) { return false; }
-            const auto SecondOffer = [&](const FPairViews& Views, FCard496 SwappedMission, FCard496 Last = {},
-                EDrawStop Then = EDrawStop::Orders, EDrawStop FollowUp = EDrawStop::Orders,
-                bool bRecover = false, bool bMissFirst = false)
-            {
-                return PlayPair(Views, EDrawStop::When, SwappedMission, bRecover, Then, false, Last, false, {}, bMissFirst, FollowUp);
-            };
-            // Share the opening views across single and repeated Shuffles. Each
-            // session must still verify the companion before answering its request.
-            const auto TargetLines = PairViews({Target, Lines, true, true}, EDrawStop::When, true);
-            const auto BeaconLines = PairViews({Beacon, Lines, true, true}, EDrawStop::When, true, true);
-            const auto BurdenForward = PairViews({Burden, Forward, true, true}, EDrawStop::When, true);
+            // Exercise both issued shuffle cards with each pending companion.
+            // Follow fresh Keep requests before resolving the remaining choices.
             if (!TestTrue(TEXT("Behind Enemy Lines leaves Target pending before the new Beacon"),
-                    PlayPair(TargetLines, EDrawStop::Target, Beacon, false, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Beside Target, keep new Behind Enemy Lines instead of shuffling Forward Position's replacement"),
-                    SecondOffer(PairViews({Target, Forward, true, true}, EDrawStop::When, true), Lines, {}, EDrawStop::Target)) ||
+                    CheckPair({Target, Lines, true, true}, EDrawStop::When, EDrawStop::Target, Beacon, false, EDrawStop::Beacon)) ||
+                !TestTrue(TEXT("Forward Position leaves Target pending until the new Behind Enemy Lines is kept"),
+                    CheckPair({Target, Forward, true, true}, EDrawStop::When, EDrawStop::When, Lines, false, EDrawStop::Target)) ||
                 !TestTrue(TEXT("Behind Enemy Lines leaves Beacon pending before all six new Guard requests"),
-                    PlayPair(BeaconLines, EDrawStop::Beacon, Burden, false, EDrawStop::Guard)) ||
+                    CheckPair({Beacon, Lines, true, true}, EDrawStop::When, EDrawStop::Beacon, Burden, false, EDrawStop::Guard)) ||
                 !TestTrue(TEXT("Forward Position leaves Beacon pending after a private Keep on A Grievous Blow"),
                     CheckPair({Beacon, Forward, true, true}, EDrawStop::When, EDrawStop::Discard, Grievous, false, EDrawStop::Beacon)) ||
                 !TestTrue(TEXT("Behind Enemy Lines leaves all six Guards pending until B chooses the new Target"),
                     CheckPair({Lines, Burden, false, true}, EDrawStop::When, EDrawStop::Target, Target, false, EDrawStop::Guard)) ||
                 !TestTrue(TEXT("Forward Position leaves all six Guards pending beside Centre Ground"),
-                    PlayPair(BurdenForward, EDrawStop::Guard, Centre)) ||
-                !TestTrue(TEXT("Shuffle Lines then Forward Position beside Target, B chooses before A selects the new Beacon"),
-                    SecondOffer(TargetLines, Forward, Beacon, EDrawStop::Target, EDrawStop::Beacon)) ||
-                !TestTrue(TEXT("Shuffle Lines then Forward Position beside Beacon, A selects the carrier before all six Guards"),
-                    SecondOffer(BeaconLines, Forward, Burden, EDrawStop::Beacon, EDrawStop::Guard)) ||
-                !TestTrue(TEXT("B misses Lines beside Burden of Trust, A recovers the second Shuffle and keeps returned Forward Position before Guard"),
-                    SecondOffer(BurdenForward, Lines, Forward, EDrawStop::When, EDrawStop::Guard, true, true))) { return false; }
+                    CheckPair({Burden, Forward, true, true}, EDrawStop::When, EDrawStop::Guard, Centre))) { return false; }
             // Share each passive opening across independent action sequences.
             const auto Passive = [&](FHand496 Pair) { return PairViews(Pair, EDrawStop::When, true); };
             const auto LinesPrisoners = Passive(After.Hand());
@@ -5508,10 +5491,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     PlayPair(ForwardForce, EDrawStop::Guard, Burden)) ||
                 !TestTrue(TEXT("A lone Plunder automatically resolves after Shuffle"),
                     PlayPair(ForwardSecure, EDrawStop::Orders, {Plunder.Id, Plunder.Title, true}))) { return false; }
+            const auto SecondOffer = [&](const FPairViews& Views, FCard496 SwappedMission, FCard496 Last = {},
+                EDrawStop Then = EDrawStop::Orders, bool bRecover = false, bool bMissFirst = false)
+            {
+                return PlayPair(Views, EDrawStop::When, SwappedMission, bRecover, Then, false, Last, false, {}, bMissFirst, true);
+            };
             if (!TestTrue(TEXT("Beside No Prisoners, recover the second Shuffle, keep returned Lines and decline both offers"),
-                    SecondOffer(LinesPrisoners, Forward, Lines, EDrawStop::When, EDrawStop::Orders, true)) ||
+                    SecondOffer(LinesPrisoners, Forward, Lines, EDrawStop::When, true)) ||
                 !TestTrue(TEXT("Beside Outflank, B misses Lines before Forward Position returns for Keep only"),
-                    SecondOffer(ForwardOutflank, Lines, Forward, EDrawStop::When, EDrawStop::Orders, false, true)) ||
+                    SecondOffer(ForwardOutflank, Lines, Forward, EDrawStop::When, false, true)) ||
                 !TestTrue(TEXT("Keep new Lines beside Centre Ground with both options available"),
                     SecondOffer(CentreForward, Lines)) ||
                 !TestTrue(TEXT("Keep new Forward Position beside Assassination with both options available"),

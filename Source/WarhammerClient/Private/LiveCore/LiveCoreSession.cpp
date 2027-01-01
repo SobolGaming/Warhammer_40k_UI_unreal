@@ -18168,12 +18168,9 @@ static bool BothCanShuffle496(const TMap<FString, FString>& Sources)
         (Sources.Contains(TEXT("behind-enemy-lines")) && Sources.Contains(TEXT("forward-position")));
 }
 
-// These companions have no When Drawn choice of their own. Target,
-// Beacon and Guard wait for When Drawn to finish, even after a second swap.
-static bool CompanionWithoutWhenDrawn496(const FString& Id)
+static bool PassiveCompanion496(const FString& Id)
 {
-    return Exact(Id, TEXT("a-tempting-target")) || Exact(Id, TEXT("assassination")) ||
-        Exact(Id, TEXT("beacon")) || Exact(Id, TEXT("burden-of-trust")) || Exact(Id, TEXT("centre-ground")) ||
+    return Exact(Id, TEXT("assassination")) || Exact(Id, TEXT("centre-ground")) ||
         Exact(Id, TEXT("display-of-might")) || Exact(Id, TEXT("engage-on-all-fronts")) ||
         Exact(Id, TEXT("no-prisoners")) || Exact(Id, TEXT("outflank")) ||
         Exact(Id, TEXT("overwhelming-force")) || Exact(Id, TEXT("secure-no-mans-land"));
@@ -18216,9 +18213,10 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
             const bool bSecond = !bOriginalPair && (bHidden ||
                 (Setup.FirstShuffledCard.IsEmpty() && RoundOne(Setup.ShuffledCard) &&
                     !Exact(Setup.ShuffledCard, Cards[Index]) && Exact(Other, Setup.ShuffleCompanion)));
-            if (((bOriginalPair || bSecond) && CompanionWithoutWhenDrawn496(Other)) ||
+            if ((PassiveCompanion496(Other) && (bOriginalPair || bSecond)) ||
                 (bOriginalPair && (bBeforeStronghold || bDiscardPair || Exact(Other, TEXT("cleanse")) ||
-                    Exact(Other, TEXT("plunder")))))
+                    Exact(Other, TEXT("plunder")) || Exact(Other, TEXT("a-tempting-target")) ||
+                    Exact(Other, TEXT("beacon")) || Exact(Other, TEXT("burden-of-trust")))))
             {
                 Setup.ShuffleCard = Cards[Index];
                 Setup.ShuffleCompanion = Other;
