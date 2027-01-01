@@ -184,20 +184,26 @@ struct FLiveCoreSetup496
     TArray<FString> PublicHand;
     // Core IDs are case-sensitive, including when a new mission has no
     // local title. Keep exact equality on every receipt and viewer join.
-    struct FMissionKey : TDefaultMapHashableKeyFuncs<FString, FString, false>
+    template <typename TRecord>
+    struct TExactKey : TDefaultMapHashableKeyFuncs<FString, TRecord, false>
     {
         static bool Matches(const FString& A, const FString& B)
         {
             return A.Equals(B, ESearchCase::CaseSensitive);
         }
     };
+    using FMissionKey = TExactKey<FString>;
     using FCardMap = TMap<FString, FString, FDefaultSetAllocator, FMissionKey>;
     FCardMap DrawSources;
     TArray<FString> DiscardedHand;
     int64 OfferedCost = 0;
     int32 CommandA = INDEX_NONE, CommandB = INDEX_NONE;
     // Keep each public spend and use bound to its projected record, across reads.
-    FCardMap Transactions, PublicUses, OrdersByRequest, WindowsByRequest, DeclinedOrders;
+    FCardMap Transactions, PublicUses, DeclinedOrders;
+    // The public use is common across players. Only the issuing viewer
+    // can compare its event aliases over successive reads.
+    struct FOrdersUse { FString UseId, Mission, Window, Result; };
+    TMap<FString, FOrdersUse, FDefaultSetAllocator, TExactKey<FOrdersUse>> OrdersByRequest;
     int32 DrawCount = 0;
     TMap<FString, int32> ReplacementSpends;
     FString WindowId, SubmittedRequest;
@@ -19561,8 +19567,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         const FString PublicDigest = OfferDigest(Public);
         if (PublicDigest.IsEmpty()) { return false; }
         Setup.PublicUses.Add(Id, PublicDigest);
-        Setup.OrdersByRequest.Add(Request, Card);
-        Setup.WindowsByRequest.Add(Request, Window);
+        Setup.OrdersByRequest.Add(Request, FLiveCoreSetup496::FOrdersUse{Id, Card, Window, Result});
         Setup.PaymentHistory.Add(FString::Printf(TEXT("New Orders: %s, %lld CP spent"), *TacticalTitle496(Card), Cost));
     }
     // 49.6 replacement debits carry the procedure's source prefix.
@@ -22379,7 +22384,8 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     if (!Current->ReplacementSpends.IsEmpty() && Current->DiscardedSources.IsEmpty()) { return false; }
     for (const auto& Use : Current->OrdersByRequest)
     {
-        if (!Current->DiscardedSources.Contains(Use.Value)) { return false; }
+        if (!Current->DiscardedSources.Contains(Use.Value.Mission) ||
+            Current->DeclinedOrders.Contains(Use.Key) || Current->DeclinedOrders.FindKey(Use.Value.Window)) { return false; }
     }
     // The common reader checks uniqueness and validates every ID, label and
     // payload against the interaction. Require the complete 49.6 inventory.
@@ -22443,16 +22449,6 @@ static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSet
         DistinctRequest(Next, Earlier);
 }
 
-// B may have completed setup in another client, leaving an old local
-// checkpoint. A's verified Movement receipt or view proves the intervening
-// progress. It never substitutes for B's own board, hand or request checks.
-static bool VerifiedMovementA(const TMap<FString, TSharedPtr<const FLiveCoreSetup496>>& Views)
-{
-    const auto* A = Views.Find(TEXT("player-a"));
-    return A && A->IsValid() && (*A)->AfterDeployment == EAfterDeployment496::Movement &&
-        (*A)->bTacticalDraw && (*A)->HasCards();
-}
-
 // A later authenticated status may span multiple issued commands. Only a
 // matching command journal can resolve a pending answer. The full read still
 // checks the board, balances, hand, confirmed decisions and any paid target.
@@ -22470,24 +22466,12 @@ static bool AdvancesCard(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
         Exact(Next.DrawDecision, Opening495::HiddenType) && !Earlier.Request.IsEmpty());
 }
 
-static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
-    bool bVerifiedMovementA = false)
+static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    if (AdvancesCard(Next, Earlier)) { return true; }
-    // Before Tactical A's draw we cannot use a bare Movement status as
-    // proof of progress. Only Fixed A enters Movement straight from setup.
-    if (Earlier.AfterDeployment < EAfterDeployment496::Battle)
-    {
-        return Next.AfterDeployment != EAfterDeployment496::Movement || !Exact(Earlier.ChoiceA, TEXT("tactical")) ||
-            (bVerifiedMovementA && Exact(Earlier.Viewer, TEXT("player-b")));
-    }
-    if (Earlier.AfterDeployment == EAfterDeployment496::Battle)
-    {
-        // An interrupted draw read cannot be confirmed by a bare Movement
-        // header. Only a verified waiting B may miss the whole Command phase.
-        return Next.AfterDeployment != EAfterDeployment496::Movement ||
-            (Exact(Earlier.Viewer, TEXT("player-b")) && (bVerifiedMovementA || Exact(Earlier.ChoiceA, TEXT("tactical"))));
-    }
+    // A newer header can skip Command entirely. Movement does not tell
+    // us which missions were chosen. Require the full paired projection
+    // to match the revealed choices, hand, ledgers and board in Follows.
+    if (Earlier.AfterDeployment <= EAfterDeployment496::Battle || AdvancesCard(Next, Earlier)) { return true; }
     if (Earlier.AfterDeployment == EAfterDeployment496::AfterDraw && !Exact(Next.Viewer, Earlier.Viewer))
     {
         // Viewer revisions cannot be compared. Match each player's own
@@ -22517,8 +22501,11 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     }
     const bool bOrders = Exact(Receipt.SubmittedOption, FString(Orders::Prefix) + Id);
     const bool bReplace = Exact(Receipt.SubmittedOption, FString(MissionReplacement::Prefix) + Id);
-    if (bOrders && (!Exact(Next.OrdersByRequest.FindRef(Receipt.SubmittedRequest), Id) ||
-        !Exact(Next.WindowsByRequest.FindRef(Receipt.SubmittedRequest), Receipt.WindowId))) { return false; }
+    if (bOrders)
+    {
+        const auto* Use = Next.OrdersByRequest.Find(Receipt.SubmittedRequest);
+        if (!Use || !Exact(Use->Mission, Id) || !Exact(Use->Window, Receipt.WindowId)) { return false; }
+    }
     if (bReplace && Receipt.OfferedCost > 0)
     {
         bool bFound = false;
@@ -22577,21 +22564,19 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     {
         // An external answer has no local receipt. Where the use names
         // a witnessed offer, its window and selected row must still match.
-        if (const auto* Target = Next.OrdersByRequest.Find(Earlier.Request))
+        if (const auto* Used = Next.OrdersByRequest.Find(Earlier.Request))
         {
             if (!Exact(Earlier.DrawDecision, Opening495::NewOrders) ||
-                (!Earlier.Digest.IsEmpty() && (!Earlier.Offers(FString(Orders::Prefix) + *Target) ||
-                    !Exact(Next.WindowsByRequest.FindRef(Earlier.Request), Earlier.WindowId)))) { return false; }
-        }
-        for (const auto& Declined : Earlier.DeclinedOrders)
-        {
-            if (Next.OrdersByRequest.Contains(Declined.Key) ||
-                Next.WindowsByRequest.FindKey(Declined.Value)) { return false; }
+                (!Earlier.Digest.IsEmpty() && (!Earlier.Offers(FString(Orders::Prefix) + Used->Mission) ||
+                    !Exact(Used->Window, Earlier.WindowId)))) { return false; }
         }
         for (const auto& Use : Earlier.OrdersByRequest)
         {
-            if (!Exact(Next.OrdersByRequest.FindRef(Use.Key), Use.Value) ||
-                !Exact(Next.WindowsByRequest.FindRef(Use.Key), Earlier.WindowsByRequest.FindRef(Use.Key))) { return false; }
+            // The public digest already binds the target and transaction.
+            // A result reference belongs to a particular use on this viewer.
+            const auto* Current = Next.OrdersByRequest.Find(Use.Key);
+            if (!Current || !Exact(Current->UseId, Use.Value.UseId) || !Exact(Current->Window, Use.Value.Window) ||
+                !Exact(Current->Result, Use.Value.Result)) { return false; }
         }
     }
     if (!Earlier.HasCards()) { return true; }
@@ -22691,8 +22676,7 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     return true;
 }
 
-static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier,
-    bool bVerifiedMovementA = false)
+static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
@@ -22720,7 +22704,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         Next.AfterDeployment < Earlier.AfterDeployment ||
         (Earlier.AfterDeployment >= EAfterDeployment496::Battle && Earlier.AfterDeployment < EAfterDeployment496::Movement &&
             Next.ConflictsWithMissions(TEXT("tactical"))) ||
-        !FollowsDrawDecision(Next, Earlier, bVerifiedMovementA) || !SameHand(Next, Earlier) ||
+        !FollowsDrawDecision(Next, Earlier) || !SameHand(Next, Earlier) ||
         (!Earlier.FinalGeometryHash.IsEmpty() && !Exact(Next.FinalGeometryHash, Earlier.FinalGeometryHash)) ||
         (!Earlier.BattlefieldId.IsEmpty() && !Exact(Next.BattlefieldId, Earlier.BattlefieldId)) ||
         (!Earlier.DeploymentBoard.IsEmpty() && !Exact(Next.DeploymentBoard, Earlier.DeploymentBoard))) { return false; }
@@ -25471,8 +25455,7 @@ bool FLiveCoreSession::FollowsInterruptedSetup(const FLiveCoreSetup496& Next) co
     // battle mode across viewers, but compares revisions only within a viewer.
     for (const auto& Earlier : InterruptedSetup)
     {
-        if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value,
-                LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews))) { return false; }
+        if (!LiveCoreProtocol::Setup496::Follows(Next, *Earlier.Value)) { return false; }
     }
     return true;
 }
@@ -25895,9 +25878,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         {
             if (Metadata.Setup496->AfterDeployment < Known.Value->AfterDeployment ||
                 Metadata.Setup496->ConflictsWithMissions(Known.Value->ChoiceA) ||
-                !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value,
-                    Metadata.Setup496->AfterDeployment == EAfterDeployment496::Movement &&
-                    LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)))
+                !LiveCoreProtocol::Setup496::FollowsDrawDecision(*Metadata.Setup496, *Known.Value))
             { Fail(TEXT("Setup metadata conflicts with the verified turn or missions.")); return; }
         }
         if (RetiredSetupCheckpoint(*Metadata.Setup496, true))
@@ -30251,7 +30232,6 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 if (Exact(SelectedId, LiveCoreProtocol::Orders::Decline))
                 { Accepted->DeclinedOrders.Add(Prior->Request, Prior->WindowId); }
                 Accepted->OrdersByRequest = Prior->OrdersByRequest;
-                Accepted->WindowsByRequest = Prior->WindowsByRequest;
                 if (Prior->CanWhenDrawn()) { Accepted->SubmittedMission = Prior->PendingMission; }
                 else if (Prior->CanChoosePayment())
                 {
@@ -30398,8 +30378,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             *Fresh, *PendingSetup, SetupViews.FindRef(ExpectedViewerPlayerId)));
         for (const auto& Prior : SetupViews)
         {
-            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value,
-                Fresh->AfterDeployment == EAfterDeployment496::Movement && LiveCoreProtocol::Setup496::VerifiedMovementA(SetupViews)) ||
+            if (!bVerified || !LiveCoreProtocol::Setup496::Follows(*Fresh, *Prior.Value) ||
                 (PendingSetup && !Exact(Prior.Key, ExpectedViewerPlayerId) &&
                     !LiveCoreProtocol::Setup496::DistinctCheckpoint(*PendingSetup, *Prior.Value)))
             { bVerified = false; break; }

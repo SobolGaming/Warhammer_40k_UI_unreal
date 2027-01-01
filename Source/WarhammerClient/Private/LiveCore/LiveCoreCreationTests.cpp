@@ -2355,7 +2355,8 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
         TEXT("candidate_option_ids"), {Rows[0]->AsObject()->TryGetField(TEXT("option_id")), Rows[1]->AsObject()->TryGetField(TEXT("option_id"))});
     const auto Use = Changed->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
     Use->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('8')));
-    const auto Observe = [&](const TCHAR* Why, const FString& Before, const FString& After, bool bOffered, bool bValid)
+    const auto Observe = [&](const TCHAR* Why, const FSetupSnapshot& Seen, const FString& Before,
+        const FString& After, bool bOffered, bool bValid)
     {
         TArray<FOpenRequestAttempt> Reads;
         auto Reader = MakeShared<FLiveCoreSession>(Launch);
@@ -2363,8 +2364,8 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
         Reader->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
         const auto& State = Reader->GetState();
         if (!Test.TestTrue(FString(Why) + TEXT(" / initial offer"),
-            Access::Respond(Reader.Get(), 200, Delivery(Control, Start)) && Access::Respond(Reader.Get(), 200, Before) &&
-            State.Error.IsEmpty() && State.OpeningButtonOffer() &&
+            Access::Respond(Reader.Get(), 200, Delivery(Control, Seen)) && Access::Respond(Reader.Get(), 200, Before) &&
+            State.Error.IsEmpty() && (Seen.Drawn() ? !!State.OpeningButtonOffer() : State.TacticalDraw.IsSet()) &&
             State.HasAvailableOption(TEXT("use-stratagem:new-orders:target:beacon")) == bOffered)) { return false; }
         Reader->Refresh();
         return Test.TestTrue(Why, Access::Respond(Reader.Get(), 200, Delivery(Control, End)) &&
@@ -2373,50 +2374,69 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
                 !State.Error.IsEmpty() && State.OpeningTacticalSummary().IsEmpty()) &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }));
     };
-    return Observe(TEXT("External New Orders / matching use"), Initial, Confirmed, true, true) &&
-        Observe(TEXT("External New Orders / different window"), Initial, DrawJson(Changed), true, false) &&
-        Observe(TEXT("External New Orders / unissued target"), DrawJson(Restricted), Confirmed, false, false);
+    auto Draw = Start;
+    Draw.Next = EAfterPlacement496::Battle;
+    Draw.Carrier = nullptr;
+    return Observe(TEXT("External draw and payment / A refreshes at Movement"), Draw, Setup(Control, Draw), Confirmed, false, true) &&
+        Observe(TEXT("External New Orders / matching use"), Start, Initial, Confirmed, true, true) &&
+        Observe(TEXT("External New Orders / different window"), Start, Initial, DrawJson(Changed), true, false) &&
+        Observe(TEXT("External New Orders / unissued target"), Start, DrawJson(Restricted), Confirmed, false, false);
 }
 
-// Another client answers A's private Shuffle and spends CP before B's
-// first local read. Only the earlier resolved companion must still appear.
-static bool CheckShuffleHandoff(FAutomationTestBase& Test, const FControl& Control,
+// B can miss private steps before the first local read. The header does
+// not name the mission mode. Bind the full revealed mode and retained rows.
+static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Control,
     const FSetupSnapshot& Start, const FSetupSnapshot& Movement, const FString& Visible, FHandView496 CardsView)
 {
+    enum class ERead { BeforeDraw, ChangedMode, BeforeShuffle, MissingResolved };
     const auto Header = Delivery(Control, Movement);
-    for (const bool bMissing : {false, true})
+    for (const auto Scenario : {ERead::BeforeDraw, ERead::ChangedMode, ERead::BeforeShuffle, ERead::MissingResolved})
     {
+        const bool bDraw = Scenario == ERead::BeforeDraw || Scenario == ERead::ChangedMode;
         auto Offer = Start;
-        Offer.Follow = EDrawStop::When;
-        Offer.Pair.Second = {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")};
-        Offer.Pair.bSecondPending = true;
-        if (bMissing)
+        if (bDraw)
         {
-            Offer.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), true};
+            Offer.Next = EAfterPlacement496::Battle;
             Offer.Carrier = nullptr;
         }
-        const FString Case = FString(TEXT("External Shuffle / ")) + Offer.Pair.First.Title;
+        else
+        {
+            Offer.Follow = EDrawStop::When;
+            Offer.Pair.Second = {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")};
+            Offer.Pair.bSecondPending = true;
+            if (Scenario == ERead::MissingResolved)
+            {
+                Offer.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), true};
+                Offer.Carrier = nullptr;
+            }
+        }
+        const FString Case = bDraw ? TEXT("External draw") : TEXT("External shuffle");
         TArray<FOpenRequestAttempt> Reads;
         auto Reader = MakeShared<FLiveCoreSession>(Launch);
         Access::HoldRequests(Reader.Get(), Reads);
         Reader->OpenExistingSession(Endpoint, Control.Id, Offer.Viewer());
         const auto& State = Reader->GetState();
         if (!Test.TestTrue(Case + TEXT(" / A sees the issued option"),
-            Access::Respond(Reader.Get(), 200, Delivery(Control, Offer)) && Access::Respond(Reader.Get(), 200, CardsView(Offer)) &&
-            State.Error.IsEmpty() && State.OpeningButtonOffer() && State.HasAvailableOption(TEXT("shuffle:behind-enemy-lines")) &&
+            Access::Respond(Reader.Get(), 200, Delivery(Control, Offer)) &&
+            Access::Respond(Reader.Get(), 200, bDraw ? Setup(Control, Offer) : CardsView(Offer)) &&
+            State.Error.IsEmpty() && (bDraw ? State.TacticalDraw.IsSet() : State.HasAvailableOption(TEXT("shuffle:behind-enemy-lines"))) &&
             Reader->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
         Reader->ContinuePlayerHandoff();
+        const bool bChanged = Scenario == ERead::ChangedMode;
+        auto Fixed = Movement.FixedA();
+        Fixed.Next = EAfterPlacement496::Battle;
         if (!Test.TestTrue(Case + TEXT(" / B reads Movement without a local command"),
-            Access::Respond(Reader.Get(), 200, Header) && Access::Respond(Reader.Get(), 200, Visible) &&
+            Access::Respond(Reader.Get(), 200, bChanged ? Delivery(Control, Fixed) : Header) && State.bBusy &&
+            Access::Respond(Reader.Get(), 200, bChanged ? Setup(Control, Fixed) : Visible) &&
             !State.bLastCommandHasOutcome && NoActions(State) &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
         const auto Summary = State.OpeningTacticalSummary();
-        if (bMissing)
+        if (bChanged || Scenario == ERead::MissingResolved)
         {
-            if (!Test.TestTrue(Case + TEXT(" / missing resolved companion keeps B behind the curtain"),
+            if (!Test.TestTrue(Case + TEXT(" / conflicting mode or missing companion keeps B behind the curtain"),
                 !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Summary.IsEmpty())) { return false; }
         }
-        else if (!Test.TestTrue(Case + TEXT(" / only the resolved companion survives in history"),
+        else if (!Test.TestTrue(Case + TEXT(" / B sees the public hand and payment only"),
             State.Error.IsEmpty() && Access::UsesPlayerBCredential(Reader.Get()) && State.PublicPoints && !State.PublicPoints->CommandA &&
             State.TacticalCards.Contains(TEXT("Cleanse")) && Summary.Contains(TEXT("Discarded: Beacon")) &&
             !Summary.Contains(TEXT("Behind Enemy Lines")) && !Summary.Contains(TEXT("Scouts")))) { return false; }
@@ -2461,13 +2481,22 @@ static bool CheckResolvedDiscard(FAutomationTestBase& Test, const FControl& Cont
         const auto Valid = DrawJson(Result);
         const auto Discarded = Result->GetObjectField(TEXT("projection"))->
             GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
-        Discarded->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
         if (View == &End)
         {
+            const auto Use = Result->GetObjectField(TEXT("projection"))->
+                GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+            const auto OriginalResult = Use->GetStringField(TEXT("result_id"));
+            Use->SetStringField(TEXT("result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('8')));
+            Client->Refresh();
+            if (!Test.TestTrue(Label + TEXT(" / a later read cannot move the use to another result"),
+                Access::Respond(Client.Get(), 200, Header) && Access::Respond(Client.Get(), 200, DrawJson(Result)) &&
+                !State.Error.IsEmpty() && NoActions(State) && Client->CanRefresh())) { return false; }
+            Use->SetStringField(TEXT("result_id"), OriginalResult);
             Client->Refresh();
             if (!Test.TestTrue(Label + TEXT(" / read the next checkpoint"),
                 Access::Respond(Client.Get(), 200, Header) && State.bBusy)) { return false; }
         }
+        Discarded->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
         if (!Test.TestTrue(Label + TEXT(" / missing resolved mark"),
             Access::Respond(Client.Get(), 200, DrawJson(Result)) && !State.Error.IsEmpty() &&
             NoActions(State) && Client->CanRefresh())) { return false; }
@@ -2633,7 +2662,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     if (!bReplace)
     {
         if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed) ||
-            !CheckShuffleHandoff(Test, Control, Start, Other, Visible, CardsView) ||
+            !CheckPaymentHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
         // offer. A spent CP in a separate client before B refreshed.
@@ -2732,7 +2761,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         PreDraw.Carrier = nullptr;
         TSharedPtr<FJsonObject> Orphan;
         const auto OriginalDraw = Setup(Control, PreDraw);
-        if (!Opens(PreDraw, OriginalDraw, true) || !Wire::ParseObject(OriginalDraw, Orphan, Error)) { return false; }
+        if (!Wire::ParseObject(OriginalDraw, Orphan, Error)) { return false; }
         for (const TCHAR* Key : {TEXT("public_command_point_ledgers"), TEXT("public_stratagem_use_records")})
         { Orphan->GetObjectField(TEXT("projection"))->SetField(Key, Projection->TryGetField(Key)); }
         if (!Test.TestTrue(Case + TEXT("fresh draw offer rejects a balanced use without its discarded target"),
@@ -3584,7 +3613,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     if (!Block(TEXT("No replay after a later-revision return to redeployment"), Regression) ||
                         !Block(TEXT("No replay after reusing this player's retired request"),
                             Confirmed.Replace(Next.Alias(), Before.bB ? PlaceRequest : FormationsRequest)) ||
-                        !Block(TEXT("No replay when battle metadata contradicts A's mode"), Delivery(Control, WrongMode)))
+                        (Before.bFixedA && !Block(TEXT("No replay when a Tactical draw contradicts Fixed A"), Delivery(Control, WrongMode))))
                     { return false; }
                 }
                 return TestTrue(Label + TEXT(" replay the same finite selection after verifying the original player"),
@@ -6998,8 +7027,6 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         auto BattleB = ReadyB;
         BattleB.Next = Pass::Battle;
         BattleB.Revision += 11;
-        auto WrongMode = BattleB;
-        WrongMode.bFixedA = !BattleB.bFixedA;
         const auto Lost = [&](const FSetupSnapshot& View)
         {
             Client->OpenExistingSession(Endpoint, Control.Id, View.Viewer());
@@ -7014,8 +7041,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             return Access::Respond(Client.Get(), 200, Body) && !State.bBusy && !State.Error.IsEmpty() &&
                 !State.bHasSession && Access::CredentialsCleared(Client.Get()) && NoActions(State);
         };
-        if (!TestTrue(TEXT("B cannot regress the public turn, change A's mode or borrow A's alias"),
-            BlockHeader(ReadyB, Delivery(Control, ReadyB)) && BlockHeader(WrongMode, Delivery(Control, WrongMode)) &&
+        if (!TestTrue(TEXT("B cannot regress the public turn or borrow A's alias"),
+            BlockHeader(ReadyB, Delivery(Control, ReadyB)) &&
             BlockHeader(BattleB, Delivery(Control, BattleB).Replace(BattleB.Alias(), BattleA.Alias()))) ||
             !TestTrue(TEXT("Neither player's observed request can change after both projections fail"),
                 Lost(BattleB) && BlockHeader(BattleA, Latest.Replace(BattleA.Alias(), BattleRequest)) &&
