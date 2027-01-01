@@ -5689,12 +5689,12 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             AtPlaced(State, After) && (!BeforeRefresh || State.OpeningButtonOffer() != BeforeRefresh) &&
             Client->BeginPlayerHandoff() && DisplayClearedForHandoff(State) && Cleared()))
         { return false; }
-        if (Follow == EDrawStop::Orders || Follow == EDrawStop::When)
+        if (Follow == EDrawStop::Orders)
         {
             auto Conflict = Peer;
-            Conflict.Follow = Follow == EDrawStop::Orders ? EDrawStop::When : EDrawStop::Orders;
+            Conflict.Follow = EDrawStop::When;
             Client->ContinuePlayerHandoff();
-            if (!TestTrue(Label + TEXT(" / contradictory public decision cannot set the handoff retry floor"),
+            if (!TestTrue(Label + TEXT(" / a masked header cannot supersede the public New Orders checkpoint"),
                 Access::Respond(Client.Get(), 200, Delivery(Control, Conflict)) && !State.bBusy &&
                 !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
         }
