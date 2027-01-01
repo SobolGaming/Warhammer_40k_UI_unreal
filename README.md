@@ -1,5 +1,7 @@
 # Warhammer 40k Unreal client
 
+Develop on [the newest Core contract](docs/plans/unreal-migration-plan.md#frontier-first). Select `-CoreVersion 49.6.0` explicitly on Windows or `--core-version 49.6.0` in Python. Older profiles serve compatibility and diagnosis. The current launcher default is temporary.
+
 Use [49.6.0 for setup through the first Movement prompt](docs/development/p2-replace-496.md) or 49.5.0 for longer gameplay. Omit the version for the 49.4.0 default and delayed setup observer. See [active Core profiles](docs/development/core-startup.md). Keep sessions on their original Core. Instructions for 49.3.0 or older require the historical client and launchers.
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.

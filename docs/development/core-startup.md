@@ -2,7 +2,25 @@
 
 Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.4.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/743670faed17002c2dfbb846c682e4aa34f8c23e/docs/ADAPTER_DECISION_CONTRACT.md) at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p10-core496-client.md) gives the complete build, copy and test commands for 49.4.0 through 49.6.0. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` unchanged and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
 
-For [Core 49.6.0](p10-core496-runtime.md), use the [matching player preview and package tests](p10-core496-client.md). In PowerShell 7, select `-CoreVersion 49.6.0` for Managed or Attach. In Python, use `--core-version 49.6.0` with a matching installation and running service. The preview covers the standard opening through both secondary mission choices. It stops before any reserve declaration. Keep each existing game on its exact runtime. Delayed observers remain limited to setup on 49.4.0.
+For [Core 49.6.0](p10-core496-runtime.md), use the [matching player preview and package tests](p10-core496-client.md). In PowerShell 7, select `-CoreVersion 49.6.0` for Managed or Attach. In Python, use `--core-version 49.6.0` with a matching installation and running service. Use the [current preview limits](../plans/unreal-migration-plan.md#first-playable-windows-game). Choose 49.6.0 explicitly for all forward development. The older versions are legacy and the no-argument default is transitional. Keep each existing game on its exact runtime. Delayed observers remain limited to setup on 49.4.0.
+
+## Compare Core contracts
+
+Use Python 3.12 or newer and a local Git repository containing both exact Core commits. The [comparison script](../../scripts/compare_core_contracts.py) reads Git objects directly. It does not fetch, switch branches, install packages or execute Core. A missing object or inconsistent inventory fails the comparison. These commands reproduce the 49.5.0 to 49.6.0 review from the Unreal root. Point `$core` at a clone containing both pins if using another location.
+
+```powershell
+$core = '.local/development/reference-275cd2f'
+$before = '5429e04139c7378ed6e5e95ee0ec537a90f53a95'
+$after = '275cd2ffc4c140373a54a3c5062a9801fdf471a0'
+python -I -B scripts/compare_core_contracts.py --core-root $core --before $before --after $after
+if ($LASTEXITCODE) { throw 'Check exact local commits and contract bundle' }
+python -I -B tests/migration/test_compare_core_contracts.py
+if ($LASTEXITCODE) { throw 'Contract comparison checks failed' }
+```
+
+Record both build IDs from their verified runtime manifests. Review the JSON report for paths, methods, proposal definitions, decision metadata, example bindings, schemas and changed contract documents. Inspect referenced schemas and semantic changes even if all inline operations are unchanged. For these two commits the version is the only OpenAPI change. All 16 operations remain. One proposal schema changes, adding the `fight_model_sacrifice` proposal for `submit_fight_model_sacrifice`. Inspect the changed Fixed mission IDs and Tactical privacy behavior separately.
+
+Next run [the adoption checks](../plans/unreal-migration-plan.md#adopt-a-core-release) with the installed exact successor. Pass its version explicitly and use new sessions through Managed and Attach. Preserve original errors. Distinguish a hard-coded client stop from a genuine changed API. This report is an inventory and cannot certify runtime behavior.
 
 ## Choose a route
 
