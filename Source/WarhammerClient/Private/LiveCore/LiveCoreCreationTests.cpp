@@ -1312,7 +1312,7 @@ struct FSetupSnapshot
     const TCHAR* Carrier = nullptr;
     // Synthetic offers are independent of deployment, earlier assignments and
     // board order. The authenticated request alone supplies the candidate set.
-    const TCHAR* Targets[3] = {TemptingObjectives[3], TemptingObjectives[1], TemptingObjectives[0]};
+    const TCHAR* Targets[5] = {TemptingObjectives[3], TemptingObjectives[1], TemptingObjectives[0]};
     const TCHAR* Carriers[2] = {MoveVehicle, MoveScouts};
     FGuardOffer GuardOffer = {4, {MoveScouts}, true};
     int32 GuardsDone = 0;
@@ -2027,6 +2027,11 @@ static bool CheckSelectionRows(FAutomationTestBase& Test, const FSetupSnapshot& 
     {
         Single.Targets[0] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01");
         Single.Targets[1] = Single.Targets[2] = nullptr;
+        auto Expanded = Actor;
+        Expanded.Targets[3] = TemptingObjectives[2];
+        Expanded.Targets[4] = Single.Targets[0];
+        if (!Test.TestTrue(Case + TEXT("display every issued objective including the fifth row"),
+            Opens(Expanded, CardsView(Expanded), true))) { return false; }
         // Update the full request, including labels, legal IDs and payloads.
         // Only an objective actually referenced by the board is displayable.
         auto Invalid = Single;
