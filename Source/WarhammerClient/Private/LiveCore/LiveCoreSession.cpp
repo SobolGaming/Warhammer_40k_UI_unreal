@@ -18168,8 +18168,10 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     if (Cards.Num() != 2) { return false; }
     Cards.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
     const bool bOriginalPair = SharedSource(Hand.Sources);
-    // The companion can require Target, Beacon or Guard after When Drawn.
-    // It cannot itself need When Drawn, even with a new partner (Cleanse/Plunder).
+    const auto CanDiscard = [](const FString& Id)
+    { return Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("bring-it-down")); };
+    // B cannot see the first Keep. Bind the possible replacement on the
+    // original hidden hand. A must have kept the earlier card already.
     if (bOriginalPair && (bHidden || Exact(Kind, WhenDrawn)))
     {
         const int32 Index = Cards.IndexOfByPredicate([](const FString& Id)
@@ -18177,7 +18179,8 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
         if (Index != INDEX_NONE)
         {
             const auto& Other = Cards[1 - Index];
-            if (Exact(Other, TEXT("assassination")) || Exact(Other, TEXT("centre-ground")) ||
+            const bool bEarlierDiscard = Index == 1 && CanDiscard(Other) && (bHidden || Hand.Resolved.Contains(Other));
+            if (bEarlierDiscard || Exact(Other, TEXT("assassination")) || Exact(Other, TEXT("centre-ground")) ||
                 Exact(Other, TEXT("display-of-might")) || Exact(Other, TEXT("engage-on-all-fronts")) ||
                 Exact(Other, TEXT("no-prisoners")) || Exact(Other, TEXT("outflank")) ||
                 Exact(Other, TEXT("overwhelming-force")) || Exact(Other, TEXT("secure-no-mans-land")) ||
@@ -18190,11 +18193,8 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     }
     // Core visits mission IDs in order. Only these optional decisions
     // can pause before the mandatory round-one replacement.
-    const auto BeforeRedraw = [](const FString& Id)
-    {
-        return Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("behind-enemy-lines")) ||
-            Exact(Id, TEXT("bring-it-down"));
-    };
+    const auto BeforeRedraw = [&](const FString& Id)
+    { return CanDiscard(Id) || Exact(Id, TEXT("behind-enemy-lines")); };
     if (Hand.Sources.Contains(TEXT("defend-stronghold")))
     {
         if (!bOriginalPair || !BeforeRedraw(Cards[0]) || !Hand.Resolved.IsEmpty() ||
@@ -18236,7 +18236,7 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     if (bBeacon && Exact(Kind, Beacon)) { Setup.AfterBeacon = Last; }
     for (const auto& Id : Cards)
     {
-        const bool bDiscard = Exact(Id, TEXT("a-grievous-blow")) || Exact(Id, TEXT("bring-it-down"));
+        const bool bDiscard = CanDiscard(Id);
         const bool bShuffle = Exact(Id, TEXT("behind-enemy-lines")) || Exact(Id, TEXT("forward-position")) || bPair;
         if (bViewerB)
         {
@@ -22393,9 +22393,10 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         const bool bPlunderReturned = Exact(Earlier.ShuffledCard, TEXT("plunder")) &&
             Next.DrawSources.Contains(Earlier.ShuffledCard);
         if (bPlunderReturned && !Exact(Next.PendingKeep, TEXT("plunder"))) { return false; }
-        // On the paired draw, shuffling Forward Position leaves Behind Enemy Lines
-        // resolved. The replacement can precede that Keep in mission order.
-        const bool bKeptCompanion = bPlunderReturned || Exact(Earlier.ShuffleCompanion, TEXT("behind-enemy-lines"));
+        // Preserve the exact Keep from the accepted receipt, even if the
+        // replacement sorts before it. Cleanse is automatic without Plunder.
+        const bool bKeptCompanion = bPlunderReturned ||
+            (!Exact(Earlier.ShuffleCompanion, TEXT("cleanse")) && Earlier.KeptCards.Contains(Earlier.ShuffleCompanion));
         if (Next.KeptCards.Num() != int32(bKeptCompanion) ||
             (bKeptCompanion && !Next.KeptCards.Contains(Earlier.ShuffleCompanion))) { return false; }
         const auto* Original = Earlier.DrawSources.Find(Earlier.ShuffleCompanion);
