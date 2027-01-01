@@ -1,12 +1,47 @@
 # Unreal client migration and development plan
 
-**Revision 1033, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1034, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## Core authority and current work
+
+**Decision of 2027-01-01.** Core owns eligibility, sequencing, legality, automatic resolution and scoring in every phase. Unreal displays the authenticated viewer’s current offer, collects one intent, submits the issued option or typed proposal through the shared command path, and renders the resulting authoritative view. This section replaces all older instructions to enable individual card combinations or prove Core’s rule tree in Unreal. Earlier checklists record what a particular build demonstrated. Their suggested next combinations are retired. The [ordered milestones](#ordered-milestones) and product coverage requirements remain in force.
+
+### Change of direction on PR 313
+
+- [x] Preserve [the unmerged implementation](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/c3607c57529b6ff6b5af2cb51ed69108402f6b6e) and [its original criteria](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/4144a8876ac26e85cfb31f21224999bddc4aff34). The old candidate passed source reviews, Windows Editor build, 569 Unit and Camera cases, 2,024 histories, offline checks, three 49.6 games, delayed viewer, transport and Slate. The first 49.5 game passed and its host closed cleanly. The revision guard stopped the schedule before the next launch. Package and graphical gates were never completed. Private runs remain under `.local/development/313-c3607c5` and the associated `p2follow496` records. No runtime acceptance carries forward.
+- [x] Audit the [opening card boundary](../../architecture.md#decision-authority) added in PRs 298–312 and the withdrawn #313 change. Replace the per-pair roadmap and acceptance gates. The shipped Windows baseline remains [PR #312](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/312) with its documented restrictions until the following changes pass.
+- [x] Reproduce the card-source collision and [update Core #923](https://github.com/SobolGaming/Warhammer_40k_AI/issues/923#issuecomment-8282892082). Two automatic draws have distinct event IDs and one result alias. Scope the workaround to the affected contract. No evidence so far that additional permissions, hidden history or a new endpoint are needed for finite choices.
+- [x] Independent technical and requirements reviews passed on [the revised guidance](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/commit/7c02971804f803d84bd0b8d9d5e9f57036296f57). Checked links, headings, the launcher path, active versions, sensitive data, whitespace and a documentation-only net diff against `ca72cad9`. No owner, manual or graphical step applies to the guidance itself. This PR consumes no gameplay slot. Slot 40 remains the next scheduled full run.
+
+### Next bounded changes
+
+Each row gets a separate branch, PR, acceptance record and verified user entry point. Split only for a distinct interface, failure risk or usable workflow. Carry the last working profile forward until its replacement passes. Track unsupported descriptors as explicit gaps and keep other supported workflows usable.
+
+1. [ ] **P2-ISSUED** Use one issued finite choice path on 49.6 for When Drawn. Show Keep, Shuffle and Discard whenever issued to this viewer. Remove title whitelists, pair and swap limits, predicted successors and tests of those rules. Bind the exact request, selected ID and command. Read current active and discarded rows and the actual successor. Replace the opening hand permutations with contract tests of offers, results, repeat requests, refresh, uncertain replay and masked handoffs. Keep real 49.4 and 49.5 profiles working.
+2. [ ] **P2-SELECTION** Drive objective and unit selection and repeated Skip from the same validated offer. Use the supplied candidates and authorized board references. Retain and display the selections the viewer may see. Remove local lists of eligible units, counts, prescribed marker order and predicted next actors. Exercise a repeated request and an actor change.
+3. [ ] **P2-OUTCOME** Use the shared response path for paid and free opportunities and replacement choices. Display the Core result, updated resources, cards, phase and next interaction. Exercise rejection and recovery without inferring a spend, redraw or turn change. Replace remaining Tactical history guesses with viewer-authorized evidence.
+4. [ ] **P2-PLAY** Continue from Command into the first usable Movement workflow on the frontier version. Reuse the finite and entity controls, placement and path editors. Follow the issued next prompt through later phases. Move remaining setup, movement, shooting, attacks, reactions, charge, fight and scoring onto common interaction and result handling as each seam changes. Parameterized submissions use their exact proposal schema. Never synthesize missing decisions. Preserve P3–P10 presentation, profile, roster, reconnect, platform and cutover work.
+5. [ ] **Across all milestones** Group implementation and evidence by distinct input, result, viewer and transport behavior. Map capabilities to these paths for traceability. Extend public service, data and automatic-outcome display where no input is requested. If Core is missing a guarantee, reproduce it, check upstream, link the issue, name the exact affected version and regression and state how to retire the workaround. Leave unsafe submissions unavailable.
+
+### Acceptance by interaction
+
+| Interaction | Representative checks at the client boundary |
+| --- | --- |
+| Finite choice | Exercise Keep, Shuffle and Discard with issued IDs. Change order, vary legal subsets and repeat a title on a new request. Reject missing, duplicate, stale and foreign options with zero writes. |
+| Objective, unit and repeated choices | Check typed references, exact actor, legal subset, Skip, repeated request with a new identity, actor switch and concealed selections. Never compute eligibility from the board. |
+| Result and rendering | Check returned active, replaced and discarded states, resource and phase display, unknown descriptors, camera isolation and terrain. Automatic changes require zero additional commands. |
+| Command recovery | Bind session, game, build, viewer, actor, request, revision, cursor and command. Test success, real HTTP rejection, conflict, timeout, replay, late replies and no second mutation while unresolved. |
+| Viewer isolation | Exercise refresh, reopen, handoff and spectator restrictions. An unchanged public revision can coexist with a changed masked projection. Check the fresh viewer checkpoint and preserve unrelated state without transferring private payloads. |
+
+Run [balanced live regression](#balanced-live-regression). Prove affected interactions with representative real Core games and rendered checkpoints through `scripts/Start-Client.ps1` in [current](#windows-playtest-slot). Use deterministic contract fixtures for uncommon valid offers and failure paths. Record what actually appeared. Never require a random card pairing, specific draw order or a new full campaign for a title using an already tested control. A defect uncovered in any run remains actionable.
+
+### Historical Windows implementation evidence
 
 ## P2-SECOND496 — Offer a second Shuffle beside a passive mission
 
@@ -64,7 +99,7 @@ Codex ran both graphical checks on Windows x64 with UE 5.8.3 and Core 49.6.0 at 
 
 ### Next scope after P2-SECOND496
 
-Next extend repeated shuffles to companions that require a later objective, carrier or guard decision. Keep other chains, discard, paid replacement and later turns separate.
+Retired by [the interaction backlog](#next-bounded-changes). The draft that added three more combinations was withdrawn before runtime acceptance.
 
 ## P2-STRONG496 — Shuffle Behind Enemy Lines before Defend Stronghold
 
@@ -12115,7 +12150,7 @@ When adopting a newer contract, retire the oldest in the same change. Reconcile 
 
 ## Balanced live regression
 
-The [five-merge comparison](test-update.md#five-merge-decision) retained this schedule. Use the measured optimizations and follow the selection rules below.
+The [five-merge comparison](test-update.md#five-merge-decision) informs the cadence. Follow [the current selection rules](#select-the-cases-before-testing) for interaction coverage. Earlier experiments report their own original checks.
 
 ### Client JSON performance
 
@@ -12203,10 +12238,10 @@ Step 4 of [the testing plan](test-update.md#bounded-implementation-prs) starts a
 
 ### Select the cases before testing
 
-1. Count migration PRs in actual merge order after the complete seven-game baseline on #259. The next one is slot 1. Count a host or client milestone once. Exclude documentation and test-maintenance PRs, retries and draft runs. Record slot, parent and rationale in the checklist and PR. Recalculate at integration if order changes. An early full run does not reset the count.
-2. Keep all independent reviews, optimized offline histories, launcher checks, Unit and Camera suites, builds, package resources, Managed, Attach and documented compatibility checks. Exercise real creation, reopen, player handoff, privacy, stale input, accepted and rejected commands, refresh, recovery and clean shutdown. Retain both rendered checks wherever specified. Do not reduce viewer, failure or platform coverage to save time.
-3. Always run every affected live path, including alternative actors and refusal or recovery paths. For a changed ability, exercise both active alternatives. For example, keep both free routes through a changed attached-unit decision. A different workflow needs its own variants. Also run the complementary long and short pair below on the supported gameplay version. Count an overlapping test once on the same candidate. A host-only or setup-only target must exercise all its supported interactions and use the existing gameplay version for deeper controls. Never drive a new profile beyond its supported stop.
-4. Run the **full applicable set** every fifth slot, before release, after a relevant failure, when the impact or last complete result is unclear, and immediately for shared framework, Core contract or version, viewer privacy or recovery changes. Every full trigger requires all seven games below on the supported gameplay profile and any additional affected workflows. An attached-only change to privacy or recovery also requires all seven. Retain any wider milestone-specific controls. Never rotate away a failed, new, modified or otherwise required case. A failed scheduled run blocks merge until corrected and rechecked.
+1. Count runtime and host migration PRs in merge order after #259. Exclude docs, test maintenance, withdrawn implementations and retries. Record the parent, slot, affected interfaces, exact selectors, rotated cases and next full slot in the plan, guide and PR. Recheck at integration. An early full run does not reset the schedule.
+2. Keep the independent reviews, optimized launcher and history suites, Unit and Camera, builds, package resources, Managed, Attach and version compatibility controls. Exercise real Core on every runtime PR. Record results by interaction and boundary using [the acceptance table](#acceptance-by-interaction). Select representative positive, malformed, rejected, stale, recovery and privacy cases. Combine setup while preserving isolated failures. Neither the test count nor a title list is a correctness target. Document additions, retirements and changed inventories.
+3. Run the complementary long and short games below and each materially changed interaction, including actors and relevant failure paths. Use a single complete game to cover multiple checks where possible. For the packaged graphical games, verify the actual hand and roles through the normal launcher. Exercise the changed control when offered. Retain the handoff, focus, rendered board and outcome checks. Use parameterized fixtures for branches the live draw did not expose. Do not reroll for named combinations or gate on a game per rule permutation.
+4. Run the full seven on every fifth slot, release, shared framework, version or contract changes, privacy or recovery changes, related failure or uncertain impact. Exercise all additional affected boundaries. Record deferred unchanged routes separately. Correct failures before merge. Preserve historical evidence without reviving retired pair-specific gates.
 
 ### Choose complementary games
 
@@ -12218,7 +12253,7 @@ For the current 49.5.0 gameplay baseline, prefix the following selectors with `W
 | Even | `PairReturnHoldScoutFirst495` | `TacticalDrawADeepFirst495` with Tactical A |
 | Full | Both deployment orders | Both Tactical assignments |
 
-For attached units, the usual four games comprise the selected pair and both current free routes. The full seven include all four standard controls, both free routes and the paid Draught stop `AttachedShadowLordUseShooter495`. Include that paid path immediately when its behavior or a shared dependency changes. Other workflows keep their own complete lists. When a version changes, map the same responsibilities to supported selectors and keep the old controls until replacements are proved.
+For attached units, include both free routes when they exercise distinct changed behavior. The full seven include all four standard controls, both free routes and the paid Draught stop `AttachedShadowLordUseShooter495`. Include that paid path immediately when its behavior or a shared dependency changes. Other workflows keep their own complete lists. When a version changes, map the same responsibilities to supported selectors and keep the old controls until replacements are proved.
 
 Record the exact required and deferred cases in both the guide and PR, with the next full slot. Preserve the independent test names, fresh hosts, actual HTTP results and private evidence. Check the selected names against the results, count only passes on the candidate, and report deferred cases separately. A skipped route earns no pass. If no complete checklist or safe mapping exists, run all applicable cases.
 
@@ -12385,6 +12420,8 @@ The [44.5 capability inventory](research/2026-10-24-latest-core-capabilities.md)
 Every milestone has separate implementation and verification checklists. Before marking one accepted, build the affected target, run focused regressions and applicable real-Core workflows, obtain fresh independent CODE and different requirements review, record exact identities and limits, then commit/push and verify the GitHub ref. Keep scope proportionate; exhaustive historical 727-recipe or transitive SDK certification is not a prerequisite to ordinary feature work. Completion requires working user flows, not merely parsers, test names or raw JSON submission screens.
 
 ## Ordered milestones
+
+Start with [the current interaction backlog](#next-bounded-changes). Track all capabilities, but implement and verify equivalent wire formats and controls once. The route examples below describe coverage and previously demonstrated paths.
 
 **Fast playable lane:** P1b gives the owner the packaged interactive preview now. P1c explicitly adopts the selected newer Core with a small real workflow. Then take a thin P2 session/join/local-handoff slice and enough P3/P4 picking, placement and one movement workflow to make the next game interaction usable. Complete the other variants, viewer modes, HUD and rule/content coverage incrementally. Whole-milestone exhaustive certification is not a serial gate before this lane; each bounded PR still needs working behavior, focused checks and honest remaining gaps.
 
