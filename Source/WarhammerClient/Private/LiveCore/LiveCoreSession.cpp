@@ -202,7 +202,15 @@ struct FLiveCoreSetup496
     FCardMap Transactions, ViewerAwards, PublicUses, DeclinedOrders;
     // The public use is common across players. Only the issuing viewer
     // can compare its event aliases over successive reads.
-    struct FOrdersUse { FString UseId, Mission, Window, Result; };
+    struct FOrdersUse
+    {
+        FString UseId, Mission, Window, Result;
+        int32 Cost;
+        bool bModified;
+        // Only Core can price an adjusted use. An unmodified use must
+        // still agree with the base quote in a witnessed decision.
+        bool MatchesBase(int64 Price) const { return bModified || Cost == Price; }
+    };
     TMap<FString, FOrdersUse, FDefaultSetAllocator, TExactKey<FOrdersUse>> OrdersByRequest;
     int32 DrawCount = 0;
     using FSpendMap = TMap<FString, int32, FDefaultSetAllocator, TExactKey<int32>>;
@@ -19556,6 +19564,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             !Null(Use, TEXT("effect_payload")) || !Null(Use, TEXT("effect_selection")) ||
             !StringIds(Use, TEXT("command_point_modifier_ids"), Modifiers) ||
             !StringIds(Use, TEXT("command_point_modifier_source_ids"), SourcesOfModifiers) ||
+            Modifiers.Num() != SourcesOfModifiers.Num() ||
             !Revision(Use, TEXT("command_point_cost"), Cost) || Cost > MAX_int32) { return false; }
         if (Cost == 0 ? !Null(Use, TEXT("command_point_transaction_id")) :
             (!String(Use, TEXT("command_point_transaction_id"), Debit) || !Exact(Sources.FindRef(Debit), Id) ||
@@ -19570,7 +19579,8 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         const FString PublicDigest = OfferDigest(Public);
         if (PublicDigest.IsEmpty()) { return false; }
         Setup.PublicUses.Add(Id, PublicDigest);
-        Setup.OrdersByRequest.Add(Request, FLiveCoreSetup496::FOrdersUse{Id, Card, Window, Result});
+        Setup.OrdersByRequest.Add(Request, FLiveCoreSetup496::FOrdersUse{
+            Id, Card, Window, Result, static_cast<int32>(Cost), !Modifiers.IsEmpty()});
         Setup.PaymentHistory.Add(FString::Printf(TEXT("New Orders: %s, %lld CP spent"), *TacticalTitle496(Card), Cost));
     }
     // 49.6 replacement debits carry the procedure's source prefix.
@@ -20688,19 +20698,23 @@ static bool DisplayedHandMatches(const FLiveCoreState& State, const FLiveCoreSco
     return true;
 }
 
-static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery, const FLiveCoreOption& Row)
+static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDelivery& Delivery, const FLiveCoreOption& Row,
+    int32 Index, const FLiveCoreScoutDelivery* First)
 {
+    if (Row.OfferedUnit || Row.bShowShootingUnitId || Row.ReserveMovement || Row.ReserveFigures ||
+        !Row.SkippedShootingUnitIds.IsEmpty()) { return false; }
     const auto& Turn = State.BattleTurn;
     const auto& Owner = State.OpeningTacticalOwner;
     const auto& Kind = State.RequestType;
     const bool bDecline = Exact(Kind, Replacement) || Exact(Kind, NewOrders);
     if (State.Setup496)
     {
-        // Current verifies the bound display rows. Also bind the selected ID
-        // to the original request, regardless of which entity it references.
+        // Drawn496 binds one immutable delivery to all rows in issued order.
+        // Check each row and its binding, but scan the shared hand only once.
         const auto& Offer = *State.Setup496;
-        if (!Offer.HasIssuedChoice() || State.Options.Num() != Offer.IssuedOptions.Num() ||
-            !Offer.Offers(Row.Id)) { return false; }
+        if (State.Options.Num() != Offer.IssuedOptions.Num() ||
+            !Exact(Offer.IssuedOptions[Index], Row.Id)) { return false; }
+        if (Index != 0) { return &Delivery == First; }
     }
     return Delivery.Keep && DisplayedHandMatches(State, *Delivery.Keep) && !Delivery.bOverwatchDecline &&
         (State.Setup496 ? State.Setup496->HasIssuedChoice() && Exact(Kind, State.Setup496->DrawDecision) &&
@@ -20717,8 +20731,7 @@ static bool CurrentKeep(const FLiveCoreState& State, const FLiveCoreScoutDeliver
         (Exact(Kind, Replacement) ? Exact(Owner, Delivery.Actor) : AfterDraw(Kind, State.ViewerPlayerId, Delivery.Actor, Owner)) &&
         State.BoardBoundsInches.bIsValid && State.DeploymentZones && !State.FinalResult && !State.Overwatch &&
         !State.RapidPlacement && !State.MovementOrder && !State.NewOrders && !State.MissionReplacement &&
-        !Row.OfferedUnit && !Row.bShowShootingUnitId && !Row.ReserveMovement && !Row.ReserveFigures &&
-        Row.SkippedShootingUnitIds.IsEmpty() && Exact(Delivery.FixedMissions, State.MissionSummary) &&
+        Exact(Delivery.FixedMissions, State.MissionSummary) &&
         (!Exact(Kind, WhenDrawn) || State.Setup496 ||
             (State.Options.Num() == 1 && Row.Id.StartsWith(TEXT("keep:"), ESearchCase::CaseSensitive))) &&
         (State.Setup496 || !bDecline || (State.Options.Num() == 1 && Exact(Row.Id,
@@ -21042,7 +21055,7 @@ static bool Current(const FLiveCoreState& State, const FString& Game, const FStr
             bBoard != Issued.Scout.IsValid() || (bCleanup && !CurrentCoherency(State, *Issued.Scout, Row)) ||
             (bMovement && !CurrentMovement(State, *Issued.Scout, Row)) ||
             (bShooting && !CurrentShooting(State, *Issued.Scout, Row)) ||
-            (bKeep && !CurrentKeep(State, *Issued.Scout, Row)) ||
+            (bKeep && !CurrentKeep(State, *Issued.Scout, Row, Index, Offer->Options[0].Scout.Get())) ||
             (bDraw && !CurrentDraw(State, *Issued.Scout, Row, Game))) { return false; }
         if (bBoard && Exact(Option, Issued.Id)) { Selected = Issued.Scout; }
     }
@@ -22520,7 +22533,8 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     if (bOrders)
     {
         const auto* Use = Next.OrdersByRequest.Find(Receipt.SubmittedRequest);
-        if (!Use || !Exact(Use->Mission, Id) || !Exact(Use->Window, Receipt.WindowId)) { return false; }
+        if (!Use || !Use->MatchesBase(Receipt.OfferedCost) ||
+            !Exact(Use->Mission, Id) || !Exact(Use->Window, Receipt.WindowId)) { return false; }
     }
     if (bOrders || bReplace)
     {
@@ -22595,7 +22609,7 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         {
             if (!Exact(Earlier.DrawDecision, Opening495::NewOrders) ||
                 (!Earlier.Digest.IsEmpty() && (!Earlier.Offers(FString(Orders::Prefix) + Used->Mission) ||
-                    !Exact(Used->Window, Earlier.WindowId)))) { return false; }
+                    !Exact(Used->Window, Earlier.WindowId) || !Used->MatchesBase(Earlier.OfferedCost)))) { return false; }
         }
         for (const auto& Use : Earlier.OrdersByRequest)
         {
@@ -22654,7 +22668,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     if (!bReceipt && !bLaterAnswer && !bSameCards) { return false; }
     if (!bLaterAnswer && (Exact(Earlier.SubmittedOption, Orders::Decline) ||
         Exact(Earlier.SubmittedOption, MissionReplacement::Decline)) &&
-        (Earlier.Transactions.Num() != Next.Transactions.Num() || Earlier.OrdersByRequest.Num() != Next.OrdersByRequest.Num()))
+        (Earlier.ReplacementSpends.Num() != Next.ReplacementSpends.Num() ||
+            Earlier.OrdersByRequest.Num() != Next.OrdersByRequest.Num()))
     { return false; }
     if (bReceipt)
     {
@@ -30254,6 +30269,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->bAdvancedPastAnswer = Prior->HasIssuedChoice() && Latest->Revision > Outcome.Setup496->Revision;
                 if (Prior->HasIssuedChoice()) { Accepted->SubmittedOption = SelectedId; }
                 Accepted->Transactions = Prior->Transactions;
+                Accepted->ReplacementSpends = Prior->ReplacementSpends;
                 Accepted->ViewerAwards = Prior->ViewerAwards;
                 Accepted->PublicUses = Prior->PublicUses;
                 Accepted->DeclinedOrders = Prior->DeclinedOrders;
@@ -30701,6 +30717,26 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 if (!Earlier->Selection.IsEmpty()) { Retired.Add(Earlier->Selection); }
                 if (!Earlier->SelectionResult.IsEmpty()) { Retired.Add(Earlier->SelectionResult); }
             }
+        }
+        // Both players see the public prompt type. A changed public prompt
+        // supersedes the other player's checkpoint, even with unchanged
+        // cards and balances. Never compare viewer-local request IDs or
+        // revision numbers across the handoff.
+        const auto IsPublicPrompt = [](const FString& Type)
+        {
+            using namespace LiveCoreProtocol::Opening495;
+            return Exact(Type, NewOrders) || Exact(Type, Replacement) || Exact(Type, Tempting);
+        };
+        const auto& Published = *Candidate.Setup496;
+        for (const auto& View : SetupViews)
+        {
+            const auto& Old = View.Value;
+            if (!Exact(View.Key, ExpectedViewerPlayerId) && Old && !Old->Digest.IsEmpty() &&
+                Old->AfterDeployment == EAfterDeployment496::AfterDraw &&
+                Published.AfterDeployment == EAfterDeployment496::AfterDraw &&
+                !Exact(Old->DrawDecision, Published.DrawDecision) &&
+                (IsPublicPrompt(Old->DrawDecision) || IsPublicPrompt(Published.DrawDecision)))
+            { PreviousSetupCheckpoints.AddUnique({Old->Cursor, Old->Hash}); }
         }
         // Only a full, verified projection settles a skipped request.
         // A journal or interrupted header may still be awaiting its use.

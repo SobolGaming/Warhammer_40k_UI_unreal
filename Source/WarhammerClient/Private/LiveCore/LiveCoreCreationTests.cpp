@@ -2406,10 +2406,25 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
                 !State.Error.IsEmpty() && State.OpeningTacticalSummary().IsEmpty()) &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }));
     };
+    TSharedPtr<FJsonObject> Adjusted;
+    if (!Wire::ParseObject(Confirmed, Adjusted, Error)) { return false; }
+    const auto Public = Adjusted->GetObjectField(TEXT("projection"));
+    Public->SetArrayField(TEXT("public_command_point_ledgers"),
+        Restricted->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_command_point_ledgers")));
+    const auto Discount = Public->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    Discount->SetNumberField(TEXT("command_point_cost"), 0);
+    Discount->SetField(TEXT("command_point_transaction_id"), MakeShared<FJsonValueNull>());
+    if (!Observe(TEXT("External New Orders / unexplained zero charge"), Start, Initial, DrawJson(Adjusted), true, false))
+    { return false; }
+    Discount->SetArrayField(TEXT("command_point_modifier_ids"), {MakeShared<FJsonValueString>(TEXT("synthetic:discount"))});
+    if (!Observe(TEXT("External New Orders / missing modifier source"), Start, Initial, DrawJson(Adjusted), true, false))
+    { return false; }
+    Discount->SetArrayField(TEXT("command_point_modifier_source_ids"), {MakeShared<FJsonValueString>(TEXT("synthetic:source"))});
     auto Draw = Start;
     Draw.Next = EAfterPlacement496::Battle;
     Draw.Carrier = nullptr;
-    return Observe(TEXT("External draw and payment / A refreshes at Movement"), Draw, Setup(Control, Draw), Confirmed, false, true) &&
+    return Observe(TEXT("External New Orders / adjusted to zero by Core"), Start, Initial, DrawJson(Adjusted), true, true) &&
+        Observe(TEXT("External draw and payment / A refreshes at Movement"), Draw, Setup(Control, Draw), Confirmed, false, true) &&
         Observe(TEXT("External New Orders / matching use"), Start, Initial, Confirmed, true, true) &&
         Observe(TEXT("External New Orders / different window"), Start, Initial, DrawJson(Changed), true, false) &&
         Observe(TEXT("External New Orders / unissued target"), Start, DrawJson(Restricted), Confirmed, false, false) &&
@@ -2566,6 +2581,70 @@ static bool CheckResolvedDiscard(FAutomationTestBase& Test, const FControl& Cont
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
     }
     return true;
+}
+
+// The public offer changes after another client declines, even when the
+// cards and balances do not. Each viewer has its own revision and aliases.
+static bool CheckPublicOfferHandoff(FAutomationTestBase& Test, const FControl& Control,
+    FSetupSnapshot A, FSetupSnapshot B, const FString& Initial, const FString& Peer, FHandView496 CardsView)
+{
+    TArray<FOpenRequestAttempt> Reads;
+    auto Client = MakeShared<FLiveCoreSession>(Launch);
+    Access::HoldRequests(Client.Get(), Reads);
+    const auto& State = Client->GetState();
+    Client->OpenExistingSession(Endpoint, Control.Id, B.Viewer());
+    const auto Handoff = [&](const FString& Header, const FString& Body)
+    {
+        if (!Client->BeginPlayerHandoff() || !DisplayClearedForHandoff(State)) { return false; }
+        Client->ContinuePlayerHandoff();
+        return Access::Respond(Client.Get(), 200, Header) && (!State.bBusy || Access::Respond(Client.Get(), 200, Body));
+    };
+    const auto Original = Delivery(Control, A);
+    if (!Test.TestTrue(TEXT("Public offer / only A can answer New Orders"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, B)) && Access::Respond(Client.Get(), 200, Peer) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningNewOrders && NoActions(State) &&
+        Handoff(Original, Initial) && State.OpeningButtonOffer() && State.HasAvailableOption(TEXT("decline_stratagem_window"))))
+    { return false; }
+    const auto Stale = State.OpeningButtonOffer();
+    B.Next = A.Next = EAfterPlacement496::DeclinedOrders;
+    ++B.Revision;
+    ++A.Revision;
+    if (!Test.TestTrue(TEXT("Public offer / B sees replacement without the carrier or a local receipt"),
+        Handoff(Delivery(Control, B), CardsView(B)) && State.Error.IsEmpty() && Access::UsesPlayerBCredential(Client.Get()) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningReplacement && NoActions(State) &&
+        State.BeaconUnit496().IsEmpty() && !State.bLastCommandHasOutcome)) { return false; }
+    if (!Test.TestTrue(TEXT("Public offer / A's original New Orders checkpoint stays behind the curtain"),
+        Handoff(Original, Initial) && !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && NoActions(State)))
+    { return false; }
+    Client->ContinuePlayerHandoff();
+    if (!Test.TestTrue(TEXT("Public offer / A can retry at the current replacement"),
+        Access::Respond(Client.Get(), 200, Delivery(Control, A)) && Access::Respond(Client.Get(), 200, CardsView(A)) &&
+        State.Error.IsEmpty() && State.HasAvailableOption(TEXT("replace:beacon")) && State.BeaconUnit496() == MoveScouts &&
+        State.OpeningButtonOffer() && State.OpeningButtonOffer() != Stale)) { return false; }
+    Client->SubmitOption(TEXT("decline_stratagem_window"), Stale);
+    if (!Test.TestTrue(TEXT("Public offer / no write from the stale button"),
+        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+
+    auto Movement = A;
+    Movement.Next = EAfterPlacement496::TacticalMovement;
+    Movement.Revision += 2;
+    Wire::FReadError Error;
+    Wire::FCommandEnvelope Answer;
+    TSharedPtr<FJsonObject> Result, Award;
+    if (!Wire::ParseObject(CardsView(Movement), Result, Error) ||
+        !Wire::ParseObject(TEXT(R"({"transaction_id":"award:synthetic","player_id":"player-a","hidden":false,
+            "battle_round":1,"phase":"command","source_kind":"primary","source_id":"primary:example",
+            "amount":3,"scoring_timing":"command_phase","metadata":null})"), Award, Error)) { return false; }
+    const auto Score = Result->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_victory_point_ledgers"))[0]->AsObject();
+    Score->SetNumberField(TEXT("victory_points"), 3);
+    Score->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Award)});
+    Client->SubmitOption(TEXT("decline_tactical_secondary_replacement"), State.OpeningButtonOffer());
+    return Test.TestTrue(TEXT("Public offer / free decline preserves CP alongside a separate VP award"),
+        Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Answer, Error, Wire::EWireProfile::Contract49) &&
+        Access::Respond(Client.Get(), 200, Delivery(Control, Movement, EReply::Accepted, Answer.CommandId, A.Cursor())) &&
+        Access::Respond(Client.Get(), 200, DrawJson(Result)) && State.Error.IsEmpty() && State.bLastCommandAccepted &&
+        State.AcceptedActionCount == 1 && State.PublicPoints && State.PublicPoints->VictoryA == 3 &&
+        State.PublicPoints->CommandA == 1 && State.BeaconUnit496() == MoveScouts && NoActions(State));
 }
 
 static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
@@ -2744,7 +2823,8 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     { return false; }
     if (!bReplace)
     {
-        if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView) ||
+        if (!CheckPublicOfferHandoff(Test, Control, Start, Waiting, Initial, Peer, CardsView) ||
+            !CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView) ||
             !CheckPaymentHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
