@@ -1,12 +1,22 @@
 # Unreal client migration and development plan
 
-**Revision 1040, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1041, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## History cleanup — Return-fire checkpoints
+
+On `codex/history-return-checkpoints` from [#315](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/315), reduce the cost of the synthetic 49.5.0 history verifier. These checks replay captured event shapes in memory. The three intermediate stops are prefixes of a complete return volley. Other interaction families and attached-command profiling remain separate.
+
+- [ ] Delete declaration, group and first-rifle stop modes in both deployment orders, their early exits, obsolete tests, fixtures, count expectations and live instructions. Retain the actual intermediate checks while following a volley. Keep the distinct no-attack, single, subset, Hold Fire, replacement and two-squad paths.
+- [ ] Exercise the distinct retained assertions with independently named, isolated inputs. Map the old coverage to the remaining tests. Preserve physical source and target, ownership, both viewers, ordered dice and window identity, costs, decline authority, allocation, casualties, replacement, recovery, receipt integrity, redaction and read-only behavior.
+- [ ] Verify the runner fails on warnings during discovery and execution, incorrect inventory, duplicates and test failures. Compare ordered IDs to the parent, explain every addition or deletion and update current commands. Run runner controls, affected cases and all histories with the reviewed digest. Report elapsed and process CPU, load, limits and fresh CODE and requirements reviews.
+
+**Verification scope.** Offline Python tests only on Windows x64 with CPython 3.12. No runtime, package, live selector or rendered changes. No human or graphical check is required. This maintenance PR consumes no runtime slot. The next runtime slot is 42 and the next scheduled full run is 45. [Discovery guide](../development/history-discovery.md) and [retirement policy](#retire-obsolete-tests) apply.
 
 ## P2-SELECTION — Choose issued objectives and units
 
