@@ -45,8 +45,10 @@ class CompareCoreContracts(unittest.TestCase):
 
     def read(self, root, command, *args):
         if command == "ls-tree":
+            self.assertIn("--full-tree", args)
+            pin = args[args.index("--") - 1]
             return b"".join(
-                f"100644 blob {args[2]}\t{path}\0".encode()
+                f"100644 blob {pin}\t{path}\0".encode()
                 for path in ("contracts/schemas/sample.json", "contracts/examples/session.json", core_diff.DECISION_DOC)
             )
         self.assertEqual(command, "cat-file")

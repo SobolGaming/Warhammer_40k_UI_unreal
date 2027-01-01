@@ -78,7 +78,9 @@ def snapshot(root, pin):
 
     # Read actual blob IDs so edits are visible even with a stale manifest.
     files = {}
-    tree = git(root, "ls-tree", "-r", "-z", pin, "--", "contracts/", DECISION_DOC)
+    # Resolve path filters from the top level just like cat-file, even
+    # when the supplied repository path is a subdirectory.
+    tree = git(root, "ls-tree", "--full-tree", "-r", "-z", pin, "--", "contracts/", DECISION_DOC)
     for entry in tree.decode("utf-8").split("\0"):
         if entry:
             metadata, path = entry.split("\t", 1)
