@@ -1520,7 +1520,8 @@ struct FReserveRoute
                                  Cards.Contains(TEXT("A Tempting Target")) || Cards.Contains(TEXT("Beacon")) ||
                                  Cards.Contains(TEXT("Burden of Trust")) || Cards.Contains(TEXT("A Grievous Blow")) ||
                                  Cards.Contains(TEXT("Bring It Down")) || Cards.Contains(TEXT("Cleanse")) ||
-                                 Cards.Contains(TEXT("Plunder")));
+                                 Cards.Contains(TEXT("Plunder")) ||
+                                 (Same(Mission, TEXT("behind-enemy-lines")) && Cards.Contains(Stronghold)));
                             const bool bShuffle = bKeep && bSharedDrawSource && (bLinkedPair || bOpeningShuffle);
                             if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
                                 View.DecisionPresentation == Presentation::FiniteOptions &&
