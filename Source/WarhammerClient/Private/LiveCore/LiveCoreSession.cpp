@@ -195,7 +195,8 @@ struct FLiveCoreSetup496
     // member of a pair with two possible Shuffles is still pending.
     FString ShuffleCard, ShuffleCompanion;
     // Only A's accepted Shuffle can authorize a split on the next full
-    // read. Carry that evidence for B if A answers more requests first.
+    // read. Keep the companion with it, without re-enabling ShuffleCard.
+    // B can confirm the result even if A answers more requests first.
     FString ShuffledCard;
     bool bAwaitShuffle = false;
     bool CanShuffle() const { return CanKeep() && PendingKeep.Equals(ShuffleCard, ESearchCase::CaseSensitive); }
@@ -18181,7 +18182,8 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
             const auto& Other = Cards[1 - Index];
             const bool bDiscardPair = CanDiscard(Other) &&
                 (bHidden || IsString(Payload, TEXT("secondary_mission_id"), *Cards[Index]));
-            if (bDiscardPair || Exact(Other, TEXT("assassination")) || Exact(Other, TEXT("centre-ground")) ||
+            if (bDiscardPair || Exact(Other, TEXT("cleanse")) || Exact(Other, TEXT("plunder")) ||
+                Exact(Other, TEXT("assassination")) || Exact(Other, TEXT("centre-ground")) ||
                 Exact(Other, TEXT("display-of-might")) || Exact(Other, TEXT("engage-on-all-fronts")) ||
                 Exact(Other, TEXT("no-prisoners")) || Exact(Other, TEXT("outflank")) ||
                 Exact(Other, TEXT("overwhelming-force")) || Exact(Other, TEXT("secure-no-mans-land")) ||
@@ -18199,8 +18201,9 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
     // Bring It Down sorts before Stronghold and Cleanse. Shuffling Lines
     // can leave both cards unresolved. Only A's earlier Shuffle establishes
     // that order. B can see the split pair without seeing either selection.
+    const bool bShuffledLines = !bOriginalPair && Exact(Setup.ShuffledCard, TEXT("behind-enemy-lines"));
     const bool bSplitBring = !bOriginalPair && Hand.Sources.Contains(TEXT("bring-it-down")) &&
-        (bViewerB || Exact(Setup.ShuffledCard, TEXT("behind-enemy-lines")));
+        (bViewerB || (bShuffledLines && Exact(Setup.ShuffleCompanion, TEXT("bring-it-down"))));
     if (Hand.Sources.Contains(TEXT("defend-stronghold")))
     {
         if ((!bOriginalPair && !bSplitBring) || !BeforeRedraw(Cards[0]) || !Hand.Resolved.IsEmpty() ||
@@ -18283,8 +18286,14 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
         }
         if (!bSplitEarly && Exact(Id, Cards[0]))
         {
+            // A replacement can precede a retained Cleanse. When Lines was
+            // shuffled, Grievous Blow or Bring It Down could arrive directly
+            // (Cleanse waits) or via Stronghold (Cleanse already resolved).
+            // A returned Lines always came through the latter path.
             const bool bPriorCleanse = !bOriginalPair && !bSplitBring && BeforeRedraw(Id) && Exact(Cards[1], TEXT("cleanse"));
-            if (bPriorCleanse != !Hand.Resolved.IsEmpty()) { return false; }
+            const bool bMayWait = bPriorCleanse && bShuffledLines && CanDiscard(Id) &&
+                Exact(Setup.ShuffleCompanion, TEXT("cleanse"));
+            if (!bMayWait && bPriorCleanse != !Hand.Resolved.IsEmpty()) { return false; }
         }
         TArray<FString> Legal;
         if (!Exact(Kind, WhenDrawn) || !IsString(Payload, TEXT("secondary_mission_id"), *Id) ||
@@ -22151,6 +22160,7 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         Exact(Prior->Session, Current->Session) && Exact(Prior->Game, Current->Game))
     {
         Current->ShuffledCard = Prior->ShuffledCard;
+        if (!Prior->ShuffledCard.IsEmpty()) { Current->ShuffleCompanion = Prior->ShuffleCompanion; }
     }
     if (!Opening495::Read(View, Models, Current->Game, Choices, State, nullptr, &Current.Get()) ||
         !Missions(View, Choices, *Current) ||
@@ -22397,16 +22407,17 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     if (Earlier.PublicHand.IsEmpty()) { return true; }
     if (Earlier.bAwaitShuffle)
     {
-        // A returned Plunder must follow the earlier Keep on Cleanse.
-        // A singleton instead has an automatic mark when reached, checked
-        // in OpeningChoices496, and is not an outstanding optional Keep.
-        const bool bPlunderReturned = Exact(Earlier.ShuffledCard, TEXT("plunder")) &&
-            Next.DrawSources.Contains(Earlier.ShuffledCard);
-        if (bPlunderReturned && !Exact(Next.PendingKeep, TEXT("plunder"))) { return false; }
-        // Preserve the exact Keep from the accepted receipt, even if the
-        // replacement sorts before it. Cleanse is automatic without Plunder.
-        const bool bKeptCompanion = bPlunderReturned ||
-            (!Exact(Earlier.ShuffleCompanion, TEXT("cleanse")) && Earlier.KeptCards.Contains(Earlier.ShuffleCompanion));
+        // If Plunder joins a retained Cleanse, only a direct draw after
+        // shuffling Lines can leave both unmarked. Otherwise Core has already
+        // resolved Cleanse (automatic or kept) and must now offer Plunder.
+        const bool bCleanse = Exact(Earlier.ShuffleCompanion, TEXT("cleanse"));
+        bool bKeptCompanion = !bCleanse && Earlier.KeptCards.Contains(Earlier.ShuffleCompanion);
+        if (bCleanse && Next.DrawSources.Contains(TEXT("plunder")))
+        {
+            bKeptCompanion = Exact(Next.PendingKeep, TEXT("plunder"));
+            if (!bKeptCompanion && (!Exact(Earlier.ShuffledCard, TEXT("behind-enemy-lines")) ||
+                !Exact(Next.PendingKeep, TEXT("cleanse")))) { return false; }
+        }
         if (Next.KeptCards.Num() != int32(bKeptCompanion) ||
             (bKeptCompanion && !Next.KeptCards.Contains(Earlier.ShuffleCompanion))) { return false; }
         const bool bPendingBring = Exact(Earlier.ShuffledCard, TEXT("behind-enemy-lines")) &&
@@ -29974,11 +29985,12 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->RedrawCompanion = Prior->RedrawCompanion;
                 Accepted->KeptCards = Prior->KeptCards;
                 Accepted->ShuffledCard = Prior->ShuffledCard;
+                if (Retained.bSetupShuffle || !Prior->ShuffledCard.IsEmpty())
+                { Accepted->ShuffleCompanion = Prior->ShuffleCompanion; }
                 if (Retained.bSetupShuffle)
                 {
                     Accepted->bAwaitShuffle = true;
                     Accepted->ShuffledCard = Prior->PendingKeep;
-                    Accepted->ShuffleCompanion = Prior->ShuffleCompanion;
                 }
                 else if (Prior->CanKeep()) { Accepted->KeptCards.Add(Prior->PendingKeep); }
                 Accepted->bInitialDrawReceipt = Prior->CanDraw();
