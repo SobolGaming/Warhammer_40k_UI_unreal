@@ -199,13 +199,14 @@ struct FLiveCoreSetup496
     int64 OfferedCost = 0;
     int32 CommandA = INDEX_NONE, CommandB = INDEX_NONE;
     // Keep each public spend and use bound to its projected record, across reads.
-    FCardMap Transactions, PublicUses, DeclinedOrders;
+    FCardMap Transactions, ViewerAwards, PublicUses, DeclinedOrders;
     // The public use is common across players. Only the issuing viewer
     // can compare its event aliases over successive reads.
     struct FOrdersUse { FString UseId, Mission, Window, Result; };
     TMap<FString, FOrdersUse, FDefaultSetAllocator, TExactKey<FOrdersUse>> OrdersByRequest;
     int32 DrawCount = 0;
-    TMap<FString, int32> ReplacementSpends;
+    using FSpendMap = TMap<FString, int32, FDefaultSetAllocator, TExactKey<int32>>;
+    FSpendMap ReplacementSpends;
     FString WindowId, SubmittedRequest;
     int32 VictoryA = INDEX_NONE, VictoryB = INDEX_NONE;
     TArray<FString> PaymentHistory;
@@ -531,7 +532,7 @@ struct FLiveCoreScoutDelivery
     };
     struct FKeep : FDisplayedHand
     {
-        TMap<FString, FString> Sources;
+        FLiveCoreSetup496::FCardMap Sources;
         TArray<FString> Resolved;
         FString SelectionDigest;
     };
@@ -18035,7 +18036,7 @@ static bool ScoutShooting(const FObject& View, const FObject& Models, const FObj
 // these facts, even after the other player chooses a public objective.
 struct FDrawHand
 {
-    TMap<FString, FString> Sources;
+    FLiveCoreSetup496::FCardMap Sources;
     TArray<FString> Resolved;
     TArray<FString> ResolvedObjectives, AssignedUnits;
     TArray<FString> Choices;
@@ -18199,7 +18200,7 @@ static FString HiddenRemainder(const FObject& View, const FString& Title, bool b
 }
 
 // Requires exactly two cards, as validated by ReadHand.
-static bool SharedSource(const TMap<FString, FString>& Sources)
+static bool SharedSource(const FLiveCoreSetup496::FCardMap& Sources)
 {
     auto It = Sources.CreateConstIterator();
     const auto& First = It.Value();
@@ -18244,20 +18245,14 @@ static bool DrawChoice(const FObject& View, const FObject& Request, const FObjec
     bool Secret;
     TArray<FString> Legal;
     if (!String(Payload, TEXT("secondary_mission_id"), Mission)) { return false; }
-    // FString map lookups can fold case. Compare the actual mission keys
-    // when binding a projected option to its active record.
-    bool bActive = false;
-    for (const auto& Card : Hand.Sources)
-    {
-        if (Exact(Card.Key, Mission)) { bActive = true; break; }
-    }
-    if (!bActive ||
+    if (!Hand.Sources.Contains(Mission) ||
         !IsString(Payload, TEXT("game_id"), *Game) || !IsString(Payload, TEXT("player_id"), *Owner) ||
         !IsString(Payload, TEXT("phase"), TEXT("command")) || !MatchesInteger(Payload, TEXT("battle_round"), 1) ||
         !Boolean(Payload, TEXT("secret"), Secret) || Secret == bTempting || Payload->Values.Num() != (bBeacon ? 7 : 8) ||
         !StringIds(Payload, TEXT("legal_option_ids"), Legal) || Legal.Num() != Options.Num() ||
         // A When Drawn mark is distinct from the later objective or unit selection.
-        ((!Setup || bWhen) && !bGuard && Hand.Resolved.Contains(Mission)) ||
+        ((!Setup || bWhen) && !bGuard && Hand.Resolved.ContainsByPredicate(
+            [&](const FString& Id) { return Exact(Id, Mission); })) ||
         (Setup && ((bTempting && !Setup->TargetObjective.IsEmpty()) || (bBeacon && !Setup->BeaconUnit.IsEmpty()))) ||
         (bWhen && ((!Setup && (Legal.Num() != 2 || Exact(Mission, TEXT("defend-stronghold")))) ||
             !IsString(Payload, TEXT("active_player_id"), *Owner))) ||
@@ -18416,7 +18411,10 @@ static bool RetainHand(const FObject& View, const FLiveCoreState& State, const F
     // The event-backed draw is stable. A private shuffle's projection-only
     // alias may be reassigned as public events arrive. Keep the intersection
     // across visits so two successive remaps cannot retire the original draw.
-    if (History.DrawSources.IsEmpty()) { History.DrawSources = Hand.Sources; }
+    if (History.DrawSources.IsEmpty())
+    {
+        for (const auto& Row : Hand.Sources) { History.DrawSources.Add(Row.Key, Row.Value); }
+    }
     else
     {
         for (auto It = History.DrawSources.CreateIterator(); It; ++It)
@@ -19482,7 +19480,12 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             }
             else if (Row->Values.Num() != 10 || !String(Row, TEXT("source_kind"), Detail) ||
                 !String(Row, TEXT("source_id"), Detail) || !String(Row, TEXT("scoring_timing"), Detail) ||
-                !Null(Row, TEXT("metadata"))) { return false; }
+                !Row->HasField(TEXT("metadata"))) { return false; }
+            // Full rows carry filtered JSON metadata, including null. Keep
+            // a fingerprint for this viewer without exposing raw evidence.
+            const FString Award = OfferDigest(Row);
+            if (Award.IsEmpty()) { return false; }
+            Setup.ViewerAwards.Add(Id, Award);
             // Use only shared fields when the other viewer sees a redacted award.
             Setup.Transactions.Add(Id, Player + TEXT(":vp:") + Phase + TEXT(":") + LexToString(Amount));
             Remaining -= Amount;
@@ -19490,7 +19493,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
         if (Remaining != 0) { return false; }
     }
     FLiveCoreSetup496::FCardMap Sources;
-    TMap<FString, int32> Spends;
+    FLiveCoreSetup496::FSpendMap Spends;
     for (const auto& Item : *Ledgers)
     {
         const auto Ledger = Item->AsObject();
@@ -22386,11 +22389,19 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
         (!Current->WindowId.IsEmpty() && Current->DeclinedOrders.FindKey(Current->WindowId))) { return false; }
     // This join is also mandatory on a fresh open with no Tactical hand.
     // Even a balanced ledger cannot supply a missing discard record.
-    if (!Current->ReplacementSpends.IsEmpty() && Current->DiscardedSources.IsEmpty()) { return false; }
-    for (const auto& Use : Current->OrdersByRequest)
+    if (!Current->OrdersByRequest.IsEmpty() || !Current->ReplacementSpends.IsEmpty())
     {
-        if (!Current->DiscardedSources.Contains(Use.Value.Mission) ||
-            Current->DeclinedOrders.Contains(Use.Key) || Current->DeclinedOrders.FindKey(Use.Value.Window)) { return false; }
+        // Each explicit use must have its own record. In 49.6 a paid
+        // replacement also needs a discard but the ledger omits its
+        // viewer-scoped link (#926). Check existence without assigning
+        // an ambiguous debit to a card or interpreting its opaque ID.
+        auto Unclaimed = Current->DiscardedSources;
+        for (const auto& Use : Current->OrdersByRequest)
+        {
+            if (!Unclaimed.Remove(Use.Value.Mission) ||
+                Current->DeclinedOrders.Contains(Use.Key) || Current->DeclinedOrders.FindKey(Use.Value.Window)) { return false; }
+        }
+        if (Current->ReplacementSpends.Num() > Unclaimed.Num()) { return false; }
     }
     // The common reader checks uniqueness and validates every ID, label and
     // payload against the interaction. Require the complete 49.6 inventory.
@@ -22574,6 +22585,10 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
     }
     if (Exact(Next.Viewer, Earlier.Viewer) && !Next.Digest.IsEmpty())
     {
+        for (const auto& Row : Earlier.ViewerAwards)
+        {
+            if (!Exact(Next.ViewerAwards.FindRef(Row.Key), Row.Value)) { return false; }
+        }
         // An external answer has no local receipt. Where the use names
         // a witnessed offer, its window and selected row must still match.
         if (const auto* Used = Next.OrdersByRequest.Find(Earlier.Request))
@@ -30239,6 +30254,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 Accepted->bAdvancedPastAnswer = Prior->HasIssuedChoice() && Latest->Revision > Outcome.Setup496->Revision;
                 if (Prior->HasIssuedChoice()) { Accepted->SubmittedOption = SelectedId; }
                 Accepted->Transactions = Prior->Transactions;
+                Accepted->ViewerAwards = Prior->ViewerAwards;
                 Accepted->PublicUses = Prior->PublicUses;
                 Accepted->DeclinedOrders = Prior->DeclinedOrders;
                 if (Exact(SelectedId, LiveCoreProtocol::Orders::Decline))

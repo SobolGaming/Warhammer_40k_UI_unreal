@@ -2156,6 +2156,12 @@ static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control,
     Award->SetStringField(TEXT("phase"), TEXT("command"));
     for (const int32 Count : {1, 3})
     {
+        if (Count == 3)
+        {
+            auto Evidence = MakeShared<FJsonObject>();
+            Evidence->SetStringField(TEXT("primary_scoring_state_evidence_id"), TEXT("synthetic:private-evidence"));
+            Award->SetObjectField(TEXT("metadata"), Evidence);
+        }
         DrawPayload->SetNumberField(TEXT("draw_count"), Count);
         DrawChoice->SetNumberField(TEXT("draw_count"), Count);
         TArray<FOpenRequestAttempt> DrawReads;
@@ -2170,9 +2176,18 @@ static bool CheckDrawAmounts(FAutomationTestBase& Test, const FControl& Control,
             Result.PublicPoints && Result.PublicPoints->VictoryA + Result.PublicPoints->VictoryB == 3 &&
             Result.HasAvailableOption(TEXT("draw")) && Result.FiniteOptionLabel(0) == Expected))
         { return false; }
+        if (Count == 3)
+        {
+            Reader->Refresh();
+            if (!Test.TestTrue(Label + TEXT(" / filtered award metadata survives refresh without appearing in the HUD"),
+                Access::Respond(Reader.Get(), 200, BattleHeader) && Access::Respond(Reader.Get(), 200, DrawJson(DrawBody)) &&
+                Result.Error.IsEmpty() && Result.PublicPoints && Result.PublicPoints->VictoryA + Result.PublicPoints->VictoryB == 3 &&
+                !Result.OpeningTacticalSummary().Contains(TEXT("synthetic:private-evidence")))) { return false; }
+        }
+        DrawReads.Reset();
         Reader->SubmitOption(TEXT("draw"), Result.OpeningButtonOffer());
         if (!Test.TestTrue(Label + TEXT(" / current count and score permit one draw"),
-            Result.bBusy && DrawReads.Num() == 3 && DrawReads.Last().bMutation)) { return false; }
+            Result.bBusy && DrawReads.Num() == 1 && DrawReads.Last().bMutation)) { return false; }
     }
     return true;
 }
@@ -2194,6 +2209,10 @@ static bool CheckIssuedPrices(FAutomationTestBase& Test, const FControl& Control
     const auto Card = MakeShared<FJsonObject>(*Cards[1]->AsObject());
     Card->SetStringField(TEXT("secondary_mission_id"), TEXT("outflank"));
     Cards.Insert(MakeShared<FJsonValueObject>(Card), 2);
+    // A case-distinct record exists but is not issued as a target.
+    const auto Distinct = MakeShared<FJsonObject>(*Card);
+    Distinct->SetStringField(TEXT("secondary_mission_id"), TEXT("OUTFLANK"));
+    Cards.Insert(MakeShared<FJsonValueObject>(Distinct), 3);
     Projection->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
     const auto& Original = Request->GetArrayField(TEXT("options"));
     if (Original.Num() != 3 || !Wire::ParseObject(DrawJson(Original.Last()->AsObject()).Replace(
@@ -2230,7 +2249,8 @@ static bool CheckIssuedPrices(FAutomationTestBase& Test, const FControl& Control
     const auto& State = Client->GetState();
     if (!Test.TestTrue(Prefix + TEXT("all issued rows with a changed quote"),
         Access::Respond(Client.Get(), 200, Delivery(Control, Start)) && Access::Respond(Client.Get(), 200, DrawJson(Root)) &&
-        State.Error.IsEmpty() && State.TacticalCards.Num() == 3 && State.Options.Num() == Rows.Num() &&
+        State.Error.IsEmpty() && State.TacticalCards.Num() == 4 && State.Options.Num() == Rows.Num() &&
+        !State.HasAvailableOption(Prefix + TEXT("OUTFLANK")) &&
         State.OpeningTacticalSummary().Contains(TEXT("Outflank")) && State.OpeningButtonOffer())) { return false; }
     const TCHAR* Titles[] = {TEXT("No Prisoners"), nullptr, TEXT("Outflank"), TEXT("Beacon")};
     for (int32 Index = 0; Index < Rows.Num(); ++Index)
@@ -2668,7 +2688,11 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         Extra->SetStringField(TEXT("transaction_id"), TEXT("command-point:player-a:round-01:000004"));
         Ledger->SetArrayField(TEXT("transactions"), {Transactions[0], MakeShared<FJsonValueObject>(Grant),
             Transactions.Last(), MakeShared<FJsonValueObject>(Extra)});
-        if (!Retry(TEXT("two matching debits cannot confirm one quoted replacement"))) { return false; }
+        if (!Retry(TEXT("two matching debits cannot confirm one quoted replacement")) ||
+            !Test.TestTrue(Case + TEXT("a fresh reopen needs a distinct discard for each debit"),
+                Opens(End, DrawJson(Owner), false))) { return false; }
+        Extra->SetStringField(TEXT("transaction_id"), Debit->GetStringField(TEXT("transaction_id")).ToUpper());
+        if (!Retry(TEXT("case-distinct debits cannot collapse into a single charge"))) { return false; }
         Extra->SetNumberField(TEXT("amount"), -2);
         Ledger->SetArrayField(TEXT("transactions"), {Transactions[0], MakeShared<FJsonValueObject>(Grant),
             MakeShared<FJsonValueObject>(Extra)});
@@ -2826,6 +2850,18 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         if (!Test.TestTrue(Case + TEXT("fresh draw offer rejects a balanced use without its discarded target"),
             Opens(PreDraw, DrawJson(Orphan), false))) { return false; }
         const auto Use = Projection->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+        const auto Duplicate = MakeShared<FJsonObject>(*Use);
+        Duplicate->SetStringField(TEXT("use_id"), TEXT("stratagem-use:player-a:round-01:000002"));
+        Duplicate->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('8')));
+        Duplicate->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('7')));
+        Duplicate->SetStringField(TEXT("result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('6')));
+        Duplicate->SetNumberField(TEXT("command_point_cost"), 0);
+        Duplicate->SetField(TEXT("command_point_transaction_id"), MakeShared<FJsonValueNull>());
+        Projection->SetArrayField(TEXT("public_stratagem_use_records"),
+            {MakeShared<FJsonValueObject>(Use), MakeShared<FJsonValueObject>(Duplicate)});
+        if (!Test.TestTrue(Case + TEXT("two distinct uses cannot claim the same discard on reopen"),
+            Opens(End, DrawJson(Owner), false))) { return false; }
+        Projection->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
         Use->SetStringField(TEXT("request_id"), End.Alias());
         if (!Test.TestTrue(Case + TEXT("a completed use cannot claim the pending Movement request"),
             Opens(End, DrawJson(Owner), false))) { return false; }
