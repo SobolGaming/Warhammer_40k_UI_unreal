@@ -19458,6 +19458,26 @@ static bool PlacedBattle(const FObject& View, const FObject& Models, const TArra
         OpeningMovement(View, Models, Request, Board, Options, Game, State, Delivery);
 }
 
+// Core requires an integer token. Keep the sign and validate against
+// the public balance type before accumulating or negating a debit.
+static bool CommandAmount496(const FObject& Row, int32& Amount)
+{
+    const auto Value = Field(Row, TEXT("amount"));
+    FString Token;
+    if (!Value || Value->Type != EJson::Number || !Value->PreferStringRepresentation() ||
+        !Value->TryGetString(Token)) { return false; }
+    const bool bNegative = Token.StartsWith(TEXT("-"));
+    int32 Magnitude = 0;
+    for (int32 Index = bNegative ? 1 : 0; Index < Token.Len(); ++Index)
+    {
+        const int32 Digit = Token[Index] - TEXT('0');
+        if (Digit < 0 || Digit > 9 || Magnitude > (MAX_int32 - Digit) / 10) { return false; }
+        Magnitude = Magnitude * 10 + Digit;
+    }
+    Amount = bNegative ? -Magnitude : Magnitude;
+    return Amount != 0;
+}
+
 // Read both authenticated ledgers. Amounts are signed. Validate the public
 // transaction joins, without using local pricing or CP to enable an answer.
 static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& State, FLiveCoreSetup496& Setup)
@@ -19523,14 +19543,13 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
             FString Id, Kind, Source;
             bool bExempt;
-            double Amount;
+            int32 Amount;
             if (!IsString(Row, TEXT("player_id"), *Player) || Row->Values.Num() != 7 ||
                 !MatchesInteger(Row, TEXT("battle_round"), 1) || !String(Row, TEXT("transaction_id"), Id) ||
                 !SafeId(Id) || Setup.Transactions.Contains(Id) || !String(Row, TEXT("source_id"), Source) ||
                 !String(Row, TEXT("source_kind"), Kind) || !Boolean(Row, TEXT("cap_exempt"), bExempt) ||
-                !Number(Row, TEXT("amount"), Amount) || !FMath::IsFinite(Amount) || FMath::Abs(Amount) > MAX_int32 ||
-                !Amount || Amount != static_cast<int32>(Amount)) { return false; }
-            Balance += static_cast<int32>(Amount);
+                !CommandAmount496(Row, Amount)) { return false; }
+            Balance += Amount;
             if (Balance < 0 || Balance > MAX_int32) { return false; }
             const FString Digest = OfferDigest(Row);
             if (Digest.IsEmpty()) { return false; }
@@ -19538,7 +19557,7 @@ static bool ReadOpeningResources496(const FObject& View, const FLiveCoreState& S
             if (Exact(Kind, TEXT("stratagem_spend")))
             {
                 if (Amount >= 0 || bExempt || !Exact(Player, TEXT("player-a"))) { return false; }
-                Spends.Add(Id, -static_cast<int32>(Amount));
+                Spends.Add(Id, -Amount);
                 Sources.Add(Id, Source);
             }
             else if (Amount < 0 || (Exact(Kind, TEXT("command_phase_start")) ? !bExempt :
@@ -22599,6 +22618,12 @@ static bool NewPaymentEvidence(const FLiveCoreSetup496& Next, const FLiveCoreSet
     return Next.ReplacementSpends.Num() - Earlier.ReplacementSpends.Num() <= Available;
 }
 
+static bool IsPublicPrompt(const FString& Type)
+{
+    return Exact(Type, Opening495::NewOrders) || Exact(Type, Opening495::Replacement) ||
+        Exact(Type, Opening495::Tempting);
+}
+
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     // A public objective request can advance between any two reads. Its
@@ -22681,8 +22706,12 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         // answer and further play. Use B's own authenticated progress or
         // public evidence. Never compare the two players' revision numbers.
         const bool bDiscard = Next.DiscardedSources.Num() > Earlier.DiscardedSources.Num();
+        // A first read by B has no earlier B cards to compare. A fully
+        // verified public prompt also witnesses progress past a private
+        // choice, even with no new transaction or discard.
+        const bool bPublicRead = !Next.Digest.IsEmpty() && IsPublicPrompt(Next.DrawDecision);
         const bool bMissed = !bOwner && Earlier.CanWhenDrawn() &&
-            (bDiscard || Next.bConfirmedRedrawB || Next.AfterDeployment > Earlier.AfterDeployment);
+            (bPublicRead || bDiscard || Next.bConfirmedRedrawB || Next.AfterDeployment > Earlier.AfterDeployment);
         for (const auto& Card : Earlier.DrawSources)
         {
             if (!CardSource(Next, Card.Key) && (!bMissed || Earlier.Resolved(Card.Key))) { return false; }
@@ -30757,11 +30786,6 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         // supersedes the other player's checkpoint, even with unchanged
         // cards and balances. Never compare viewer-local request IDs or
         // revision numbers across the handoff.
-        const auto IsPublicPrompt = [](const FString& Type)
-        {
-            using namespace LiveCoreProtocol::Opening495;
-            return Exact(Type, NewOrders) || Exact(Type, Replacement) || Exact(Type, Tempting);
-        };
         const auto& Published = *Candidate.Setup496;
         for (const auto& View : SetupViews)
         {
@@ -30770,7 +30794,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 Old->AfterDeployment == EAfterDeployment496::AfterDraw &&
                 Published.AfterDeployment == EAfterDeployment496::AfterDraw &&
                 !Exact(Old->DrawDecision, Published.DrawDecision) &&
-                (IsPublicPrompt(Old->DrawDecision) || IsPublicPrompt(Published.DrawDecision)))
+                (LiveCoreProtocol::Setup496::IsPublicPrompt(Old->DrawDecision) ||
+                 LiveCoreProtocol::Setup496::IsPublicPrompt(Published.DrawDecision)))
             { PreviousSetupCheckpoints.AddUnique({Old->Cursor, Old->Hash}); }
         }
         // Only a full, verified projection settles a skipped request.

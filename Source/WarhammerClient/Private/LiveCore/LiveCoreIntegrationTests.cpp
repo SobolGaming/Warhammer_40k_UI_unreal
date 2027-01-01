@@ -550,12 +550,13 @@ static ECardView CardView496(const FLiveCoreState& View, bool bB)
         Same(View.RequestType, TEXT("select_burden_of_trust_guard")) ? ECardView::PrivateA : ECardView::Unknown;
 }
 
-// Match the standard display abbreviations or the verbatim ID for a new card.
+// Match the standard display abbreviations or the bracketed ID for a new card.
 static const FString* ActiveTitle496(const FLiveCoreState& View, const FString& Id)
 {
     using LiveCoreFormations495Integration::Same;
+    const FString Fallback = TEXT("[") + Id + TEXT("]");
     return View.TacticalCards.FindByPredicate([&](const FString& Card)
-    { return Same(Card, Id) || Same(Card.ToLower().Replace(TEXT("'"), TEXT("")).Replace(TEXT(" "), TEXT("-")), Id); });
+    { return Same(Card, Fallback) || Same(Card.ToLower().Replace(TEXT("'"), TEXT("")).Replace(TEXT(" "), TEXT("-")), Id); });
 }
 
 // Projection order can put Discard before Keep. Check all issued rows.

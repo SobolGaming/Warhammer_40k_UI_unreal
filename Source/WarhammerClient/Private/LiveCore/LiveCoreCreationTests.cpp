@@ -2471,8 +2471,8 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
             Access::UsesPlayerBCredential(Remote.Get()) && NoActions(State) && !State.bLastCommandHasOutcome &&
             !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
     }
-    enum class ERead { BeforeDraw, ChangedMode, BeforeShuffle, MissingResolved };
-    for (const auto Scenario : {ERead::BeforeDraw, ERead::ChangedMode, ERead::BeforeShuffle, ERead::MissingResolved})
+    enum class ERead { BeforeDraw, ChangedMode, BeforeShuffle, MissingResolved, Unpaid };
+    for (const auto Scenario : {ERead::BeforeDraw, ERead::ChangedMode, ERead::BeforeShuffle, ERead::MissingResolved, ERead::Unpaid})
     {
         const bool bDraw = Scenario == ERead::BeforeDraw || Scenario == ERead::ChangedMode;
         auto Offer = Start;
@@ -2504,6 +2504,26 @@ static bool CheckPaymentHandoff(FAutomationTestBase& Test, const FControl& Contr
             State.Error.IsEmpty() && (bDraw ? State.TacticalDraw.IsSet() : State.HasAvailableOption(TEXT("shuffle:behind-enemy-lines"))) &&
             Reader->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
         Reader->ContinuePlayerHandoff();
+        if (Scenario == ERead::Unpaid)
+        {
+            auto Waiting = Movement;
+            Waiting.Next = EAfterPlacement496::DeclinedOrders;
+            Waiting.Revision -= 2;
+            Waiting.Discarded = {};
+            Waiting.Pair = Start.Pair;
+            Waiting.Pair.Second.bReplacement = true;
+            if (!Test.TestTrue(Case + TEXT(" / first B read sees the new public offer without a debit"),
+                Access::Respond(Reader.Get(), 200, Delivery(Control, Waiting)) &&
+                Access::Respond(Reader.Get(), 200, CardsView(Waiting)) && State.Error.IsEmpty() &&
+                Access::UsesPlayerBCredential(Reader.Get()) && State.PublicPoints && State.PublicPoints->CommandA == 1 &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::OpeningReplacement &&
+                State.TacticalCards.Contains(TEXT("Beacon")) && State.TacticalCards.Contains(TEXT("No Prisoners")) &&
+                !State.OpeningTacticalSummary().Contains(TEXT("Scouts")) && State.BeaconUnit496().IsEmpty() &&
+                !State.bLastCommandHasOutcome && NoActions(State) &&
+                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+            { return false; }
+            continue;
+        }
         const bool bChanged = Scenario == ERead::ChangedMode;
         auto FixedProjection = Movement.FixedA();
         FixedProjection.Next = EAfterPlacement496::Battle;
@@ -2786,6 +2806,11 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
         const auto Transactions = Ledger->GetArrayField(TEXT("transactions"));
         const auto Debit = Transactions.Last()->AsObject();
         const auto SourceId = Debit->GetStringField(TEXT("source_id"));
+        const auto Amount = Debit->TryGetField(TEXT("amount"));
+        Debit->SetField(TEXT("amount"), MakeShared<FJsonValueNumberString>(TEXT("-1e0")));
+        if (!Test.TestTrue(TEXT("Signed debit keeps its raw token"), DrawJson(Owner).Contains(TEXT("-1e0"))) ||
+            !Retry(TEXT("exponent syntax cannot confirm an integer debit"))) { return false; }
+        Debit->SetField(TEXT("amount"), Amount);
         Debit->SetStringField(TEXT("source_id"), TEXT("stratagem-use:player-a:round-01:000099"));
         if (!Retry(TEXT("an unrelated spend cannot confirm the replacement"))) { return false; }
         Debit->SetStringField(TEXT("source_id"), SourceId);
