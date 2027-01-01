@@ -19591,8 +19591,10 @@ static bool OpeningPair496(const FObject& View, const FObject& Request, FLiveCor
             Entry.Removed = Removed;
             Entry.Companion = Retained;
             Entry.CardsDigest = HiddenRemainder(View, Title, true);
-            Entry.ViewDigest = HiddenRemainder(View, Title, false);
-            return !Entry.CardsDigest.IsEmpty() && !Entry.ViewDigest.IsEmpty();
+            // For Stronghold compare the common waiting view once, then
+            // check the retained card separately for each possible draw.
+            if (Setup.WithoutPairB.IsEmpty()) { Entry.ViewDigest = HiddenRemainder(View, Title, false); }
+            return !Entry.CardsDigest.IsEmpty() && (!Setup.WithoutPairB.IsEmpty() || !Entry.ViewDigest.IsEmpty());
         };
         if (!Setup.RedrawCompanion.IsEmpty())
         {
@@ -22163,6 +22165,8 @@ static bool VerifyRedrawB(const FObject& View, FLiveCoreSetup496& Current,
         const bool bSame = Current.Revision == Prior->Revision;
         if (!bConfirmed || (bSame && (Current.bTargetResolved || !Exact(Current.DrawDecision, Opening495::HiddenType))))
         { return false; }
+        if (bSame && !Prior->WithoutPairB.IsEmpty() &&
+            !Exact(Prior->WithoutPairB, Opening495::HiddenRemainder(View, {}, false, true))) { return false; }
         if (bStronghold && Current.bPrivateDrawsB)
         {
             // Neither original remains. A may have answered the intervening
@@ -22170,8 +22174,7 @@ static bool VerifyRedrawB(const FObject& View, FLiveCoreSetup496& Current,
             const auto* Original = Prior->DrawSources.Find(TEXT("defend-stronghold"));
             if (!Original || Prior->WithoutPairB.IsEmpty() ||
                 (!Prior->bSharedSource && !Owner->KeptCards.Contains(Prior->RedrawCompanion)) ||
-                !Exact(Prior->WithoutPairCardsB, Opening495::HiddenRemainder(View, {}, true, true)) ||
-                (bSame && !Exact(Prior->WithoutPairB, Opening495::HiddenRemainder(View, {}, false, true)))) { return false; }
+                !Exact(Prior->WithoutPairCardsB, Opening495::HiddenRemainder(View, {}, true, true))) { return false; }
             Current.RetiredDrawB = *Original;
         }
         else
@@ -22187,7 +22190,8 @@ static bool VerifyRedrawB(const FObject& View, FLiveCoreSetup496& Current,
             { return !Exact(Title, Retained); });
             if (!NewTitle || !Current.PublicHand.Contains(Retained) ||
                 !Exact(Match->CardsDigest, Opening495::HiddenRemainder(View, *NewTitle, true)) ||
-                (bSame && !Exact(Match->ViewDigest, Opening495::HiddenRemainder(View, *NewTitle, false)))) { return false; }
+                (bSame && Prior->WithoutPairB.IsEmpty() &&
+                    !Exact(Match->ViewDigest, Opening495::HiddenRemainder(View, *NewTitle, false)))) { return false; }
         }
         Current.bConfirmedRedrawB = true;
     }

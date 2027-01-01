@@ -5314,6 +5314,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             { return PlayPair(Strong, Next, Second, bRecover, Then, false, {}, false, First); };
             if (!TestTrue(TEXT("Recover Lines Shuffle, replace Stronghold, keep returned Lines and decline both offers"),
                     DrawBoth(Centre, Lines, EDrawStop::When, EDrawStop::Orders, true)) ||
+                !TestTrue(TEXT("Two passive replacements advance directly to New Orders for A and B"),
+                    DrawBoth(Centre, After.Hand().Second, EDrawStop::Orders)) ||
                 !TestTrue(TEXT("Plunder then Cleanse after shuffling Lines needs two fresh Keeps in mission order"),
                     DrawBoth(Plunder, Cleanse, EDrawStop::When, EDrawStop::When)) ||
                 !TestTrue(TEXT("Cleanse resolved before Stronghold drew Plunder needs only the Plunder Keep"),
