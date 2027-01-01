@@ -1513,7 +1513,9 @@ struct FReserveRoute
                                 (Cards.Contains(TEXT("Assassination")) || Cards.Contains(TEXT("Centre Ground")) ||
                                  Cards.Contains(TEXT("Display of Might")) || Cards.Contains(TEXT("Engage on All Fronts")) ||
                                  Cards.Contains(TEXT("No Prisoners")) || Cards.Contains(TEXT("Outflank")) ||
-                                 Cards.Contains(TEXT("Overwhelming Force")) || Cards.Contains(TEXT("Secure No Man's Land")));
+                                 Cards.Contains(TEXT("Overwhelming Force")) || Cards.Contains(TEXT("Secure No Man's Land")) ||
+                                 Cards.Contains(TEXT("A Tempting Target")) || Cards.Contains(TEXT("Beacon")) ||
+                                 Cards.Contains(TEXT("Burden of Trust")));
                             if (!Test.TestTrue(TEXT("Only A receives fresh bound options on the same issued card request"),
                                 View.DecisionPresentation == Presentation::FiniteOptions &&
                                 LiveButton && LiveButton == View.OpeningKeepOffer && LiveButton != PreviousOffer &&
@@ -1640,9 +1642,9 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-SHUFFLE496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("P2-COMPANION496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
-                        Test.AddInfo(FString::Printf(TEXT("P2-SHUFFLE496 mandatory=%d"), int32(bMandatoryRedraw)));
+                        Test.AddInfo(FString::Printf(TEXT("P2-COMPANION496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }
