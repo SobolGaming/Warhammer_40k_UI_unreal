@@ -2306,7 +2306,7 @@ static TSharedPtr<FJsonObject> PaymentOutcome(const FSetupSnapshot& Start, const
 
 // A journal confirms the submitted answer. An external payment may
 // subsequently apply to the same title, even on a different draw record.
-static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession* Client, const TArray<FOpenRequestAttempt>& Reads,
+static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession& Client, const TArray<FOpenRequestAttempt>& Reads,
     const FSetupSnapshot& Start, const FSetupSnapshot& Journal, const FSetupSnapshot& Current, bool bShuffle,
     FHandView496 CardsView, TFunctionRef<bool(const TCHAR*, int32, const FString&)> Retry)
 {
@@ -2328,7 +2328,7 @@ static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession* Clien
         Discard->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
         if (!Retry(TEXT("a discard without the resolved selection cannot confirm Keep"), 200, DrawJson(Paid))) { return false; }
     }
-    const auto& State = Client->GetState();
+    const auto& State = Client.GetState();
     const FString Title = Start.Pair.First.Title;
     return Test.TestTrue(Title + TEXT(" / only the original command is attributed locally after the other client spends"),
         Access::Respond(Client, 200, Confirmed) && State.Error.IsEmpty() &&
