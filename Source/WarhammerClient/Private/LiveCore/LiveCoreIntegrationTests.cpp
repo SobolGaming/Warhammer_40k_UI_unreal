@@ -1508,7 +1508,9 @@ struct FReserveRoute
                         else if (Deployment == EDeploymentView::CardAction && !bB)
                         {
                             const bool bNewCard = Step == EStep::DrawnA || Step == EStep::TargetedA;
-                            const bool bLinkedPair = Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"));
+                            const bool bLinkedPair =
+                                (Cards.Contains(TEXT("Cleanse")) && Cards.Contains(TEXT("Plunder"))) ||
+                                (Cards.Contains(TEXT("Behind Enemy Lines")) && Cards.Contains(TEXT("Forward Position")));
                             const bool bOpeningShuffle =
                                 (Same(Mission, TEXT("behind-enemy-lines")) || Same(Mission, TEXT("forward-position"))) &&
                                 (Cards.Contains(TEXT("Assassination")) || Cards.Contains(TEXT("Centre Ground")) ||
@@ -1644,9 +1646,9 @@ struct FReserveRoute
                         (bTacticalA == (Step == EStep::ReopenDrawnB)) &&
                         Network.Metadata == Metadata && Network.Projections == Projections) && bTacticalA)
                     {
-                        Test.AddInfo(FString::Printf(TEXT("P2-CLEANSE496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
+                        Test.AddInfo(FString::Printf(TEXT("P2-LINES496 kept=%d targeted=%d beacon=%d guards=%d declined=%d accepted=%d"),
                             Kept, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), int32(bDeclinedReplacement), ExpectedAccepted));
-                        Test.AddInfo(FString::Printf(TEXT("P2-CLEANSE496 mandatory=%d"), int32(bMandatoryRedraw)));
+                        Test.AddInfo(FString::Printf(TEXT("P2-LINES496 mandatory=%d"), int32(bMandatoryRedraw)));
                     }
                     return true;
                 }

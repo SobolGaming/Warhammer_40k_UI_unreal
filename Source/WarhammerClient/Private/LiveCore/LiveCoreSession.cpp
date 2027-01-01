@@ -192,7 +192,7 @@ struct FLiveCoreSetup496
     // Retain its companion through the receipt until the new pair is verified.
     FString RedrawCompanion;
     // The currently eligible card on a shared draw. Only A knows which
-    // member of an original Cleanse and Plunder pair is still pending.
+    // member of a pair with two possible Shuffles is still pending.
     FString ShuffleCard, ShuffleCompanion;
     // Only A's accepted Shuffle can authorize a split on the next full
     // read. Carry that evidence for B if A answers more requests first.
@@ -18144,6 +18144,14 @@ static bool RevealedDraw(const FObject& View, const FString& Owner, EOpeningFixe
     return State.TacticalCards.Num() == 2 && ReadHand(View, State, Hand);
 }
 
+// An original draw can offer either of these missions in succession.
+// With separate sources the only remaining voluntary option is Keep.
+static bool BothCanShuffle496(const TMap<FString, FString>& Sources)
+{
+    return (Sources.Contains(TEXT("cleanse")) && Sources.Contains(TEXT("plunder"))) ||
+        (Sources.Contains(TEXT("behind-enemy-lines")) && Sources.Contains(TEXT("forward-position")));
+}
+
 // Check the opening hand on the pinned 49.6 board. B has a single
 // five-model Scout unit. Core offers both discard prompts on this roster.
 // The contract orders When Drawn before card targets, then opens New Orders.
@@ -18277,9 +18285,9 @@ static bool OpeningChoices496(const FObject& Request, FLiveCoreSetup496& Setup, 
             !StringIds(Payload, TEXT("legal_option_ids"), Legal) || Legal.Num() != 2 ||
             !Exact(Legal[1], FString(bDiscard ? TEXT("discard:") : TEXT("shuffle:")) + Id)) { return false; }
         Setup.PendingKeep = Id;
-        // This pair offers Cleanse first, then Plunder only after Keep.
+        // The first Keep unlocks the second card's own two choices.
         // The loop already checked the earlier marks and the exact offer.
-        if (bOriginalPair && bPair)
+        if (bOriginalPair && BothCanShuffle496(Hand.Sources))
         {
             Setup.ShuffleCard = Id;
             Setup.ShuffleCompanion = Exact(Id, Cards[0]) ? Cards[1] : Cards[0];
@@ -19557,11 +19565,14 @@ static bool OpeningPair496(const FObject& View, const FObject& Request, FLiveCor
         };
         if (!Setup.RedrawCompanion.IsEmpty()) { return Bind(TEXT("defend-stronghold"), Setup.RedrawCompanion); }
         if (!Setup.ShuffleCard.IsEmpty()) { return Bind(Setup.ShuffleCard, Setup.ShuffleCompanion); }
-        if (Hand.Sources.Contains(TEXT("cleanse")) && Hand.Sources.Contains(TEXT("plunder")))
+        if (BothCanShuffle496(Hand.Sources))
         {
-            // A private Keep leaves B at the same checkpoint. Neither
-            // candidate tells B which private decision A is considering.
-            return Bind(TEXT("cleanse"), TEXT("plunder")) && Bind(TEXT("plunder"), TEXT("cleanse"));
+            // A private Keep leaves B at the same checkpoint. Only A can
+            // subsequently identify the removed card, even if its title returns.
+            auto It = Hand.Sources.CreateConstIterator();
+            const auto& First = It.Key();
+            ++It;
+            return Bind(First, It.Key()) && Bind(It.Key(), First);
         }
     }
     return true;
@@ -22264,6 +22275,11 @@ static bool AfterKeep496(const FLiveCoreSetup496& Earlier, const FString& Kind, 
     if (bShuffle && !Earlier.CanShuffle()) { return false; }
     if (!bShuffle && Earlier.RedrawCompanion.IsEmpty()) { return Exact(Kind, Earlier.AfterKeep); }
 
+    // Forward Position still needs its own choice, even if Core first
+    // asks about a replacement that sorts ahead of it.
+    if (bShuffle && Exact(Earlier.ShuffleCompanion, TEXT("forward-position")))
+    { return Exact(Kind, Opening495::WhenDrawn); }
+
     // A replacement can introduce an earlier request, but cannot skip a
     // pending companion. Enforce this on the receipt before the full read.
     if (Exact(Kind, Opening495::WhenDrawn) || Exact(Kind, Opening495::Tempting)) { return true; }
@@ -22376,8 +22392,12 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         // in OpeningChoices496, and is not an outstanding optional Keep.
         const bool bPlunderReturned = Exact(Earlier.ShuffledCard, TEXT("plunder")) &&
             Next.DrawSources.Contains(Earlier.ShuffledCard);
-        if (bPlunderReturned ? (!Exact(Next.PendingKeep, TEXT("plunder")) || Next.KeptCards.Num() != 1 ||
-            !Next.KeptCards.Contains(TEXT("cleanse"))) : !Next.KeptCards.IsEmpty()) { return false; }
+        if (bPlunderReturned && !Exact(Next.PendingKeep, TEXT("plunder"))) { return false; }
+        // On the paired draw, shuffling Forward Position leaves Behind Enemy Lines
+        // resolved. The replacement can precede that Keep in mission order.
+        const bool bKeptCompanion = bPlunderReturned || Exact(Earlier.ShuffleCompanion, TEXT("behind-enemy-lines"));
+        if (Next.KeptCards.Num() != int32(bKeptCompanion) ||
+            (bKeptCompanion && !Next.KeptCards.Contains(Earlier.ShuffleCompanion))) { return false; }
         const auto* Original = Earlier.DrawSources.Find(Earlier.ShuffleCompanion);
         const auto* Source = Next.DrawSources.Find(Earlier.ShuffleCompanion);
         return Exact(Next.Viewer, Earlier.Viewer) && Next.AfterDeployment == EAfterDeployment496::AfterDraw &&
