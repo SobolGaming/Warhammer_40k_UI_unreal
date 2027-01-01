@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 1045, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1046, 2027-01-01 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -31,6 +31,16 @@ The two Windows x64 UE 5.8.3 graphical checks below block merge. Codex runs them
 **Both games.** Check the opening board and 16 footprint outlines. Hand off through the opaque curtain and Ready. Refresh both players. On issued When Drawn choose Keep if offered. For an objective choose an offered marker as B. For carrier or guard choose an offered unit as A and prefer Skip on further assignments if issued. Check B cannot see private selections. Do not seek named draws.
 
 Use only offered options. Check the actor, exact target and displayed cost before submitting once. Verify one creation (201), one start (200), 13 accepted commands through draw and one HTTP 200 per subsequent action. Check both refreshed views for actual balances, scores, active and discarded titles, authorized selections and next prompt. Stop at Movement without moving. Preserve and investigate unexpected responses. Do not synthesize missing decisions.
+
+### Core observations
+
+On 2027-01-01 UTC Codex used the real 49.6.0 AdapterGameServer in process with the client’s GameConfig, synthetic deals and fresh games. A had Scouts and a vehicle deployed. B chose the issued objective. After A used New Orders or paid for replacement on A Tempting Target, both commands committed (200) and A’s CP changed from 1 to 0. Both viewers saw an active Beacon and the earlier discard. Only A saw the historical objective. Identical command replay returned each original receipt without additional spend.
+
+- [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) records that Core went directly to Movement despite a newly drawn Beacon and eligible units. Render the actual prompt. Never invent a carrier or command. After a pinned fix verify the issued selection and redaction.
+- [Core #926](https://github.com/SobolGaming/Warhammer_40k_AI/issues/926) asks Core to clarify the result ID embedded in the public replacement transaction source. Card aliases differed between viewers. No hidden selection was observed in the payment. Keep sources opaque. Use the transaction and actual balance for display. After clarification verify the projected references and replay.
+- These are distinct from [Core #923](https://github.com/SobolGaming/Warhammer_40k_AI/issues/923). The replacement discard and new card can share one source result. New Orders can use separate references. Do not infer the actual command or draw count from result alias equality.
+
+The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md#L1618-L1642) describes these decisions. The sanitized local records are under `.local/development/p2outcome496-core-diagnostic`. These adapter observations are separate from packaged verification.
 
 ## Attached command profiling — Repeated handoff checks
 

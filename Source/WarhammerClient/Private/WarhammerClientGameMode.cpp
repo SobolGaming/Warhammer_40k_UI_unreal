@@ -797,9 +797,10 @@ public:
                                 Value.OpeningScoutAttack, Value.OpeningScoutSave ? TEXT("Armour") : Value.OpeningScoutWound ? TEXT("Wound") : TEXT("Hit"),
                                 Die.GetValue(), Prompt->Detail));
                         }
-                        if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
+                        const FString TacticalSummary = Value.OpeningTacticalSummary();
+                        if (!TacticalSummary.IsEmpty())
                         {
-                            return FText::FromString(Value.OpeningTacticalSummary() + TEXT("\n\n") + Prompt->Detail);
+                            return FText::FromString(TacticalSummary + TEXT("\n\n") + Prompt->Detail);
                         }
                         return FText::FromString(Prompt->Detail);
                     }
@@ -1991,11 +1992,12 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
                     {
                         const auto& Value = State();
-                        if (Value.bOpeningDeployment && !Value.TacticalCards.IsEmpty())
+                        const FString TacticalSummary = Value.OpeningTacticalSummary();
+                        if (!TacticalSummary.IsEmpty())
                         {
                             const FString Fixed = Value.ViewerPlayerId != Value.OpeningTacticalOwner
                                 ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" ")) + TEXT("\n\n") : FString();
-                            return FText::FromString(Fixed + Value.OpeningTacticalSummary());
+                            return FText::FromString(Fixed + TacticalSummary);
                         }
                         return FText::FromString(Value.TacticalCards.IsEmpty() ? Value.MissionSummary :
                             TEXT("Active Tactical missions\n") + FString::Join(Value.TacticalCards, TEXT("\n")));
