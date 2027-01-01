@@ -22199,6 +22199,22 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     return true;
 }
 
+// A verified header can witness a public request without its rows. Preserve
+// the obligation through repeated failed reads, never a guessed option or
+// an answer. Only the owner's actual payload can confirm the marker.
+static void CarryTargetObservation(TSharedPtr<const FLiveCoreSetup496>& Next,
+    const TSharedPtr<const FLiveCoreSetup496>& Previous)
+{
+    if (!Next || !Previous || Next->bTargetResolved || Exact(Next->DrawDecision, Opening495::Tempting) ||
+        (!Previous->bTargetResolved && !Exact(Previous->DrawDecision, Opening495::Tempting)) ||
+        (!Next->Digest.IsEmpty() && Exact(Next->Viewer, TEXT("player-a"))) ||
+        !Exact(Next->Viewer, Previous->Viewer) || !Exact(Next->Session, Previous->Session) ||
+        !Exact(Next->Game, Previous->Game) || Next->Revision < Previous->Revision) { return; }
+    auto Updated = MakeShared<FLiveCoreSetup496>(*Next);
+    Updated->bTargetResolved = true;
+    Next = Updated;
+}
+
 // A direct reopen during placement knows the source selection even if this
 // client never submitted it. Reject its reuse before settling any receipt.
 static bool DistinctRequest(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -22274,8 +22290,13 @@ static bool FollowsDrawDecision(const FLiveCoreSetup496& Next, const FLiveCoreSe
         return Next.AfterDeployment != EAfterDeployment496::Movement ||
             (Exact(Earlier.Viewer, TEXT("player-b")) && (bVerifiedMovementA || Exact(Earlier.ChoiceA, TEXT("tactical"))));
     }
+    // B can first learn that A answered elsewhere from the next public
+    // request. An older private A offer remains bound for A's next read.
     const bool bMasked = Earlier.AfterDeployment == EAfterDeployment496::AfterDraw &&
-        Exact(Earlier.Viewer, TEXT("player-b")) && Exact(Earlier.DrawDecision, Opening495::HiddenType);
+        ((Exact(Earlier.Viewer, TEXT("player-b")) && Exact(Earlier.DrawDecision, Opening495::HiddenType)) ||
+         (Exact(Next.Viewer, TEXT("player-b")) && Exact(Earlier.Viewer, TEXT("player-a")) &&
+            (Exact(Earlier.DrawDecision, Opening495::Guard) || Exact(Earlier.DrawDecision, Opening495::Beacon) ||
+             Exact(Earlier.DrawDecision, Opening495::WhenDrawn))));
     // Another client can answer the public request, including after a
     // header-only read. A newer authenticated read is a lower bound, never
     // a command receipt. SameHand binds the result on the full owner view.
@@ -22357,7 +22378,8 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         (Next.bTargetResolved || !Next.BeaconUnit.IsEmpty() ||
         !Next.GuardChoices.IsEmpty() || !Next.DiscardedSources.IsEmpty())) ||
         (Earlier.bTargetResolved && !Next.bTargetResolved &&
-            (Exact(Next.Viewer, TEXT("player-a")) || Exact(Next.Viewer, Earlier.Viewer)))) { return false; }
+            (Exact(Next.DrawDecision, Opening495::Tempting) || (!Next.Digest.IsEmpty() &&
+             (Exact(Next.Viewer, TEXT("player-a")) || Exact(Next.Viewer, Earlier.Viewer)))))) { return false; }
     if (!Earlier.TargetObjective.IsEmpty() && (Exact(Next.Viewer, TEXT("player-a")) ||
         Exact(Next.Viewer, Earlier.Viewer)) && !Exact(Next.TargetObjective, Earlier.TargetObjective)) { return false; }
     if (Earlier.PublicHand.IsEmpty()) { return true; }
@@ -22594,6 +22616,16 @@ static bool PairedRead(const FLiveCoreSetup496& Fresh, const FLiveCoreSetup496& 
     }
     if (Metadata.Revision == Fresh.Revision) { return true; }
     if (Prior && (Metadata.Revision < Prior->Revision || !DistinctCheckpoint(Metadata, *Prior))) { return false; }
+
+    // Several authenticated choices can occupy the same setup stage.
+    // Follows checked the later projection against this header. If there is
+    // also an earlier offer, the header must advance that checkpoint too.
+    if (Metadata.AfterDeployment == EAfterDeployment496::AfterDraw &&
+        Fresh.AfterDeployment >= Metadata.AfterDeployment)
+    {
+        return !Prior || Prior->AfterDeployment < Metadata.AfterDeployment ||
+            (AdvancesCard(Metadata, *Prior) && FollowsDrawDecision(Metadata, *Prior));
+    }
 
     // A strict intermediate read must fit between the two known views.
     // Hidden B metadata can describe either waiting stage. A reserve metadata
@@ -25658,6 +25690,7 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         if (!FollowsInterruptedSetup(*Metadata.Setup496))
         { Fail(TEXT("The retry conflicts with the last verified setup turn.")); return; }
         PendingSetup = MoveTemp(Metadata.Setup496);
+        LiveCoreProtocol::Setup496::CarryTargetObservation(PendingSetup, InterruptedSetup.FindRef(ExpectedViewerPlayerId));
         State.Status = TEXT("Checking this player's current setup with Core…");
         State.LastHttpStatus = 0;
         FetchProjection();
@@ -30079,6 +30112,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             SetupViews.FindRef(Exact(ExpectedViewerPlayerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a")).Get() : nullptr);
     if (bVerified && Profile == LiveCoreProtocol::ECoreProfile::Core496)
     {
+        LiveCoreProtocol::Setup496::CarryTargetObservation(Candidate.Setup496, PendingSetup);
         const auto& Fresh = Candidate.Setup496;
         bVerified = Fresh && !RetiredSetupCheckpoint(*Fresh, true) &&
             FollowsInterruptedSetup(*Fresh) &&

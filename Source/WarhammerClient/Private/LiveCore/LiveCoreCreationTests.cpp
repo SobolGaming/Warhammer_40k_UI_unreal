@@ -5503,14 +5503,46 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 Seen.AcceptedActionCount == int32(bLocal) && Reads.Num() == 2 &&
                 !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
             { return false; }
-            if (!bLocal)
+            if (bLocal)
+            {
+                // B observes a public choice after A answered a private offer
+                // elsewhere. A must still confirm the missing assignment.
+                if (!Observed->BeginPlayerHandoff()) { return false; }
+                Observed->ContinuePlayerHandoff();
+                if (!TestTrue(Label + TEXT(" / B waits on the private repeat"),
+                    Access::Respond(Observed.Get(), 200, OtherHeader) && Access::Respond(Observed.Get(), 200, OtherHand) &&
+                    AtPlaced(Seen, Peer))) { return false; }
+                Result.AnswerGuard(nullptr);
+                Result.Pair.bSecondPending = true;
+                Result.Follow = EDrawStop::Target;
+                auto PublicChoice = Peer;
+                PublicChoice.Follow = Result.Follow;
+                PublicChoice.Pair = Result.Pair;
+                ++PublicChoice.CardActions;
+                PublicChoice.Revision += 2;
+                Reads.Reset();
+                Observed->Refresh();
+                if (!TestTrue(Label + TEXT(" / the public offer replaces the private wait"),
+                    Access::Respond(Observed.Get(), 200, Delivery(Control, PublicChoice)) &&
+                    Access::Respond(Observed.Get(), 200, CardsView(PublicChoice)) && AtPlaced(Seen, PublicChoice) &&
+                    Seen.GuardChoices496().IsEmpty() && Observed->BeginPlayerHandoff())) { return false; }
+                Observed->ContinuePlayerHandoff();
+                if (!TestTrue(Label + TEXT(" / A verifies the intervening answer without a write"),
+                    Access::Respond(Observed.Get(), 200, Delivery(Control, Result)) &&
+                    Access::Respond(Observed.Get(), 200, CardsView(Result)) && AtPlaced(Seen, Result) &&
+                    !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                { return false; }
+            }
+            else
             {
                 auto Waiting = Peer;
                 Waiting.Pair = Result.Pair;
                 Waiting.Follow = Result.Follow;
                 ++Waiting.Revision;
                 ++Waiting.CardActions;
-                if (!DeclinePair(Observed.Get(), Reads, Result, Waiting, Label, CardsView(Result))) { return false; }
+                if (!TestTrue(Label + TEXT(" / the answer can arrive between header and projection"),
+                    Opens(Result, CardsView(Result), true, &After)) ||
+                    !DeclinePair(Observed.Get(), Reads, Result, Waiting, Label, CardsView(Result))) { return false; }
                 // Start with only B's checkpoint. A header alone can limit
                 // the next read but cannot establish the public option set.
                 for (const bool bInterrupted : {false, true})
@@ -5533,14 +5565,15 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                         PublicView.Error.IsEmpty() && AtPlaced(PublicView, Waiting) &&
                         PublicView.TemptingObjective496().IsEmpty() && Remote->BeginPlayerHandoff()))
                     { return false; }
-                    if (!bInterrupted)
-                    {
-                        Remote->ContinuePlayerHandoff();
-                        if (!TestTrue(Label + TEXT(" / the public subset survives B's refresh"),
-                            Access::Respond(Remote.Get(), 200, Delivery(Control, Result)) &&
-                            Access::Respond(Remote.Get(), 200, UnboundProjection) && !PublicView.Error.IsEmpty() &&
-                            DisplayClearedForHandoff(PublicView) && CardsCleared(PublicView))) { return false; }
-                    }
+                    auto Missing = Result;
+                    Missing.Pair.First.bResolved = false;
+                    Missing.TargetMarker = nullptr;
+                    Remote->ContinuePlayerHandoff();
+                    if (!TestTrue(Label + TEXT(" / A must see a result matching what B witnessed"),
+                        Access::Respond(Remote.Get(), 200, Delivery(Control, Result)) &&
+                        Access::Respond(Remote.Get(), 200, bInterrupted ? CardsView(Missing) : UnboundProjection) &&
+                        !PublicView.Error.IsEmpty() && DisplayClearedForHandoff(PublicView) && CardsCleared(PublicView)))
+                    { return false; }
                     Remote->ContinuePlayerHandoff();
                     if (!TestTrue(Label + TEXT(" / only A receives the authoritative result without a local command"),
                         Access::Respond(Remote.Get(), 200, Delivery(Control, Result)) &&
