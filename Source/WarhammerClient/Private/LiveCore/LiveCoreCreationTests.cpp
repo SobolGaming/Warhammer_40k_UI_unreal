@@ -4030,6 +4030,19 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             if (!TestTrue(Case + TEXT("the waiting player must not receive the owner's automatic resolution"),
                 Opens(Peer, DrawJson(Waiting), false))) { return false; }
         }
+        if (Peer.Follow == EDrawStop::Target && Peer.Pair.First.bReplacement)
+        {
+            auto StaleWait = Peer;
+            StaleWait.Follow = EDrawStop::Beacon;
+            StaleWait.Pair.bSecondPending = true;
+            StaleWait.Revision = PriorB.Revision;
+            Client.ContinuePlayerHandoff();
+            if (!TestTrue(Case + TEXT("a masked wait at B's old revision cannot hide the issued public choice"),
+                StaleWait.Cursor() != PriorB.Cursor() && StaleWait.Digest() != PriorB.Digest() &&
+                Access::Respond(Client, 200, Delivery(Control, StaleWait)) &&
+                (!State.bBusy || Access::Respond(Client, 200, CardsView(StaleWait))) &&
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Cleared())) { return false; }
+        }
         if (PriorB.Revision == Peer.Revision && PriorB.Cursor() != Peer.Cursor())
         {
             const auto RejectWaiting = [&](const TCHAR* Why, const FString& Metadata, const FString& Changed)
@@ -4913,6 +4926,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
                     {TEXT("defend-stronghold"), TEXT("Defend Stronghold")}}, TEXT("keep:behind-enemy-lines"),
                     {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines"), true}, Automatic}},
+                // A private answer hands control to B on a public request.
+                {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
+                    {TEXT("beacon"), TEXT("Beacon")}}, TEXT("shuffle:behind-enemy-lines"),
+                    {{TEXT("a-tempting-target"), TEXT("A Tempting Target"), false, true},
+                        {TEXT("beacon"), TEXT("Beacon")}}, {}, EDrawStop::Target},
                 // One command and an automatic change. Both sources change,
                 // one title returns, and the next private offer names it.
                 {EDrawStop::When, {{TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")},
@@ -4959,7 +4977,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 TArray<FOpenRequestAttempt> Reads;
                 auto Fresh = MakeShared<FLiveCoreSession>(Launch);
                 Access::HoldRequests(Fresh.Get(), Reads);
-                if (StartB.Revision == EndB.Revision)
+                if (StartB.Revision == EndB.Revision || Item.Successor == EDrawStop::Target)
                 {
                     Fresh->OpenExistingSession(Endpoint, Control.Id, StartB.Viewer());
                     if (!TestTrue(FString(Item.Option) + TEXT(" / establish B's pre-command masked checkpoint"),

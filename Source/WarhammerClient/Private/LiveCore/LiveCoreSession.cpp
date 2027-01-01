@@ -22101,7 +22101,10 @@ static bool VerifyMaskedCards(FLiveCoreSetup496& Current, const FLiveCoreSetup49
             !SamePublicCards(Current, *Owner))) { return false; }
         if (bSameRevision)
         {
-            if (!Exact(Current.DrawDecision, Opening495::HiddenType) || Prior->WithoutCardsB.IsEmpty() ||
+            // A confirmed public request for B cannot already have passed
+            // behind B's unchanged private checkpoint.
+            if (!Owner || Exact(Owner->DrawDecision, Opening495::Tempting) ||
+                !Exact(Current.DrawDecision, Opening495::HiddenType) || Prior->WithoutCardsB.IsEmpty() ||
                 !Exact(Current.WithoutCardsB, Prior->WithoutCardsB) ||
                 (bSameCards && Current.DrawSources.OrderIndependentCompareEqual(Prior->DrawSources) &&
                  Current.DiscardedSources.OrderIndependentCompareEqual(Prior->DiscardedSources) &&
