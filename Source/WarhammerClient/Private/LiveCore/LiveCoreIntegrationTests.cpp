@@ -199,8 +199,9 @@ struct FLiveCoreSessionIntegrationTestAccess
         {
             if (!Client.AlreadyAcceptedSetup(Id)) { return false; }
         }
-        for (const auto& Id : *Accepted)
+        for (const auto& Entry : *Accepted)
         {
+            const auto& Id = Entry.Key;
             if (Id.StartsWith(TEXT("view-result-"), ESearchCase::CaseSensitive) &&
                 !Id.Equals(Journal.FailedResult, ESearchCase::CaseSensitive)) { Journal.PlacementSources.Add(Id); }
         }

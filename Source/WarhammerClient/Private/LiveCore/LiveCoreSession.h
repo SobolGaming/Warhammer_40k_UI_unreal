@@ -1953,7 +1953,10 @@ private:
     TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their consumed request or Ingress result to be replayed on return.
-    TMap<FString, TSet<FString>> AcceptedSetupRequests;
+    // Retire a request once per viewer. Only a witnessed New Orders
+    // request can also be referenced as such by that viewer's use history.
+    enum class ERetiredRequest : uint8 { Other, NewOrders };
+    TMap<FString, TMap<FString, ERetiredRequest>> AcceptedSetupRequests;
     bool AlreadyAcceptedSetup(const FString& RequestId) const;
     bool IsRetiredSetupRequest(const FString& RequestId) const;
     TSharedPtr<FLiveCoreScoutCheckpoint> AcceptedScout;

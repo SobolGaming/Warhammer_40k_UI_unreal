@@ -14723,10 +14723,11 @@ TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
         const FString Digest = OfferDigest(Record);
         if (!RecordDigest.IsEmpty() && !Exact(RecordDigest, Digest)) { return {}; }
         RecordDigest = Digest;
-        if (Setup) { Setup->OfferedCost = Cost; Setup->WindowId = Offer.WindowId; }
+        if (Setup) { Setup->OfferedCost = Cost; }
         Offer.Titles.Add(Setup ? TacticalTitle496(Card) : TacticalTitle(Card));
     }
     if (!MatchesHand(State, Offer, Setup)) { return {}; }
+    if (Setup) { Setup->WindowId = Offer.WindowId; }
     return Offer;
 }
 }
@@ -19642,10 +19643,6 @@ static bool OpeningCards496(const FObject& View, const FObject& Request, FLiveCo
     // that evidence for continuity, but never convert it into an active choice.
     // The initial draw count does not describe the current active list.
     if (Hand.Sources.IsEmpty() && Setup.DiscardedSources.IsEmpty()) { return false; }
-    for (const auto& Use : Setup.OrdersByRequest)
-    {
-        if (!Setup.DiscardedSources.Contains(Use.Value)) { return false; }
-    }
     Setup.PublicHand = State.TacticalCards;
     for (const auto& Card : Hand.Sources) { Setup.DrawSources.Add(Card.Key, Card.Value); }
     for (const auto& Id : Hand.Resolved) { Setup.ResolvedCards.Add(Id); }
@@ -22375,7 +22372,15 @@ static bool Projection(const FObject& Envelope, const FObject& View, const FObje
     // A fresh session has no local journal yet. An already answered
     // request cannot also be outstanding in this same projection.
     if (Current->OrdersByRequest.Contains(Current->Request) ||
-        Current->DeclinedOrders.Contains(Current->Request)) { return false; }
+        Current->DeclinedOrders.Contains(Current->Request) ||
+        (!Current->WindowId.IsEmpty() && Current->DeclinedOrders.FindKey(Current->WindowId))) { return false; }
+    // This join is also mandatory on a fresh open with no Tactical hand.
+    // Even a balanced ledger cannot supply a missing discard record.
+    if (!Current->ReplacementSpends.IsEmpty() && Current->DiscardedSources.IsEmpty()) { return false; }
+    for (const auto& Use : Current->OrdersByRequest)
+    {
+        if (!Current->DiscardedSources.Contains(Use.Value)) { return false; }
+    }
     // The common reader checks uniqueness and validates every ID, label and
     // payload against the interaction. Require the complete 49.6 inventory.
     const bool bChoosing = Choices.Num() < 2 &&
@@ -22502,11 +22507,11 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     const auto* Original = Receipt.DrawSources.Find(Id);
     if (!Original) { return false; }
     const auto* Active = Next.DrawSources.Find(Id);
+    const bool bLater = Receipt.bAdvancedPastAnswer || Next.Revision > Receipt.Revision;
     if (Exact(Receipt.SubmittedOption, TEXT("keep:") + Id))
     {
         // A later payment can move the kept mission to discard before
         // the first successful GET. Retain both its resolution and source.
-        const bool bLater = Receipt.bAdvancedPastAnswer || Next.Revision > Receipt.Revision;
         const auto* Source = bLater ? CardSource(Next, Id) : Active;
         return Source && Exact(*Original, *Source) && Next.Resolved(Id);
     }
@@ -22531,7 +22536,9 @@ static bool ConfirmCardAnswer(const FLiveCoreSetup496& Next, const FLiveCoreSetu
     // A mandatory draw can bring the same title back. Core #923 also
     // permits two distinct automatic events with the same result reference.
     // Never infer the chosen option or count redraws from the alias.
-    return Exact(Receipt.SubmittedOption, TEXT("shuffle:") + Id) && !Next.DiscardedSources.Contains(Id);
+    // The command checkpoint has no discard for a Shuffle. On a later
+    // read the returned title can itself have been discarded by Core.
+    return Exact(Receipt.SubmittedOption, TEXT("shuffle:") + Id) && (bLater || !Next.DiscardedSources.Contains(Id));
 }
 
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -22609,11 +22616,17 @@ static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Ear
         // Cross-viewer joins use public records only. A paid discard can
         // be witnessed by either viewer first. It must retain the target.
         if (bSameCards || (bOwner && Exact(Earlier.DrawDecision, Opening495::HiddenType))) { return true; }
+        // When A saw an unresolved choice, B can miss both the private
+        // answer and further play. Use B's own authenticated progress or
+        // public evidence. Never compare the two players' revision numbers.
+        const bool bDiscard = Next.DiscardedSources.Num() > Earlier.DiscardedSources.Num();
+        const bool bMissed = !bOwner && Earlier.CanWhenDrawn() &&
+            (bDiscard || Next.bConfirmedRedrawB || Next.AfterDeployment > Earlier.AfterDeployment);
         for (const auto& Card : Earlier.DrawSources)
         {
-            if (!CardSource(Next, Card.Key)) { return false; }
+            if (!CardSource(Next, Card.Key) && (!bMissed || Earlier.Resolved(Card.Key))) { return false; }
         }
-        return Next.DiscardedSources.Num() > Earlier.DiscardedSources.Num();
+        return bDiscard || bMissed;
     }
     if (!bOwner) { return bSameCards || Next.bConfirmedRedrawB; }
     // A paid discard retains the owner's resolved selection, even when
@@ -25491,7 +25504,8 @@ void FLiveCoreSession::RememberInterruptedSetup()
         // A masked status has no request ID. Retiring an empty value
         // would also reject every later view with no selection result.
         if (!Earlier->Request.IsEmpty())
-        { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
+        { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request,
+                Exact(Earlier->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ? ERetiredRequest::NewOrders : ERetiredRequest::Other); }
     }
     InterruptedSetup.Add(ExpectedViewerPlayerId, PendingSetup);
 }
@@ -30174,7 +30188,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     if (Outcome.Setup496 && !bAdministrator)
     {
         const auto Prior = SetupViews.FindRef(ExpectedViewerPlayerId);
-        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request);
+        AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Prior->Request,
+            Exact(Prior->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ? ERetiredRequest::NewOrders : ERetiredRequest::Other);
         PreviousSetupCheckpoints.Emplace(Prior->Cursor, Prior->Hash);
         // Never lower the read floor after a valid but older journal reply.
         // Keep this private until a matching or newer projection is verified.
@@ -30185,7 +30200,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             if (Observed->Revision > Latest->Revision)
             {
                 if (!Latest->Request.IsEmpty())
-                { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Latest->Request); }
+                { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Latest->Request,
+                    Exact(Latest->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ? ERetiredRequest::NewOrders : ERetiredRequest::Other); }
                 PreviousSetupCheckpoints.Emplace(Latest->Cursor, Latest->Hash);
                 Latest = Observed;
             }
@@ -30390,6 +30406,14 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         }
         for (const auto& Retired : AcceptedSetupRequests)
         {
+            if (bVerified && Exact(Retired.Key, ExpectedViewerPlayerId))
+            {
+                for (const auto& Use : Fresh->OrdersByRequest)
+                {
+                    const auto* Kind = Retired.Value.Find(Use.Key);
+                    if (Kind && *Kind != ERetiredRequest::NewOrders) { bVerified = false; break; }
+                }
+            }
             const auto Own = SetupViews.FindRef(ExpectedViewerPlayerId);
             if ((Fresh && Fresh->bPlacement && Retired.Value.Contains(Fresh->Selection) &&
                     (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) || !Exact(Own->Selection, Fresh->Selection))) ||
@@ -30660,7 +30684,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash, Earlier->Revision, Earlier->Digest});
             }
             if (Earlier && !Earlier->Request.IsEmpty() && !Exact(Earlier->Request, Candidate.Setup496->Request))
-            { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request); }
+            { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->Request,
+                Exact(Earlier->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ? ERetiredRequest::NewOrders : ERetiredRequest::Other); }
             if (Earlier && (Earlier->bPlaced != Candidate.Setup496->bPlaced ||
                 (Earlier->PlacedAlpha.Num() < Candidate.Setup496->PlacedAlpha.Num() &&
                     Earlier->Revision != Candidate.Setup496->Revision)))

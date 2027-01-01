@@ -2304,6 +2304,41 @@ static TSharedPtr<FJsonObject> PaymentOutcome(const FSetupSnapshot& Start, const
     return Root;
 }
 
+// A journal confirms the submitted answer. An external payment may
+// subsequently apply to the same title, even on a different draw record.
+static bool CheckLaterPayment(FAutomationTestBase& Test, FLiveCoreSession* Client, const TArray<FOpenRequestAttempt>& Reads,
+    const FSetupSnapshot& Start, const FSetupSnapshot& Journal, const FSetupSnapshot& Current, bool bShuffle,
+    FHandView496 CardsView, TFunctionRef<bool(const TCHAR*, int32, const FString&)> Retry)
+{
+    const auto Paid = PaymentOutcome(Journal, Current, CardsView(Journal), CardsView);
+    if (!Paid) { return false; }
+    const auto Confirmed = DrawJson(Paid);
+    const auto View = Paid->GetObjectField(TEXT("projection"));
+    const auto Use = View->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    Use->SetStringField(TEXT("request_id"), Start.Alias());
+    if (!Retry(TEXT("a payment cannot claim the answered When Drawn request"), 200, DrawJson(Paid))) { return false; }
+    if (!bShuffle)
+    {
+        Use->SetStringField(TEXT("request_id"), Journal.Alias());
+        const auto Discard = View->GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
+        const auto Source = Discard->GetStringField(TEXT("source_result_id"));
+        Discard->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('b')));
+        if (!Retry(TEXT("a discard with a different draw source cannot confirm Keep"), 200, DrawJson(Paid))) { return false; }
+        Discard->SetStringField(TEXT("source_result_id"), Source);
+        Discard->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+        if (!Retry(TEXT("a discard without the resolved selection cannot confirm Keep"), 200, DrawJson(Paid))) { return false; }
+    }
+    const auto& State = Client->GetState();
+    const FString Title = Start.Pair.First.Title;
+    return Test.TestTrue(Title + TEXT(" / only the original command is attributed locally after the other client spends"),
+        Access::Respond(Client, 200, Confirmed) && State.Error.IsEmpty() &&
+        State.bLastCommandAccepted && State.AcceptedActionCount == 1 && NoActions(State) &&
+        State.PublicPoints && !State.PublicPoints->CommandA &&
+        State.OpeningTacticalSummary().Contains(TEXT("Discarded: ") + Title) &&
+        State.OpeningTacticalSummary().Contains(TEXT("New Orders: ") + Title + TEXT(", 1 CP spent")) &&
+        !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }));
+}
+
 // Keep the offered request constant. The same external use is valid only
 // for a viewer who witnessed its window and the selected option.
 static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Control,
@@ -2341,6 +2376,52 @@ static bool CheckObservedOrders(FAutomationTestBase& Test, const FControl& Contr
     return Observe(TEXT("External New Orders / matching use"), Initial, Confirmed, true, true) &&
         Observe(TEXT("External New Orders / different window"), Initial, DrawJson(Changed), true, false) &&
         Observe(TEXT("External New Orders / unissued target"), DrawJson(Restricted), Confirmed, false, false);
+}
+
+// Another client answers A's private Shuffle and spends CP before B's
+// first local read. Only the earlier resolved companion must still appear.
+static bool CheckShuffleHandoff(FAutomationTestBase& Test, const FControl& Control,
+    const FSetupSnapshot& Start, const FSetupSnapshot& Movement, const FString& Visible, FHandView496 CardsView)
+{
+    const auto Header = Delivery(Control, Movement);
+    for (const bool bMissing : {false, true})
+    {
+        auto Offer = Start;
+        Offer.Follow = EDrawStop::When;
+        Offer.Pair.Second = {TEXT("behind-enemy-lines"), TEXT("Behind Enemy Lines")};
+        Offer.Pair.bSecondPending = true;
+        if (bMissing)
+        {
+            Offer.Pair.First = {TEXT("a-grievous-blow"), TEXT("A Grievous Blow"), true};
+            Offer.Carrier = nullptr;
+        }
+        const FString Case = FString(TEXT("External Shuffle / ")) + Offer.Pair.First.Title;
+        TArray<FOpenRequestAttempt> Reads;
+        auto Reader = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Reader.Get(), Reads);
+        Reader->OpenExistingSession(Endpoint, Control.Id, Offer.Viewer());
+        const auto& State = Reader->GetState();
+        if (!Test.TestTrue(Case + TEXT(" / A sees the issued option"),
+            Access::Respond(Reader.Get(), 200, Delivery(Control, Offer)) && Access::Respond(Reader.Get(), 200, CardsView(Offer)) &&
+            State.Error.IsEmpty() && State.OpeningButtonOffer() && State.HasAvailableOption(TEXT("shuffle:behind-enemy-lines")) &&
+            Reader->BeginPlayerHandoff() && DisplayClearedForHandoff(State))) { return false; }
+        Reader->ContinuePlayerHandoff();
+        if (!Test.TestTrue(Case + TEXT(" / B reads Movement without a local command"),
+            Access::Respond(Reader.Get(), 200, Header) && Access::Respond(Reader.Get(), 200, Visible) &&
+            !State.bLastCommandHasOutcome && NoActions(State) &&
+            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; }))) { return false; }
+        const auto Summary = State.OpeningTacticalSummary();
+        if (bMissing)
+        {
+            if (!Test.TestTrue(Case + TEXT(" / missing resolved companion keeps B behind the curtain"),
+                !State.Error.IsEmpty() && DisplayClearedForHandoff(State) && Summary.IsEmpty())) { return false; }
+        }
+        else if (!Test.TestTrue(Case + TEXT(" / only the resolved companion survives in history"),
+            State.Error.IsEmpty() && Access::UsesPlayerBCredential(Reader.Get()) && State.PublicPoints && !State.PublicPoints->CommandA &&
+            State.TacticalCards.Contains(TEXT("Cleanse")) && Summary.Contains(TEXT("Discarded: Beacon")) &&
+            !Summary.Contains(TEXT("Behind Enemy Lines")) && !Summary.Contains(TEXT("Scouts")))) { return false; }
+    }
+    return true;
 }
 
 // Unlike a carrier or objective, a resolved Keep may have only a boolean
@@ -2552,6 +2633,7 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
     if (!bReplace)
     {
         if (!CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed) ||
+            !CheckShuffleHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
         // B's own answer was acknowledged, but B missed the following public
         // offer. A spent CP in a separate client before B refreshed.
@@ -2632,10 +2714,29 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
             Wire::ReadCommandEnvelope(Access::PendingBody(Free.Get()), FreeAnswer, Error, Wire::EWireProfile::Contract49) &&
             Access::Respond(Free.Get(), 200, Delivery(Control, Declined, EReply::Accepted, FreeAnswer.CommandId, Start.Cursor())) &&
             Access::Respond(Free.Get(), 503, {}) && FreeState.bLastCommandAccepted && Free->CanRefresh())) { return false; }
+        auto Reissued = Start;
+        ++Reissued.CardActions;
+        Reissued.Revision = Declined.Revision + 1;
+        Free->Refresh();
+        if (!Test.TestTrue(Case + TEXT("a different request cannot reopen the declined window"),
+            Access::Respond(Free.Get(), 200, Delivery(Control, Reissued)) && Access::Respond(Free.Get(), 200, CardsView(Reissued)) &&
+            !FreeState.Error.IsEmpty() && FreeState.bLastCommandAccepted && NoActions(FreeState) && Free->CanRefresh())) { return false; }
         Free->Refresh();
         if (!Test.TestTrue(Case + TEXT("a later use cannot reference the declined request"),
             Access::Respond(Free.Get(), 200, Header) && Access::Respond(Free.Get(), 200, Confirmed) &&
             !FreeState.Error.IsEmpty() && FreeState.bLastCommandAccepted && NoActions(FreeState))) { return false; }
+        // Keep the verified debit and use together, but the pre-draw projection
+        // has no discarded Tactical target to substantiate that use.
+        auto PreDraw = Start;
+        PreDraw.Next = EAfterPlacement496::Battle;
+        PreDraw.Carrier = nullptr;
+        TSharedPtr<FJsonObject> Orphan;
+        const auto OriginalDraw = Setup(Control, PreDraw);
+        if (!Opens(PreDraw, OriginalDraw, true) || !Wire::ParseObject(OriginalDraw, Orphan, Error)) { return false; }
+        for (const TCHAR* Key : {TEXT("public_command_point_ledgers"), TEXT("public_stratagem_use_records")})
+        { Orphan->GetObjectField(TEXT("projection"))->SetField(Key, Projection->TryGetField(Key)); }
+        if (!Test.TestTrue(Case + TEXT("fresh draw offer rejects a balanced use without its discarded target"),
+            Opens(PreDraw, DrawJson(Orphan), false))) { return false; }
         const auto Use = Projection->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
         Use->SetStringField(TEXT("request_id"), End.Alias());
         if (!Test.TestTrue(Case + TEXT("a completed use cannot claim the pending Movement request"),
@@ -5817,7 +5918,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
         {
             // Another session can advance before A reconciles a lost Keep,
             // or between a valid receipt and the first full projection.
-            enum class EAdvance { BeforeReplay, PaidAfterKeep, AfterReplay, AfterDraw, AfterBeacon, AfterGuard };
+            enum class EAdvance { BeforeReplay, PaidAfterKeep, PaidAfterShuffle, AfterReplay, AfterDraw, AfterBeacon, AfterGuard };
             struct FReadCase
             {
                 const TCHAR* Name;
@@ -5831,6 +5932,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 {TEXT("external New Orders decline"), EDrawStop::Orders, Pass::DeclinedOrders},
                 {TEXT("both external declines"), EDrawStop::Orders, Pass::TacticalMovement},
                 {TEXT("external payment after Keep"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::PaidAfterKeep},
+                {TEXT("external payment on a reissued title"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::PaidAfterShuffle},
                 {TEXT("Target answered after Keep replay"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterReplay},
                 {TEXT("Target answered after Draw"), EDrawStop::Target, Pass::Drawn, EAdvance::AfterDraw},
                 {TEXT("both declines after Beacon"), EDrawStop::Orders, Pass::TacticalMovement, EAdvance::AfterBeacon},
@@ -5840,7 +5942,8 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
             {
                 const auto Scenario = FString(TEXT("Recovery / ")) + Item.Name + TEXT(" / ");
                 const bool bDraw = Item.Advance == EAdvance::AfterDraw;
-                const bool bPaid = Item.Advance == EAdvance::PaidAfterKeep;
+                const bool bShuffle = Item.Advance == EAdvance::PaidAfterShuffle;
+                const bool bPaid = bShuffle || Item.Advance == EAdvance::PaidAfterKeep;
                 const bool bTarget = Item.Reply == EDrawStop::Target;
                 auto Start = bDraw ? Before : After;
                 auto Journal = After;
@@ -5871,10 +5974,11 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 }
                 else
                 {
-                    Start.Follow = EDrawStop::Discard;
+                    Start.Follow = bShuffle ? EDrawStop::When : EDrawStop::Discard;
                     Start.Pair = Start.Hand();
                     if (bPaid) { Start.Pair.First.bReplacement = false; }
-                    Choice = FString(TEXT("keep:")) + Start.Pair.Pending().Id;
+                    if (bShuffle) { Start.References.First = TEXT('b'); }
+                    Choice = FString(bShuffle ? TEXT("shuffle:") : TEXT("keep:")) + Start.Pair.Pending().Id;
                     if (!bTarget) { Start.Pair.Second = Item.Reply == EDrawStop::When ? After.Hand().First : After.Hand().Second; }
                     Journal.Pair = Start.Pair;
                     Journal.Pair.First.bResolved = true;
@@ -5961,26 +6065,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 };
                 if (bPaid)
                 {
-                    // Only a later projection may prove the kept card was subsequently discarded.
-                    const auto Paid = PaymentOutcome(Journal, Current, CardsView(Journal), CardsView);
-                    if (!Paid) { return false; }
-                    const auto Confirmed = DrawJson(Paid);
-                    const auto Discard = Paid->GetObjectField(TEXT("projection"))->
-                        GetArrayField(TEXT("public_secondary_mission_card_states"))[0]->AsObject();
-                    const auto Source = Discard->GetStringField(TEXT("source_result_id"));
-                    Discard->SetStringField(TEXT("source_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('b')));
-                    if (!RetryRead(TEXT("a discard with a different draw source cannot confirm Keep"), 200, DrawJson(Paid)))
-                    { return false; }
-                    Discard->SetStringField(TEXT("source_result_id"), Source);
-                    Discard->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
-                    if (!RetryRead(TEXT("a discard without the resolved selection cannot confirm Keep"), 200, DrawJson(Paid)) ||
-                        !TestTrue(Scenario + TEXT("only Keep is attributed locally after the other client spends"),
-                            Access::Respond(Lost.Get(), 200, Confirmed) && Recovered.Error.IsEmpty() &&
-                            Recovered.bLastCommandAccepted && Recovered.AcceptedActionCount == 1 && NoActions(Recovered) &&
-                            Recovered.PublicPoints && !Recovered.PublicPoints->CommandA &&
-                            Recovered.OpeningTacticalSummary().Contains(TEXT("Discarded: A Grievous Blow")) &&
-                            Recovered.OpeningTacticalSummary().Contains(TEXT("New Orders: A Grievous Blow, 1 CP spent")) &&
-                            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+                    if (!CheckLaterPayment(*this, Lost.Get(), Reads, Start, Journal, Current, bShuffle, CardsView, RetryRead))
                     { return false; }
                     continue;
                 }
