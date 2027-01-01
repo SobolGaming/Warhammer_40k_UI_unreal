@@ -4782,7 +4782,7 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 { return false; }
             }
         }
-        if (Follow == EDrawStop::When)
+        const auto CheckIssuedAnswers = [&]()
         {
             if (!Reject(TEXT("duplicate public card"), After, Hand, TEXT("no-prisoners"), TEXT("behind-enemy-lines")) ||
                 !Reject(TEXT("wrong source alias"), After, Hand, TEXT("view-result-"), TEXT("view-request-")) ||
@@ -4932,6 +4932,10 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                 { return false; }
             }
 
+            return true;
+        };
+        const auto CheckLostAnswer = [&]()
+        {
             // A loses the Keep response. Another session answers the next
             // decision before A reconciles, so the journal predates the GET.
             for (const auto Next : {EDrawStop::Target, EDrawStop::When})
@@ -5018,7 +5022,9 @@ bool FLiveCoreReserveRoutes496Test::RunTest(const FString&)
                     !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
                 { return false; }
             }
-        }
+            return true;
+        };
+        if (Follow == EDrawStop::When && (!CheckIssuedAnswers() || !CheckLostAnswer())) { return false; }
         if ((Follow == EDrawStop::Target || Follow == EDrawStop::Guard || Follow == EDrawStop::Beacon) &&
             !TestTrue(Label + TEXT(" / incomplete candidate list or skipped Guard marker despite consistent options"),
                 Opens(After, DrawView(*this, Control, Follow, false, EDrawOwner::A, true, &After, true), false))) { return false; }
