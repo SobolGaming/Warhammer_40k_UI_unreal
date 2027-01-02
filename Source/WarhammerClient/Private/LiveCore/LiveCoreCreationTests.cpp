@@ -14031,6 +14031,21 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
             Access::Respond(Reopened.Get(), bCorrection ? 422 : 200, Stale) && View.bUnknown && View.bCanReconcile &&
             NoActions(View) && Reads.IsEmpty() && Access::PendingBody(Reopened.Get()).Equals(Pending, ESearchCase::CaseSensitive)))
         { return false; }
+        if (!bCorrection)
+        {
+            // The first device missed its rejection. Another device already
+            // completed the replacement before the first read the journal.
+            const auto Journal = Receipt.Replace(*Attempt.CommandId, *Submission.CommandId);
+            if (!Check(TEXT("the original refusal can precede a later correction"),
+                Reconcile(Reopened.Get(), Reads, false, Delivery(Control, After), true) &&
+                Access::PendingBody(Reopened.Get()).Equals(Pending, ESearchCase::CaseSensitive) &&
+                Access::Respond(Reopened.Get(), 422, Journal) && !View.bUnknown &&
+                View.bLastCommandCommitted && !View.bLastCommandAccepted && NoActions(View) &&
+                Access::Respond(Reopened.Get(), 200, WithMovedScouts(Setup(Control, After), 25)) &&
+                View.SessionRevision == After.Revision && HasMovementUnits496(View) &&
+                View.AcceptedActionCount == 0 && View.Error.Contains(TEXT("422"))))
+            { return false; }
+        }
         Reopened->Shutdown();
     }
     return true;
