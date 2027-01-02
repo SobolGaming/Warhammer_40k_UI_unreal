@@ -22748,7 +22748,8 @@ static void CarryTargetObservation(TSharedPtr<const FLiveCoreSetup496>& Next,
 static bool DistinctRequest(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
     return Next.Request.IsEmpty() || (!Exact(Next.Request, Earlier.Request) &&
-        !Exact(Next.Request, Earlier.Selection) && !Exact(Next.Request, Earlier.PathSource));
+        !Exact(Next.Request, Earlier.Selection) && !Exact(Next.Request, Earlier.PathSource) &&
+        !Exact(Next.Request, Earlier.RejectedPath));
 }
 
 static bool DistinctCheckpoint(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
@@ -23063,6 +23064,10 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
 {
     if (!Exact(Next.Game, Earlier.Game) || !Exact(Next.Session, Earlier.Session) ||
         Next.Selections < Earlier.Selections) { return false; }
+    // A direct reopen on a correction has no local command history. The
+    // paired header still identifies the spent proposal, never its source.
+    if (!Earlier.RejectedPath.IsEmpty() && Exact(Next.Viewer, Earlier.Viewer) &&
+        (Exact(Next.Request, Earlier.RejectedPath) || Exact(Next.PathSource, Earlier.RejectedPath))) { return false; }
     // A recorded refusal is a journal checkpoint, never a new playable turn.
     if (!Earlier.RefusalCode.IsEmpty() || !Next.RefusalCode.IsEmpty())
     {
@@ -23190,6 +23195,9 @@ static bool PairedRead(const FLiveCoreSetup496& Fresh, const FLiveCoreSetup496& 
     const TSharedPtr<const FLiveCoreSetup496>& Prior)
 {
     if (!Follows(Fresh, Metadata)) { return false; }
+    if (Prior && !Metadata.RejectedPath.IsEmpty() && Exact(Metadata.RejectedPath, Prior->Request) &&
+        (!RetryOf(Metadata, *Prior) || (Fresh.Revision == Metadata.Revision &&
+            (!Exact(Fresh.PathSource, Prior->PathSource) || !Exact(Fresh.PathResult, Prior->PathResult))))) { return false; }
     if (Prior && Metadata.Revision == Prior->Revision)
     {
         // Follows above already matched the new B projection to its own
@@ -30175,6 +30183,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 !Exact(Prior->Cursor, Retained.SetupCursor) || Prior->Revision != Retained.ExpectedRevision ||
                 (Other && !LiveCoreProtocol::Setup496::DistinctCheckpoint(*Outcome.Setup496, *Other)) ||
                 (bPath ? (!Prior->IsPath() || !Prior->CanChooseMovement() || !Retained.Deployment ||
+                    !LiveCoreProtocol::Setup496::DistinctRequest(*Outcome.Setup496, *Prior) ||
                     !Exact(Retained.Deployment->RequestId, Prior->Request) ||
                     !Exact(Retained.Deployment->UnitId, Prior->MovementUnit) ||
                     Retained.ScoutPoses.Num() != Retained.Deployment->Members.Num()) :
@@ -31144,6 +31153,8 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
         for (const auto& Earlier : {SetupViews.FindRef(ExpectedViewerPlayerId), PendingSetup,
             InterruptedSetup.FindRef(ExpectedViewerPlayerId)})
         {
+            if (Earlier && !Earlier->RejectedPath.IsEmpty())
+            { AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId).Add(Earlier->RejectedPath); }
             if (Earlier && Earlier->Revision != Candidate.Setup496->Revision)
             { PreviousSetupCheckpoints.AddUnique({Earlier->Cursor, Earlier->Hash}); }
             else if (Earlier && Candidate.Setup496->bConfirmedRedrawB && !Earlier->WithoutCardsB.IsEmpty() &&

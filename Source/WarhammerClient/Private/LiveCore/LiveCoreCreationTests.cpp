@@ -13917,6 +13917,46 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         { return false; }
     }
     Client->Shutdown();
+
+    // Opening directly at a path has no finite action or prior local
+    // journal to retire the source action or the rejected proposal.
+    for (bool bCorrection : {false, true})
+    {
+        const auto& Current = bCorrection ? Retry : Path;
+        const auto Reopened = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Reopened.Get(), Reads);
+        const auto& View = Reopened->GetState();
+        Reopened->OpenExistingSession(Endpoint, Control.Id, Action.Viewer());
+        FDeploymentDraft Review;
+        Wire::FCommandEnvelope Submission;
+        if (!Check(TEXT("direct reopen binds the path even without a local action receipt"),
+            Access::Respond(Reopened.Get(), 200, bCorrection ? DrawJson(Session) : Delivery(Control, Path)) &&
+            Access::Respond(Reopened.Get(), 200, PathView496(Current)) && View.Deployment &&
+            Review.Review(*View.Deployment, PathRows(*View.Deployment, false)) &&
+            Reopened->SubmitDeployment(*View.Deployment, Review.Poses) &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Reopened.Get()), Submission, Error,
+                Wire::EWireProfile::Contract49))) { return false; }
+        auto Stale = Delivery(Control, After, bCorrection ? EReply::Recorded : EReply::Accepted,
+            Submission.CommandId, Current.Cursor()).Replace(TEXT("submit_finite_decision"), TEXT("submit_parameterized_decision"));
+        if (bCorrection)
+        {
+            TSharedPtr<FJsonObject> Envelope, Status;
+            if (!Wire::ParseObject(Stale, Envelope, Error) ||
+                !Wire::ParseObject(NormalPathStatus(Control, After.Revision, false, true, {}, Action.Viewer(),
+                    MoveScouts, Retry.Alias(), Path.Alias()), Status, Error)) { return false; }
+            Envelope->GetObjectField(TEXT("session"))->SetObjectField(TEXT("lifecycle_status"),
+                Status->GetObjectField(TEXT("lifecycle_status")));
+            Stale = DrawJson(Envelope);
+        }
+        else { Stale = Stale.Replace(After.Alias(), Action.Alias()); }
+        const auto Pending = Access::PendingBody(Reopened.Get());
+        Reads.Reset();
+        if (!Check(TEXT("neither an action nor a rejected proposal can be issued again on reopen"),
+            Access::Respond(Reopened.Get(), bCorrection ? 422 : 200, Stale) && View.bUnknown && View.bCanReconcile &&
+            NoActions(View) && Reads.IsEmpty() && Access::PendingBody(Reopened.Get()).Equals(Pending, ESearchCase::CaseSensitive)))
+        { return false; }
+        Reopened->Shutdown();
+    }
     return true;
 }
 }
