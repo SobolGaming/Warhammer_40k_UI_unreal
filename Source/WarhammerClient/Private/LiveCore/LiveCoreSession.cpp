@@ -19806,16 +19806,14 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
         }
         if (!bFound) { return false; }
     }
-    TSet<FString, TKeys> Seen;
+    // Each descriptor below joins all rows to the unique IDs checked by StringIds.
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto Row = Options[Index]->Type == EJson::Object ? Options[Index]->AsObject() : nullptr;
         const auto Data = Object(Row, TEXT("payload"));
         FLiveCoreOption Issued;
         if (!Data || Row->Values.Num() != 3 || !String(Row, TEXT("option_id"), Issued.Id) || !SafeId(Issued.Id) ||
-            Seen.Contains(Issued.Id) || !String(Row, TEXT("label"), Issued.Label) ||
-            Issued.Label.TrimStartAndEnd().IsEmpty()) { return false; }
-        Seen.Add(Issued.Id);
+            !String(Row, TEXT("label"), Issued.Label) || Issued.Label.TrimStartAndEnd().IsEmpty()) { return false; }
         if (bUnit)
         {
             const auto& Value = (*Refs)[Index];

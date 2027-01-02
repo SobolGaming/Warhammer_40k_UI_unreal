@@ -2436,9 +2436,9 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
     if (!Test.TestTrue(TEXT("Movement / the reordered action offer retains unsupported path rows for display only"),
         Prompt && FString(Prompt->Title) == TEXT("Movement") && Stale && Stale == State.FixedMovementOffer &&
         State.RequestType == TEXT("select_movement_action") && State.Options.Num() == 3 &&
-        State.Options[0].Id == HoldScouts && State.HasAvailableOption(HoldScouts) && State.FiniteOptionLabel(0) == TEXT("Remain Stationary") &&
-        State.FiniteOptionLabel(1) == TEXT("Normal Move") && !State.HasAvailableOption(TEXT("normal_move")) &&
-        State.FiniteOptionLabel(2) == TEXT("Advance") && !State.HasAvailableOption(TEXT("advance")) &&
+        State.Options[0].Id == HoldScouts && State.HasAvailableOption(HoldScouts) && State.FiniteOptionLabel(0) == FString(TEXT("Remain Stationary   /   ")) + MoveScouts &&
+        State.FiniteOptionLabel(1) == FString(TEXT("Normal Move   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("normal_move")) &&
+        State.FiniteOptionLabel(2) == FString(TEXT("Advance   /   ")) + MoveScouts && !State.HasAvailableOption(TEXT("advance")) &&
         InspectReserveUnit(State, Reserves.Last()) == INDEX_NONE)) { return false; }
 
     Client.Refresh();
