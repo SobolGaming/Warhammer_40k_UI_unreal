@@ -2820,8 +2820,8 @@ static bool CheckMovementExit496(FAutomationTestBase& Test, const FControl& Cont
     { return false; }
     const auto WaitingShot = State.SetupPrompt(true, false);
     if (!Check(TEXT("no shooter details or controls for the waiting player"),
-        WaitingShot && FString(WaitingShot->Title) == TEXT("Shooting") && !FString(WaitingShot->Detail).Contains(MoveScouts) &&
-        !FString(WaitingShot->Detail).Contains(TEXT("Scouts")) && Client.BeginPlayerHandoff() &&
+        WaitingShot && FString(WaitingShot->Title) == TEXT("Shooting") &&
+        FString(WaitingShot->Detail) == TEXT("Hand off to Player A for Shooting.") && Client.BeginPlayerHandoff() &&
         DisplayClearedForHandoff(State) && NoActions(State))) { return false; }
 
     // The next metadata names a new request but carries no timing window.
@@ -15426,10 +15426,11 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
 
     // The finite choice and the typed path are distinct commands. A
     // second device can answer the path before our first projection GET.
-    enum class EInterruption { None, LostSelectionReceipt, LostProjection };
-    for (const auto Gap : {EInterruption::None, EInterruption::LostSelectionReceipt, EInterruption::LostProjection})
+    enum class EInterruption { None, LostSelectionReceipt, LostProjection, MovedBeforeReplay };
+    for (const auto Gap : {EInterruption::None, EInterruption::LostSelectionReceipt, EInterruption::LostProjection,
+        EInterruption::MovedBeforeReplay})
     {
-        const bool bRetryElsewhere = Gap != EInterruption::None;
+        const bool bRetryElsewhere = Gap == EInterruption::LostSelectionReceipt || Gap == EInterruption::LostProjection;
         const auto Device = MakeShared<FLiveCoreSession>(Launch);
         const auto& Screen = Device->GetState();
         Reads.Reset();
@@ -15441,9 +15442,13 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         Wire::FCommandEnvelope ActionEnvelope496;
         if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), ActionEnvelope496, Error,
             Wire::EWireProfile::Contract49)) { return false; }
-        if (Gap == EInterruption::LostSelectionReceipt && !Check(TEXT("a later path violation does not decide an uncertain selection"),
-            Access::Respond(Device.Get(), 0, {}) && Reconcile(Device.Get(), Reads, false, DrawJson(Session), true)))
-        { return false; }
+        if (Gap == EInterruption::LostSelectionReceipt || Gap == EInterruption::MovedBeforeReplay)
+        {
+            const auto Metadata = bRetryElsewhere ? DrawJson(Session) : Delivery(Control, After);
+            if (!Check(TEXT("a later correction or moved board still requires the original selection receipt"),
+                Access::Respond(Device.Get(), 0, {}) && Reconcile(Device.Get(), Reads, false, Metadata, true)))
+            { return false; }
+        }
         if (!Check(TEXT("the receipt confirms the selection before granting any editor"),
             Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, ActionEnvelope496.CommandId, Action.Cursor())) &&
             Screen.bLastCommandAccepted && NoActions(Screen))) { return false; }

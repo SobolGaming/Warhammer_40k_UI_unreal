@@ -269,6 +269,9 @@ struct FLiveCoreSetup496 : FLiveCoreHand496
     // A selection or a rejected proposal has no accepted endpoints.
     // Core may already have finished the move on another device.
     FString PendingMoveUnit;
+    // Reconciliation can observe a later request before the original
+    // journal entry arrives. Only the journal revision pins these poses.
+    int64 MovementReceiptRevision = INDEX_NONE;
 
     bool ObservedMover(const FString& ModelId, const FLiveCoreSetup496& Fresh) const
     {
@@ -20230,7 +20233,7 @@ static bool ReadTurnChoices(const FObject& View, const FObject& Request, const F
     if (!Turn) { return false; }
     if (!Setup.CanChooseMovement() && !Setup.CanChooseShooting())
     {
-        if (bShooting)
+        if (bMission || Setup.AfterDeployment == EAfterDeployment496::FollowingShooting)
         {
             Setup.ShootingSummary = Exact(Actor, TEXT("player-a")) ?
                 TEXT("Player A's Shooting is read only.") : TEXT("Player B's Shooting is read only.");
@@ -31340,6 +31343,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         }
         auto Accepted = MakeShared<FLiveCoreSetup496>(*Latest);
         Accepted->Members = Prior->Members;
+        if (Prior->IsMovement()) { Accepted->MovementReceiptRevision = Outcome.Setup496->Revision; }
         if (!Retained.ReserveOption.IsEmpty() || Accepted->bDeployment)
         {
             if (Prior->bDeployment)
@@ -31633,9 +31637,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         // bound, even when Remain Stationary led straight to Shooting.
         // A waiting viewer's older action must not authorize displacement.
         const auto ReceiptView = SetupViews.FindRef(ExpectedViewerPlayerId);
-        const bool bExactReceipt = ReceiptView && ReceiptView->Digest.IsEmpty() &&
-            ReceiptView->AfterDeployment >= EAfterDeployment496::Movement && Fresh &&
-            Fresh->Revision == ReceiptView->Revision;
+        const bool bExactReceipt = ReceiptView && Fresh && Fresh->Revision == ReceiptView->MovementReceiptRevision;
         if (bVerified && !bExactReceipt && Fresh->AfterDeployment >= EAfterDeployment496::Movement)
         {
             const auto& TurnOwner = Fresh->IsReaction() ? Fresh->ReactionTurnOwner : Fresh->MovementActor;
