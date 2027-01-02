@@ -1475,13 +1475,12 @@ struct FSetupSnapshot
     }
     // Store each generated alias on its snapshot so a later prompt
     // cannot index past a table or invalidate another snapshot's ID.
-    mutable FString GeneratedRequest;
+    mutable TCHAR GeneratedRequest[UE_ARRAY_COUNT(TEXT("view-request-")) + 64] = {};
     const TCHAR* NumberedRequest(TCHAR Digit, int32 Index) const
     {
         const FString Number = FString::Printf(TEXT("%02d"), Index);
         const FString Value = TEXT("view-request-") + FString::ChrN(64 - Number.Len(), Digit) + Number;
-        if (GeneratedRequest != Value) { GeneratedRequest = Value; }
-        return *GeneratedRequest;
+        return FCString::Strncpy(GeneratedRequest, *Value, UE_ARRAY_COUNT(GeneratedRequest));
     }
     const TCHAR* SelectionAlias() const
     {
@@ -1607,7 +1606,7 @@ struct FSetupSnapshot
         return FString::ChrN(64, (bB ? TEXT("789") : TEXT("234"))[Choices]);
     }
 };
-const FSetupSnapshot A0{false, 0, 8}, B0{true, 0, 3}, A1{false, 1, 11}, B1{true, 1, 4},
+constexpr FSetupSnapshot A0{false, 0, 8}, B0{true, 0, 3}, A1{false, 1, 11}, B1{true, 1, 4},
     A2{false, 2, 14}, B2{true, 2, 13};
 
 enum class EReply { Metadata, Start, Accepted, Recorded, Unrecorded, Unsupported };
@@ -4544,7 +4543,7 @@ bool FLiveCoreOpeningCreation496Test::RunTest(const FString&)
                     Reconcile(Client.Get(), Attempts, false, Advanced, true) &&
                     Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive));
             };
-            const FSetupSnapshot Recorded{true, 1, 9};
+            constexpr FSetupSnapshot Recorded{true, 1, 9};
             const auto Refused = Delivery(Control, Recorded, EReply::Recorded, Command.CommandId);
             if (!Unknown(TEXT("B's acceptance cannot use A's projection hash"), 200, Accepted.Replace(*B2.Digest(), *A1.Digest())) ||
                 !Unknown(TEXT("B's refusal cannot use A's projection hash"), 422, Refused.Replace(*Recorded.Digest(), *A1.Digest())) ||
