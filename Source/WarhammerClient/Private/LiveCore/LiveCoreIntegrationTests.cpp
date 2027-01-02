@@ -1368,7 +1368,7 @@ struct FReserveRoute
         if (bB != bFollowing)
         {
             return NoChoice(View) && !View.OpeningButtonOffer() &&
-                (!bLater || Same(View.PlayerHeader(), TEXT("PLAYER B   /   R2"))) &&
+                (!bLater || Same(View.PlayerHeader(), bB ? TEXT("PLAYER B   /   R2") : TEXT("PLAYER A   /   R2"))) &&
                 ((!bFollowing && !bLater) || (View.DecisionPresentation == ELiveCoreDecisionPresentation::PrebattleComplete &&
                     Same(Prompt.Detail, bFollowing ? TEXT("Hand off to Player B for Movement.") :
                         TEXT("Hand off to Player A for Movement."))));
@@ -1378,12 +1378,13 @@ struct FReserveRoute
         const bool bSelected = Step == EStep::SelectedMoveA || Step == EStep::SelectedVehicleA ||
             Step == EStep::SelectedDeepA || Step == EStep::SelectedMoveB ||
             ((Step == EStep::LaterMoveA || Step == EStep::RefreshLaterMoveA) && !Same(PreviousChoice, Stationary496));
-        const bool bNew = bLater ? Step == EStep::LaterA || Step == EStep::LaterMoveA :
+        const bool bNew = bLater ? Step == EStep::LaterA || Step == EStep::LaterMoveA || Step == EStep::InspectLaterB :
             Issued.Requests.IsEmpty() || bSelected || Step == EStep::StationaryA || Step == EStep::MovedA;
         if (!View.FixedMovementOffer || View.OpeningButtonOffer() != View.FixedMovementOffer ||
             View.FixedMovementOffer == PreviousOffer || Cards.Requests.Contains(View.RequestId) ||
             (!bFollowing && MovementPath.Offer && Same(View.RequestId, MovementPath.Offer->RequestId)) ||
-            (bLater && !Same(View.PlayerHeader(), TEXT("PLAYER A   /   R2   /   TURN A   /   ACT A"))) ||
+            (bLater && !Same(View.PlayerHeader(), bB ? TEXT("PLAYER B   /   R2   /   TURN B   /   ACT B") :
+                TEXT("PLAYER A   /   R2   /   TURN A   /   ACT A"))) ||
             !Issued.Matches(View, bNew)) { return false; }
         if (Same(View.RequestType, MoveAction496)) { return bFollowing || bLater ? bSelected : TurnPosts != 0; }
         return Same(View.RequestType, MoveUnit496) && !bSelected && UnitRows(View);
@@ -1808,6 +1809,9 @@ struct FReserveRoute
         const bool bLaterMove = bRoundTwo && !bWaitReaction && !bLaterReaction &&
             Same(FollowingPhase, TEXT("battle / movement"));
         const bool bLaterShoot = bRoundTwo && Same(FollowingPhase, TEXT("battle / shooting"));
+        // Core can skip a draw. Inspect the new player's Movement on both
+        // views without treating it as a continuation of A's earlier turn.
+        const bool bNextMove = bLaterMove && LaterShooting > 0;
         if ((bFollowingShoot || bLaterShoot) && bFollowingPost)
         {
             bMissionOpportunity = Prompt && Prompt->Detail &&
@@ -1816,7 +1820,8 @@ struct FReserveRoute
         }
         const auto Deployment = bPrivateB || bPaymentB || bTarget ? EDeploymentView::CardActionB :
             bTargetA ? EDeploymentView::CardAction :
-            bLaterMove ? EDeploymentView::DrawnMovement : bLaterReaction ? EDeploymentView::LaterReaction :
+            bNextMove ? EDeploymentView::FollowingMovement : bLaterMove ? EDeploymentView::DrawnMovement :
+            bLaterReaction ? EDeploymentView::LaterReaction :
             bFollowingMove ? EDeploymentView::FollowingMovement : bFollowingReaction ? EDeploymentView::FollowingReaction :
             bFollowingShoot && !bMissionOpportunity ? EDeploymentView::FollowingShooting :
             bLaterShoot && !bMissionOpportunity ? EDeploymentView::LaterShooting :
@@ -2004,8 +2009,8 @@ struct FReserveRoute
                 if (bPrebattle || bBattle)
                 {
                     const auto& Points = View.PublicPoints;
-                    const bool bNextCommand = LaterShooting > 0 && Same(View.Phase, TEXT("battle / command"));
-                    const int32 CommandPoints = bNextCommand ? 4 : bRoundTwo ? 3 : bCommandB ? 2 : bBattle ? 1 : 0;
+                    const bool bNextTurn = bNextMove || (LaterShooting > 0 && Same(View.Phase, TEXT("battle / command")));
+                    const int32 CommandPoints = bNextTurn ? 4 : bRoundTwo ? 3 : bCommandB ? 2 : bBattle ? 1 : 0;
                     // Observe the actual debit once. Both viewers must keep this
                     // balance and the corresponding receipt through later reads.
                     if (Points && !PaidTitle.IsEmpty() && PaidCommandPoints == INDEX_NONE)
@@ -2109,7 +2114,7 @@ struct FReserveRoute
                     }
                     if ((bAtMovement || bFollowingMove || bLaterMove) &&
                         !Test.TestTrue(TEXT("Only the Movement actor receives a fresh binding and the issued rows"),
-                            MovementRows(View, Prompt.GetValue(), bB, bFollowingMove, bLaterMove))) { return Stop(); }
+                            MovementRows(View, Prompt.GetValue(), bB, bFollowingMove || bNextMove, bLaterMove))) { return Stop(); }
                     if (Step == EStep::OverwatchA || bWaitReaction)
                     {
                         if (!Test.TestTrue(TEXT("The moving player sees only the issued Fire Overwatch handoff"),
@@ -2279,7 +2284,7 @@ struct FReserveRoute
                             if (Step == EStep::ReturnOwnerB) { return Refresh(EStep::RefreshOwnerB); }
                             return Handoff(EStep::FollowingDrawA, TEXT("player-a"));
                         }
-                        if (bLaterMove && !bB)
+                        if (bLaterMove && !bNextMove && !bB)
                         {
                             const bool bAction = Same(View.RequestType, MoveAction496);
                             const FString Choice = PreferredChoice(View);
@@ -2407,7 +2412,11 @@ struct FReserveRoute
                         const bool bMasked = Same(Prompt->Title, TEXT("Private choice"));
                         const bool bWaitingPayment = Same(Prompt->Title, TEXT("New Orders")) ||
                             Same(Prompt->Title, TEXT("Tactical replacement"));
-                        if (!Test.TestTrue(TEXT("Masked and unsupported prompts have no request alias or controls"),
+                        if (bNextMove && bB)
+                        {
+                            if (Step == EStep::InspectLaterB) { PreviousOffer = LiveButton; }
+                        }
+                        else if (!Test.TestTrue(TEXT("Masked and unsupported prompts have no request alias or controls"),
                             Step != EStep::ReturnChoiceB && !Same(Prompt->Title, TEXT("When Drawn")) &&
                             !Same(Prompt->Title, TEXT("Beacon")) && !Same(Prompt->Title, TEXT("Burden of Trust")) &&
                             (!bWaitingTarget || (bB && CardPrompt496(Prompt.GetValue(), true, true))) &&
@@ -2617,8 +2626,10 @@ struct FReserveRoute
                         if (Step == EStep::MovedA) { return Refresh(EStep::RefreshMovedA); }
                         if (Step != EStep::ReturnMoveA) { return Handoff(EStep::WatchMoveB, TEXT("player-b")); }
                     }
+                    // Count only answered offers. The final inspection deliberately leaves one pending.
+                    const int32 AnsweredB = TurnRequestsB.Requests.Num() - int32(bNextMove);
                     const int32 ExpectedAccepted = (bCorrectB ? 26 : 16) + CardRequestsA.Requests.Num() +
-                        CardRequestsB.Requests.Num() + TurnRequestsB.Requests.Num() + int32(bDeclinedA) +
+                        CardRequestsB.Requests.Num() + AnsweredB + int32(bDeclinedA) +
                         LaterMovement + LaterReaction + LaterShooting;
                     Client->Shutdown();
                     if (!Test.TestTrue(TEXT("Shutdown clears the board and hand without answering the pending decision"),
@@ -2639,7 +2650,7 @@ struct FReserveRoute
                             FollowingWhen, int32(bTargeted), int32(bBeaconSelected), GuardAnswers.Num(), Skipped,
                             int32(bPaidOrders), int32(!PaidTitle.IsEmpty() && !bPaidOrders), Declined,
                             PaidTitle.IsEmpty() ? 0 : PaidCommandPoints, int32(bInspectedPayment),
-                            TurnRequestsB.Requests.Num() - int32(bRoundTwo), int32(bDeclinedA), int32(bRoundTwo), bRoundTwo ? 2 : 1,
+                            AnsweredB - int32(bRoundTwo), int32(bDeclinedA), int32(bRoundTwo), bRoundTwo ? 2 : 1,
                             bLaterShoot || bFollowingShoot ? TEXT("shooting") : bLaterMove ? TEXT("movement") : TEXT("command"),
                             LaterMovement, LaterReaction, LaterShooting, int32(bMissionOpportunity), ExpectedAccepted,
                             Network.Metadata, Network.Projections));
