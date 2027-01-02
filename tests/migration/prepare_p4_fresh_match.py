@@ -62,12 +62,10 @@ def get(player, path):
         connection.close()
 
 
-def pose(actor, i, moved=False, projected=False):
+def pose(actor, i, moved=False):
     x = (3 if actor == B else 6 if moved else 2) + 1.8 * (i // 3)
     y = (3 if actor == B else 50) + 1.8 * (i % 3)
     angle = 180 if actor == B else 0
-    if projected:
-        return dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=angle)
     return dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=angle))
 
 

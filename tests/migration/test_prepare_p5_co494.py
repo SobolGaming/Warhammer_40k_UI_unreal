@@ -177,7 +177,10 @@ class CounteroffensiveTests(unittest.TestCase):
         self.enterContext(patch.dict(co.os.environ, WH_P5CO494_DISPOSABLE_SESSION=SESSION))
         self.enterContext(patch.object(co, "create", return_value=SESSION))
         self.enterContext(patch.object(co, "reach_sweep"))
-        self.enterContext(patch.object(co, "finish_sweep", return_value={p: v.defense for p, v in self.players.items()}))
+        # collect_sweep advances each defense cursor. Every attempt needs its own starting frame.
+        self.enterContext(patch.object(co, "finish_sweep", side_effect=lambda route: {
+            p: deepcopy(v.defense) for p, v in self.players.items()
+        }))
         self.enterContext(patch.object(co.core, "projection", side_effect=self.projection))
         self.reads = self.enterContext(patch.object(co.core, "request", side_effect=self.read))
         self.commands = self.enterContext(patch.object(co.ow, "command"))
@@ -225,6 +228,7 @@ class CounteroffensiveTests(unittest.TestCase):
         self.commands.assert_not_called()
 
     def test_reject_wrong_offer_or_unrelated_fought_event(self):
+        self.assertEqual(self.prepare(), self.saved)
         view = self.players[B].before
         request = view["pending_decision"]
         payload = request["payload"]
@@ -236,17 +240,28 @@ class CounteroffensiveTests(unittest.TestCase):
                 (definition, "command_point_cost", 2.0),
                 (definition, "handler_id", "other"),
                 (definition["target_spec"], "target_kind", "enemy_unit")):
-            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(SystemExit):
+            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaisesRegex(
+                    SystemExit, "wrong stratagem, cost or target policy"):
                 co.check_definition(proposal["catalog_record"])
+        with patch.dict(proposal, target_binding={}), self.assertRaisesRegex(SystemExit, "inconsistent pending request"):
+            self.prepare()
+        # Keep the proposal copies consistent so each mutation reaches the offer validator.
+        for obj, key, bad, reason in (
+                (proposal, "target_binding", {"target_player_id": A}, "wrong Fight offer"),
+                (proposal["context"], "timing_window_id", "stale", "wrong Fight offer"),
+                (proposal["context"]["trigger_payload"], "eligible_unit_instance_ids", [units[B]],
+                 "wrong completed activation or eligible unit")):
+            with (self.subTest(key=key), patch.dict(obj, {key: bad}),
+                  patch.dict(payload, proposal_request=proposal),
+                  patch.dict(payload["handler_payload"], proposal_request=proposal),
+                  self.assertRaisesRegex(SystemExit, reason)):
+                self.prepare()
         old_ref = "proposal-payload.schema.json#/$defs/stratagem_target_binding"
         for obj, key, bad in (
                 (request, "actor_id", B),
                 (payload, "declinable", False),
                 (payload["handler_payload"], "declinable", False),
                 (payload["parent"], "resume_token", "private"),
-                (proposal, "target_binding", {"target_player_id": A}),
-                (proposal["context"], "timing_window_id", "stale"),
-                (proposal["context"]["trigger_payload"], "eligible_unit_instance_ids", [units[B]]),
                 (ui["constraints"], "minimum_selections", True),
                 (payload["parent"], "step", "consolidate"),
                 (payload["reaction_window"], "eligible_player_ids", [B]),
