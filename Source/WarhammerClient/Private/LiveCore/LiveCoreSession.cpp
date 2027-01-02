@@ -23436,7 +23436,9 @@ static bool ValidRejection(const FLiveCoreSetup496& Next, const FLiveCoreSetup49
         Exact(Next.RejectedPath, Earlier.PathSource) || Exact(Next.RejectedPath, Earlier.ShotSource))
     { return false; }
     if (!Exact(Next.RejectedPath, Earlier.Request)) { return true; }
-    return Exact(Next.Viewer, Earlier.Viewer) && Exact(Earlier.DrawDecision, Opening495::MovementPath) &&
+    // Even an interrupted header identifies whose proposal this was.
+    return Exact(Next.Viewer, Earlier.Viewer) && Exact(Next.MovementActor, Earlier.MovementActor) &&
+        Exact(Earlier.DrawDecision, Opening495::MovementPath) &&
         (Earlier.MovementUnit.IsEmpty() || RetryOf(Next, Earlier));
 }
 

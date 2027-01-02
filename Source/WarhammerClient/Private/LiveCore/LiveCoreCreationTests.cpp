@@ -15981,9 +15981,9 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
 
     // The finite choice and the typed path are distinct commands. A
     // second device can answer the path before our first projection GET.
-    enum class EInterruption { None, LostSelectionReceipt, LostProjection, MovedBeforeReplay, LostAcrossRounds };
+    enum class EInterruption { None, LostSelectionReceipt, LostProjection, MovedBeforeReplay, LostAcrossRounds, InterruptedHeader };
     for (const auto Gap : {EInterruption::None, EInterruption::LostSelectionReceipt, EInterruption::LostProjection,
-        EInterruption::MovedBeforeReplay, EInterruption::LostAcrossRounds})
+        EInterruption::MovedBeforeReplay, EInterruption::LostAcrossRounds, EInterruption::InterruptedHeader})
     {
         const bool bRetryElsewhere = Gap == EInterruption::LostSelectionReceipt || Gap == EInterruption::LostProjection;
         const auto Device = MakeShared<FLiveCoreSession>(Launch);
@@ -15993,6 +15993,33 @@ static bool CheckMovementPath496(FAutomationTestBase& Test, const FControl& Cont
         Device->OpenExistingSession(Endpoint, Control.Id, Action.Viewer());
         if (!Access::Respond(Device.Get(), 200, Delivery(Control, Action)) ||
             !Access::Respond(Device.Get(), 200, ViewAction)) { return false; }
+        if (Gap == EInterruption::InterruptedHeader)
+        {
+            // Another device selected the action. Only the header reached
+            // this viewer, so we know the mover before we know its unit.
+            Device->Refresh();
+            if (!Check(TEXT("a lost external path projection leaves only the header"),
+                Access::Respond(Device.Get(), 200, Delivery(Control, Path)) && Access::Respond(Device.Get(), 503, {}) &&
+                NoActions(Screen) && Device->CanRefresh())) { return false; }
+            Violation->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+            Violation->SetStringField(TEXT("unit_instance_id"), BetaScouts);
+            const auto Crossed = DrawJson(Session);
+            Violation->SetStringField(TEXT("active_player_id"), Action.Viewer());
+            Violation->SetStringField(TEXT("unit_instance_id"), Unit);
+            Reads.Reset();
+            Device->Refresh();
+            if (!Check(TEXT("a correction cannot change the mover in the interrupted header"),
+                Access::Respond(Device.Get(), 200, Crossed) && !Screen.Error.IsEmpty() &&
+                Reads.Num() == 1 && Device->CanRefresh() && NoActions(Screen))) { return false; }
+            Device->Refresh();
+            if (!Check(TEXT("a matching correction recovers without a local selection or replay"),
+                Access::Respond(Device.Get(), 200, DrawJson(Session)) && Access::Respond(Device.Get(), 200, RetryProjection) &&
+                Screen.Deployment && Screen.RequestId == Retry.Alias() &&
+                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+            { return false; }
+            Device->Shutdown();
+            continue;
+        }
         Device->SubmitOption(NormalId, Screen.OpeningButtonOffer());
         Wire::FCommandEnvelope ActionEnvelope496;
         if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), ActionEnvelope496, Error,
