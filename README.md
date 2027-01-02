@@ -12,7 +12,7 @@ For either path action, set a destination in inches and facing for each model. U
 
 To leave a unit in reserve, select the unit and choose **Remain Stationary** if Core offers it. If [Fire Overwatch](docs/plans/unreal-migration-plan.md#p2-exit--from-movement-to-the-first-shooting-choice-on-496) interrupts Movement, hand off to the indicated player. **Decline Fire Overwatch** passes the opportunity immediately without spending CP. This preview only supports declining. Refresh and hand off as prompted.
 
-In [A’s Shooting phase](docs/plans/unreal-migration-plan.md#p2-shooter--choose-a-shooter-and-shooting-type-on-496), inspect the available units and choose **Submit now** for the one you want. Choose a shooting type when offered. **End Shooting** immediately skips the units listed on that button. Core can finish Shooting without attacks. Weapon declarations are still pending.
+In [either player’s Shooting phase](docs/plans/unreal-migration-plan.md#p2-shooterb--share-shooting-choices-and-show-the-next-round-on-496), inspect the available units and choose **Submit now** for the one you want. Choose a shooting type when offered. **End Shooting** immediately skips the units listed on that button. Core can finish Shooting without attacks. Weapon declarations are still pending.
 
 When Core asks B to [draw Tactical missions](docs/plans/unreal-migration-plan.md#p2-drawb--answer-the-following-tactical-draw-on-496), hand off to B. Check the count on the draw button and choose **Submit now** once. Open **Session** to review both players’ disclosed missions. A can read public titles while B’s private prompt stays hidden.
 
@@ -22,7 +22,9 @@ If B draws [a mission with an objective or unit choice](docs/plans/unreal-migrat
 
 On 49.6.0 either player can [replace a Tactical mission or decline](docs/plans/unreal-migration-plan.md#p2-ordersb--share-tactical-payments-and-declines-on-496) when offered. New Orders shows the base CP cost. A separate replacement offer has its own price. Each button submits immediately. Check the updated balance, discarded cards and payment history in **Session** before answering another request. [Core #925](https://github.com/SobolGaming/Warhammer_40k_AI/issues/925) tracks a missing Beacon choice after a paid draw.
 
-On [B’s Movement turn](docs/plans/unreal-migration-plan.md#p2-moveb--reuse-movement-on-the-following-turn-on-496), select an offered unit and use the same Movement controls. If A gets Fire Overwatch, hand off to A to review it. After a decline, follow the next prompt. B can inspect the first Shooting choices without submitting them. If Core offers mission actions before unit selection, the acting player can inspect the issued choices. Those actions are read-only for both players. Open **Session** to review the cards and costs after moving.
+On [B’s Movement turn](docs/plans/unreal-migration-plan.md#p2-moveb--reuse-movement-on-the-following-turn-on-496), select an offered unit and use the same Movement controls. If A gets Fire Overwatch, hand off to A to review it. After a decline, follow the next prompt. When prompted, hand back to B to choose a shooter and type or to end Shooting. If Core offers mission actions before unit selection, the acting player can inspect the issued choices. Those actions are read-only for both players. Open **Session** to review the cards and costs after moving.
+
+If Core opens round two with Movement or a Tactical draw, check the new round, phase and active player in **Action**. Hand off to the active player to inspect the offered units or draw count. These round two choices are read-only.
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
