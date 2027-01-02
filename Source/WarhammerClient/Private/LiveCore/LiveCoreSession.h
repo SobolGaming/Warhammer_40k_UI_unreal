@@ -1508,6 +1508,7 @@ struct FLiveCoreState
         if (Setup496)
         {
             if (FixedMovementOffer) { return FixedMovementOffer; }
+            if (FixedShootingOffer) { return FixedShootingOffer; }
             if (OpeningDrawOffer) { return OpeningDrawOffer; }
             if (OpeningKeepOffer) { return OpeningKeepOffer; }
             if (PrebattleOffer) { return PrebattleOffer; }
