@@ -69,7 +69,7 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     }
     if ($leaf -ceq 'Test-ClientPackage.ps1') {
         # Load only the watchdog helpers and evaluate the argument list with inert paths.
-        foreach ($name in 'Get-PackageTimeoutSeconds', 'Assert-PackageDeadline') {
+        foreach ($name in 'Get-PackageTimeoutSeconds', 'Get-PackageStopGraceSeconds', 'Assert-PackageDeadline') {
             $definitions = @($parameterAst.FindAll({ param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
             }, $false))
@@ -90,18 +90,23 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
                 Assert-True ($flags.Count -eq 1 -and $flags[0] -ceq "-WarhammerCoreVersion=$CoreVersion") ("Unexpected $Mode package profile for $CoreVersion")
                 Assert-True ($arguments -ccontains '-NullRHI' -and $arguments -ccontains '-RenderOffScreen' -and
                     $arguments -ccontains ('-ExecCmds=Automation RunTests ' + $selector)) 'Package automation arguments changed'
-                $limit = if ($Mode -eq 'Resources') { 120 } elseif ($CoreVersion -ceq '49.6.0') { 330 } else { 240 }
+                $limit = if ($Mode -eq 'Resources') { 120 } elseif ($CoreVersion -ceq '49.6.0') { 720 } else { 240 }
+                if ($Mode -eq 'Core') {
+                    $expectedGrace = if ($CoreVersion -ceq '49.6.0') { 15 } else { 5 }
+                    Assert-True ((Get-PackageStopGraceSeconds $CoreVersion) -eq $expectedGrace) "Wrong owned host grace for $CoreVersion"
+                }
                 $record = [ordered]@{
                     timeoutSeconds = Get-PackageTimeoutSeconds $Mode $CoreVersion
                     over240Seconds = $false; nativeWaitSeconds = $null
                 }
                 Assert-True ($record.timeoutSeconds -is [int] -and $record.timeoutSeconds -eq $limit) "Expected $limit seconds for $Mode $CoreVersion"
-                if ($limit -eq 330) {
+                if ($limit -gt 240) {
                     # ReopenSessionAction can still be running as the batch crosses the old deadline.
                     Assert-PackageDeadline $record 240
                     Assert-True (!$record.over240Seconds) 'Marked a Core 49.6 overrun at exactly 240 seconds'
                     Assert-PackageDeadline $record 240.09
                     Assert-True $record.over240Seconds 'Missed the Core 49.6 overrun at 240.09 seconds'
+                    Assert-PackageDeadline $record 420.09
                 }
                 Assert-PackageDeadline $record $limit
                 Assert-True ($record.over240Seconds -eq ($limit -gt 240)) "Wrong marker at the $Mode $CoreVersion deadline"
