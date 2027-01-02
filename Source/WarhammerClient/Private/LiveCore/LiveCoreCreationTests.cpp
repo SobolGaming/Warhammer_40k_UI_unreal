@@ -13930,14 +13930,14 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
         if (!Access::Respond(Device.Get(), 200, Delivery(Control, Action)) ||
             !Access::Respond(Device.Get(), 200, ViewAction)) { return false; }
         Device->SubmitOption(NormalId, Screen.OpeningButtonOffer());
-        Wire::FCommandEnvelope Selection;
-        if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), Selection, Error,
+        Wire::FCommandEnvelope ActionEnvelope496;
+        if (!Wire::ReadCommandEnvelope(Access::PendingBody(Device.Get()), ActionEnvelope496, Error,
             Wire::EWireProfile::Contract49)) { return false; }
         if (bRetryElsewhere && !Check(TEXT("a later path violation does not decide an uncertain selection"),
             Access::Respond(Device.Get(), 0, {}) && Reconcile(Device.Get(), Reads, false, DrawJson(Session), true)))
         { return false; }
         if (!Check(TEXT("the selection receipt permits a newer board or corrected proposal"),
-            Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, Selection.CommandId, Action.Cursor())) &&
+            Access::Respond(Device.Get(), 200, Delivery(Control, Path, EReply::Accepted, ActionEnvelope496.CommandId, Action.Cursor())) &&
             Screen.bLastCommandAccepted && NoActions(Screen) &&
             Access::Respond(Device.Get(), 200, bRetryElsewhere ? PathView496(Retry) : WithMovedScouts(Setup(Control, After), 25)) &&
             Screen.Error.IsEmpty() && Screen.AcceptedActionCount == 1 &&
