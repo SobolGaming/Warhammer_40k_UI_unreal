@@ -256,10 +256,16 @@ struct FLiveCoreSetup496
         return AfterDeployment == EAfterDeployment496::Movement &&
             DrawDecision.Equals(TEXT("submit_stratagem_target_proposal"), ESearchCase::CaseSensitive);
     }
-    bool CanDeclineReaction() const
+    // A journal can pair a later reaction header with the earlier New
+    // Orders payment window. Only a projection supplies the reaction record.
+    bool HasReactionDetails() const
     {
         return IsReaction() && !WindowId.IsEmpty() && !ReactionRecord.IsEmpty() &&
-            !ReactionTurnOwner.IsEmpty() && !MovementActor.IsEmpty() &&
+            !ReactionTurnOwner.IsEmpty() && !MovementActor.IsEmpty();
+    }
+    bool CanDeclineReaction() const
+    {
+        return HasReactionDetails() &&
             Viewer.Equals(MovementActor, ESearchCase::CaseSensitive);
     }
     FString ShootingSummary;
@@ -23301,7 +23307,7 @@ static bool Follows(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earl
         (Exact(Next.Request, Earlier.RejectedPath) || Exact(Next.PathSource, Earlier.RejectedPath))) { return false; }
     // Headers omit reaction details. Compare only complete projections.
     // Catalog records can recur in later windows within the same viewer.
-    if (Earlier.IsReaction() && Next.IsReaction() && !Earlier.WindowId.IsEmpty() && !Next.WindowId.IsEmpty())
+    if (Earlier.HasReactionDetails() && Next.HasReactionDetails())
     {
         const bool bSameWindow = Exact(Earlier.WindowId, Next.WindowId);
         const bool bSameRecord = Exact(Earlier.ReactionRecord, Next.ReactionRecord);
@@ -31208,7 +31214,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             if ((Fresh && Fresh->bPlacement && Retired.Value.Contains(Fresh->Selection) &&
                     (!Own || !Exact(Retired.Key, ExpectedViewerPlayerId) || !Exact(Own->Selection, Fresh->Selection))) ||
                 (Fresh && (Retired.Value.Contains(Fresh->Request) || Retired.Value.Contains(Fresh->SelectionResult) ||
-                    (Fresh->IsReaction() && Retired.Value.Contains(Fresh->WindowId)))) ||
+                    (Fresh->HasReactionDetails() && Retired.Value.Contains(Fresh->WindowId)))) ||
                 (PendingSetup && Retired.Value.Contains(PendingSetup->Request))) { bVerified = false; break; }
         }
         if (!bVerified) { Error = TEXT("The setup projection differs from the verified player, request, missions or reserves."); }
@@ -31488,7 +31494,7 @@ void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissi
                 auto& Retired = AcceptedSetupRequests.FindOrAdd(ExpectedViewerPlayerId);
                 Retired.Add(Earlier->Request, Exact(Earlier->DrawDecision, LiveCoreProtocol::Opening495::NewOrders) ?
                     ERetiredRequest::NewOrders : ERetiredRequest::Other);
-                if (Earlier->IsReaction() && !Earlier->WindowId.IsEmpty()) { Retired.Add(Earlier->WindowId); }
+                if (Earlier->HasReactionDetails()) { Retired.Add(Earlier->WindowId); }
             }
             if (Earlier && (Earlier->bPlaced != Candidate.Setup496->bPlaced ||
                 (Earlier->PlacedAlpha.Num() < Candidate.Setup496->PlacedAlpha.Num() &&

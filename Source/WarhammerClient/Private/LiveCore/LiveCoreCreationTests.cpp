@@ -3404,6 +3404,56 @@ static bool CheckPaidOutcome(FAutomationTestBase& Test, const FControl& Control,
             !CheckObservedOrders(Test, Control, Start, End, Initial, Confirmed, CardsView, Opens) ||
             !CheckPaymentHandoff(Test, Control, Start, Other, Visible, CardsView) ||
             !CheckResolvedDiscard(Test, Control, Start, End, CardsView)) { return false; }
+        // A lost the New Orders receipt. A second device finished Movement
+        // stationary, so the reconciliation read is already at B's reaction.
+        const auto Reaction = [&](FSetupSnapshot& Next, const FString& Movement)
+        {
+            const auto Before = Next;
+            Next.Revision += 6;
+            Next.Next = EAfterPlacement496::FixedReaction;
+            TSharedPtr<FJsonObject> Root;
+            if (!Wire::ParseObject(Movement.Replace(Before.Alias(), Next.Alias())
+                .Replace(*Before.Cursor(), *Next.Cursor()).Replace(*Before.Digest(), *Next.Digest()), Root, Error) ||
+                !AddOverwatch(Test, Control, Root->GetObjectField(TEXT("projection")), Next.Alias(),
+                    Next.bB ? TEXT('6') : TEXT('5'), Next.bB ? TEXT('e') : TEXT('d'))) { return FString(); }
+            Root->SetNumberField(TEXT("session_revision"), Next.Revision);
+            return DrawJson(Root);
+        };
+        auto ReactionA = End;
+        auto ReactionB = Other;
+        const auto WaitingView = Reaction(ReactionA, Confirmed);
+        const auto ActingView = Reaction(ReactionB, Visible);
+        TArray<FOpenRequestAttempt> ReplayReads;
+        auto Replay = MakeShared<FLiveCoreSession>(Launch);
+        Access::HoldRequests(Replay.Get(), ReplayReads);
+        Replay->OpenExistingSession(Endpoint, Control.Id, Start.Viewer());
+        const auto& Recovered = Replay->GetState();
+        if (!Test.TestTrue(Case + TEXT("open New Orders before a remote Movement exit"),
+            Access::Respond(Replay.Get(), 200, Delivery(Control, Start)) && Access::Respond(Replay.Get(), 200, Initial) &&
+            Recovered.OpeningButtonOffer())) { return false; }
+        Replay->SubmitOption(Id, Recovered.OpeningButtonOffer());
+        Wire::FCommandEnvelope Payment;
+        if (!Test.TestTrue(Case + TEXT("the later reaction header survives replay of the earlier payment receipt"),
+            Wire::ReadCommandEnvelope(Access::PendingBody(Replay.Get()), Payment, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Replay.Get(), 0, {}) && Reconcile(Replay.Get(), ReplayReads, false, Delivery(Control, ReactionA), true) &&
+            Access::Respond(Replay.Get(), 200, Delivery(Control, End, EReply::Accepted, Payment.CommandId, Start.Cursor())) &&
+            Recovered.bLastCommandAccepted && Recovered.bBusy && NoActions(Recovered))) { return false; }
+        ReplayReads.Reset();
+        if (!Access::Respond(Replay.Get(), 200, WaitingView)) { return false; }
+        const auto Prompt = Recovered.SetupPrompt(true, false);
+        if (!Test.TestTrue(Case + TEXT("A sees the paid history and a separate reaction window for B"),
+            Recovered.Error.IsEmpty() && Recovered.ProjectionRevision == ReactionA.Revision &&
+            Recovered.AcceptedActionCount == 1 && HasPayment(Recovered.OpeningTacticalSummary()) && NoActions(Recovered) &&
+            Prompt && FString(Prompt->Title) == TEXT("Fire Overwatch") &&
+            Replay->BeginPlayerHandoff() && DisplayClearedForHandoff(Recovered))) { return false; }
+        Replay->ContinuePlayerHandoff();
+        if (!Test.TestTrue(Case + TEXT("only authenticated B receives the reaction after payment recovery"),
+            Access::Respond(Replay.Get(), 200, Delivery(Control, ReactionB)) && Access::Respond(Replay.Get(), 200, ActingView) &&
+            Recovered.Error.IsEmpty() && Access::UsesPlayerBCredential(Replay.Get()) && Recovered.RequestId == ReactionB.Alias() &&
+            Recovered.Overwatch && Recovered.CurrentDecline() == Recovered.Overwatch && !Recovered.bLastCommandHasOutcome &&
+            !Recovered.OpeningTacticalSummary().Contains(TEXT("Scouts")) &&
+            !ReplayReads.ContainsByPredicate([](const auto& Read) { return Read.bMutation || Read.bAdministrator; })))
+        { return false; }
         // B's own answer was acknowledged, but B missed the following public
         // offer. A spent CP in a separate client before B refreshed.
         auto Target = Waiting;
