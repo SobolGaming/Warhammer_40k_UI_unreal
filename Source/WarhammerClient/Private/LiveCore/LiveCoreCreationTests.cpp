@@ -3269,13 +3269,38 @@ static bool CheckMovementChoices496(FAutomationTestBase& Test, const FControl& C
         !Test.TestTrue(TEXT("When Drawn / B sees the authenticated discard and retains the private carrier"),
         ResultVisible(Resumed, Discarded) && Resumed.AcceptedActionCount == 1 &&
         Return->BeginPlayerHandoff() && DisplayClearedForHandoff(Resumed))) { return false; }
+    auto Concealed = Discarded;
+    ++Concealed.CardActions;
+    Concealed.Revision += 3;
     Discarded.bB = false;
     Discarded.Revision = Masked.Revision;
     Return->ContinuePlayerHandoff();
-    return Test.TestTrue(TEXT("When Drawn / A sees both discards but only A's own carrier after handoff"),
+    if (!Test.TestTrue(TEXT("When Drawn / A sees both discards but only A's own carrier after handoff"),
         Access::Respond(Return.Get(), 200, Delivery(Control, Discarded)) &&
         Access::Respond(Return.Get(), 200, BothHands(Discarded)) && ResultVisible(Resumed, Discarded) &&
-        !Resumed.bLastCommandHasOutcome && !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation; }));
+        !Resumed.bLastCommandHasOutcome && !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation; })))
+    { return false; }
+
+    // B answers on another client. A's paired read can witness the new
+    // public prompt before B's locally cached private offer is refreshed.
+    auto PublicOrders = Discarded;
+    PublicOrders.Follow = EDrawStop::Orders;
+    PublicOrders.Pair.First.bResolved = true;
+    ++PublicOrders.CardActions;
+    ++PublicOrders.Revision;
+    Return->Refresh();
+    if (!Test.TestTrue(TEXT("When Drawn / A sees public progress past a private offer answered elsewhere"),
+        Access::Respond(Return.Get(), 200, Delivery(Control, PublicOrders)) &&
+        Access::Respond(Return.Get(), 200, BothHands(PublicOrders)) && CommandView(Resumed, PublicOrders) &&
+        Message(Resumed).StartsWith(TEXT("New Orders")) && NoActions(Resumed) && !Resumed.OpeningButtonOffer() &&
+        Resumed.BeaconUnit496() == MoveScouts && !Resumed.bLastCommandHasOutcome &&
+        Return->BeginPlayerHandoff() && DisplayClearedForHandoff(Resumed))) { return false; }
+    Return->ContinuePlayerHandoff();
+    return Test.TestTrue(TEXT("When Drawn / B cannot conceal A's confirmed public request with a private offer"),
+        Access::Respond(Return.Get(), 200, Delivery(Control, Concealed)) &&
+        Access::Respond(Return.Get(), 200, BothHands(Concealed)) &&
+        !Resumed.Error.IsEmpty() && DisplayClearedForHandoff(Resumed) && NoActions(Resumed) &&
+        !Attempts.ContainsByPredicate([](const auto& Call) { return Call.bMutation || Call.bAdministrator; }));
 }
 
 // A journal confirms the submitted answer. An external payment may

@@ -23361,13 +23361,13 @@ static bool RetainedHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496&
 
 static bool SameHand(const FLiveCoreSetup496& Next, const FLiveCoreSetup496& Earlier)
 {
-    // A handoff from a masked view to the owner can reveal a newer
-    // public request. A waiting viewer cannot hide or replace a public
-    // prompt that the acting viewer has already confirmed.
+    // Either viewer can see public progress first, including after a
+    // private answer on another client. The viewer's paired read and
+    // previous checkpoint still have to agree. Once public, the request
+    // cannot be concealed or replaced by the other viewer.
     if (Earlier.AfterDeployment == EAfterDeployment496::FollowingDrawn &&
         Next.AfterDeployment == Earlier.AfterDeployment && !Exact(Next.Viewer, Earlier.Viewer) &&
-        !Exact(Earlier.DrawDecision, Opening495::HiddenType) &&
-        (IsPublicPrompt(Earlier.DrawDecision) || IsPublicPrompt(Next.DrawDecision)) &&
+        IsPublicPrompt(Earlier.DrawDecision) &&
         (!Exact(Earlier.DrawDecision, Next.DrawDecision) || !Exact(Earlier.MovementActor, Next.MovementActor)))
     { return false; }
     // A public objective request can advance between any two reads. Its
