@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 1066, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 1067, 2027-01-02 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority, 2027-01-01.** Apply [frontier first](#frontier-first) to every change. Follow the [project-wide criteria](#acceptance-for-every-interaction) and [implementation sequence](#implementation-sequence-and-audit). Remove redundant work while extending useful gameplay on the approved HUD. Keep visual polish separate. Preserve working controls, helpful explanations, authorized data and exact Core sessions.
+
+## P2-SELECTB — Share objective and unit choices on 49.6
+
+On `codex/p2-selectb-496`, extend the [following Tactical hand](#p2-whenb--answer-following-when-drawn-choices-on-496) with existing objective, carrier and repeated guard controls. Use the [Core-issued choice](https://github.com/SobolGaming/Warhammer_40k_AI/blob/275cd2ffc4c140373a54a3c5062a9801fdf471a0/docs/ADAPTER_DECISION_CONTRACT.md) and distinguish the acting player from the mission owner. Stop at the next unsupported interaction. Paid choices, weapon declarations and further movement are separate.
+
+- [ ] Reuse the existing controls for an issued objective, carrier or guard including Skip and fresh repeated requests. Show the actor the issued rows and send the exact choice once. Preserve session, game, actor, viewer, alias, request, revision, mission and option binding, refusal, replay, stale and uncertain delivery safeguards.
+- [ ] Retain both hands’ authorized selections, discards, cards, models, terrain and resource totals through refresh, results and handoff. Confirm the correct hand’s receipts, preserve concealed choices and reject unrelated changes. Never predict the actor, eligible rows, count, sequence or next action.
+- [ ] Replace obsolete read-only expectations with focused shared tests. Extend the existing live game to follow these issued choices. Record actual coverage, time and inventory without adding a campaign per card.
+
+### Following objective and unit verification
+
+**Expanded frontier slot 50 on parent `8e0a69adf861ba64a90b98d2c0d4b3597234edbb`.** Run the [frontier schedule](#choose-complementary-games) across all supported interactions, faults and the longest currently supported game. Include the opening views, receipts, metadata, guards, creation, reserve routes, terrain, Overwatch and Shooting controls. Carry forward B’s unobserved When Drawn input if offered. Record unreachable gameplay separately. Next scheduled expansion after this slot is 55.
+
+- [ ] Freeze the runtime source, complete independent CODE and requirements reviews, build the Windows Development Editor and run focused interaction, privacy and recovery tests, discovery, the five Slate controls, Unit and Camera, launcher controls, [ordered histories](../development/history-discovery.md#commands) and both transport checks.
+- [ ] Run `Warhammer.LiveCore.Integration.RealSessionAction`, `ReopenSessionAction` and `LocalPlayerHandoffAction` in independent 49.6.0 games, plus the delayed observer. Build and check Resources, Managed, Attach, 49.5, 49.4 and default in the verified [current installation](#windows-playtest-slot). Record the actual requests, any gaps and timing. Linux remains untested.
+- [ ] **P2-SELECTB496-V1, required before merge.** Codex runs one visible Managed game when the display is free. No owner retest is required. Use Windows x64, UE 5.8.3 and [Core 49.6.0](../development/p10-core496-client.md#one-time-opt-in-preparation) at `275cd2ffc4c140373a54a3c5062a9801fdf471a0` over loopback. Follow [build and install](../development/p2-selection-496.md#prepare-and-compile) with both `$expectedSource` values set to the reviewed runtime SHA and a fresh copy label. Use that receipt with the [Managed launch steps](../development/p2-outcome-496.md#build-and-verify). Verify the physical current installation before every launch. Allow one game window for up to 25 minutes for entry and observation. Keep request deadlines unchanged.
+
+1. Choose Fixed Assassination and Bring It Down for A and Tactical for B. Check the [opening terrain](../development/p3-terrain-496.md#automated-footprint-check). Reserve both A units. Place both squads at the [Scout positions](../development/p2-selection-496.md#scout-positions). Pass both redeploys and pre-battle actions. Use Hand off and Ready for each viewer change.
+2. Select the Scouts, Deep Strike and the vehicle in turn when offered. Choose Remain Stationary for each. Inspect the issued reaction on both viewers. Check privacy, actor, description and unchanged board. Refresh the actor, decline once and verify the response and actual next request.
+3. Check Shooting handoff, refresh A and select the Scouts. Check the displayed shooting types, choose Normal if offered and inspect the actual outcome. At Command, verify that A can only hand off, B sees the issued draw count and Refresh keeps the offer. Confirm the draw once as B.
+4. Refresh and inspect the actual next request. For When Drawn choose Keep if offered or another issued row. For an objective, carrier or guard, hand off to the named actor where necessary. Refresh, choose a listed objective or unit, then use Skip if offered on another guard request. Never synthesize a selection. Submit once, check the resulting state and repeat only for fresh supported offers. Stop at a different interaction. Do not reroll for a particular prompt.
+5. Check both viewers with Hand off, Ready and Refresh. Verify the curtain, public titles, authorized assignments and absence of another player’s private choices or receipts. Check ten placed and four unplaced models, terrain, missions, CP and VP. Record actual offers and gaps, HTTP results, timings, captures, fixed executable path and hash and clean shutdown. Investigate unexpected responses.
 
 ## P2-WHENB — Answer following When Drawn choices on 49.6
 
