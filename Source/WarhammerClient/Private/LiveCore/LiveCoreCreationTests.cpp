@@ -13920,35 +13920,41 @@ static bool CheckNormalPath496(FAutomationTestBase& Test, const FControl& Contro
 
     // A separate client sees the same public board, but never submits or
     // receives the actor's endpoints. Verify only the issued unit changed.
-    auto Seen = After;
-    Seen.bB = true;
-    Seen.Revision = Waiting.Revision + 8;
-    const auto Other = MakeShared<FLiveCoreSession>(Launch);
-    const auto& Observer = Other->GetState();
-    Reads.Reset();
-    Access::HoldRequests(Other.Get(), Reads);
-    Other->OpenExistingSession(Endpoint, Control.Id, Waiting.Viewer());
-    const auto AdvanceObserver = [&](const FString& Body)
+    for (const auto Step : {EAfterPlacement496::Battle, EAfterPlacement496::FixedAction, EAfterPlacement496::FixedPath})
     {
-        Other->Refresh();
-        return Access::Respond(Other.Get(), 200, Delivery(Control, Seen)) &&
-            Access::Respond(Other.Get(), 200, Body) && NoActions(Observer);
-    };
-    const auto VisibleBoard = Setup(Control, Seen);
-    if (!Check(TEXT("waiting viewer opens a public path without commands"),
-        Access::Respond(Other.Get(), 200, Delivery(Control, Waiting)) &&
-        Access::Respond(Other.Get(), 200, PathView496(Waiting)) && Observer.Error.IsEmpty() && NoActions(Observer)) ||
-        !Check(TEXT("an external move cannot shift a bystander"),
-            AdvanceObserver(WithMovedScouts(VisibleBoard, 25, TEXT("army-beta:scout-redeploy-unit:1"))) &&
-            !Observer.Error.IsEmpty() && Other->CanRefresh()) ||
-        !Check(TEXT("waiting viewer refreshes a completed external move"),
-            AdvanceObserver(WithMovedScouts(VisibleBoard, 25)) && Observer.Error.IsEmpty() &&
-            Observer.Models.Num() == 10 && Observer.Models.ContainsByPredicate([](const auto& Model)
-                { return Model.PlacedUnitId == MoveScouts && Model.PositionInches.X == 6 && Model.FacingDegrees == 25; })) ||
-        !Check(TEXT("a stale board cannot undo the move at the same revision"),
-            AdvanceObserver(VisibleBoard) && !Observer.Error.IsEmpty() &&
-            !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
-    Other->Shutdown();
+        auto At = Waiting;
+        At.Next = Step;
+        auto Seen = After;
+        Seen.bB = true;
+        Seen.Revision = Waiting.Revision + 8;
+        const auto Other = MakeShared<FLiveCoreSession>(Launch);
+        const auto& Observer = Other->GetState();
+        Reads.Reset();
+        Access::HoldRequests(Other.Get(), Reads);
+        Other->OpenExistingSession(Endpoint, Control.Id, At.Viewer());
+        const auto AdvanceObserver = [&](const FString& Body)
+        {
+            Other->Refresh();
+            return Access::Respond(Other.Get(), 200, Delivery(Control, Seen)) &&
+                Access::Respond(Other.Get(), 200, Body) && NoActions(Observer);
+        };
+        const auto VisibleBoard = Setup(Control, Seen);
+        if (!Check(TEXT("waiting viewer observes Movement without commands"),
+            Access::Respond(Other.Get(), 200, Delivery(Control, At)) &&
+            Access::Respond(Other.Get(), 200, At.Next == EAfterPlacement496::FixedPath ?
+                PathView496(At) : Setup(Control, At)) && Observer.Error.IsEmpty() && NoActions(Observer)) ||
+            !Check(TEXT("an external move cannot shift a bystander"),
+                AdvanceObserver(WithMovedScouts(VisibleBoard, 25, TEXT("army-beta:scout-redeploy-unit:1"))) &&
+                !Observer.Error.IsEmpty() && Other->CanRefresh()) ||
+            !Check(TEXT("waiting viewer refreshes a completed external move"),
+                AdvanceObserver(WithMovedScouts(VisibleBoard, 25)) && Observer.Error.IsEmpty() &&
+                Observer.Models.Num() == 10 && Observer.Models.ContainsByPredicate([](const auto& Model)
+                    { return Model.PlacedUnitId == MoveScouts && Model.PositionInches.X == 6 && Model.FacingDegrees == 25; })) ||
+            !Check(TEXT("a stale board cannot undo the move at the same revision"),
+                AdvanceObserver(VisibleBoard) && !Observer.Error.IsEmpty() &&
+                !Reads.ContainsByPredicate([](const auto& Read) { return Read.bMutation; }))) { return false; }
+        Other->Shutdown();
+    }
 
     // Two units are actually deployed. A valid path for the other unit
     // must not reuse the action the viewer saw on the Scout squad.
